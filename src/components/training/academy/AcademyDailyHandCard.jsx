@@ -34,6 +34,8 @@ import {
   safeSetItem,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import InlineLingoHighlighter from './InlineLingoHighlighter';
 
 const DAILY_HAND_STORAGE_KEY = 'sp_academy_daily_hand_v1';
 const PUZZLE_EPOCH_OFFSET = 20747; // 2026-12-02 UTC => Daily Hand #42
@@ -1470,6 +1472,7 @@ function MiniFeltCard({ code, fourColor }) {
 
 export default function AcademyDailyHandCard() {
   const [prefs] = useAcademyPrefs();
+  const arenaTheme = useClubArenaTableTheme();
   const [dayCtx, setDayCtx] = useState(() => getUtcDayContext());
   const [streetIdx, setStreetIdx] = useState(0);
   const [picks, setPicks] = useState([null, null, null]);
@@ -1718,7 +1721,9 @@ export default function AcademyDailyHandCard() {
         style={{
           padding: 16,
           borderRadius: 6,
-          background: '#06101F',
+          background: arenaTheme?.feltLayers
+            ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.82)), ${arenaTheme.feltLayers}`
+            : '#06101F',
           border: '1px solid rgba(148, 163, 184, 0.22)',
           display: 'grid',
           gap: 14,
@@ -1735,8 +1740,36 @@ export default function AcademyDailyHandCard() {
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
             <div style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
-                Your Hand ({hand.heroSeat})
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: '#CBD5E1',
+                  textTransform: 'uppercase',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 5,
+                    background: arenaTheme?.dealerButton?.bg || '#F8FAFC',
+                    color: arenaTheme?.dealerButton?.color || '#040D18',
+                    border: '1px solid rgba(0, 212, 255, 0.7)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 12,
+                    fontWeight: 900,
+                  }}
+                >
+                  D
+                </span>
+                <span>Your Hand ({hand.heroSeat})</span>
               </span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {hand.heroCards.map((c) => (
@@ -1882,7 +1915,7 @@ export default function AcademyDailyHandCard() {
               </span>
             </div>
             <p style={{ margin: 0, fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.55 }}>
-              {activeChoiceObj.feedback}
+              <InlineLingoHighlighter text={activeChoiceObj.feedback} />
             </p>
             {streetIdx < 2 && (
               <div>

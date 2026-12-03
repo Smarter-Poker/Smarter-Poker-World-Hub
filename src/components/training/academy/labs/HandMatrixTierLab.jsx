@@ -20,6 +20,8 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const TOTAL_COMBOS = 1326;
@@ -527,9 +529,194 @@ function getSnapDrillOptions(seatId) {
 
 const SNAP_DRILL_OPTIONS = getSnapDrillOptions('UTG');
 
+const FACING_RAISE_OPTIONS = [
+  {
+    id: 'fold',
+    label: 'Fold',
+    sub: 'Avoid Domination & Reverse Implied Odds',
+    color: '#F87171',
+  },
+  {
+    id: 'call',
+    label: 'Call',
+    sub: 'Realize Equity With Odds Or Position',
+    color: '#38BDF8',
+  },
+  {
+    id: '3bet',
+    label: '3-Bet',
+    sub: 'Build Pot For Value Or High-Equity Re-Raise',
+    color: '#4ADE80',
+  },
+];
+
+const FACING_RAISE_SPOTS = [
+  {
+    id: 'face-btn-vs-co-qq',
+    heroSeat: 'BTN',
+    openerSeat: 'CO',
+    openSize: '2.5 BB',
+    code: 'QQ',
+    cards: [
+      { rank: 'Q', suit: 's' },
+      { rank: 'Q', suit: 'd' },
+    ],
+    context: '100 BB 6-Max Cash · CO opens to 2.5 BB · Action is on you on the Button.',
+    correct: '3bet',
+    headline: '3-Bet For Value In Position',
+    explanation:
+      'Pocket Queens crushes a wide ~27% Cutoff opening range. Always 3-bet for value in position to build the pot immediately, deny equity to overcards, and punish weaker pairs and broadways.',
+  },
+  {
+    id: 'face-co-vs-utg-ajo',
+    heroSeat: 'CO',
+    openerSeat: 'UTG',
+    openSize: '2.5 BB',
+    code: 'AJo',
+    cards: [
+      { rank: 'A', suit: 'h' },
+      { rank: 'J', suit: 'c' },
+    ],
+    context: '100 BB 6-Max Cash · UTG opens to 2.5 BB · Action is on you in the Cutoff.',
+    correct: 'fold',
+    headline: 'Disciplined Fold Against Early-Position Strength',
+    explanation:
+      'UTG opens a tight ~15% range loaded with AA, KK, QQ, JJ, AK, and AQ. Flatting AJo in the Cutoff exposes you to heavy domination and squeezes from BTN and the blinds.',
+  },
+  {
+    id: 'face-bb-vs-btn-98s',
+    heroSeat: 'BB',
+    openerSeat: 'BTN',
+    openSize: '2.5 BB',
+    code: '98s',
+    cards: [
+      { rank: '9', suit: 's' },
+      { rank: '8', suit: 's' },
+    ],
+    context: '100 BB 6-Max Cash · BTN opens to 2.5 BB · SB folds · Action closes on you in the Big Blind.',
+    correct: 'call',
+    headline: 'Profitable Big Blind Defense Call',
+    explanation:
+      'You already have 1 BB invested and close the action against a wide ~45% Button open. Calling 1.5 BB to contest a 5.5 BB pot with a suited connector realizes equity cleanly on many boards.',
+  },
+  {
+    id: 'face-btn-vs-co-a5s',
+    heroSeat: 'BTN',
+    openerSeat: 'CO',
+    openSize: '2.5 BB',
+    code: 'A5s',
+    cards: [
+      { rank: 'A', suit: 'd' },
+      { rank: '5', suit: 'd' },
+    ],
+    context: '100 BB 6-Max Cash · CO opens to 2.5 BB · Action is on you on the Button.',
+    correct: '3bet',
+    headline: 'High-Equity In-Position 3-Bet Bluff',
+    explanation:
+      'A5s is the textbook Button 3-bet bluff vs a Cutoff open. Your Ace blocks CO 4-betting hands (AA, AK, AQ), and whenever called you retain nut flush draws and wheel straight equity in position.',
+  },
+  {
+    id: 'face-sb-vs-hj-kto',
+    heroSeat: 'SB',
+    openerSeat: 'HJ',
+    openSize: '2.5 BB',
+    code: 'KTo',
+    cards: [
+      { rank: 'K', suit: 'd' },
+      { rank: 'T', suit: 's' },
+    ],
+    context: '100 BB 6-Max Cash · HJ opens to 2.5 BB · CO and BTN fold · Action is on you in the Small Blind.',
+    correct: 'fold',
+    headline: 'Fold Dominated Offsuit Broadways In SB',
+    explanation:
+      'Calling from the Small Blind out of position with KTo against a Hijack open bleeds money. You do not close the action (BB can squeeze), and top-pair Kings frequently lose big pots to AK, KQ, and KJ.',
+  },
+  {
+    id: 'face-btn-vs-utg-88',
+    heroSeat: 'BTN',
+    openerSeat: 'UTG',
+    openSize: '2.5 BB',
+    code: '88',
+    cards: [
+      { rank: '8', suit: 'h' },
+      { rank: '8', suit: 'c' },
+    ],
+    context: '100 BB 6-Max Cash · UTG opens to 2.5 BB · HJ and CO fold · Action is on you on the Button.',
+    correct: 'call',
+    headline: 'In-Position Call & Set-Mine vs UTG',
+    explanation:
+      'At 100 BB deep against a tight UTG range, 3-betting 88 isolates you against stronger hands. Calling on the Button locks in postflop position with strong implied odds whenever you flop a set.',
+  },
+  {
+    id: 'face-bb-vs-utg-k9o',
+    heroSeat: 'BB',
+    openerSeat: 'UTG',
+    openSize: '2.5 BB',
+    code: 'K9o',
+    cards: [
+      { rank: 'K', suit: 'c' },
+      { rank: '9', suit: 'd' },
+    ],
+    context: '100 BB 6-Max Cash · UTG opens to 2.5 BB · Everyone folds to you in the Big Blind.',
+    correct: 'fold',
+    headline: 'Respect UTG Range Strength Even In BB',
+    explanation:
+      'Even with the Big Blind discount, K9o performs poorly out of position against UTG (~15% range). When you pair your King, UTG holds AK, KQ, and KJ far too often.',
+  },
+  {
+    id: 'face-sb-vs-btn-aqs',
+    heroSeat: 'SB',
+    openerSeat: 'BTN',
+    openSize: '2.5 BB',
+    code: 'AQs',
+    cards: [
+      { rank: 'A', suit: 's' },
+      { rank: 'Q', suit: 's' },
+    ],
+    context: '100 BB 6-Max Cash · BTN opens to 2.5 BB · Action is on you in the Small Blind.',
+    correct: '3bet',
+    headline: '3-Bet-Or-Fold Discipline From Small Blind',
+    explanation:
+      'In the Small Blind, stick to a 3-bet-or-fold strategy so you do not invite the Big Blind into a multiway pot out of position. Against a wide Button open, AQs is a clear value 3-bet to 10-11 BB.',
+  },
+  {
+    id: 'face-btn-vs-hj-qjs',
+    heroSeat: 'BTN',
+    openerSeat: 'HJ',
+    openSize: '2.5 BB',
+    code: 'QJs',
+    cards: [
+      { rank: 'Q', suit: 'h' },
+      { rank: 'J', suit: 'h' },
+    ],
+    context: '100 BB 6-Max Cash · HJ opens to 2.5 BB · CO folds · Action is on you on the Button.',
+    correct: 'call',
+    headline: 'Smooth Call High-Playability Suited Broadway',
+    explanation:
+      'QJs realizes equity beautifully in position at 100 BB deep. Calling keeps Hijack weaker dominated broadways in the hand and avoids getting forced off your great playability by a 4-bet.',
+  },
+  {
+    id: 'face-bb-vs-co-ako',
+    heroSeat: 'BB',
+    openerSeat: 'CO',
+    openSize: '2.5 BB',
+    code: 'AKo',
+    cards: [
+      { rank: 'A', suit: 'c' },
+      { rank: 'K', suit: 'h' },
+    ],
+    context: '100 BB 6-Max Cash · CO opens to 2.5 BB · BTN and SB fold · Action is on you in the Big Blind.',
+    correct: '3bet',
+    headline: 'Never Slow-Play AKo Out Of Position',
+    explanation:
+      'Flatting AKo in the Big Blind forfeits value and hands the betting initiative to the Cutoff. 3-bet to ~11 BB to build the pot with a premium holding and charge AQ, AJ, KQ, and pocket pairs.',
+  },
+];
+
 function normalizeHandMatrixMode(rawMode) {
+  if (rawMode === 'facing' || rawMode === 'facing-raise' || rawMode === '3bet') return 'facing';
   if (rawMode === 'snap') return 'snap';
-  if (rawMode === 'quiz' || rawMode === 'facing') return 'quiz';
+  if (rawMode === 'quiz') return 'quiz';
   return 'explore'; // handles 'explore' and 'explorer'
 }
 
@@ -620,7 +807,9 @@ function dealSnapDrillHand(roundNum = 1) {
 
 export default function HandMatrixTierLab({ initialMode = 'explore', onComplete, soundEnabled = true }) {
   const haptic = useHaptics();
-  const [mode, setMode] = useState(() => normalizeHandMatrixMode(initialMode)); // 'explore' | 'quiz' | 'snap'
+  const arenaTheme = useClubArenaTableTheme();
+  const [prefs] = useAcademyPrefs();
+  const [mode, setMode] = useState(() => normalizeHandMatrixMode(initialMode)); // 'explore' | 'quiz' | 'facing' | 'snap'
   const [selectedSeatId, setSelectedSeatId] = useState('UTG');
   const [selectedHand, setSelectedHand] = useState('AKs');
 
@@ -651,6 +840,16 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
   const [personalBestStreak, setPersonalBestStreak] = useState(0);
   const lastPersistedSnapRef = useRef(0);
 
+  // Mode D: Facing A Raise Response Drill (Course 3.3)
+  const [facingIdx, setFacingIdx] = useState(0);
+  const [facingChoice, setFacingChoice] = useState(null);
+  const [facingCorrect, setFacingCorrect] = useState(0);
+  const [facingAnswered, setFacingAnswered] = useState(0);
+  const [facingStreak, setFacingStreak] = useState(0);
+  const [facingBestStreak, setFacingBestStreak] = useState(0);
+  const [facingFinished, setFacingFinished] = useState(false);
+  const facingPersistedRef = useRef(false);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
@@ -675,23 +874,27 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
     [soundEnabled]
   );
 
-  const persistLabRun = useCallback((modeName, runCorrect, runTotal, runBestStreak) => {
+  const persistLabRun = useCallback(async (modeName, runCorrect, runTotal, runBestStreak) => {
     if (runTotal < 1 || !getAccessToken()) return;
     const accuracyPct = runTotal > 0 ? Math.round((runCorrect / runTotal) * 100) : 0;
     const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
-    authedFetch('/api/training/academy/lab-run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        labId: 'hand-matrix',
-        mode: modeName,
-        correctCount: runCorrect,
-        totalCount: runTotal,
-        accuracyPct,
-        bestStreak: runBestStreak,
-        durationSec,
-      }),
-    }).catch(() => {});
+    try {
+      await authedFetch('/api/training/academy/lab-run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          labId: 'hand-matrix',
+          mode: modeName,
+          correctCount: runCorrect,
+          totalCount: runTotal,
+          accuracyPct,
+          bestStreak: runBestStreak,
+          durationSec,
+        }),
+      });
+    } catch {
+      // Preserve completion callback on network failure
+    }
   }, []);
 
   const flushPendingSnapRun = useCallback(
@@ -848,6 +1051,71 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
     setSnapSpot(dealSnapDrillHand(1));
   };
 
+  const facingSpot = FACING_RAISE_SPOTS[facingIdx];
+  const facingAccuracyPct = facingAnswered > 0 ? Math.round((facingCorrect / facingAnswered) * 100) : 0;
+
+  const handleFacingSelect = (choiceId) => {
+    if (facingChoice !== null || facingFinished) return;
+    setFacingChoice(choiceId);
+    const ok = choiceId === facingSpot.correct;
+    const nextAnswered = facingAnswered + 1;
+    const nextCorrect = ok ? facingCorrect + 1 : facingCorrect;
+    setFacingAnswered(nextAnswered);
+    setFacingCorrect(nextCorrect);
+    let nextBest = facingBestStreak;
+    if (ok) {
+      const nextStreak = facingStreak + 1;
+      setFacingStreak(nextStreak);
+      nextBest = Math.max(facingBestStreak, nextStreak);
+      setFacingBestStreak(nextBest);
+      haptic('success');
+      playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+    } else {
+      setFacingStreak(0);
+      haptic('medium');
+      playSfx('incorrect');
+    }
+
+    if (nextAnswered >= FACING_RAISE_SPOTS.length && !facingPersistedRef.current) {
+      facingPersistedRef.current = true;
+      (async () => {
+        try {
+          await persistLabRun('facing', nextCorrect, nextAnswered, nextBest);
+        } finally {
+          const pctScore = Math.round((nextCorrect / nextAnswered) * 100);
+          if (pctScore >= 70 && !completedNotified) {
+            setCompletedNotified(true);
+            playSfx('mastery');
+            onComplete?.({ labId: 'hand-matrix', mode: 'facing', correctCount: nextCorrect, totalCount: nextAnswered });
+          }
+        }
+      })();
+    }
+  };
+
+  const handleFacingNext = () => {
+    haptic('light');
+    if (facingIdx + 1 < FACING_RAISE_SPOTS.length) {
+      setFacingIdx((prev) => prev + 1);
+      setFacingChoice(null);
+    } else {
+      setFacingFinished(true);
+    }
+  };
+
+  const handleFacingRestart = () => {
+    haptic('light');
+    setFacingIdx(0);
+    setFacingChoice(null);
+    setFacingCorrect(0);
+    setFacingAnswered(0);
+    setFacingStreak(0);
+    setFacingBestStreak(0);
+    setFacingFinished(false);
+    facingPersistedRef.current = false;
+    runStartRef.current = Date.now();
+  };
+
   const finalScorePct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
   const snapAccuracyPct = snapAnswered > 0 ? Math.round((snapScore / snapAnswered) * 100) : 0;
 
@@ -861,6 +1129,19 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
       return;
     }
     const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+
+    if (mode === 'facing' && !facingFinished) {
+      if (facingChoice === null) {
+        if (e.key in idxMap && FACING_RAISE_OPTIONS[idxMap[e.key]]) {
+          e.preventDefault();
+          handleFacingSelect(FACING_RAISE_OPTIONS[idxMap[e.key]].id);
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleFacingNext();
+      }
+      return;
+    }
 
     if (mode === 'quiz' && !quizFinished) {
       if (selectedAnswer === null) {
@@ -928,13 +1209,18 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
         }
         .sp-hm-mode-bar {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 8px;
           background: var(--sp-bg, #06101F);
           padding: 4px;
           border-radius: 8px;
           border: 1px solid var(--sp-border, #283654);
           margin-bottom: 16px;
+        }
+        @media (max-width: 768px) {
+          .sp-hm-mode-bar {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
         }
         @media (max-width: 600px) {
           .sp-hm-mode-bar {
@@ -1185,15 +1471,270 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
           <button
             type="button"
             role="tab"
+            aria-selected={mode === 'facing'}
+            data-active={mode === 'facing'}
+            className="sp-hm-mode-btn"
+            onClick={() => handleModeSwitch('facing')}
+          >
+            <ShieldAlert size={16} />
+            <span>Facing A Raise (10)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={mode === 'snap'}
             data-active={mode === 'snap'}
             className="sp-hm-mode-btn"
             onClick={() => handleModeSwitch('snap')}
           >
             <Zap size={16} />
-            <span>Endless 169-Hand Snap Drill</span>
+            <span>169-Hand Snap Drill</span>
           </button>
         </div>
+
+        {/* MODE D: FACING A RAISE RESPONSE DRILL (COURSE 3.3) */}
+        {mode === 'facing' && !facingFinished && (
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                marginBottom: 10,
+                fontSize: 13,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ fontWeight: 700, color: '#CBD5E1' }}>
+                Spot {facingIdx + 1} Of {FACING_RAISE_SPOTS.length} · {facingSpot.heroSeat} Facing {facingSpot.openerSeat} ({facingSpot.openSize})
+              </span>
+              <span style={{ fontWeight: 700, color: '#4ADE80' }}>
+                Accuracy: {facingCorrect} / {facingAnswered} ({facingAccuracyPct}%)
+              </span>
+            </div>
+            <div
+              style={{
+                height: 6,
+                borderRadius: 6,
+                background: 'var(--sp-surface-2, #1c1c2e)',
+                overflow: 'hidden',
+                marginBottom: 18,
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${(facingAnswered / FACING_RAISE_SPOTS.length) * 100}%`,
+                  background: 'linear-gradient(90deg, #00D4FF, #4ADE80)',
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #06101F)',
+                border: '1px solid var(--sp-border-strong, #44446a)',
+                borderRadius: 8,
+                padding: '20px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                gap: 14,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(6, 16, 31, 0.85)',
+                    border: '1px solid rgba(0, 212, 255, 0.45)',
+                    color: '#00D4FF',
+                  }}
+                >
+                  Your Seat: {facingSpot.heroSeat}
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(6, 16, 31, 0.85)',
+                    border: '1px solid rgba(248, 113, 113, 0.45)',
+                    color: '#FCA5A5',
+                  }}
+                >
+                  Opener: {facingSpot.openerSeat} Opens {facingSpot.openSize}
+                </span>
+              </div>
+
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#E2E8F0' }}>
+                {facingSpot.context}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                {facingSpot.cards.map((c) => (
+                  <Card
+                    key={`${facingSpot.id}-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="large"
+                    animate="deal"
+                    fourColorDeck={prefs.fourColorDeck}
+                    cardBackUrl={arenaTheme?.cardBackUrl}
+                  />
+                ))}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 900,
+                  color: '#F8FAFC',
+                  letterSpacing: '0.03em',
+                }}
+              >
+                {facingSpot.code}
+              </div>
+            </div>
+
+            <div className="sp-hm-quiz-options" role="group" aria-label="Facing raise actions">
+              {FACING_RAISE_OPTIONS.map((opt, idx) => {
+                const isChosen = facingChoice === opt.id;
+                const isCorrectOpt = facingSpot.correct === opt.id;
+                let borderColor = 'var(--sp-border, #2f2f44)';
+                let bg = 'var(--sp-surface-2, #1c1c2e)';
+
+                if (facingChoice !== null) {
+                  if (isCorrectOpt) {
+                    borderColor = '#4ADE80';
+                    bg = 'rgba(74, 222, 128, 0.16)';
+                  } else if (isChosen && !isCorrectOpt) {
+                    borderColor = '#F87171';
+                    bg = 'rgba(248, 113, 113, 0.16)';
+                  }
+                }
+
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="sp-hm-quiz-btn"
+                    disabled={facingChoice !== null}
+                    onClick={() => handleFacingSelect(opt.id)}
+                    style={{ borderColor, background: bg }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>
+                        <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 6 }}>[{idx + 1}]</span>
+                        {opt.label}
+                      </span>
+                      {facingChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
+                      {facingChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
+                    </div>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  background: '#06101F',
+                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  color: '#94A3B8',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Keys: 1 Fold · 2 Call · 3 3-Bet · Enter / Right Arrow Next
+              </span>
+            </div>
+
+            {facingChoice !== null && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 16,
+                  borderRadius: 8,
+                  background:
+                    facingChoice === facingSpot.correct
+                      ? 'rgba(74, 222, 128, 0.1)'
+                      : 'rgba(248, 113, 113, 0.1)',
+                  border: `1px solid ${
+                    facingChoice === facingSpot.correct
+                      ? 'rgba(74, 222, 128, 0.45)'
+                      : 'rgba(248, 113, 113, 0.45)'
+                  }`,
+                }}
+                role="status"
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  {facingChoice === facingSpot.correct ? (
+                    <CheckCircle2 size={18} color="#4ADE80" />
+                  ) : (
+                    <AlertTriangle size={18} color="#F87171" />
+                  )}
+                  <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                    {facingChoice === facingSpot.correct ? 'Exact Response · ' : 'Better Preflop Counter · '}
+                    {facingSpot.headline}
+                  </span>
+                </div>
+                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+                  {facingSpot.explanation}
+                </p>
+                <button type="button" className="sp-hm-primary-btn" onClick={handleFacingNext}>
+                  <span>{facingIdx + 1 < FACING_RAISE_SPOTS.length ? 'Next Facing-Raise Spot' : 'View Final Score'}</span>
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {mode === 'facing' && facingFinished && (
+          <div
+            style={{
+              padding: 24,
+              borderRadius: 8,
+              background: 'var(--sp-surface-2, #1c1c2e)',
+              border: `1px solid ${facingAccuracyPct >= 70 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <Sparkles size={34} color={facingAccuracyPct >= 70 ? '#4ADE80' : '#38BDF8'} />
+            <div style={{ fontSize: 28, fontWeight: 900, color: facingAccuracyPct >= 70 ? '#4ADE80' : '#38BDF8' }}>
+              {facingCorrect} / {FACING_RAISE_SPOTS.length} ({facingAccuracyPct}%)
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+              Facing-Raise Response Drill Complete
+            </div>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+              Tighten Up Against Early Opens, Use A 3-Bet-Or-Fold Strategy In The Small Blind, And Leverage Position On The Button To 3-Bet Polarized Bluffs And Smooth-Call Playable Hands.
+            </p>
+            <button type="button" className="sp-hm-primary-btn" onClick={handleFacingRestart}>
+              <RotateCcw size={16} />
+              <span>Replay All 10 Facing-Raise Spots</span>
+            </button>
+          </div>
+        )}
 
         {/* MODE A: EXPLORE SEAT RANGES */}
         {mode === 'explore' && (
@@ -1496,7 +2037,9 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
             {/* Dealt Hand Display */}
             <div
               style={{
-                background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.1), rgba(10, 10, 10, 0.85))',
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #06101F)',
                 border: '1px solid var(--sp-border-strong, #44446a)',
                 borderRadius: 8,
                 padding: '20px 16px',
@@ -1507,7 +2050,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 gap: 14,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', letterSpacing: '0.04em' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#E2E8F0', letterSpacing: '0.04em' }}>
                 {currentQuestion.context}
               </div>
 
@@ -1519,6 +2062,8 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     suit={c.suit}
                     size="large"
                     animate="deal"
+                    fourColorDeck={prefs.fourColorDeck}
+                    cardBackUrl={arenaTheme?.cardBackUrl}
                   />
                 ))}
               </div>
@@ -1791,7 +2336,9 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
 
             <div
               style={{
-                background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.1), rgba(6, 16, 31, 0.9))',
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #06101F)',
                 border: '1px solid #283654',
                 borderRadius: 8,
                 padding: '20px 16px',
@@ -1822,6 +2369,8 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     suit={c.suit}
                     size="large"
                     animate="deal"
+                    fourColorDeck={prefs.fourColorDeck}
+                    cardBackUrl={arenaTheme?.cardBackUrl}
                   />
                 ))}
               </div>

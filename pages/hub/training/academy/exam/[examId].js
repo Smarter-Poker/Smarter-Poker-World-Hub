@@ -51,6 +51,8 @@ import {
 } from '../../../../../src/content/academy/curriculum';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
+import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
+import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
 
@@ -431,7 +433,23 @@ export default function AcademyExamPage() {
       const data = await res.json();
       if (data?.success) {
         setGradedPayload(data);
-        if (data.graded?.passed) {
+        const passed = Boolean(data.graded?.passed);
+        const phaseMatch = /^phase-([1-5])$/.exec(String(resolved?.targetId || ''));
+        const courseMatch = /^course-([1-5])-/.exec(String(resolved?.targetId || ''));
+        recordAcademyFunnelEvent({
+          eventType: 'exam_submit',
+          targetId: resolved?.targetId,
+          phaseId: phaseMatch
+            ? `phase-${phaseMatch[1]}`
+            : courseMatch
+              ? `phase-${courseMatch[1]}`
+              : undefined,
+          courseId: courseMatch ? resolved.targetId : undefined,
+          questionId: resolved?.targetId,
+          result: passed ? 'pass' : 'fail',
+          durationSec: elapsedSec,
+        });
+        if (passed) {
           trainingSounds.play('correct');
           success();
         } else {
@@ -1000,7 +1018,9 @@ export default function AcademyExamPage() {
                             <span style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
                           </div>
                         )}
-                        <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>{r.explanation}</div>
+                        <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>
+                          <InlineLingoHighlighter text={r.explanation || ''} />
+                        </div>
                         {!r.isCorrect && (
                           <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                             <button

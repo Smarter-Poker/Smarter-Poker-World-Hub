@@ -45,9 +45,11 @@ import {
   clearAcademyProgressCache,
   flushOfflineCompletionQueue,
   loadAcademyProgressCache,
+  loadOfflinePhasePack,
   queueOfflineLessonCompletion,
   saveAcademyProgressCache,
 } from '../../../../../src/lib/academy/offlineCache';
+import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import {
   ACADEMY_PROVENANCE,
   ALL_COURSES,
@@ -124,6 +126,8 @@ export default function AcademyCoursePlayerPage({
     (typeof router.query.courseId === 'string' && router.query.courseId) || initialCourseId;
   const queryLesson = typeof router.query.lesson === 'string' ? router.query.lesson : '';
   const queryTab = typeof router.query.tab === 'string' ? router.query.tab : '';
+  const queryLab = typeof router.query.lab === 'string' ? router.query.lab.trim().toLowerCase() : '';
+  const labOverrideId = queryLab === 'plo-variant-trap' ? 'plo-variant-trap' : '';
 
   const phase = getPhaseById(phaseId);
   const course = getCourseById(courseId);
@@ -136,6 +140,7 @@ export default function AcademyCoursePlayerPage({
     () => course?.lessons?.[0]?.id || ''
   );
   const [clientLessonMap, setClientLessonMap] = useState(() => ssrLessons || {});
+  const [offlinePack, setOfflinePack] = useState(null);
   const [scrollFraction, setScrollFraction] = useState(0);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -181,12 +186,18 @@ export default function AcademyCoursePlayerPage({
       setActiveTab(normalized);
       if (phase?.id && course?.id) {
         if (normalized === 'lab') {
+          const nextQuery = labOverrideId
+            ? { phaseId: phase.id, courseId: course.id, tab: 'lab', lab: labOverrideId }
+            : { phaseId: phase.id, courseId: course.id, tab: 'lab' };
+          const nextAs = labOverrideId
+            ? `/hub/training/academy/${phase.id}/${course.id}?tab=lab&lab=${encodeURIComponent(labOverrideId)}`
+            : `/hub/training/academy/${phase.id}/${course.id}?tab=lab`;
           router.replace(
             {
               pathname: '/hub/training/academy/[phaseId]/[courseId]',
-              query: { phaseId: phase.id, courseId: course.id, tab: 'lab' },
+              query: nextQuery,
             },
-            `/hub/training/academy/${phase.id}/${course.id}?tab=lab`,
+            nextAs,
             { shallow: true }
           );
         } else {
@@ -208,7 +219,7 @@ export default function AcademyCoursePlayerPage({
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [phase?.id, course?.id, course?.lessons, activeLessonMeta?.id, router]
+    [phase?.id, course?.id, course?.lessons, activeLessonMeta?.id, labOverrideId, router]
   );
 
   useEffect(() => {
@@ -216,6 +227,19 @@ export default function AcademyCoursePlayerPage({
       setClientLessonMap((prev) => ({ ...prev, ...ssrLessons }));
     }
   }, [ssrLessons]);
+
+  // Offline Commute / Flight Mode Pack detection + seamless lesson body fallback
+  useEffect(() => {
+    if (!phase?.id) {
+      setOfflinePack(null);
+      return;
+    }
+    const pack = loadOfflinePhasePack(phase.id);
+    setOfflinePack(pack);
+    if (pack?.lessons && typeof pack.lessons === 'object') {
+      setClientLessonMap((prev) => ({ ...pack.lessons, ...prev }));
+    }
+  }, [phase?.id]);
 
   useEffect(() => {
     let active = true;
@@ -322,13 +346,25 @@ export default function AcademyCoursePlayerPage({
     const targetId = activeLessonMeta?.id;
     if (!phase?.id || !targetId) return undefined;
     if (ssrLessons?.[targetId] || clientLessonMap?.[targetId]) return undefined;
+    const cachedPack = loadOfflinePhasePack(phase.id);
+    if (cachedPack?.lessons?.[targetId]) {
+      setOfflinePack(cachedPack);
+      setClientLessonMap((prev) => ({ ...cachedPack.lessons, ...prev }));
+      return undefined;
+    }
     let cancelled = false;
     loadPhaseLessons(phase.id)
       .then((phaseMap) => {
         if (cancelled || !phaseMap || typeof phaseMap !== 'object') return;
         setClientLessonMap((prev) => ({ ...prev, ...phaseMap }));
       })
-      .catch(() => {});
+      .catch(() => {
+        const offlineFallback = loadOfflinePhasePack(phase.id);
+        if (!cancelled && offlineFallback?.lessons) {
+          setOfflinePack(offlineFallback);
+          setClientLessonMap((prev) => ({ ...offlineFallback.lessons, ...prev }));
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -445,13 +481,21 @@ export default function AcademyCoursePlayerPage({
 
   const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
   const phaseLocked = phase.number > highestUnlockedPhase;
-  const canOpenLabPreview = Boolean(course.labId) && activeTab === 'lab';
+  const effectiveLabId = labOverrideId || course.labId;
+  const effectiveLabTitle =
+    labOverrideId === 'plo-variant-trap'
+      ? 'PLO 2-Card Trap & Bomb Pot Lab'
+      : course.labTitle;
+  const canOpenLabPreview = Boolean(effectiveLabId) && activeTab === 'lab';
   const labClearedInProgress =
     labCompletedLocal ||
     (Array.isArray(progress?.completedLabCourseIds) && progress.completedLabCourseIds.includes(course.id)) ||
-    Number(progress?.labSummary?.bestByLab?.[course.labId]?.runsCount || 0) > 0;
+    Number(progress?.labSummary?.bestByLab?.[effectiveLabId]?.runsCount || 0) > 0;
   const lessonContent =
-    ssrLessons?.[activeLessonMeta.id] || clientLessonMap?.[activeLessonMeta.id] || null;
+    ssrLessons?.[activeLessonMeta.id] ||
+    clientLessonMap?.[activeLessonMeta.id] ||
+    offlinePack?.lessons?.[activeLessonMeta.id] ||
+    null;
   const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
   const prevLessonMeta = lessonIdx > 0 ? course.lessons[lessonIdx - 1] : null;
   const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
@@ -544,20 +588,6 @@ export default function AcademyCoursePlayerPage({
     success();
     setLabCompletedLocal(true);
 
-    const activeUser = authUser?.id ? authUser : getAuthUser();
-    if (!activeUser?.id || !getAccessToken()) {
-      setLabGuestNotice(true);
-      setLabStatusMsg('Lab Complete! Sign In Free To Save Your Lab Badge And Personal Best.');
-      return;
-    }
-
-    setLabGuestNotice(false);
-    const now = Date.now();
-    if (now - lastLabRunAtRef.current < 1500) {
-      return;
-    }
-    lastLabRunAtRef.current = now;
-
     const totalCount = Math.max(
       1,
       Math.floor(Number(labResult?.totalCount ?? labResult?.total ?? 1))
@@ -575,6 +605,28 @@ export default function AcademyCoursePlayerPage({
         : Math.round((correctCount / totalCount) * 100);
     const bestStreak = Math.max(0, Math.floor(Number(labResult?.bestStreak ?? correctCount)));
 
+    recordAcademyFunnelEvent({
+      eventType: 'lab_complete',
+      phaseId: phase.id,
+      courseId: course.id,
+      labId: effectiveLabId,
+      result: accuracyPct >= 80 ? 'pass' : 'complete',
+    });
+
+    const activeUser = authUser?.id ? authUser : getAuthUser();
+    if (!activeUser?.id || !getAccessToken()) {
+      setLabGuestNotice(true);
+      setLabStatusMsg('Lab Complete! Sign In Free To Save Your Lab Badge And Personal Best.');
+      return;
+    }
+
+    setLabGuestNotice(false);
+    const now = Date.now();
+    if (now - lastLabRunAtRef.current < 1500) {
+      return;
+    }
+    lastLabRunAtRef.current = now;
+
     setLabStatusMsg('Interactive Lab Recorded To Your Academy Profile!');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return;
@@ -585,7 +637,7 @@ export default function AcademyCoursePlayerPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          labId: course.labId,
+          labId: effectiveLabId,
           mode: course.labMode || 'course_lab',
           tier: phase.number,
           correctCount,
@@ -639,6 +691,13 @@ export default function AcademyCoursePlayerPage({
       });
       trainingSounds.play('correct');
       success();
+      recordAcademyFunnelEvent({
+        eventType: 'lesson_complete',
+        phaseId: phase.id,
+        courseId: course.id,
+        lessonId: activeLessonMeta.id,
+        result: 'offline_queued',
+      });
       setStatusMsg('Saved Offline - Will Sync Automatically When Back Online');
       if (advanceToNext && nextLessonMeta) {
         selectLesson(nextLessonMeta.id, { scrollTop: true });
@@ -664,6 +723,13 @@ export default function AcademyCoursePlayerPage({
         saveAcademyProgressCache(data, authUser.id);
         trainingSounds.play('correct');
         success();
+        recordAcademyFunnelEvent({
+          eventType: 'lesson_complete',
+          phaseId: phase.id,
+          courseId: course.id,
+          lessonId: activeLessonMeta.id,
+          result: 'complete',
+        });
         if (data.shieldConsumed === true) {
           setShieldActivated(true);
         }
@@ -817,8 +883,30 @@ export default function AcademyCoursePlayerPage({
             }}
           >
             <div style={{ paddingBottom: 18 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                {phase.title} · Course {course.number} · Day {course.days.join('-')}
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                  {phase.title} · Course {course.number} · Day {course.days.join('-')}
+                </div>
+                {offlinePack && (
+                  <span
+                    data-offline-ready="true"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '3px 9px',
+                      borderRadius: 6,
+                      background: 'rgba(74, 222, 128, 0.14)',
+                      border: '1px solid rgba(74, 222, 128, 0.42)',
+                      color: '#86EFAC',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" />
+                    <span>Offline Ready</span>
+                  </span>
+                )}
               </div>
               <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
                 {course.title}
@@ -873,7 +961,7 @@ export default function AcademyCoursePlayerPage({
                   }}
                 >
                   <Gamepad2 size={15} aria-hidden="true" />
-                  <span>Interactive Lab: {course.labTitle}</span>
+                  <span>Interactive Lab: {effectiveLabTitle}</span>
                   {labClearedInProgress && (
                     <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
                   )}
@@ -1177,9 +1265,9 @@ export default function AcademyCoursePlayerPage({
                 </div>
               )}
 
-              <AcademyWidgetErrorBoundary label={course.labTitle || 'Interactive Course Lab'}>
+              <AcademyWidgetErrorBoundary label={effectiveLabTitle || 'Interactive Course Lab'}>
                 <LabDispatcher
-                  labId={course.labId}
+                  labId={effectiveLabId}
                   labMode={course.labMode}
                   phaseNumber={phase.number}
                   onComplete={handleLabComplete}
@@ -1341,9 +1429,9 @@ export default function AcademyCoursePlayerPage({
                       </div>
                     )}
 
-                    <AcademyWidgetErrorBoundary label={course.labTitle || 'Interactive Course Lab'}>
+                    <AcademyWidgetErrorBoundary label={effectiveLabTitle || 'Interactive Course Lab'}>
                       <LabDispatcher
-                        labId={course.labId}
+                        labId={effectiveLabId}
                         labMode={course.labMode}
                         phaseNumber={phase.number}
                         onComplete={handleLabComplete}

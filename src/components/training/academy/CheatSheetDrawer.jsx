@@ -18,6 +18,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
+  BarChart3,
   Bookmark,
   BookMarked,
   Calculator,
@@ -61,148 +62,37 @@ import {
 import {
   RANKS,
   SUITS,
+  computeExactHoldemEquity,
   resolveShowdown,
 } from '../../../lib/academy/showdownEvaluator';
+import {
+  BOOKMARK_TYPE_LABELS,
+  EQUITY_PRESETS,
+  ETIQUETTE_LAWS,
+  HAND_LADDER,
+  MAGIC_FOUR_NUMBERS,
+  OUTS_ROWS,
+  POSITION_CHEAT_ROWS,
+  POT_ODDS_ROWS,
+  SHOWDOWN_PRESETS,
+  STARTING_HAND_TIERS,
+  TOP_FIVE_TDA,
+  TRICKY_SHOWDOWNS,
+} from './cheatSheetData';
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
-
-const HAND_LADDER = [
-  { rank: 1, name: 'Royal Flush', example: 'A♠ K♠ Q♠ J♠ T♠', note: 'Highest possible hand; unbeatable.' },
-  { rank: 2, name: 'Straight Flush', example: '9♥ 8♥ 7♥ 6♥ 5♥', note: 'Five in sequence, same suit.' },
-  { rank: 3, name: 'Four Of A Kind', example: 'Q♠ Q♥ Q♦ Q♣ A♠', note: 'Quads + highest kicker.' },
-  { rank: 4, name: 'Full House', example: 'K♠ K♥ K♦ 7♣ 7♠', note: 'Three of a kind + pair (trips break ties first).' },
-  { rank: 5, name: 'Flush', example: 'A♦ J♦ 8♦ 5♦ 2♦', note: 'Any 5 same suit; beats a Straight.' },
-  { rank: 6, name: 'Straight', example: '8♣ 7♦ 6♥ 5♠ 4♣', note: '5 in sequence, mixed suits (A-2-3-4-5 is lowest).' },
-  { rank: 7, name: 'Three Of A Kind', example: '9♠ 9♥ 9♦ A♣ J♠', note: 'Set (pocket pair) or Trips (board pair).' },
-  { rank: 8, name: 'Two Pair', example: 'A♠ A♣ T♥ T♦ K♠', note: 'Highest pair wins; then 2nd pair; then kicker.' },
-  { rank: 9, name: 'One Pair', example: 'J♥ J♣ A♠ 9♦ 4♣', note: '3 kickers play; never forget your kicker.' },
-  { rank: 10, name: 'High Card', example: 'A♠ K♦ 9♣ 6♥ 2♠', note: 'No pair; compare highest card down to 5th.' },
-];
-
-const POT_ODDS_ROWS = [
-  { label: '1/4 Pot Bet', bet: 25, pot: 100 },
-  { label: '1/3 Pot Bet', bet: 33.33, pot: 100 },
-  { label: '1/2 Pot Bet', bet: 50, pot: 100 },
-  { label: '2/3 Pot Bet', bet: 66.67, pot: 100 },
-  { label: 'Full Pot Bet', bet: 100, pot: 100 },
-  { label: '1.5x Overbet', bet: 150, pot: 100 },
-];
-
-const MAGIC_FOUR_NUMBERS = [
-  { label: '1/3 Pot Bet', pctText: '20%', note: 'Need 1 In 5 Wins' },
-  { label: '1/2 Pot Bet', pctText: '25%', note: 'Need 1 In 4 Wins' },
-  { label: '2/3 Pot Bet', pctText: '29%', note: 'Need 2 In 7 Wins' },
-  { label: 'Full Pot Bet', pctText: '33%', note: 'Need 1 In 3 Wins' },
-];
-
-const OUTS_ROWS = [
-  { draw: 'Pocket Pair To Set', outs: 2 },
-  { draw: 'Gutshot Straight Draw', outs: 4 },
-  { draw: 'Two Overcards', outs: 6 },
-  { draw: 'Open-Ended Straight (OESD)', outs: 8 },
-  { draw: 'Flush Draw', outs: 9 },
-  { draw: 'Flush + Gutshot Combo', outs: 12 },
-  { draw: 'Flush + OESD Monster Draw', outs: 15 },
-];
-
-const ETIQUETTE_LAWS = [
-  'One-Chip Rule: Silently tossing ONE oversized chip facing a bet is ALWAYS a Call - say "Raise" first.',
-  'No String Bets: Announce your raise amount verbally OR move all chips in ONE continuous motion.',
-  'Verbal Is Binding: Saying "Call", "Raise", or "All-In" in turn locks your action immediately.',
-  'Act In Turn: Never fold, check, or gesture before the action reaches your seat.',
-  'Protect Your Cards: Place a chip on your hole cards; cards touching the muck are dead.',
-  'One Player To A Hand: Never discuss folded cards, react to the board, or advise anyone mid-hand.',
-  'Showdown Order: Last river aggressor shows first; if checked down, left of the Button shows first.',
-  'No Slowrolling: Flip winning hands promptly at showdown - stalling to tease is bad form.',
-  'Big Chips In Front: Always keep your highest-denomination chips visible at the front of your stack.',
-  'When In Doubt, Call Floor: Stay calm and ask the dealer to call the Floor Director for any rule dispute.',
-];
-
-const TOP_FIVE_TDA = [
-  { title: '1. Verbal Is Binding', detail: 'In-turn words ("Call", "Raise", "All-In") lock your action immediately.' },
-  { title: '2. One-Chip Rule', detail: 'One silent oversized chip facing a bet is always a Call - announce "Raise" first.' },
-  { title: '3. No String Bets', detail: 'Declare your total verbally OR push all chips in one single forward motion.' },
-  { title: '4. Protect Your Cards', detail: 'Keep a card protector or chip on your hand; mucked cards are dead.' },
-  { title: '5. One Player To A Hand', detail: 'Never coach, react to the board, or discuss folded cards during live action.' },
-];
-
-const TRICKY_SHOWDOWNS = [
-  {
-    id: 'flush-vs-straight',
-    label: 'Flush Vs Straight',
-    verdict: 'Flush Wins (#5 Beats #6)',
-    explanation: 'Any 5-card Flush always beats any Straight, even an Ace-high Broadway Straight.',
-  },
-  {
-    id: 'two-pair-kicker',
-    label: 'Two Pair Kicker',
-    verdict: 'Best 5th Card Kicker Wins',
-    explanation: 'Holdem uses the best 5 cards. If both players share the same Two Pair (e.g. A-A-T-T), the highest 5th card breaks the tie - or splits if the board holds the highest 5th card.',
-  },
-  {
-    id: 'wheel-straight',
-    label: 'Wheel Straight (A-5)',
-    verdict: '6-High Straight Beats Wheel (A-2-3-4-5)',
-    explanation: 'In A-2-3-4-5, the Ace plays low as a 1, making it a 5-high Straight - the lowest possible Straight.',
-  },
-  {
-    id: 'full-house-trips',
-    label: 'Full House Tiebreak',
-    verdict: 'Higher Three-Of-A-Kind Wins First',
-    explanation: 'K-K-K-2-2 beats Q-Q-Q-A-A every time. The pair only matters if both players hold the exact same trips.',
-  },
-];
-
-const BOOKMARK_TYPE_LABELS = {
-  takeaway: 'Key Takeaway',
-  trap: 'Beginner Trap',
-  proTip: 'Winning Habit',
-};
-
-const SHOWDOWN_PRESETS = [
-  {
-    id: 'kicker-battle',
-    label: 'Kicker Battle (A7 vs A6 on A-K-K)',
-    note: 'Both players share Two Pair (Aces & Kings), so the 5th card kicker decides the winner.',
-    playerA: ['As', '7h'],
-    playerB: ['Ad', '6c'],
-    board: ['Ac', 'Ks', 'Kd', '5h', '2s'],
-  },
-  {
-    id: 'counterfeited-two-pair',
-    label: 'Counterfeited Two Pair',
-    note: 'Player A flopped Two Pair (6s & 4s), but running Kings paired the board and counterfeited the 4s.',
-    playerA: ['6s', '4c'],
-    playerB: ['As', '6d'],
-    board: ['6h', '4d', '2c', 'Ks', 'Kd'],
-  },
-  {
-    id: 'board-plays-chop',
-    label: 'Board Plays Chopped Pot',
-    note: 'All 5 community cards form an Ace-High Broadway Straight, so both players play the board and chop.',
-    playerA: ['2h', '2d'],
-    playerB: ['9c', '8h'],
-    board: ['As', 'Ks', 'Qs', 'Jd', 'Tc'],
-  },
-  {
-    id: 'flush-vs-straight',
-    label: 'Flush vs Straight',
-    note: 'A 5-card Flush (#5) beats every Straight (#6), including strong top-end connected boards.',
-    playerA: ['Ah', '4h'],
-    playerB: ['Js', 'Td'],
-    board: ['9h', '8h', '7c', '6s', '2h'],
-  },
-];
-
-const STARTING_HAND_TIERS = [
-  { tier: 'Tier 1: Premiums', hands: 'AA, KK, QQ, JJ, AKs, AKo', play: 'Open / 3-Bet From Any Seat' },
-  { tier: 'Tier 2: Strong', hands: 'TT, 99, AQs, AJs, KQs, AQo', play: 'Open From All Seats; Value-Driven' },
-  { tier: 'Tier 3: Playable', hands: '88-66, ATs, KJs, QJs, JTs, T9s, 98s', play: 'Open From Middle / Late Position' },
-  { tier: 'Tier 4: Late Speculative', hands: '55-22, A9s-A2s, 87s, 76s, 65s', play: 'Best On Cutoff / Button Deep-Stacked' },
-];
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const RANK_OPTIONS = [...RANKS].reverse();
+const FULL_DECK_CODES = RANKS.flatMap((r) => SUITS.map((s) => `${r}${s}`));
+const EQUITY_STREET_OPTIONS = [
+  { count: 0, label: 'Preflop (0)' },
+  { count: 3, label: 'Flop (3)' },
+  { count: 4, label: 'Turn (4)' },
+  { count: 5, label: 'River (5)' },
+];
 
 function formatCardFaceRank(code) {
   if (!code || typeof code !== 'string') return '';
@@ -380,6 +270,12 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const [showdownB, setShowdownB] = useState(SHOWDOWN_PRESETS[0].playerB);
   const [showdownBoard, setShowdownBoard] = useState(SHOWDOWN_PRESETS[0].board);
   const [activeShowdownSlot, setActiveShowdownSlot] = useState({ group: 'playerA', index: 0 });
+  const [equityPresetId, setEquityPresetId] = useState(EQUITY_PRESETS[1].id);
+  const [equityHero, setEquityHero] = useState([...EQUITY_PRESETS[1].hero]);
+  const [equityVillain, setEquityVillain] = useState([...EQUITY_PRESETS[1].villain]);
+  const [equityBoardFull, setEquityBoardFull] = useState([...EQUITY_PRESETS[1].board]);
+  const [equityBoardCount, setEquityBoardCount] = useState(EQUITY_PRESETS[1].boardCount);
+  const [activeEquitySlot, setActiveEquitySlot] = useState({ group: 'hero', index: 0 });
   const printCleanupRef = useRef(null);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -436,6 +332,30 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         onClose?.();
         return;
       }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const container = dialogRef.current;
+        const focusables = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          container.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const activeEl = document.activeElement;
+        if (e.shiftKey) {
+          if (!container.contains(activeEl) || activeEl === first || activeEl === container) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!container.contains(activeEl) || activeEl === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       const target = e.target;
       const tag = String(target?.tagName || '').toUpperCase();
       if (
@@ -469,6 +389,16 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const showdownResult = useMemo(
     () => resolveShowdown(showdownA, showdownB, showdownBoard),
     [showdownA, showdownB, showdownBoard]
+  );
+
+  const activeEquityBoard = useMemo(
+    () => equityBoardFull.slice(0, equityBoardCount),
+    [equityBoardFull, equityBoardCount]
+  );
+
+  const equityResult = useMemo(
+    () => computeExactHoldemEquity(equityHero, equityVillain, activeEquityBoard),
+    [equityHero, equityVillain, activeEquityBoard]
   );
 
   if (!isOpen) return null;
@@ -542,6 +472,100 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
     const preferred = `${activeRank}${nextSuit}`;
     if (otherUsedCards.has(preferred)) return;
     setSlotCode(activeShowdownSlot, preferred);
+  }
+
+  function applyEquityPreset(preset) {
+    setEquityPresetId(preset.id);
+    setEquityHero([...preset.hero]);
+    setEquityVillain([...preset.villain]);
+    setEquityBoardFull([...preset.board]);
+    setEquityBoardCount(preset.boardCount);
+    setActiveEquitySlot({ group: 'hero', index: 0 });
+  }
+
+  function handleSelectEquityBoardCount(nextCount) {
+    setEquityPresetId(null);
+    setEquityBoardCount(nextCount);
+    if (nextCount > 0) {
+      setEquityBoardFull((prev) => {
+        const used = new Set([...equityHero, ...equityVillain]);
+        return prev.map((code, idx) => {
+          if (idx >= nextCount) return code;
+          if (!used.has(code)) {
+            used.add(code);
+            return code;
+          }
+          const replacement = FULL_DECK_CODES.find((c) => !used.has(c)) || code;
+          used.add(replacement);
+          return replacement;
+        });
+      });
+    }
+    if (activeEquitySlot.group === 'board' && activeEquitySlot.index >= nextCount) {
+      setActiveEquitySlot({ group: 'hero', index: 0 });
+    }
+  }
+
+  function getEquitySlotCode(slot) {
+    if (slot.group === 'hero') return equityHero[slot.index] || 'As';
+    if (slot.group === 'villain') return equityVillain[slot.index] || 'Kh';
+    return equityBoardFull[slot.index] || '9s';
+  }
+
+  function setEquitySlotCode(slot, nextCode) {
+    setEquityPresetId(null);
+    if (slot.group === 'hero') {
+      setEquityHero((prev) => prev.map((c, i) => (i === slot.index ? nextCode : c)));
+    } else if (slot.group === 'villain') {
+      setEquityVillain((prev) => prev.map((c, i) => (i === slot.index ? nextCode : c)));
+    } else {
+      setEquityBoardFull((prev) => prev.map((c, i) => (i === slot.index ? nextCode : c)));
+    }
+  }
+
+  function getActiveEquitySlotLabel(slot) {
+    if (slot.group === 'hero') return `Hero - Card ${slot.index + 1}`;
+    if (slot.group === 'villain') return `Villain - Card ${slot.index + 1}`;
+    const boardLabels = ['Flop 1', 'Flop 2', 'Flop 3', 'Turn', 'River'];
+    return `Board - ${boardLabels[slot.index] || `Card ${slot.index + 1}`}`;
+  }
+
+  const activeEquityCode = getEquitySlotCode(activeEquitySlot);
+  const activeEquityRank = activeEquityCode[0] || 'A';
+  const activeEquitySuit = activeEquityCode[1] || 's';
+
+  const equityOtherUsedCards = new Set();
+  equityHero.forEach((c, idx) => {
+    if (!(activeEquitySlot.group === 'hero' && activeEquitySlot.index === idx)) {
+      equityOtherUsedCards.add(c);
+    }
+  });
+  equityVillain.forEach((c, idx) => {
+    if (!(activeEquitySlot.group === 'villain' && activeEquitySlot.index === idx)) {
+      equityOtherUsedCards.add(c);
+    }
+  });
+  activeEquityBoard.forEach((c, idx) => {
+    if (!(activeEquitySlot.group === 'board' && activeEquitySlot.index === idx)) {
+      equityOtherUsedCards.add(c);
+    }
+  });
+
+  function handleSelectEquityRank(nextRank) {
+    const preferred = `${nextRank}${activeEquitySuit}`;
+    if (!equityOtherUsedCards.has(preferred)) {
+      setEquitySlotCode(activeEquitySlot, preferred);
+      return;
+    }
+    const availableSuit = SUITS.find((s) => !equityOtherUsedCards.has(`${nextRank}${s}`));
+    if (!availableSuit) return;
+    setEquitySlotCode(activeEquitySlot, `${nextRank}${availableSuit}`);
+  }
+
+  function handleSelectEquitySuit(nextSuit) {
+    const preferred = `${activeEquityRank}${nextSuit}`;
+    if (equityOtherUsedCards.has(preferred)) return;
+    setEquitySlotCode(activeEquitySlot, preferred);
   }
 
   function handleToggleQuizMode() {
@@ -700,6 +724,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const tabs = [
     { id: 'rankings', label: 'Rankings', Icon: Layers },
     { id: 'showdown', label: 'Showdown', Icon: Swords },
+    { id: 'equity', label: 'Equity Calc', Icon: BarChart3 },
     { id: 'positions', label: 'Positions', Icon: Compass },
     { id: 'math', label: 'Math', Icon: Calculator },
     { id: 'etiquette', label: 'Live Rules', Icon: ShieldAlert },
@@ -712,6 +737,15 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const handBObj = HAND_LADDER.find((h) => h.rank === handBRank) || HAND_LADDER[5];
   const trickySpot = TRICKY_SHOWDOWNS.find((t) => t.id === activeTrickyId) || null;
   const activeShowdownPreset = SHOWDOWN_PRESETS.find((p) => p.id === showdownPresetId) || null;
+  const activeEquityPreset = EQUITY_PRESETS.find((p) => p.id === equityPresetId) || null;
+  const equityMethodBadge =
+    equityBoardCount === 3
+      ? `Exact (${equityResult?.totalBoards || 990} Runouts)`
+      : equityBoardCount === 4
+        ? `Exact (${equityResult?.totalBoards || 44} Runouts)`
+        : equityBoardCount === 5
+          ? 'Exact (1 Runout)'
+          : '1,000-Runout Estimate';
   const bestFiveASet = new Set(showdownResult?.playerA?.bestFive || []);
   const bestFiveBSet = new Set(showdownResult?.playerB?.bestFive || []);
 
@@ -1172,7 +1206,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   </span>
                 </div>
                 <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. Best 5-Card Hold&apos;Em Hand Wins.
+                  Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. Best 5-Card Holdem Hand Wins.
                 </p>
 
                 {/* 4 Iconic Beginner Presets */}
@@ -1503,6 +1537,402 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             </div>
           )}
 
+          {tab === 'equity' && (
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(0, 212, 255, 0.34)',
+                  display: 'grid',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <BarChart3 size={16} color="#00D4FF" aria-hidden="true" />
+                    <h3 style={{ margin: 0, fontSize: 15, color: '#00D4FF' }}>
+                      Instant Exact 2-Hand Equity Calculator
+                    </h3>
+                  </div>
+                  <span
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 4,
+                      background: equityResult?.exact ? 'rgba(74, 222, 128, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                      border: equityResult?.exact
+                        ? '1px solid rgba(74, 222, 128, 0.42)'
+                        : '1px solid rgba(56, 189, 248, 0.36)',
+                      color: equityResult?.exact ? '#86EFAC' : '#BAE6FD',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    {equityMethodBadge}
+                  </span>
+                </div>
+
+                <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
+                  Pick Hero Cards, Villain Cards, And Any Street (0, 3, 4, Or 5 Board Cards) For Instant Heads-Up Win, Tie, And Equity Math.
+                </p>
+
+                {/* Quick Matchup Presets */}
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>
+                    Quick Equity Presets:
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {EQUITY_PRESETS.map((preset) => {
+                      const active = equityPresetId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => applyEquityPreset(preset)}
+                          style={{
+                            minHeight: 36,
+                            padding: '5px 10px',
+                            borderRadius: 6,
+                            border: active
+                              ? '1px solid #00D4FF'
+                              : '1px solid rgba(148, 163, 184, 0.25)',
+                            background: active ? 'rgba(0, 212, 255, 0.16)' : '#0B1220',
+                            color: active ? '#E0F2FE' : '#BAE6FD',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {activeEquityPreset && (
+                    <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
+                      {activeEquityPreset.note}
+                    </div>
+                  )}
+                </div>
+
+                {/* Street Selector (0 / 3 / 4 / 5 Board Cards) */}
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>
+                    Board Street (Community Cards):
+                  </span>
+                  <div role="group" aria-label="Equity Calculator Board Street" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {EQUITY_STREET_OPTIONS.map((opt) => {
+                      const active = equityBoardCount === opt.count;
+                      return (
+                        <button
+                          key={opt.count}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleSelectEquityBoardCount(opt.count)}
+                          style={{
+                            minHeight: 36,
+                            padding: '0 10px',
+                            borderRadius: 6,
+                            border: active ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
+                            background: active ? 'rgba(74, 222, 128, 0.16)' : '#0B1220',
+                            color: active ? '#86EFAC' : '#CBD5E1',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live Visual Split Equity Bar */}
+                {equityResult?.error ? (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: 12,
+                      borderRadius: 8,
+                      background: 'rgba(248, 113, 113, 0.14)',
+                      border: '1px solid rgba(248, 113, 113, 0.4)',
+                      color: '#FCA5A5',
+                      fontSize: 13,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {equityResult.error}
+                  </div>
+                ) : (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                      padding: 12,
+                      borderRadius: 8,
+                      background: '#0B1220',
+                      border: '1px solid rgba(0, 212, 255, 0.32)',
+                      display: 'grid',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4ADE80' }}>
+                        Hero Win: {equityResult.winAPct.toFixed(1)}% (Eq {equityResult.equityAPct.toFixed(1)}%)
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
+                        Tie: {equityResult.tiePct.toFixed(1)}%
+                      </span>
+                      <span style={{ fontSize: 12.5, fontWeight: 800, color: '#FCA5A5' }}>
+                        Villain Win: {equityResult.winBPct.toFixed(1)}% (Eq {equityResult.equityBPct.toFixed(1)}%)
+                      </span>
+                    </div>
+
+                    <div
+                      aria-label={`Hero Win ${equityResult.winAPct}%, Tie ${equityResult.tiePct}%, Villain Win ${equityResult.winBPct}%`}
+                      style={{
+                        height: 16,
+                        borderRadius: 6,
+                        background: '#040D18',
+                        border: '1px solid rgba(148, 163, 184, 0.28)',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        width: '100%',
+                      }}
+                    >
+                      {equityResult.winAPct > 0 && (
+                        <div
+                          style={{
+                            width: `${equityResult.winAPct}%`,
+                            background: '#4ADE80',
+                            transition: 'width 0.2s ease',
+                          }}
+                        />
+                      )}
+                      {equityResult.tiePct > 0 && (
+                        <div
+                          style={{
+                            width: `${equityResult.tiePct}%`,
+                            background: '#38BDF8',
+                            transition: 'width 0.2s ease',
+                          }}
+                        />
+                      )}
+                      {equityResult.winBPct > 0 && (
+                        <div
+                          style={{
+                            width: `${equityResult.winBPct}%`,
+                            background: '#F87171',
+                            transition: 'width 0.2s ease',
+                          }}
+                        />
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                      <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
+                        <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Hero Win</div>
+                        <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{equityResult.winAPct.toFixed(1)}%</strong>
+                      </div>
+                      <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                        <div style={{ fontSize: 12, color: '#BAE6FD', fontWeight: 700 }}>Tie / Split</div>
+                        <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{equityResult.tiePct.toFixed(1)}%</strong>
+                      </div>
+                      <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
+                        <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>Villain Win</div>
+                        <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{equityResult.winBPct.toFixed(1)}%</strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Hero & Villain Hole Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 8,
+                      background: '#0B1220',
+                      border: '1px solid rgba(74, 222, 128, 0.32)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: '#86EFAC' }}>Hero Hand (2 Cards)</strong>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {equityHero.map((code, idx) => (
+                        <ShowdownCardChip
+                          key={`eq-hero-${idx}`}
+                          code={code}
+                          fourColor={prefs.fourColorDeck}
+                          selected={activeEquitySlot.group === 'hero' && activeEquitySlot.index === idx}
+                          highlighted={false}
+                          onClick={() => setActiveEquitySlot({ group: 'hero', index: idx })}
+                          ariaLabel={`Select Hero Card ${idx + 1}, currently ${code}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 8,
+                      background: '#0B1220',
+                      border: '1px solid rgba(248, 113, 113, 0.32)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: '#FCA5A5' }}>Villain Hand (2 Cards)</strong>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {equityVillain.map((code, idx) => (
+                        <ShowdownCardChip
+                          key={`eq-vil-${idx}`}
+                          code={code}
+                          fourColor={prefs.fourColorDeck}
+                          selected={activeEquitySlot.group === 'villain' && activeEquitySlot.index === idx}
+                          highlighted={false}
+                          onClick={() => setActiveEquitySlot({ group: 'villain', index: idx })}
+                          ariaLabel={`Select Villain Card ${idx + 1}, currently ${code}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Active Community Board */}
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 8,
+                    background: '#0B1220',
+                    border: '1px solid rgba(0, 212, 255, 0.22)',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <strong style={{ fontSize: 13, color: '#BAE6FD' }}>
+                    Community Board ({equityBoardCount} {equityBoardCount === 1 ? 'Card' : 'Cards'})
+                  </strong>
+                  {activeEquityBoard.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {activeEquityBoard.map((code, idx) => (
+                        <ShowdownCardChip
+                          key={`eq-bd-${idx}`}
+                          code={code}
+                          fourColor={prefs.fourColorDeck}
+                          selected={activeEquitySlot.group === 'board' && activeEquitySlot.index === idx}
+                          highlighted={false}
+                          onClick={() => setActiveEquitySlot({ group: 'board', index: idx })}
+                          ariaLabel={`Select Equity Board Card ${idx + 1}, currently ${code}`}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 12.5, color: '#94A3B8' }}>
+                      Preflop All-In Equity (0 Board Cards). Choose Flop, Turn, Or River Above To Lock Specific Community Cards.
+                    </div>
+                  )}
+                </div>
+
+                {/* Duplicate-Prevented Card Picker */}
+                <div
+                  className="sp-no-print"
+                  style={{
+                    padding: 10,
+                    borderRadius: 8,
+                    background: '#040D18',
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>
+                      Editing: {getActiveEquitySlotLabel(activeEquitySlot)}
+                    </span>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                      Pick Rank &amp; Suit
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {RANK_OPTIONS.map((r) => {
+                      const isCurRank = activeEquityRank === r;
+                      const allSuitsUsed = SUITS.every((s) => equityOtherUsedCards.has(`${r}${s}`));
+                      return (
+                        <button
+                          key={`eq-pick-r-${r}`}
+                          type="button"
+                          disabled={allSuitsUsed}
+                          aria-pressed={isCurRank}
+                          onClick={() => handleSelectEquityRank(r)}
+                          style={{
+                            minWidth: 34,
+                            minHeight: 34,
+                            borderRadius: 5,
+                            border: isCurRank
+                              ? '1px solid #00D4FF'
+                              : '1px solid rgba(148, 163, 184, 0.25)',
+                            background: isCurRank ? 'rgba(0, 212, 255, 0.2)' : '#0B1220',
+                            color: isCurRank ? '#FFFFFF' : '#CBD5E1',
+                            fontSize: 12.5,
+                            fontWeight: 800,
+                            opacity: allSuitsUsed ? 0.4 : 1,
+                            cursor: allSuitsUsed ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          {r === 'T' ? '10' : r}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                    {SUITS.map((s) => {
+                      const palette = getSuitPalette(s, prefs.fourColorDeck, false);
+                      const candidate = `${activeEquityRank}${s}`;
+                      const isUsedElsewhere = equityOtherUsedCards.has(candidate);
+                      const isCurSuit = activeEquitySuit === s;
+                      const suitNames = { s: 'Spades', h: 'Hearts', d: 'Diamonds', c: 'Clubs' };
+                      return (
+                        <button
+                          key={`eq-pick-s-${s}`}
+                          type="button"
+                          disabled={isUsedElsewhere}
+                          aria-pressed={isCurSuit}
+                          onClick={() => handleSelectEquitySuit(s)}
+                          style={{
+                            minHeight: 38,
+                            borderRadius: 6,
+                            border: isCurSuit
+                              ? `2px solid ${palette.fg}`
+                              : `1px solid ${palette.border}`,
+                            background: isCurSuit ? palette.bg : '#0B1220',
+                            color: palette.fg,
+                            fontSize: 13,
+                            fontWeight: 800,
+                            cursor: isUsedElsewhere ? 'not-allowed' : 'pointer',
+                            opacity: isUsedElsewhere ? 0.4 : 1,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          <span>{palette.symbol}</span>
+                          <span style={{ fontSize: 12 }}>{suitNames[s]}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {tab === 'positions' && (
             <div style={{ display: 'grid', gap: 12 }}>
               <div style={{ padding: 12, borderRadius: 8, background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.25)' }}>
@@ -1512,14 +1942,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   <strong>Postflop (Flop/Turn/River):</strong> Starts Immediately Left Of The Dealer Button (<strong>SB</strong>) And Ends With The <strong>Button (BTN)</strong>.
                 </p>
               </div>
-              {[
-                { seat: 'UTG (Under The Gun)', open: 'About 15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
-                { seat: 'HJ / MP (Hijack / Middle)', open: 'About 20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
-                { seat: 'CO (Cutoff)', open: 'About 28%', note: 'Second-best seat. Only the Button has position on you.' },
-                { seat: 'BTN (Dealer Button)', open: 'About 42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
-                { seat: 'SB (Small Blind)', open: 'Raise Or Fold', note: 'Worst postflop seat (acts first every street). Avoid weak limping.' },
-                { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action - good pot odds to defend.' },
-              ].map((row) => (
+              {POSITION_CHEAT_ROWS.map((row) => (
                 <div
                   key={row.seat}
                   style={{

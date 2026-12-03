@@ -55,9 +55,13 @@ import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
   clearAcademyProgressCache,
   flushOfflineCompletionQueue,
+  listOfflineCachedPhases,
   loadAcademyProgressCache,
   saveAcademyProgressCache,
+  savePhasePackOffline,
 } from '../../../../src/lib/academy/offlineCache';
+import { loadPhaseLessons } from '../../../../src/content/academy/phases/loadPhaseLessons';
+import { recordAcademyFunnelEvent } from '../../../../src/lib/academy/academyTelemetry';
 import {
   buildCoachingDossierMarkdown,
   downloadStudyScheduleIcs,
@@ -154,11 +158,142 @@ const ChallengeFriendDuelCard = dynamic(
 );
 
 const DAILY_PACE_STORAGE_KEY = 'sp_academy_daily_pace_v1';
+const GRAD_BRIDGE_STORAGE_KEY = 'sp_academy_grad_bridge_v1';
 const DAILY_PACE_OPTIONS = Object.freeze([
   { id: '10m', label: '10 Min / Day', lessonsPerDay: 2 },
   { id: '15m', label: '15 Min / Day', lessonsPerDay: 3 },
   { id: '30m', label: '30 Min / Day', lessonsPerDay: 6 },
 ]);
+
+const GRADUATE_BRIDGE_DRILLS = Object.freeze([
+  {
+    id: 'bridge-preflop-open',
+    label: 'Complete 20 Hands In Preflop Opening Ranges (100bb Cash)',
+    href: '/hub/training?autoLaunch=cash-001',
+    area: 'Preflop Discipline',
+  },
+  {
+    id: 'bridge-bb-defense',
+    label: 'Score 80%+ In Big Blind Defense Vs Button Raises',
+    href: '/hub/training?autoLaunch=cash-003',
+    area: 'Blind Defense',
+  },
+  {
+    id: 'bridge-flop-cbet',
+    label: 'Run 15 Flop Continuation-Bet Spots Across Dry & Wet Boards',
+    href: '/hub/training?autoLaunch=cash-002',
+    area: 'Flop C-Betting',
+  },
+  {
+    id: 'bridge-turn-barrel',
+    label: 'Drill 15 Turn Barrel & Check-Back Decision Nodes',
+    href: '/hub/training?autoLaunch=cash-024',
+    area: 'Turn Play',
+  },
+  {
+    id: 'bridge-river-value',
+    label: 'Complete 15 Thin River Value & Bluff-Catching Spots',
+    href: '/hub/training?autoLaunch=cash-012',
+    area: 'River Decisions',
+  },
+  {
+    id: 'bridge-felt-tier5',
+    label: 'Clear Felt Lab Tier 5 (Training Wheels Off) Or Log Session #1',
+    href: '/hub/training/academy/felt-lab?tier=5',
+    area: 'Live Transition',
+  },
+]);
+
+const LAB_ROUTE_BY_ID = Object.freeze({
+  'showdown-judge': {
+    phaseNumber: 1,
+    href: '/hub/training/academy/phase-1/course-1-2?tab=lab',
+    label: 'Showdown Judge Lab',
+  },
+  'table-flow': {
+    phaseNumber: 1,
+    href: '/hub/training/academy/phase-1/course-1-3?tab=lab',
+    label: 'Table Flow Simulator Lab',
+  },
+  'position-radar': {
+    phaseNumber: 1,
+    href: '/hub/training/academy/phase-1/course-1-4?tab=lab',
+    label: 'Position Radar Lab',
+  },
+  'lingo-decoder': {
+    phaseNumber: 2,
+    href: '/hub/training/academy/phase-2/course-2-1?tab=lab',
+    label: 'Lingo Decoder Lab',
+  },
+  'floor-ruling': {
+    phaseNumber: 2,
+    href: '/hub/training/academy/phase-2/course-2-2?tab=lab',
+    label: 'TDA Floor Ruling Lab',
+  },
+  'chip-stack-speed': {
+    phaseNumber: 2,
+    href: '/hub/training/academy/phase-2/course-2-3?tab=lab',
+    label: 'Chip Stack Speed Lab',
+  },
+  'hand-matrix': {
+    phaseNumber: 3,
+    href: '/hub/training/academy/phase-3/course-3-1?tab=lab',
+    label: 'Hand Matrix Tier Lab',
+  },
+  'pot-odds-outs': {
+    phaseNumber: 3,
+    href: '/hub/training/academy/phase-3/course-3-4?tab=lab',
+    label: 'Outs & Pot Odds Speed Lab',
+  },
+  'board-texture': {
+    phaseNumber: 4,
+    href: '/hub/training/academy/phase-4/course-4-1?tab=lab',
+    label: 'Board Texture Action Lab',
+  },
+  'felt-lab': {
+    phaseNumber: 1,
+    href: '/hub/training/academy/felt-lab',
+    label: 'The Felt Lab 6-Max Table',
+  },
+});
+
+function buildDuelOgImageUrl(rawDuel) {
+  const raw = String(rawDuel || '').trim();
+  if (!raw || raw.length > 512) return null;
+  try {
+    const normalized = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + '='.repeat(padLen);
+    let jsonStr = '';
+    if (typeof window !== 'undefined' && typeof window.atob === 'function') {
+      const binary = window.atob(padded);
+      const pctEncoded = Array.from(binary)
+        .map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)
+        .join('');
+      jsonStr = decodeURIComponent(pctEncoded);
+    } else if (typeof Buffer !== 'undefined') {
+      jsonStr = Buffer.from(padded, 'base64').toString('utf8');
+    }
+    const parsed = JSON.parse(jsonStr);
+    if (!parsed || typeof parsed !== 'object' || Number(parsed.v) !== 1) return null;
+    const total = Math.min(10, Math.max(1, Math.round(Number(parsed.total) || 5)));
+    const score = Math.min(total, Math.max(0, Math.round(Number(parsed.score) || 0)));
+    const name = String(parsed.name || 'Academy Challenger').trim().slice(0, 32) || 'Academy Challenger';
+    const seed = String(parsed.seed || '').trim().slice(0, 18);
+    const mode = parsed.mode === 'floor' ? 'floor' : 'showdown';
+    const params = new URLSearchParams({
+      duel: '1',
+      name,
+      score: String(score),
+      total: String(total),
+      mode,
+    });
+    if (seed) params.set('seed', seed);
+    return `/api/og/academy-certificate?${params.toString()}`;
+  } catch {
+    return '/api/og/academy-certificate?duel=1';
+  }
+}
 
 const ACADEMY_COURSE_SCHEMA = {
   '@context': 'https://schema.org',
@@ -166,6 +301,7 @@ const ACADEMY_COURSE_SCHEMA = {
   name: 'Smarter.Poker Zero-To-Hero Poker Academy',
   description:
     'A Free 30-Day Interactive Poker Course Taking Complete Beginners Through Hand Rankings, Mechanics, 120+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop And Postflop Strategy, Exploits, And Mental Game. Play-Credit Only, No Real-Money Gambling.',
+  url: 'https://smarter.poker/hub/training/academy',
   provider: {
     '@type': 'Organization',
     name: 'Smarter.Poker',
@@ -179,6 +315,27 @@ const ACADEMY_COURSE_SCHEMA = {
     courseMode: 'online',
     courseWorkload: 'PT15H',
   },
+  hasPart: ACADEMY_PHASES.flatMap((phase) =>
+    phase.courses.map((course) => ({
+      '@type': 'Course',
+      name: `Course ${course.number}: ${course.title}`,
+      description: `${phase.title} (${phase.daysLabel}) - ${course.labTitle}`,
+      url: `https://smarter.poker/hub/training/academy/${phase.id}/${course.id}`,
+    }))
+  ),
+};
+
+const ACADEMY_CURRICULUM_ITEMLIST_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Zero-To-Hero Poker Academy 5 Phases & 20 Courses',
+  numberOfItems: ACADEMY_PHASES.reduce((acc, p) => acc + p.courses.length, 0),
+  itemListElement: ACADEMY_PHASES.flatMap((phase) => phase.courses).map((course, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: `Course ${course.number}: ${course.title}`,
+    url: `https://smarter.poker/hub/training/academy/${course.phaseId}/${course.id}`,
+  })),
 };
 
 const ACADEMY_FAQ_SCHEMA = {
@@ -307,7 +464,7 @@ const ACADEMY_COMMAND_CSS = `
 }
 `;
 
-export default function PokerAcademyCommandCenter() {
+export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const router = useRouter();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -326,8 +483,12 @@ export default function PokerAcademyCommandCenter() {
   const [guestProgress, setGuestProgress] = useState(null);
   const [lastVisited, setLastVisited] = useState(null);
   const [smartSessionOpen, setSmartSessionOpen] = useState(false);
+  const [weakestWarmupOpen, setWeakestWarmupOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [icsHour, setIcsHour] = useState(20);
+  const [cachedPhases, setCachedPhases] = useState([]);
+  const [savingOfflinePhaseId, setSavingOfflinePhaseId] = useState(null);
+  const [gradBridgeCompleted, setGradBridgeCompleted] = useState([]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -336,14 +497,58 @@ export default function PokerAcademyCommandCenter() {
       if (saved && DAILY_PACE_OPTIONS.some((opt) => opt.id === saved)) {
         setDailyPaceId(saved);
       }
+      const savedBridge = window.localStorage.getItem(GRAD_BRIDGE_STORAGE_KEY);
+      if (savedBridge) {
+        const parsed = JSON.parse(savedBridge);
+        if (Array.isArray(parsed)) {
+          const validIds = new Set(GRADUATE_BRIDGE_DRILLS.map((d) => d.id));
+          setGradBridgeCompleted(parsed.filter((id) => validIds.has(id)));
+        }
+      }
     } catch {
       // Ignore storage read restrictions
     }
+    setCachedPhases(listOfflineCachedPhases());
     const g = loadGuestProgress();
     if (hasGuestProgress(g)) setGuestProgress(g);
     const visited = loadLastVisited();
     if (visited) setLastVisited(visited);
   }, []);
+
+  const handleToggleGradBridgeDrill = useCallback((drillId) => {
+    setGradBridgeCompleted((prev) => {
+      const exists = prev.includes(drillId);
+      const next = exists ? prev.filter((id) => id !== drillId) : [...prev, drillId];
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(GRAD_BRIDGE_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage write restrictions
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSavePhaseOffline = useCallback(async (phaseId, phaseNumber) => {
+    if (!phaseId || savingOfflinePhaseId) return;
+    setSavingOfflinePhaseId(phaseId);
+    try {
+      const lessonsMap = await loadPhaseLessons(phaseId);
+      const saved = savePhasePackOffline(phaseId, lessonsMap);
+      if (saved) {
+        setCachedPhases(listOfflineCachedPhases());
+        recordAcademyFunnelEvent({ eventType: 'offline_pack_save', phaseId });
+        setSyncNotice(
+          `Saved Phase ${phaseNumber} Offline (${countLabel(saved.lessonCount, 'Lesson')} Ready For Commute / Flight Mode).`
+        );
+      }
+    } catch {
+      setSyncNotice('Could Not Save Phase Pack Offline Right Now. Please Retry While Connected.');
+    } finally {
+      setSavingOfflinePhaseId(null);
+    }
+  }, [savingOfflinePhaseId]);
 
   function handleSelectDailyPace(paceId) {
     if (!DAILY_PACE_OPTIONS.some((opt) => opt.id === paceId)) return;
@@ -363,7 +568,14 @@ export default function PokerAcademyCommandCenter() {
       ? router.query.challenge
       : '';
   const querySeed = typeof router.query.seed === 'string' ? router.query.seed.trim() : '';
-  const queryDuel = typeof router.query.duel === 'string' ? router.query.duel.trim() : '';
+  const queryDuel =
+    typeof router.query.duel === 'string' && router.query.duel.trim()
+      ? router.query.duel.trim()
+      : String(ssrDuelQuery || '').trim();
+  const dynamicDuelOgImage = useMemo(
+    () => (queryDuel ? buildDuelOgImageUrl(queryDuel) : null),
+    [queryDuel]
+  );
 
   useEffect(() => {
     if (router.isReady && (queryChallenge || queryDuel)) {
@@ -631,12 +843,114 @@ export default function PokerAcademyCommandCenter() {
         ? matched
         : { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab 6-Max Practice Table' };
     return {
+      id: key || 'rules',
+      phaseNumber: matched.phaseNumber || 1,
       name: pick?.name || 'Rules & Mechanics',
       scorePct: Number(pick?.scorePct || 0),
       href: safeTarget.href,
       label: safeTarget.label,
     };
   }, [pillars, highestUnlockedPhase]);
+
+  const cachedPhaseMap = useMemo(() => {
+    const map = {};
+    for (const item of cachedPhases) {
+      if (item?.phaseId) map[item.phaseId] = item;
+    }
+    return map;
+  }, [cachedPhases]);
+
+  const weakestSpotPlan = useMemo(() => {
+    const dueReviews = Array.isArray(progress?.dueReviews) ? progress.dueReviews : [];
+    const leakRadar = Array.isArray(progress?.beginnerLeakRadar) ? progress.beginnerLeakRadar : [];
+    const activeVaultTags = [
+      ...dueReviews.map((r) => r?.concept_tag || r?.conceptTag),
+      ...leakRadar.map((l) => l?.conceptTag || l?.label),
+    ]
+      .filter(Boolean)
+      .map((tag) =>
+        String(tag)
+          .replace(/[_-]+/g, ' ')
+          .trim()
+          .replace(/\b\w/g, (c) => c.toUpperCase())
+      );
+    const uniqueVaultTags = [...new Set(activeVaultTags)].slice(0, 3);
+
+    // Find lowest-scoring unlocked lab from labSummary.bestByLab, else fall back to weakestPillar lab
+    const bestByLab = progress?.labSummary?.bestByLab || {};
+    let lowestLab = null;
+    for (const [labId, stats] of Object.entries(bestByLab)) {
+      const meta = LAB_ROUTE_BY_ID[labId];
+      if (!meta || meta.phaseNumber > highestUnlockedPhase) continue;
+      const acc = Number(stats?.bestAccuracyPct ?? stats?.lastAccuracyPct ?? 100);
+      if (!Number.isFinite(acc)) continue;
+      if (!lowestLab || acc < lowestLab.accuracyPct) {
+        lowestLab = {
+          labId,
+          label: meta.label,
+          href: meta.href,
+          accuracyPct: Math.round(acc),
+        };
+      }
+    }
+    if (!lowestLab) {
+      lowestLab = {
+        labId: 'weakest-pillar-lab',
+        label: weakestPillar.label,
+        href: weakestPillar.href,
+        accuracyPct: null,
+      };
+    }
+
+    // Find highest-leverage review lesson in the weakest unlocked phase
+    const targetPhase =
+      ACADEMY_PHASES.find((p) => p.number === Math.min(weakestPillar.phaseNumber || 1, highestUnlockedPhase)) ||
+      ACADEMY_PHASES[0];
+    const phaseCourseLessons = targetPhase.courses.flatMap((c) =>
+      c.lessons.map((l) => ({
+        ...l,
+        phaseId: targetPhase.id,
+        courseId: c.id,
+      }))
+    );
+    const reviewLesson =
+      phaseCourseLessons.find((l) => !completedSet.has(l.id)) ||
+      phaseCourseLessons[0] ||
+      nextLesson;
+    const reviewLessonHref = `/hub/training/academy/${reviewLesson.phaseId}/${reviewLesson.courseId}?lesson=${encodeURIComponent(reviewLesson.id)}`;
+
+    const primaryLaunch =
+      authUser?.id && dueWarmupCount > 0
+        ? {
+            href: '#mistake-vault',
+            label: `Clear ${countLabel(dueWarmupCount, 'Mistake Vault Spot')} Now`,
+            isAnchor: true,
+          }
+        : {
+            href: lowestLab.href,
+            label: `Launch ${lowestLab.label}`,
+            isAnchor: false,
+          };
+
+    return {
+      weakestPillar,
+      uniqueVaultTags,
+      lowestLab,
+      reviewLesson,
+      reviewLessonHref,
+      primaryLaunch,
+    };
+  }, [
+    progress?.dueReviews,
+    progress?.beginnerLeakRadar,
+    progress?.labSummary?.bestByLab,
+    highestUnlockedPhase,
+    weakestPillar,
+    completedSet,
+    nextLesson,
+    authUser?.id,
+    dueWarmupCount,
+  ]);
 
   const resumeHref = lastVisited?.phaseId && lastVisited?.courseId
     ? `/hub/training/academy/${lastVisited.phaseId}/${lastVisited.courseId}${
@@ -720,9 +1034,14 @@ export default function PokerAcademyCommandCenter() {
         title="Zero-To-Hero Poker Academy"
         description="Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 120+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice."
         canonical="/hub/training/academy"
+        ogImage={dynamicDuelOgImage || undefined}
         jsonLd={ACADEMY_COURSE_SCHEMA}
       />
       <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_CURRICULUM_ITEMLIST_SCHEMA) }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_FAQ_SCHEMA) }}
@@ -1062,6 +1381,33 @@ export default function PokerAcademyCommandCenter() {
 
                   <button
                     type="button"
+                    aria-expanded={weakestWarmupOpen}
+                    onClick={() => setWeakestWarmupOpen((prev) => !prev)}
+                    style={{
+                      minHeight: 46,
+                      padding: '0 16px',
+                      borderRadius: 8,
+                      border: weakestWarmupOpen
+                        ? '1px solid #00D4FF'
+                        : '1px solid rgba(0, 212, 255, 0.48)',
+                      background: weakestWarmupOpen
+                        ? 'rgba(0, 212, 255, 0.22)'
+                        : 'rgba(0, 212, 255, 0.12)',
+                      color: '#E0F2FE',
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    <Target size={16} color="#00D4FF" aria-hidden="true" />
+                    <span>3-Min Weakest-Spot Warmup</span>
+                  </button>
+
+                  <button
+                    type="button"
                     aria-expanded={smartSessionOpen}
                     onClick={() => setSmartSessionOpen((prev) => !prev)}
                     style={{
@@ -1272,6 +1618,180 @@ export default function PokerAcademyCommandCenter() {
               </div>
             </div>
           </section>
+
+          {/* Adaptive 3-Minute Weakest-Spot Warmup Diagnostic Panel */}
+          {weakestWarmupOpen && (
+            <section
+              aria-label="3-Minute Weakest-Spot Warmup"
+              style={{
+                padding: 18,
+                borderRadius: 8,
+                background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.96) 65%)',
+                border: '1px solid rgba(0, 212, 255, 0.45)',
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'grid', gap: 3 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Target size={16} color="#00D4FF" aria-hidden="true" />
+                    <strong style={{ fontSize: 15.5, color: '#F8FAFC' }}>
+                      3-Min Weakest-Spot Warmup Diagnostic
+                    </strong>
+                  </div>
+                  <span style={{ fontSize: 12.5, color: '#CBD5E1' }}>
+                    Weakest Pillar: <strong style={{ color: '#00D4FF' }}>{weakestSpotPlan.weakestPillar.name} ({weakestSpotPlan.weakestPillar.scorePct}%)</strong>
+                    {weakestSpotPlan.uniqueVaultTags.length > 0
+                      ? ` · Active Leak Tags: ${weakestSpotPlan.uniqueVaultTags.join(', ')}`
+                      : ' · Zero Active Leak Tags Yet'}
+                    {weakestSpotPlan.lowestLab.accuracyPct !== null
+                      ? ` · Lowest Lab: ${weakestSpotPlan.lowestLab.label} (${weakestSpotPlan.lowestLab.accuracyPct}%)`
+                      : ` · Target Lab: ${weakestSpotPlan.lowestLab.label}`}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {weakestSpotPlan.primaryLaunch.isAnchor ? (
+                    <a
+                      href={weakestSpotPlan.primaryLaunch.href}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 14px',
+                        borderRadius: 6,
+                        background: '#00D4FF',
+                        color: '#06101F',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Play size={14} aria-hidden="true" />
+                      <span>{weakestSpotPlan.primaryLaunch.label}</span>
+                    </a>
+                  ) : (
+                    <Link
+                      href={weakestSpotPlan.primaryLaunch.href}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 14px',
+                        borderRadius: 6,
+                        background: '#00D4FF',
+                        color: '#06101F',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Play size={14} aria-hidden="true" />
+                      <span>{weakestSpotPlan.primaryLaunch.label}</span>
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setWeakestWarmupOpen(false)}
+                    style={{
+                      minHeight: 38,
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.32)',
+                      background: 'transparent',
+                      color: '#94A3B8',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <a
+                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : '#daily-hand-of-the-day'}
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: 'rgba(6, 12, 24, 0.82)',
+                    border: '1px solid rgba(56, 189, 248, 0.34)',
+                    color: '#E0F2FE',
+                    textDecoration: 'none',
+                    display: 'grid',
+                    gap: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
+                    MIN 1 · MISTAKE VAULT FOCUS
+                  </span>
+                  <strong style={{ fontSize: 13.5 }}>
+                    {authUser?.id && dueWarmupCount > 0
+                      ? `Drill ${countLabel(dueWarmupCount, 'Due Mistake Card')}`
+                      : 'Warm Up On Daily Academy Hand'}
+                  </strong>
+                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                    {weakestSpotPlan.uniqueVaultTags.length > 0
+                      ? `Priority Tags: ${weakestSpotPlan.uniqueVaultTags.join(' · ')}`
+                      : 'Lock In Active Recall Before Drifting Into Autopilot'}
+                  </span>
+                </a>
+
+                <Link
+                  href={weakestSpotPlan.lowestLab.href}
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: 'rgba(6, 12, 24, 0.82)',
+                    border: '1px solid rgba(0, 212, 255, 0.38)',
+                    color: '#E0F2FE',
+                    textDecoration: 'none',
+                    display: 'grid',
+                    gap: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>
+                    MIN 2 · LOWEST-SCORING LAB
+                    {weakestSpotPlan.lowestLab.accuracyPct !== null
+                      ? ` (${weakestSpotPlan.lowestLab.accuracyPct}%)`
+                      : ''}
+                  </span>
+                  <strong style={{ fontSize: 13.5 }}>{weakestSpotPlan.lowestLab.label}</strong>
+                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                    Run 5 Fast Reps To Raise Your Weakest Unlocked Lab
+                  </span>
+                </Link>
+
+                <Link
+                  href={weakestSpotPlan.reviewLessonHref}
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: 'rgba(6, 12, 24, 0.82)',
+                    border: '1px solid rgba(74, 222, 128, 0.36)',
+                    color: '#DCFCE7',
+                    textDecoration: 'none',
+                    display: 'grid',
+                    gap: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
+                    MIN 3 · WEAKEST PILLAR REVIEW ({weakestSpotPlan.weakestPillar.scorePct}%)
+                  </span>
+                  <strong style={{ fontSize: 13.5 }}>{weakestSpotPlan.reviewLesson.title}</strong>
+                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                    Close Your Biggest Gap In {weakestSpotPlan.weakestPillar.name}
+                  </span>
+                </Link>
+              </div>
+            </section>
+          )}
 
           {/* 3-Step Smart 5-Minute Autopilot Session Queue */}
           {smartSessionOpen && (
@@ -1854,6 +2374,50 @@ export default function PokerAcademyCommandCenter() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {(() => {
+                    const cachedInfo = cachedPhaseMap[selectedPhase.id] || null;
+                    const isSavingPack = savingOfflinePhaseId === selectedPhase.id;
+                    return (
+                      <button
+                        type="button"
+                        disabled={isSavingPack}
+                        data-offline-cached={cachedInfo ? 'true' : 'false'}
+                        onClick={() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 8,
+                          border: cachedInfo
+                            ? '1px solid rgba(74, 222, 128, 0.45)'
+                            : '1px solid rgba(56, 189, 248, 0.4)',
+                          background: cachedInfo
+                            ? 'rgba(74, 222, 128, 0.14)'
+                            : 'rgba(56, 189, 248, 0.12)',
+                          color: cachedInfo ? '#86EFAC' : '#BAE6FD',
+                          fontWeight: 800,
+                          fontSize: 12.5,
+                          cursor: isSavingPack ? 'wait' : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        {cachedInfo ? (
+                          <CheckCircle2 size={15} color="#4ADE80" aria-hidden="true" />
+                        ) : (
+                          <Download size={15} color="#38BDF8" aria-hidden="true" />
+                        )}
+                        <span>
+                          {isSavingPack
+                            ? `Saving Phase ${selectedPhase.number}...`
+                            : cachedInfo
+                              ? `Offline Ready (${countLabel(cachedInfo.lessonCount || 20, 'Lesson')})`
+                              : `Save Phase ${selectedPhase.number} Offline`}
+                        </span>
+                      </button>
+                    );
+                  })()}
+
                   <Link
                     href={`/hub/training/academy/felt-lab?tier=${selectedPhase.feltLabTier}`}
                     style={{
@@ -2213,14 +2777,159 @@ export default function PokerAcademyCommandCenter() {
             </div>
           </section>
 
-          {/* Days 31-60 Post-Graduation Roadmap */}
-          <AcademyWidgetErrorBoundary label="Days 31-60 Post-Graduation Roadmap">
-            <PostGraduationRoadmapCard
-              roadmap={progress?.days31To60Roadmap}
-              goalTrack={goalTrackId}
-              isGraduated={Boolean(progress?.enrollment?.graduatedAt)}
-            />
-          </AcademyWidgetErrorBoundary>
+          {/* Days 31-60 Post-Graduation Roadmap + Tracked Graduate Bridge Checklist */}
+          <div style={{ display: 'grid', gap: 14 }}>
+            <AcademyWidgetErrorBoundary label="Days 31-60 Post-Graduation Roadmap">
+              <PostGraduationRoadmapCard
+                roadmap={progress?.days31To60Roadmap}
+                goalTrack={goalTrackId}
+                isGraduated={Boolean(progress?.enrollment?.graduatedAt)}
+              />
+            </AcademyWidgetErrorBoundary>
+
+            <section
+              aria-labelledby="grad-bridge-tracker-h"
+              style={{
+                padding: 18,
+                borderRadius: 8,
+                background: 'rgba(11, 18, 32, 0.9)',
+                border: '1px solid rgba(0, 212, 255, 0.28)',
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div>
+                  <h3 id="grad-bridge-tracker-h" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+                    Days 31-60 GTO Arena Graduate Bridge Tracker
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#94A3B8' }}>
+                    Check Off Each Transition Drill As You Move From Zero-To-Hero Fundamentals Into The 107-Game GTO Arena.
+                  </p>
+                </div>
+                <span
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    background: gradBridgeCompleted.length === GRADUATE_BRIDGE_DRILLS.length
+                      ? 'rgba(74, 222, 128, 0.16)'
+                      : 'rgba(0, 212, 255, 0.12)',
+                    border: gradBridgeCompleted.length === GRADUATE_BRIDGE_DRILLS.length
+                      ? '1px solid rgba(74, 222, 128, 0.45)'
+                      : '1px solid rgba(0, 212, 255, 0.35)',
+                    color: gradBridgeCompleted.length === GRADUATE_BRIDGE_DRILLS.length ? '#86EFAC' : '#BAE6FD',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                  }}
+                >
+                  {gradBridgeCompleted.length}/{GRADUATE_BRIDGE_DRILLS.length} Graduate Bridge Drills Completed
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label="Graduate Bridge Drills Completion"
+                aria-valuenow={Math.round((gradBridgeCompleted.length / GRADUATE_BRIDGE_DRILLS.length) * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                style={{ height: 6, borderRadius: 4, background: 'rgba(148, 163, 184, 0.2)', overflow: 'hidden' }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.round((gradBridgeCompleted.length / GRADUATE_BRIDGE_DRILLS.length) * 100)}%`,
+                    background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                    transition: 'width 0.2s ease',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+                {GRADUATE_BRIDGE_DRILLS.map((drill) => {
+                  const checked = gradBridgeCompleted.includes(drill.id);
+                  return (
+                    <div
+                      key={drill.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 6,
+                        background: checked ? 'rgba(74, 222, 128, 0.08)' : '#06101F',
+                        border: checked
+                          ? '1px solid rgba(74, 222, 128, 0.38)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 10,
+                          cursor: 'pointer',
+                          flex: 1,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => handleToggleGradBridgeDrill(drill.id)}
+                          style={{
+                            width: 18,
+                            height: 18,
+                            marginTop: 2,
+                            accentColor: '#4ADE80',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ display: 'grid', gap: 2 }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: checked ? '#86EFAC' : '#38BDF8', textTransform: 'uppercase' }}>
+                            {drill.area}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 600,
+                              color: checked ? '#CBD5E1' : '#F1F5F9',
+                              textDecoration: checked ? 'line-through' : 'none',
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {drill.label}
+                          </span>
+                        </span>
+                      </label>
+                      <Link
+                        href={drill.href}
+                        aria-label={`Open ${drill.area}`}
+                        style={{
+                          minHeight: 34,
+                          padding: '0 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          background: 'rgba(56, 189, 248, 0.1)',
+                          color: '#BAE6FD',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <span>Open</span>
+                        <ArrowRight size={12} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
 
           {/* Honest Provenance Footer */}
           <footer
@@ -2259,4 +2968,13 @@ export default function PokerAcademyCommandCenter() {
       )}
     </PageTransition>
   );
+}
+
+export async function getServerSideProps({ query }) {
+  const ssrDuelQuery = typeof query?.duel === 'string' ? query.duel.trim().slice(0, 512) : '';
+  return {
+    props: {
+      ssrDuelQuery,
+    },
+  };
 }

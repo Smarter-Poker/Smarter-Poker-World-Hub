@@ -12,6 +12,8 @@
 
 export const PROGRESS_CACHE_KEY = 'sp_academy_progress_cache_v1';
 export const OFFLINE_QUEUE_KEY = 'sp_academy_offline_queue_v1';
+export const OFFLINE_PHASE_PACK_PREFIX = 'sp_academy_phase_pack_v1:';
+const CANONICAL_PHASE_IDS = ['phase-1', 'phase-2', 'phase-3', 'phase-4', 'phase-5'];
 
 function hasStorage() {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
@@ -251,4 +253,96 @@ export async function flushOfflineCompletionQueue(authedFetchFn, userId = null) 
     remainingCount: remaining.length,
     lastProgress,
   };
+}
+
+export const loadOfflineCompletionQueue = getOfflineCompletionQueue;
+
+function normalizePhaseId(phaseId) {
+  if (typeof phaseId !== 'string') return null;
+  const clean = phaseId.trim().toLowerCase();
+  return /^phase-[1-5]$/.test(clean) ? clean : null;
+}
+
+/**
+ * Save a full phase lesson bundle for Offline Commute / Flight study.
+ */
+export function savePhasePackOffline(phaseId, lessonsById) {
+  const cleanPhaseId = normalizePhaseId(phaseId);
+  if (!hasStorage() || !cleanPhaseId || !lessonsById || typeof lessonsById !== 'object' || Array.isArray(lessonsById)) {
+    return null;
+  }
+  const lessonCount = Object.keys(lessonsById).length;
+  const savedAt = Date.now();
+  const payload = {
+    phaseId: cleanPhaseId,
+    savedAt,
+    lessonCount,
+    lessons: lessonsById,
+  };
+  try {
+    window.localStorage.setItem(`${OFFLINE_PHASE_PACK_PREFIX}${cleanPhaseId}`, JSON.stringify(payload));
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Load a cached Offline Commute / Flight Phase Pack, or null if absent/corrupt.
+ */
+export function loadOfflinePhasePack(phaseId) {
+  const cleanPhaseId = normalizePhaseId(phaseId);
+  if (!hasStorage() || !cleanPhaseId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${OFFLINE_PHASE_PACK_PREFIX}${cleanPhaseId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.lessons || typeof parsed.lessons !== 'object' || Array.isArray(parsed.lessons)) {
+      return null;
+    }
+    const lessonCount = Number.isFinite(Number(parsed.lessonCount))
+      ? Number(parsed.lessonCount)
+      : Object.keys(parsed.lessons).length;
+    return {
+      phaseId: cleanPhaseId,
+      savedAt: Number.isFinite(Number(parsed.savedAt)) ? Number(parsed.savedAt) : 0,
+      lessonCount,
+      lessons: parsed.lessons,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * List metadata for all cached Offline Commute / Flight Phase Packs (phase-1..phase-5).
+ */
+export function listOfflineCachedPhases() {
+  if (!hasStorage()) return [];
+  const results = [];
+  for (const phaseId of CANONICAL_PHASE_IDS) {
+    const pack = loadOfflinePhasePack(phaseId);
+    if (pack) {
+      results.push({
+        phaseId: pack.phaseId,
+        savedAt: pack.savedAt,
+        lessonCount: pack.lessonCount,
+      });
+    }
+  }
+  return results;
+}
+
+/**
+ * Remove a cached Offline Commute / Flight Phase Pack.
+ */
+export function clearOfflinePhasePack(phaseId) {
+  const cleanPhaseId = normalizePhaseId(phaseId);
+  if (!hasStorage() || !cleanPhaseId) return false;
+  try {
+    window.localStorage.removeItem(`${OFFLINE_PHASE_PACK_PREFIX}${cleanPhaseId}`);
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -227,6 +227,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [8],
         estMinutes: 22,
         labId: 'floor-ruling',
+        labMode: 'etiquette',
         labTitle: 'Etiquette & Angle-Shoot Judge',
         gtoBridgeGames: [],
         lessons: [
@@ -322,6 +323,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [13],
         estMinutes: 25,
         labId: 'hand-matrix',
+        labMode: 'facing',
         labTitle: 'Facing Raise Response Lab',
         gtoBridgeGames: ['cash-003', 'cash-007'],
         lessons: [
@@ -497,6 +499,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [26, 27],
         estMinutes: 26,
         labId: 'pot-odds-outs',
+        labMode: 'icm',
         labTitle: 'Short-Stack Push/Fold & ICM Drill',
         gtoBridgeGames: ['mtt-001', 'mtt-002', 'mtt-003'],
         lessons: [
