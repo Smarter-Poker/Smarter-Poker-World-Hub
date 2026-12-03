@@ -201,6 +201,15 @@ def native_proof(stdout):
     return json.loads(receipts[0])['m1RepinTransitions']
 
 
+def uncaptured_installed_history(inventory, installed):
+    """Retain post-capture installed history and verify captured overlaps byte-for-byte."""
+    captured = {row['path']: row['sha256'] for row in inventory['repositories']['hub']['files']}
+    for path in set(captured) & set(installed):
+        if captured[path] != installed[path]:
+            raise ValueError('Captured and installed migration bytes disagree: ' + path)
+    return {path: digest for path, digest in installed.items() if path not in captured}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--checkout', required=True, type=Path)
@@ -225,7 +234,8 @@ def main():
     forward_path = shared / 'supabase/bootstrap/forward-schema.json'
     forward = json.loads(forward_path.read_text())
     actual = fingerprint(root)
-    installed = installed_history(json.loads((root / INSTALLED_HISTORY).read_text()))
+    installed = uncaptured_installed_history(
+        inventory, installed_history(json.loads((root / INSTALLED_HISTORY).read_text())))
     validate_inputs(inventory, forward, actual, installed)
     # No production connection settings or credentials reach the disposable verifier.
     allowed = ('PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP',
@@ -260,7 +270,8 @@ def main():
         raise ValueError('Expected one fresh Training daily cap native qualification receipt')
     training_cap_proof = json.loads(receipts[0])
     # Re-read migration bytes after execution so the receipt cannot admit changed input.
-    installed = installed_history(json.loads((root / INSTALLED_HISTORY).read_text()))
+    installed = uncaptured_installed_history(
+        inventory, installed_history(json.loads((root / INSTALLED_HISTORY).read_text())))
     admitted = extend_inventory(inventory, forward, fingerprint(root), proof, report_proof, marketplace_proof, installed, training_cap_proof)
     with tempfile.TemporaryDirectory(prefix='training-qualified-lineage-') as scratch:
         derived = Path(scratch) / 'qualified-inventory.json'

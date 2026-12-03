@@ -43,6 +43,13 @@ class LineageAdmissionTests(unittest.TestCase):
                 lineage.extend_inventory(self.inventory, self.forward, self.actual, self.proof,
                                          self.report_proof, self.marketplace_proof, training_cap_proof=proof)
 
+    def test_refreshed_inventory_checks_overlapping_installed_hashes(self):
+        captured = {'supabase/migrations/old.sql': 'a' * 64}
+        later = {'supabase/migrations/new.sql': 'b' * 64}
+        self.assertEqual(lineage.uncaptured_installed_history(self.inventory, captured | later), later)
+        with self.assertRaisesRegex(ValueError, 'bytes disagree'):
+            lineage.uncaptured_installed_history(self.inventory, {'supabase/migrations/old.sql': 'f' * 64})
+
     def test_digest_requires_fresh_exact_proof(self):
         for proof in (None, [], self.report_proof[::-1], self.report_proof + self.report_proof):
             with self.assertRaises(ValueError):

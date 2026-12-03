@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
-          ref: fc7aee5e75756186ed9da435b22ce4df675cc8e5
+          ref: 886e57448f2b6b5a99276ebcbc1f8a7347af2ed8
           path: shared-schema-source
           sparse-checkout: |
             supabase/bootstrap
@@ -43,13 +43,21 @@ jobs:
             scripts/schema-rebuild
             .github/workflows
           persist-credentials: false
+      - name: Load the exact Club Arena migration inventory source
+        uses: actions/checkout@v4
+        with:
+          repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
+          ref: 9d15966fd1fa33ac659c46992bffc83c18b17b71
+          path: audited-arena-source
+          sparse-checkout: supabase/migrations
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24.12.0
       - name: Verify pinned source and admission boundaries
         run: |
           python3 shared-schema-source/scripts/schema-rebuild/check_source.py
-          python3 shared-schema-source/scripts/schema-rebuild/test_boundaries.py
+          SCHEMA_AUDITED_SOURCE="$PWD/audited-arena-source" python3 shared-schema-source/scripts/schema-rebuild/test_boundaries.py
           python3 scripts/ci/test-shared-schema-lineage.py
       - name: Install PostgreSQL 17 for isolated transition qualification
         run: |
