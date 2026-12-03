@@ -145,7 +145,7 @@ const styles = {
     ...ANGULAR_METAL_PLATE,
     position: 'fixed',
     // Below the measured global header (status-bar inset and installed-app
-    // clearance included); the z-index keeps it above the header if they meet.
+    // clearance included).
     top: 'calc(var(--sp-header-height, 58px) + 12px)',
     left: '50%',
     zIndex: 10120,
