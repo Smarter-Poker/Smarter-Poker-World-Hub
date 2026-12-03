@@ -1376,7 +1376,7 @@ test('the rakeback, invoices and engine health card renders exact figures right 
     const byLabel = Object.fromEntries(rows.map((r) => [r[0], r]));
     const rb = byLabel['Rakeback: Midway Union (Nov 23 to Nov 29)'];
     assert.equal(rb[1], 'Paid');
-    assert.match(rb[2], /started 4:18 AM \(18 min after the 4:00 AM due time\), finished 4:26 AM/);
+    assert.match(rb[2], /first payout 4:18 AM \(18 min after the 4:00 AM due time\), last round paid 4:26 AM/);
     assert.match(rb[2], /clubs 426,919\.61; agents 4,166\.20; players 320,723\.82 to 1,016 players/);
     assert.match(rb[2], /union books closed Tue Dec 1 7:26 PM; next run Mon Dec 7 4:00 AM/);
     assert.equal(rb[3], false);
@@ -1441,7 +1441,7 @@ test('late start, shortfalls, union books still open a day later and overdue inv
         union: { start_minutes_late: 18, shortfalls: 2, books_status: 'running', books_closed_ct: null } }));
     assert.deepEqual(d.attention.map((a) => a.rule), ['rakeback_started_late', 'rakeback_shortfalls', 'union_books_not_closed', 'invoices_overdue']);
     assert.ok(d.attention.every((a) => a.severity === 'warning' && a.dispatch === false));
-    assert.equal(d.attention[0].title, 'Midway Union rakeback started 4:18 AM Central, 18 minutes after the 4:00 AM due time');
+    assert.equal(d.attention[0].title, 'Midway Union rakeback first paid at 4:18 AM Central, 18 minutes after the 4:00 AM due time');
     assert.equal(d.attention[2].title, 'Midway Union books for Nov 23 to Nov 29 are not closed (running) more than 24 hours after the due time');
     assert.equal(d.attention[3].title, '2 invoices are overdue for 830,695.38 chips, oldest due Oct 15 (The Felt Society owes Midway Union 820,895.38; Titanup owes KINGS CLUB 8,625.50)');
     const outOfWindow = { attention: [] };
@@ -1471,7 +1471,7 @@ test('every rakeback and invoice figure passes the digest number guard', async (
 test('the rakeback and invoice migration is a read-only, service-only report', async () => {
     const fs = await import('node:fs');
     const dir = new URL('../supabase/migrations/', import.meta.url);
-    const file = fs.readdirSync(dir).find((f) => /_digest_rakeback_and_invoices(_[a-z_]+)?\.sql$/.test(f));
+    const file = fs.readdirSync(dir).filter((f) => /_digest_rakeback_(and_)?invoices(_[a-z_]+)?\.sql$/.test(f)).sort().at(-1);
     assert.ok(file, 'migration file is committed');
     const sql = fs.readFileSync(new URL(file, dir), 'utf8');
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_sp_digest_rakeback_invoices\(p_day date\)/);
@@ -1480,4 +1480,50 @@ test('the rakeback and invoice migration is a read-only, service-only report', a
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.fn_sp_digest_rakeback_invoices\(date\) TO service_role;/);
     assert.match(sql, /fn_messenger_invoice_row/, 'balances come from the same reader as Messenger');
     assert.ok(!/\b(INSERT|UPDATE|DELETE)\b\s+(INTO|public\.|FROM)/i.test(sql.replace(/--.*$/gm, '')), 'no rows change');
+    // Scopes (Dec 2 2026): totals are split by who owes whom, and the player
+    // accounts are counted only in the union's member clubs.
+    assert.match(sql, /'by_side'/);
+    for (const side of ['clubs_owe_union', 'union_owes_clubs', 'agents_owe_clubs']) assert.match(sql, new RegExp(`'${side}'`));
+    assert.match(sql, /i\.breakdown->>'direction'='union owes club'/, 'direction comes from the invoice itself');
+    assert.match(sql, /rp\.club_id IN \(SELECT uc\.club_id FROM public\.union_clubs uc WHERE uc\.union_id=u\.id\)/, 'player accounts are union member clubs only');
+});
+
+test('invoice totals split by who owes whom reconcile to the cent with the union Balance Board', async () => {
+    const { opsHealthRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    // Live figures read from production on Dec 2 2026 8:47 PM Central.
+    const ri = rakebackInvoicesFixture({
+        union: { first_payout_ct: '4:18 AM', clubs: 3, agents: 25, player_accounts_closed: 1038, player_accounts_zero: 22 },
+        invoices: {
+            as_of_ct: 'Dec 2 8:47 PM', open_count: 34, open_remaining: 2058560.15, overdue_count: 31, overdue_remaining: 1963190.13, oldest_overdue_ct: 'Oct 15',
+            by_side: {
+                clubs_owe_union: { count: 23, remaining: 2038517.58, overdue: 20, overdue_remaining: 1943147.56 },
+                union_owes_clubs: { count: 3, remaining: 969.3, overdue: 3, overdue_remaining: 969.3 },
+                agents_owe_clubs: { count: 8, remaining: 19073.27, overdue: 8, overdue_remaining: 19073.27 },
+            },
+            groups: [
+                { kind: 'union', side: 'clubs_owe_union', own_club: false, payer: 'The Felt Society', payee: 'Midway Union', open: 8, remaining: 870597.13, overdue: 7, overdue_remaining: 820895.38, oldest_due_ct: 'Oct 15' },
+                { kind: 'union', side: 'union_owes_clubs', own_club: true, payer: 'Midway Union', payee: 'Midway Union', open: 3, remaining: 969.3, overdue: 3, overdue_remaining: 969.3, oldest_due_ct: 'Oct 29' },
+            ],
+        },
+    });
+    const d = fixture();
+    addRakebackInvoiceAttention(d, ri);
+    const byLabel = Object.fromEntries(opsHealthRows(d).map((r) => [r[0], r]));
+    assert.equal(byLabel['Clubs Owe The Union'][1], '23 For 2,038,517.58', 'matches the Balance Board owed_to_union');
+    assert.match(byLabel['Clubs Owe The Union'][2], /20 overdue for 1,943,147\.56; union square-ups; the same figure as the union Balance Board/);
+    assert.equal(byLabel['Union Owes Clubs'][1], '3 For 969.30');
+    assert.equal(byLabel['Agents Owe Clubs'][1], '8 For 19,073.27');
+    assert.match(byLabel['Agents Owe Clubs'][2], /owed to the club and not to the union/);
+    assert.equal(byLabel['All Open Invoices'][1], '34 For 2,058,560.15');
+    assert.match(byLabel['All Open Invoices'][2], /every direction added together/);
+    assert.equal(byLabel['All Open Invoices'][3], false, 'the mixed total is reference only; each side carries its own red');
+    assert.equal(byLabel['Open Invoices'], undefined, 'no unlabeled total once sides are known');
+    const sides = ri.invoices.by_side;
+    assert.equal(Math.round((sides.clubs_owe_union.remaining + sides.union_owes_clubs.remaining + sides.agents_owe_clubs.remaining) * 100), 205856015);
+    assert.ok(byLabel['- Midway Union Owes Its Own Club'], 'a self invoice names the house club instead of Midway Union Owes Midway Union');
+    assert.match(d.attention.find((a) => a.rule === 'invoices_overdue').title, /Midway Union owes its own club 969\.30/);
+    const rb = byLabel['Rakeback: Midway Union (Nov 23 to Nov 29)'][2];
+    assert.match(rb, /clubs 426,919\.61 to 3 clubs; agents 4,166\.20 to 25 agents; players 320,723\.82 to 1,016 players/);
+    assert.match(rb, /1,038 player rakeback accounts closed in Midway Union clubs, 22 of them owed nothing/);
 });

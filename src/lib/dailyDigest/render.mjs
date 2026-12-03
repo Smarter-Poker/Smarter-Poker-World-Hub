@@ -820,6 +820,11 @@ export function engineCutoverRow(digest) {
  * health summarizes figures already in Platform Health. Rows are
  * [label, value, sub, red].
  */
+const INVOICE_SIDES = [
+    ['clubs_owe_union', 'Clubs Owe The Union', 'union square-ups; the same figure as the union Balance Board'],
+    ['union_owes_clubs', 'Union Owes Clubs', 'union square-ups the union pays out, including its own house club'],
+    ['agents_owe_clubs', 'Agents Owe Clubs', 'agent credit bills, owed to the club and not to the union'],
+];
 const INVOICE_KIND = { union: 'Union Square-Up', squareup: 'Union Square-Up', credit: 'Agent Credit Bill' };
 function invoiceKindLabel(k) {
     return INVOICE_KIND[k] || String(k || 'Invoice').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -866,15 +871,21 @@ export function rakebackRows(digest) {
         else if (done === 0) value = 'Not Run';
         else value = `${done} Of 3 Rounds`;
         const parts = [];
-        if (u.started_ct) {
+        const first = u.first_payout_ct || u.started_ct;
+        if (first) {
             const late = Number(u.start_minutes_late) || 0;
-            parts.push(`started ${u.started_ct}${late > 0 ? ` (${fmtInt(late)} min after the 4:00 AM due time)` : ' on time'}${u.finished_ct && u.complete ? `, finished ${u.finished_ct}` : ''}`);
+            parts.push(`first payout ${first}${late > 0 ? ` (${fmtInt(late)} min after the 4:00 AM due time)` : ' on time'}${u.finished_ct && u.complete ? `, last round paid ${u.finished_ct}` : ''}`);
         } else if (rb.run_due_yet) {
             parts.push(`due ${rb.due_ct || '4:00 AM'}, not started`);
         }
-        if (u.clubs_paid !== null && u.clubs_paid !== undefined) parts.push(`clubs ${fmtChips(u.clubs_paid)}`);
-        if (u.agents_paid !== null && u.agents_paid !== undefined) parts.push(`agents ${fmtChips(u.agents_paid)}`);
-        if (u.players_paid !== null && u.players_paid !== undefined) parts.push(`players ${fmtChips(u.players_paid)} to ${fmtInt(u.players)} players`);
+        const count = (n, one) => (n === null || n === undefined ? '' : ` to ${plural(n, one)}`);
+        if (u.clubs_paid !== null && u.clubs_paid !== undefined) parts.push(`clubs ${fmtChips(u.clubs_paid)}${count(u.clubs, 'club')}`);
+        if (u.agents_paid !== null && u.agents_paid !== undefined) parts.push(`agents ${fmtChips(u.agents_paid)}${count(u.agents, 'agent')}`);
+        if (u.players_paid !== null && u.players_paid !== undefined) parts.push(`players ${fmtChips(u.players_paid)}${count(u.players, 'player')}`);
+        if (u.player_accounts_closed !== null && u.player_accounts_closed !== undefined) {
+            const zero = Number(u.player_accounts_zero) || 0;
+            parts.push(`${fmtInt(u.player_accounts_closed)} player rakeback accounts closed in ${u.union} clubs${zero ? `, ${fmtInt(zero)} of them owed nothing` : ''}`);
+        }
         if (shortfalls > 0) parts.push(`${fmtInt(shortfalls)} shortfall${shortfalls === 1 ? '' : 's'}`);
         parts.push(u.books_status === 'complete'
             ? `union books closed ${u.books_closed_ct || ''}`.trim()
@@ -891,8 +902,20 @@ export function invoiceRows(digest) {
     const inv = ri.invoices || {};
     const rows = [];
     const overdue = Number(inv.overdue_count) || 0;
-    rows.push(['Open Invoices', `${fmtInt(inv.open_count)} For ${fmtChips(inv.open_remaining)}`,
-        overdue ? `${fmtInt(overdue)} overdue for ${fmtChips(inv.overdue_remaining)}, oldest due ${inv.oldest_overdue_ct}; as of ${inv.as_of_ct} Central` : `none overdue; as of ${inv.as_of_ct} Central`, overdue > 0]);
+    // Each total says who owes whom, so it can be read against the union
+    // Balance Board (clubs owe the union) and each club's credit bills.
+    const sides = inv.by_side && typeof inv.by_side === 'object' ? inv.by_side : null;
+    if (sides) {
+        for (const [key, label, note] of INVOICE_SIDES) {
+            const x = sides[key];
+            if (!x || !Number(x.count)) continue;
+            const od = Number(x.overdue) || 0;
+            rows.push([label, `${fmtInt(x.count)} For ${fmtChips(x.remaining)}`,
+                `${od ? `${fmtInt(od)} overdue for ${fmtChips(x.overdue_remaining)}` : 'none overdue'}; ${note}`, od > 0]);
+        }
+    }
+    rows.push([sides ? 'All Open Invoices' : 'Open Invoices', `${fmtInt(inv.open_count)} For ${fmtChips(inv.open_remaining)}`,
+        `${overdue ? `${fmtInt(overdue)} overdue for ${fmtChips(inv.overdue_remaining)}, oldest due ${inv.oldest_overdue_ct}` : 'none overdue'}${sides ? '; every direction added together' : ''}; as of ${inv.as_of_ct} Central`, !sides && overdue > 0]);
     const groups = invoiceGroupRows(inv.groups);
     for (const g of groups.slice(0, 6)) {
         const od = Number(g.overdue) || 0;
@@ -904,7 +927,8 @@ export function invoiceRows(digest) {
             const top = [...g.payers].sort((a, b) => b.remaining - a.remaining);
             sub.push(`largest ${top.slice(0, 3).map((x) => `${x.payer} ${fmtChips(x.remaining)}`).join(', ')}${top.length > 3 ? `, ${fmtInt(top.length - 3)} more` : ''}`);
         }
-        const label = g.payers ? `- Agent Credit Bills Owed To ${g.payee}` : `- ${g.payer} Owes ${g.payee}`;
+        const label = g.payers ? `- Agent Credit Bills Owed To ${g.payee}`
+            : g.own_club ? `- ${g.payer} Owes Its Own Club` : `- ${g.payer} Owes ${g.payee}`;
         rows.push([label, fmtChips(g.remaining), sub.join('; '), od > 0]);
     }
     if (groups.length > 6) rows.push(['- Others', `${fmtInt(groups.length - 6)} More`, 'Every open invoice is in Messenger.', false]);

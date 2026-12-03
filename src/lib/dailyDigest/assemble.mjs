@@ -149,7 +149,7 @@ export function addRakebackInvoiceAttention(digest, ri) {
                 { union: u.union, rounds: u.rounds });
         } else if (rb.run_in_window && Number(u.start_minutes_late) > RAKEBACK_LATE_START_MIN) {
             push('rakeback_started_late', 'warning',
-                `${u.union} rakeback started ${u.started_ct} Central, ${Number(u.start_minutes_late)} minutes after the 4:00 AM due time`,
+                `${u.union} rakeback first paid at ${u.first_payout_ct || u.started_ct} Central, ${Number(u.start_minutes_late)} minutes after the 4:00 AM due time`,
                 { union: u.union, started_ct: u.started_ct });
         }
         if (Number(u.shortfalls) > 0) {
@@ -166,7 +166,7 @@ export function addRakebackInvoiceAttention(digest, ri) {
     const inv = ri.invoices || {};
     if (Number(inv.overdue_count) > 0) {
         const top = (Array.isArray(inv.groups) ? inv.groups : []).filter((g) => Number(g.overdue) > 0).slice(0, 3)
-            .map((g) => `${g.payer} owes ${g.payee} ${fmtChips(g.overdue_remaining)}`);
+            .map((g) => `${g.payer} owes ${g.own_club ? 'its own club' : g.payee} ${fmtChips(g.overdue_remaining)}`);
         push('invoices_overdue', 'warning',
             `${Number(inv.overdue_count)} invoice${Number(inv.overdue_count) === 1 ? ' is' : 's are'} overdue for ${fmtChips(inv.overdue_remaining)} chips, oldest due ${inv.oldest_overdue_ct} (${top.join('; ')})`,
             { overdue_count: inv.overdue_count, overdue_remaining: inv.overdue_remaining });
