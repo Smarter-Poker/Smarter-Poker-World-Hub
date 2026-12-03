@@ -985,6 +985,24 @@
       "sha256": "f23035099d730f23f0349d66903a291358ada727f2d5f5a1562e105d51cd906b",
       "installedVersion": "20261203011109",
       "installedName": "unpaid_invoice_reminders"
+    },
+    {
+      "path": "supabase/migrations/20261203005628_agent_weekly_statement_ledger.sql",
+      "sha256": "a26f5f1396d024232294f8251612d22338fe09703df390bf3a9f1a7c69d20eef",
+      "installedVersion": "20261203011647",
+      "installedName": "agent_weekly_statement_ledger"
+    },
+    {
+      "path": "supabase/migrations/20261203005629_agent_weekly_statement_card_and_monday_delivery.sql",
+      "sha256": "07efa037f254cbb86b9b259af7aa01517d4806d263c4b5988a3a7a9da1d0dd3b",
+      "installedVersion": "20261203011834",
+      "installedName": "agent_weekly_statement_card_and_monday_delivery"
+    },
+    {
+      "path": "supabase/migrations/20261203013843_agent_weekly_statement_ledger_grants.sql",
+      "sha256": "afc66e1121a6b2b2e52dd065d63dc97a97e3215c58c0e26b219971515331ad83",
+      "installedVersion": "20261203013911",
+      "installedName": "agent_weekly_statement_ledger_grants"
     }
   ]
 }

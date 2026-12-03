@@ -232,7 +232,7 @@ export function resolveNotificationRoute(n) {
     // the current account and club membership, so a deleted conversation or
     // revoked invoice never becomes access through an old notification.
     if (t === 'message' || t === 'messenger_message' || t === 'direct_message'
-        || t === 'new_message' || t === 'missed_call' || t === 'accounting_invoice') {
+        || t === 'new_message' || t === 'missed_call' || t === 'accounting_invoice' || t === 'agent_weekly_statement') {
         const convo = pick(d, 'conversation_id', 'conversationId', 'thread_id');
         if (convo) return `/hub/messenger?conversation=${convo}`;
         if (t === 'accounting_invoice') {

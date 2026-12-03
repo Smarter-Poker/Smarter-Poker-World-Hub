@@ -1,0 +1,136 @@
+// Plain-language display for the weekly agent statement. Pure functions only:
+// the Messenger card reads every word and number from here. Nothing is
+// recomputed; the figures are the stored amounts the Monday run certified.
+import { formatInvoiceAmount, invoiceStatusDisplay, invoiceTimeLabel, invoiceWeekLabel } from './invoiceDisplay.mjs';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const named = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
+const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+
+export const formatStatementAmount = formatInvoiceAmount;
+
+export function isAgentStatementMeta(meta) {
+    return meta?.kind === 'agent_weekly_statement' && UUID.test(meta.club_id || '') && UUID.test(meta.agent_user_id || '')
+        && Number.isFinite(Date.parse(meta.period_start));
+}
+
+export function validStatementRequest({ clubId, agentId, weekStart } = {}) {
+    if (!UUID.test(clubId || '') || !UUID.test(agentId || '')) return false;
+    if (typeof weekStart !== 'string' || weekStart.length > 64) return false;
+    const time = Date.parse(weekStart);
+    return Number.isFinite(time) && time > Date.UTC(2020, 0, 1) && time < Date.now() + WEEK_MS;
+}
+
+// An instant inside the week before or after, for Earlier Week and Later Week.
+// The database snaps any instant to its accounting week.
+export function shiftStatementWeek(periodStart, weeks) {
+    const time = Date.parse(periodStart);
+    if (!Number.isFinite(time) || !Number.isInteger(weeks)) return null;
+    return new Date(time + weeks * WEEK_MS + 12 * 60 * 60 * 1000).toISOString();
+}
+
+// A later week exists only once that week has closed.
+export function canShowLaterWeek(statement, now = Date.now()) {
+    const end = Date.parse(statement?.week?.period_end);
+    return Number.isFinite(end) && end + WEEK_MS <= now;
+}
+
+// "Mon Nov 23 To Sun Nov 29, 2026"
+export function statementWeekLabel(statement) {
+    return invoiceWeekLabel(statement?.week?.period_start, statement?.week?.period_end) || 'Week Unavailable';
+}
+
+// "Closed Mon Nov 30, 2:00 AM CST"
+export function statementClosedLabel(statement) {
+    const when = invoiceTimeLabel(statement?.week?.period_end);
+    return when ? `Closed ${when}` : null;
+}
+
+// The one sentence that matters: who owes whom, and how much.
+export function statementHeadline(statement) {
+    const line = statement?.bottom_line;
+    const other = named(line?.counterparty) || named(statement?.club?.name) || 'The Club';
+    if (!line || !finite(line.amount)) return 'Statement Unavailable';
+    if (line.direction === 'agent_owes_club') return `You Owe ${other} ${formatStatementAmount(line.amount)}`;
+    if (line.direction === 'club_owes_agent' || line.direction === 'upline_owes_agent') return `${other} Owes You ${formatStatementAmount(line.amount)}`;
+    return 'Nothing Owed This Week';
+}
+
+export function statementTone(statement) {
+    const direction = statement?.bottom_line?.direction;
+    if (direction === 'agent_owes_club') return statement.bottom_line.status === 'paid' ? 'paid' : 'warning';
+    if (direction === 'club_owes_agent' || direction === 'upline_owes_agent') return 'paid';
+    return 'muted';
+}
+
+// "Invoice CA-2026-00033354 · Unpaid" or "Receipt CA-2026-00033370 · Paid To Your Wallet".
+export function statementDocumentLine(statement) {
+    const line = statement?.bottom_line;
+    if (!line || line.direction === 'none' || !named(line.number)) return null;
+    if (line.document === 'invoice') {
+        const status = invoiceStatusDisplay({ status: line.status }).label;
+        return `Invoice ${line.number} · ${status}`;
+    }
+    const numbers = Array.isArray(line.numbers) ? line.numbers.filter(named) : [];
+    const label = numbers.length > 1 ? `Receipts ${numbers.join(', ')}` : `Receipt ${line.number}`;
+    return `${label} · Paid To Your Wallet`;
+}
+
+export function statementStatusDisplay(statement) {
+    const line = statement?.bottom_line;
+    if (!line || line.direction === 'none') return { key: 'nothing_owed', label: 'Nothing Owed', tone: 'muted' };
+    if (line.document === 'invoice') return invoiceStatusDisplay({ status: line.status });
+    return { key: 'paid', label: 'Paid', tone: 'paid' };
+}
+
+// Rows for the Player / Rake / Rakeback table, in the stored order: your own
+// play first, then players and sub agents by rake.
+export function statementRows(statement) {
+    const lines = Array.isArray(statement?.lines) ? statement.lines : [];
+    return lines.map((line, index) => {
+        const name = named(line?.name) || 'Player';
+        const people = Number(line?.people) || 1;
+        const hands = Number(line?.hands) || 0;
+        const tournaments = Number(line?.tournaments) || 0;
+        const detail = [
+            line?.kind === 'sub_agent' ? `Sub Agent · ${people} ${people === 1 ? 'Player' : 'Players'}` : null,
+            hands ? `${hands.toLocaleString('en-US')} ${hands === 1 ? 'Hand' : 'Hands'}` : null,
+            tournaments ? `${tournaments.toLocaleString('en-US')} ${tournaments === 1 ? 'Tournament' : 'Tournaments'}` : null,
+        ].filter(Boolean).join(' · ');
+        return {
+            key: `${line?.user_id || 'line'}:${index}`,
+            name: line?.kind === 'self' ? `${name} (Your Play)` : name,
+            detail: detail || null,
+            rake: formatStatementAmount(line?.rake),
+            rakeback: formatStatementAmount(line?.rakeback),
+        };
+    });
+}
+
+// Totals block. Only figures the book stores; rows with no value are dropped.
+export function statementTotals(statement) {
+    const t = statement?.totals || {};
+    const rows = [
+        ['Total Rake', t.total_rake],
+        ['Your Rakeback Earned', t.rakeback_earned],
+        ['Passed To Sub Agents', t.passed_to_sub_agents],
+        ['Players Rakeback Paid', t.players_rakeback_paid],
+        ['Net You Keep', t.net_kept],
+    ];
+    return rows.filter(([label, value]) => finite(value) && (Number(value) !== 0 || label !== 'Passed To Sub Agents'))
+        .map(([label, value]) => ({ label, value: formatStatementAmount(value), strong: label === 'Net You Keep' }));
+}
+
+export function statementRateLabel(statement) {
+    const rate = statement?.totals?.rate;
+    if (!finite(rate)) return null;
+    const pct = Math.round(Number(rate) * 10000) / 100;
+    return `Rakeback Rate ${pct}%`;
+}
+
+export function statementUnavailableText(statement) {
+    if (statement?.status === 'week_open') return 'This Week Is Still Open. The Statement Arrives Monday Morning.';
+    if (statement?.status === 'not_ready') return 'The Weekly Close Has Not Finished For This Week Yet.';
+    return 'No Statement For This Week.';
+}
