@@ -13,7 +13,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
-import { authedFetch, getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { authedFetch } from '../../../../src/lib/authUtils.js';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import ErrorBanner from '../../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../../src/components/training/ConnectionToast';

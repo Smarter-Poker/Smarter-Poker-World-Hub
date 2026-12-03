@@ -42792,7 +42792,7 @@
         {
           "element": "button",
           "name": "Reload Arena",
-          "line": 113,
+          "line": 114,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": "button",
@@ -42802,7 +42802,7 @@
         {
           "element": "button",
           "name": "Return To Training",
-          "line": 563,
+          "line": 564,
           "handler": "() => router.replace('/hub/training')",
           "destination": null,
           "type": "button",
@@ -42812,7 +42812,7 @@
         {
           "element": "button",
           "name": "Retry Save",
-          "line": 682,
+          "line": 683,
           "handler": "() => {\n                                            void handleComplete(leakReviewSync.lastResults);\n                                        }",
           "destination": null,
           "type": "button",
@@ -42822,7 +42822,7 @@
         {
           "element": "button",
           "name": "← Return To Personal Assistant",
-          "line": 706,
+          "line": 707,
           "handler": "handleExit",
           "destination": null,
           "type": "button",
@@ -42832,7 +42832,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 757,
+          "line": 758,
           "handler": null,
           "destination": "syncedHandReturnHref",
           "type": null,
@@ -42842,7 +42842,7 @@
         {
           "element": "a",
           "name": "Customize Pack In Drill Builder →",
-          "line": 793,
+          "line": 794,
           "handler": null,
           "destination": "/hub/training/drill-builder",
           "type": null,
@@ -42852,7 +42852,7 @@
         {
           "element": "a",
           "name": "Return To Coach Broadcast →",
-          "line": 830,
+          "line": 831,
           "handler": null,
           "destination": "/hub/training/coach-mode",
           "type": null,
@@ -42862,7 +42862,7 @@
         {
           "element": "a",
           "name": "View Club Leaderboard →",
-          "line": 866,
+          "line": 867,
           "handler": null,
           "destination": "/hub/training/leaderboard",
           "type": null,
@@ -42872,7 +42872,7 @@
         {
           "element": "a",
           "name": "View Verified Two-Player Scoreboard →",
-          "line": 901,
+          "line": 902,
           "handler": null,
           "destination": "`/hub/training/pvp-lobby?duelToken=${encodeURIComponent(duelToken)}`",
           "type": null,
@@ -42912,7 +42912,7 @@
       "functions": [
         {
           "name": "sanitizeHubReturnTo",
-          "line": 29,
+          "line": 30,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -42920,7 +42920,7 @@
         },
         {
           "name": "TrainingArenaPage",
-          "line": 128,
+          "line": 129,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -42928,7 +42928,7 @@
         },
         {
           "name": "onSyncedHand",
-          "line": 150,
+          "line": 151,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -42936,7 +42936,7 @@
         },
         {
           "name": "syncPromise",
-          "line": 452,
+          "line": 453,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -118948,11 +118948,11 @@
       "effectRef": "pages/hub/training/aggregate.js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:113:1",
+      "id": "pages/hub/training/arena/[gameId].js:114:1",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "Reload Arena",
-      "line": 113,
+      "line": 114,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": "button",
@@ -118961,11 +118961,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:563:2",
+      "id": "pages/hub/training/arena/[gameId].js:564:2",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "Return To Training",
-      "line": 563,
+      "line": 564,
       "handler": "() => router.replace('/hub/training')",
       "destination": null,
       "type": "button",
@@ -118974,11 +118974,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:682:3",
+      "id": "pages/hub/training/arena/[gameId].js:683:3",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "Retry Save",
-      "line": 682,
+      "line": 683,
       "handler": "() => {\n                                            void handleComplete(leakReviewSync.lastResults);\n                                        }",
       "destination": null,
       "type": "button",
@@ -118987,11 +118987,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:706:4",
+      "id": "pages/hub/training/arena/[gameId].js:707:4",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "← Return To Personal Assistant",
-      "line": 706,
+      "line": 707,
       "handler": "handleExit",
       "destination": null,
       "type": "button",
@@ -119000,11 +119000,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:757:5",
+      "id": "pages/hub/training/arena/[gameId].js:758:5",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "<dynamic>",
-      "line": 757,
+      "line": 758,
       "handler": null,
       "destination": "syncedHandReturnHref",
       "type": null,
@@ -119013,11 +119013,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:793:6",
+      "id": "pages/hub/training/arena/[gameId].js:794:6",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "Customize Pack In Drill Builder →",
-      "line": 793,
+      "line": 794,
       "handler": null,
       "destination": "/hub/training/drill-builder",
       "type": null,
@@ -119026,11 +119026,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:830:7",
+      "id": "pages/hub/training/arena/[gameId].js:831:7",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "Return To Coach Broadcast →",
-      "line": 830,
+      "line": 831,
       "handler": null,
       "destination": "/hub/training/coach-mode",
       "type": null,
@@ -119039,11 +119039,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:866:8",
+      "id": "pages/hub/training/arena/[gameId].js:867:8",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "View Club Leaderboard →",
-      "line": 866,
+      "line": 867,
       "handler": null,
       "destination": "/hub/training/leaderboard",
       "type": null,
@@ -119052,11 +119052,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:901:9",
+      "id": "pages/hub/training/arena/[gameId].js:902:9",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "View Verified Two-Player Scoreboard →",
-      "line": 901,
+      "line": 902,
       "handler": null,
       "destination": "`/hub/training/pvp-lobby?duelToken=${encodeURIComponent(duelToken)}`",
       "type": null,
@@ -173248,7 +173248,7 @@
       {
         "file": "pages/hub/training/arena/[gameId].js",
         "name": "TrainingArenaPage",
-        "line": 128,
+        "line": 129,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -189479,7 +189479,7 @@
       {
         "file": "pages/hub/training/arena/[gameId].js",
         "name": "TrainingArenaPage",
-        "line": 128,
+        "line": 129,
         "references": 1,
         "exported": true,
         "defaultExport": true,
