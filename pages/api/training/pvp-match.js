@@ -246,7 +246,8 @@ export default async function handler(req, res) {
         const { data: profileRows } = await supabase
           .from('profiles')
           .select('id, username, avatar_url')
-          .in('id', profileIds)
+          // in-list: bounded to <= 100 distinct players from paginated match rows
+          .in('id', profileIds.slice(0, 100))
           .limit(100);
         for (const p of profileRows || []) {
           if (p?.id) profileMap.set(String(p.id), p);

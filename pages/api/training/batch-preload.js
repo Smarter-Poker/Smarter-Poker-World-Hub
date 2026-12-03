@@ -74,16 +74,19 @@ async function loadDeterministicGTOEngine() {
         _deterministicEnginePromise = (async () => {
             let engineMod;
             let patchesMod;
-            if (
-                typeof __webpack_require__ === 'undefined'
-                && typeof require === 'function'
-                && typeof require.resolve !== 'function'
-            ) {
-                const engineSpec = ['..', '..', '..', 'src', 'engines', 'DeterministicGTOEngine'].join('/');
-                const patchesSpec = ['..', '..', '..', 'src', 'engines', 'deterministicEnginePatches'].join('/');
-                const reqFn = require;
-                engineMod = reqFn(engineSpec);
-                patchesMod = reqFn(patchesSpec);
+            if (typeof __webpack_require__ === 'undefined' && typeof require === 'function') {
+                try {
+                    const engineSpec = ['..', '..', '..', 'src', 'engines', 'DeterministicGTOEngine'].join('/');
+                    const patchesSpec = ['..', '..', '..', 'src', 'engines', 'deterministicEnginePatches'].join('/');
+                    const reqFn = require;
+                    engineMod = reqFn(engineSpec);
+                    patchesMod = reqFn(patchesSpec);
+                } catch {
+                    [engineMod, patchesMod] = await Promise.all([
+                        import('../../../src/engines/DeterministicGTOEngine'),
+                        import('../../../src/engines/deterministicEnginePatches'),
+                    ]);
+                }
             } else {
                 [engineMod, patchesMod] = await Promise.all([
                     import('../../../src/engines/DeterministicGTOEngine'),
@@ -107,17 +110,16 @@ async function loadDeterministicGTOEngine() {
 const ANTI_CHEAT_SOLVER_ID_KEYS = new Set([
     'artifactId',
     'solverArtifactId',
-    'scenarioHash',
     'solverScenarioHash',
 ]);
 
-function stripPreAnswerSolverIdentifiers(value) {
-    if (Array.isArray(value)) return value.map(stripPreAnswerSolverIdentifiers);
+function stripPreAnswerSolverIdentifiers(value, { stripScenarioHash = false } = {}) {
+    if (Array.isArray(value)) return value.map((item) => stripPreAnswerSolverIdentifiers(item, { stripScenarioHash }));
     if (!value || typeof value !== 'object') return value;
     const out = {};
     for (const [k, v] of Object.entries(value)) {
-        if (ANTI_CHEAT_SOLVER_ID_KEYS.has(k)) continue;
-        out[k] = k === '_gradingContext' ? v : stripPreAnswerSolverIdentifiers(v);
+        if (ANTI_CHEAT_SOLVER_ID_KEYS.has(k) || (stripScenarioHash && k === 'scenarioHash')) continue;
+        out[k] = k === '_gradingContext' ? v : stripPreAnswerSolverIdentifiers(v, { stripScenarioHash });
     }
     return out;
 }
