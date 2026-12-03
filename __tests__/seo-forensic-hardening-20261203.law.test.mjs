@@ -193,7 +193,7 @@ test('LAW 3: vercel.json overrides /api/(.*) no-store for /api/openapi.json and 
 
 test('LAW 4: /api/poker/events-calendar runs 5 source fetches concurrently via Promise.all with 5m Edge TTL while /hub/events-calendar keeps its bounded 5s SSR deadline', () => {
   const apiSrc = read('pages/api/poker/events-calendar.js');
-  assert.match(apiSrc, /await Promise\.all\(\[\s*safeFetchSource\(buildVenueQuery\)/);
+  assert.match(apiSrc, /await Promise\.all\(\[\s*runSafeFetch\(\(\) => fetchAllRows\(buildVenueQuery/);
   assert.match(apiSrc, /public, max-age=60, s-maxage=300, stale-while-revalidate=1800/);
   assert.match(apiSrc, /private, no-cache, no-store, must-revalidate/);
 

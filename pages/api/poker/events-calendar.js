@@ -392,9 +392,9 @@ async function handler(req, res) {
     const includeSeries = eventType === 'all' || eventType === 'series';
     const includeTour = eventType === 'all' || eventType === 'tour';
     const includeHome = eventType === 'all' || eventType === 'home_game';
-    const safeFetchSource = (buildQuery) =>
+    const runSafeFetch = (fn) =>
       Promise.resolve()
-        .then(() => fetchAllRows(buildQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS }))
+        .then(fn)
         .catch((err) => ({ __threw: err }));
 
     const buildVenueQuery = () => {
@@ -485,11 +485,11 @@ async function handler(req, res) {
       prefetchedTourResult,
       prefetchedHomeResult,
     ] = await Promise.all([
-      safeFetchSource(buildVenueQuery),
-      includeDaily ? safeFetchSource(buildDailyQuery) : Promise.resolve(null),
-      includeSeries ? safeFetchSource(buildSeriesQuery) : Promise.resolve(null),
-      includeTour ? safeFetchSource(buildTourQuery) : Promise.resolve(null),
-      includeHome ? safeFetchSource(buildHomeGameQuery) : Promise.resolve(null),
+      runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS })),
+      includeDaily ? runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS })) : Promise.resolve(null),
+      includeSeries ? runSafeFetch(() => fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS })) : Promise.resolve(null),
+      includeTour ? runSafeFetch(() => fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS })) : Promise.resolve(null),
+      includeHome ? runSafeFetch(() => fetchAllRows(buildHomeGameQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS })) : Promise.resolve(null),
     ]);
 
     try {
