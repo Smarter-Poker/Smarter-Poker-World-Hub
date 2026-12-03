@@ -25,10 +25,13 @@ export default function ShareResultCardModal({
     const [linkCopyState, setLinkCopyState] = useState('idle');
     const [shareState, setShareState] = useState('idle');
     const [downloadState, setDownloadState] = useState('idle');
-    const resetTimerRef = useRef(null);
+    const resetTimersRef = useRef(new Map());
 
     useEffect(() => () => {
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+        for (const timerId of resetTimersRef.current.values()) {
+            clearTimeout(timerId);
+        }
+        resetTimersRef.current.clear();
     }, []);
 
     const verifiedMatchId = isValidTriviaUuid(matchId) ? matchId.trim() : null;
@@ -79,43 +82,45 @@ export default function ShareResultCardModal({
         [absoluteCardUrl, diamonds, isVerifiedCard, mode, normalizedGrid, score, shareUrl, streak, total],
     );
 
-    const scheduleReset = (setter) => {
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = setTimeout(() => {
-            resetTimerRef.current = null;
+    const scheduleReset = (key, setter) => {
+        const existing = resetTimersRef.current.get(key);
+        if (existing) clearTimeout(existing);
+        const timerId = setTimeout(() => {
+            resetTimersRef.current.delete(key);
             setter('idle');
         }, 2200);
+        resetTimersRef.current.set(key, timerId);
     };
 
     const handleCopyGrid = async () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setCopyState('unavailable');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(shareText);
             setCopyState('copied');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
         } catch {
             setCopyState('failed');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
         }
     };
 
     const handleCopyCardLink = async () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setLinkCopyState('unavailable');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(absoluteCardUrl);
             setLinkCopyState('copied');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
         } catch {
             setLinkCopyState('failed');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
         }
     };
 
@@ -128,7 +133,7 @@ export default function ShareResultCardModal({
                     url: isVerifiedCard ? absoluteCardUrl : shareUrl,
                 });
                 setShareState('shared');
-                scheduleReset(setShareState);
+                scheduleReset('share', setShareState);
                 return;
             } catch (err) {
                 if (err?.name === 'AbortError') return;
@@ -137,22 +142,68 @@ export default function ShareResultCardModal({
         await handleCopyGrid();
     };
 
+    const rasterizeSvgBlobToPng = (svgBlob) => new Promise((resolve) => {
+        if (typeof document === 'undefined' || typeof Image === 'undefined') {
+            resolve(null);
+            return;
+        }
+        const svgUrl = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth || 1200;
+                canvas.height = img.naturalHeight || 630;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    URL.revokeObjectURL(svgUrl);
+                    resolve(null);
+                    return;
+                }
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob((pngBlob) => {
+                    URL.revokeObjectURL(svgUrl);
+                    resolve(pngBlob || null);
+                }, 'image/png');
+            } catch {
+                URL.revokeObjectURL(svgUrl);
+                resolve(null);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(svgUrl);
+            resolve(null);
+        };
+        img.src = svgUrl;
+    });
+
     const handleDownloadPng = async () => {
         setDownloadState('saving');
         try {
             const res = await fetch(cardUrl, { cache: 'no-store' });
             if (!res.ok) throw new Error('download_failed');
-            const blob = await res.blob();
-            const objectUrl = URL.createObjectURL(blob);
+            const rawBlob = await res.blob();
+            const contentType = String(res.headers.get('content-type') || rawBlob.type || '').toLowerCase();
+            const isSvg = contentType.includes('svg');
+            let downloadBlob = rawBlob;
+            let fileExtension = isSvg ? 'svg' : 'png';
+            if (isSvg) {
+                const pngBlob = await rasterizeSvgBlobToPng(rawBlob);
+                if (pngBlob && pngBlob.type === 'image/png') {
+                    downloadBlob = pngBlob;
+                    fileExtension = 'png';
+                }
+            }
+            const objectUrl = URL.createObjectURL(downloadBlob);
             const anchor = document.createElement('a');
             anchor.href = objectUrl;
-            anchor.download = `smarter-poker-trivia-${String(mode || 'result').replace(/[^a-z0-9_-]/gi, '-')}.png`;
+            anchor.download = `smarter-poker-trivia-${String(mode || 'result').replace(/[^a-z0-9_-]/gi, '-')}.${fileExtension}`;
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
             setDownloadState('saved');
-            scheduleReset(setDownloadState);
+            scheduleReset('download', setDownloadState);
         } catch (_err) {
             if (typeof window !== 'undefined') window.open(cardUrl, '_blank', 'noopener,noreferrer');
             setDownloadState('idle');

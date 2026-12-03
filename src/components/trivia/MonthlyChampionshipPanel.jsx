@@ -28,6 +28,7 @@ export default function MonthlyChampionshipPanel() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [data, setData] = useState(null);
+    const [retryTick, setRetryTick] = useState(0);
     const requestIdRef = useRef(0);
 
     const loadStandings = useCallback(async (signal) => {
@@ -59,7 +60,7 @@ export default function MonthlyChampionshipPanel() {
         const controller = new AbortController();
         void loadStandings(controller.signal);
         return () => controller.abort();
-    }, [loadStandings]);
+    }, [loadStandings, retryTick]);
 
     const items = Array.isArray(data?.items) ? data.items : [];
     const eventStatus = data?.eventStatus || null;
@@ -167,7 +168,7 @@ export default function MonthlyChampionshipPanel() {
             {error ? (
                 <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <p className="trivia-console-copy tc-ink--red" style={{ margin: 0 }}>{error}</p>
-                    <TriviaGlassAction label="Retry Standings" ink="red" onClick={() => loadStandings()} />
+                    <TriviaGlassAction label="Retry Standings" ink="red" onClick={() => setRetryTick((tick) => tick + 1)} />
                 </div>
             ) : null}
 

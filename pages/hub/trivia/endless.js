@@ -1111,6 +1111,7 @@ export default function EndlessModePage() {
     // Side effects that used to key off the client-computed correct_index now
     // key off the server verdict. Zero answer-key reads in the play path.
     function applyVerdict(q, displayIndex, v, operationScope) {
+        if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
         setVerdict(v);
         trivia.setShowResult(true);
         sessionAnswersRef.current.push({ questionId: q.id, displayIndex });

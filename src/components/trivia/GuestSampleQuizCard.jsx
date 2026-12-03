@@ -20,19 +20,19 @@ export const GUEST_SAMPLE_QUESTIONS = Object.freeze([
         question: 'On A Tournament Money Bubble With Two Short Stacks Left, How Does A Medium Stack Adjust Calling Ranges Against The Chip Leader?',
         options: [
             'Call Wider Than Chip EV Because Every Chip Counts Equally',
-            'Tighten Calling Ranges Because Losing Chips Hurts More Than Gaining Chips Helps',
             'Always Call With Any Ace Or Pocket Pair',
+            'Tighten Calling Ranges Because Losing Chips Hurts More Than Gaining Chips Helps',
             'Ignore Stack Sizes And Play Pure Cash-Game Ranges',
         ],
-        correctIndex: 1,
+        correctIndex: 2,
         explanation: 'Under ICM, Tournament Equity Has Diminishing Marginal Value: Busting Costs Your Entire Prize Share, So Medium Stacks Tighten Calls Against Covering Stacks.',
     },
     {
         id: 'guest-sample-rules-minraise',
         categoryLabel: 'Rules And Etiquette',
         question: 'In No-Limit Holdem With Blinds 100/200, Player A Raises To 600. What Is The Minimum Legal Re-Raise Total For Player B?',
-        options: ['800', '1,000', '1,200', '1,400'],
-        correctIndex: 1,
+        options: ['1,000', '800', '1,200', '1,400'],
+        correctIndex: 0,
         explanation: 'Player A Raised By 400 (From 200 To 600). A Legal Minimum Re-Raise Must Add At Least That Same 400 Increment, Making The Total 1,000.',
     },
 ]);

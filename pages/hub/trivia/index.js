@@ -33,6 +33,10 @@ const HamburgerMenu = dynamic(
     { ssr: false },
 );
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
+import {
+    notifyTriviaPreferenceRuntime,
+    TRIVIA_RUNTIME_SETTINGS_KEY,
+} from '../../../src/hooks/useTriviaPreferenceRuntime';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import styles from '../../../src/styles/trivia/TriviaHub.module.css';
@@ -52,7 +56,7 @@ import {
     projectTriviaLobbyProfileRead,
 } from '../../../src/lib/trivia/lobbyAccountIsolation.mjs';
 
-const GAME_SETTINGS_KEY = 'trivia_settings';
+const GAME_SETTINGS_KEY = TRIVIA_RUNTIME_SETTINGS_KEY;
 const FREE_PREFETCH_ROUTES = Object.freeze([
     '/hub/trivia/daily',
     '/hub/trivia/history',
@@ -63,10 +67,17 @@ const FREE_PREFETCH_ROUTES = Object.freeze([
 function mirrorGamePreference(key, value) {
     if (typeof window === 'undefined') return;
     if (key === 'soundEffects') triviaAudio.setMuted(!value);
+    if (key === 'shotClockTicks' && typeof triviaAudio.setShotClockTicksEnabled === 'function') {
+        triviaAudio.setShotClockTicksEnabled(value !== false);
+    }
     try {
-        const existing = JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY) || '{}') || {};
-        const gameKey = key === 'soundEffects' ? 'audio' : key;
-        localStorage.setItem(GAME_SETTINGS_KEY, JSON.stringify({ ...existing, [gameKey]: value }));
+        const parsed = JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY) || '{}');
+        const existing = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        const merged = key === 'soundEffects'
+            ? { ...existing, audio: value === true, soundEffects: value === true }
+            : { ...existing, [key]: value };
+        localStorage.setItem(GAME_SETTINGS_KEY, JSON.stringify(merged));
+        notifyTriviaPreferenceRuntime(merged);
     } catch (error) {
         console.warn('[TriviaHub] Could not mirror game preference:', error);
     }

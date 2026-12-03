@@ -265,16 +265,34 @@ export default function TriviaStudyDeck() {
             setItems([]);
             setMasteredIds([]);
             setCategoryCounts({});
+            setCategoryMastery([]);
             setTotalMissed(0);
             setSrsState({});
             setRevengeState({});
             setBookmarkedItems([]);
+            setDrillActive(false);
+            setDrillQuestions([]);
+            setDrillIndex(0);
+            setDrillSelectedOption(null);
+            setDrillResults([]);
+            setDrillCompleted(false);
+            autoDrillAppliedKeyRef.current = '';
             setLoadError('');
             setIsLoading(false);
             return () => { stopped = true; };
         }
         setUserId((prev) => {
-            if (prev !== resolved.id) setMasteredIds([]);
+            if (prev !== resolved.id) {
+                setMasteredIds([]);
+                setCategoryMastery([]);
+                setDrillActive(false);
+                setDrillQuestions([]);
+                setDrillIndex(0);
+                setDrillSelectedOption(null);
+                setDrillResults([]);
+                setDrillCompleted(false);
+                autoDrillAppliedKeyRef.current = '';
+            }
             return resolved.id;
         });
         setSrsState(loadStudySrsState(resolved.id));
