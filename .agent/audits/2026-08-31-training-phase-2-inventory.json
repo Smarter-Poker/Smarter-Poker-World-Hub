@@ -173782,6 +173782,7 @@
         "__tests__/training-chart-games-end-to-end.test.mjs",
         "__tests__/training-chart-table-view.test.mjs",
         "__tests__/training-club-arena-geometry.test.mjs",
+        "__tests__/training-immersive-gameplay.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
       ]
     },

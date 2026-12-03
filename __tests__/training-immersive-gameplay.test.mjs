@@ -48,7 +48,9 @@ test('Club Arena parity surfaces expose stable state and geometry anchors', asyn
   }
   assert.match(table, /className="sp-club-gto-hero-card"/);
   assert.match(table, /CLUB_ARENA_GEOMETRY_SOURCE/);
-  assert.match(table, /CLUB_ARENA_SEAT_LAYOUTS/);
+  assert.match(table, /TRAINING_SEAT_CONFIGS as SEAT_CONFIGS/);
+  const geometry = await readFile('src/lib/training/clubArenaTableGeometry.mjs', 'utf8');
+  assert.match(geometry, /Object\.entries\(CLUB_ARENA_SEAT_LAYOUTS\)/);
   assert.match(table, /resolveClubArenaTableBox/);
   assert.match(table, /clubArenaSeatPortrait/);
   assert.match(table, /clubArenaHeroClearPx\(viewportWidth\)/);
