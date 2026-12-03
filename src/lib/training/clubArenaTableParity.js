@@ -2005,10 +2005,11 @@ export function shouldInterceptFreeCheckFold({
   actionType = 'fold',
   toCallBb = 0,
   foldProtectionEnabled = true,
+  hasFreeCheckOption = true,
 } = {}) {
   const normAction = String(actionType || '').trim().toLowerCase();
   const cleanToCall = Math.max(0, roundTableUnit(Number(toCallBb) || 0, 2));
-  const shouldIntercept = Boolean(foldProtectionEnabled) && normAction === 'fold' && cleanToCall <= 0;
+  const shouldIntercept = Boolean(foldProtectionEnabled) && Boolean(hasFreeCheckOption) && normAction === 'fold' && cleanToCall <= 0;
   return {
     shouldIntercept,
     recommendedReplacementAction: shouldIntercept ? 'check' : normAction,
