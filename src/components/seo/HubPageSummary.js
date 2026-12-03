@@ -556,7 +556,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-tournaments': {
     heading: 'About Trivia Tournaments',
     lead:
-      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Humans And Disclosed Smarter Horses Advance Through Server Timed Head To Head Rounds, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Order. Results, Refunds And Diamond References Remain Available After The Event.',
+      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Every Entrant Advances Through Server Timed Head To Head Rounds, And House Players Fill Any Open Seats So The Bracket Is Always Full, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Order. Results, Refunds And Diamond References Remain Available After The Event.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Live Poker Series And Festivals By Date.' },

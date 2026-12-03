@@ -43,6 +43,17 @@ test('no tournament surface prints the word Horse', () => {
     }
 });
 
+test('the tournament page summary and FAQ schema do not print the word Horse', async () => {
+    const summaries = read('src/lib/seo/hubPageSummariesData.js');
+    const start = summaries.indexOf("'trivia-tournaments': {");
+    const block = summaries.slice(start, summaries.indexOf('\n  },', start));
+    assert.ok(start > 0 && block.length > 100);
+    assert.doesNotMatch(block, /horse/i);
+    const schema = read('src/lib/seo/summarySchema.js');
+    assert.doesNotMatch(schema, /Smarter Horse/i);
+    assert.match(schema, /Is The Nightly Poker Trivia Bracket Always Full\?/);
+});
+
 test('an opponent shows under its own name and is never labelled Horse', () => {
     assert.equal(participantLabel({ displayName: 'RiverKing', participantKind: 'horse' }), 'RiverKing');
     assert.equal(participantLabel({ displayName: 'RiverKing', participantKind: 'human' }), 'RiverKing');
