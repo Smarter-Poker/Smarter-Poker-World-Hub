@@ -11,9 +11,11 @@
 
 // TRAIN-CSS-TOKENS-BATCH5-17 — hex sweep batch 5: literals routed to --sp-* tokens
 import React, { useState, useEffect } from 'react';
+import Head from 'next/head';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { buildTrainingSeoMeta } from '../../../src/lib/training/trainingSeoSchema.mjs';
 import { useOnlineStatus } from '../../../src/hooks/useOnlineStatus';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -68,6 +70,17 @@ function StarToggleIcon({ filled=false, size=14 }) {
    ───────────────────────────────────────────────────────────────────────── */
 const TERMS = GLOSSARY_TERMS;
 const CATS = ['All', ...GLOSSARY_CATEGORIES];
+const GLOSSARY_SEO_META = buildTrainingSeoMeta({
+  pageKey: 'glossary',
+  title: 'GTO Poker Glossary & Solver Terminology | Smarter.Poker',
+  description: 'Search, Filter And Save The Smarter.Poker Poker Glossary While You Train. Every Definition Links To Its Full Entry In The Poker Glossary.',
+  path: '/hub/training/glossary',
+  terms: GLOSSARY_TERMS.slice(0, 60).map((t) => ({
+    term: t.term,
+    definition: t.definition,
+    slug: t.slug,
+  })),
+});
 
 export default function GlossaryPage() {
   const online = useOnlineStatus();
@@ -155,6 +168,15 @@ export default function GlossaryPage() {
         description="Search, Filter And Save The Smarter.Poker Poker Glossary While You Train. Every Definition Links To Its Full Entry In The Poker Glossary."
         canonical="/glossary"
       />
+      <Head>
+        <meta property="og:title" content={GLOSSARY_SEO_META.title} />
+        <meta property="og:description" content={GLOSSARY_SEO_META.description} />
+        <meta property="og:image" content={GLOSSARY_SEO_META.ogImage} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(GLOSSARY_SEO_META.jsonLd) }}
+        />
+      </Head>
       <div className={st.shell}>
         <TrainingPageHead slug="training-glossary" />
         <div className={st.page}>

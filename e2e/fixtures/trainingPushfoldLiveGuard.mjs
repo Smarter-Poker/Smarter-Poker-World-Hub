@@ -64,7 +64,9 @@ export const PUSHFOLD_GAMES = Object.freeze([
 ]);
 
 const PROMPT_SEATS = Object.freeze([
-  ['under the gun', 'UTG'], ['utg+1', 'UTG+1'], ['mp+1', 'MP+1'], ['middle position', 'MP'],
+  ['under the gun +1', 'UTG+1'], ['under the gun+1', 'UTG+1'], ['utg+1', 'UTG+1'],
+  ['middle position +1', 'MP+1'], ['middle position+1', 'MP+1'], ['mp+1', 'MP+1'],
+  ['under the gun', 'UTG'], ['middle position', 'MP'],
   ['hijack', 'HJ'], ['cutoff', 'CO'], ['small blind', 'SB'], ['button', 'BTN'], ['utg', 'UTG'],
 ]);
 

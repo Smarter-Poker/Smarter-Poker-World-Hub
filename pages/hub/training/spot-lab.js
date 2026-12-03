@@ -7,6 +7,8 @@
  *   3. Interactive "Paint The Range" & "Find The Indifferent Combo" Drill (/api/training/node-range-matrix)
  */
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -14,8 +16,48 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import {
+  POPULATION_NODELOCK_PRESETS,
+  applyPopulationExploitOverlay,
+  computeEquityDistributionCDF,
+  parseSolverRangeString,
+  formatSolverRangeString,
+} from '../../../src/lib/training/wave13Engines.mjs';
+import { buildTrainingSeoMeta } from '../../../src/lib/training/trainingSeoSchema.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
+
+const ArenaMultiStreetSimModal = dynamic(
+  () => import('../../../src/components/training/games/ArenaMultiStreetSimModal'),
+  { ssr: false }
+);
+
+const SPOT_LAB_SEO_META = buildTrainingSeoMeta({
+  pageKey: 'spot-lab',
+  title: 'Pro Spot & Range Lab | Smarter.Poker',
+  description: 'Explore Side-By-Side Node-Lock Exploit Diffs, OOP Vs IP Equity Curves, PioSOLVER Range Import/Export, And Interactive Paint-The-Range Drills.',
+  path: '/hub/training/spot-lab',
+});
+
+const DEFAULT_BASELINE_GRID = Object.freeze({
+  AA: { bet: 75, check: 25 },
+  KK: { bet: 70, check: 30 },
+  QQ: { bet: 65, check: 35 },
+  JJ: { bet: 55, check: 45 },
+  TT: { bet: 50, check: 50 },
+  AKs: { bet: 80, check: 20 },
+  AQs: { bet: 72, check: 28 },
+  AJs: { bet: 60, check: 40 },
+  KQs: { bet: 68, check: 32 },
+  QJs: { bet: 55, check: 45 },
+  JTs: { bet: 50, check: 50 },
+  A5s: { bet: 62, check: 38 },
+  AKo: { bet: 66, check: 34 },
+  AQo: { bet: 54, check: 46 },
+  KQo: { bet: 48, check: 52 },
+  '98s': { bet: 42, check: 58 },
+  '76s': { bet: 38, check: 62 },
+});
 
 const RANKS_DESC = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const SUITS_META = [
@@ -72,6 +114,11 @@ export default function SpotLabPage() {
   const [matrixLoading, setMatrixLoading] = useState(false);
   const [matrixError, setMatrixError] = useState('');
   const [textureError, setTextureError] = useState('');
+  const [selectedExploitPresetId, setSelectedExploitPresetId] = useState(POPULATION_NODELOCK_PRESETS[0].id);
+  const [rangeIoFormat, setRangeIoFormat] = useState('pio');
+  const [rangeIoInput, setRangeIoInput] = useState('AA:1.00,KK:1.00,QQ:0.85,AKs:1.00,AQs:0.75,KQs:0.65,JTs:0.50');
+  const [rangeIoNotice, setRangeIoNotice] = useState('');
+  const [multiStreetSimOpen, setMultiStreetSimOpen] = useState(false);
   const matrixAbortRef = useRef(null);
   const matrixReqIdRef = useRef(0);
   const dragBrushRef = useRef({ active: false, paintValue: true, pointerHandled: false });
@@ -319,6 +366,87 @@ export default function SpotLabPage() {
     || activeSample?.eqArtifactId
     || '';
 
+  const activeBoardCards = useMemo(() => {
+    if (Array.isArray(paintMatrix?.matrix?.board) && paintMatrix.matrix.board.length >= 3) {
+      return paintMatrix.matrix.board;
+    }
+    if (typeof activeSample?.board === 'string' && activeSample.board.trim()) {
+      const compact = activeSample.board.replace(/\s+/g, '');
+      const parsed = [];
+      for (let i = 0; i + 1 < compact.length; i += 2) {
+        parsed.push(compact.slice(i, i + 2));
+      }
+      if (parsed.length >= 3) return parsed;
+    }
+    return ['Ks', '8d', '3c'];
+  }, [paintMatrix?.matrix?.board, activeSample?.board]);
+
+  const exploitOverlayResult = useMemo(() => {
+    const sourceGrid = {};
+    if (paintMatrix?.matrix?.grid && Object.keys(paintMatrix.matrix.grid).length > 0) {
+      const actions = paintMatrix.matrix.actions || [];
+      for (const [handClass, cell] of Object.entries(paintMatrix.matrix.grid)) {
+        const agg = computeAggFreq(cell, actions);
+        const betPct = agg !== null ? agg : 50;
+        sourceGrid[handClass] = { bet: betPct, check: Math.max(0, +(100 - betPct).toFixed(1)) };
+      }
+    }
+    const baseGrid = Object.keys(sourceGrid).length > 0 ? sourceGrid : DEFAULT_BASELINE_GRID;
+    return applyPopulationExploitOverlay(baseGrid, selectedExploitPresetId);
+  }, [paintMatrix?.matrix, selectedExploitPresetId]);
+
+  const equityCdf = useMemo(
+    () => computeEquityDistributionCDF({ boardCards: activeBoardCards }),
+    [activeBoardCards],
+  );
+
+  const parsedRangeIo = useMemo(
+    () => parseSolverRangeString(rangeIoInput),
+    [rangeIoInput],
+  );
+
+  const exportActiveRangeString = useCallback((fmt) => {
+    const weightMap = {};
+    const paintedKeys = Object.keys(paintedCells).filter((k) => paintedCells[k]);
+    if (paintedKeys.length > 0) {
+      for (const k of paintedKeys) weightMap[k] = 100;
+    } else if (paintMatrix?.matrix?.grid) {
+      const actions = paintMatrix.matrix.actions || [];
+      for (const [cls, cell] of Object.entries(paintMatrix.matrix.grid)) {
+        const agg = computeAggFreq(cell, actions);
+        if (agg !== null && agg > 0) weightMap[cls] = agg;
+      }
+    } else {
+      Object.assign(weightMap, parsedRangeIo.weights);
+    }
+    return formatSolverRangeString(weightMap, fmt);
+  }, [paintedCells, paintMatrix?.matrix, parsedRangeIo.weights]);
+
+  const handleCopyRangeIo = useCallback(async () => {
+    const formatted = exportActiveRangeString(rangeIoFormat);
+    setRangeIoInput(formatted);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(formatted);
+        setRangeIoNotice(`Copied ${rangeIoFormat.toUpperCase()} Range String To Clipboard.`);
+      } else {
+        setRangeIoNotice(`Formatted ${rangeIoFormat.toUpperCase()} Range String Ready Below.`);
+      }
+    } catch {
+      setRangeIoNotice(`Formatted ${rangeIoFormat.toUpperCase()} Range String Ready Below.`);
+    }
+  }, [exportActiveRangeString, rangeIoFormat]);
+
+  const handleApplyParsedRange = useCallback(() => {
+    const nextPainted = {};
+    for (const [handClass, pct] of Object.entries(parsedRangeIo.weights)) {
+      if (pct >= 25) nextPainted[handClass] = true;
+    }
+    setPaintedCells(nextPainted);
+    setPaintGraded(null);
+    setRangeIoNotice(`Parsed ${parsedRangeIo.totalCombos} Combos (${parsedRangeIo.pctOfAllHands}% Of All Hands) Into Paint Grid.`);
+  }, [parsedRangeIo]);
+
   const indifferentCombos = useMemo(() => {
     if (!paintMatrix?.matrix?.grid) return [];
     const actions = paintMatrix.matrix.actions || [];
@@ -394,6 +522,15 @@ export default function SpotLabPage() {
         description="Explore Side-By-Side Node-Lock Exploit Diffs, Audited Board-Texture Aggregates, And Interactive Paint-The-Range Drills Backed By PioSOLVER 3.8.0."
         canonical="/hub/training/spot-lab"
       />
+      <Head>
+        <meta property="og:title" content={SPOT_LAB_SEO_META.title} />
+        <meta property="og:description" content={SPOT_LAB_SEO_META.description} />
+        <meta property="og:image" content={SPOT_LAB_SEO_META.ogImage} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SPOT_LAB_SEO_META.jsonLd) }}
+        />
+      </Head>
       <div className={at.shell}>
         <TrainingPageHead
           slug="training-spot-trainer"
@@ -421,17 +558,235 @@ export default function SpotLabPage() {
                 </button>
               ))}
             </div>
-            {activeArtifactId && (
-              <Link
-                href={`/hub/training/arena/cash-002?level=1&artifactId=${encodeURIComponent(activeArtifactId)}`}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
                 className="sd-button sd-primary"
-                data-drill-spot-in-arena="true"
+                data-spot-lab-play-pio="true"
+                onClick={() => setMultiStreetSimOpen(true)}
+              >
+                Play Full Hand Vs. Pio
+              </button>
+              {activeArtifactId && (
+                <Link
+                  href={`/hub/training/arena/cash-002?level=1&artifactId=${encodeURIComponent(activeArtifactId)}`}
+                  className="sd-button"
+                  data-drill-spot-in-arena="true"
+                  style={{ textDecoration: 'none' }}
+                >
+                  Drill This Exact Spot In Arena →
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* 4 Population Exploit / Nodelock Presets */}
+          <section className={`sd-panel ${at.panel}`} data-population-exploit-presets="true" aria-labelledby="population-exploit-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <h2 id="population-exploit-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  Population Exploit Nodelock Presets
+                </h2>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Select A Player Pool Tendency To Measure Counter-Strategy EV Gain Versus GTO Baseline.
+                </p>
+              </div>
+              <Link
+                href={`/hub/training/arena/adv-003?preset=${encodeURIComponent(selectedExploitPresetId)}`}
+                className="sd-button sd-primary"
+                data-drill-exploit-preset="true"
                 style={{ textDecoration: 'none' }}
               >
-                Drill This Exact Spot In Arena →
+                Drill This Exploit →
               </Link>
+            </div>
+            <div className={at.segmented} role="group" aria-label="Population Exploit Presets">
+              {POPULATION_NODELOCK_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="sd-button"
+                  aria-pressed={selectedExploitPresetId === preset.id}
+                  onClick={() => setSelectedExploitPresetId(preset.id)}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+            {exploitOverlayResult?.preset && (
+              <div style={{ display: 'grid', gap: 10 }}>
+                <div className={`${at.metrics} ${at.metrics3}`}>
+                  <div className={`sd-metric ${at.metric}`}>
+                    <span className={at.metricLabel}>EV Gain Vs. GTO</span>
+                    <strong className={at.metricValue} data-tone="up">
+                      +{exploitOverlayResult.estimatedEvGainBb100.toFixed(1)} BB/100
+                    </strong>
+                  </div>
+                  <div className={`sd-metric ${at.metric}`}>
+                    <span className={at.metricLabel}>Avg Strategy Shift</span>
+                    <strong className={at.metricValue} data-tone="ice">
+                      {exploitOverlayResult.avgShiftPct}%
+                    </strong>
+                  </div>
+                  <div className={`sd-metric ${at.metric}`}>
+                    <span className={at.metricLabel}>Pool Profile</span>
+                    <strong className={at.metricValue}>
+                      {exploitOverlayResult.preset.shortLabel}
+                    </strong>
+                  </div>
+                </div>
+                <p className={at.small} style={{ margin: 0 }}>{exploitOverlayResult.preset.summary}</p>
+                <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, fontSize: 12, color: '#cbd5e1' }}>
+                  {exploitOverlayResult.keyAdjustments.map((adj) => (
+                    <li key={adj}>{adj}</li>
+                  ))}
+                </ul>
+              </div>
             )}
-          </div>
+          </section>
+
+          {/* OOP Vs. IP Range/Nut Advantage & Equity-CDF Curve */}
+          <section className={`sd-panel ${at.panel}`} data-spot-lab-equity-cdf="true" aria-labelledby="equity-cdf-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <h2 id="equity-cdf-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  OOP Vs. IP Range Advantage &amp; Equity-CDF Curve
+                </h2>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Active Board [{activeBoardCards.join(' ')}] · Polarization Index {equityCdf.polarizationIndex}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 12, fontSize: 12, fontWeight: 700 }}>
+                <span style={{ color: '#38bdf8' }}>■ IP Curve ({equityCdf.ipAvgEquityPct}%)</span>
+                <span style={{ color: '#34d399' }}>■ OOP Curve ({equityCdf.oopAvgEquityPct}%)</span>
+              </div>
+            </div>
+            <div className={`${at.metrics} ${at.metrics3}`}>
+              <div className={`sd-metric ${at.metric}`}>
+                <span className={at.metricLabel}>Range Advantage</span>
+                <strong className={at.metricValue} data-tone="ice">
+                  {equityCdf.rangeAdvantageLeader} ({equityCdf.rangeAdvantagePct >= 0 ? `+${equityCdf.rangeAdvantagePct}` : equityCdf.rangeAdvantagePct}%)
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`}>
+                <span className={at.metricLabel}>Nut Advantage (85%+ Eq)</span>
+                <strong className={at.metricValue} data-tone="up">
+                  {equityCdf.nutAdvantageLeader} ({equityCdf.nutAdvantagePct >= 0 ? `+${equityCdf.nutAdvantagePct}` : equityCdf.nutAdvantagePct}%)
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`}>
+                <span className={at.metricLabel}>OOP / IP Combos</span>
+                <strong className={at.metricValue}>
+                  {Math.round(equityCdf.oopTotalCombos)} / {Math.round(equityCdf.ipTotalCombos)}
+                </strong>
+              </div>
+            </div>
+            <div style={{ padding: 10, borderRadius: 8, background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+              {(() => {
+                const w = 440;
+                const h = 190;
+                const padL = 42;
+                const padR = 16;
+                const padT = 16;
+                const padB = 34;
+                const plotW = w - padL - padR;
+                const plotH = h - padT - padB;
+                const xFor = (pct) => +(padL + (pct / 100) * plotW).toFixed(1);
+                const yFor = (pct) => +(padT + plotH - (pct / 100) * plotH).toFixed(1);
+                const ipPts = [`${xFor(0)},${yFor(0)}`, ...equityCdf.buckets.map((b) => `${xFor(b.equityThreshold)},${yFor(b.ipCumulativePct)}`)].join(' ');
+                const oopPts = [`${xFor(0)},${yFor(0)}`, ...equityCdf.buckets.map((b) => `${xFor(b.equityThreshold)},${yFor(b.oopCumulativePct)}`)].join(' ');
+                return (
+                  <svg
+                    viewBox={`0 0 ${w} ${h}`}
+                    width="100%"
+                    style={{ maxWidth: 640, height: 'auto', display: 'block' }}
+                    role="img"
+                    aria-label={`OOP Vs IP Equity Distribution CDF Curve On Board ${activeBoardCards.join(' ')}`}
+                  >
+                    {[0, 25, 50, 75, 100].map((tick) => (
+                      <g key={tick}>
+                        <line x1={padL} y1={yFor(tick)} x2={w - padR} y2={yFor(tick)} stroke="rgba(148, 163, 184, 0.2)" strokeWidth="1" />
+                        <text x={padL - 6} y={yFor(tick) + 4} textAnchor="end" fill="#94a3b8" fontSize="12">{tick}%</text>
+                      </g>
+                    ))}
+                    {[0, 20, 40, 60, 80, 100].map((tick) => (
+                      <text key={tick} x={xFor(tick)} y={h - 10} textAnchor="middle" fill="#94a3b8" fontSize="12">{tick}%</text>
+                    ))}
+                    <polyline fill="none" stroke="#34d399" strokeWidth="2.5" points={oopPts} />
+                    <polyline fill="none" stroke="#38bdf8" strokeWidth="2.5" points={ipPts} />
+                  </svg>
+                );
+              })()}
+            </div>
+          </section>
+
+          {/* PioSOLVER / Flopzilla / Equilab Range String Import & Export */}
+          <section className={`sd-panel ${at.panel}`} data-spot-lab-range-io="true" aria-labelledby="spot-lab-range-io-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <h2 id="spot-lab-range-io-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  PioSOLVER / Flopzilla / Equilab Range String Import &amp; Export
+                </h2>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Parsed {parsedRangeIo.totalCombos} Combos ({parsedRangeIo.pctOfAllHands}% Of All Hands) · {parsedRangeIo.parsedTokens} Valid Tokens
+                </p>
+              </div>
+              <div className={at.segmented} role="group" aria-label="Range Export Format">
+                {[
+                  { id: 'pio', label: 'PioSOLVER' },
+                  { id: 'flopzilla', label: 'Flopzilla' },
+                  { id: 'equilab', label: 'Equilab' },
+                ].map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    className="sd-button"
+                    aria-pressed={rangeIoFormat === fmt.id}
+                    onClick={() => {
+                      setRangeIoFormat(fmt.id);
+                      setRangeIoInput(exportActiveRangeString(fmt.id));
+                    }}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <textarea
+              value={rangeIoInput}
+              onChange={(e) => {
+                setRangeIoInput(e.target.value);
+                setRangeIoNotice('');
+              }}
+              rows={2}
+              aria-label="Solver Range String Input"
+              placeholder="Paste PioSOLVER (AA:1.00,KK:0.75) Or Flopzilla/Equilab (QQ+, AKs, AQs-ATs) Range String..."
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: 6,
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                background: '#0f172a',
+                color: '#e2e8f0',
+                fontSize: 13,
+                resize: 'vertical',
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" className="sd-button sd-primary" onClick={handleApplyParsedRange}>
+                Parse Into Paint Grid
+              </button>
+              <button type="button" className="sd-button" onClick={handleCopyRangeIo}>
+                Copy Range String
+              </button>
+              {rangeIoNotice && <span role="status" className={at.small} style={{ color: '#34d399' }}>{rangeIoNotice}</span>}
+              {parsedRangeIo.invalidTokens.length > 0 && (
+                <span className={at.small} style={{ color: '#f87171' }}>
+                  Skipped Tokens: {parsedRangeIo.invalidTokens.slice(0, 5).join(', ')}
+                </span>
+              )}
+            </div>
+          </section>
 
           {activeTab === 'nodelock' && (
             <section className={`sd-panel ${at.panel}`} data-nodelock-diff-viewer="true">
@@ -996,6 +1351,26 @@ export default function SpotLabPage() {
           )}
         </div>
       </div>
+      {multiStreetSimOpen && (
+        <ArenaMultiStreetSimModal
+          isOpen={multiStreetSimOpen}
+          open={multiStreetSimOpen}
+          onClose={() => setMultiStreetSimOpen(false)}
+          spot={{
+            boardCards: activeBoardCards,
+            heroCards: ['Ah', 'Kd'],
+            potBb: paintMatrix?.matrix?.potBb || 6.5,
+            stackBb: 94,
+            heroPosition: paintMatrix?.matrix?.heroPosition || activeSample?.heroPosition || 'BTN',
+            villainPosition: paintMatrix?.matrix?.villainPosition || 'BB',
+            street: 'flop',
+          }}
+          boardCards={activeBoardCards}
+          heroCards={['Ah', 'Kd']}
+          potBb={paintMatrix?.matrix?.potBb || 6.5}
+          stackBb={94}
+        />
+      )}
       <HubPageSummary page="training-spot-lab" />
     </>
   );

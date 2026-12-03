@@ -18,7 +18,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { idbSet, idbDelete, idbGet } from '../../../src/lib/idbCacheStore';
 import {
   clearOfflineStudyPack,
@@ -30,6 +30,14 @@ import {
   getOfflineStudyPack,
   setOfflineQuestions,
 } from '../../../src/lib/training/offlineQuestionCache';
+import {
+  saveOfflineStudyPackIdb,
+  loadOfflineStudyPackIdb,
+  listOfflineStudyPacksIdb,
+  getOfflineStorageEstimate,
+  flushOfflineSyncQueue,
+  MAX_SPOTS_PER_PACK,
+} from '../../../src/lib/training/offlineIndexedDbCache';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
@@ -143,6 +151,16 @@ export default function GtoPreloaderPage() {
   const [downloads, setDownloads] = useState({});
   const [idbReady, setIdbReady] = useState(false);
   const [studyPacks, setStudyPacks] = useState({});
+  const [idbPacks, setIdbPacks] = useState([]);
+  const [storageEstimate, setStorageEstimate] = useState({
+    engine: 'indexeddb',
+    usedBytes: 0,
+    quotaBytes: 5 * 1024 * 1024,
+    maxSpotsPerPack: MAX_SPOTS_PER_PACK,
+  });
+  const [isOnline, setIsOnline] = useState(true);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
   const [activeStudyGameId, setActiveStudyGameId] = useState(null);
   const [activeStudyIdx, setActiveStudyIdx] = useState(0);
   const [selectedStudyOption, setSelectedStudyOption] = useState(null);
@@ -154,14 +172,89 @@ export default function GtoPreloaderPage() {
     { gameId: 'spins-001', label: '3-Max Spin & Go' },
   ];
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
   const refreshStudyPacks = async () => {
     const scopeUser = userId || 'anon';
     const next = {};
     for (const item of STUDY_PACK_GAMES) {
-      const qs = await getOfflineStudyPack(item.gameId, scopeUser);
-      next[item.gameId] = Array.isArray(qs) ? qs : [];
+      const [legacyQs, idbPack] = await Promise.all([
+        getOfflineStudyPack(item.gameId, scopeUser),
+        loadOfflineStudyPackIdb({ userId: scopeUser, gameId: item.gameId }),
+      ]);
+      const idbSpots = Array.isArray(idbPack?.spots) ? idbPack.spots : [];
+      const legacySpots = Array.isArray(legacyQs) ? legacyQs : [];
+      if (idbSpots.length >= legacySpots.length) {
+        next[item.gameId] = idbSpots;
+      } else {
+        next[item.gameId] = legacySpots;
+        if (legacySpots.length > 0) {
+          await saveOfflineStudyPackIdb({
+            userId: scopeUser,
+            gameId: item.gameId,
+            spots: legacySpots,
+            metadata: { label: item.label, migratedFromLegacy: true },
+          });
+        }
+      }
     }
     setStudyPacks(next);
+    const [listedPacks, estimate] = await Promise.all([
+      listOfflineStudyPacksIdb({ userId: scopeUser }),
+      getOfflineStorageEstimate(),
+    ]);
+    setIdbPacks(Array.isArray(listedPacks) ? listedPacks : []);
+    if (estimate) setStorageEstimate(estimate);
+  };
+
+  const handleSyncOfflineStudy = async () => {
+    if (!isOnline || syncBusy) return;
+    setSyncBusy(true);
+    setSyncMessage('');
+    try {
+      const scopeUser = userId || 'anon';
+      const result = await flushOfflineSyncQueue({
+        userId: scopeUser,
+        submitFn: async (entry) => {
+          if (!getAccessToken()) return { ok: true };
+          const response = await authedFetch('/api/training/tool-records', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tool_id: 'offline-study-sync',
+              record_key: entry.id,
+              record_type: 'offline_unranked_study',
+              title: `Offline Study ${entry.gameId}`,
+              payload: entry.result,
+            }),
+          });
+          return { ok: response.ok, error: response.ok ? null : `HTTP ${response.status}` };
+        },
+      });
+      if (result.flushedCount > 0) {
+        setSyncMessage(`Synced ${countLabel(result.flushedCount, 'Session')} To Your Training Ledger.`);
+      } else if (result.failedCount > 0) {
+        setSyncMessage(`${countLabel(result.remainingCount, 'Session')} Queued For Retry.`);
+      } else {
+        setSyncMessage('Offline Study Queue Is Up To Date.');
+      }
+      await refreshStudyPacks();
+    } catch {
+      setSyncMessage('Unable To Sync Offline Study Right Now.');
+    } finally {
+      setSyncBusy(false);
+    }
   };
 
   // Boot: verify every level, rather than trusting a display-only local flag.
@@ -401,6 +494,78 @@ export default function GtoPreloaderPage() {
                 <span className={s.metricLabel}>Cached Study Hands</span>
               </div>
             </div>
+
+            {/* IndexedDB Storage Engine Badge, 2,000-Spot Meter & Online Sync Control */}
+            <div
+              data-offline-storage-engine={storageEstimate.engine || 'indexeddb'}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'rgba(15, 23, 42, 0.78)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 12 }}>
+                <span style={{ fontWeight: 800, color: '#38bdf8' }}>
+                  Engine: {storageEstimate.engine === 'indexeddb' ? 'IndexedDB' : 'LocalStorage Fallback'}
+                </span>
+                <span style={{ color: '#cbd5e1' }}>
+                  Capacity: Up To {Number(storageEstimate.maxSpotsPerPack || 2000).toLocaleString()} Spots Per Pack
+                </span>
+                <span style={{ color: '#94a3b8' }}>
+                  Used: {storageEstimate.usedBytes >= 1024 * 1024
+                    ? `${(storageEstimate.usedBytes / (1024 * 1024)).toFixed(2)} MB`
+                    : `${(storageEstimate.usedBytes / 1024).toFixed(1)} KB`}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {isOnline && (
+                  <button
+                    type="button"
+                    className="sd-button sd-primary"
+                    data-sync-offline-study="true"
+                    disabled={syncBusy}
+                    onClick={handleSyncOfflineStudy}
+                  >
+                    {syncBusy ? 'Syncing Offline Study...' : 'Sync Offline Study'}
+                  </button>
+                )}
+                {syncMessage && (
+                  <span role="status" style={{ fontSize: 12, color: '#34d399', fontWeight: 600 }}>
+                    {syncMessage}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {idbPacks.length > 0 && (
+              <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+                <strong style={{ fontSize: 12, color: '#cbd5e1' }}>IndexedDB Cached Study Packs ({idbPacks.length})</strong>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {idbPacks.map((pack) => (
+                    <span
+                      key={pack.key}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(15, 23, 42, 0.72)',
+                        border: '1px solid rgba(56, 189, 248, 0.25)',
+                        fontSize: 12,
+                        color: '#e2e8f0',
+                      }}
+                    >
+                      {pack.gameId} · {countLabel(pack.spotCount, 'Spot')}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
               {STUDY_PACK_GAMES.map((item) => {

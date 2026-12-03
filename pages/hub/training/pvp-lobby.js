@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
@@ -10,6 +11,25 @@ import TrainingPageHead from '../../../src/components/training/TrainingPageHead'
 import s from '../../../src/styles/training/training-play.module.css';
 import { supabase } from '../../../src/lib/supabase';
 const PRACTICE_ROUTE = '/hub/training/arena/mtt-015?level=1&source=pvp-lobby';
+
+const SEASON_DIVISIONS = Object.freeze([
+  { id: 'bronze', label: 'Bronze', minElo: 0, rangeLabel: 'Under 1,100 Elo', accent: '#94a3b8' },
+  { id: 'silver', label: 'Silver', minElo: 1100, rangeLabel: '1,100 To 1,249 Elo', accent: '#cbd5e1' },
+  { id: 'gold', label: 'Gold', minElo: 1250, rangeLabel: '1,250 To 1,399 Elo', accent: '#e2e8f0' },
+  { id: 'platinum', label: 'Platinum', minElo: 1400, rangeLabel: '1,400 To 1,599 Elo', accent: '#34d399' },
+  { id: 'diamond', label: 'Diamond', minElo: 1600, rangeLabel: '1,600 To 1,799 Elo', accent: '#38bdf8' },
+  { id: 'apex', label: 'Apex', minElo: 1800, rangeLabel: '1,800+ Elo', accent: '#22d3ee' },
+]);
+
+function resolveSeasonDivision(eloRating) {
+  const num = Number(eloRating);
+  if (!Number.isFinite(num)) return null;
+  let matched = SEASON_DIVISIONS[0];
+  for (const div of SEASON_DIVISIONS) {
+    if (num >= div.minElo) matched = div;
+  }
+  return matched;
+}
 
 
 const capabilityRows = [
@@ -614,6 +634,122 @@ export default function PvPLobbyPage() {
                 ) : null}
               </div>
             ) : null}
+          </section>
+
+          {/* Ranked Season Divisions & 8-Player GTO Blitz Bracket */}
+          <section
+            className={`sd-panel ${s.panel}`}
+            data-pvp-season-divisions="true"
+            aria-labelledby="pvp-season-divisions-title"
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <p className={s.eyebrow}>Competitive Ladder</p>
+                <h2 id="pvp-season-divisions-title" className={s.sectionTitle}>
+                  Ranked Season Divisions &amp; 8-Player GTO Blitz Bracket
+                </h2>
+                <p className={s.copy}>
+                  {(() => {
+                    const activeDiv = blitzState.viewerRating
+                      ? resolveSeasonDivision(blitzState.viewerRating.elo_rating)
+                      : null;
+                    return activeDiv
+                      ? `Current Division: ${activeDiv.label} (${blitzState.viewerRating.elo_rating} Elo)`
+                      : 'Complete Verified Ranked Blitz Matches To Place Into Your Season Division (Starting Baseline 1,200 Elo).';
+                  })()}
+                </p>
+              </div>
+              <Link
+                href="/hub/social-media?compose=gto-pvp"
+                className="sd-button sd-primary"
+                data-share-pvp-feed="true"
+                style={{ textDecoration: 'none' }}
+              >
+                Share Match To Feed
+              </Link>
+            </div>
+
+            <div
+              role="list"
+              aria-label="Season Division Ladder"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                gap: 8,
+                marginTop: 10,
+              }}
+            >
+              {SEASON_DIVISIONS.map((div) => {
+                const viewerDiv = blitzState.viewerRating
+                  ? resolveSeasonDivision(blitzState.viewerRating.elo_rating)
+                  : null;
+                const isCurrent = viewerDiv?.id === div.id;
+                return (
+                  <div
+                    key={div.id}
+                    role="listitem"
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: isCurrent ? 'rgba(14, 165, 233, 0.2)' : 'rgba(15, 23, 42, 0.72)',
+                      border: isCurrent ? `2px solid ${div.accent}` : '1px solid rgba(148, 163, 184, 0.24)',
+                      display: 'grid',
+                      gap: 4,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: div.accent }}>
+                      {div.label}{isCurrent ? ' (Active)' : ''}
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#cbd5e1' }}>{div.rangeLabel}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
+              <strong style={{ fontSize: 13, color: '#f8fafc' }}>
+                8-Player GTO Blitz Bracket Preview (Quarterfinals To Final)
+              </strong>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {[0, 1, 2, 3].map((matchIdx) => {
+                  const seedA = matchIdx * 2;
+                  const seedB = seedA + 1;
+                  const playerA = blitzState.leaderboard?.[seedA];
+                  const playerB = blitzState.leaderboard?.[seedB];
+                  const labelA = playerA
+                    ? `#${seedA + 1} ${playerA.username || `Player ${String(playerA.user_id).slice(0, 6)}`} (${playerA.elo_rating})`
+                    : `Open Seed #${seedA + 1}`;
+                  const labelB = playerB
+                    ? `#${seedB + 1} ${playerB.username || `Player ${String(playerB.user_id).slice(0, 6)}`} (${playerB.elo_rating})`
+                    : `Open Seed #${seedB + 1}`;
+                  return (
+                    <div
+                      key={matchIdx}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        border: '1px solid rgba(56, 189, 248, 0.24)',
+                        display: 'grid',
+                        gap: 6,
+                        fontSize: 12,
+                      }}
+                    >
+                      <span style={{ color: '#38bdf8', fontWeight: 700 }}>Quarterfinal {matchIdx + 1}</span>
+                      <span style={{ color: '#e2e8f0' }}>{labelA}</span>
+                      <span style={{ color: '#94a3b8' }}>Vs.</span>
+                      <span style={{ color: '#e2e8f0' }}>{labelB}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </section>
 
           {/* GTO Blitz Match Rooms & Ranked Elo Leaderboard */}

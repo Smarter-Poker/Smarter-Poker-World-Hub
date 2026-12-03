@@ -20,6 +20,7 @@ import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import ProgressStrip from '../../../src/components/poker/ProgressStrip';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
+import { exportFlashcardsToAnkiTsv } from '../../../src/lib/training/wave13Engines.mjs';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
@@ -655,6 +656,34 @@ export default function FlashcardsPage() {
 
   const masteredPct = CARDS.length > 0 ? (stats.mastered / CARDS.length) * 100 : 0;
   const visibleMistakes = mistakeCards.filter((card) => (catFilter === 'PLO8' || activeVariant === 'plo8' ? (card.variant === 'plo8' || String(card.questionId || '').startsWith('plo8')) : true));
+  const [ankiExportNotice, setAnkiExportNotice] = useState('');
+
+  const handleExportAnkiDeck = () => {
+    const filteredConceptCards = CARDS.filter((c) => catFilter === 'all' || c.cat === catFilter).map((c) => ({
+      front: `[${c.cat}] ${c.q}`,
+      back: c.a,
+      tags: ['smarter-poker', 'gto-flashcards', String(c.cat || '').toLowerCase()],
+    }));
+    const mistakeExportCards = visibleMistakes.map((m) => ({
+      front: m.prompt,
+      back: `Optimal Action: ${String(m.correctAction || '').toUpperCase()} | EV Loss: ${Number(m.evLossBb || 0).toFixed(2)} BB${m.explanation ? ` | ${m.explanation}` : ''}`,
+      tags: ['smarter-poker', 'sm2-mistake', String(m.gameId || 'cash-002').toLowerCase()],
+    }));
+    const combined = [...filteredConceptCards, ...mistakeExportCards];
+    const tsv = exportFlashcardsToAnkiTsv(combined);
+    if (typeof window !== 'undefined') {
+      const blob = new Blob([tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `smarter-poker-anki-deck-${catFilter.toLowerCase()}.tsv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+    setAnkiExportNotice(`Exported ${combined.length} ${combined.length === 1 ? 'Card' : 'Cards'} To Anki TSV.`);
+  };
   const statusFor = (cardId) => {
     const s = sm2Data[cardId];
     if (!s) return 'New';
@@ -694,20 +723,37 @@ export default function FlashcardsPage() {
             </div>
           </section>
 
-          {/* Category Filter */}
-          <div className={st.chips} role="group" aria-label="Card Category">
-            {['all', 'Preflop', 'Postflop', 'Math', 'Theory', 'PLO8'].map((c) => (
-              <motion.button
-                key={c}
+          {/* Category Filter & Anki Deck Export */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div className={st.chips} role="group" aria-label="Card Category">
+              {['all', 'Preflop', 'Postflop', 'Math', 'Theory', 'PLO8'].map((c) => (
+                <motion.button
+                  key={c}
+                  type="button"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setCatFilter(c)}
+                  className="sd-button"
+                  aria-pressed={catFilter === c}
+                >
+                  {c === 'all' ? 'All' : c}
+                </motion.button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
                 type="button"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setCatFilter(c)}
                 className="sd-button"
-                aria-pressed={catFilter === c}
+                data-export-anki-deck="true"
+                onClick={handleExportAnkiDeck}
               >
-                {c === 'all' ? 'All' : c}
-              </motion.button>
-            ))}
+                Export Anki Deck (TSV)
+              </button>
+              {ankiExportNotice && (
+                <span role="status" className={st.small} style={{ color: '#34d399' }}>
+                  {ankiExportNotice}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Progress (TRAIN-WIRE-PROGRESS-STRIP-2: shared ProgressStrip) */}

@@ -160,6 +160,9 @@ export default function DiagnosticPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [sm2Queue, setSm2Queue] = useState({ dueCount: 0, totalTrackedLeaks: 0, spots: [], loaded: false });
+  const [roiAuth, setRoiAuth] = useState(false);
+  const [roiData, setRoiData] = useState(null);
+  const [roiLoading, setRoiLoading] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,6 +187,8 @@ export default function DiagnosticPage() {
       });
 
     if (getAccessToken()) {
+      setRoiAuth(true);
+      setRoiLoading(true);
       authedFetch('/api/training/leak-review-queue', { signal: controller.signal })
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
@@ -198,6 +203,19 @@ export default function DiagnosticPage() {
           }
         })
         .catch(() => {});
+
+      authedFetch('/api/training/roi-correlation', { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (controller.signal.aborted) return;
+          if (json?.success) {
+            setRoiData(json);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setRoiLoading(false);
+        });
     }
 
     return () => controller.abort();
@@ -396,6 +414,137 @@ export default function DiagnosticPage() {
                 </Link>
               ))}
             </div>
+          </section>
+
+          {/* Bankroll Manager & Training ROI Correlation */}
+          <section
+            className={`sd-panel ${at.panel}`}
+            data-training-bankroll-roi="true"
+            aria-labelledby="diagnostic-roi-heading"
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <h2 id="diagnostic-roi-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  Bankroll Manager &amp; Training ROI Correlation
+                </h2>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Track How Weekly Solver EV-Loss Burn-Down Correlates Against Your Real Bankroll Manager Net USD Trend.
+                </p>
+              </div>
+              <Link
+                href="/hub/bankroll-manager"
+                className="sd-button"
+                style={{ textDecoration: 'none' }}
+              >
+                Open Bankroll Manager →
+              </Link>
+            </div>
+
+            {!roiAuth ? (
+              <div
+                style={{
+                  display: 'grid',
+                  gap: 10,
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                }}
+              >
+                <p className={at.small} style={{ margin: 0, color: '#cbd5e1' }}>
+                  Sign In To Link Your Verified Training EV-Loss Burn-Down With Weekly Bankroll Net Results. Verified Session Telemetry Appears Once You Sign In.
+                </p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Link
+                    href="/auth/login?redirect=/hub/training/diagnostic"
+                    className="sd-button sd-primary"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Sign In To View Bankroll ROI
+                  </Link>
+                  <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                    Tracks Weekly EV-Loss (BB/100) Vs. Bankroll Net ($USD)
+                  </span>
+                </div>
+              </div>
+            ) : roiLoading ? (
+              <p className={at.small} aria-live="polite">Loading Weekly Training EV Vs. Bankroll ROI Correlation...</p>
+            ) : (() => {
+              const weeks = Array.isArray(roiData?.weeks)
+                ? roiData.weeks
+                : Array.isArray(roiData?.weekly)
+                  ? roiData.weekly
+                  : Array.isArray(roiData?.series)
+                    ? roiData.series
+                    : [];
+              const summary = roiData?.summary || roiData || {};
+              const corrDir = summary.correlationDirection || null;
+              const corrVal = summary.correlationR ?? summary.correlation ?? null;
+              const totalNetUsd = summary.totalBankrollNetUsd ?? summary.netProfitUsd ?? null;
+              const evBurnDownPct = summary.evLossDeltaPct ?? null;
+              const evBurnDownBb = summary.evLossDeltaBb100 ?? summary.evImprovementBb100 ?? null;
+              if (weeks.length === 0) {
+                return (
+                  <p className={at.small} style={{ margin: 0 }}>
+                    Complete Graded Training Sessions And Log Sessions In Bankroll Manager To Populate Weekly EV-Loss Vs. Net USD Correlation.
+                  </p>
+                );
+              }
+              return (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div className={`${at.metrics} ${at.metrics3}`}>
+                    <div className={`sd-metric ${at.metric}`}>
+                      <span className={at.metricLabel}>Weekly ROI Correlation</span>
+                      <strong className={at.metricValue} data-tone="ice">
+                        {corrDir
+                          ? String(corrDir).replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                          : (Number.isFinite(Number(corrVal)) ? Number(corrVal).toFixed(2) : 'Calibrating')}
+                      </strong>
+                    </div>
+                    <div className={`sd-metric ${at.metric}`}>
+                      <span className={at.metricLabel}>EV-Loss Burn-Down</span>
+                      <strong className={at.metricValue} data-tone="up">
+                        {evBurnDownPct !== null && Number.isFinite(Number(evBurnDownPct))
+                          ? `${Number(evBurnDownPct) > 0 ? '+' : ''}${Number(evBurnDownPct).toFixed(1)}%`
+                          : (evBurnDownBb !== null && Number.isFinite(Number(evBurnDownBb))
+                            ? `${Number(evBurnDownBb) >= 0 ? '+' : ''}${Number(evBurnDownBb).toFixed(1)} BB/100`
+                            : 'Tracking')}
+                      </strong>
+                    </div>
+                    <div className={`sd-metric ${at.metric}`}>
+                      <span className={at.metricLabel}>Bankroll Net Trend</span>
+                      <strong className={at.metricValue} data-tone={Number(totalNetUsd) >= 0 ? 'up' : 'down'}>
+                        {Number.isFinite(Number(totalNetUsd)) ? `${Number(totalNetUsd) >= 0 ? '+' : '-'}$${Math.abs(Number(totalNetUsd)).toLocaleString()}` : '$0'}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className={at.list}>
+                    {weeks.slice(-8).map((wk, idx) => {
+                      const label = wk.weekStart || wk.weekLabel || wk.week || wk.label || `Week ${idx + 1}`;
+                      const evVal = wk.avgEvLossBb ?? wk.evLossBbPer100 ?? wk.evLossBb ?? null;
+                      const usdVal = wk.bankrollNetUsd ?? wk.netProfitUsd ?? wk.netUsd ?? 0;
+                      const handsCount = Number(wk.handsTrained ?? wk.trainingHands ?? wk.hands ?? 0);
+                      return (
+                        <div key={label} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <div>
+                            <strong style={{ fontSize: 13, color: '#e2e8f0' }}>{label}</strong>{' '}
+                            <span className={at.small}>({countLabel(handsCount, 'Hand')})</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 12, fontSize: 12, fontWeight: 700 }}>
+                            <span style={{ color: '#38bdf8' }}>
+                              EV Loss: {evVal !== null && Number.isFinite(Number(evVal)) ? `${Number(evVal).toFixed(3)} BB` : 'Unmeasured'}
+                            </span>
+                            <span style={{ color: Number(usdVal) >= 0 ? '#34d399' : '#f87171' }}>
+                              Net: {Number(usdVal) >= 0 ? '+' : '-'}${Math.abs(Number(usdVal)).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </section>
 
           {loading && (
