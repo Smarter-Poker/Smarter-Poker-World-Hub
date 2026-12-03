@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { evaluateRuleViolations } from '../src/lib/bankroll/ruleViolations.mjs';
 import { comparePeriods } from '../src/lib/bankroll/analyticsView.mjs';
 import { uploadBankrollFile } from '../src/lib/bankroll/receiptStorage.js';
+import { summarizeByTrip, summarizeTripEntries } from '../src/lib/bankroll/tripMath.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -208,18 +209,37 @@ test('every Bankroll direct bankroll_ledger reader filters out superseded is_rev
   }
 });
 
-test('RecentlyDeleted clears settled deletes on restore and Trip/Series trackers flush pending deletes and dispatch updates', () => {
+test('RecentlyDeleted clears settled deletes on restore and Trip/Series trackers flush pending deletes, compute live totals via summarizeTripEntries, and dispatch updates', () => {
   const deleted = stripComments(read('src/components/bankroll/RecentlyDeleted.jsx'));
   assert.match(deleted, /clearSettledDelete\(userId,\s*'ledger',\s*row\.entry_id\)/);
 
+  // Runtime contract: summarizeByTrip returns a plain object (not a Map), while summarizeTripEntries
+  // directly summarizes a single trip's entries without .get() lookups.
+  const emptyByTrip = summarizeByTrip([]);
+  assert.equal(typeof emptyByTrip.get, 'undefined', 'summarizeByTrip returns a plain record, not a Map');
+  const emptySummary = summarizeTripEntries([]);
+  assert.equal(emptySummary.totalNet, 0);
+  assert.equal(emptySummary.sessionCount, 0);
+  assert.equal(emptySummary.totalExpenses, 0);
+  assert.deepEqual(emptySummary.categoryBreakdown, {});
+  const populated = summarizeTripEntries([
+    { id: '1', category: 'poker_cash', gross_in: 100, gross_out: 250, is_revision: false },
+    { id: '2', category: 'expense', gross_in: 30, gross_out: 0, is_revision: false },
+  ]);
+  assert.equal(populated.totalNet, 120);
+  assert.equal(populated.sessionCount, 1);
+  assert.equal(populated.totalExpenses, 30);
+
   const trip = stripComments(read('src/components/bankroll/TripTracker.jsx'));
   assert.match(trip, /flushPendingDelete\(userId,\s*'trip'/);
-  assert.match(trip, /summarizeByTrip\(/);
+  assert.match(trip, /summarizeTripEntries\(/);
+  assert.doesNotMatch(trip, /summarizeByTrip\([\s\S]{0,120}\)\.get\(/);
   assert.match(trip, /new CustomEvent\('bankroll-updated'\)/);
 
   const series = stripComments(read('src/components/bankroll/SeriesTracker.jsx'));
   assert.match(series, /flushPendingDelete\(userId,\s*'series'/);
-  assert.match(series, /summarizeByTrip\(/);
+  assert.match(series, /summarizeTripEntries\(/);
+  assert.doesNotMatch(series, /summarizeByTrip\([\s\S]{0,120}\)\.get\(/);
   assert.match(series, /new CustomEvent\('bankroll-updated'\)/);
 });
 

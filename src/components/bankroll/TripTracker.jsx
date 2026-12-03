@@ -27,7 +27,7 @@ import toast from '../../stores/toastStore';
 import TripReport from './TripReport';
 import VenueSelector from './VenueSelector';
 import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
-import { entryNet, summarizeByTrip, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
+import { entryNet, summarizeTripEntries, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
 
 const CATEGORY_LABELS = {
     poker_cash: 'Cash Games',
@@ -63,13 +63,13 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
     const liveTripStats = useMemo(() => {
         if (!activeTrip) return null;
         if (entriesError) return activeTrip;
-        const summary = summarizeByTrip(tripEntries.map(e => ({ ...e, trip_id: activeTrip.id }))).get(activeTrip.id);
+        const summary = summarizeTripEntries(tripEntries);
         return {
             ...activeTrip,
-            totalNet: summary ? summary.totalNet : 0,
-            sessionCount: summary ? summary.sessionCount : 0,
-            totalExpenses: summary ? summary.totalExpenses : 0,
-            categoryBreakdown: summary ? summary.categoryBreakdown : {},
+            totalNet: summary.totalNet,
+            sessionCount: summary.sessionCount,
+            totalExpenses: summary.totalExpenses,
+            categoryBreakdown: summary.categoryBreakdown,
         };
     }, [activeTrip, tripEntries, entriesError]);
 
