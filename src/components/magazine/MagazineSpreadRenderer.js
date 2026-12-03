@@ -888,7 +888,7 @@ function HandOfTheMonthBox({ hand }) {
             {hand.summary ? <p className="spm-hand__summary">{cleanText(hand.summary)}</p> : null}
             {hand.replayLabel ? (
                 <p className="spm-hand__replay">
-                    Watch the replay: <b>{cleanText(hand.replayLabel)}</b>
+                    Watch The Replay: <b>{cleanText(hand.replayLabel)}</b>
                 </p>
             ) : null}
         </div>

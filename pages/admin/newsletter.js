@@ -2095,7 +2095,7 @@ export default function NewsletterOperations() {
                                     {magGateBlocksPublish && (
                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                                             <span style={{ color: '#9fb3c8', fontSize: 13 }}>
-                                                Publishing is held until these are fixed. Recompile after fixing the vault, or publish anyway.
+                                                Publishing Is Held Until These Are Fixed. Recompile After Fixing The Vault, Or Publish Anyway.
                                             </span>
                                             <button
                                                 type="button"
