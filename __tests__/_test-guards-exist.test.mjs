@@ -1262,6 +1262,7 @@ import './seo-universal-og-eeat-sitemaps-fortress-20261202.law.test.mjs';
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
 import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
 import './seo-phase2-hub-perf-fortress-20261202.law.test.mjs';
+import './seo-forensic-hardening-20261203.law.test.mjs';
 import './pnm-round4-hardening.law.test.mjs';
 // 2026-12-02: Social media <-> live club cards, club floor panels, waitlist signup,
 // PII redaction, and anti-regression wiring guards.

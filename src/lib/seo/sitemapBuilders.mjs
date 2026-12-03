@@ -703,7 +703,9 @@ export function extractLatestLastmodHttpDate(xml, fallbackIso = COMPARE_AS_OF) {
  * conditional request handling (If-None-Match / If-Modified-Since) while preserving
  * res.setHeader('Content-Type', 'text/xml') and Cache-Control.
  */
-export function sendSitemapXmlResponse(req, res, xml, { cacheControl = 'public, s-maxage=300, stale-while-revalidate=1800', lastModified = null } = {}) {
+export const DEFAULT_SITEMAP_CACHE_CONTROL = 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400';
+
+export function sendSitemapXmlResponse(req, res, xml, { cacheControl = DEFAULT_SITEMAP_CACHE_CONTROL, lastModified = null } = {}) {
   const etag = computeSitemapEtag(xml);
   const httpLastMod = lastModified || extractLatestLastmodHttpDate(xml);
 
