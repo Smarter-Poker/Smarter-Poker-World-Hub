@@ -27,6 +27,7 @@ import {
   getPhaseById,
 } from '../../../content/academy/curriculum';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { shareOrCopy } from '../../../lib/academy/shareUtils';
 
 const SHAREABLE_PHASE_SLUGS = new Set([
   'phase-1',
@@ -112,6 +113,7 @@ export default function AcademyAttemptHistoryCard({
   playerName = 'Academy Player',
 }) {
   const [copiedSlug, setCopiedSlug] = useState('');
+  const [shareMethod, setShareMethod] = useState('clipboard');
 
   const safeAttempts = useMemo(
     () => (Array.isArray(recentAttempts) ? recentAttempts : []),
@@ -184,19 +186,29 @@ export default function AcademyAttemptHistoryCard({
     return [...bySlug.values()];
   }, [milestones, safeAttempts, bestScoresByTarget]);
 
-  async function handleCopyShareLink(slug, scorePct) {
+  async function handleCopyShareLink(slug, scorePct, milestoneTitle = '') {
     if (typeof window === 'undefined') return;
     const sharePath = buildMilestoneSharePath(slug, playerName, scorePct);
     const fullUrl = `${window.location.origin}${sharePath}`;
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(fullUrl);
-      }
+    const scorePart =
+      typeof scorePct === 'number' && Number.isFinite(scorePct) && scorePct > 0
+        ? ` (${Math.round(scorePct)}%)`
+        : '';
+    const title = milestoneTitle
+      ? `Smarter.Poker Academy Milestone: ${milestoneTitle}`
+      : 'Smarter.Poker Zero-To-Hero Academy Milestone';
+    const text = `I unlocked ${milestoneTitle || 'a Zero-To-Hero Poker Academy milestone'}${scorePart} on Smarter.Poker!`;
+    const result = await shareOrCopy({ title, text, url: fullUrl });
+    if (result?.cancelled) {
+      return;
+    }
+    if (result?.ok) {
+      setShareMethod(result.method || 'clipboard');
       setCopiedSlug(slug);
       setTimeout(() => {
         setCopiedSlug((prev) => (prev === slug ? '' : prev));
       }, 2200);
-    } catch {
+    } else {
       window.open(sharePath, '_blank', 'noopener,noreferrer');
     }
   }
@@ -329,7 +341,7 @@ export default function AcademyAttemptHistoryCard({
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <button
                       type="button"
-                      onClick={() => handleCopyShareLink(item.slug, item.scorePct)}
+                      onClick={() => handleCopyShareLink(item.slug, item.scorePct, item.title)}
                       style={{
                         flex: 1,
                         minHeight: 40,
@@ -356,7 +368,13 @@ export default function AcademyAttemptHistoryCard({
                       ) : (
                         <Share2 size={14} aria-hidden="true" />
                       )}
-                      <span>{isCopied ? 'Link Copied!' : 'Share Milestone Card'}</span>
+                      <span>
+                        {isCopied
+                          ? shareMethod === 'native'
+                            ? 'Shared!'
+                            : 'Link Copied!'
+                          : 'Share Milestone Card'}
+                      </span>
                     </button>
 
                     <a
@@ -555,7 +573,7 @@ export default function AcademyAttemptHistoryCard({
                   {isPhaseShareable && (
                     <button
                       type="button"
-                      onClick={() => handleCopyShareLink(attempt.targetId, pct)}
+                      onClick={() => handleCopyShareLink(attempt.targetId, pct, label)}
                       style={{
                         minHeight: 36,
                         padding: '0 10px',
@@ -577,7 +595,13 @@ export default function AcademyAttemptHistoryCard({
                       }}
                     >
                       {isCopied ? <Check size={13} aria-hidden="true" /> : <Share2 size={13} aria-hidden="true" />}
-                      <span>{isCopied ? 'Link Copied!' : 'Share Milestone Card'}</span>
+                      <span>
+                        {isCopied
+                          ? shareMethod === 'native'
+                            ? 'Shared!'
+                            : 'Link Copied!'
+                          : 'Share Milestone Card'}
+                      </span>
                     </button>
                   )}
                 </div>

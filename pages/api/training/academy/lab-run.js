@@ -40,6 +40,8 @@ const VALID_LAB_IDS = new Set([
   'chip-stack-speed',
   'felt-lab',
   'plo-variant-trap',
+  'villain-story',
+  'felt-lab-orbit',
 ]);
 
 const MAX_METADATA_BYTES = 16 * 1024;

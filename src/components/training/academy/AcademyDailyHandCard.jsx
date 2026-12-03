@@ -35,6 +35,7 @@ import {
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import { shareOrCopy } from '../../../lib/academy/shareUtils';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 
 const DAILY_HAND_STORAGE_KEY = 'sp_academy_daily_hand_v1';
@@ -1478,6 +1479,7 @@ export default function AcademyDailyHandCard() {
   const [picks, setPicks] = useState([null, null, null]);
   const [isReplay, setIsReplay] = useState(false);
   const [copiedGrid, setCopiedGrid] = useState(false);
+  const [shareMethod, setShareMethod] = useState('clipboard');
   const [copyNotice, setCopyNotice] = useState('');
 
   const hand = DAILY_HANDS[dayCtx.handIndex] || DAILY_HANDS[0];
@@ -1557,31 +1559,16 @@ export default function AcademyDailyHandCard() {
   }, [dayCtx.puzzleNumber, dayCtx.dateKey, optimalCount, streetResults]);
 
   async function handleCopyShareGrid() {
-    let didCopy = false;
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(shareGridText);
-        didCopy = true;
-      } catch {
-        didCopy = false;
-      }
+    const result = await shareOrCopy({
+      title: `Smarter.Poker Daily Hand #${dayCtx.puzzleNumber}`,
+      text: shareGridText,
+      url: 'https://smarter.poker/hub/training/academy',
+    });
+    if (result?.cancelled) {
+      return;
     }
-    if (!didCopy && typeof document !== 'undefined') {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = shareGridText;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        didCopy = document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {
-        didCopy = false;
-      }
-    }
-    if (didCopy) {
+    if (result?.ok) {
+      setShareMethod(result.method || 'clipboard');
       setCopiedGrid(true);
       setCopyNotice('');
       setTimeout(() => setCopiedGrid(false), 2600);
@@ -1699,7 +1686,7 @@ export default function AcademyDailyHandCard() {
                     res === true
                       ? '#86EFAC'
                       : res === false
-                        ? '#FDBA74'
+                        ? '#FCA5A5'
                         : isActive
                           ? '#BAE6FD'
                           : '#94A3B8',
@@ -2011,7 +1998,13 @@ export default function AcademyDailyHandCard() {
               }}
             >
               {copiedGrid ? <Copy size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
-              <span>{copiedGrid ? 'Result Grid Copied!' : 'Copy Shareable Result Grid'}</span>
+              <span>
+                {copiedGrid
+                  ? shareMethod === 'native'
+                    ? 'Result Grid Shared!'
+                    : 'Result Grid Copied!'
+                  : 'Copy Shareable Result Grid'}
+              </span>
             </button>
 
             <button

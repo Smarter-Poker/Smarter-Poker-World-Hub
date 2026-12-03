@@ -114,6 +114,11 @@ const COURSE_PLAYER_STYLES = `
   }
 `;
 
+const SUPPORTED_LAB_OVERRIDES = Object.freeze({
+  'plo-variant-trap': 'PLO 2-Card Trap & Bomb Pot Lab',
+  'villain-story': '3-Street Villain Story Hand-Reading Lab',
+});
+
 export default function AcademyCoursePlayerPage({
   initialPhaseId = '',
   initialCourseId = '',
@@ -127,12 +132,14 @@ export default function AcademyCoursePlayerPage({
   const queryLesson = typeof router.query.lesson === 'string' ? router.query.lesson : '';
   const queryTab = typeof router.query.tab === 'string' ? router.query.tab : '';
   const queryLab = typeof router.query.lab === 'string' ? router.query.lab.trim().toLowerCase() : '';
-  const labOverrideId = queryLab === 'plo-variant-trap' ? 'plo-variant-trap' : '';
+  const labOverrideId = Object.prototype.hasOwnProperty.call(SUPPORTED_LAB_OVERRIDES, queryLab)
+    ? queryLab
+    : '';
 
   const phase = getPhaseById(phaseId);
   const course = getCourseById(courseId);
 
-  const { success } = useHaptics();
+  const haptic = useHaptics();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
@@ -148,6 +155,7 @@ export default function AcademyCoursePlayerPage({
   const [labGuestNotice, setLabGuestNotice] = useState(false);
   const [labCompletedLocal, setLabCompletedLocal] = useState(false);
   const [shieldActivated, setShieldActivated] = useState(false);
+  const [playlistMode, setPlaylistMode] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const syncedCourseIdRef = useRef(courseId);
@@ -338,6 +346,7 @@ export default function AcademyCoursePlayerPage({
     setLabGuestNotice(false);
     setLabCompletedLocal(false);
     setShieldActivated(false);
+    setPlaylistMode(false);
     lastLabRunAtRef.current = 0;
   }, [courseId, queryTab]);
 
@@ -483,9 +492,7 @@ export default function AcademyCoursePlayerPage({
   const phaseLocked = phase.number > highestUnlockedPhase;
   const effectiveLabId = labOverrideId || course.labId;
   const effectiveLabTitle =
-    labOverrideId === 'plo-variant-trap'
-      ? 'PLO 2-Card Trap & Bomb Pot Lab'
-      : course.labTitle;
+    (labOverrideId && SUPPORTED_LAB_OVERRIDES[labOverrideId]) || course.labTitle;
   const canOpenLabPreview = Boolean(effectiveLabId) && activeTab === 'lab';
   const labClearedInProgress =
     labCompletedLocal ||
@@ -585,7 +592,7 @@ export default function AcademyCoursePlayerPage({
 
   async function handleLabComplete(labResult = null) {
     trainingSounds.play('correct');
-    success();
+    haptic('success');
     setLabCompletedLocal(true);
 
     const totalCount = Math.max(
@@ -690,7 +697,7 @@ export default function AcademyCoursePlayerPage({
         return nextSnapshot;
       });
       trainingSounds.play('correct');
-      success();
+      haptic('success');
       recordAcademyFunnelEvent({
         eventType: 'lesson_complete',
         phaseId: phase.id,
@@ -722,7 +729,7 @@ export default function AcademyCoursePlayerPage({
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
         trainingSounds.play('correct');
-        success();
+        haptic('success');
         recordAcademyFunnelEvent({
           eventType: 'lesson_complete',
           phaseId: phase.id,
@@ -1122,7 +1129,7 @@ export default function AcademyCoursePlayerPage({
                   <span>Go To Phase {phase.number - 1} Boss Exam</span>
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-                {course.labId && (
+                {effectiveLabId && (
                   <button
                     type="button"
                     onClick={() => selectTab('lab')}
@@ -1468,6 +1475,22 @@ export default function AcademyCoursePlayerPage({
                       key={activeLessonMeta.id}
                       lesson={lessonContent}
                       course={course}
+                      playlistMode={playlistMode}
+                      onTogglePlaylistMode={() => setPlaylistMode((p) => !p)}
+                      onRequestNextLesson={() => {
+                        if (nextLessonMeta) {
+                          selectLesson(nextLessonMeta.id, { scrollTop: true });
+                        } else {
+                          setPlaylistMode(false);
+                        }
+                      }}
+                      onRequestPrevLesson={() => {
+                        if (prevLessonMeta) {
+                          selectLesson(prevLessonMeta.id, { scrollTop: true });
+                        }
+                      }}
+                      hasNextLesson={Boolean(nextLessonMeta)}
+                      hasPrevLesson={Boolean(prevLessonMeta)}
                     />
 
                     {course.id === 'course-2-4' && <FirstSessionChecklist />}
