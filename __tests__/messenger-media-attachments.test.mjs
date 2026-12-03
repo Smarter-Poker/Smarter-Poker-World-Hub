@@ -33,6 +33,7 @@ import {
 import * as liveInvite from '../src/lib/messenger/liveInvite.mjs';
 import * as callReceipt from '../src/lib/messenger/callReceipt.mjs';
 import * as reliabilityIncident from '../src/lib/messenger/reliabilityIncident.mjs';
+import * as invoiceDisplay from '../src/lib/invoiceDisplay.mjs';
 import * as accountingMessage from '../src/lib/accountingMessage.mjs';
 import * as unionEco from '../src/lib/unionEco.mjs';
 import { messengerPreviewText } from '../src/lib/messengerPreview.mjs';
@@ -243,6 +244,8 @@ test('MessageBubble renders uploaded images, videos and GIFs full-sized with a 1
         '../../lib/messenger/liveInvite.mjs': liveInvite,
         '../../lib/messenger/callReceipt.mjs': callReceipt,
         '../../lib/messenger/reliabilityIncident.mjs': reliabilityIncident,
+        '../../lib/invoiceDisplay.mjs': invoiceDisplay,
+        './InvoiceReminderCard': { __esModule: true, default: Nothing },
     })[name] || require(name), mod, mod.exports);
     const { MessageBubble } = mod.exports;
 
@@ -443,6 +446,8 @@ test('MessageBubble renders desktop actions, aspect-ratio reservation, and acces
         '../../lib/messenger/liveInvite.mjs': liveInvite,
         '../../lib/messenger/callReceipt.mjs': callReceipt,
         '../../lib/messenger/reliabilityIncident.mjs': reliabilityIncident,
+        '../../lib/invoiceDisplay.mjs': invoiceDisplay,
+        './InvoiceReminderCard': { __esModule: true, default: Nothing },
     })[name] || require(name), mod, mod.exports);
     const { MessageBubble } = mod.exports;
 
