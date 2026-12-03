@@ -1837,45 +1837,65 @@ def sync_tour_source_alerts(
     detail: dict,
     now_iso: str,
     *,
+    selectors: dict = None,
     supabase_url: str = "",
     service_key: str = "",
     opener=None,
 ) -> list:
-    """Emit firing or :resolved local-runtime operational alerts for tour source health."""
+    """Emit firing or :resolved local-runtime operational alerts with episode-scoped keys.
+
+    Episode-scoped keys prevent a historical :resolved row from Outage #1 from
+    colliding with Outage #2 under the operational inbox's immutable
+    ON CONFLICT (source, event_key) payload semantics.
+    """
     url = supabase_url or SUPABASE_URL
     key = service_key or SUPABASE_KEY
     if not url or not key:
         return []
     import operational_alerts
     emitted = []
-    stale_key = f"tour-source-stale:{code}"
-    drift_key = f"tour-layout-drift:{code}"
+    existing_stale = str((selectors or {}).get("active_stale_event_key") or "").strip()
+    existing_drift = str((selectors or {}).get("active_drift_event_key") or "").strip()
     if status == "error":
+        stale_key = existing_stale or f"tour-source-stale:{code}:{now_iso}"
         payload = {"tour_code": code, "consecutive_errors": int(prior_error_count or 0) + 1, **dict(detail or {})}
         operational_alerts.record_local_runtime_alert(
             TOUR_RUNTIME_ALERT_SOURCE, stale_key, "DailyDigest.tour_sources_stale",
             "warning", payload, url, key, opener=opener,
         )
         emitted.append(("firing", stale_key))
+        if selectors is not None:
+            selectors["active_stale_event_key"] = stale_key
         if layout_drift:
+            drift_key = existing_drift or f"tour-layout-drift:{code}:{now_iso}"
             operational_alerts.record_local_runtime_alert(
                 TOUR_RUNTIME_ALERT_SOURCE, drift_key, "TourLayoutDriftSuspected",
                 "warning", payload, url, key, opener=opener,
             )
             emitted.append(("firing", drift_key))
-    elif status in {"active", "pending"} and (prior_status == "error" or int(prior_error_count or 0) > 0):
+            if selectors is not None:
+                selectors["active_drift_event_key"] = drift_key
+    elif status in {"active", "pending"} and (
+        existing_stale or existing_drift or prior_status == "error" or int(prior_error_count or 0) > 0
+    ):
         payload = {"tour_code": code, "scrape_status": status, **dict(detail or {})}
+        stale_key = existing_stale or f"tour-source-stale:{code}"
         operational_alerts.resolve_local_runtime_alert(
             TOUR_RUNTIME_ALERT_SOURCE, stale_key, "DailyDigest.tour_sources_stale",
             now_iso, payload, url, key, opener=opener,
         )
         emitted.append(("resolved", stale_key + ":resolved"))
-        if int(prior_error_count or 0) >= LAYOUT_DRIFT_CONSECUTIVE_ERRORS:
+        if selectors is not None:
+            selectors.pop("active_stale_event_key", None)
+        if existing_drift or int(prior_error_count or 0) >= LAYOUT_DRIFT_CONSECUTIVE_ERRORS:
+            drift_key = existing_drift or f"tour-layout-drift:{code}"
             operational_alerts.resolve_local_runtime_alert(
                 TOUR_RUNTIME_ALERT_SOURCE, drift_key, "TourLayoutDriftSuspected",
                 now_iso, payload, url, key, opener=opener,
             )
             emitted.append(("resolved", drift_key + ":resolved"))
+            if selectors is not None:
+                selectors.pop("active_drift_event_key", None)
     return emitted
 
 
@@ -2190,21 +2210,25 @@ def main():
                 write_errors += 1
             else:
                 try:
-                    update_tour_registry_diagnostics(
-                        code, next_err_cnt, err_summary,
-                        selectors if (pending_cards or "pending_unlinked_cards" in (prior.get("scrape_selectors") or {})) else None,
-                    )
-                except Exception:
-                    pass
-                try:
                     sync_tour_source_alerts(
                         code, status, prior_status, prior_err_cnt, layout_drift,
                         {"url": final_url or url, "events_count": found, "last_error": err_summary,
                          "pending_unlinked_cards": pending_cards},
                         now_iso,
+                        selectors=selectors,
                     )
                 except Exception as exc:
                     log(f"    [ALERT] runtime alert sync failed for {code}: {exc}")
+                try:
+                    prior_selectors = prior.get("scrape_selectors") or {}
+                    selectors_changed = selectors != prior_selectors
+                    if not update_tour_registry_diagnostics(
+                        code, next_err_cnt, err_summary,
+                        selectors if selectors_changed else None,
+                    ):
+                        log(f"    [DIAG] diagnostic registry patch returned false for {code}")
+                except Exception as exc:
+                    log(f"    [DIAG] diagnostic registry patch failed for {code}: {exc}")
         heartbeat_status = "degraded" if source_errors else "running"
         write_heartbeat(status=heartbeat_status, tours_done=i + 1, stops_found=total_stops,
                         records_attempted=total_attempted, records_written=total_written,
