@@ -151,7 +151,7 @@ test('full Academy certificate requires distinct mobile interactions on all cano
   const rows = ALL_LESSONS.map(({ id }) => ({
     id, stage: 'passed', learn: { sections: 2 },
     practice: { widget: 'Practice', modes: [{ label: 'Change mode', changed: true }], control: 'Test action', before: 'a'.repeat(64), after: 'b'.repeat(64) },
-    check: { correct: true, correction: true }, mobileFit: true,
+    check: { correct: true, correction: true, transfer: true }, mobileFit: true,
   }));
   assert.doesNotThrow(() => verifyLessonCoverage(rows));
   assert.throws(() => verifyLessonCoverage(rows.slice(1)), /100 lesson records/);
@@ -161,7 +161,8 @@ test('full Academy certificate requires distinct mobile interactions on all cano
   for (const broken of [
     { stage: 'phase locked' }, { mobileFit: false },
     { practice: { ...rows[0].practice, after: rows[0].practice.before } },
-    { check: { correct: true, correction: false } },
+    { check: { correct: true, correction: false, transfer: true } },
+    { check: { correct: true, correction: true, transfer: false } },
   ]) {
     assert.throws(() => verifyLessonCoverage([{ ...rows[0], ...broken }, ...rows.slice(1)]), /Incomplete touch evidence/);
   }

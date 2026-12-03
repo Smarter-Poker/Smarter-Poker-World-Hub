@@ -8,8 +8,11 @@ export const validPracticeRunId = value => typeof value === 'string' &&
 export async function storePracticeRun(db, values, requestId) {
   const table = db.from('academy_lab_runs');
   const inserted = await table.insert(requestId ? { ...values, id: requestId } : values)
-    .select(columns).single();
-  if (!inserted.error) return inserted.data;
+    .select(columns).maybeSingle();
+  if (!inserted.error) {
+    if (!inserted.data?.id) throw new Error('Missing saved practice run receipt');
+    return inserted.data;
+  }
   if (!requestId || inserted.error.code !== '23505') throw inserted.error;
 
   const prior = await table.select('*').eq('id', requestId).eq('user_id', values.user_id).maybeSingle();

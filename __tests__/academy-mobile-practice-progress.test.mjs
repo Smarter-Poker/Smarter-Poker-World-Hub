@@ -128,7 +128,7 @@ test('a lost endless-practice receipt can be recovered only by its owner with id
   const values = { user_id: 'learner', lab_id: 'felt-lab', metadata: { hands: 2 }, created_at: 'first' };
   let stored;
   const db = { from() { return {
-    insert(row) { return { select() { return { async single() {
+    insert(row) { return { select() { return { async maybeSingle() {
       if (stored) return { error: { code: '23505' } };
       stored = row;
       return { data: row };

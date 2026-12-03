@@ -17,7 +17,7 @@ export function verifyLessonCoverage(records) {
     assert.ok(record.stage === 'passed' && record.learn?.sections > 0 &&
       /^[0-9a-f]{64}$/.test(record.practice?.before) && /^[0-9a-f]{64}$/.test(record.practice?.after) &&
       record.practice.before !== record.practice.after &&
-      record.practice?.control && record.check?.correct && record.check?.correction &&
+      record.practice?.control && record.check?.correct && record.check?.correction && record.check?.transfer &&
       record.mobileFit, `Incomplete touch evidence for ${record.id} (${record.stage})`);
     assert.ok(record.practice.widget);
     widgets.add(record.practice.widget);
