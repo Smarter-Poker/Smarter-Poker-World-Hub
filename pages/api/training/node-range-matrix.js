@@ -9,14 +9,16 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31WhyAnalysis } from '../../../src/lib/training/pioV31WhyEngine.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SCENARIO_HASH_RE = /^[a-zA-Z0-9_+\-.:]{1,256}$/;
 const CARD_RE = /^[2-9TJQKA][cdhs]$/;
 const CACHE_LIMIT = 256;
+const CACHE_TTL_MS = 5 * 60 * 1000;
 const responseCache = new Map();
 
 let _supabase = null;
@@ -30,12 +32,29 @@ function getSupabase() {
   return _supabase;
 }
 
+function getCached(key) {
+  const entry = responseCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.at > CACHE_TTL_MS) {
+    responseCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
 function setBoundedCache(key, value) {
   if (responseCache.size >= CACHE_LIMIT) {
     const oldest = responseCache.keys().next().value;
     if (oldest !== undefined) responseCache.delete(oldest);
   }
-  responseCache.set(key, value);
+  responseCache.set(key, { at: Date.now(), value });
+}
+
+function normalizeCard(token) {
+  const s = String(token || '').trim();
+  if (s.length !== 2) return null;
+  const c = `${s[0].toUpperCase()}${s[1].toLowerCase()}`;
+  return CARD_RE.test(c) ? c : null;
 }
 
 function parseHolding(raw) {
@@ -45,17 +64,20 @@ function parseHolding(raw) {
     .map((t) => t.trim())
     .filter(Boolean);
   if (tokens.length === 1 && tokens[0].length === 4) {
-    const a = tokens[0].slice(0, 2);
-    const b = tokens[0].slice(2, 4);
-    return CARD_RE.test(a) && CARD_RE.test(b) && a !== b ? [a, b] : null;
+    const a = normalizeCard(tokens[0].slice(0, 2));
+    const b = normalizeCard(tokens[0].slice(2, 4));
+    return a && b && a !== b ? [a, b] : null;
   }
-  if (tokens.length === 2 && CARD_RE.test(tokens[0]) && CARD_RE.test(tokens[1]) && tokens[0] !== tokens[1]) {
-    return [tokens[0], tokens[1]];
+  if (tokens.length === 2) {
+    const a = normalizeCard(tokens[0]);
+    const b = normalizeCard(tokens[1]);
+    return a && b && a !== b ? [a, b] : null;
   }
   return null;
 }
 
 export default async function handler(req, res) {
+  withTiming(res);
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -64,9 +86,17 @@ export default async function handler(req, res) {
 
   try {
     const artifactId = sanitizeParam(req.query.artifactId, 64);
-    const scenarioHash = sanitizeParam(req.query.scenarioHash, 256);
-    const holding = parseHolding(req.query.cards || req.query.holding);
+    const rawScenarioHash = typeof req.query.scenarioHash === 'string' ? req.query.scenarioHash.trim() : '';
+    const scenarioHash = rawScenarioHash && SCENARIO_HASH_RE.test(rawScenarioHash) ? rawScenarioHash : '';
+    const rawHoldingInput = req.query.cards || req.query.holding;
+    const holding = parseHolding(rawHoldingInput);
 
+    if (rawScenarioHash && !scenarioHash) {
+      return res.status(400).json({ success: false, error: 'Invalid scenarioHash format' });
+    }
+    if (rawHoldingInput && !holding) {
+      return res.status(400).json({ success: false, error: 'Invalid holding cards format' });
+    }
     if (!artifactId && !scenarioHash) {
       return res.status(400).json({ success: false, error: 'artifactId or scenarioHash is required' });
     }
@@ -74,10 +104,12 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'Invalid artifactId format' });
     }
 
-    const cacheKey = `${artifactId || scenarioHash}|${holding ? holding.join('') : ''}`;
-    if (responseCache.has(cacheKey)) {
+    const canonicalHoldingKey = holding ? [...holding].sort().join('') : '';
+    const cacheKey = `${artifactId || scenarioHash}|${canonicalHoldingKey}`;
+    const cached = getCached(cacheKey);
+    if (cached) {
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
-      return res.status(200).json(responseCache.get(cacheKey));
+      return res.status(200).json(cached);
     }
 
     const supabase = getSupabase();

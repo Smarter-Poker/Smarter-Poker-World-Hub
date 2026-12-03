@@ -1003,6 +1003,12 @@
       "sha256": "afc66e1121a6b2b2e52dd065d63dc97a97e3215c58c0e26b219971515331ad83",
       "installedVersion": "20261203013911",
       "installedName": "agent_weekly_statement_ledger_grants"
+    },
+    {
+      "path": "supabase/migrations/20261203024000_training_wave9_hardening_rpc_realtime_indexes.sql",
+      "sha256": "2ef9e92eeb9c17e3a2e1418e167396ce182b372beb64dc9d46b66820ec3f7b63",
+      "installedVersion": "20261203024000",
+      "installedName": "training_wave9_hardening_rpc_realtime_indexes"
     }
   ]
 }

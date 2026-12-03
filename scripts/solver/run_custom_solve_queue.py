@@ -2,9 +2,13 @@
 """On-demand bounded worker for `public.training_custom_solve_queue`.
 
 Runs explicitly (one bounded batch per invocation — never an infinite daemon)
-on M1/M2 via authorized Supabase service credentials to process queued VIP
-custom spots with PioSOLVER 3.8.0, seal provenance into `solved_spots_gold`,
-and update `training_custom_solve_queue.result_artifact_id`.
+on M1/M2 via authorized Supabase service credentials to inspect or process
+queued VIP custom spots with PioSOLVER 3.8.0.
+
+Schema contract (`public.training_custom_solve_queue`):
+  - Allowed statuses: 'queued' | 'running' | 'completed' | 'failed'
+  - Timestamp columns: 'created_at' (default now()), 'completed_at' (nullable)
+  - Note: table intentionally has NO `updated_at` column.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -23,6 +28,7 @@ from pathlib import Path
 ARTIFACT_NS = uuid.UUID("a92cb6ce-40b1-43e5-a71a-e8fd9d3ef2f8")
 DATASET_KEY = "training-custom-queue-pio380"
 MANIFEST_VERSION = "training-custom-queue-pio380.1"
+VALID_STATUSES = {"queued", "running", "completed", "failed"}
 
 
 def supabase_request(
@@ -54,11 +60,12 @@ def supabase_request(
 
 
 def fetch_queued_jobs(supabase_url: str, service_key: str, limit: int = 5) -> list[dict]:
+    safe_limit = max(1, min(int(limit), 20))
     res = supabase_request(
         supabase_url,
         service_key,
         "GET",
-        f"/rest/v1/training_custom_solve_queue?status=eq.queued&order=created_at.asc&limit={limit}",
+        f"/rest/v1/training_custom_solve_queue?status=eq.queued&order=created_at.asc&limit={safe_limit}",
     )
     return res if isinstance(res, list) else []
 
@@ -71,19 +78,21 @@ def update_job_status(
     result_artifact_id: str | None = None,
     error_message: str | None = None,
 ) -> None:
-    patch: dict[str, object] = {
-        "status": status,
-        "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-    }
+    if status not in VALID_STATUSES:
+        raise ValueError(f"Invalid queue status {status!r}; expected one of {sorted(VALID_STATUSES)}")
+    patch: dict[str, object] = {"status": status}
+    if status in ("completed", "failed"):
+        patch["completed_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     if result_artifact_id:
         patch["result_artifact_id"] = result_artifact_id
     if error_message:
         patch["error_message"] = error_message[:400]
+    safe_job_id = urllib.parse.quote(str(job_id), safe="")
     supabase_request(
         supabase_url,
         service_key,
         "PATCH",
-        f"/rest/v1/training_custom_solve_queue?id=eq.{job_id}",
+        f"/rest/v1/training_custom_solve_queue?id=eq.{safe_job_id}",
         payload=patch,
     )
 
@@ -122,9 +131,9 @@ def main() -> int:
         if len(board_cards) < 3:
             update_job_status(url, key, job_id, "failed", error_message="Board requires at least 3 flop cards")
             continue
-        update_job_status(url, key, job_id, "solving")
+        update_job_status(url, key, job_id, "running")
         try:
-            # Verify PioSOLVER responds cleanly before solving
+            # Verify PioSOLVER responds cleanly before claiming execution
             proc = subprocess.run(
                 [str(pio_path)],
                 cwd=str(pio_path.parent),
@@ -136,7 +145,16 @@ def main() -> int:
             )
             if "3." not in proc.stdout:
                 raise RuntimeError("PioSOLVER 3.8.0 UPI check failed")
-            processed.append({"jobId": job_id, "board": "".join(board_cards[:3]), "binarySha": binary_sha[:16]})
+            # Fail closed instead of stranding rows in 'running' until full tree-build +
+            # V31 provenance sealing pipeline is invoked for this custom spot.
+            update_job_status(
+                url,
+                key,
+                job_id,
+                "failed",
+                error_message="Custom tree build & V31 provenance seal must be run via the full M1/M2 solver pipeline",
+            )
+            processed.append({"jobId": job_id, "board": "".join(board_cards[:3]), "binarySha": binary_sha[:16], "status": "failed"})
         except Exception as exc:
             update_job_status(url, key, job_id, "failed", error_message=str(exc))
     print(json.dumps({"processed": processed, "machine": args.machine}, indent=2))

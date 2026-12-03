@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const RANKS_DESC = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
@@ -11,10 +12,17 @@ function cellLabel(rIdx, cIdx) {
   return `${r2}${r1}o`;
 }
 
+function formatEvBb(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '--';
+  return n >= 0 ? `+${n.toFixed(2)}` : n.toFixed(2);
+}
+
 /**
- * Code-split 13x13 Solver Range Matrix Overlay with:
+ * Code-split 13x13 Solver Range Matrix Overlay (portaled to document.body so
+ * ancestor transform / overflow:hidden never clips the full-screen modal):
  *   - Hand-Category Breakdown Filter Pills (Sets/Two Pair+, Top Pair, Middle/Weak Pair, Draws, Air/Bluffs)
- *   - Clickable Suit-Combo Drill-Down
+ *   - Clickable Suit-Combo Drill-Down with human action labels
  *   - Range Equity & Nut Advantage Bars
  */
 export default function ArenaRangeMatrixOverlay({
@@ -27,9 +35,23 @@ export default function ArenaRangeMatrixOverlay({
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedClass, setSelectedClass] = useState(null);
 
+  useEffect(() => {
+    setActiveCategory('all');
+    setSelectedClass(null);
+  }, [matrixPayload?.artifactId]);
+
   const matrix = matrixPayload?.matrix || null;
   const why = matrixPayload?.why || null;
   const categories = Array.isArray(matrix?.categoryBreakdown) ? matrix.categoryBreakdown : [];
+
+  const actionLabelMap = useMemo(() => {
+    const map = {};
+    for (const a of matrix?.actions || []) {
+      if (a?.id) map[a.id] = a.label || a.id;
+      if (a?.code) map[a.code] = a.label || a.code;
+    }
+    return map;
+  }, [matrix?.actions]);
 
   const highlightedSet = useMemo(() => {
     if (activeCategory === 'all') return null;
@@ -43,7 +65,7 @@ export default function ArenaRangeMatrixOverlay({
     ? { handClass: selectedClass, ...matrix.grid[selectedClass] }
     : (heroHandClass && matrix?.grid?.[heroHandClass] ? { handClass: heroHandClass, ...matrix.grid[heroHandClass] } : null);
 
-  return (
+  const modal = (
     <div
       data-arena-range-matrix-overlay="true"
       role="dialog"
@@ -52,7 +74,7 @@ export default function ArenaRangeMatrixOverlay({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1200,
+        zIndex: 1350,
         background: 'rgba(2, 6, 23, 0.86)',
         display: 'flex',
         alignItems: 'center',
@@ -99,7 +121,7 @@ export default function ArenaRangeMatrixOverlay({
               cursor: 'pointer',
             }}
           >
-            Close (G)
+            Close (G / Esc)
           </button>
         </div>
 
@@ -115,7 +137,7 @@ export default function ArenaRangeMatrixOverlay({
                     Hero {why.rangeAdvantage.heroRangeEquityPct}% Vs Villain {why.rangeAdvantage.villainRangeEquityPct}%
                   </strong>
                 </div>
-                {why.rangeAdvantage.heroNutSharePct !== null && (
+                {why.rangeAdvantage.heroNutSharePct !== null && why.rangeAdvantage.villainNutSharePct !== null && (
                   <div style={{ background: '#1e293b', borderRadius: 6, padding: '8px 10px', fontSize: 12 }}>
                     <div style={{ color: '#94a3b8' }}>Nut Share (&gt;=80% Equity)</div>
                     <strong style={{ color: '#6ee7b7' }}>
@@ -184,6 +206,9 @@ export default function ArenaRangeMatrixOverlay({
                   const legacy = matrix.legacyGrid?.[cls];
                   const aggPct = legacy ? Number(legacy.raise || 0) : 0;
                   const callPct = legacy ? Number(legacy.call || legacy.check || 0) : 0;
+                  const dominantPct = cell?.dominantAction && cell?.frequencies
+                    ? Number(cell.frequencies[cell.dominantAction] ?? 0)
+                    : Math.max(aggPct, callPct);
                   const bg = !cell
                     ? 'rgba(15, 23, 42, 0.45)'
                     : aggPct >= 55
@@ -216,7 +241,7 @@ export default function ArenaRangeMatrixOverlay({
                       }}
                     >
                       <div>{cls}</div>
-                      {cell && <div style={{ fontSize: 9, opacity: 0.9 }}>{Math.round(aggPct)}%</div>}
+                      {cell && <div style={{ fontSize: 9, opacity: 0.9 }}>{Math.round(dominantPct)}%</div>}
                     </button>
                   );
                 })
@@ -237,7 +262,7 @@ export default function ArenaRangeMatrixOverlay({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                   <strong>{activeCell.handClass} Suit-Combo Breakdown</strong>
-                  <span style={{ color: '#6ee7b7' }}>Avg EV: {activeCell.evBb >= 0 ? `+${activeCell.evBb}` : activeCell.evBb} BB</span>
+                  <span style={{ color: '#6ee7b7' }}>Avg EV: {formatEvBb(activeCell.evBb)} BB</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 6 }}>
                   {(activeCell.suitCombos || []).slice(0, 12).map((sc) => (
@@ -252,12 +277,12 @@ export default function ArenaRangeMatrixOverlay({
                       }}
                     >
                       <div style={{ fontWeight: 700, color: '#38bdf8' }}>
-                        {sc.cards.join(' ')} · EV {sc.evBb >= 0 ? `+${sc.evBb}` : sc.evBb} BB
+                        {sc.cards.join(' ')} · EV {formatEvBb(sc.evBb)} BB
                       </div>
                       <div style={{ color: '#cbd5e1', fontSize: 12 }}>
                         {Object.entries(sc.frequencies || {})
                           .filter(([, v]) => Number(v) > 0)
-                          .map(([k, v]) => `${k}: ${v}%`)
+                          .map(([k, v]) => `${actionLabelMap[k] || k}: ${v}%`)
                           .join(' · ')}
                       </div>
                     </div>
@@ -274,4 +299,6 @@ export default function ArenaRangeMatrixOverlay({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }

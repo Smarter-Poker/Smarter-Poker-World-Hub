@@ -328,7 +328,7 @@ export default async function handler(req, res) {
       res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
 
     const token = req.headers.authorization?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ success: false, error: 'Authentication required' });
@@ -461,6 +461,7 @@ export default async function handler(req, res) {
         const filter = [
           `players.cs.${JSON.stringify([{ id: user.id }])}`,
           `players.cs.${JSON.stringify([{ userId: user.id }])}`,
+          `players.cs.${JSON.stringify([{ user_id: user.id }])}`,
           `players.cs.${JSON.stringify([{ playerId: user.id }])}`,
         ].join(',');
         const { data: liveRows } = await supabase
@@ -745,18 +746,19 @@ export default async function handler(req, res) {
     // Match each Club Arena / imported hand to its closest validated PioSOLVER 3.8.0 node
     let solverCandidates = [];
     try {
-      const { data: spotRows } = await getSupabase()
+      const { data: spotRows, error: spotErr } = await getSupabase()
         .from('solved_spots_gold')
         .select('id, scenario_hash, stack_depth, street, strategy_matrix_v2')
         .eq('quality_status', 'validated')
         .in('game_type', ['gto_v31_training_multistreet', 'gto_v31_training_cash_live', 'gto_v31_training_cash_raked', 'gto_v31_cash'])
+        .order('scenario_hash', { ascending: true })
         .limit(80);
-      if (Array.isArray(spotRows)) {
+      if (!spotErr && Array.isArray(spotRows)) {
         solverCandidates = spotRows
           .map((r) => {
             const node = r?.strategy_matrix_v2?.nodes?.[0];
             const ctx = node?.node_context;
-            const boardRaw = String(ctx?.board || node?.complete_public_state?.board || '');
+            const boardRaw = String(ctx?.board || node?.complete_public_state?.board || '').replace(/[\s,]+/g, '');
             const boardArr = [];
             for (let i = 0; i + 1 < boardRaw.length; i += 2) boardArr.push(boardRaw.slice(i, i + 2));
             return {
@@ -817,29 +819,41 @@ export default async function handler(req, res) {
         .filter((h) => Number(h.estimatedEvLossBb || 0) >= 0.4 || req.body?.queueTopLeaks === true)
         .slice(0, 5);
       if (leakedHands.length > 0) {
-        const leakBridgeRows = leakedHands.map((h) => ({
-          user_id: user.id,
-          tool_id: 'sm2-leak-queue-bridge',
-          record_type: 'leak',
-          record_key: `hand:${String(h.id).slice(0, 96)}`,
-          data: {
-            handId: h.id,
-            source: h.source || evidenceScope || 'imported',
-            gameId: h.recommendedGameId || 'cash-002',
-            heroCards: h.heroCards || [],
-            boardCards: h.boardCards || [],
-            heroPosition: h.heroPosition || 'BTN',
-            street: h.street || 'flop',
-            estimatedEvLossBb: Number(h.estimatedEvLossBb || 0),
-            recommendedAction: h.recommendedAction || null,
-            arenaHref: h.arenaHref || '/hub/training/arena/cash-002',
-            queuedAt: nowIso,
-          },
-          updated_at: nowIso,
-        }));
-        await getSupabase()
+        const leakBridgeRows = leakedHands.map((h) => {
+          const hrefMatch = typeof h.drillHref === 'string' ? h.drillHref.match(/\/hub\/training\/arena\/([^/?#]+)/) : null;
+          const resolvedGameId = h.recommendedGameId || (hrefMatch ? decodeURIComponent(hrefMatch[1]) : 'cash-002');
+          const resolvedArenaHref = h.arenaHref || h.drillHref || `/hub/training/arena/${encodeURIComponent(resolvedGameId)}`;
+          const resolvedBoard = Array.isArray(h.boardCards) && h.boardCards.length > 0
+            ? h.boardCards
+            : (Array.isArray(h.board) ? h.board : []);
+          return {
+            user_id: user.id,
+            tool_id: 'sm2-leak-queue-bridge',
+            record_type: 'leak',
+            record_key: `hand:${String(h.id).slice(0, 96)}`,
+            data: {
+              handId: h.id,
+              source: h.source || evidenceScope || 'imported',
+              gameId: resolvedGameId,
+              heroCards: h.heroCards || [],
+              boardCards: resolvedBoard,
+              heroPosition: h.heroPosition || 'BTN',
+              street: h.street || 'flop',
+              estimatedEvLossBb: Number(h.estimatedEvLossBb || 0),
+              recommendedAction: h.recommendedAction || null,
+              arenaHref: resolvedArenaHref,
+              matchedSolverNode: h.matchedSolverNode || null,
+              queuedAt: nowIso,
+            },
+            updated_at: nowIso,
+          };
+        });
+        const bridgeWrite = await getSupabase()
           .from('training_tool_records')
           .upsert(leakBridgeRows, { onConflict: 'user_id,tool_id,record_key' });
+        if (bridgeWrite?.error) {
+          console.warn('[HandAudit] SM-2 leak queue bridge write failed:', bridgeWrite.error.message || bridgeWrite.error);
+        }
       }
       if (saveToReviewQueue) {
         reviewQueue = await persistImportedSavedHands(getSupabase(), { userId: user.id, hands, evidenceScope });

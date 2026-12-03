@@ -93,40 +93,63 @@ function classifyHandCategory(highCode, lowCode, boardCodes) {
   const bSuits = boardCodes.map((c) => c & 3);
   const rankCounts = new Map();
   for (const r of [hr, lr, ...bRanks]) rankCounts.set(r, (rankCounts.get(r) || 0) + 1);
-  const suitCounts = new Map();
-  for (const s of [hs, ls, ...bSuits]) suitCounts.set(s, (suitCounts.get(s) || 0) + 1);
-
-  const uniqueRanks = [...new Set([hr, lr, ...bRanks])].sort((a, b) => a - b);
-  const hasFlush = [...suitCounts.values()].some((cnt) => cnt >= 5);
-  let hasStraight = false;
-  const wheelRanks = uniqueRanks.includes(12) ? [-1, ...uniqueRanks] : uniqueRanks;
-  for (let i = 0; i <= wheelRanks.length - 5; i += 1) {
-    if (wheelRanks[i + 4] - wheelRanks[i] === 4) { hasStraight = true; break; }
-  }
   const boardRankCounts = new Map();
   for (const r of bRanks) boardRankCounts.set(r, (boardRankCounts.get(r) || 0) + 1);
-  const maxTotalRank = Math.max(...rankCounts.values());
-  const pairRanksUsingHole = [...rankCounts.entries()].filter(([r, cnt]) => cnt >= 2 && (r === hr || r === lr));
+  const suitCounts = new Map();
+  for (const s of [hs, ls, ...bSuits]) suitCounts.set(s, (suitCounts.get(s) || 0) + 1);
+  const boardSuitCounts = new Map();
+  for (const s of bSuits) boardSuitCounts.set(s, (boardSuitCounts.get(s) || 0) + 1);
 
-  if (hasFlush || hasStraight || maxTotalRank >= 3 || pairRanksUsingHole.length >= 2) {
+  // Flush using at least one hole card (do not count pure 5-card board flush as Hero's flush unless Hero contributes)
+  const hasHoleFlush = [...suitCounts.entries()].some(
+    ([s, cnt]) => cnt >= 5 && (s === hs || s === ls) && cnt > (boardSuitCounts.get(s) || 0),
+  );
+  // Straight using at least one hole card
+  const uniqueRanks = [...new Set([hr, lr, ...bRanks])].sort((a, b) => a - b);
+  const wheelRanks = uniqueRanks.includes(12) ? [-1, ...uniqueRanks] : uniqueRanks;
+  const matchesHoleRank = (r) => (r === -1 ? (hr === 12 || lr === 12) : (r === hr || r === lr));
+  let hasHoleStraight = false;
+  for (let i = 0; i <= wheelRanks.length - 5; i += 1) {
+    if (wheelRanks[i + 4] - wheelRanks[i] === 4) {
+      const span = wheelRanks.slice(i, i + 5);
+      // Only count if a hole card participates in a rank not already fully covered by 5 board straight cards
+      const boardUnique = new Set(bRanks);
+      if (span.some((r) => matchesHoleRank(r) && !boardUnique.has(r === -1 ? 12 : r))) {
+        hasHoleStraight = true;
+        break;
+      }
+    }
+  }
+  // Trips/sets/quads/full house MUST improve over board trips (rankCounts[r] > boardRankCounts[r])
+  const hasHoleTripsOrBetter = [...rankCounts.entries()].some(
+    ([r, cnt]) => cnt >= 3 && cnt > (boardRankCounts.get(r) || 0),
+  );
+  const boardHasPair = [...boardRankCounts.values()].some((cnt) => cnt >= 2);
+  const pairRanksUsingHole = [...rankCounts.entries()].filter(
+    ([r, cnt]) => cnt >= 2 && (r === hr || r === lr) && cnt > (boardRankCounts.get(r) || 0),
+  );
+  const isPocketPair = hr === lr;
+  const hasTwoPairUsingHole = pairRanksUsingHole.length >= 2
+    || (boardHasPair && (isPocketPair || bRanks.includes(hr) || bRanks.includes(lr)));
+
+  if (hasHoleFlush || hasHoleStraight || hasHoleTripsOrBetter || hasTwoPairUsingHole) {
     return 'sets_two_pair';
   }
   const topBoardRank = bRanks[0];
-  const isPocketPair = hr === lr;
   if ((isPocketPair && hr > topBoardRank) || hr === topBoardRank || lr === topBoardRank) {
     return 'top_pair';
   }
   if (isPocketPair || bRanks.includes(hr) || bRanks.includes(lr)) {
     return 'middle_weak_pair';
   }
-  // Check draws on flop/turn (flush draw or 4-card open-ended/gutshot straight draw)
+  // Check draws on flop/turn (flush draw or 4-card open-ended/gutshot straight draw including wheel Ace)
   if (boardCodes.length < 5) {
     const hasFlushDraw = [...suitCounts.entries()].some(([s, cnt]) => cnt === 4 && (s === hs || s === ls));
     let hasStraightDraw = false;
     for (let i = 0; i <= wheelRanks.length - 4; i += 1) {
       if (wheelRanks[i + 3] - wheelRanks[i] <= 4) {
         const span = wheelRanks.slice(i, i + 4);
-        if (span.includes(hr) || span.includes(lr)) { hasStraightDraw = true; break; }
+        if (span.some(matchesHoleRank)) { hasStraightDraw = true; break; }
       }
     }
     if (hasFlushDraw || hasStraightDraw) return 'draws';
@@ -476,13 +499,24 @@ export function buildPioV31WhyAnalysis(read, holding) {
   if (!matrix) return null;
 
   const { spot } = read;
-  const hasHolding = Array.isArray(holding) && holding.length === 2 && pioV31ComboIndex(holding) !== null;
+  const boardCardSet = new Set(spot.board);
+  const holdingIndex = Array.isArray(holding) && holding.length === 2
+    && !boardCardSet.has(holding[0]) && !boardCardSet.has(holding[1])
+    ? pioV31ComboIndex(holding)
+    : null;
+  const hasHolding = holdingIndex !== null && Number(read.heroRange?.[holdingIndex] || 0) > 0;
   const blockerEdge = computeBlockerAndRangeEdge(read, hasHolding ? holding : null);
   const holdingEq = hasHolding && spot.board.length >= 4 ? pioV31HoldingEquity(read, holding) : null;
   const suitSwing = hasHolding ? pioV31BlockerSensitivity(read, holding) : null;
 
-  const mdfPct = spot.toCallBb > 0
-    ? +((spot.potBb - spot.toCallBb) / spot.potBb * 100).toFixed(1)
+  const stateForMath = read.node?.complete_public_state || {};
+  const cpbForMath = Number(stateForMath.chips_per_bb) || 100;
+  const contribsForMath = Array.isArray(stateForMath.contributions_chips) ? stateForMath.contributions_chips : [0, 0];
+  const actorForMath = Number(stateForMath.acting_solver_player) || 0;
+  const villainStreetBb = Number(contribsForMath[1 - actorForMath] || 0) / cpbForMath;
+  const mdfBetSizeBb = Math.max(spot.toCallBb, villainStreetBb);
+  const mdfPct = spot.toCallBb > 0 && spot.potBb > 0
+    ? +(Math.max(0, (spot.potBb - mdfBetSizeBb) / spot.potBb) * 100).toFixed(1)
     : null;
   const potOddsPct = spot.toCallBb > 0
     ? +((spot.toCallBb / (spot.potBb + spot.toCallBb)) * 100).toFixed(1)
@@ -562,29 +596,28 @@ export function buildPioV31WhyAnalysis(read, holding) {
   const cpb = Number(state.chips_per_bb) || 100;
   const rakeArr = Array.isArray(state.utility?.rake) ? state.utility.rake : [0, 0];
 
-  // All-Action EV Comparison Strip for the exact holding (or range-weighted if no holding)
+  // All-Action EV Comparison Strip for the exact holding (or range-weighted if no reached holding)
   let actionEvSummary = [];
-  if (hasHolding) {
-    const comboIdx = pioV31ComboIndex(holding);
-    if (comboIdx !== null && read.heroRange[comboIdx] > 0) {
-      const rows = matrix.actions.map((a) => ({
-        id: a.id,
-        code: a.code,
-        family: a.family,
-        label: a.label,
-        frequencyPct: +((Number(read.node.frequencies[a.code]?.[comboIdx]) || 0) * 100).toFixed(1),
-        evBb: Number.isFinite(Number(read.node.action_evs_bb[a.code]?.[comboIdx]))
-          ? +Number(read.node.action_evs_bb[a.code][comboIdx]).toFixed(2)
-          : null,
-      })).filter((r) => r.evBb !== null);
-      if (rows.length > 0) {
-        const bestEv = Math.max(...rows.map((r) => r.evBb));
-        actionEvSummary = rows.map((r) => ({
-          ...r,
-          evDeltaBb: +(r.evBb - bestEv).toFixed(2),
-          isBest: Math.abs(r.evBb - bestEv) <= 0.02,
-        })).sort((a, b) => b.evBb - a.evBb);
-      }
+  let actionEvScope = 'range_average';
+  if (hasHolding && holdingIndex !== null) {
+    const rows = matrix.actions.map((a) => ({
+      id: a.id,
+      code: a.code,
+      family: a.family,
+      label: a.label,
+      frequencyPct: +((Number(read.node.frequencies[a.code]?.[holdingIndex]) || 0) * 100).toFixed(1),
+      evBb: Number.isFinite(Number(read.node.action_evs_bb[a.code]?.[holdingIndex]))
+        ? +Number(read.node.action_evs_bb[a.code][holdingIndex]).toFixed(2)
+        : null,
+    })).filter((r) => r.evBb !== null);
+    if (rows.length > 0) {
+      const bestEv = Math.max(...rows.map((r) => r.evBb));
+      actionEvSummary = rows.map((r) => ({
+        ...r,
+        evDeltaBb: +(r.evBb - bestEv).toFixed(2),
+        isBest: Math.abs(r.evBb - bestEv) <= 0.02,
+      })).sort((a, b) => b.evBb - a.evBb);
+      actionEvScope = 'holding';
     }
   }
   if (actionEvSummary.length === 0) {
@@ -621,8 +654,10 @@ export function buildPioV31WhyAnalysis(read, holding) {
   if (spot.toCallBb > 0) {
     const callAct = matrix.actions.find((a) => a.family === 'call');
     const foldAct = matrix.actions.find((a) => a.family === 'fold');
+    const raiseActs = matrix.actions.filter((a) => ['raise', 'all_in'].includes(a.family));
     if (callAct && foldAct) {
       const boardSet = new Set(spot.board.map(cardCode));
+      const evTol = Math.max(0.2, +(spot.potBb * 0.015).toFixed(2));
       let totalW = 0;
       let pureCallW = 0;
       let mixedW = 0;
@@ -638,17 +673,20 @@ export function buildPioV31WhyAnalysis(read, holding) {
           if (!Number.isFinite(w) || w <= 0) continue;
           const fCall = Number(read.node.frequencies[callAct.code]?.[idx]) || 0;
           const fFold = Number(read.node.frequencies[foldAct.code]?.[idx]) || 0;
-          const fRaise = Math.max(0, 1 - fCall - fFold);
+          const fRaise = raiseActs.reduce((s, a) => s + (Number(read.node.frequencies[a.code]?.[idx]) || 0), 0);
           totalW += w;
-          if (fRaise >= 0.5) raiseW += w;
-          else if (fCall >= 0.85) pureCallW += w;
-          else if (fFold >= 0.85) pureFoldW += w;
-          else {
+          if (fRaise >= 0.5 || (fFold < 0.05 && fRaise >= 0.15)) {
+            raiseW += w;
+          } else if (fCall >= 0.85 || fFold < 0.05) {
+            pureCallW += w;
+          } else if (fFold >= 0.85) {
+            pureFoldW += w;
+          } else if (fCall >= 0.05 && fFold >= 0.05) {
             mixedW += w;
             const callEv = Number(read.node.action_evs_bb[callAct.code]?.[idx]);
             const foldEv = Number(read.node.action_evs_bb[foldAct.code]?.[idx]);
             const diff = Number.isFinite(callEv) && Number.isFinite(foldEv) ? +(callEv - foldEv).toFixed(2) : null;
-            if (fCall >= 0.15 && fFold >= 0.15 && (diff === null || Math.abs(diff) <= 0.2)) {
+            if (fCall >= 0.15 && fFold >= 0.15 && (diff === null || Math.abs(diff) <= evTol)) {
               boundaryCombos.push({
                 cards: [cardLabel(high), cardLabel(low)],
                 handClass: handClassOf(high, low),
@@ -658,6 +696,8 @@ export function buildPioV31WhyAnalysis(read, holding) {
                 reach: +w.toFixed(3),
               });
             }
+          } else {
+            raiseW += w;
           }
         }
       }
@@ -674,9 +714,21 @@ export function buildPioV31WhyAnalysis(read, holding) {
     }
   }
 
+  const rootBehindArr = Array.isArray(state.root_behind_chips)
+    ? state.root_behind_chips.map(Number).filter(Number.isFinite)
+    : [];
+  const effStackBb = rootBehindArr.length >= 2
+    ? +(Math.min(rootBehindArr[0], rootBehindArr[1]) / cpb).toFixed(1)
+    : rootBehindArr.length === 1
+      ? +(rootBehindArr[0] / cpb).toFixed(1)
+      : (Number.isFinite(spot.heroBehindBb) && Number.isFinite(spot.villainBehindBb)
+        ? +Math.min(spot.heroBehindBb, spot.villainBehindBb).toFixed(1)
+        : null);
+
   return {
     holding: hasHolding ? [...holding] : null,
     handClass: hasHolding ? handClassOf(cardCode(holding[0]) > cardCode(holding[1]) ? cardCode(holding[0]) : cardCode(holding[1]), cardCode(holding[0]) > cardCode(holding[1]) ? cardCode(holding[1]) : cardCode(holding[0])) : null,
+    actionEvScope,
     street: spot.street,
     board: [...spot.board],
     heroPosition: spot.heroPosition,
@@ -702,9 +754,7 @@ export function buildPioV31WhyAnalysis(read, holding) {
     bluffCatcherBoundary,
     provenance: {
       potBb: +spot.potBb.toFixed(2),
-      effStackBb: Number.isFinite(Number(state.root_behind_chips?.[0]))
-        ? +(Number(state.root_behind_chips[0]) / cpb).toFixed(1)
-        : spot.stackDepth || null,
+      effStackBb,
       rakePct: +(Number(rakeArr[0] || 0) * 100).toFixed(2),
       rakeCapBb: +(Number(rakeArr[1] || 0) / cpb).toFixed(2),
       tableSize: state.table_size || ctx.table_size || null,

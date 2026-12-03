@@ -1,17 +1,23 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { formatCoachDossierCsv, formatCoachDossierJson } from '../../../lib/training/wave9Logic.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const HOTKEYS = [
   ['1 / 2 / 3 / 4', 'Select Action Option'],
-  ['Enter / Space', 'Advance To Next Hand'],
+  ['Enter / ->', 'Advance To Next Hand'],
+  ['R', 'Retry Current Hand'],
   ['G', 'Toggle 13x13 Solver Range Matrix'],
   ['V', 'Verify PioSOLVER 3.8.0 Provenance'],
   ['J', 'Open Ask Jarvis Reasoning Drawer'],
   ['F', 'Flip Seat (Play As Villain Mirror)'],
-  ['R', 'Toggle Strict RNG Mixed-Strategy Mode'],
+  ['Shift + R', 'Toggle Strict RNG Mixed-Strategy Mode'],
   ['?', 'Open Or Close Hotkey Cheatsheet'],
 ];
+
+function safeFilenameSlug(raw) {
+  return String(raw || 'session').replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 64) || 'session';
+}
 
 function triggerDownload(filename, mime, content) {
   if (typeof window === 'undefined') return;
@@ -28,6 +34,7 @@ function triggerDownload(filename, mime, content) {
 
 /**
  * Code-split Unified Pro-Grinder Hotkey Map (?) + Post-Session Coach Dossier CSV/JSON Export.
+ * Portaled to document.body so ancestor transform/overflow never clips the modal.
  */
 export default function ArenaHotkeyModal({
   open,
@@ -37,18 +44,19 @@ export default function ArenaHotkeyModal({
   if (!open) return null;
 
   const hands = Array.isArray(sessionDossier?.hands) ? sessionDossier.hands : [];
+  const slug = safeFilenameSlug(sessionDossier?.gameId);
 
   const handleExportCsv = () => {
     const csv = formatCoachDossierCsv(sessionDossier || { hands });
-    triggerDownload(`smarter-poker-dossier-${sessionDossier?.gameId || 'session'}.csv`, 'text/csv;charset=utf-8', csv);
+    triggerDownload(`smarter-poker-dossier-${slug}.csv`, 'text/csv;charset=utf-8', csv);
   };
 
   const handleExportJson = () => {
     const json = formatCoachDossierJson(sessionDossier || { hands });
-    triggerDownload(`smarter-poker-dossier-${sessionDossier?.gameId || 'session'}.json`, 'application/json;charset=utf-8', json);
+    triggerDownload(`smarter-poker-dossier-${slug}.json`, 'application/json;charset=utf-8', json);
   };
 
-  return (
+  const modal = (
     <div
       data-arena-hotkey-modal="true"
       role="dialog"
@@ -57,7 +65,7 @@ export default function ArenaHotkeyModal({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1250,
+        zIndex: 1360,
         background: 'rgba(2, 6, 23, 0.84)',
         display: 'flex',
         alignItems: 'center',
@@ -177,4 +185,6 @@ export default function ArenaHotkeyModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
