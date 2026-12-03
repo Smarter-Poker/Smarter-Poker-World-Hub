@@ -173,7 +173,7 @@ jobs:
 
       - name: Run Poker Academy Live Chromium E2E Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
-        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts --project=chromium --no-deps --workers=2
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts --project=academy-chromium --workers=2
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
