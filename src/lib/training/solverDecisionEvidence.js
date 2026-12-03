@@ -205,7 +205,9 @@ export function gradeSolverDecision(question, selectedAnswer) {
   // grouped distribution and 2-decimal rounded EVs (`training_answer_ev_evidence_mismatch`).
   const isGroupedServedQuestion = Boolean(question?._originalOptions)
     && question?._difficultyFallback !== 'exact-solver-actions'
-    && (question?._difficultyApplied === 'grouped' || question?._difficultyApplied === 'simple');
+    && (question?._difficultyApplied === 'grouped' || question?._difficultyApplied === 'simple')
+    && Array.isArray(question?.options)
+    && question.options.length >= 4;
   if (!isGroupedServedQuestion) {
     const canonicalGrade = gradeCanonicalPolicyDecision(question?.solverPolicy, selectedAnswer);
     if (canonicalGrade.valid) return canonicalGrade;

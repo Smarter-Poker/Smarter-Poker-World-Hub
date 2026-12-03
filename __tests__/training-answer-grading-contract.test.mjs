@@ -292,3 +292,50 @@ test('Passthrough actions (allin/check) on grouped 4+ action solver spots grade 
   assert.equal(exactAllIn.grade.optimalAction, 'b75');
   assert.equal(exactAllIn.grade.evLoss, 1.761);
 });
+
+test('2-option and 3-option exact solver nodes fall back to exact unrounded EVs matching Postgres v_grouped_applied = false', () => {
+  // Reproduces cash-008 ([Call, Fold]) and mtt-019 ([Yes, No] facing all-in):
+  // Postgres fn_training_grade_delivered_policy_v1 keeps v_grouped_applied = false
+  // whenever grouped option count < 4, so JS must fall back to exact actions and
+  // unrounded canonical EVs rather than rounding EVs to 2 decimal places.
+  const twoOptionSpot = sealCanonicalTrainingQuestion({
+    id: 'q-cash-008-two-option',
+    question: 'Flop Tc 9c 6d (48.5 BB Pot): The Big Blind bets 36.5 BB. You have Ac Jh. What is your best action?',
+    correctAnswer: 'f',
+    source: 'DETERMINISTIC_SOLVER',
+    heroCards: ['Ac', 'Jh'],
+    boardCards: ['Tc', '9c', '6d'],
+    scenario: {
+      street: 'flop',
+      heroPosition: 'BTN',
+      villainPosition: 'BB',
+      nodeType: 'facing_bet',
+      pot: 48.5,
+      stackDepth: 76,
+    },
+    options: [
+      { id: 'c', text: 'Call 36.5 BB' },
+      { id: 'f', text: 'Fold' },
+    ],
+    gtoFrequencies: { c: 0, f: 100 },
+    actionEVs: { c: -4.126, f: 0 },
+    evData: {
+      actionEVs: { c: -4.126, f: 0 },
+      actionEVsMeasured: true,
+      quality: 'SOLVER_EXACT_ACTION_EV',
+    },
+  }, { sourceArtifactSystem: 'pio_v31_exact_gold', measuredActionEv: true });
+
+  const served = applyDifficultyToQuestion(twoOptionSpot, 'standard');
+  assert.equal(served._difficultyFallback, 'exact-solver-actions');
+  assert.deepEqual(served.options.map((o) => o.id), ['c', 'f']);
+
+  const gradedCall = gradeTrainingAnswer({
+    canonicalQuestion: twoOptionSpot,
+    selectedAnswer: 'c',
+    difficultyMode: 'standard',
+  });
+  // Must preserve exact 3-decimal EV loss 4.126 (NOT 2-decimal rounded 4.13!).
+  assert.equal(gradedCall.grade.evLossMeasured, true);
+  assert.equal(gradedCall.grade.evLoss, 4.126);
+});

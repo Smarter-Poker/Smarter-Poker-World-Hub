@@ -218,10 +218,14 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
       ),
     });
     // Never present a synthesized zero-frequency sizing bucket as though the
-    // solver had actually solved it. If grouping collapses the source below
-    // the four-choice contract, serve the original four exact solver actions.
+    // solver had actually solved it, and mirror Postgres
+    // `fn_training_grade_delivered_policy_v1`: whenever grouping leaves fewer
+    // than 4 distinct options (including 2-choice Call/Fold or Yes/No and
+    // 3-choice solver nodes), fall back to the exact ungrouped solver actions
+    // so JS and Postgres agree 100% on `v_grouped_applied` and exact EVs.
     if (
-      contracted.questionContract?.valid !== true
+      options.length < 4
+      || contracted.questionContract?.valid !== true
       || contracted.options?.some((option) => option.contractDistractor === true)
     ) {
       const exact = enforceTrainingQuestionContract(question);
