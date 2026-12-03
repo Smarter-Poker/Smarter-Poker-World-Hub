@@ -547,7 +547,7 @@ export default function SpotLabPage() {
                                 style={{
                                   padding: '3px 0',
                                   borderRadius: 3,
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: 700,
                                   border,
                                   background: bg,
@@ -557,7 +557,7 @@ export default function SpotLabPage() {
                                 }}
                               >
                                 <div>{cls}</div>
-                                <div style={{ fontSize: 9, opacity: 0.9 }}>
+                                <div style={{ fontSize: 12, opacity: 0.9 }}>
                                   {d ? (delta >= 0 ? `+${Math.round(delta)}` : `${Math.round(delta)}`) : ''}
                                 </div>
                               </button>
@@ -766,7 +766,7 @@ export default function SpotLabPage() {
                         >
                           <span>{cls}</span>
                           {badgeText && (
-                            <span style={{ fontSize: 9, fontWeight: 800, color: badgeColor }}>{badgeText}</span>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: badgeColor }}>{badgeText}</span>
                           )}
                         </button>
                       );
@@ -917,7 +917,7 @@ export default function SpotLabPage() {
                   </div>
                   <div style={{ overflowX: 'auto' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '44px repeat(13, minmax(40px, 1fr))', gap: 4, minWidth: 600, alignItems: 'center' }}>
-                      <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, textAlign: 'center' }}>Suit</div>
+                      <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700, textAlign: 'center' }}>Suit</div>
                       {RANKS_DESC.map((rank) => (
                         <div key={rank} style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 800, textAlign: 'center' }}>{rank}</div>
                       ))}
@@ -941,12 +941,12 @@ export default function SpotLabPage() {
                                     padding: '6px 2px',
                                     textAlign: 'center',
                                     color: '#64748b',
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: 700,
                                   }}
                                 >
                                   <div>{rank}{suit.symbol}</div>
-                                  <div style={{ fontSize: 9 }}>FLOP</div>
+                                  <div style={{ fontSize: 12 }}>FLOP</div>
                                 </div>
                               );
                             }
@@ -976,13 +976,13 @@ export default function SpotLabPage() {
                                   borderRadius: 5,
                                   padding: '5px 2px',
                                   color: '#f8fafc',
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   cursor: c?.sampleArtifactId ? 'pointer' : 'default',
                                   textAlign: 'center',
                                 }}
                               >
                                 <div style={{ fontWeight: 800, color: suit.color }}>{rank}{suit.symbol}</div>
-                                <div style={{ fontSize: 11, color: '#e2e8f0' }}>{bet !== null ? `${Math.round(bet)}%` : '--'}</div>
+                                <div style={{ fontSize: 12, color: '#e2e8f0' }}>{bet !== null ? `${Math.round(bet)}%` : '--'}</div>
                               </button>
                             );
                           })}

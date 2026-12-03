@@ -536,3 +536,31 @@ export function assignPioV31Levels(candidates, levels = PIO_V31_LEVELS) {
     level: Math.min(levels, Math.floor(index / per) + 1),
   }));
 }
+
+/**
+ * Fetch a single validated V31 parent spot by artifact UUID for multi-street continuation.
+ */
+export function queryValidatedV31ParentSpot(supabase, artifactId) {
+  return supabase
+    .from('solved_spots_gold')
+    .select('id, scenario_hash, game_type, street, strategy_matrix_v2, quality_status')
+    .eq('id', artifactId)
+    .eq('quality_status', 'validated')
+    .maybeSingle();
+}
+
+/**
+ * Fetch validated V31 child-street candidate rows sharing the same tree prefix.
+ */
+export function queryValidatedV31ChildSpots(supabase, { escapedPrefix, targetNextStreet, parentGameType = null, limit = 80 }) {
+  let q = supabase
+    .from('solved_spots_gold')
+    .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+    .eq('quality_status', 'validated')
+    .eq('street', targetNextStreet)
+    .like('scenario_hash', `${escapedPrefix}%`)
+    .order('scenario_hash', { ascending: true })
+    .limit(limit);
+  if (parentGameType) q = q.eq('game_type', parentGameType);
+  return q;
+}

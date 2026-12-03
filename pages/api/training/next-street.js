@@ -7,6 +7,10 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
+  queryValidatedV31ParentSpot,
+  queryValidatedV31ChildSpots,
+} from '../../../src/lib/training/pioV31Catalog.mjs';
+import {
   authoritativeHandState,
   bindExactContinuationQuestion,
   buildExactContinuationLineage,
@@ -122,12 +126,7 @@ async function resolveV31NextStreetContinuation({
 
   if ((!parentScenarioHash.startsWith('v31:') || !parentNodePath || !parentGameType) && requestedArtifactId) {
     const { data: parentRow } = await runTrainingPersistenceQuery(
-      () => supabase
-        .from('solved_spots_gold')
-        .select('id, scenario_hash, game_type, street, strategy_matrix_v2, quality_status')
-        .eq('id', requestedArtifactId)
-        .eq('quality_status', 'validated')
-        .maybeSingle(),
+      () => queryValidatedV31ParentSpot(supabase, requestedArtifactId),
       { label: 'NextStreet:v31-parent-read' },
     );
     if (parentRow) {
@@ -196,18 +195,12 @@ async function resolveV31NextStreetContinuation({
 
   const escapedPrefix = escapeV31LikePrefix(treePrefix);
   const childResult = await runTrainingPersistenceQuery(
-    () => {
-      let q = supabase
-        .from('solved_spots_gold')
-        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
-        .eq('quality_status', 'validated')
-        .eq('street', targetNextStreet)
-        .like('scenario_hash', `${escapedPrefix}%`)
-        .order('scenario_hash', { ascending: true })
-        .limit(80);
-      if (parentGameType) q = q.eq('game_type', parentGameType);
-      return q;
-    },
+    () => queryValidatedV31ChildSpots(supabase, {
+      escapedPrefix,
+      targetNextStreet,
+      parentGameType,
+      limit: 80,
+    }),
     { label: 'NextStreet:v31-children-read' },
   );
 

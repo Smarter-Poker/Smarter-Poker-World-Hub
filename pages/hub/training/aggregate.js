@@ -320,7 +320,7 @@ export default function AggregateReports() {
                       >
                         <div style={{ fontSize: 16, fontWeight: 800, color: '#e2e8f0' }}>{rk.key}</div>
                         <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>Bet {rk.betPct}%</div>
-                        <div style={{ fontSize: 11, color: '#94a3b8' }}>{rk.spots} Nodes</div>
+                        <div style={{ fontSize: 12, color: '#94a3b8' }}>{rk.spots} Nodes</div>
                       </div>
                     ))}
                   </div>
