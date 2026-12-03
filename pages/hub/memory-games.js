@@ -1163,16 +1163,18 @@ export default function MemoryGamesPage() {
 
       // Only the authenticated AI scenario request needs the network and a
       // resolved VIP entitlement. Static local practice remains free.
-      if (useAIGeneration && !scenarioOverride) {
-        if (isVIP !== true) {
-          setGameNotice({
-            type: 'warning',
-            message:
-              'AI Mode Is Unavailable Until VIP Access Is Verified. Local Practice Is Still Free.',
-          });
-          return;
+      if (useAIGeneration) {
+        if (!scenarioOverride) {
+          if (isVIP !== true) {
+            setGameNotice({
+              type: 'warning',
+              message:
+                'AI Mode Is Unavailable Until VIP Access Is Verified. Local Practice Is Still Free.',
+            });
+            return;
+          }
+          if (!requireOnline()) return;
         }
-        if (!requireOnline()) return;
       }
 
       let scenario = scenarioOverride || null;
