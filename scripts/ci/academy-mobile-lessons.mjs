@@ -107,7 +107,7 @@ export async function learnIdeasAndStartPractice(reader, lesson) {
       await reader.getByRole('button', { name: 'Next Idea', exact: true }).tap();
     }
   }
-  await reader.getByRole('button', { name: 'Try the Practice', exact: true }).tap();
+  await reader.getByRole('button', { name: /^Try The Practice$/i }).tap();
   await expect(steps.getByRole('button', { name: 'Practice', exact: true })).toHaveAttribute('aria-current', 'step');
 }
 

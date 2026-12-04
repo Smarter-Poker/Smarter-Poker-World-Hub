@@ -544,7 +544,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByRole('heading', { name: /Explore the Deck and Chips/i })).toHaveCount(0);
     await expect(page.getByText('Course Outline · 5 Lessons', { exact: true })).toBeVisible();
     await practice.getByRole('button', { name: 'Its Suit', exact: true }).click();
-    await expect(practice.getByRole('status')).toContainText(/Not quite/i);
+    await expect(practice.getByRole('status')).toContainText(/look at the letter and the shape separately/i);
+    await expect(practice.getByRole('button', { name: 'Next Example' })).toHaveCount(0);
     await practice.getByRole('button', { name: 'Its Rank', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/A is the rank/i);
     await practice.getByRole('button', { name: 'Next Example' }).click();
@@ -1427,7 +1428,7 @@ test('A lesson demonstration plays inline only when its worked example is opened
   await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
   const summary = page.getByText('Optional: See One More Example', { exact: true });
   await expect(summary).toBeVisible();
-  const video = page.locator('video[aria-label="One hand from deal to pot"]');
+  const video = page.locator('video[aria-label="One hand from deal to pot" i]');
   await expect(video).toHaveCount(0);
   expect(clipRequests).toEqual([]);
   await summary.click();

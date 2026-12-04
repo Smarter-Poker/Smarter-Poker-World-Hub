@@ -55,13 +55,13 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       const deal = page.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
       for (const [action, cards] of [['Deal The Flop', 3], ['Deal The Turn', 4], ['Deal The River', 5]]) {
         await activate(deal.getByRole('button', { name: action, exact: true }));
-        await deal.getByLabel(`${cards} shared cards`, { exact: true }).waitFor();
+        await deal.getByRole('group', { name: new RegExp(`^${cards} shared cards$`, 'i') }).waitFor();
       }
       await activate(deal.getByRole('button', { name: 'Show Both Hands' }));
       await deal.getByRole('heading', { name: 'Showdown', exact: true }).waitFor();
       await deal.getByText(/your pair of queens beats king-high/i).waitFor();
       await activate(deal.getByRole('button', { name: 'Deal Again' }));
-      await deal.getByLabel('0 shared cards', { exact: true }).waitFor();
+      await deal.getByRole('group', { name: /^0 shared cards$/i }).waitFor();
       const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
       await activate(academyNav.locator('summary').filter({ hasText: /^More Academy$/i }));
       await activate(academyNav.getByRole('link', { name: 'Practice Table' }));
