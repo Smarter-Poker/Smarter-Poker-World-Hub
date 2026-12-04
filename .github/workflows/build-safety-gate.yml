@@ -397,6 +397,7 @@ jobs:
           __tests__/training-approved-lobby-interactions.test.mjs
           __tests__/training-approved-art.test.mjs
           __tests__/training-casino-realism-catalog.test.mjs
+          __tests__/training-pio-v31-serving.test.mjs
 
       - name: Training Phase 6 Public Certificate Safety
         run: node --test __tests__/training-phase6-public-certificate.test.mjs

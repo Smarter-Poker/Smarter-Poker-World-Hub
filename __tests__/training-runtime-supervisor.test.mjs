@@ -101,6 +101,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-blind-grading-boundary',
     'training-bookmark-authority',
     'training-campaign-batch-game-matrix',
+    'training-chart-table-view',
     'training-client-endpoint-wiring',
     'training-coach-local-practice-authority',
     'training-coaching-summary-authority',
