@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows, weeklyInvoiceCalculation,
-    INVOICE_TONES, canMarkInvoicePaid, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
+    INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
     invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
     isAwaitingConfirmation, isPayableInvoiceMeta } from '../../lib/accountingMessage.mjs';
 
@@ -113,6 +113,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
                 <span>{invoiceReceiptLine(receipt)}</span><span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceChips(receipt.amount)}</span>
             </li>)}
         </ul>}
+        {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ display: 'inline-block', marginTop: 8, color: C.blue }}>Ask About This Invoice</a>}
         {loading && <p role="status" style={{ fontSize: 12, margin: '10px 0 0', ...quiet }}>Checking Current Payment Status...</p>}
         {unavailable && <p role="status" style={{ fontSize: 12, margin: '10px 0 0' }}>Current Payment Status Unavailable.{' '}
             {typeof live.retry === 'function' && <button type="button" onClick={live.retry} style={{ color: C.blue, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12 }}>Retry</button>}</p>}

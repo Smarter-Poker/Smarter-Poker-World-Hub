@@ -33,6 +33,15 @@ function pacificDay(time) {
     return { text: `${p.weekday} ${p.month} ${p.day}`, year: p.year };
 }
 
+// Use opaque IDs in links. The signed-in invoice reader supplies the number and week.
+export function invoiceQuestionHref(invoiceId, conversationId = null) {
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(invoiceId || '')) return null;
+    const query = new URLSearchParams({ askInvoice: invoiceId });
+    if (uuid.test(conversationId || '')) query.set('conversation', conversationId);
+    return '/hub/messenger?' + query;
+}
+
 // "Mon Nov 23 To Sun Nov 29, 2026". The end is exclusive, so the last day
 // shown is the instant one millisecond before period_end.
 export function invoiceWeekLabel(periodStart, periodEnd) {
