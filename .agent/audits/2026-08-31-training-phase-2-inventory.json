@@ -61859,7 +61859,7 @@
         {
           "element": "button",
           "name": "Sign In",
-          "line": 1302,
+          "line": 1303,
           "handler": "() => {\n                  try {\n                    window.top.location.href = '/auth/login';\n                  } catch (err) {\n                    window.location.href = '/auth/login';\n                  }\n                }",
           "destination": null,
           "type": "button",
@@ -61869,7 +61869,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 1323,
+          "line": 1324,
           "handler": "handleRetryLoad",
           "destination": null,
           "type": "button",
@@ -61879,7 +61879,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1327,
+          "line": 1328,
           "handler": "onExit",
           "destination": null,
           "type": "button",
@@ -61889,7 +61889,7 @@
         {
           "element": "button",
           "name": "← Back",
-          "line": 1418,
+          "line": 1419,
           "handler": "onExit",
           "destination": null,
           "type": "button",
@@ -61899,7 +61899,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1549,
+          "line": 1550,
           "handler": "() => retrainMistakes()",
           "destination": null,
           "type": "button",
@@ -61909,7 +61909,7 @@
         {
           "element": "button",
           "name": "Next Level ( ) →",
-          "line": 1724,
+          "line": 1725,
           "handler": "() => startNextLevel()",
           "destination": null,
           "type": "button",
@@ -61919,7 +61919,7 @@
         {
           "element": "button",
           "name": "Play Again",
-          "line": 1744,
+          "line": 1745,
           "handler": "() => retryLevel()",
           "destination": null,
           "type": "button",
@@ -61929,7 +61929,7 @@
         {
           "element": "button",
           "name": "Train Mistakes ( )",
-          "line": 1767,
+          "line": 1768,
           "handler": "() => retrainMistakes()",
           "destination": null,
           "type": "button",
@@ -61939,7 +61939,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1787,
+          "line": 1788,
           "handler": "() => {\n                emitCompletionOnce({\n                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,\n                  measuredEVDecisions: measuredEVReviewHistory.length,\n                });\n                onExit?.();\n              }",
           "destination": null,
           "type": "button",
@@ -61949,7 +61949,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2013,
+          "line": 2014,
           "handler": "() => setReviewTab(tab.id)",
           "destination": null,
           "type": "button",
@@ -61959,7 +61959,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3926,
+          "line": 3927,
           "handler": "retryAnswerPersistence",
           "destination": null,
           "type": "button",
@@ -61969,7 +61969,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3989,
+          "line": 3990,
           "handler": "retryTransition",
           "destination": null,
           "type": "button",
@@ -61979,7 +61979,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4300,
+          "line": 4301,
           "handler": "() => setDifficulty(d.key)",
           "destination": null,
           "type": null,
@@ -61989,7 +61989,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4348,
+          "line": 4349,
           "handler": "() => setTimerMode(t.key)",
           "destination": null,
           "type": null,
@@ -61999,7 +61999,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 4508,
+          "line": 4509,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": null,
@@ -62009,7 +62009,7 @@
         {
           "element": "button",
           "name": "← Exit",
-          "line": 4601,
+          "line": 4602,
           "handler": "onExit",
           "destination": null,
           "type": null,
@@ -62019,7 +62019,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 4614,
+          "line": 4615,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": null,
@@ -62101,7 +62101,7 @@
         },
         {
           "name": "GodModeArena",
-          "line": 5058,
+          "line": 5059,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -62157,7 +62157,7 @@
         },
         {
           "name": "grade",
-          "line": 3758,
+          "line": 3759,
           "references": 17,
           "exported": false,
           "defaultExport": false,
@@ -62176,7 +62176,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1227,
+          "line": 1228,
           "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -62185,7 +62185,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 2002,
+          "line": 2003,
           "excerpt": "was an explicit sample-data placeholder). Their imports and",
           "disposition": "historical-defect-comment",
           "review": "accepted",
@@ -130092,11 +130092,11 @@
       "effectRef": "src/components/training/GTOQuestionCard.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1302:1",
+      "id": "src/components/training/GodModeArena.jsx:1303:1",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Sign In",
-      "line": 1302,
+      "line": 1303,
       "handler": "() => {\n                  try {\n                    window.top.location.href = '/auth/login';\n                  } catch (err) {\n                    window.location.href = '/auth/login';\n                  }\n                }",
       "destination": null,
       "type": "button",
@@ -130105,11 +130105,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1323:2",
+      "id": "src/components/training/GodModeArena.jsx:1324:2",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Try Again",
-      "line": 1323,
+      "line": 1324,
       "handler": "handleRetryLoad",
       "destination": null,
       "type": "button",
@@ -130118,11 +130118,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1327:3",
+      "id": "src/components/training/GodModeArena.jsx:1328:3",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1327,
+      "line": 1328,
       "handler": "onExit",
       "destination": null,
       "type": "button",
@@ -130131,11 +130131,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1418:4",
+      "id": "src/components/training/GodModeArena.jsx:1419:4",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "← Back",
-      "line": 1418,
+      "line": 1419,
       "handler": "onExit",
       "destination": null,
       "type": "button",
@@ -130144,11 +130144,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1549:5",
+      "id": "src/components/training/GodModeArena.jsx:1550:5",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1549,
+      "line": 1550,
       "handler": "() => retrainMistakes()",
       "destination": null,
       "type": "button",
@@ -130157,11 +130157,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1724:6",
+      "id": "src/components/training/GodModeArena.jsx:1725:6",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Next Level ( ) →",
-      "line": 1724,
+      "line": 1725,
       "handler": "() => startNextLevel()",
       "destination": null,
       "type": "button",
@@ -130170,11 +130170,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1744:7",
+      "id": "src/components/training/GodModeArena.jsx:1745:7",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Play Again",
-      "line": 1744,
+      "line": 1745,
       "handler": "() => retryLevel()",
       "destination": null,
       "type": "button",
@@ -130183,11 +130183,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1767:8",
+      "id": "src/components/training/GodModeArena.jsx:1768:8",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Train Mistakes ( )",
-      "line": 1767,
+      "line": 1768,
       "handler": "() => retrainMistakes()",
       "destination": null,
       "type": "button",
@@ -130196,11 +130196,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1787:9",
+      "id": "src/components/training/GodModeArena.jsx:1788:9",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1787,
+      "line": 1788,
       "handler": "() => {\n                emitCompletionOnce({\n                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,\n                  measuredEVDecisions: measuredEVReviewHistory.length,\n                });\n                onExit?.();\n              }",
       "destination": null,
       "type": "button",
@@ -130209,11 +130209,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2013:10",
+      "id": "src/components/training/GodModeArena.jsx:2014:10",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2013,
+      "line": 2014,
       "handler": "() => setReviewTab(tab.id)",
       "destination": null,
       "type": "button",
@@ -130222,11 +130222,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:3926:11",
+      "id": "src/components/training/GodModeArena.jsx:3927:11",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3926,
+      "line": 3927,
       "handler": "retryAnswerPersistence",
       "destination": null,
       "type": "button",
@@ -130235,11 +130235,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:3989:12",
+      "id": "src/components/training/GodModeArena.jsx:3990:12",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3989,
+      "line": 3990,
       "handler": "retryTransition",
       "destination": null,
       "type": "button",
@@ -130248,11 +130248,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4300:13",
+      "id": "src/components/training/GodModeArena.jsx:4301:13",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4300,
+      "line": 4301,
       "handler": "() => setDifficulty(d.key)",
       "destination": null,
       "type": null,
@@ -130261,11 +130261,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4348:14",
+      "id": "src/components/training/GodModeArena.jsx:4349:14",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4348,
+      "line": 4349,
       "handler": "() => setTimerMode(t.key)",
       "destination": null,
       "type": null,
@@ -130274,11 +130274,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4508:15",
+      "id": "src/components/training/GodModeArena.jsx:4509:15",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 4508,
+      "line": 4509,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": null,
@@ -130287,11 +130287,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4601:16",
+      "id": "src/components/training/GodModeArena.jsx:4602:16",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "← Exit",
-      "line": 4601,
+      "line": 4602,
       "handler": "onExit",
       "destination": null,
       "type": null,
@@ -130300,11 +130300,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4614:17",
+      "id": "src/components/training/GodModeArena.jsx:4615:17",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 4614,
+      "line": 4615,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": null,
@@ -178578,7 +178578,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1227,
+        "line": 1228,
         "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -178588,7 +178588,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2002,
+        "line": 2003,
         "excerpt": "was an explicit sample-data placeholder). Their imports and",
         "disposition": "historical-defect-comment",
         "review": "accepted",
@@ -195935,7 +195935,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1227,
+        "line": 1228,
         "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -195945,7 +195945,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2002,
+        "line": 2003,
         "excerpt": "was an explicit sample-data placeholder). Their imports and",
         "disposition": "historical-defect-comment",
         "review": "accepted",

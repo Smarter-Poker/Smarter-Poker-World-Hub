@@ -1053,7 +1053,8 @@ function GodModeArenaInner({
   const exitLabelText = resolvedExitLabel.replace(/^\s*←\s*/, '');
 
   const emitCompletionOnce = useCallback((overrides = null) => {
-    if (!gameComplete || restoredResults || totalQuestions <= 0) return;
+    if (!gameComplete || totalQuestions <= 0) return;
+    if (restoredResults) return;
     const completionKey = `${trainingSessionId || sessionId || gameId}:${currentLevel}:${totalQuestions}:${correctCount}`;
     if (completedEmissionKeyRef.current === completionKey) return;
     completedEmissionKeyRef.current = completionKey;
