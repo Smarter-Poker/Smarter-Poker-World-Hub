@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceCalculation, InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
-import { INVOICE_TONES, canMarkInvoicePaid, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
+import { INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
     invoiceHeadline, invoiceReceiptLine, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
 import PartialInvoicePayment from './PartialInvoicePayment';
 import { receivablesRequest } from './invoiceReceivablesClient';
@@ -28,6 +28,7 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
                 <PartialInvoicePayment row={row} theme={C} disabled={busy} onChanged={onChanged} />
             </div> : !settled && isAwaitingConfirmation(row) ? <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: INVOICE_TONES.warning, textAlign: 'right' }}>{invoiceAwaitingLabel(row)}</span> : null}
         </div>
+        {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ display: 'inline-block', marginTop: 8, color: C.blue }}>Ask About This Invoice</a>}
     </li>;
 }
 
