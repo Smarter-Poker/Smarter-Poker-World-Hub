@@ -121,7 +121,17 @@ const reachableRouteOverrides: Record<string, string> = {
   // "sample" is not a game, so the page 404s and the footer contract never
   // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
+  // "sample" is not a tournament intent, so the page 404s before the footer
+  // is painted. Illinois under $100 is a live page with that footer.
+  '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
+  // oak-lawn has no weekend tournament page, so the generic city sample 404s.
+  // Las Vegas does, and it renders the Poker Near Me footer.
+  '/hub/poker-near-me/in/[state]/[city]/this-weekend': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
   '/hub/venues/[id]': '/hub/venues/1868',
+  // Unknown ids 404 before the world footer is painted.
+  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
+  '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
+  '/hub/series/[id]': '/hub/series/468',
 };
 
 // These legacy pages are still physical Pages Router routes, but their

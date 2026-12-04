@@ -312,6 +312,9 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
         import('../../../../../src/lib/meta/pixel')
             .then((m) => m.trackMetaViewContent({ id: video.videoId, kind: 'video', name: video.title }))
             .catch(() => {});
+        import('../../../../../src/lib/reddit/pixel')
+            .then((m) => m.trackRedditViewContent({ id: video.videoId, kind: 'video', name: video.title }))
+            .catch(() => {});
     }, [video?.videoId, unavailable]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [shareState, setShareState] = useState('idle');
