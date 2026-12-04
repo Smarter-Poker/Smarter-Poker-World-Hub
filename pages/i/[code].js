@@ -93,6 +93,8 @@ export async function getServerSideProps({ params, req, res }) {
 export default function ClubInviteLanding({ invite, code }) {
     const [signedIn, setSignedIn] = useState(false);
 
+    const [failedLogoUrl, setFailedLogoUrl] = useState(null);
+
     useEffect(() => {
         if (!invite) return;
         rememberInvite(invite.code);
@@ -163,15 +165,11 @@ export default function ClubInviteLanding({ invite, code }) {
                     <span>Club Invitation</span>
                 </header>
                 <section className={styles.hero}>
-                    <div className={styles.medal}>
-                        <img src={club.logoUrl || '/brand/smarter-poker-crest.webp'} alt=""
-                            onError={(event) => {
-                                const image = event.currentTarget;
-                                if (image.getAttribute('src') !== '/brand/smarter-poker-crest.webp') {
-                                    image.src = '/brand/smarter-poker-crest.webp';
-                                }
-                            }} />
-                    </div>
+                    {failedLogoUrl !== club.logoUrl && club.logoUrl ? (
+                        <div className={styles.medal}>
+                            <img src={club.logoUrl} alt="" onError={() => setFailedLogoUrl(club.logoUrl)} />
+                        </div>
+                    ) : null}
                     <div className={styles.identity}>
                         <p className={styles.kicker}><strong>{inviter.alias}</strong> Invited You To Join</p>
                         <h1 className={styles.title}>{club.name}</h1>
