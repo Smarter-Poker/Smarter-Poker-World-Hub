@@ -101,3 +101,40 @@ export function coachingForServedAnswer(question, verified, mix) {
     structuredExplanation: question.structuredExplanation || null,
   };
 }
+
+// Reveal only for a durably acknowledged decision. A signed blind question omits this branch.
+export function revealedTrainingContinuation(servedQuestion, fallbackMembers = {}) {
+  const continuationSourceAction = String(
+    servedQuestion?.scenario?.nextStreetContinuationAction || '',
+  );
+  const continuationPolicyMatches = (servedQuestion.solverPolicy?.actions || [])
+    .filter((action) => (
+      action?.legal !== false
+      && String(action?.sourceCode || '') === continuationSourceAction
+    ));
+  const continuationPolicyAction = continuationPolicyMatches.length === 1
+    ? continuationPolicyMatches[0]
+    : null;
+  const difficultyMembers = servedQuestion?._difficultyMembers || fallbackMembers;
+  const continuationPublicOwners = continuationPolicyAction
+    ? (servedQuestion.options || []).filter((option) => {
+        const optionId = String(option?.id ?? option);
+        const members = Array.isArray(difficultyMembers?.[optionId])
+          ? [...new Set(difficultyMembers[optionId].map(String))]
+          : [optionId];
+        return members.includes(String(continuationPolicyAction.id));
+      })
+    : [];
+  const revealedContinuationAction = continuationPolicyAction
+    && /^b[1-9]\d*$/.test(continuationSourceAction)
+    && continuationPolicyAction.family === 'bet'
+    && continuationPublicOwners.length === 1
+    ? String(continuationPublicOwners[0]?.id ?? continuationPublicOwners[0])
+    : null;
+
+  if (!revealedContinuationAction) return null;
+  const size = continuationPolicyAction.size;
+  const incrementBb = size?.exact === true && Number.isFinite(size.bigBlinds) && size.bigBlinds > 0
+    ? size.bigBlinds : null;
+  return { actionId: revealedContinuationAction, sourceAction: continuationSourceAction, incrementBb };
+}

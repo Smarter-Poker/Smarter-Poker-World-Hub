@@ -1,4 +1,4 @@
-import { coachingForServedAnswer, measuredActionFrequencies } from '../../../src/lib/training/decisionCoaching.mjs';
+import { coachingForServedAnswer, measuredActionFrequencies, revealedTrainingContinuation } from '../../../src/lib/training/decisionCoaching.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * POST /api/training/record-question
@@ -162,35 +162,7 @@ function buildRecordedAnswerResponse({
   // A continuation action is grading-adjacent state: exposing it with the
   // blind question hints which answer keeps the solved line alive. Reveal it
   // only after a durable insert or an exact idempotency read proves the answer.
-  const continuationSourceAction = String(
-    canonicalScenario.nextStreetContinuationAction || '',
-  );
-  const continuationPolicyMatches = (servedQuestion.solverPolicy?.actions || [])
-    .filter((action) => (
-      action?.legal !== false
-      && String(action?.sourceCode || '') === continuationSourceAction
-    ));
-  const continuationPolicyAction = continuationPolicyMatches.length === 1
-    ? continuationPolicyMatches[0]
-    : null;
-  const difficultyMembers = servedQuestion?._difficultyMembers
-    || answerContract?.difficultyMembers
-    || {};
-  const continuationPublicOwners = continuationPolicyAction
-    ? (servedQuestion.options || []).filter((option) => {
-        const optionId = String(option?.id ?? option);
-        const members = Array.isArray(difficultyMembers?.[optionId])
-          ? [...new Set(difficultyMembers[optionId].map(String))]
-          : [optionId];
-        return members.includes(String(continuationPolicyAction.id));
-      })
-    : [];
-  const revealedContinuationAction = continuationPolicyAction
-    && /^b[1-9]\d*$/.test(continuationSourceAction)
-    && continuationPolicyAction.family === 'bet'
-    && continuationPublicOwners.length === 1
-    ? String(continuationPublicOwners[0]?.id ?? continuationPublicOwners[0])
-    : null;
+  const revealedContinuationAction = revealedTrainingContinuation(servedQuestion, answerContract?.difficultyMembers);
 
   const storedOr = (column, metadataKey, fallback) => {
     if (persistedAnswer && hasOwn(persistedAnswer, column)) return persistedAnswer[column];
@@ -271,14 +243,7 @@ function buildRecordedAnswerResponse({
       dataQuality: servedQuestion.dataQuality || null,
       artifactId: revealedArtifactId,
       scenarioHash: revealedScenarioHash,
-      continuation: revealedContinuationAction
-        ? {
-            actionId: revealedContinuationAction,
-            // The semantic id is used by the client. The checksummed raw
-            // warehouse token is retained solely for exact pot projection.
-            sourceAction: continuationSourceAction,
-          }
-        : null,
+      continuation: revealedContinuationAction,
     },
   };
 }

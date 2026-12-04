@@ -1,12 +1,12 @@
 /**
- * TRAINING LIBRARY — 100-Game Sovereign Library
+ * TRAINING LIBRARY — 107-Game Training Catalog
  * ═══════════════════════════════════════════════════════════════════════════
  * Complete training game library organized into 5 categories:
- * - MTT (25 games): Tournament tactics
+ * - MTT (27 games): Tournament tactics
  * - Cash (25 games): Ring game fundamentals
  * - Spins (10 games): Hyper-turbo formats
  * - Psychology (20 games): Mental game mastery
- * - Advanced (20 games): Solver-level concepts
+ * - Advanced (25 games): Solver-level concepts
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -61,18 +61,18 @@ export const CATEGORIES = {
     ADVANCED: { id: 'advanced', name: 'Advanced', color: '#2196F3', icon: '■', count: 25 },
 };
 
-// Complete 100-game library
+// Complete Training catalog
 export const TRAINING_LIBRARY = [
     // ═══════════════════════════════════════════════════════════════════════
     // MTT GAMES (25)
     // ═══════════════════════════════════════════════════════════════════════
     { id: 'mtt-001', name: 'Push/Fold Mastery', focus: 'Choose when to shove or fold with a short stack', category: 'MTT', difficulty: 2, icon: '◆', tags: ['gto', 'math'] },
     { id: 'mtt-002', name: 'ICM Fundamentals', focus: 'Learn how tournament chips translate into prize equity', category: 'MTT', difficulty: 3, icon: '■', tags: ['math'] },
-    { id: 'mtt-003', name: 'Bubble Pressure', focus: 'Make decisions near the money bubble', category: 'MTT', difficulty: 3, icon: '○', tags: ['exploitative'] },
+    { id: 'mtt-003', name: 'Bubble Pressure', focus: 'Use ICM to decide when to risk chips near the money bubble', category: 'MTT', difficulty: 3, icon: '○', tags: ['exploitative'] },
     { id: 'mtt-004', name: 'Final Table ICM', focus: 'Weigh payout jumps at the final table', category: 'MTT', difficulty: 4, icon: '★', tags: ['math', 'gto'] },
     { id: 'mtt-005', name: 'PKO Bounty Hunter', focus: 'Include knockout bounties in your decisions', category: 'MTT', difficulty: 3, icon: '●', tags: ['math'] },
     { id: 'mtt-006', name: 'Satellite Survival', focus: 'Protect your chance of winning a satellite seat', category: 'MTT', difficulty: 4, icon: '○', tags: ['gto'] },
-    { id: 'mtt-007', name: 'Deep Stack MTT', focus: 'Early tournament strategy', category: 'MTT', difficulty: 2, icon: '□', tags: ['gto'] },
+    { id: 'mtt-007', name: 'Deep Stack MTT', focus: 'Decide how to play tournament hands when stacks are deep', category: 'MTT', difficulty: 2, icon: '□', tags: ['gto'] },
     { id: 'mtt-008', name: 'Short Stack Ninja', focus: 'Make decisions with 10 to 20 big blinds', category: 'MTT', difficulty: 3, icon: '⌁', tags: ['gto', 'math'] },
     { id: 'mtt-009', name: 'Resteal Wars', focus: 'Respond to all-in reraises', category: 'MTT', difficulty: 3, icon: '↻', tags: ['exploitative'] },
     { id: 'mtt-010', name: 'Squeeze Master', focus: 'Decide when to reraise after a raise and a call', category: 'MTT', difficulty: 4, icon: '▲', tags: ['exploitative'] },
@@ -83,25 +83,25 @@ export const TRAINING_LIBRARY = [
     { id: 'mtt-015', name: 'Heads Up Duel', focus: 'Play the heads-up finish of a tournament', category: 'MTT', difficulty: 5, icon: '★', tags: ['gto', 'exploitative'] },
     { id: 'mtt-016', name: 'Chip & Chair', focus: 'Play when you have only a few big blinds', category: 'MTT', difficulty: 3, icon: '●', tags: ['math'] },
     { id: 'mtt-017', name: 'Blind Defense MTT', focus: 'Defend your big blind in tournaments', category: 'MTT', difficulty: 3, icon: '■', tags: ['gto'] },
-    { id: 'mtt-018', name: 'Button Warfare', focus: 'Size pot-limit raises and count wrap outs in tournaments', category: 'MTT', difficulty: 3, icon: '●', tags: ['gto'] },
+    { id: 'mtt-018', name: 'Button Warfare', focus: 'Size pot-limit Omaha raises and count straight outs in tournament hands', category: 'MTT', difficulty: 3, icon: '●', tags: ['gto'] },
     { id: 'mtt-019', name: 'Stop & Go', focus: 'Choose when to call preflop and shove on the flop', category: 'MTT', difficulty: 3, icon: '▲', tags: ['exploitative'] },
     { id: 'mtt-020', name: 'Multi-way Bounty', focus: 'Combine pot odds and bounties in multiway hands', category: 'MTT', difficulty: 4, icon: '◆', tags: ['math'] },
-    { id: 'mtt-021', name: 'Check-Shove Power', focus: 'Postflop aggression', category: 'MTT', difficulty: 4, icon: '▲', tags: ['gto'] },
+    { id: 'mtt-021', name: 'Check-Shove Power', focus: 'Decide when to check and then raise all-in after the flop', category: 'MTT', difficulty: 4, icon: '▲', tags: ['gto'] },
     { id: 'mtt-022', name: 'Clock Management', focus: 'See how a blind increase changes your stack and orbits', category: 'MTT', difficulty: 2, icon: '○', tags: ['exploitative'] },
     { id: 'mtt-023', name: 'Registration Edge', focus: 'Compare prize equity with chip value when registering late', category: 'MTT', difficulty: 2, icon: '·', tags: ['math'] },
     { id: 'mtt-024', name: 'Triple Barrel', focus: 'Decide when to keep bluffing across three streets', category: 'MTT', difficulty: 4, icon: '◇', tags: ['exploitative'] },
     { id: 'tournament-prep', name: 'Tournament Prep', focus: 'See how payouts and stack sizes change decisions', category: 'MTT', difficulty: 3, icon: '□', tags: ['math', 'gto'] },
     { id: 'final-table-sim', name: 'Final Table Sim', focus: 'Compare prize equity at the final table', category: 'MTT', difficulty: 4, icon: '★', tags: ['math', 'gto'] },
-    { id: 'mtt-025', name: 'Level 10: MTT Champion', focus: 'Full tourney simulation', category: 'MTT', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
+    { id: 'mtt-025', name: 'Level 10: MTT Champion', focus: 'Make tournament decisions across different stacks and payouts', category: 'MTT', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
 
     // ═══════════════════════════════════════════════════════════════════════
     // CASH GAMES (25)
     // ═══════════════════════════════════════════════════════════════════════
     { id: 'cash-001', name: 'Preflop Blueprint', focus: 'Choose which hands to open from each six-max position', category: 'CASH', difficulty: 2, icon: '♠', tags: ['gto'] },
-    { id: 'cash-002', name: 'C-Bet Academy', focus: 'Continuation bet sizing', category: 'CASH', difficulty: 2, icon: '▲', tags: ['gto'] },
-    { id: 'cash-003', name: 'Defense Matrix', focus: 'Facing aggression', category: 'CASH', difficulty: 3, icon: '■', tags: ['gto'] },
-    { id: 'cash-004', name: 'Value Extractor', focus: 'Thin value betting', category: 'CASH', difficulty: 3, icon: '◆', tags: ['gto', 'exploitative'] },
-    { id: 'cash-005', name: 'PLO Cash Decisions', focus: 'Size pot-limit raises and count wrap outs', category: 'CASH', difficulty: 4, icon: '◇', tags: ['exploitative'] },
+    { id: 'cash-002', name: 'C-Bet Academy', focus: 'Choose when and how much to bet after raising preflop', category: 'CASH', difficulty: 2, icon: '▲', tags: ['gto'] },
+    { id: 'cash-003', name: 'Defense Matrix', focus: 'Choose your action when betting continues across streets', category: 'CASH', difficulty: 3, icon: '■', tags: ['gto'] },
+    { id: 'cash-004', name: 'Value Extractor', focus: 'Decide which river hands can get called by worse hands', category: 'CASH', difficulty: 3, icon: '◆', tags: ['gto', 'exploitative'] },
+    { id: 'cash-005', name: 'PLO Cash Decisions', focus: 'Size pot-limit Omaha raises and count straight outs in cash games', category: 'CASH', difficulty: 4, icon: '◇', tags: ['exploitative'] },
     { id: 'cash-006', name: 'Position Power', focus: 'Adjust when you act before or after your opponent', category: 'CASH', difficulty: 2, icon: '●', tags: ['gto'] },
     { id: 'cash-007', name: '3-Bet Pots', focus: 'Play hands in pots that were reraised preflop', category: 'CASH', difficulty: 3, icon: '▲', tags: ['gto'] },
     { id: 'cash-008', name: '4-Bet Wars', focus: 'Make decisions after a second preflop reraise', category: 'CASH', difficulty: 4, icon: '»', tags: ['gto', 'math'] },
@@ -121,7 +121,7 @@ export const TRAINING_LIBRARY = [
     { id: 'cash-022', name: 'Texture Reading', focus: 'Read how flop and turn cards change the hand', category: 'CASH', difficulty: 3, icon: '○', tags: ['gto'] },
     { id: 'cash-023', name: 'Equity Denial', focus: 'Use bets to deny opponents a chance to improve', category: 'CASH', difficulty: 3, icon: '✕', tags: ['gto'] },
     { id: 'cash-024', name: 'Pot Control', focus: 'Manage pot size with medium-strength hands', category: 'CASH', difficulty: 3, icon: '◇', tags: ['gto'] },
-    { id: 'cash-025', name: 'Level 10: Cash King', focus: 'Full session grind', category: 'CASH', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
+    { id: 'cash-025', name: 'Level 10: Cash King', focus: 'Choose lines across the flop, turn and river in cash games', category: 'CASH', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
 
     // ═══════════════════════════════════════════════════════════════════════
     // SPINS (10)
@@ -132,10 +132,10 @@ export const TRAINING_LIBRARY = [
     { id: 'spins-004', name: 'SNG Endgame', focus: 'Play when only two players remain', category: 'SPINS', difficulty: 3, icon: '★', tags: ['gto'] },
     { id: 'spins-005', name: 'Phase Shifting', focus: 'Adjust your decisions as stacks get shallower', category: 'SPINS', difficulty: 3, icon: '↻', tags: ['gto', 'math'] },
     { id: 'spins-006', name: 'Limp Trap', focus: 'Choose when to limp and call a raise', category: 'SPINS', difficulty: 3, icon: '○', tags: ['exploitative'] },
-    { id: 'spins-007', name: '50/50 Survival', focus: 'Extreme ICM', category: 'SPINS', difficulty: 4, icon: '◇', tags: ['math', 'gto'] },
+    { id: 'spins-007', name: '50/50 Survival', focus: 'Choose when to move all-in with 6 to 12 big blinds', category: 'SPINS', difficulty: 4, icon: '◇', tags: ['math', 'gto'] },
     { id: 'spins-008', name: 'Aggression Mode', focus: 'Choose where to apply pressure in Spins', category: 'SPINS', difficulty: 3, icon: '▲', tags: ['exploitative'] },
-    { id: 'spins-009', name: 'Chip Lead Lock', focus: 'Protecting the lead', category: 'SPINS', difficulty: 3, icon: '■', tags: ['gto'] },
-    { id: 'spins-010', name: 'Level 10: Spin Master', focus: 'Full spin simulation', category: 'SPINS', difficulty: 5, icon: '↻', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
+    { id: 'spins-009', name: 'Chip Lead Lock', focus: 'Protect a chip lead as the remaining payouts change', category: 'SPINS', difficulty: 3, icon: '■', tags: ['gto'] },
+    { id: 'spins-010', name: 'Level 10: Spin Master', focus: 'Make decisions at different stack depths in a Spin', category: 'SPINS', difficulty: 5, icon: '↻', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
 
     // ═══════════════════════════════════════════════════════════════════════
     // PSYCHOLOGY (20)
@@ -147,26 +147,26 @@ export const TRAINING_LIBRARY = [
     { id: 'psy-005', name: 'Patience Master', focus: 'Wait for a good spot without forcing action', category: 'PSYCHOLOGY', difficulty: 3, icon: '·', tags: [] },
     { id: 'psy-006', name: 'Focus Flow', focus: 'Bring your attention back to the current hand', category: 'PSYCHOLOGY', difficulty: 2, icon: '◆', tags: [] },
     { id: 'psy-007', name: 'Result Detachment', focus: 'Judge your decisions separately from the result', category: 'PSYCHOLOGY', difficulty: 4, icon: '◇', tags: [] },
-    { id: 'psy-008', name: 'Confidence Builder', focus: 'Trust your reads', category: 'PSYCHOLOGY', difficulty: 3, icon: '▲', tags: [] },
+    { id: 'psy-008', name: 'Confidence Builder', focus: 'Decide when repeated observations support acting on a read', category: 'PSYCHOLOGY', difficulty: 3, icon: '▲', tags: [] },
     { id: 'psy-009', name: 'Fear Eraser', focus: 'Recognize when fear is affecting your decision', category: 'PSYCHOLOGY', difficulty: 3, icon: '▲', tags: [] },
     { id: 'psy-010', name: 'Ego Killer', focus: 'Spot decisions driven by ego', category: 'PSYCHOLOGY', difficulty: 3, icon: '◇', tags: [] },
-    { id: 'psy-011', name: 'Session Stamina', focus: 'Long session focus', category: 'PSYCHOLOGY', difficulty: 3, icon: '▲', tags: [] },
-    { id: 'psy-012', name: 'Snap Decision', focus: 'Instinct training', category: 'PSYCHOLOGY', difficulty: 3, icon: '⌁', tags: [] },
-    { id: 'psy-013', name: 'Tell Blindness', focus: 'Ignoring false reads', category: 'PSYCHOLOGY', difficulty: 3, icon: '○', tags: [] },
+    { id: 'psy-011', name: 'Session Stamina', focus: 'Spot fatigue and decide when to take a break', category: 'PSYCHOLOGY', difficulty: 3, icon: '▲', tags: [] },
+    { id: 'psy-012', name: 'Snap Decision', focus: 'Distinguish a practiced read from an impulsive call', category: 'PSYCHOLOGY', difficulty: 3, icon: '⌁', tags: [] },
+    { id: 'psy-013', name: 'Tell Blindness', focus: 'Judge a tell against how that opponent usually behaves', category: 'PSYCHOLOGY', difficulty: 3, icon: '○', tags: [] },
     { id: 'psy-014', name: 'Bankroll Mind', focus: 'Recognize decisions affected by bankroll pressure', category: 'PSYCHOLOGY', difficulty: 2, icon: '●', tags: ['math'] },
     { id: 'psy-015', name: 'Winners Tilt', focus: 'Stay focused when you are winning', category: 'PSYCHOLOGY', difficulty: 3, icon: '↻', tags: [] },
-    { id: 'psy-016', name: 'Variance Zen', focus: 'Accepting swings', category: 'PSYCHOLOGY', difficulty: 4, icon: '◇', tags: ['math'] },
+    { id: 'psy-016', name: 'Variance Zen', focus: 'Recognize when short-term swings can explain your results', category: 'PSYCHOLOGY', difficulty: 4, icon: '◇', tags: ['math'] },
     { id: 'psy-017', name: 'Study Habits', focus: 'Build a habit of reviewing your decisions', category: 'PSYCHOLOGY', difficulty: 2, icon: '□', tags: [] },
     { id: 'psy-018', name: 'Table Image', focus: 'Think about how opponents see your play', category: 'PSYCHOLOGY', difficulty: 3, icon: '◇', tags: ['exploitative'] },
     { id: 'psy-019', name: 'Autopilot Escape', focus: 'Catch automatic decisions before you act', category: 'PSYCHOLOGY', difficulty: 3, icon: '→', tags: [] },
-    { id: 'psy-020', name: 'Level 10: Mind Master', focus: 'Full mental game', category: 'PSYCHOLOGY', difficulty: 5, icon: '◇', tags: [], vipOnly: true },
+    { id: 'psy-020', name: 'Level 10: Mind Master', focus: 'Choose how to reset when several tilt triggers hit at once', category: 'PSYCHOLOGY', difficulty: 5, icon: '◇', tags: [], vipOnly: true },
 
     // ═══════════════════════════════════════════════════════════════════════
     // ADVANCED (20)
     // ═══════════════════════════════════════════════════════════════════════
     { id: 'adv-001', name: 'Solver Mimicry', focus: 'Practice decisions using solver-backed examples', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto'] },
     { id: 'adv-002', name: 'Blocker Logic', focus: 'See how your cards change the hands opponents can hold', category: 'ADVANCED', difficulty: 4, icon: '✕', tags: ['gto', 'math'] },
-    { id: 'adv-003', name: 'Node Locking', focus: 'Exploitative trees', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['exploitative'], vipOnly: true },
+    { id: 'adv-003', name: 'Node Locking', focus: 'Adjust your bets when an opponent favors one action too often', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['exploitative'], vipOnly: true },
     { id: 'adv-004', name: 'Range Construction', focus: 'Choose which hands fit each action in a range', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto'] },
     { id: 'adv-005', name: 'Frequency Math', focus: 'Work out how often to use each action', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto', 'math'] },
     { id: 'adv-006', name: 'EV Calculations', focus: 'Compare actions by their expected value', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['math'] },
@@ -174,21 +174,21 @@ export const TRAINING_LIBRARY = [
     { id: 'adv-008', name: 'Range Advantage', focus: 'Compare which player has the stronger overall range', category: 'ADVANCED', difficulty: 4, icon: '▲', tags: ['gto'] },
     { id: 'adv-009', name: 'Nut Advantage', focus: 'Identify which player can hold more of the strongest hands', category: 'ADVANCED', difficulty: 4, icon: '◆', tags: ['gto'] },
     { id: 'adv-010', name: 'Board Coverage', focus: 'See which boards connect with each range', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['gto'] },
-    { id: 'adv-011', name: 'SPR Mastery', focus: 'Stack-to-pot ratios', category: 'ADVANCED', difficulty: 3, icon: '▲', tags: ['math'] },
+    { id: 'adv-011', name: 'SPR Mastery', focus: 'Use the stack-to-pot ratio to plan the next bet', category: 'ADVANCED', difficulty: 3, icon: '▲', tags: ['math'] },
     { id: 'adv-012', name: 'MDF Defender', focus: 'Work out how often a range needs to defend', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto', 'math'] },
     { id: 'adv-013', name: 'Combo Counting', focus: 'Count possible combinations after accounting for known cards', category: 'ADVANCED', difficulty: 3, icon: '■', tags: ['math'] },
     { id: 'adv-014', name: 'Bet Sizing Theory', focus: 'Plan bet sizes across multiple streets', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto', 'math'] },
     { id: 'adv-015', name: 'Population Reads', focus: 'Adjust to patterns in how opponents play', category: 'ADVANCED', difficulty: 3, icon: '●', tags: ['exploitative'] },
-    { id: 'adv-016', name: 'Exploit Ladder', focus: 'Deviation strategy', category: 'ADVANCED', difficulty: 4, icon: '↑', tags: ['exploitative'] },
-    { id: 'quiz-gauntlet', name: 'Quiz Gauntlet', focus: 'High-speed GTO blitz', category: 'ADVANCED', difficulty: 5, icon: '⌁', tags: ['gto', 'math', 'exploitative'] },
+    { id: 'adv-016', name: 'Exploit Ladder', focus: 'Choose a sizing or raise that punishes a repeated mistake', category: 'ADVANCED', difficulty: 4, icon: '↑', tags: ['exploitative'] },
+    { id: 'quiz-gauntlet', name: 'Quiz Gauntlet', focus: 'Choose actions across cash, tournament and Spin hands', category: 'ADVANCED', difficulty: 5, icon: '⌁', tags: ['gto', 'math', 'exploitative'] },
     { id: 'adv-017', name: 'Capped Ranges', focus: 'Play when your range has few very strong hands', category: 'ADVANCED', difficulty: 4, icon: '□', tags: ['gto'] },
     { id: 'adv-018', name: 'Polarity Index', focus: 'Separate strong value hands from bluffs', category: 'ADVANCED', difficulty: 5, icon: '◇', tags: ['gto'], vipOnly: true },
     { id: 'adv-019', name: 'Solver Scripts', focus: 'Read the decisions shown in solver examples', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['gto'], vipOnly: true },
-    { id: 'hand-lab', name: 'Hand Lab V2', focus: 'Interactive Equity Builder', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['math', 'gto'] },
+    { id: 'hand-lab', name: 'Hand Lab V2', focus: 'Use hand strength and board texture to choose a postflop action', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['math', 'gto'] },
     { id: 'bluff-catcher', name: 'Bluff Catcher', focus: 'Use ranges and defense frequencies to evaluate river calls', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['math', 'exploitative'] },
-    { id: 'mixed-strategy-lab', name: 'Mixed Strategy Lab', focus: 'Frequency EV Visualizer', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['math', 'gto'] },
-    { id: 'study-group', name: 'Study Group', focus: 'Collaborative Hand Review', category: 'ADVANCED', difficulty: 3, icon: '●', tags: ['gto'] },
-    { id: 'adv-020', name: 'Level 10: GTO Apex', focus: 'Ultimate theory test', category: 'ADVANCED', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
+    { id: 'mixed-strategy-lab', name: 'Mixed Strategy Lab', focus: 'Compare how often to use two actions on the turn or river', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['math', 'gto'] },
+    { id: 'study-group', name: 'Study Group', focus: 'Review decisions from cash games and tournaments', category: 'ADVANCED', difficulty: 3, icon: '●', tags: ['gto'] },
+    { id: 'adv-020', name: 'Level 10: GTO Apex', focus: 'Apply strategy from cash games, tournaments and Spins', category: 'ADVANCED', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },
 ];
 
 // Helper functions

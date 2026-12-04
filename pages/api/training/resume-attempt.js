@@ -3,6 +3,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { prepareTrainingQuestionForDelivery } from '../../../src/lib/training/gradingReceipt.mjs';
+import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
+import { revealedTrainingContinuation } from '../../../src/lib/training/decisionCoaching.mjs';
 import { isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
 import { trainingMasteryMinimum } from '../../../src/lib/training/sessionAttemptContract.mjs';
 import {
@@ -20,10 +22,10 @@ const MAX_HANDS = trainingMasteryMinimum(12);
 const MAX_DECISIONS = MAX_HANDS * 8;
 const ATTEMPT_SELECT = [
   'id,client_nonce,game_id,level,session_kind,difficulty,expected_hands,practice_only,status,expires_at',
-  'answered_hands,correct_hands,accuracy_percentage,passed,best_streak,reward_diamonds',
+  'answered_hands,correct_hands,accuracy_percentage,passed,best_streak,reward_diamonds,parent_attempt_id',
   'hands:training_attempt_hands!training_attempt_hands_attempt_id_fkey(hand_ordinal,status,snapshot:training_question_snapshots!training_attempt_hands_snapshot_key_fkey(snapshot_key,source_question_id,game_id,level,content_digest,question_data))',
-  'answers:training_answers!training_answers_attempt_fk(hand_ordinal,decision_ordinal,question_id,answer_id,is_correct,classification,street,spot_type,hero_position,villain_position,solver_verified,ev_loss_measured,ev_loss,selected_frequency,optimal_frequency)',
-  'continuations:training_attempt_decision_slots!training_attempt_decision_slots_attempt_id_fkey(hand_ordinal)',
+  'answers:training_answers!training_answers_attempt_fk(hand_ordinal,decision_ordinal,submission_id,snapshot_key,question_id,answer_id,is_correct,classification,street,spot_type,hero_position,villain_position,solver_verified,ev_loss_measured,ev_loss,selected_frequency,optimal_frequency)',
+  'continuations:training_attempt_decision_slots!training_attempt_decision_slots_attempt_id_fkey(hand_ordinal,decision_ordinal,parent_submission_id,parent_snapshot_key,snapshot:training_question_snapshots!training_attempt_decision_slots_snapshot_key_fkey(snapshot_key,source_question_id,game_id,level,content_digest,question_data))',
   'results:training_sessions!training_sessions_attempt_fk(id)',
 ].join(',');
 
@@ -75,12 +77,58 @@ function unsupported(res) {
     'This attempt cannot be resumed from its saved position.');
 }
 
-function continuationMayRemain(scenario, answer) {
-  // A browser can refresh after scoring an opening action and before requesting
-  // its next-street decision. No child slot exists yet in that interval.
-  return !['f', 'fold', 'simple_fold'].includes(answer?.answerId)
-    && ['flop', 'turn'].includes(String(scenario?.street || '').toLowerCase())
-    && /^b[1-9]\d*$/.test(scenario?.nextStreetContinuationAction || '');
+// Rebuild each hand's contiguous immutable slots and acknowledgements. Only
+// the last scored opening may contain a still-unanswered registered child.
+function savedDecisionChain(attempt, hands, rows, snapshotMatches) {
+  if (rows.length > MAX_DECISIONS || (attempt.continuations || []).length > MAX_DECISIONS) return null;
+  const records = new Map();
+  const slots = new Map();
+  for (const row of rows) {
+    const key = `${row.hand_ordinal}:${row.decision_ordinal}`;
+    if (records.has(key)) return null;
+    records.set(key, row);
+  }
+  for (const slot of attempt.continuations || []) {
+    const key = `${slot.hand_ordinal}:${slot.decision_ordinal}`;
+    if (slots.has(key)) return null;
+    slots.set(key, slot);
+  }
+  const answeredHands = rows.filter(row => row.decision_ordinal === 1).length;
+  if (answeredHands > hands.length) return null;
+  let latest = [];
+  let hasPendingSlot = false;
+  for (const [index, hand] of hands.entries()) {
+    const ordinal = index + 1;
+    if (hand.hand_ordinal !== ordinal || hand.status !== (ordinal <= answeredHands ? 'scored' : 'allocated')) return null;
+    if (ordinal > answeredHands) continue;
+    const chain = [];
+    let snapshot = hand.snapshot;
+    for (let decision = 1; decision <= 8; decision += 1) {
+      const key = `${ordinal}:${decision}`;
+      if (decision > 1) {
+        const slot = slots.get(key);
+        if (!slot) break;
+        const parent = chain.at(-1);
+        if (slot.parent_submission_id !== parent?.row.submission_id
+          || slot.parent_snapshot_key !== parent?.snapshot.snapshot_key) return null;
+        slots.delete(key);
+        snapshot = slot.snapshot;
+      }
+      if (!snapshotMatches(snapshot)) return null;
+      const row = records.get(key);
+      if (!row) {
+        if (decision === 1 || ordinal !== answeredHands) return null;
+        hasPendingSlot = true;
+        break;
+      }
+      if (!row.submission_id || row.snapshot_key !== snapshot.snapshot_key
+        || row.question_id !== snapshot.question_data.id || typeof row.is_correct !== 'boolean') return null;
+      records.delete(key);
+      chain.push({ row, snapshot });
+    }
+    latest = chain;
+  }
+  return slots.size || records.size ? null : { answeredHands, latest, hasPendingSlot };
 }
 
 export default async function handler(req, res) {
@@ -123,7 +171,7 @@ export default async function handler(req, res) {
         .eq('results.user_id', user.id)
         .limit(MAX_HANDS + 1, { referencedTable: 'hands' })
         .limit(MAX_DECISIONS + 1, { referencedTable: 'answers' })
-        .limit(1, { referencedTable: 'continuations' })
+        .limit(MAX_DECISIONS + 1, { referencedTable: 'continuations' })
         .limit(1, { referencedTable: 'results' })
         .maybeSingle(),
       { label: 'TrainingResume:attempt' },
@@ -132,8 +180,14 @@ export default async function handler(req, res) {
       return fail(res, 404, 'not-found', 'TRAINING_RESUME_NOT_FOUND', 'The Training attempt was not found.');
     }
     const targetHands = attempt.expected_hands;
-    if (attempt.session_kind !== 'campaign' || attempt.practice_only
-      || targetHands !== trainingMasteryMinimum(attempt.level)) {
+    const masteryHands = trainingMasteryMinimum(attempt.level);
+    const campaign = attempt.session_kind === 'campaign' && attempt.practice_only === false && targetHands === masteryHands;
+    // These replays are issued only against the owner's completed parent and
+    // its recorded mistakes. Reopen that same immutable child without allocating another.
+    const missedHandsReplay = attempt.session_kind === 'replay' && attempt.practice_only === true
+      && UUID_RE.test(attempt.parent_attempt_id || '') && Number.isInteger(targetHands)
+      && targetHands >= 1 && targetHands <= masteryHands;
+    if (!campaign && !missedHandsReplay) {
       return unsupported(res);
     }
 
@@ -142,7 +196,7 @@ export default async function handler(req, res) {
     const result = {
       success: true, attemptId: attempt.id, gameId: attempt.game_id, sessionId: attempt.client_nonce,
       level: attempt.level, sessionKind: attempt.session_kind, difficultyMode: attempt.difficulty,
-      targetHands, answers,
+      targetHands, answers, practiceOnly: attempt.practice_only,
     };
     if (attempt.status === 'completed') {
       return res.status(200).json({
@@ -152,6 +206,7 @@ export default async function handler(req, res) {
         nextHandOrdinal: null,
         questions: [],
         completion: {
+          practiceOnly: attempt.practice_only,
           correct: attempt.correct_hands,
           accuracy: attempt.accuracy_percentage,
           passed: attempt.passed,
@@ -166,26 +221,30 @@ export default async function handler(req, res) {
     if (attempt.status === 'expired' || (attempt.status === 'open' && !(remainingSeconds >= 60))) {
       return fail(res, 409, 'expired', 'TRAINING_RESUME_EXPIRED', 'This Training attempt has expired.');
     }
-    if (attempt.status !== 'open' || attempt.continuations?.length) return unsupported(res);
-
+    if (attempt.status !== 'open') return unsupported(res);
     const hands = [...(attempt.hands || [])].sort((left, right) => left.hand_ordinal - right.hand_ordinal);
-    const answeredHands = answers.length;
-    if (hands.length !== targetHands || answeredHands > targetHands
-      || hands.some((hand, index) => hand.hand_ordinal !== index + 1
-        || hand.status !== (index < answeredHands ? 'scored' : 'allocated'))
-      || answers.some((answer, index) => answer.handOrdinal !== index + 1 || answer.decisionOrdinal !== 1)) {
-      return unsupported(res);
-    }
-    const lastScored = hands[answeredHands - 1];
     const snapshotMatches = (snapshot) => trainingQuestionSnapshotMatchesIdentity(snapshot, {
       gameId: attempt.game_id, level: attempt.level,
     });
-    if (lastScored && (!snapshotMatches(lastScored.snapshot)
-      || continuationMayRemain(lastScored.snapshot.question_data.scenario, answers.at(-1)))) {
-      return unsupported(res);
-    }
+    if (hands.length !== targetHands) return unsupported(res);
+    const chain = savedDecisionChain(attempt, hands, attempt.answers || [], snapshotMatches);
+    if (!chain) return unsupported(res);
+    const { answeredHands, latest, hasPendingSlot } = chain;
+    let incompleteLine = false;
+    const continuationActions = latest.map(({ row, snapshot }) => {
+      const canonical = snapshot.question_data;
+      if (!['flop', 'turn'].includes(String(canonical.scenario?.street || '').toLowerCase())
+        || !canonical.scenario?.nextStreetContinuationAction) return null;
+      const action = revealedTrainingContinuation(applyDifficultyToQuestion(canonical, attempt.difficulty));
+      if (!action && !['fold', 'simple_fold', 'f'].includes(row.answer_id)) incompleteLine = true;
+      return action?.actionId === row.answer_id ? action : null;
+    });
+    const mayContinue = Boolean(continuationActions.at(-1));
+    if (incompleteLine || (hasPendingSlot && !mayContinue) || (mayContinue && (
+      latest.length >= 8 || continuationActions.some(action => !action)
+    ))) return unsupported(res);
 
-    if (answeredHands === targetHands) {
+    if (answeredHands === targetHands && !mayContinue) {
       return res.status(200).json({
         ...result, state: 'ready-to-complete', answeredHands, nextHandOrdinal: null, questions: [],
       });
@@ -198,7 +257,7 @@ export default async function handler(req, res) {
       return unsupported(res);
     }
 
-    const questions = unanswered.map(({ hand_ordinal: handOrdinal, snapshot }) => prepareTrainingQuestionForDelivery({
+    const signDecision = (snapshot, handOrdinal, decisionOrdinal, receiptId) => prepareTrainingQuestionForDelivery({
       canonicalQuestion: snapshot.question_data,
       userId: user.id,
       gameId: attempt.game_id,
@@ -209,17 +268,32 @@ export default async function handler(req, res) {
       sessionKind: attempt.session_kind,
       sessionTargetHands: targetHands,
       handOrdinal,
-      decisionOrdinal: 1,
-      countsTowardCompletion: true,
-      practiceOnly: false,
+      decisionOrdinal,
+      countsTowardCompletion: decisionOrdinal === 1,
+      practiceOnly: attempt.practice_only,
       difficultyMode: attempt.difficulty,
       nowMs,
       ttlSeconds: Math.min(12 * 60 * 60, remainingSeconds),
-      receiptId: trainingAttemptDecisionServeKey(attempt.id, handOrdinal, 1),
-    }));
-    await recordTrainingQuestionsServedForAttempt(client, { userId: user.id, delivery: { attemptId: attempt.id, questions } });
+      receiptId,
+    });
+    const questions = unanswered.map(({ hand_ordinal: ordinal, snapshot }) =>
+      signDecision(snapshot, ordinal, 1, trainingAttemptDecisionServeKey(attempt.id, ordinal, 1)));
+    // A canonical parent receipt can be refreshed only for its original
+    // persisted submission. next-street checks that submission again before
+    // reusing or atomically registering its child. Never resubmit that answer.
+    const continuation = mayContinue ? {
+      hasPendingSlot,
+      parents: latest.map(({ row, snapshot }, index) => ({
+        question: withoutSolverIdentifiers(signDecision(snapshot, row.hand_ordinal, row.decision_ordinal, row.submission_id)),
+        ...continuationActions[index],
+      })),
+    } : null;
+    if (questions.length) {
+      await recordTrainingQuestionsServedForAttempt(client, { userId: user.id, delivery: { attemptId: attempt.id, questions } });
+    }
     return res.status(200).json({
-      ...result, state: 'open', answeredHands, nextHandOrdinal: answeredHands + 1,
+      ...result, state: 'open', answeredHands, nextHandOrdinal: answeredHands < targetHands ? answeredHands + 1 : null,
+      ...(continuation ? { continuation } : {}),
       questions: questions.map(withoutSolverIdentifiers),
     });
   } catch (error) {

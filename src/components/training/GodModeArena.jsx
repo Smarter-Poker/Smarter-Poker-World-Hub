@@ -24,6 +24,7 @@ import { useTrainingAnalytics } from './PerformanceTrends';
 import { getSessionToken } from '../../lib/authUtils';
 import {
   handFieldOf,
+  recordedDecisionTakeaway,
   heroPositionOf,
   streetOf,
   playerActionOf,
@@ -56,6 +57,7 @@ import { deriveTopLeaks } from '../../lib/sessionAnalytics';
 import { countLabel } from '../../lib/format/countLabel.mjs';
 const Confetti = dynamic(() => import('react-confetti'), { ssr: false });
 import { getLevel } from '../../config/LevelRegistry';
+import { trainingSignInHref } from '../../lib/training/trainingCatalogReturn.mjs';
 import { getGameConfig as getGameEngineConfig } from '../../config/gameConfigs';
 import { eventBus, EventType } from '../../engine/EventBus';
 
@@ -428,6 +430,7 @@ function GodModeArenaInner({
     trainingSessionId,
     loading,
     error,
+    loadErrorCode,
     answerSaveError,
     answerSavePending,
     answerSaveCanRetry,
@@ -451,6 +454,7 @@ function GodModeArenaInner({
     gameComplete,
     restoredResults,
     levelPassed,
+    nextLevelUnlocked,
     diamondsEarned,
     diamondDailyCapReached,
     // GTOW scoring
@@ -491,6 +495,7 @@ function GodModeArenaInner({
     retryLevel,
     retrainMistakes,
     canReplayMistakes,
+    replayableMistakeCount,
     resetGame,
     reloadQuestions,
     // PvP Blitz Match state
@@ -1229,7 +1234,9 @@ function GodModeArenaInner({
   // ERROR STATE — Graceful fallback when API fails (auth, network, etc.)
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
   if (error && !gameComplete && !currentQuestion) {
-    const isAuthError = error.toLowerCase().includes('auth') || error.toLowerCase().includes('401');
+    const isAuthError = loadErrorCode === 'TRAINING_RESUME_AUTH'
+      || error.toLowerCase().includes('auth') || error.toLowerCase().includes('401');
+    const savedSessionUnavailable = ['TRAINING_RESUME_EXPIRED', 'TRAINING_RESUME_UNSUPPORTED', 'TRAINING_RESUME_NOT_FOUND'].includes(loadErrorCode);
     return (
       <div
         className="smarterdesign"
@@ -1292,9 +1299,9 @@ function GodModeArenaInner({
               fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}
           >
-            {isAuthError ? 'Sign In Required' : 'Connection Error'}
+            {isAuthError ? 'Sign In Required' : savedSessionUnavailable ? 'Saved session unavailable' : 'Connection Error'}
           </h2>
-          <p style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
+          <p role="alert" style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
             {isAuthError
               ? 'You need to be signed in to access GTO training. Sign in to track your progress and compete on leaderboards.'
               : error}
@@ -1305,10 +1312,11 @@ function GodModeArenaInner({
                 type="button"
                 className="sd-button sd-primary"
                 onClick={() => {
+                  const signIn = trainingSignInHref(window.location.pathname + window.location.search);
                   try {
-                    window.top.location.href = '/auth/login';
-                  } catch (err) {
-                    window.location.href = '/auth/login';
+                    window.top.location.href = signIn;
+                  } catch {
+                    window.location.href = signIn;
                   }
                 }}
                 style={{
@@ -1322,8 +1330,8 @@ function GodModeArenaInner({
               </button>
             )}
             {!isAuthError && (
-              <button type="button" className="sd-button sd-primary" onClick={handleRetryLoad}>
-                Try Again
+              <button type="button" className="sd-button sd-primary" onClick={savedSessionUnavailable ? retryLevel : handleRetryLoad}>
+                {savedSessionUnavailable ? 'Start a new session' : 'Try Again'}
               </button>
             )}
             <button
@@ -1447,10 +1455,11 @@ function GodModeArenaInner({
           {/* ESSENTIAL RESULT 1: WHAT WAS PRACTICED */}
           {(() => {
             const practicedPreset = resolvePresetForGame(gameId, trainerConfig || {});
-            const topTakeaway = aiCoaching?.headline
-              || (mistakePatterns && mistakePatterns[0]?.tip)
+            const topTakeaway = recordedDecisionTakeaway(handHistory)
+              || mistakePatterns?.[0]?.tip
+              || aiCoaching?.headline
               || (sessionMistakes === 0
-                ? 'Clean session with zero recorded mistakes. Advance or increase difficulty.'
+                ? 'You answered every recorded hand correctly.'
                 : `Completed ${totalQuestions} hands at ${accuracy}% accuracy (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'}).`);
             return (
               <div
@@ -1512,8 +1521,8 @@ function GodModeArenaInner({
             const primaryLeakBullet = sessionMistakes > 0
               ? (mistakePatterns && mistakePatterns[0]?.tip)
                 || (weakestPosition
-                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded - drill missed spots below)`
-                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} ready for immediate mistake-replay drilling`)
+                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded)`
+                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} recorded`)
               : 'Zero Mistakes Recorded: Ready to advance level or switch to Expert / Blitz pressure';
             return (
               <div
@@ -1547,7 +1556,7 @@ function GodModeArenaInner({
                     <strong>Actionable Fix:</strong> {primaryLeakBullet}
                   </li>
                 </ul>
-                {sessionMistakes > 0 && (
+                {canReplayMistakes && (
                   <button
                     type="button"
                     data-drill-missed-spots-now="true"
@@ -1567,7 +1576,7 @@ function GodModeArenaInner({
                       cursor: 'pointer',
                     }}
                   >
-                    {`Drill My ${sessionMistakes} Missed Spot${sessionMistakes === 1 ? '' : 's'} Now →`}
+                    {`Drill My ${replayableMistakeCount} Missed Spot${replayableMistakeCount === 1 ? '' : 's'} Now →`}
                   </button>
                 )}
               </div>
@@ -1722,7 +1731,7 @@ function GodModeArenaInner({
               marginBottom: 16,
             }}
           >
-            {levelPassed && currentLevel < (totalLevels || 12) && (
+            {nextLevelUnlocked && (
               <button
                 type="button"
                 onClick={() => startNextLevel()}
@@ -1745,7 +1754,7 @@ function GodModeArenaInner({
             )}
             <button
               type="button"
-              className={levelPassed ? 'sd-button' : 'sd-button sd-primary'}
+              className={nextLevelUnlocked ? 'sd-button' : 'sd-button sd-primary'}
               onClick={() => retryLevel()}
               style={{
                 flex: '1 1 140px',
@@ -1754,9 +1763,9 @@ function GodModeArenaInner({
                 fontSize: 14,
                 fontWeight: 800,
                 borderRadius: 7,
-                border: levelPassed ? '1px solid #688299' : '1px solid #56d8ff',
-                borderTopColor: levelPassed ? '#aec0d0' : '#b3eaff',
-                background: levelPassed
+                border: nextLevelUnlocked ? '1px solid #688299' : '1px solid #56d8ff',
+                borderTopColor: nextLevelUnlocked ? '#aec0d0' : '#b3eaff',
+                background: nextLevelUnlocked
                   ? 'linear-gradient(180deg, #13253a 0%, #060e18 100%)'
                   : 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
                 color: '#f4fbff',
@@ -3282,7 +3291,7 @@ function GodModeArenaInner({
                   Review Recorded Mistakes ({sessionMistakes})
                 </motion.a>
 
-                {sessionMistakes > 0 && (
+                {canReplayMistakes && (
                   <motion.button
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
@@ -3662,7 +3671,7 @@ function GodModeArenaInner({
               flexDirection: levelPassed ? 'row' : 'column',
             }}
           >
-            {levelPassed && currentLevel < (totalLevels || 12) && (
+            {nextLevelUnlocked && (
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -3837,7 +3846,7 @@ function GodModeArenaInner({
                 style={styles.masteryFill}
               />
             </div>
-            {masteryStatus && (
+            {masteryStatus?.message && (
               <div
                 style={{
                   fontSize: 12,
