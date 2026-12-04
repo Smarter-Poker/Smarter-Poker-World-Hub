@@ -322,12 +322,13 @@
 .seasonal-cal .sc-month-body {
   min-width: 0;
   padding: 4px 6px 10px;
+  overflow-x: auto;
 }
 
 .seasonal-cal :is(.sc-day-headers, .sc-day-grid) {
   display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: max-content;
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
   gap: 4px;
 }
 
@@ -356,6 +357,7 @@
 }
 
 .seasonal-cal .sc-day.has-events {
+  min-width: 44px;
   background-color: rgb(12 34 53 / 88%);
   cursor: pointer;
 }
