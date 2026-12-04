@@ -62,10 +62,6 @@ const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
   { ssr: false }
 );
-const InlineTwoWaysToWin = dynamic(
-  () => import('./AcademyInlineWidgets').then((m) => m.InlineTwoWaysToWin),
-  { ssr: false }
-);
 const InlineHandRankingsExplorer = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineHandRankingsExplorer),
   { ssr: false }
@@ -122,6 +118,10 @@ const InlineDeckAndChipsExplorer = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
+const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
+  ssr: false,
+  loading: () => <p role="status" style={{ margin: 0, color: '#bdd0e2' }}>Preparing Your Practice…</p>,
+});
 const InlineTableTalkTranslator = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineTableTalkTranslator),
   { ssr: false }
@@ -419,6 +419,7 @@ export default function LessonCanvas({
       : { matcher: { phraseMap: new Map(), regex: null }, getLingoBySlug: null }
   );
   const [step, setStep] = useState(0);
+  const [learnSectionIndex, setLearnSectionIndex] = useState(0);
   const stepRef = useRef(null);
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
@@ -1092,7 +1093,7 @@ export default function LessonCanvas({
       <div ref={stepRef} className={styles.stepBody} tabIndex={-1} aria-label="Lesson activities">
         <div className={styles.controls} role="group" aria-label="Lesson steps">
           {['Learn', 'Practice', 'Check'].map((name, index) => (
-            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} onClick={() => setStep(index)}>
+            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} disabled={index > step} onClick={() => setStep(index)}>
               <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
               <span>{name}</span>
             </button>
@@ -1100,7 +1101,22 @@ export default function LessonCanvas({
         </div>
         <div className={styles.stepBody} key={step}>
       {step === 0 && <>
-      {lesson.workedExample && (
+      {(lesson.sections || []).length > 1 && (
+        <p aria-live="polite" style={{ margin: 0, color: '#bdd0e2', fontSize: 13 }}>
+          Idea {learnSectionIndex + 1} Of {(lesson.sections || []).length}
+        </p>
+      )}
+      {lesson.workedExample && (lesson.sections || []).length > 0 && (
+        <details className={styles.disclosure}>
+          <summary>Optional: See One More Example</summary>
+          <section className={styles.example}>
+            <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+              {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example')}
+            </p>
+          </section>
+        </details>
+      )}
+      {lesson.workedExample && (lesson.sections || []).length === 0 && (
         <section className={styles.example}>
           <h3>At The Table</h3>
           <p data-preserve-case="true" style={{ fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
@@ -1109,7 +1125,7 @@ export default function LessonCanvas({
         </section>
       )}
       {/* Rich Lesson Sections */}
-      {(lesson.sections || []).map((section, idx) => (section.cards || section.chips?.length || section.tableHighlight || section.mathBox) && (
+      {(lesson.sections || []).map((section, idx) => (idx === learnSectionIndex && (section.cards || section.chips?.length || section.tableHighlight || section.mathBox || section.paragraphs?.length || section.bullets?.length)) && (
         <section
           key={idx}
           style={{
@@ -1122,6 +1138,12 @@ export default function LessonCanvas({
           }}
         >
           <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
+
+          {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
+            <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, color: secondaryTextColor, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+              {renderTextWithCardPills(paragraph, fourColorDeck, `section-${idx}-${paragraphIndex}`)}
+            </p>
+          ))}
 
           {section.cards && (
             <figure className={styles.figure}>
@@ -1200,8 +1222,8 @@ export default function LessonCanvas({
           )}
         </section>
       ))}
-      <details className={styles.disclosure} open={!lesson.workedExample || undefined}>
-        <summary>Read The Full Lesson</summary>
+      <details className={styles.disclosure}>
+        <summary>Optional: Read The Full Lesson</summary>
         <div className={styles.content}>
           {(lesson.sections || []).map((section, idx) => (
             <section key={idx} className={styles.content}>
@@ -1338,14 +1360,21 @@ export default function LessonCanvas({
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {lessonId === 'lesson-1-1-2' && (
-        <AcademyWidgetErrorBoundary label="Two Ways to Win"><InlineTwoWaysToWin fourColorDeck={fourColorDeck} /></AcademyWidgetErrorBoundary>
-      )}
-      {lessonId.startsWith('lesson-1-1-') && lessonId !== 'lesson-1-1-2' && (
-        <AcademyWidgetErrorBoundary label="Deck And Chips Explorer">
-          <InlineDeckAndChipsExplorer />
-        </AcademyWidgetErrorBoundary>
-      )}
+      {lessonId.startsWith('lesson-1-1-') ? (
+        <>
+          <AcademyWidgetErrorBoundary label="Beginner Practice">
+            <AcademyBeginnerPractice lessonId={lessonId} />
+          </AcademyWidgetErrorBoundary>
+          {lessonId === 'lesson-1-1-1' && (
+            <details className={styles.disclosure}>
+              <summary>Optional: Explore More Cards And Chip Values</summary>
+              <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
+                <InlineDeckAndChipsExplorer />
+              </AcademyWidgetErrorBoundary>
+            </details>
+          )}
+        </>
+      ) : null}
       {lessonId.startsWith('lesson-1-2-') && (
         <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
           <InlineHandRankingsExplorer />
@@ -2009,11 +2038,18 @@ export default function LessonCanvas({
       </>}
       {step < 2 && (
         <button className={`sd-button sd-primary ${styles.next}`} type="button" onClick={() => {
-          setStep(step + 1);
+          const sectionCount = (lesson.sections || []).length;
+          if (step === 0 && learnSectionIndex + 1 < sectionCount) {
+            setLearnSectionIndex((index) => index + 1);
+          } else {
+            setStep(step + 1);
+          }
           stepRef.current?.focus();
           stepRef.current?.scrollIntoView({ block: 'start' });
         }}>
-          {step === 0 ? 'Try the Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
+          {step === 0 && learnSectionIndex + 1 < (lesson.sections || []).length
+            ? 'Next Idea'
+            : step === 0 ? 'Try the Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
         </button>
       )}
         </div>

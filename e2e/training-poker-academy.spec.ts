@@ -30,6 +30,24 @@ async function gotoReady(page: Page, url: string) {
   return res;
 }
 
+async function advanceLessonToPractice(page: Page) {
+  await expect(page.getByRole('group', { name: 'Lesson Steps' })).toBeVisible();
+  const nextIdea = page.getByRole('button', { name: 'Next Idea', exact: true });
+  const ideaIndicator = page.getByText(/^Idea \d+ Of \d+$/);
+  while (await nextIdea.isVisible().catch(() => false)) {
+    const previousIdea = await ideaIndicator.textContent();
+    await nextIdea.click();
+    await expect.poll(() => ideaIndicator.textContent().catch(() => null)).not.toBe(previousIdea);
+  }
+  await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Try The Practice', exact: true }).click();
+}
+
+async function advanceLessonToCheck(page: Page) {
+  await advanceLessonToPractice(page);
+  await page.getByRole('button', { name: 'Check My Understanding', exact: true }).click();
+}
+
 function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1'], userId = MOCK_UID) {
   const completedCount = completedLessonIds.length;
   return {
@@ -498,11 +516,11 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('Course 1.1 SSR includes LearningResource JSON-LD, 4-color deck toggle & inline sandbox', async ({ page }) => {
+  test('Course 1.1 teaches one idea at a time and keeps the large reference optional', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
     const res = await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1`);
     expect(res?.status()).toBe(200);
 
@@ -511,13 +529,31 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       return scripts.some((s) => (s.textContent || '').includes('LearningResource'));
     });
     expect(hasLearningResource).toBe(true);
-    await page.getByText('Reading & Audio Settings', { exact: true }).click();
-    const deckToggle = page.getByRole('button', { name: /Switch to 2-color deck/i });
-    await expect(deckToggle).toBeVisible();
-    await deckToggle.click();
-    await expect(page.getByRole('button', { name: /Switch to 4-color deck/i })).toBeVisible();
-    await page.getByRole('button', { name: 'Practice', exact: true }).click();
-    await expect(page.getByRole('heading', { name: /Explore the Deck and Chips/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'At The Table', exact: true })).toHaveCount(0);
+    await expect(page.getByText('Optional: See One More Example', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Check', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
+    await expect(page.getByText('Idea 2 Of 2', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Compare Two Cards', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Read A Card', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Try The Practice', exact: true }).click();
+    const practice = page.getByRole('region', { name: 'Practice: Read One Card At A Time' });
+    await expect(practice).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Explore the Deck and Chips/i })).toHaveCount(0);
+    await expect(page.getByText('Course Outline · 5 Lessons', { exact: true })).toBeVisible();
+    await practice.getByRole('button', { name: 'Its Suit', exact: true }).click();
+    await expect(practice.getByRole('status')).toContainText(/Not quite/i);
+    await practice.getByRole('button', { name: 'Its Rank', exact: true }).click();
+    await expect(practice.getByRole('status')).toContainText(/A is the rank/i);
+    await practice.getByRole('button', { name: 'Next Example' }).click();
+    await expect(practice).toContainText('Example 2 Of 3');
+    await practice.getByRole('button', { name: 'Hearts', exact: true }).click();
+    await practice.getByRole('button', { name: 'Next Example' }).click();
+    await expect(practice).toContainText('Example 3 Of 3');
+    await practice.getByRole('button', { name: 'They Have The Same Rank', exact: true }).click();
+    await expect(practice).toContainText('Practice Complete');
     expect(pageErrors).toEqual([]);
   });
 
@@ -808,24 +844,28 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2`
     );
     expect(res?.status()).toBe(200);
+    await page.waitForLoadState('load');
 
     await expect(page.getByText('Offline Ready').first()).toBeVisible({ timeout: 15000 });
 
     const reader = page.locator('article').filter({ has: page.getByRole('heading', { name: 'How a Hand Is Won' }) });
     await expect(reader.getByRole('img', { name: 'queen of diamonds' })).toBeVisible();
-    await reader.getByRole('button', { name: 'Practice', exact: true }).click();
-    await reader.getByRole('button', { name: 'Opponent Folds' }).click();
-    await expect(reader.locator('[data-arena-folded="true"]')).toBeVisible();
-    await reader.getByRole('button', { name: 'See a Showdown' }).click();
-    await expect(reader.locator('[data-arena-board] [data-arena-card]')).toHaveCount(5);
-    await reader.getByRole('button', { name: 'Check', exact: true }).click();
+    await advanceLessonToPractice(page);
+    const practice = page.getByRole('region', { name: 'Practice: Follow One Hand To Its End' });
+    await practice.getByRole('button', { name: /You Collect It Now/i }).click();
+    await expect(practice.getByRole('status')).toContainText(/last player with cards/i);
+    await practice.getByRole('button', { name: 'Next Example' }).click();
+    await practice.getByRole('button', { name: /They Compare Their Best Five Cards/i }).click();
+    await expect(practice.getByRole('status')).toContainText(/best five-card hand/i);
+    await reader.getByRole('button', { name: 'Check My Understanding', exact: true }).click();
     await reader.getByRole('button', { name: 'The dealer puts out one more shared card.' }).click();
     await expect(reader.getByRole('status')).toContainText(/Let’s look at the answer/i);
     await reader.getByRole('button', { name: /You collect the pot immediately/i }).click();
     await expect(reader.getByRole('status')).toContainText(/That’s right/i);
     await reader.getByRole('button', { name: 'Learn', exact: true }).click();
 
-    // Switch to lesson 3 in syllabus and verify URL does not snap back to lesson-1-1-2
+    // Open the optional course outline and verify its ordered URL does not snap back.
+    await page.getByText('Course Outline · 5 Lessons', { exact: true }).click();
     const syllabusButtons = page.locator('aside[aria-label="Course Lessons" i] button');
     await expect(syllabusButtons.nth(2)).toBeVisible({ timeout: 10000 });
     await syllabusButtons.nth(2).click();
@@ -848,15 +888,17 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await gotoReady(page, `${BASE}/hub/training/academy/phase-3/course-3-1`);
     const reader = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Read a Starting-Hand Chart' }) });
     await expect(reader.getByRole('img', { name: 'ace of spades' }).first()).toBeVisible();
-    await reader.getByRole('button', { name: 'Practice', exact: true }).click();
-    await expect(reader.getByRole('button', { name: 'Check My Understanding' })).toBeVisible();
-    await reader.getByRole('button', { name: 'Check My Understanding' }).click();
+    await advanceLessonToCheck(page);
     await expect(reader.getByText('Try It Yourself')).toBeVisible();
 
     await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-4`);
     const tables = page.locator('article [data-arena-table]');
-    await expect(tables).toHaveCount(2);
-    await expect(tables.nth(1).locator('[data-arena-seat]')).toHaveCount(9);
+    await expect(tables).toHaveCount(1);
+    await expect(tables.first().locator('[data-arena-seat]')).toHaveCount(6);
+    await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Scaling Up To 9-Max/i })).toBeVisible();
+    await expect(tables).toHaveCount(1);
+    await expect(tables.first().locator('[data-arena-seat]')).toHaveCount(9);
     const diagram = tables.first().locator('xpath=ancestor::section[1]');
     await diagram.getByRole('button', { name: 'After the Flop' }).click();
     await expect(diagram.getByText(/First to act/i)).toContainText('SB');
@@ -1060,11 +1102,13 @@ test('returning from Practice Lab keeps the same lesson view while another lesso
   const lessonSteps = page.getByRole('group', { name: 'Lesson steps' });
   await expect(lessonSteps).toBeVisible();
   await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(1);
-  await page.getByRole('button', { name: 'Practice Lab', exact: true }).click();
+  await page.getByText('Optional Course Tools And Quizzes', { exact: true }).click();
+  await page.getByRole('button', { name: 'Open Optional Course Practice Lab', exact: true }).click();
   await expect(lessonSteps).toHaveCount(0);
-  await page.getByRole('button', { name: /^Lessons \(5\)$/i }).click();
+  await page.getByRole('button', { name: 'Return To The Lesson', exact: true }).click();
   await expect(lessonSteps).toBeVisible();
   expect(await academyEventCount(page, 'lesson_view')).toBe(1);
+  await page.getByText('Course Outline · 5 Lessons', { exact: true }).click();
   const syllabus = page.getByRole('complementary', { name: 'Course Lessons' }).getByRole('button');
   await syllabus.nth(1).click();
   await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(2);
@@ -1176,7 +1220,7 @@ test.describe('First table touch path', () => {
     for (const [index, skill] of FIRST_TABLE_SKILLS.entries()) {
       await expect(page).toHaveURL(BASE + firstTableLessonHref(skill.id));
       await expect(page.getByRole('navigation', { name: /First table path/i })).toContainText(`Skill ${index + 1} of 5`, { ignoreCase: true });
-      await page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Check', exact: true }).tap();
+      await advanceLessonToCheck(page);
       const finish = page.getByRole('button', { name: /Save & (?:continue the five skills|start free play)/i });
       await expect(finish).toBeDisabled();
       const options = page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button');
@@ -1226,7 +1270,8 @@ test.describe('First table touch path', () => {
     await installMockAuthAndAcademyRoutes(page);
     const skill = FIRST_TABLE_SKILLS[0];
     await gotoReady(page, BASE + firstTableLessonHref(skill.id));
-    await page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Check', exact: true }).tap();
+    await page.waitForLoadState('load');
+    await advanceLessonToCheck(page);
     const quiz = getLessonContent(skill.id).quickCheck;
     await page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button').nth(quiz.answerIndex).tap();
     const save = page.getByRole('button', { name: /Save & continue the five skills/i });
@@ -1238,7 +1283,8 @@ test.describe('First table touch path', () => {
     await section(page).getByText('Explore The Optional Five-Skill Path').tap();
     await expect(section(page)).toContainText(/0 of 5 lessons saved/i);
     await section(page).getByRole('link', {name: /Start the five skills/i}).tap();
-    await page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Check', exact: true }).tap();
+    await page.waitForLoadState('load');
+    await advanceLessonToCheck(page);
     await page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button').nth(quiz.answerIndex).tap();
     await save.tap();
     await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[1].id));
@@ -1327,7 +1373,10 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await academyNav.locator('details').evaluate((node: HTMLDetailsElement) => { node.open = false; });
   await expect(page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByRole('button', { name: 'Try the Practice' })).toBeVisible();
-  await page.getByRole('button', { name: 'Try the Practice' }).click();
+  await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Try The Practice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try The Practice' }).click();
+  await expect(page.getByRole('region', { name: 'Practice: Read One Card At A Time' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check My Understanding' })).toBeVisible();
 });

@@ -39,6 +39,10 @@
 .lessonHelp { margin-top:4px; }
 .lessonHelp > summary { min-height:44px; display:flex; align-items:center; color:var(--sd-ice,#86daff); cursor:pointer; font-weight:700; }
 .reader .next { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; }
+.courseOutline, .optionalTutor { min-width:0; }
+.courseOutline > summary, .optionalTutor > summary { min-height:48px; display:flex; align-items:center; padding:0 12px; border:1px solid #55718a; border-radius:8px; background:#071727; color:var(--sd-ice,#86daff); cursor:pointer; font-weight:750; }
+.courseOutline[open] > summary, .optionalTutor[open] > summary { margin-bottom:10px; }
+.courseOutline aside { max-width:none !important; }
 
 .pathNav { display:flex; align-items:center; justify-content:space-between; gap:8px 18px; flex-wrap:wrap; padding:10px 0; }
 .pathNav a { display:inline-flex; min-height:44px; align-items:center; color:var(--sd-ice,#86daff); }

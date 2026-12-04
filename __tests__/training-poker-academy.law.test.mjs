@@ -227,6 +227,32 @@ test('beginner opening lessons stay focused on one small concept', () => {
   }
 });
 
+test('course pages guide lessons in order and keep extra destinations optional', () => {
+  const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
+  assert.match(player, /<AcademyCourseNav current="course" compact \/>/);
+  assert.match(player, /Optional Course Tools And Quizzes/);
+  assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);
+  assert.doesNotMatch(player, /Lessons \(\{course\.lessons\.length\}\)/,
+    'a second lesson/lab mode switch must not compete with the active lesson');
+  assert.match(player, /<summary>Optional: Ask For Another Explanation<\/summary>/,
+    'the tutor remains reachable without taking over every lesson page');
+  assert.match(canvas, /disabled=\{index > step\}/,
+    'future steps must be unavailable until the learner reaches them in order');
+  assert.match(canvas, /idx === learnSectionIndex/,
+    'only the active lesson idea may be expanded in the Learn step');
+  assert.match(canvas, /<summary>Optional: Read The Full Lesson<\/summary>/,
+    'the complete reading remains available as a deliberate secondary action');
+  assert.match(canvas, /<summary>Optional: See One More Example<\/summary>/,
+    'the second worked example cannot compete with the active lesson idea');
+  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-1-5']) {
+    assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
+  }
+  assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
+  assert.match(practice, /Practice Complete/);
+});
+
 test('lingo lexicon has 100+ distinct terms and every linked glossarySlug resolves', () => {
   assert.ok(ACADEMY_LINGO.length >= 100, `expected >=100 lingo terms, found ${ACADEMY_LINGO.length}`);
   assert.ok(LINGO_CATEGORIES.length >= 5);
