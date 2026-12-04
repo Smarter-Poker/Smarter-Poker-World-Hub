@@ -34,15 +34,19 @@ function categoryMeta(category) {
     };
 }
 
-function readLocalRevengeMap(userId) {
-    if (typeof window === 'undefined') return {};
+export function readLocalRevengeMap(userId, storage = null) {
+    const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!store || typeof store.getItem !== 'function') return {};
     try {
-        const raw = window.localStorage.getItem(REVENGE_QUEUE_STORAGE_KEY);
+        const raw = store.getItem(REVENGE_QUEUE_STORAGE_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-        if (userId && parsed[userId] && typeof parsed[userId] === 'object') {
-            return parsed[userId];
+        const cleanUserId = typeof userId === 'string' ? userId.trim() : '';
+        if (!cleanUserId) return {};
+        const scoped = parsed[cleanUserId];
+        if (scoped && typeof scoped === 'object' && !Array.isArray(scoped)) {
+            return scoped;
         }
         return {};
     } catch (_err) {

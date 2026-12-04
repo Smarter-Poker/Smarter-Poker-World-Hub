@@ -31,7 +31,7 @@ export default function ShareResultCardModal({
     const [shareState, setShareState] = useState('idle');
     const [downloadState, setDownloadState] = useState('idle');
     const [origin, setOrigin] = useState('https://smarter.poker');
-    const resetTimerRef = useRef(null);
+    const resetTimersRef = useRef(new Map());
 
     useEffect(() => {
         if (typeof window !== 'undefined' && window.location?.origin) {
@@ -40,7 +40,10 @@ export default function ShareResultCardModal({
     }, []);
 
     useEffect(() => () => {
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+        for (const timerId of resetTimersRef.current.values()) {
+            clearTimeout(timerId);
+        }
+        resetTimersRef.current.clear();
     }, []);
 
     const verifiedMatchId = isValidTriviaUuid(matchId) ? matchId.trim() : null;
@@ -86,43 +89,45 @@ export default function ShareResultCardModal({
         [absoluteCardUrl, diamonds, isVerifiedCard, mode, normalizedGrid, score, shareUrl, streak, total],
     );
 
-    const scheduleReset = (setter) => {
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = setTimeout(() => {
-            resetTimerRef.current = null;
+    const scheduleReset = (key, setter) => {
+        const existing = resetTimersRef.current.get(key);
+        if (existing) clearTimeout(existing);
+        const timerId = setTimeout(() => {
+            resetTimersRef.current.delete(key);
             setter('idle');
         }, 2200);
+        resetTimersRef.current.set(key, timerId);
     };
 
     const handleCopyGrid = async () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setCopyState('unavailable');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(shareText);
             setCopyState('copied');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
         } catch {
             setCopyState('failed');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
         }
     };
 
     const handleCopyCardLink = async () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setLinkCopyState('unavailable');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(absoluteCardUrl);
             setLinkCopyState('copied');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
         } catch {
             setLinkCopyState('failed');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
         }
     };
 
@@ -135,7 +140,7 @@ export default function ShareResultCardModal({
                     url: isVerifiedCard ? absoluteCardUrl : shareUrl,
                 });
                 setShareState('shared');
-                scheduleReset(setShareState);
+                scheduleReset('share', setShareState);
                 return;
             } catch (err) {
                 if (err?.name === 'AbortError') return;
@@ -149,7 +154,7 @@ export default function ShareResultCardModal({
         try {
             await downloadResultCardAsPng(cardUrl, sanitizeCardFilenameBase(mode));
             setDownloadState('saved');
-            scheduleReset(setDownloadState);
+            scheduleReset('download', setDownloadState);
         } catch (_err) {
             if (typeof window !== 'undefined') window.open(cardUrl, '_blank', 'noopener,noreferrer');
             setDownloadState('idle');

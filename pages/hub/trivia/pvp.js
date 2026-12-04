@@ -94,7 +94,7 @@ function PvpEloHeaderBadge({ rating, loading, realtimeActive = false, realtimeCo
                 ) : null}
             </div>
             {' '}
-            <Link href="/hub/trivia/leaderboard" className="tc-word trivia-pvp-elo-link">
+            <Link href="/hub/trivia/leaderboard?board=pvp_elo" className="tc-word trivia-pvp-elo-link">
                 PvP Elo Leaderboard
             </Link>
         </section>
@@ -206,7 +206,8 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
             return;
         }
         const opponentName = typeof request.opponentName === 'string' ? request.opponentName.trim() : '';
-        if (!opponentName || opponentName.toLowerCase() === 'smarter horse') {
+        const lowerOpponent = opponentName.toLowerCase();
+        if (!opponentName || lowerOpponent === 'smarter horse' || lowerOpponent === 'house player') {
             setRematchDraft(null);
             return;
         }
