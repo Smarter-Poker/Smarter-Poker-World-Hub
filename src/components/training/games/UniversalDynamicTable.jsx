@@ -95,6 +95,7 @@ import {
     computeKillPotEscalation,
     evaluateHeroActedFence,
     shouldInterceptFreeCheckFold,
+    getExplicitPassiveTrainingAction,
     computePracticeStackReload,
 } from '../../../lib/training/clubArenaTableParity';
 import {
@@ -6089,25 +6090,18 @@ function UniversalDynamicTable({
         if (answerSubmittedRef.current) return;
         if (showFeedback || selectedAnswer) return;
 
-        // Resolve matched option metadata up front for fold-protection & sound cues
+        // Resolve the displayed control before applying fold protection.
         const preMatchedOpt = (displayOptions || []).find(o => (o.id || o) === answerId)
             || (options || []).find(o => (o.id || o) === answerId);
-        const preOptLabel = typeof preMatchedOpt === 'string'
-            ? preMatchedOpt
-            : (preMatchedOpt?.text || preMatchedOpt?.label || String(answerId || ''));
-        const preActKind = detectActionType(preOptLabel);
 
         // Fold Protection: strictly require an actual free Check option on the active action bar
         // so legitimate Fold clicks in Push/Fold ([All-In, Fold]), unopened preflop ([Raise, Fold]),
         // and facing-bet spots always submit on the first click.
-        if (!extraMeta?.timedOut && foldProtectionEnabled && preActKind === 'fold') {
+        if (!extraMeta?.timedOut && foldProtectionEnabled && getExplicitPassiveTrainingAction(preMatchedOpt) === 'fold') {
             const activeActionList = (displayOptions && displayOptions.length > 0 ? displayOptions : options) || [];
-            const hasFreeCheckOption = activeActionList.some((opt) => {
-                const optLabel = typeof opt === 'string'
-                    ? opt
-                    : (opt?.text || opt?.label || String(opt?.id || ''));
-                return detectActionType(optLabel) === 'check';
-            });
+            const hasFreeCheckOption = activeActionList.some(
+                option => getExplicitPassiveTrainingAction(option) === 'check',
+            );
             const shouldProtectFold = hasFreeCheckOption && Boolean(foldProtectionCheck?.shouldIntercept);
             if (shouldProtectFold && foldProtectionPendingOptionId !== answerId) {
                 setFoldProtectionPendingOptionId(answerId);
@@ -6343,6 +6337,7 @@ function UniversalDynamicTable({
         setSelectedAnswer(null);
         setFeedbackCollapsed(false);
         setDeepAnalysisOpen(false);
+        setFoldProtectionPendingOptionId(null);
         answerSubmittedRef.current = false;
         setTimeExpired(null);
         setHeroActionFlight(null);
@@ -10204,6 +10199,7 @@ function UniversalDynamicTable({
                 {/* YOUR ACTION turn indicator */}
                 {!showFeedback && (
                     <motion.div
+                        data-training-fold-confirmation={String(Boolean(foldProtectionPendingOptionId))}
                         animate={{ opacity: [0.5, 1, 0.5] }}
                         transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
                         style={{
