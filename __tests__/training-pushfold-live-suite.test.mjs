@@ -20,6 +20,9 @@ import {
   pushfoldQuestionProblems,
   pushfoldResultProblems,
   pushfoldTableProblems,
+  solverTableProblems,
+  solverAccountingProblems,
+  rememberPublicPioDeals,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
@@ -240,7 +243,12 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.equal((spec.match(/\.click\(\)/g) || []).length, 14, 'seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
   // The Pio games answer exactly one question each, the first answer shown.
   assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
-  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003', tableSizes: \[6, 9\] \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
+  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003' \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
+  assert.match(spec, /solverTableProblems\(question, game\)/);
+  assert.match(spec, /solverAccountingProblems\(question, deals\.get\(questionId\)\)/);
+  for (const attribute of ['data-training-question-id', 'data-training-live-pot', 'data-training-chip-seat-index', 'data-training-chip-amount']) {
+    assert.ok(table.includes(attribute) && spec.includes(attribute), attribute);
+  }
   assert.match(spec, /toHaveText\('Solver Spots'\)/);
   assert.match(spec, /toMatch\(\/solver\/i\)/);
   // The intro is optional: the arena may go straight to the first question.
@@ -411,4 +419,70 @@ test('PKO Bounty Hunter (mtt-005) and Ante Theft (mtt-011) are checked by the li
 
   const ante = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-011');
   assert.deepEqual([ante.minStackBb, ante.maxStackBb, ante.playerCount, ante.tableChip], [8, 13, 9, '9-Max']);
+});
+
+
+test('the Pio felt must match the specific dealt table, including the five-handed Bubble ICM solve', () => {
+  const game = { gameId: 'mtt-003' };
+  const bubble = { prompt: '5-Handed Tournament, 22.25 BB Stacks, Bubble ICM (5 Left, 4 Paid: 43.12 / 24.76 / 17.9 / 14.22), No Ante.',
+    playerCount: 5, seats: Array(5).fill({}) };
+  assert.deepEqual(solverTableProblems(bubble, game), []);
+  assert.match(solverTableProblems({ ...bubble, playerCount: 6, seats: Array(6) }, game).join(' '), /prompt says 5-handed/);
+  assert.match(solverTableProblems({ ...bubble, seats: Array(4) }, game).join(' '), /draws 4 seats/);
+  assert.match(solverTableProblems({ ...bubble, prompt: 'Bubble ICM (5 Left, 4 Paid)' }, game).join(' '), /does not state/);
+  assert.match(solverTableProblems({ prompt: '9-Handed Tournament', playerCount: 9, seats: Array(9) }, game).join(' '), /no eligible/);
+  assert.match(solverTableProblems({ prompt: '5-Handed Cash', playerCount: 5, seats: Array(5) }, game).join(' '), /no eligible/);
+  const headsUp = { prompt: 'Heads-Up Cash, 82.75 BB Stacks, No Rake.', playerCount: 2, seats: Array(2) };
+  assert.deepEqual(solverTableProblems(headsUp, { gameId: 'cash-004' }), []);
+  assert.match(solverTableProblems(headsUp, { gameId: 'cash-010', tableSizes: [9] }).join(' '), /no eligible/);
+});
+
+
+test('the Bubble ICM public deal owns the felt pot, raise totals, call odds and both remaining stacks', () => {
+  const deal = { street: 'flop', tableSize: 5, pot: 5, toCall: 7.5, heroPosition: 'BTN', heroStack: 20,
+    heroCommittedTotal: 7.5, villainPosition: 'BB', villainStack: 20, villainCommittedTotal: 15 };
+  const felt = { street: 'flop', playerCount: 5, pot: '5', livePot: '27.5', tableText: 'Odds: 21%',
+    prompt: '5-Handed Tournament. Flop Qs Td 2c (5 BB Pot): The Big Blind Bets 2.5 BB, You Raise To 7.5 BB, The Big Blind Raises To 15 BB.',
+    seats: [{ hero: true, position: 'BTN', folded: false, stackBb: 12.5, committed: 7.5 },
+      { hero: false, position: 'BB', folded: false, stackBb: 5, committed: 15 }] };
+  assert.deepEqual(solverAccountingProblems(felt, deal), []);
+  const bad = solverAccountingProblems({ ...felt, pot: '6', livePot: null, tableText: 'Odds: 56%',
+    seats: [{ ...felt.seats[0], stackBb: 20, committed: 0 }, { ...felt.seats[1], stackBb: 45, committed: 2.5 }] }, deal);
+  for (const label of ['center pot', 'pot including current bets', 'call pot odds', 'BTN chips behind', 'BB chips behind', 'BB chips committed']) {
+    assert.ok(bad.some(problem => problem.startsWith(label)), label);
+  }
+  const jam = { ...deal, villainCommittedTotal: 20, toCall: 12.5 };
+  assert.deepEqual(solverAccountingProblems({ ...felt, livePot: '32.5', tableText: 'Odds: 28%', seats: [
+    felt.seats[0], { ...felt.seats[1], stackBb: 0, committed: 20 },
+  ] }, jam), []);
+});
+
+
+test('the heads-up button posts the small blind and the three-handed button has its own seat', () => {
+  for (const [tableSize, heroPosition, heroSeat, villainPosition, villainSeat] of [
+    [2, 'SB', 'BTN/SB', 'BB', 'BB'], [2, 'BB', 'BB', 'BTN', 'BTN/SB'], [2, 'BTN/SB', 'BTN/SB', 'BB', 'BB'],
+    [3, 'SB', 'SB', 'BTN', 'BTN'], [3, 'BTN', 'BTN', 'BB', 'BB'], [3, 'BTN/SB', 'BTN', 'SB', 'SB'],
+  ]) {
+    const deal = { tableSize, street: 'turn', heroPosition, villainPosition, heroStack: 9, villainStack: 13, heroCommittedTotal: 0, villainCommittedTotal: 0, pot: 4.5, toCall: 0 };
+    const felt = { playerCount: tableSize, street: 'turn', prompt: 'Turn 5s (4.5 BB Pot).', pot: '4.5', livePot: '4.5', tableText: '', seats: [
+      { hero: true, position: heroSeat, stackBb: 9, committed: 0 }, { hero: false, position: villainSeat, stackBb: 13, committed: 0 },
+    ] };
+    assert.deepEqual(solverAccountingProblems(felt, deal), []);
+    assert.match(solverAccountingProblems({ ...felt, seats: [{ ...felt.seats[0], position: villainSeat }, felt.seats[1]] }, deal).join(' '), /missing active/);
+  }
+});
+
+
+test('single, batch and reissued public deals use the canonical question ID and only retain felt inputs', () => {
+  const scenario = { solverTableExplicit: true, street: 'flop', pot: 5, heroPosition: 'BB', villainPosition: 'SB', tableSize: 2,
+    heroStack: 20, villainStack: 20, heroCommittedTotal: 0, villainCommittedTotal: 4, toCall: 4 };
+  const deal = { id: 'public-question', _gradingContext: { submissionId: 'different-id' }, scenario };
+  const remembered = new Map();
+  for (const envelope of [{ question: deal }, { questions: [deal] }]) {
+    remembered.clear();
+    rememberPublicPioDeals(remembered, envelope);
+    assert.deepEqual([...remembered.keys()], ['public-question']);
+    const { solverTableExplicit, ...expected } = scenario;
+    assert.deepEqual(remembered.get(deal.id), expected);
+  }
 });

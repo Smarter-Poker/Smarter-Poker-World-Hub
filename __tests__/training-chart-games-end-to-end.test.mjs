@@ -482,8 +482,8 @@ test('the table can seat every chart seat name production uses, and shows a char
   assert.match(TABLE_SOURCE, /const chartStackBb = scenario\.chartGameType && Number\(scenario\.heroStack \|\| scenario\.stackDepth\) > 0/);
   // A chart table takes its depth from the chart on every plate; the older
   // 3-max rule stays for anything that is not a chart table.
-  assert.match(TABLE_SOURCE, /const heroStack = chartTable\s*\? chartTable\.equalStackBb\s*: activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
-  assert.match(TABLE_SOURCE, /const villainStack = chartTable\s*\? chartTable\.equalStackBb\s*: activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
+  assert.match(TABLE_SOURCE, /const heroStack = chartTable\s*\? chartTable\.equalStackBb\s*: solverFelt \? scenario\.heroStack\s*: activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
+  assert.match(TABLE_SOURCE, /const villainStack = chartTable\s*\? chartTable\.equalStackBb\s*: solverFelt \? scenario\.villainStack\s*: activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
 });
 
 // ── Facing a first-in all-in from an earlier seat ('<seat>_push') ───────────

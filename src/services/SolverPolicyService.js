@@ -7,7 +7,8 @@
  * route imports this service directly.
  */
 
-import { chartHandMix } from '../lib/training/chartHandMix.mjs';
+import { chartHandMix, chartJamOpenerSeat } from '../lib/training/chartHandMix.mjs';
+export { chartFacingJamNode, chartJamOpenerSeat } from '../lib/training/chartHandMix.mjs';
 import { getAllHands } from '../utils/trainingApiUtils.js';
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust.js';
 import { parseSolverScenarioHash } from '../lib/training/solverRowIdentity.mjs';
@@ -269,27 +270,6 @@ export const TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE = Object.freeze({
   3: 'Tournament_3max_bba',
 });
 const CHART_HAND_CLASSES = new Set(getAllHands());
-
-// Call-or-fold nodes: villain_action '<seat>_push' is "this seat moved all-in
-// first in, everyone between folded, nobody has called yet, and the hero (a
-// blind) calls or folds". The seat is lower case with '+' written as 'p'
-// ('utgp1_push', 'mpp1_push'). 'sb_push' is the original node and keeps its
-// meaning: the big blind facing the small blind's jam, two players left.
-// Every other opener is a multi-way solve
-// (scripts/nash-pushfold/solver_multiway.py, its 'facing_jam:<seat>' charts)
-// that exists only for a named table size, so those nodes are valid only
-// under the table-size game types and only for seats that table has. When the
-// hero is the small blind the big blind is still to act behind; when the hero
-// is the big blind the small blind has folded and the call closes the action.
-const CHART_JAM_OPENER_SEATS = Object.freeze(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
-export const chartFacingJamNode = (seat) =>
-  `${String(seat ?? '').trim().toLowerCase().replace('+', 'p')}_push`;
-const CHART_JAM_OPENER_BY_NODE = new Map(
-  CHART_JAM_OPENER_SEATS.map((seat) => [chartFacingJamNode(seat), seat])
-);
-/** Opener seat of a call-or-fold chart node, or null for any other node. */
-export const chartJamOpenerSeat = (villainAction) =>
-  (typeof villainAction === 'string' && CHART_JAM_OPENER_BY_NODE.get(villainAction)) || null;
 
 // A fourth node: an earlier seat raised to 2 BB first in, everyone between
 // folded, and the hero re-jams or folds ('utg_raise' ... 'sb_raise'). Solved

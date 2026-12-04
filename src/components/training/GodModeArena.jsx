@@ -451,6 +451,7 @@ function GodModeArenaInner({
     gameComplete,
     levelPassed,
     diamondsEarned,
+    diamondDailyCapReached,
     // GTOW scoring
     moveClassification,
     evLoss,
@@ -1026,6 +1027,11 @@ function GodModeArenaInner({
   // Session timer
   const sessionStartRef = useRef(Date.now());
   const [sessionElapsed, setSessionElapsed] = useState(0);
+  const resultsHeadingRef = useRef(null);
+
+  useEffect(() => {
+    if (gameComplete && isFocused) resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [gameComplete, isFocused]);
 
   // Update elapsed time when review screen shows
   useEffect(() => {
@@ -1403,7 +1409,14 @@ function GodModeArenaInner({
           <button type="button" className="sd-button" onClick={onExit} style={styles.reviewBackBtn}>
             ← Back
           </button>
-          <h1 className="sp-arena-review__title sd-section-title" style={{ ...styles.reviewTitle, margin: 0 }}>Session Results</h1>
+          <h1
+            ref={resultsHeadingRef}
+            tabIndex={-1}
+            className="sp-arena-review__title sd-section-title"
+            style={{ ...styles.reviewTitle, margin: 0 }}
+          >
+            Session Results
+          </h1>
           <div
             style={{
               fontSize: 12,
@@ -1680,7 +1693,9 @@ function GodModeArenaInner({
                     ) : null;
                   })()}
                   <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: '.08em' }}>
-                    SERVER SETTLED
+                    {diamondDailyCapReached
+                      ? 'Session saved. Daily Diamond limit reached.'
+                      : 'Session saved'}
                   </div>
                 </div>
               </motion.div>

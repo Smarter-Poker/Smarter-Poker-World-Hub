@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { checkStrategyReveal, orderCatalogGames, selectCatalogGames } from '../scripts/ci/training-catalog-live.mjs';
+import { checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
@@ -126,11 +126,26 @@ test('the results browser paces answer clicks using the existing production pace
   assert.match(runner, /training-fold-confirmation[\s\S]*?if \(!answerOutcome\) await decision\.click/);
 });
 
+test('catalog reports actionability categories without leaking Playwright DOM or request details', () => {
+  const error = { name: 'TimeoutError', message: 'waiting for button; <div data-private="example"> intercepts pointer events' };
+  assert.equal(summarizeCatalogTimeout(error), 'pointer-intercepted');
+  for (const [message, category] of [
+    ['element is not stable', 'moving-control'],
+    ['element is outside of the viewport', 'outside-viewport'],
+    ['element is not enabled', 'disabled-control'],
+    ['element is not visible', 'hidden-control'],
+    ['element was detached from the DOM', 'detached-control'],
+    ['locator was not found', 'condition-not-met'],
+  ]) assert.equal(summarizeCatalogTimeout({ ...error, message }), category);
+  assert.equal(summarizeCatalogTimeout(new Error(error.message)), null);
+});
+
 test('catalog results traversal searches the category when its first page omits the game', () => {
   const runner = readFileSync(new URL('../scripts/ci/training-catalog-live.mjs', import.meta.url), 'utf8');
   assert.match(runner, /getByRole\('searchbox', \{ name: \/\^Search \/ \}\)/);
   assert.match(runner, /search\.fill\(game\.name\)[\s\S]*?entry\.waitFor/);
-  assert.match(runner, /entry\.getByRole\('button', \{ name: `Play \$\{game\.name\},`/);
+  assert.match(runner, /button\[data-play-game=/);
+  assert.match(runner, /await play\.waitFor/);
   assert.match(runner, /const play = await findCatalogPlayButton\(page, game\)/);
 });
 

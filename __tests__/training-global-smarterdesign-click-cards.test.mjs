@@ -20,6 +20,14 @@ function walkTrainingSource(dir) {
   return out;
 }
 
+test('the catalog gives every game a distinct name and preserves existing game links', async () => {
+  const { TRAINING_LIBRARY, getGameBySlug } = await import('../src/data/TRAINING_LIBRARY.js');
+  const names = TRAINING_LIBRARY.map(({ name }) => name.trim().toLowerCase());
+  assert.equal(new Set(names).size, names.length);
+  assert.equal(getGameBySlug('cash-005').name, 'PLO Cash Decisions');
+  assert.equal(getGameBySlug('bluff-catcher').name, 'Bluff Catcher');
+});
+
 test('click-anywhere-on-image and card surface opens the game across all Training card/entry/modal surfaces', () => {
   // 1. Lobby game card (main lobby + all category pages + grid & list views)
   const gameCard = read('src/components/training/lobby/TrainingGameCard.jsx');

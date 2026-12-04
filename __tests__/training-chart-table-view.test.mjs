@@ -259,7 +259,7 @@ test('answered chart retries until it receives the matching audited artifact and
   const scenario = {
     chartScenarioHash: 'chart|Tournament_9max_bba|sb_push|BB|10',
     chartArtifactId: 'answered-row',
-    chartNode: 'facing_jam',
+    // Older saved questions can retain the signed chart identity without the display-only chartNode.
   };
   const row = {
     chart_id: 'answered-row', game_type: 'Tournament_9max_bba', villain_action: 'sb_push',
@@ -303,4 +303,13 @@ test('answered chart retries until it receives the matching audited artifact and
   const cell = tree.root.findByProps({ 'aria-label': 'Inspect Q6s' });
   act(() => cell.props.onClick());
   assert.ok(tree.root.findByProps({ 'aria-label': 'Q6s strategy' }));
+});
+
+test('Training names card groups and reads card ranks and suits aloud', () => {
+  const table = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(table, /role="group" aria-label="Your hole cards"[\s\S]*?alt=\{cardName\(card\)\}/);
+  assert.match(table, /role="group" aria-label="Community cards"[\s\S]*?alt=\{cardName\(card\)\}/);
+  const arena = read('src/components/training/GodModeArena.jsx');
+  assert.match(arena, /gameComplete && isFocused\) resultsHeadingRef.current\?\.focus/);
+  assert.match(arena, /<h1\s+ref=\{resultsHeadingRef\}\s+tabIndex=\{-1\}[\s\S]*?Session Results/);
 });
