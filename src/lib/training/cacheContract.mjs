@@ -6,7 +6,17 @@ const normalize = (value) => String(value || '').trim().toUpperCase();
 // Single canonical list of catalog games whose default variant is PLO4.
 // cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
 export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
-export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v2';
+export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
+
+export function distinctMathCurriculumSuffix(gameId, variant) {
+  if (gameId === 'cash-005' && variant === 'plo4') return PLO4_CASH_MATH_QUESTION_SUFFIX;
+  if (variant !== 'nlh') return '';
+  if (gameId === 'adv-013') return '_combo_math_v2';
+  if (gameId === 'cash-016') return '_multiway_math_v2';
+  if (gameId === 'mtt-022') return '_clock_math_v2';
+  if (gameId === 'mtt-023') return '_registration_math_v2';
+  return '';
+}
 
 export function isDefaultPlo4Game(gameId) {
   return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
@@ -158,12 +168,11 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   const street = normalize(scenario.street || question.street);
   const source = normalize(question.source);
 
-  // Earlier cash math prompts had incorrect wrap keys. Keep their stored
-  // identities for issued attempts, but select the revised curriculum for
-  // new allocations through either cache-serving endpoint.
-  if (gameConfig?.id === 'cash-005' && source === 'CURATED_SCENARIO'
-    && scenario.variant === 'plo4' && scenario.exactMathMetrics
-    && !String(row?.question_id || question.id || '').endsWith(PLO4_CASH_MATH_QUESTION_SUFFIX)) {
+  // Keep old identities for issued attempts. New allocations for these exact
+  // math curricula use stable slots with a distinct player-visible problem.
+  const mathRevision = distinctMathCurriculumSuffix(gameConfig?.id, scenario.variant);
+  if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics
+    && !String(row?.question_id || question.id || '').endsWith(mathRevision)) {
     return false;
   }
 

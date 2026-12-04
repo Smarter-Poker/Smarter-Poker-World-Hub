@@ -20,7 +20,7 @@ test('P0-1 & P1-6: Training Lobby ?autoLaunch= uses router.replace, accepts ?gam
   assert.match(trainingSrc, /!trimmed\.startsWith\('\/hub\/'\)\s*\|\|\s*trimmed\.startsWith\('\/\/'\)\s*\|\|\s*trimmed\.includes\(':\/\/'\)/);
 
   // playGame supports focus?.replace === true via router.replace to prevent Back-button loop
-  assert.match(trainingSrc, /if\s*\(focus\?\.replace === true\)\s*\{\s*router\.replace\(navTarget\);\s*\}\s*else\s*\{\s*router\.push\(navTarget\);\s*\}/);
+  assert.match(trainingSrc, /focus\?\.replace === true \? router\.replace\(navTarget\) : router\.push\(navTarget\)/);
 
   // playGame forwards from, source, leak, and validated returnTo
   assert.match(trainingSrc, /if\s*\(focus\?\.from \|\| focus\?\.source\)\s*\{\s*query\.source = focus\.from \|\| focus\.source;\s*\}/);

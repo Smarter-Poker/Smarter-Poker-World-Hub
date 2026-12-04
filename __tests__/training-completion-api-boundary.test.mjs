@@ -464,3 +464,185 @@ test('save-session fails closed for incomplete, foreign, unavailable, and malfor
   assert.equal(unavailableResponse.body.code, 'TRAINING_PERSISTENCE_UNAVAILABLE');
   assert.equal(unavailableResponse.body.retryable, true);
 });
+
+const RESUME_ATTEMPT = readFileSync(join(ROOT, 'pages/api/training/resume-attempt.js'), 'utf8');
+const RESUME_INPUT = { attemptId: ATTEMPT_ID, gameId: 'mtt-013', sessionId: 'training-resume-test' };
+
+function savedAttempt(answered = 19, overrides = {}) {
+  return {
+    id: ATTEMPT_ID,
+    client_nonce: RESUME_INPUT.sessionId,
+    game_id: RESUME_INPUT.gameId,
+    level: 1,
+    session_kind: 'campaign',
+    difficulty: 'exact',
+    expected_hands: 20,
+    practice_only: false,
+    status: 'open',
+    expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    continuations: [],
+    hands: Array.from({ length: 20 }, (_, index) => ({
+      hand_ordinal: index + 1,
+      status: index < answered ? 'scored' : 'allocated',
+      snapshot: {
+        snapshot_key: `snapshot-${index + 1}`,
+        question_data: { id: `question-${index + 1}`, correctAnswer: 'call', scenario: { street: 'preflop' } },
+      },
+    })),
+    answers: Array.from({ length: answered }, (_, index) => ({
+      hand_ordinal: index + 1,
+      decision_ordinal: 1,
+      question_id: `question-${index + 1}`,
+      answer_id: 'fold',
+      is_correct: false,
+      classification: 'Mistake',
+      street: 'preflop',
+      solver_verified: true,
+      ev_loss_measured: true,
+      ev_loss: 1,
+    })),
+    ...overrides,
+  };
+}
+
+async function callResume({
+  attempt = savedAttempt(),
+  body = { ...RESUME_INPUT, userId: 'supplied-user-must-not-select-the-attempt' },
+  user = { id: USER_ID },
+  auditError,
+  snapshotValid = true,
+} = {}) {
+  const filters = [];
+  const signatures = [];
+  const audits = [];
+  const query = {
+    select() { return this; },
+    eq(key, value) { filters.push([key, value]); return this; },
+    order() { return this; },
+    limit() { return this; },
+    maybeSingle() { return this; },
+    abortSignal() { return { data: attempt }; },
+  };
+  const dependencies = {
+    '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => ({ from: () => query }) },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+    '../../../src/utils/trainingApiUtils': { withTiming: () => {} },
+    '../../../src/lib/training/gradingReceipt.mjs': {
+      prepareTrainingQuestionForDelivery(input) {
+        signatures.push(input);
+        return {
+          id: input.canonicalQuestion.id,
+          scenario: { street: 'preflop', solverArtifactId: 'internal-lookup' },
+          _gradingContext: { handOrdinal: input.handOrdinal, receipt: 'signed-receipt' },
+        };
+      },
+    },
+    '../../../src/lib/training/questionContract.mjs': { isTrainingQuestionValid: () => true },
+    '../../../src/lib/training/sessionAttemptContract.mjs': { trainingMasteryMinimum: (level) => level === 12 ? 30 : 20 },
+    '../../../src/lib/training/trainingAttemptDelivery.mjs': {
+      recordTrainingQuestionsServedForAttempt: async (_client, input) => {
+        audits.push(input);
+        if (auditError) throw auditError;
+      },
+      trainingAttemptDecisionServeKey: (id, hand, decision) => `${id}:${hand}:${decision}`,
+      trainingQuestionCampaignEligibility: () => ({ eligible: true }),
+      trainingQuestionSnapshotMatchesIdentity: () => snapshotValid,
+    },
+    '../../../src/lib/training/trainingPersistence.mjs': {
+      runTrainingPersistenceQuery: async (factory) => factory().abortSignal(new AbortController().signal),
+    },
+  };
+  const module = new SourceTextModule(RESUME_ATTEMPT, { identifier: 'resume-attempt.js' });
+  await module.link(async (specifier) => {
+    const exports = dependencies[specifier];
+    assert.ok(exports, `unexpected resume-attempt dependency: ${specifier}`);
+    return new SyntheticModule(Object.keys(exports), function setExports() {
+      for (const [name, value] of Object.entries(exports)) this.setExport(name, value);
+    });
+  });
+  await module.evaluate();
+  const response = createResponse();
+  await module.namespace.default({ method: 'POST', body, headers: { authorization: 'Bearer fixture' } }, response);
+  return { response, filters, signatures, audits };
+}
+
+test('resume signs only unanswered immutable ordinals and binds them to the authenticated attempt', async () => {
+  const attempt = savedAttempt(19);
+  attempt.answers.reverse();
+  attempt.hands.reverse();
+  const { response, filters, signatures, audits } = await callResume({ attempt });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers['Cache-Control'], 'private, no-store');
+  assert.equal(response.body.state, 'open');
+  assert.equal(response.body.answeredHands, 19);
+  assert.equal(response.body.nextHandOrdinal, 20);
+  assert.equal(response.body.answers[18].handOrdinal, 19);
+  assert.equal(response.body.answers[18].isCorrect, false);
+  assert.equal(response.body.questions[0].correctAnswer, undefined);
+  assert.equal(response.body.questions[0].scenario.solverArtifactId, undefined);
+  assert.equal(response.body.questions[0]._gradingContext.receipt, 'signed-receipt');
+  assert.deepEqual(filters, [
+    ['id', ATTEMPT_ID], ['user_id', USER_ID], ['game_id', RESUME_INPUT.gameId],
+    ['client_nonce', RESUME_INPUT.sessionId], ['answers.user_id', USER_ID], ['results.user_id', USER_ID],
+  ]);
+  assert.equal(signatures.length, 1);
+  assert.equal(signatures[0].snapshotKey, 'snapshot-20');
+  assert.equal(signatures[0].handOrdinal, 20);
+  assert.equal(signatures[0].receiptId, `${ATTEMPT_ID}:20:1`);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].delivery.questions[0]._gradingContext.handOrdinal, 20);
+});
+
+test('resume distinguishes an all-scored attempt from an existing completion without minting a receipt', async () => {
+  const ready = await callResume({ attempt: savedAttempt(20) });
+  assert.equal(ready.response.body.state, 'ready-to-complete');
+  assert.equal(ready.response.body.nextHandOrdinal, null);
+  assert.equal(ready.signatures.length, 0);
+  const completedAttempt = savedAttempt(20, {
+    status: 'completed',
+    answered_hands: 20,
+    correct_hands: 18,
+    accuracy_percentage: 90,
+    passed: true,
+    best_streak: 9,
+    reward_diamonds: 0,
+    expires_at: '2020-01-01T00:00:00Z',
+    results: [{ id: 'owned-results' }],
+  });
+  const completed = await callResume({ attempt: completedAttempt });
+  assert.equal(completed.response.body.state, 'complete');
+  assert.equal(completed.response.body.completion.accuracy, 90);
+  assert.equal(completed.response.body.completion.diamondsEarned, 0);
+  assert.equal(completed.response.body.completion.rewardVerdict, undefined);
+  assert.equal(completed.response.body.completion.hasResults, true);
+  assert.equal(completed.audits.length, 0);
+  const awaitingResults = await callResume({ attempt: { ...completedAttempt, results: [] } });
+  assert.equal(awaitingResults.response.body.state, 'complete');
+  assert.equal(awaitingResults.response.body.completion.hasResults, false);
+});
+
+test('resume fails closed on a missing identity, expired attempt, invalid snapshot, or incomplete chronology', async () => {
+  const rows = [
+    { options: { user: null }, state: 'unauthenticated', status: 401 },
+    { options: { attempt: null }, state: 'not-found', status: 404 },
+    { options: { attempt: savedAttempt(19, { expires_at: '2020-01-01T00:00:00Z' }) }, state: 'expired', status: 409 },
+    { options: { attempt: savedAttempt(19, { continuations: [{ hand_ordinal: 19 }] }) }, state: 'unsupported', status: 409 },
+    { options: { attempt: savedAttempt(0, { hands: [] }) }, state: 'unsupported', status: 409 },
+    { options: { snapshotValid: false }, state: 'unsupported', status: 409 },
+  ];
+  const pending = savedAttempt();
+  pending.hands[18].snapshot.question_data.scenario = { street: 'flop', nextStreetContinuationAction: 'b33' };
+  pending.answers[18].answer_id = 'b33';
+  rows.push({ options: { attempt: pending }, state: 'unsupported', status: 409 });
+  for (const { options, state, status } of rows) {
+    const { response, signatures, audits } = await callResume(options);
+    assert.equal(response.statusCode, status);
+    assert.equal(response.body.state, state);
+    assert.equal(signatures.length, 0);
+    assert.equal(audits.length, 0);
+  }
+  const outage = await callResume({ auditError: new Error('audit unavailable') });
+  assert.equal(outage.response.statusCode, 503);
+  assert.equal(outage.response.body.questions, undefined);
+});

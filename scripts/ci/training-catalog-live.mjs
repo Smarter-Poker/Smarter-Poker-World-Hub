@@ -6,6 +6,10 @@ import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../trai
 export const CATALOG_ORIGIN = 'https://smarter.poker';
 const ANSWER_TIMEOUT = 20_000;
 const DECISION_SELECTOR = '.sp-club-gto-actions button[data-action], button[data-training-answer-option]';
+const RECOVERY_HANDS = 20;
+const START_PATHS = ['/api/training/batch-preload', '/api/training/get-question', '/api/training/custom-train'];
+const COMPLETION_PATHS = ['/api/training/save-progress', '/api/training/save-session'];
+const RESUME_PATH = '/api/training/resume-attempt';
 
 export function summarizeCatalogTimeout(error) {
   if (error?.name !== 'TimeoutError') return null;
@@ -63,13 +67,50 @@ export const RESULTS_VIEWPORTS = {
 };
 
 const TRAINING_REQUEST_PATHS = new Set([
-  '/api/training/batch-preload',
-  '/api/training/get-question',
-  '/api/training/custom-train',
+  ...START_PATHS,
+  ...COMPLETION_PATHS,
   '/api/training/record-question',
-  '/api/training/save-progress',
-  '/api/training/save-session',
+  RESUME_PATH,
 ]);
+
+export function assertCatalogRecovery(payload, identity, { completed, diamondsEarned }) {
+  assert.ok(payload?.success === true, 'the server did not recover the attempt');
+  assert.equal(payload.state, completed ? 'complete' : 'open', 'the recovered attempt has the wrong lifecycle state');
+  assert.ok(payload.attemptId === identity.attemptId && payload.sessionId === identity.sessionId
+    && payload.gameId === identity.gameId, 'the recovered attempt differs from the original');
+  const answeredHands = completed ? RECOVERY_HANDS : RECOVERY_HANDS - 1;
+  assert.equal(payload.targetHands, RECOVERY_HANDS, 'recovery verifies standard 20-hand sessions only');
+  assert.equal(payload.answeredHands, answeredHands, 'recovery skipped or repeated a saved hand');
+  assert.equal(payload.answers?.length, answeredHands, 'recovery is missing saved decisions');
+  assert.equal(payload.nextHandOrdinal, completed ? null : RECOVERY_HANDS, 'recovery resumed the wrong hand');
+  assert.equal(payload.questions?.length, completed ? 0 : 1, 'recovery returned unexpected decisions');
+  if (completed) {
+    assert.equal(payload.completion?.hasResults, true, 'the original Session Results were not saved');
+    assert.equal(payload.completion?.diamondsEarned, diamondsEarned, 'recovery changed the saved award');
+  } else {
+    const context = payload.questions[0]?._gradingContext;
+    assert.ok(context?.receipt && context.attemptId === identity.attemptId && context.sessionId === identity.sessionId,
+      'the recovered signed question belongs to a different attempt');
+    assert.equal(context?.handOrdinal, RECOVERY_HANDS, 'the recovered signed question has the wrong ordinal');
+    assert.equal(context?.decisionOrdinal, 1, 'recovery verifies single-decision hands only');
+  }
+}
+
+async function reloadSavedAttempt(page, origin, identity, expectation) {
+  const [response, navigation] = await Promise.all([
+    page.waitForResponse(candidate => {
+      const url = new URL(candidate.url());
+      return url.origin === origin && url.pathname === RESUME_PATH && candidate.request().method() === 'POST';
+    }, { timeout: ANSWER_TIMEOUT }),
+    page.reload({ waitUntil: 'domcontentloaded', timeout: ANSWER_TIMEOUT }),
+  ]);
+  assert.ok(navigation?.ok(), 'Training did not reload successfully');
+  assert.ok(response.ok(), 'Training recovery request failed');
+  const request = response.request().postDataJSON();
+  assert.ok(request.attemptId === identity.attemptId && request.sessionId === identity.sessionId
+    && request.gameId === identity.gameId, 'reload requested a different attempt');
+  assertCatalogRecovery(await response.json(), identity, expectation);
+}
 
 export function orderCatalogGames(games) {
   const categoryStarters = [...new Set(games.map(game => game.category))]
@@ -201,7 +242,7 @@ export async function findCatalogPlayButton(page, game) {
   return play;
 }
 
-async function verifyGame(page, origin, game, entry, throughResults, recordPacer) {
+async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery) {
   entry.stage = 'open';
   const url = new URL('/hub/training/arena/' + encodeURIComponent(game.id), origin);
   url.searchParams.set('start', '1');
@@ -212,6 +253,9 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   assert.ok(opened?.ok(), 'game entry did not load');
   if (throughResults) {
     entry.stage = 'locate-play';
+    if (verifyRecovery) {
+      await page.getByRole('main').getByRole('searchbox', { name: /^Search / }).fill(game.name);
+    }
     const play = await findCatalogPlayButton(page, game);
     entry.stage = 'click-play';
     await play.click({ timeout: ANSWER_TIMEOUT });
@@ -226,14 +270,22 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   ).first();
   const results = page.locator('[data-training-visual-state="completion"]:visible');
   const completionResponses = [];
+  const requests = [];
+  if (verifyRecovery) {
+    page.on('request', request => {
+      const target = new URL(request.url());
+      if (target.origin === origin && TRAINING_REQUEST_PATHS.has(target.pathname)) requests.push(target.pathname);
+    });
+  }
   page.on('response', response => {
     const target = new URL(response.url());
-    if (target.origin === origin && ['/api/training/save-progress', '/api/training/save-session'].includes(target.pathname)) {
+    if (target.origin === origin && COMPLETION_PATHS.includes(target.pathname)) {
       completionResponses.push(response);
     }
   });
   let attemptId;
   let sessionId;
+  let resumedAfterDecision19 = false;
   const seen = new Set();
   for (let step = 0; step < (throughResults ? 250 : 1); step++) {
     entry.stage = step === 0 ? 'first-decision' : 'decision-or-results';
@@ -241,7 +293,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     if (await results.isVisible()) {
       assert.ok(throughResults && seen.size > 1, 'results appeared before completing a session');
       entry.stage = 'completion-receipts';
-      for (const endpoint of ['/api/training/save-progress', '/api/training/save-session']) {
+      for (const endpoint of COMPLETION_PATHS) {
         const response = completionResponses.find(candidate => new URL(candidate.url()).pathname === endpoint
           && candidate.request().postDataJSON()?.attemptId === attemptId);
         assert.ok(response?.ok(), 'missing successful completion response');
@@ -251,6 +303,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         if (endpoint === '/api/training/save-progress') {
           assert.ok(Number.isInteger(receipt.requiredQuestions) && receipt.requiredQuestions > 0);
           assert.equal(receipt.answered, receipt.requiredQuestions);
+          if (verifyRecovery) assert.equal(receipt.requiredQuestions, RECOVERY_HANDS);
           assert.ok(Number.isInteger(receipt.diamondsEarned) && receipt.diamondsEarned >= 0);
           entry.diamondsEarned = receipt.diamondsEarned;
           entry.diamondDailyCapRefused = receipt.rewardVerdict?.reason === 'daily_cap'
@@ -268,6 +321,29 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       }
       assert.ok(await results.getByRole('button', { name: 'Play Again', exact: true }).isEnabled());
       entry.recordedDecisions = seen.size;
+      if (verifyRecovery) {
+        assert.ok(resumedAfterDecision19, 'the attempt completed without verifying recovery at hand 19');
+        assert.equal(seen.size, RECOVERY_HANDS, 'recovery expects exactly 20 acknowledged decisions');
+        entry.stage = 'reload-results';
+        const award = results.locator('.sp-arena-review__reward')
+          .getByText('+' + entry.diamondsEarned, { exact: true });
+        await award.waitFor({ timeout: ANSWER_TIMEOUT });
+        const beforeReload = requests.length;
+        await reloadSavedAttempt(page, origin, { gameId: game.id, attemptId, sessionId },
+          { completed: true, diamondsEarned: entry.diamondsEarned });
+        await results.getByRole('heading', { name: 'Session Results', exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
+        await award.waitFor({ timeout: ANSWER_TIMEOUT });
+        assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'reopening results exceeded the read-only recovery path');
+        entry.recoveryVerified = true;
+        entry.stage = 'return-to-catalog';
+        await results.getByRole('button', { name: /Back To Training/i }).click({ timeout: ANSWER_TIMEOUT });
+        await page.waitForURL(candidate => candidate.origin === origin
+          && candidate.pathname === entryUrl.pathname && candidate.searchParams.get('resumeCatalog') === '1',
+        { timeout: ANSWER_TIMEOUT });
+        await page.waitForFunction(name => Array.from(document.querySelectorAll('main input[type="search"]'))
+          .some(input => input.value === name), game.name, { timeout: ANSWER_TIMEOUT });
+        entry.catalogReturnVerified = true;
+      }
       return;
     }
 
@@ -308,11 +384,24 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     }
     assert.equal(receipt.attemptId, attemptId);
     assert.equal(receipt.sessionId, sessionId);
+    if (verifyRecovery) {
+      assert.equal(receipt.handOrdinal, seen.size + 1, 'recovery replayed or jumped over a hand');
+      assert.equal(receipt.decisionOrdinal, 1, 'recovery verifies single-decision hands only');
+    }
     assert.ok(!seen.has(receipt.submissionId), 'decision was already counted');
     seen.add(receipt.submissionId);
     entry.stage = 'verdict';
     const verdict = surface.locator('[data-training-feedback="verdict"]');
     await verdict.waitFor({ timeout: ANSWER_TIMEOUT });
+    if (verifyRecovery && receipt.handOrdinal === RECOVERY_HANDS - 1) {
+      entry.stage = 'reload-hand-19';
+      const beforeReload = requests.length;
+      await reloadSavedAttempt(page, origin, { gameId: game.id, attemptId, sessionId }, { completed: false });
+      await decision.waitFor({ timeout: ANSWER_TIMEOUT });
+      assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'hand recovery made a fresh allocation or write');
+      resumedAfterDecision19 = true;
+      continue;
+    }
     if (!throughResults) {
       entry.stage = 'coaching';
       entry.coaching = await verifyCoachingReveal(surface, verdict, receipt, request);
@@ -326,7 +415,9 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   throw new Error('Session exceeded the bounded decision count');
 }
 
-export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrigin, expectedSha, state, output, resultsViewport, gameIds }) {
+export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrigin, expectedSha, state, output, resultsViewport, gameIds, verifyRecovery = false }) {
+  assert.ok(!verifyRecovery || (Object.hasOwn(RESULTS_VIEWPORTS, resultsViewport) && gameIds?.trim()),
+    'recovery verification requires results mode and explicit game IDs');
   const games = selectCatalogGames(TRAINING_LIBRARY, gameIds);
   const recordPacer = resultsViewport ? createSlidingWindowRequestPacer() : null;
   const options = { expectedDeploymentOrigin };
@@ -339,6 +430,7 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
     expectedSha,
     deployment: identity,
     viewport: resultsViewport,
+    ...(verifyRecovery ? { verifyRecovery } : {}),
     requestedGames: games.map(game => game.id),
     results,
   }, null, 2));
@@ -355,7 +447,7 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
       const entry = { gameId: game.id, status: 'failed' };
       const trace = traceArenaRequests(page);
       try {
-        await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer);
+        await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery);
         entry.status = 'passed';
         delete entry.stage;
       } catch (error) {

@@ -327,7 +327,6 @@
 
 .seasonal-cal :is(.sc-day-headers, .sc-day-grid) {
   display: grid;
-  min-width: 0;
   width: max-content;
   min-width: 100%;
   grid-template-columns: repeat(7, minmax(44px, 1fr));
@@ -359,6 +358,7 @@
 }
 
 .seasonal-cal .sc-day.has-events {
+  min-width: 44px;
   background-color: rgb(12 34 53 / 88%);
   cursor: pointer;
 }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
+import { distinctMathCurriculumSuffix } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -200,6 +201,7 @@ function createHarness({
     },
     '../../../src/config/GameScenarioMap': { getGameScenarioConfig: () => ({}) },
     '../../../src/lib/training/cacheContract.mjs': {
+      distinctMathCurriculumSuffix,
       filterCachedRowsForGame: (rows) => rows,
       isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
       isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),

@@ -11,6 +11,10 @@ on:
         description: Optional comma-separated game IDs for a results verification follow-up
         required: false
         type: string
+      verify_recovery:
+        description: Reload after decision 19 and again after Results for explicitly selected 20-hand results games
+        type: boolean
+        default: false
       expected_sha:
         description: Exact protected-main and serving Git SHA
         required: true
@@ -50,6 +54,7 @@ jobs:
         env:
           TRAINING_VERIFICATION: ${{ inputs.verification }}
           TRAINING_GAME_IDS: ${{ inputs.game_ids }}
+          TRAINING_VERIFY_RECOVERY: ${{ inputs.verify_recovery }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           DEPLOYMENT_URL: ${{ inputs.deployment_url }}
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
