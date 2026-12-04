@@ -190,6 +190,13 @@ export function weeklyInvoiceCalculation(row) {
         if (Number.isFinite(snapshot.issued_amount) && Number.isFinite(row.owed) && row.owed < snapshot.issued_amount) {
             lines.push(line('Credits Applied After Issue', Math.round((snapshot.issued_amount - row.owed) * 100) / 100));
         }
+        const results = snapshot.weekly_player_results;
+        if (collection.basis === 'player_result_plus_rakeback' && results?.version === 1 &&
+            results.sign_convention === 'positive_club_owes_union' && Number.isFinite(results.eco_charge)) {
+            const eco = results.eco_charge;
+            const label = eco > 0 ? 'ECO Charge To Club' : eco < 0 ? 'ECO Credit To Club' : 'ECO Adjustment';
+            lines.push(line(`${label} (Excluded From Amount Due)`, Math.abs(eco)));
+        }
     } else return null;
     return lines;
 }

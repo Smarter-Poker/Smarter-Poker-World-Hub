@@ -130,6 +130,7 @@ test('new weekly invoices retain the same issue-time arithmetic in message and l
     assert.deepEqual(asAmounts(lines), {
         'Players Lost': 400, 'Club Rakeback Credit': 75,
         'Due To Union Before Advances': 325, 'Advance Paid To Union': 335, 'Invoice At Issue To Club': 10,
+        'ECO Charge To Club (Excluded From Amount Due)': 65,
     });
     assert.equal(asAmounts(display.weeklyInvoiceCalculation({ ...live, owed: 0 }))['Credits Applied After Issue'], 10);
     assert.equal(display.weeklyInvoiceCalculation(row()), null);
@@ -149,6 +150,34 @@ test('new weekly invoices retain the same issue-time arithmetic in message and l
     }));
     assert.match(partial, /Agent Owes Club<\/div><div[^>]*>75\.00 /);
     assert.match(partial, /Agent Top-Up At Issue<\/dt><dd[^>]*>125\.00/);
+});
+
+test('new club invoices explain the signed ECO adjustment without changing the amount due', () => {
+    const collection = { version: 1, basis: 'player_result_plus_rakeback', net_after_advances: 120 };
+    const results = { version: 1, sign_convention: 'positive_club_owes_union' };
+    for (const [amount, label] of [[25.5, 'ECO Charge To Club'], [-25.5, 'ECO Credit To Club'], [0, 'ECO Adjustment']]) {
+        const snapshot = { weekly_collection: collection, weekly_player_results: { ...results, eco_charge: amount } };
+        const delivered = display.invoiceRowFromMeta({ invoice_type: 'union_weekly_squareup', amount: 120, lines: snapshot });
+        const live = row({ calculation: { ...snapshot, issued_amount: 120 }, owed: 100, paid: 30, remaining: 70 });
+        for (const invoice of [live, delivered]) {
+            const lines = display.weeklyInvoiceCalculation(invoice);
+            assert.deepEqual(lines.at(-1), { label: label + ' (Excluded From Amount Due)', amount: Math.abs(amount) });
+            assert.equal(lines.find(line => line.label === 'Invoice At Issue To Union').amount, 120);
+        }
+        assert.equal(display.invoiceHeadlineAmount(live), 70);
+    }
+    for (const saved of [undefined, results, { ...results, eco_charge: null }, { ...results, eco_charge: '12' },
+        { ...results, eco_charge: 12, sign_convention: 'unknown' }]) {
+        const lines = display.weeklyInvoiceCalculation(row({ calculation: { weekly_collection: collection, weekly_player_results: saved } }));
+        assert.equal(lines.some(line => line.label.includes('ECO')), false);
+    }
+    const legacy = display.invoiceRowFromMeta({ invoice_type: 'union_weekly_squareup', amount: 120, lines: { weekly_player_results: { ...results, eco_charge: 12 } } });
+    assert.equal(display.weeklyInvoiceCalculation(legacy), null);
+    const agent = display.invoiceRowFromMeta({ source_credit_invoice_id: 'credit', amount: 120, lines: {
+        weekly_credit_basis: { version: 1, credit_line: 200, agent_wallet_before_rakeback: 80 },
+        weekly_player_results: { ...results, eco_charge: 12 },
+    } });
+    assert.equal(display.weeklyInvoiceCalculation(agent).some(line => line.label.includes('ECO')), false);
 });
 
 test('the message-only fallback keeps the union direction and never guesses a top-up direction', () => {
