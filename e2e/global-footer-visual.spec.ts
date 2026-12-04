@@ -119,6 +119,9 @@ const dynamicSamples: Record<string, string> = {
 };
 
 const reachableRouteOverrides: Record<string, string> = {
+  // The route inventory stores the Pages Router template, not a public URL.
+  // Exercise the first authored course with real ids in this footer matrix.
+  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never
