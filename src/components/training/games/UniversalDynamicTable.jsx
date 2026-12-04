@@ -9552,7 +9552,7 @@ function UniversalDynamicTable({
                                         narrower nameplate. This keeps 2–6 cards
                                         beside the avatar at every table size. */}
                                     {isHero && heroCards.length > 0 && (
-                                        <div style={{
+                                        <div role="group" aria-label="Your hole cards" style={{
                                             position: 'absolute',
                                             left: 'calc(100% + 1px)',
                                             top: 0,
@@ -9839,7 +9839,7 @@ function UniversalDynamicTable({
 
                 {/* BOARD CARDS — Multi-street-aware dealing animation */}
                 {visibleBoard.length > 0 && (
-                    <div className="sp-club-gto-board" style={{...styles.boardCards, ...m.boardCards}}>
+                    <div className="sp-club-gto-board" role="group" aria-label="Community cards" style={{...styles.boardCards, ...m.boardCards}}>
                         {(() => {
                             // Stable per-hand key: multi-street streets share the same
                             // questionNumber (see the reset effect), so existing street
@@ -9881,7 +9881,7 @@ function UniversalDynamicTable({
                                     <img
                                         className="sp-club-gto-board-card"
                                         src={getCardPath(card)}
-                                        alt={card}
+                                        alt={cardName(card)}
                                         style={{
                                             ...styles.boardCard,
                                             ...m.boardCard,
