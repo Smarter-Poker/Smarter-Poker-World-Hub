@@ -97,7 +97,7 @@ export function invoiceHeadline(row) {
     const payer = named(row?.payer_name);
     const payee = named(row?.payee_name);
     if (!payer || !payee) return null;
-    if (row.nothing_owed === true) return `Nothing Owed Between ${payer} And ${payee}`;
+    if (row.nothing_owed === true) return `${payer} · ${payee}`;
     if (row.status === 'paid') return `${payer} Paid ${payee}`;
     return `${payer} Owes ${payee}`;
 }

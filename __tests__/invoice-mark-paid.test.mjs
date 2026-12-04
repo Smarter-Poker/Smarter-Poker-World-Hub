@@ -200,6 +200,15 @@ test('the payer sees who must confirm and no button', () => {
     assert.doesNotMatch(html, /<button/);
 });
 
+test('zero-at-issue notices show the result once while retaining both party names', () => {
+    const { PayableInvoiceView } = cardModule();
+    const invoice = row({ nothing_owed: true, owed: 0, paid: 0, remaining: 0 });
+    const html = renderToStaticMarkup(React.createElement(PayableInvoiceView, { row: invoice, theme }));
+    assert.equal(html.match(/Nothing Owed/g)?.length, 1);
+    assert.match(html, /PokerMogul · KINGS CLUB/);
+    assert.doesNotMatch(html, /Mark As Paid/);
+});
+
 test('a paid invoice shows its receipt and no action', () => {
     const { PayableInvoiceView } = cardModule();
     const html = renderToStaticMarkup(React.createElement(PayableInvoiceView, { row: row({ status: 'paid', paid: 1234.5, remaining: 0, can_mark_paid: false,

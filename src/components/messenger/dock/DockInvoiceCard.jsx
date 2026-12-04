@@ -78,7 +78,7 @@ export default function DockInvoiceCard({ meta, request, onOpen, conversationId 
         <dl className="dock-invoice-facts">
             <div><dt>Week</dt><dd>{week || 'Not Available'}</dd></div>
             <div><dt>Due</dt><dd>{due || 'No Due Date'}</dd></div>
-            <div><dt>Status</dt><dd><span className={`dock-invoice-pill dock-invoice-pill-${status.tone}`} data-invoice-status={status.key}>{status.label}</span></dd></div>
+            {status.label !== viewerHeadline && <div><dt>Status</dt><dd><span className={`dock-invoice-pill dock-invoice-pill-${status.tone}`} data-invoice-status={status.key}>{status.label}</span></dd></div>}
         </dl>
         {row.remaining !== null && row.remaining !== undefined && Number(row.paid) > 0 && Number(row.remaining) > 0 && <div className="dock-invoice-note">Paid {formatInvoiceAmount(row.paid)} · Remaining {formatInvoiceAmount(row.remaining)}</div>}
         <InvoiceReceiptDetails key={row.id} row={row} request={request} onChanged={state === 'ready' && live ? () => setReload(n => n + 1) : null} />
