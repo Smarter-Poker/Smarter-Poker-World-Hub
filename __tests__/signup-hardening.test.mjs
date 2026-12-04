@@ -135,7 +135,7 @@ test('install prompt waits three minutes after account creation, across routes a
     const user = { id: 'test-player', created_at: new Date(created).toISOString() };
     assert.equal(installPromptDelay(null, '/hub', created + 999999), null);
     assert.equal(installPromptDelay({ id: 'missing-date' }, '/hub', created), null);
-    for (const route of ['/auth/signup', '/auth/callback', '/auth/login', '/i/abc']) {
+    for (const route of ['/auth/signup', '/auth/callback', '/auth/login', '/i/abc', '/hub/training/arena/[gameId]', '/hub/training/arena/mtt-001/']) {
         assert.equal(installPromptDelay(user, route, created + 999999), null);
     }
     assert.equal(installPromptDelay(user, '/hub', created), 180000);
@@ -223,6 +223,12 @@ test('install availability events cannot bypass account-age gating in the mounte
     await act(async () => {
         for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
     });
+    assert.equal(tree.root.findByProps({ 'data-startup-prompt': 'install' }).type, 'div');
+    route = '/hub/training/arena/[gameId]';
+    await act(async () => { tree.update(React.createElement(Component)); installChange(); });
+    assert.equal(tree.toJSON(), null, 'the install prompt must leave the drill and its verdict unobstructed');
+    route = '/hub/training';
+    await act(async () => { tree.update(React.createElement(Component)); });
     assert.equal(tree.root.findByProps({ 'data-startup-prompt': 'install' }).type, 'div');
     route = '/auth/signup';
     await act(async () => { tree.update(React.createElement(Component)); });

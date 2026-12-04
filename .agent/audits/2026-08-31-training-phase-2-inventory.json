@@ -18,7 +18,7 @@
     "dialogs": 41,
     "persistenceFiles": 136,
     "realtimeFiles": 8,
-    "tests": 260,
+    "tests": 261,
     "markerCandidates": 477,
     "possibleUnwiredFunctions": 759,
     "routeStateCells": 808,
@@ -6971,6 +6971,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6997,6 +6998,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -7029,6 +7031,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -7048,6 +7051,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -7075,6 +7079,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -7105,6 +7110,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -7116,6 +7122,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -7133,12 +7140,14 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         }
       },
       "existingTests": [
+        "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ],
@@ -8133,6 +8142,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8212,6 +8222,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8278,6 +8289,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8322,6 +8334,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8366,6 +8379,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8416,6 +8430,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8449,6 +8464,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8486,6 +8502,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+            "__tests__/signup-hardening.test.mjs",
             "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -8512,6 +8529,7 @@
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+        "__tests__/signup-hardening.test.mjs",
         "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -121845,6 +121863,7 @@
     "__tests__/robots-crawler-policy.law.test.mjs",
     "__tests__/scroll-lock.test.mjs",
     "__tests__/seo-backlink-programme-invariants.law.test.mjs",
+    "__tests__/signup-hardening.test.mjs",
     "__tests__/signup-mobile-friction-20261203.test.mjs",
     "__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs",
     "__tests__/smarter-poker-magazine.law.test.mjs",
@@ -146581,6 +146600,7 @@
         }
       ],
       "tests": [
+        "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ]
@@ -172344,6 +172364,7 @@
       "realtime": [],
       "tests": [
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
+        "__tests__/signup-hardening.test.mjs",
         "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
         "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs"
       ]
