@@ -1452,6 +1452,14 @@ test('A lesson demonstration plays inline only when its worked example is opened
 test('a guest continues through both opening lessons and can resume sign-in from course home', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1');
+  await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
+  await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 30_000));
+  await page.evaluate(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    window.dispatchEvent(new Event('scroll'));
+  });
+  await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
+  await expect(page.getByTestId('engaged-conversion-prompt')).toHaveCount(0);
   const credits = () => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_guest_progress_v1') || '{}').previewedLessons || []);
   expect(await credits()).toEqual([]);
   for (const [i, id] of ['lesson-1-1-1', 'lesson-1-1-2'].entries()) {
@@ -1477,4 +1485,23 @@ test('a guest continues through both opening lessons and can resume sign-in from
   const intro = page.getByRole('region', { name: 'Continue Your Course' });
   await expect(intro).toContainText(getLessonContent('lesson-1-1-3').headline);
   await expect(intro.getByRole('link', { name: 'Sign In To Continue' })).toHaveAttribute('href', '/auth/login?redirect=' + encodeURIComponent(target));
+});
+
+test('entering Poker Academy clears the global signup prompt already showing on Training', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoReady(page, BASE + '/hub/training');
+  const openAcademy = page.getByRole('link', { name: 'Open Poker Academy', exact: true });
+  await expect(openAcademy).toBeVisible();
+  await expect(async () => {
+    await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 30_000));
+    await page.evaluate(() => window.dispatchEvent(new Event('sp:seo-tool-engaged')));
+    await expect(page.getByTestId('engaged-conversion-prompt')).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  await openAcademy.press('Enter');
+  await expect(page).toHaveURL(/\/hub\/poker-academy$/);
+  await expect(page.getByTestId('engaged-conversion-prompt')).toHaveCount(0);
+  await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Start My First Lesson' }).click();
+  await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
 });
