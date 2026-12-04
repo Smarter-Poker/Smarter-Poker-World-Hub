@@ -393,6 +393,16 @@ for (const game of PUSHFOLD_GAMES) {
       expect(foldIndex, `no fold answer to click. Found: ${JSON.stringify(question.actions)}`).toBeGreaterThanOrEqual(0);
       const fold = answers.nth(foldIndex);
       await expect(fold, `the fold answer is not enabled. Found: ${JSON.stringify(question.actions)}`).toBeEnabled({ timeout: 15_000 });
+      if (game.gameId === 'mtt-001') {
+        // Start at the question with Safari-sized browser chrome taking up space.
+        // A locator click or scrollIntoView could reach a button through overflow:hidden.
+        await page.setViewportSize({ width: 375, height: 650 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(fold).not.toBeInViewport({ ratio: 1 });
+        await page.keyboard.press('PageDown');
+        await expect(fold).toBeInViewport({ ratio: 1 });
+        receipt.scrolledToAnswer = true;
+      }
       await fold.click();
 
       const result = page.locator('[data-training-result-popup][data-training-feedback="verdict"]').first();
