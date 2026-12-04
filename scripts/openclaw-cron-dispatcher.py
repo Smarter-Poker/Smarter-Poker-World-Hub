@@ -542,7 +542,7 @@ ALL_CRONS = [
     # blocks net-new files there, so this uses the /api/news/digest pattern of
     # a CRON_SECRET bearer on a normal route.
     ('/api/club-arena/union-invoice?action=send', dict(day_of_week='mon', hour=13, minute=0)),
-    # Owner welcomes are due ten minutes after the first native welcome.
+    # Owner welcomes are due ten minutes after active club admission.
     # The minute cadence dispatches due records without an extra five-minute wait.
     # Scheduled messages (2026-08-21). messenger_scheduled had been write-only
     # since it shipped: the UI queues a message and lists it, and nothing

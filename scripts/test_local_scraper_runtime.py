@@ -510,6 +510,41 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertEqual(calls, [])
 
+    def test_real_running_pokeratlas_child_cannot_resolve_by_uptime_alone(self):
+        script = self.repo / runtime.FILES[0]
+        script.write_text("import time\ntime.sleep(0.9)\nraise SystemExit(7)\n")
+        self.git('commit', '-qam', 'child with uptime and no completed cycle')
+        self.sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', self.sha)
+        self.install()
+        runtime.queue_fault(self.root, 'daemon_exited_1', self.sha)
+        supervise = runtime.supervise
+        with patch.object(runtime, 'supervise', side_effect=lambda *args, **kwargs:
+                          supervise(*args, **kwargs, healthy_seconds=0.1, retry_seconds=0.1)):
+            self.assertEqual(runtime.run(self.root), 1)
+        self.assertEqual([e['p_status'] for e in self.requests], ['firing', 'firing'])
+
+    def test_only_a_healthy_completed_cycle_from_this_run_closes_the_fault(self):
+        path = self.state / 'pokeratlas-logs' / 'last-cycle-result.json'
+        for status in ['success', 'valid_empty', 'maintenance', 'progress']:
+            fault = runtime.queue_fault(self.root, 'daemon_exited_1', self.sha)
+            first_key = json.loads(fault.read_text())['p_event_key']
+            def check():
+                return runtime.deliver_collector_recovery(self.root, 'pokeratlas', self.state, 'new')
+            for run, result, age in [('old', 'success', 0), ('new', 'partial', 0),
+                                     ('new', 'failed', 0), ('new', 'success', 2000)]:
+                runtime.atomic_write(path, runtime.json_bytes({
+                    'daemon': 'pokeratlas', 'runtime_run_id': run, 'run_status': result,
+                    'completed_at': time.time() - age}))
+                self.assertFalse(check())
+                self.assertEqual(self.requests[-1]['p_event_key'], first_key)
+            runtime.atomic_write(path, runtime.json_bytes({
+                'daemon': 'pokeratlas', 'runtime_run_id': 'new', 'run_status': status,
+                'completed_at': time.time()}))
+            self.assertTrue(check())
+            self.assertEqual(self.requests[-1]['p_payload']['resolves'], first_key)
+            self.assertIn(f'Confirmed scraper metric: {status}', self.requests[-1]['p_payload']['evidence'])
+
     def test_delivery_loss_and_receipt_loss_replay_same_event_key(self):
         event = runtime.queue_fault(self.root, 'release_missing')
         key = json.loads(event.read_text())['p_event_key']
@@ -548,10 +583,61 @@ class RuntimeProof(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(runtime.run(self.root), 1)
         [sent] = self.requests
-        self.assertEqual(sent['p_payload'],
+        payload = dict(sent['p_payload'])
+        detected_at = payload.pop('detected_at')
+        self.assertRegex(detected_at, r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
+        self.assertEqual(payload.pop('scope_id'), 'pokeratlas')
+        self.assertEqual(payload.pop('labels'), {'component': 'pokeratlas', 'job': 'pokeratlas-collector'})
+        summary = payload.pop('alert')['annotations']['summary']
+        self.assertIn('daemon_exited_7', summary)
+        self.assertIn(detected_at, summary)
+        self.assertEqual(payload,
                          {'failure_code': 'daemon_exited_7', 'release_revision': self.sha, 'target_task_id': FLEET})
         [queued] = (self.root / 'outbox').glob('*.json')
         self.assertEqual(json.loads(queued.read_text())['p_payload']['target_task_id'], FLEET)
+
+    def test_replaying_a_fault_preserves_the_original_observation_time(self):
+        with patch.object(runtime.time, 'gmtime', return_value=time.gmtime(123)):
+            path = runtime.queue_fault(self.root, 'daemon_exited_1', self.sha)
+        runtime.queue_fault(self.root, 'daemon_exited_1', self.sha)
+        runtime.flush_outbox(self.root)
+        self.assertEqual(self.requests[0]['p_payload']['detected_at'], '1970-01-01T00:02:03Z')
+        self.assertEqual(self.requests[0]['p_payload'], json.loads(path.read_text())['p_payload'])
+
+    def test_exit_uses_only_this_invocations_terminal_marker(self):
+        script = self.repo / runtime.FILES[0]
+        script.write_text("""import json, os
+from pathlib import Path
+path = Path('data/pokeratlas-logs/last-terminal-heartbeat.json')
+path.parent.mkdir(exist_ok=True)
+path.write_text(json.dumps({'daemon': 'pokeratlas', 'runtime_run_id': os.environ['SMARTER_RUNTIME_RUN_ID'],
+                            'status': 'hard_kill', 'exit_reason': 'fetch_timeout', 'reason': 'private URL'}))
+raise SystemExit(1)
+""")
+        self.git('commit', '-qam', 'fixture with terminal heartbeat')
+        self.sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', self.sha)
+        self.install()
+        self.assertEqual(runtime.run(self.root), 1)
+        payload = self.requests[0]['p_payload']
+        self.assertEqual(payload['terminal_observation'], 'fetch_timeout')
+        self.assertEqual(payload['labels']['job'], 'pokeratlas-collector')
+        self.assertEqual(payload['failure_code'], 'daemon_exited_1')
+        self.assertIn('fetch timeout', payload['alert']['annotations']['summary'])
+        self.assertIn(self.sha[:8], payload['alert']['annotations']['summary'])
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        twin = self.requests[1]['p_payload']
+        self.assertEqual(twin['resolves'], self.requests[0]['p_event_key'])
+        self.assertEqual(twin['scope_id'], payload['scope_id'])
+        self.assertEqual(twin['labels'], payload['labels'])
+        self.assertEqual(twin['alert']['annotations']['summary'], runtime.UPTIME_EVIDENCE)
+        self.assertNotIn('private URL', str(payload))
+        path = self.state / 'pokeratlas-logs' / 'last-terminal-heartbeat.json'
+        marker = json.loads(path.read_text())
+        self.assertIsNone(runtime.pokeratlas_exit_observation(self.state, 'other-run'))
+        for bad in [b'partial json', b'x' * 4097, b'[]', json.dumps(dict(marker, exit_reason='private URL')).encode()]:
+            path.write_bytes(bad)
+            self.assertIsNone(runtime.pokeratlas_exit_observation(self.state, marker['runtime_run_id']))
 
     # An earlier runner may have left an unaddressed event in the outbox. Fails
     # on the pre-fix runner, which sent the stored event as it was.
@@ -567,6 +653,17 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(sent['p_payload'],
                          {'failure_code': 'release_missing', 'release_revision': 'unknown', 'target_task_id': FLEET})
         self.assertTrue((self.root / 'receipts' / (key + '.json')).exists())
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        twin = self.requests[1]['p_payload']
+        self.assertEqual(twin['resolves'], key)
+        self.assertNotIn('scope_id', twin)
+        self.assertNotIn('labels', twin)
+
+    def test_other_components_and_unverified_releases_never_claim_the_pokeratlas_job(self):
+        for component, revision in [('series', self.sha), ('pokeratlas', 'unknown')]:
+            path = runtime.queue_fault(self.root, 'release_missing', revision, component)
+            payload = json.loads(path.read_text())['p_payload']
+            self.assertNotIn('job', payload.get('labels', {}))
 
     # Fails on the pre-fix runner, which delivered whatever destination it found.
     def test_an_event_naming_another_task_is_refused_and_never_sent(self):
@@ -675,6 +772,36 @@ class RuntimeProof(unittest.TestCase):
         self.assertTrue(drift_behind['behind'])
         self.assertEqual(drift_behind['repo_sha'], new_sha)
         self.assertEqual(drift_behind['component_files_changed'], ['scripts/pokeratlas-live-daemon.py'])
+
+    def test_repository_check_requires_installed_runner_and_payload_from_selected_commit(self):
+        self.install()
+        argv = ['runner.py', 'check', '--root', str(self.root), '--repository', str(self.repo)]
+        runner = self.root / 'runner.py'
+        original = runner.read_bytes()
+        with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(runtime.main(), 0)
+            self.assertTrue(json.loads(out.getvalue())['release_bytes_verified'])
+
+        def assert_refused():
+            with patch.object(sys, 'argv', argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(runtime.main(), 1)
+                self.assertEqual(err.getvalue().strip(), 'installed_source_mismatch')
+
+        # A swapped outer supervisor leaves the selected release manifest intact.
+        runtime.atomic_write(runner, b'# stale supervisor\n', 0o500)
+        assert_refused()
+        runtime.atomic_write(runner, original, 0o500)
+
+        # A self-consistent but wrong payload must fail the Git-backed check too.
+        release = (self.root / 'current').resolve()
+        relative = runtime.FILES[0]
+        changed = b'# different child\n'
+        runtime.atomic_write(release / relative, changed, 0o444)
+        manifest_path = release / 'manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['files'][relative] = hashlib.sha256(changed).hexdigest()
+        runtime.atomic_write(manifest_path, runtime.json_bytes(manifest), 0o444)
+        assert_refused()
 
     def test_runtime_drift_flags_runner_only_changes_on_origin_main(self):
         # 2026-12-03: check_runtime_drift must watch scripts/local_scraper_runtime.py

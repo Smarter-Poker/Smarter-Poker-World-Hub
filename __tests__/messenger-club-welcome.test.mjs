@@ -38,18 +38,73 @@ test('owner club welcome uses the separately authorized owner RPC and rejects un
  assert.equal(selected,'fn_save_club_owner_welcome_message');
  await assert.rejects(executeClubWelcomeRequest({...valid,messageKind:'admin_bypass'},()=>assert.fail('must not call RPC')),e=>e.status===400);
 });
-test('the existing cron door dispatches due owner welcomes and refuses uncertain receipts',async()=>{
- const vm=await import('node:vm');const {readFileSync}=await import('node:fs');
- const context=vm.createContext({process:{env:{CRON_SECRET:'isolated-cron',SUPABASE_SERVICE_ROLE_KEY:'isolated-service'}},console:{warn(){},error(){}}});
- let broken=false;const calls=[];
- const db={rpc:async(name)=>{calls.push(name);return name==='fn_messenger_dispatch_scheduled'?{data:{success:true,sent:0,failed:0},error:null}:broken?{data:null,error:{message:'Refused'}}:{data:{sent:1,blocked:0,cancelled:0},error:null};}};
- const module=new vm.SourceTextModule(readFileSync(new URL('../pages/api/messenger/dispatch-scheduled.js',import.meta.url),'utf8'),{context});
- const synthetic=exports=>new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v)},{context});
- await module.link(name=>name.includes('apiRateLimit')?synthetic({applyRateLimit:()=>true,LIMITS:{write:{}}}):name.includes('supabaseServerClient')?synthetic({createClient:()=>db}):synthetic({reportApiError:()=>{}}));await module.evaluate();
- const invoke=async(token)=>{let status=200,body;const response={headersSent:false,setHeader(){},status(n){status=n;return this;},json(b){body=b;this.headersSent=true;return this;}};await module.namespace.default({method:'POST',query:{},headers:{authorization:'Bearer '+token}},response);return{status,body};};
- assert.equal((await invoke('wrong')).status,401);assert.deepEqual(calls,[]);
- const sent=await invoke('isolated-cron');assert.equal(sent.status,200);assert.equal(sent.body.ownerWelcomes.sent,1);assert.deepEqual(calls,['fn_messenger_dispatch_scheduled','fn_dispatch_club_owner_welcomes']);
- broken=true;assert.equal((await invoke('isolated-cron')).status,503);
+test('the cron dispatches both queues independently and preserves each failure response', async () => {
+    const vm = await import('node:vm');
+    const { readFileSync } = await import('node:fs');
+    const context = vm.createContext({
+        process: { env: { CRON_SECRET: 'isolated-cron', SUPABASE_SERVICE_ROLE_KEY: 'isolated-service' } },
+        console: { warn() {}, error() {} },
+    });
+    const scheduled = 'fn_messenger_dispatch_scheduled';
+    const owner = 'fn_dispatch_club_owner_welcomes';
+    const sent = { success: true, sent: 2, failed: 0 };
+    const welcome = { sent: 1, blocked: 0, cancelled: 0 };
+    const responses = {};
+    const calls = [];
+    const db = { rpc(name) {
+        calls.push(name);
+        const response = responses[name];
+        if (response instanceof Error) throw response;
+        return typeof response === 'function' ? response() : Promise.resolve(response);
+    } };
+    const module = new vm.SourceTextModule(readFileSync(new URL('../pages/api/messenger/dispatch-scheduled.js', import.meta.url), 'utf8'), { context });
+    const synthetic = exports => new vm.SyntheticModule(Object.keys(exports), function () {
+        for (const [k, v] of Object.entries(exports)) this.setExport(k, v);
+    }, { context });
+    await module.link(name => name.includes('apiRateLimit') ? synthetic({ applyRateLimit: () => true, LIMITS: { write: {} } })
+        : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db }) : synthetic({ reportApiError() {} }));
+    await module.evaluate();
+    async function invoke(token = 'isolated-cron') {
+        calls.length = 0;
+        let status = 200;
+        let body;
+        const res = { headersSent: false, setHeader() {}, status(n) { status = n; return this; }, json(value) { body = value; this.headersSent = true; } };
+        await module.namespace.default({ method: 'POST', query: {}, headers: { authorization: 'Bearer ' + token } }, res);
+        return { status, body: JSON.parse(JSON.stringify(body)) };
+    }
+    assert.equal((await invoke('wrong')).status, 401);
+    assert.deepEqual(calls, []);
+
+    const okScheduled = { data: sent, error: null };
+    const okOwner = { data: welcome, error: null };
+    const failure = { data: null, error: { message: 'Scheduled Queue Unavailable' } };
+    const brokenWelcome = { data: null, error: { message: 'Refused' } };
+    const rejected = () => Promise.reject(new Error('Transport Unavailable'));
+    for (const [scheduledResult, ownerResult, status, body] of [
+        [okScheduled, okOwner, 200, { ...sent, ownerWelcomes: welcome }],
+        [failure, okOwner, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
+        [new Error('Synchronous Transport Failure'), okOwner, 500, { success: false, error: 'Internal server error' }],
+        [rejected, okOwner, 500, { success: false, error: 'Internal server error' }],
+        [okScheduled, brokenWelcome, 503, { success: false, error: 'Owner Welcome Dispatch Unavailable' }],
+        [okScheduled, { data: {}, error: null }, 503, { success: false, error: 'Owner Welcome Dispatch Unavailable' }],
+        [okScheduled, rejected, 500, { success: false, error: 'Internal server error' }],
+        [failure, brokenWelcome, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
+    ]) {
+        responses[scheduled] = scheduledResult;
+        responses[owner] = ownerResult;
+        assert.deepEqual(await invoke(), { status, body });
+        assert.deepEqual(calls, [scheduled, owner]);
+    }
+
+    // Prove a slow scheduled call cannot delay starting the independently due owner queue.
+    let finishScheduled;
+    responses[scheduled] = () => new Promise(resolve => { finishScheduled = resolve; });
+    responses[owner] = okOwner;
+    const ticking = invoke();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, [scheduled, owner]);
+    finishScheduled(okScheduled);
+    assert.equal((await ticking).status, 200);
 });
 test('bounded local cache compression cannot change Vercel or development cache behavior',async()=>{
  const {readFileSync}=await import('node:fs');const {createRequire}=await import('node:module');const vm=await import('node:vm');

@@ -976,6 +976,14 @@ def write_heartbeat(status, extra=None):
         }
         if extra:
             hb.update(extra)
+        run_id = os.environ.get('SMARTER_RUNTIME_RUN_ID')
+        if run_id and status in ('hard_kill', 'watchdog_exit'):
+            # A normal heartbeat can race a timer's shutdown. Keep the last
+            # terminal observation independently until the runner reads it.
+            _atomic_json_write(HEARTBEAT_FILE.with_name('last-terminal-heartbeat.json'), {
+                'runtime_run_id': run_id, 'daemon': 'pokeratlas', 'status': status,
+                'exit_reason': hb.get('exit_reason'),
+            })
         tmp_hb = f"{HEARTBEAT_FILE}.{os.getpid()}.tmp"
         with open(tmp_hb, 'w') as f:
             json.dump(hb, f, indent=2)
@@ -1290,7 +1298,7 @@ class PokerAtlasSessionManager:
         watchdog_timer = threading.Timer(
             CONNECT_TIMEOUT_SECONDS,
             _hard_kill_on_hang,
-            args=('connect() hung for >{}s'.format(CONNECT_TIMEOUT_SECONDS),)
+            args=('connect() hung for >{}s'.format(CONNECT_TIMEOUT_SECONDS), 'connect_timeout')
         )
         watchdog_timer.daemon = True
         watchdog_timer.start()
@@ -1329,7 +1337,7 @@ class PokerAtlasSessionManager:
         deadline = threading.Timer(
             FETCH_TIMEOUT_SECONDS,
             _hard_kill_on_hang,
-            args=('fetch_page() hung for >{}s on {}'.format(FETCH_TIMEOUT_SECONDS, url),),
+            args=('fetch_page() hung for >{}s on {}'.format(FETCH_TIMEOUT_SECONDS, url), 'fetch_timeout'),
         )
         deadline.daemon = True
         deadline.start()
@@ -2791,12 +2799,31 @@ def _kill_zombie_browsers():
         log.info(f'  🧹 Cleaned up {killed} child processes')
 
 
-def _hard_kill_on_hang(reason):
+def _hard_kill_on_hang(reason, exit_reason):
     """Force-exit the process when connect() hangs."""
     log.error(f'🚨 HARD KILL: {reason}')
-    write_heartbeat('hard_kill', {'reason': reason})
+    write_heartbeat('hard_kill', {'reason': reason, 'exit_reason': exit_reason})
     _kill_zombie_browsers()
     os._exit(1)
+
+
+def record_cycle_result(outcome):
+    """Publish this writer's latest completed cycle for its supervisor."""
+    run_id = os.environ.get('SMARTER_RUNTIME_RUN_ID')
+    if not run_id:
+        return
+    path = HEARTBEAT_FILE.with_name('last-cycle-result.json')
+    # All completions, including early failures and exceptions, replace the
+    # last result. A later run has a fresh ID and cannot use an old receipt.
+    status = outcome.get('run_status') if outcome.get('healthy_progress') is True else RUN_FAILED
+    if not _atomic_json_write(path, {
+        'daemon': 'pokeratlas', 'runtime_run_id': run_id, 'run_status': status,
+        'completed_at': time.time(),
+    }):
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            log.error(f'Could not invalidate cycle evidence: {exc}')
 
 
 def main():
@@ -2821,6 +2848,7 @@ def main():
     mgr = PokerAtlasSessionManager()
     daemon_boot_time = time.time()  # Track when daemon started
     last_successful_save = time.time()  # Assume fresh at boot
+    last_cycle_made_progress = False
 
     while running:
         # ── GLOBAL WATCHDOG: Check wall-clock time BEFORE entering scrape ──
@@ -2829,7 +2857,11 @@ def main():
         # once → watchdog sees stale_minutes from PREVIOUS run → immediate kill.
         uptime_minutes = (time.time() - daemon_boot_time) / 60
         stale_minutes = (time.time() - last_successful_save) / 60
-        if stale_minutes >= WATCHDOG_MAX_STALE_MINUTES and uptime_minutes >= WATCHDOG_WARMUP_MINUTES:
+        # Host sleep and a long configured partial-cycle backoff both advance
+        # wall time without testing the writer. After confirmed progress, give
+        # it one real attempt. A failed attempt cannot renew the allowance.
+        if (stale_minutes >= WATCHDOG_MAX_STALE_MINUTES
+                and uptime_minutes >= WATCHDOG_WARMUP_MINUTES and not last_cycle_made_progress):
             log.error(
                 f'🚨 WATCHDOG: No successful data save in {stale_minutes:.0f} minutes '
                 f'(threshold: {WATCHDOG_MAX_STALE_MINUTES}min, uptime: {uptime_minutes:.0f}min). '
@@ -2843,7 +2875,7 @@ def main():
             mgr.disconnect()
             _kill_zombie_browsers()
             sys.exit(1)
-        elif stale_minutes >= WATCHDOG_MAX_STALE_MINUTES:
+        elif stale_minutes >= WATCHDOG_MAX_STALE_MINUTES and uptime_minutes < WATCHDOG_WARMUP_MINUTES:
             log.info(
                 f'⏳ Watchdog: {stale_minutes:.0f}min stale but still in warmup '
                 f'({uptime_minutes:.0f}/{WATCHDOG_WARMUP_MINUTES}min) — continuing'
@@ -2869,12 +2901,15 @@ def main():
                 time.sleep(1)
             continue
 
+        last_cycle_made_progress = False
         try:
             cycle_result = run_scrape_cycle(mgr)
+            record_cycle_result(cycle_result)
             cycle_control = daemon_cycle_control(cycle_result)
             saved_records = cycle_control['saved_records']
             if cycle_control['refresh_liveness']:
                 last_successful_save = time.time()
+                last_cycle_made_progress = True
             if cycle_control['use_normal_interval']:
                 log.info(f'⏰ Next scrape in {SCRAPE_INTERVAL // 60} minutes...')
             else:
@@ -2906,6 +2941,7 @@ def main():
                 continue
 
         except Exception as e:
+            record_cycle_result({})
             log.error(f'💥 Unexpected error: {e}')
             traceback.print_exc()
             mgr.consecutive_failures += 1

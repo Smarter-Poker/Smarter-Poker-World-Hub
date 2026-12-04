@@ -269,18 +269,9 @@ export function useHideOnScroll(enabled, resetKey) {
     // first flick counts. Any other scroller is seeded by settleOne at the
     // position its first event reports - see the note there; seeding a panel
     // at 0 when it is already scrolled invents travel nobody performed.
-    /* ONLY A BROWSER THAT ANCHORS CAN MOVE THE PAGE (2026-12-03). The rule
-       below reads a scroll whose distance equals the content-height change as
-       the browser's scroll anchoring keeping the reader's place. WebKit does not
-       anchor (`overflow-anchor` is unsupported), so there that equality can only
-       be a coincidence, and a coincidence swallows real travel: one coalesced
-       flick whose distance happens to match content that grew meanwhile (a
-       late-mounted card, a forced height) leaves the bar up. The footer
-       contract failed in WebKit only on /hub/trivia ("trivia should hide while
-       reading downward", PRs #3611 and #3630) while Chromium, which anchors,
-       passed; this rule is the one path that keeps the bar up after a single
-       downward jump from the top. Where `CSS.supports` cannot answer, the rule
-       stays on as before. */
+    // Scroll anchoring can adjust a scroller that is already away from its
+    // start. From the top, growth and the reader's first swipe can coincide.
+    // Only consider matching movement and growth when anchoring is possible.
     const browserAnchorsScroll =
       typeof window.CSS === 'undefined' ||
       typeof window.CSS.supports !== 'function' ||
@@ -366,7 +357,14 @@ export function useHideOnScroll(enabled, resetKey) {
       const moved = y - state.last;
       const grew = height - previousHeight;
       state.height = height;
-      if (browserAnchorsScroll && previousHeight > 0 && grew !== 0 && moved !== 0 && Math.abs(moved - grew) <= 1) {
+      if (
+        browserAnchorsScroll &&
+        state.last > 0 &&
+        previousHeight > 0 &&
+        grew !== 0 &&
+        moved !== 0 &&
+        Math.abs(moved - grew) <= 1
+      ) {
         state.last = y;
         state.anchor = y;
         state.direction = 0;
