@@ -33,6 +33,15 @@ function pacificDay(time) {
     return { text: `${p.weekday} ${p.month} ${p.day}`, year: p.year };
 }
 
+// Use opaque IDs in links. The signed-in invoice reader supplies the number and week.
+export function invoiceQuestionHref(invoiceId, conversationId = null) {
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(invoiceId || '')) return null;
+    const query = new URLSearchParams({ askInvoice: invoiceId });
+    if (uuid.test(conversationId || '')) query.set('conversation', conversationId);
+    return '/hub/messenger?' + query;
+}
+
 // "Mon Nov 23 To Sun Nov 29, 2026". The end is exclusive, so the last day
 // shown is the instant one millisecond before period_end.
 export function invoiceWeekLabel(periodStart, periodEnd) {
@@ -75,11 +84,20 @@ const named = value => typeof value === 'string' && value.trim() ? value.trim() 
 
 // "PokerMogul Owes KINGS CLUB". Null when either side is unknown, so a
 // fallback card never guesses who owes whom.
+export function invoiceViewerHeadline(row) {
+    const remaining = remainingAmount(row);
+    if (remaining === null || remaining < 0 || row?.status === 'disputed' || row?.status === 'cancelled') return null;
+    if (remaining === 0) return 'Nothing Owed';
+    if (row?.viewer_side === 'payer') return 'You Owe ' + formatInvoiceChips(remaining);
+    if (row?.viewer_side === 'payee') return "You're Owed " + formatInvoiceChips(remaining);
+    return null;
+}
+
 export function invoiceHeadline(row) {
     const payer = named(row?.payer_name);
     const payee = named(row?.payee_name);
     if (!payer || !payee) return null;
-    if (row.nothing_owed === true) return `Nothing Owed Between ${payer} And ${payee}`;
+    if (row.nothing_owed === true) return `${payer} · ${payee}`;
     if (row.status === 'paid') return `${payer} Paid ${payee}`;
     return `${payer} Owes ${payee}`;
 }

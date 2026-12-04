@@ -1,4 +1,5 @@
 import { enrichMessengerClubRelationships } from './messengerClubRelationships.mjs';
+import { invoiceWeekLabel } from './invoiceDisplay.mjs';
 import { compareConversations, conversationHasCounterpart } from './messengerOrganization.mjs';
 // Server-side workspace selection. A page identity or URL is never membership.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -357,6 +358,64 @@ async function noticeBoardUnreadMap(db, userId, clubs) {
     }
 }
 
+// Open only an existing, visible delivery. An invoice can have separate private
+// copies for several recipients, even when those copies have the same title.
+async function resolveInvoiceQuestion(db, userId, request, clubs) {
+    const { invoiceId, conversationId } = request;
+    if (typeof invoiceId !== 'string' || !UUID.test(invoiceId) || (conversationId != null && (typeof conversationId !== 'string' || !UUID.test(conversationId)))) {
+        fail(400, 'Invalid Invoice');
+    }
+    const { data: status, error } = await db.rpc('fn_messenger_invoice_payment_status', {
+        p_user: userId, p_invoice: invoiceId,
+    });
+    if (error) fail(error.code === '42501' ? 403 : 503, 'Invoice Unavailable');
+    const invoice = status?.invoice;
+    if (!status?.success || !status.payable || invoice?.id !== invoiceId || !invoice.number) fail(404, 'Invoice Unavailable');
+    const deliveries = await pages(() => db.from('accounting_invoice_deliveries').select('message_id,recipient_id').eq('invoice_id', invoiceId), 'recipient_id');
+    const messages = await byIds(db, 'social_messages', 'id,conversation_id,is_deleted,media_metadata', 'id',
+        deliveries.map(d => d.message_id).filter(Boolean));
+    const visible = messages.filter(m => !m.is_deleted && m.media_metadata?.invoice_id === invoiceId
+        && (!conversationId || conversationId === m.conversation_id));
+    const hidden = new Set();
+    for (const batch of idBatches(visible.map(m => m.id))) {
+        for (const row of await rows(db.from('messenger_hidden_messages').select('message_id').eq('user_id', userId).in('message_id', batch))) {
+            hidden.add(row.message_id);
+        }
+    }
+    const memberOf = new Set();
+    for (const batch of idBatches(visible.map(m => m.conversation_id))) {
+        for (const row of await rows(db.from('social_conversation_participants').select('conversation_id').eq('user_id', userId).in('conversation_id', batch))) {
+            memberOf.add(row.conversation_id);
+        }
+    }
+    const candidates = visible.filter(m => !hidden.has(m.id) && memberOf.has(m.conversation_id));
+    const threads = await accountingMap(db, candidates.map(m => m.conversation_id), userId);
+    const choices = new Map();
+    for (const message of candidates) {
+        const thread = threads.get(message.conversation_id);
+        if (!thread || !clubs.some(c => c.id === thread.scope_id) || !isVisibleInvoiceThread(thread, userId, thread.scope_id)) continue;
+        const delivery = deliveries.find(d => d.message_id === message.id && d.recipient_id === thread.recipient_id);
+        if (delivery) choices.set(message.conversation_id, { thread, message });
+    }
+    const options = [...choices.values()];
+    const personal = options.filter(({ thread }) => thread.recipient_id === userId);
+    const eligible = personal.length ? personal : options;
+    if (!eligible.length) fail(404, 'No Existing Invoice Conversation Is Available To This Account.');
+    if (eligible.length > 1) {
+        const people = await byIds(db, 'profiles', 'id,display_name,username', 'id', eligible.map(({ thread }) => thread.recipient_id));
+        return { success: true, question: { invoiceId, choices: eligible.map(({ thread }) => {
+            const profile = people.find(p => p.id === thread.recipient_id);
+            const club = clubs.find(c => c.id === thread.scope_id);
+            return { id: thread.conversation_id, label: [profile?.display_name || profile?.username, club.name].filter(Boolean).join(' · ') };
+        }) } };
+    }
+    const { message } = eligible[0];
+    const workspace = await getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId: message.conversation_id }, { clubs });
+    const week = invoiceWeekLabel(invoice.period_start, invoice.period_end);
+    return { ...workspace, question: { invoiceId, messageId: message.id,
+        text: 'Question about invoice ' + invoice.number + (week ? ' (' + week + ')' : '') + ':' } };
+}
+
 export async function getMessengerWorkspace(db, userId, request, internal = {}) {
     if (request.workspace === 'club' && request.folder === 'statements') {
         const inbox = await getMessengerWorkspace(db, userId, { ...request, folder: 'invoices' }, { ...internal, countsOnly: true });
@@ -364,6 +423,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
     }
     const clubs = internal.clubs || await getMessengerClubs(db, userId);
     const workspace = request.workspace || 'social';
+    if (workspace === 'invoice-question') return resolveInvoiceQuestion(db, userId, request, clubs);
     if (workspace === 'dock' || workspace === 'feed') {
         // Global reconnect/inbox reads must cover each currently authorized
         // workspace, including club discussions missed while offline.
