@@ -73,7 +73,9 @@ function CorrectReceipt({ row, receipt, request, onChanged }) {
 export default function InvoiceReceiptDetails({ row, request, onChanged, selectedReceipt, expanded = false }) {
     const all = Array.isArray(row?.receipts) ? row.receipts : [];
     const items = selectedReceipt ? all.filter(r => r.receipt_id === selectedReceipt) : all;
-    if (!items.length) return null;
+    if (!items.length) return !selectedReceipt && Number(row?.paid) > 0 ? <details data-receipt-details="">
+        <summary>Receipt Details</summary><p>This Payment Was Recorded Without An Itemized Receipt.</p>
+    </details> : null;
     const ordered = [...items].sort((a, b) => (Date.parse(b.received_at) || 0) - (Date.parse(a.received_at) || 0));
     const latest = ordered[0];
     const balance = remainingAmount(row);
@@ -95,6 +97,7 @@ export default function InvoiceReceiptDetails({ row, request, onChanged, selecte
                     <div>{receiptActorName(entry)} · {invoiceTimeLabel(entry.corrected_at) || 'Date Unavailable'}</div>
                     <div>{entry.reason}</div>
                 </div>)}
+                {receipt.can_correct !== true && typeof receipt.cannot_correct_reason === 'string' && <span>{receipt.cannot_correct_reason}</span>}
                 <CorrectReceipt row={row} receipt={receipt} request={request} onChanged={onChanged} />
             </div>)}
         </div>

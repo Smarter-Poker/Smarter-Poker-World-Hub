@@ -393,3 +393,14 @@ test('partial receipt confirms a valid amount once and retries an uncertain requ
     assert.equal(changed, 1);
     assert.match(text(render()), /Record Partial Payment/);
 });
+
+test('historical payments without an itemized receipt preserve the paid record without a correction action', () => {
+    const { mock, render } = host();
+    const { default: Details } = compile('../src/components/messenger/InvoiceReceiptDetails.jsx', name => name === 'react' ? mock : display);
+    const view = render(mock.createElement(Details, {row: row({paid: 1200, receipts: []})}));
+    assert.match(text(view), /Recorded Without An Itemized Receipt/);
+    assert.equal(buttons(view).length, 0);
+    const legacy = render(mock.createElement(Details, {row: row({paid: 1200, receipts: [{amount:1200, by_name:'KingFish', can_correct:false, cannot_correct_reason:'Historical Receipt Is Read Only'}]})}));
+    assert.match(text(legacy), /Historical Receipt Is Read Only/);
+    assert.equal(buttons(legacy).length, 0);
+});
