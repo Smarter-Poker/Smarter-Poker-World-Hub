@@ -216,6 +216,23 @@ test('Villain Story pot displays reconcile with the actual bets, calls, dead bli
 });
 
 const deck = [...'23456789TJQKA'].flatMap(rank => [...'cdhs'].map(suit => rank + suit));
+test('the kicker and capstone lessons count only unseen cards and distinguish improvements from wins', () => {
+  const kicker = ALL_LESSON_CONTENT['lesson-3-1-4'].sections[0];
+  const { hero, villain, board } = kicker.cards;
+  const unseenTurn = deck.filter(card => ![...hero, ...villain, ...board].includes(card));
+  assert.equal(unseenTurn.length, 45);
+  assert.equal(unseenTurn.filter(card => card[0] === '5').length, 3);
+  assert.match(kicker.mathBox.result, /3 ÷ 45/);
+
+  const capstone = ALL_LESSON_CONTENT['lesson-5-4-3'].sections[0];
+  const held = [...capstone.cards.hero, ...capstone.cards.board];
+  const rivers = deck.filter(card => !held.includes(card));
+  const improvements = rivers.filter(river => ['Flush', 'Straight'].includes(evaluateBestHand([...held, river]).categoryName));
+  assert.equal(improvements.length, 12);
+  assert.equal(rivers.length, 46);
+  assert.match(capstone.mathBox.result, /12 of 46/);
+});
+
 test('each authored outs drill counts physical unseen cards that complete its specified draw', () => {
   for (const s of SCENARIOS) {
     const held = codes(s.hero);

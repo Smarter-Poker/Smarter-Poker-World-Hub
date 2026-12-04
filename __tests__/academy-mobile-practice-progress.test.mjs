@@ -146,3 +146,30 @@ test('a lost endless-practice receipt can be recovered only by its owner with id
   assert.equal(await storePracticeRun(db, { ...values, user_id: 'other' }, id), null);
   assert.deepEqual(stored, { ...values, id });
 });
+
+test('the home action follows earned lesson progress for guests and signed-in learners', async () => {
+  const { courseContinuation } = await import('../src/lib/academy/courseContinuation.mjs');
+  const { ALL_LESSONS } = await import('../src/content/academy/curriculum.js');
+  const [first, second, third] = ALL_LESSONS;
+  const lastVisited = { phaseId: first.phaseId, courseId: first.courseId, lessonId: first.id, tab: 'lesson' };
+  const guest = previewedLessons => courseContinuation({ signedIn: false, lastVisited, guestProgress: { previewedLessons } });
+  assert.match(guest([first.id]).href, /lesson=lesson-1-1-2$/);
+  const signIn = guest([first.id, second.id, third.id, 'unknown']);
+  assert.equal(signIn.label, 'Sign In To Continue');
+  assert.match(new URL(signIn.href, 'https://example.org').searchParams.get('redirect'), /lesson=lesson-1-1-3$/);
+  const signed = (completedLessonIds, other = {}) => courseContinuation({
+    signedIn: true,
+    lastVisited: { ...lastVisited, tab: 'lab' },
+    progress: { completedLessonIds, ...other },
+  });
+  const next = signed([first.id]);
+  assert.match(next.href, /lesson=lesson-1-1-2$/);
+  assert.ok(next.copy.includes(second.title));
+  assert.match(signed(ALL_LESSONS.filter(item => item.phaseNumber === 1).map(item => item.id)).href, /exam\/phase-1$/);
+  const allIds = ALL_LESSONS.map(item => item.id);
+  const phaseFive = { enrollment: { highestUnlockedPhase: 5 }, bestScoresByTarget: { 'phase-5': { passed: true } } };
+  assert.match(signed(allIds, phaseFive).href, /exam\/capstone$/);
+  const graduate = signed(allIds, { ...phaseFive, summary: { capstonePassed: true } });
+  assert.equal(graduate.title, 'Poker Academy Complete');
+  assert.match(graduate.href, /lesson=lesson-1-1-1$/);
+});

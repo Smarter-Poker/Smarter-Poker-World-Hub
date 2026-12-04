@@ -43,14 +43,32 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       assert.equal(snapshot.success, true);
       assert.equal(snapshot.userId, auditUserId);
       assert.equal(snapshot.summary.totalLessonsCount, 100);
+      if (full && !mobile) {
+        // This is a new browser context, after the mobile account completed its lessons.
+        const saved = new Set(snapshot.completedLessonIds);
+        const ids = (report.lessons || []).filter(lesson => lesson.completion?.receipt).map(lesson => lesson.id);
+        assert.equal(ids.length, 100, 'Every lesson needs a confirmed mobile completion');
+        assert.ok(ids.every(id => saved.has(id)), 'All completed lessons must survive reopening the course');
+        report.persistedLessonCompletions = ids.length;
+      }
       const activate = locator => mobile ? locator.tap() : locator.click();
-      await activate(page.getByRole('button', { name: 'Deal The Flop' }));
-      await page.getByLabel('3 shared cards', { exact: true }).waitFor();
-      await activate(page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'Practice Table' }));
+      const deal = page.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
+      for (const [action, cards] of [['Deal The Flop', 3], ['Deal The Turn', 4], ['Deal The River', 5]]) {
+        await activate(deal.getByRole('button', { name: action, exact: true }));
+        await deal.getByLabel(`${cards} shared cards`, { exact: true }).waitFor();
+      }
+      await activate(deal.getByRole('button', { name: 'Show Both Hands' }));
+      await deal.getByRole('heading', { name: 'Showdown', exact: true }).waitFor();
+      await deal.getByText(/your pair of queens beats king-high/i).waitFor();
+      await activate(deal.getByRole('button', { name: 'Deal Again' }));
+      await deal.getByLabel('0 shared cards', { exact: true }).waitFor();
+      const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
+      await activate(academyNav.locator('summary').filter({ hasText: /^More Academy$/i }));
+      await activate(academyNav.getByRole('link', { name: 'Practice Table' }));
       await page.getByRole('heading', { name: 'Your Turn' }).waitFor();
       await page.locator('[data-arena-hero-cards]').waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
-      report.checks.push({ width, accountProgress: true, lessonCount: 100, flopDealt: true, practiceTable: true });
+      report.checks.push({ width, accountProgress: true, lessonCount: 100, flopDealt: true, showdownAndReplay: true, practiceTable: true });
       if (full && mobile) {
         const { auditAcademyAssessments } = await import('../qa/academy-mobile-assessments.mjs');
         const { verifyAcademyFeltMobile } = await import('../verify-academy-felt-mobile.mjs');

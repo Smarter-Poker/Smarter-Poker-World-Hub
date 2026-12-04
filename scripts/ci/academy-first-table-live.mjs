@@ -3,6 +3,8 @@ import { expect } from '@playwright/test';
 import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../src/lib/academy/firstTablePath.mjs';
 import { getLessonContent } from '../../src/content/academy/lessonsIndex.js';
 
+import { learnIdeasAndStartPractice } from './academy-mobile-lessons.mjs';
+
 export async function auditFirstTablePath({ page, baseURL, report, auditUserId, saveEvidence }) {
   report.firstTable = { steps: [] };
   for (const skill of FIRST_TABLE_SKILLS) {
@@ -15,11 +17,15 @@ export async function auditFirstTablePath({ page, baseURL, report, auditUserId, 
     const previous = await response.json();
     assert.equal(previous.userId, auditUserId);
     const path = page.getByRole('region', { name: /Five skills for your first table/i });
+    await path.locator('summary').filter({ hasText: /^Explore The Optional Five-Skill Path$/i }).tap();
     const completed = firstTableProgress(previous.completedLessonIds).saved.length;
     await expect(path).toContainText(new RegExp(completed + ' of 5 lessons saved', 'i'));
     await path.locator('a[href="' + firstTableLessonHref(skill.id) + '"]').first().tap();
-    const quiz = getLessonContent(skill.id).quickCheck;
-    await page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Check', exact: true }).tap();
+    const lesson = getLessonContent(skill.id);
+    const quiz = lesson.quickCheck;
+    const reader = page.locator('article').filter({ has: page.getByRole('group', { name: 'Lesson steps' }) });
+    await learnIdeasAndStartPractice(reader, lesson);
+    await reader.getByRole('button', { name: 'Check My Understanding' }).tap();
     const save = page.getByRole('button', { name: /Save & (continue the five skills|start free play)/i });
     await expect(save).toBeDisabled();
     const answers = page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button');
@@ -42,6 +48,8 @@ export async function auditFirstTablePath({ page, baseURL, report, auditUserId, 
   await page.getByRole('link', { name: /Back to My Lesson/i }).tap();
   await page.waitForURL(baseURL + firstTableLessonHref(FIRST_TABLE_SKILLS.at(-1).id));
   await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-  await expect(page.getByRole('region', { name: /Five skills for your first table/i })).toContainText(/5 of 5 lessons saved/i);
+  const path = page.getByRole('region', { name: /Five skills for your first table/i });
+  await path.locator('summary').filter({ hasText: /^Explore The Optional Five-Skill Path$/i }).tap();
+  await expect(path.getByText(/5 of 5 lessons saved/i)).toBeVisible();
   report.firstTable.returnedToLessonAndMilestone = true;
 }

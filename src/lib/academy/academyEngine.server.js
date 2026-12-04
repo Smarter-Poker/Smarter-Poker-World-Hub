@@ -537,17 +537,17 @@ function classifyTopicDomain(topicLower) {
 
 function buildExampleHandFollowUp({ topicDisplay, domain, matchedLingo, content, meta, phase }) {
   const halfPotNeed = pct(requiredEquity(50, 100), 1);
-  const flushFlop = pct(hitByRiver(9), 1);
+  const flushTurn = pct(hitOnRiver(9), 1);
   const lowSpr = stackToPot(150, 50).toFixed(1);
 
   if (domain === 'pot_odds') {
     return {
       reply:
         `**Example Hand (Pot Odds & Rule of 4 & 2):**\n` +
-        `• **Preflop:** You call on the Button with A♥ 9♥ (100 BB deep).\n` +
-        `• **Flop (Pot 100):** K♥ 7♥ 2♣. Opponent bets 50 (half pot).\n` +
-        `• **The Math:** You have 9 clean heart outs. By the Rule of 4, 9 x 4 = ~36% chance to hit by the river (exact: ${flushFlop}). Facing a 50-chip bet into 100, you risk 50 to win a 200 total pot, needing **${halfPotNeed}** equity.\n` +
-        `• **Winning Play:** Call (or semi-bluff raise) because 36% > ${halfPotNeed} makes calling strongly +EV long-term.`,
+        `• **Your cards:** A♥ 9♥. The board is K♥ 7♥ 2♣ 4♦. One card remains.\n` +
+        `• **The bet:** Your opponent goes all-in for 50 chips into a pot of 100. A call would make the final pot 200.\n` +
+        `• **The math:** For this exercise, assume each of the nine unseen hearts wins and every other river loses. Your chance to win is 9 in 46, or ${flushTurn}.\n` +
+        `• **Your choice:** Fold. Paying 50 to contest 200 requires ${halfPotNeed} equity before rake. The draw falls short.`,
       phaseGuard: `Example Hand · Computed via pokerMath.js · Phase ${phase}.`,
       suggestedPrompts: [
         `Quiz me on this concept: ${topicDisplay}`,
@@ -673,8 +673,8 @@ function buildExampleHandFollowUp({ topicDisplay, domain, matchedLingo, content,
         `**Example Hand (Dry-Board C-Bet vs. Semi-Bluff):**\n` +
         `• **Preflop:** You open A♠ Q♠ from the Cutoff (2.5 BB); Big Blind calls.\n` +
         `• **Flop (Pot 5.5 BB):** K♠ 7♠ 2♦. Big Blind checks.\n` +
-        `• **Why Betting Works:** You hold the nut flush draw (9 clean outs) plus an Ace overcard on a board that hits your preflop raising range hard.\n` +
-        `• **Winning Play:** Bet 2 BB (33% pot) as a high-equity semi-bluff: you either win the pot immediately or draw to the nuts if called.`,
+        `• **Why Betting Works:** You hold the nut flush draw (nine unseen spades) plus an Ace overcard on a board that hits your preflop raising range hard.\n` +
+        `• **Winning Play:** Bet 2 BB (about 36% of the pot) as a high-equity semi-bluff: you either win the pot immediately or draw to the nuts if called.`,
       phaseGuard: `Example Hand · Postflop C-Bet & Semi-Bluff · Phase ${phase}.`,
       suggestedPrompts: [
         `Quiz me on this concept: ${topicDisplay}`,
@@ -737,12 +737,12 @@ function buildQuizMeFollowUp({ topicDisplay, domain, matchedLingo, content, meta
     return {
       reply:
         `**Quick Check (Pot Odds & Outs):**\n` +
-        `You hold 8♥ 7♥ on a K♥ 4♥ 2♣ flop (9 clean flush outs). The pot is 100 chips and your opponent bets 50 chips. What is the mathematically best decision?\n` +
-        `A) Fold because a flush only hits 10% of the time\n` +
-        `B) Call because your ~36% flop-to-river equity beats the ${halfPotNeed} pot odds required\n` +
-        `C) Fold unless you also hold an Ace\n` +
-        `D) Call only if you are sitting Under The Gun\n\n` +
-        `**Answer Key:** **B**. With 9 outs on the flop (Rule of 4: 9 x 4 = ~36%) and a half-pot bet requiring only ${halfPotNeed} equity, calling is clearly +EV.`,
+        `On the turn, assume exactly nine of the 46 unseen cards win for you. The pot is 100 chips and your opponent goes all-in for 50. What does the price tell you?\n` +
+        `A) Call because there are two more cards to come\n` +
+        `B) Fold because nine chances in 46 is less than the ${halfPotNeed} needed to call\n` +
+        `C) Call because all flush draws have 50% equity\n` +
+        `D) Raise to get a cheaper river\n\n` +
+        `**Answer Key:** **B**. One river remains. The call risks 50 for a final pot of 200. You win about one time in five and need one in four before rake.`,
       phaseGuard: `Mini Quiz · pokerMath.js Verified · Phase ${phase}.`,
       suggestedPrompts: [
         `Show me an example hand for: ${topicDisplay}`,
@@ -896,17 +896,15 @@ function buildQuizMeFollowUp({ topicDisplay, domain, matchedLingo, content, meta
     };
   }
   if (content?.quickCheck && Array.isArray(content.quickCheck.options) && content.quickCheck.options.length >= 2) {
-    const letters = ['A', 'B', 'C', 'D'];
-    const opts = content.quickCheck.options.slice(0, 4);
-    const correctIdx = Number(content.quickCheck.correctIndex ?? 0);
-    const correctLetter = letters[correctIdx] || 'A';
-    const optLines = opts.map((opt, idx) => `${letters[idx]}) ${String(opt)}`).join('\n');
+    const { options, answerIndex, prompt, feedback } = content.quickCheck;
+    const correctLetter = String.fromCharCode(65 + answerIndex);
+    const optLines = options.map((opt, idx) => `${String.fromCharCode(65 + idx)}) ${opt}`).join('\n');
     return {
       reply:
         `**Quick Check (${content.headline}):**\n` +
-        `${content.quickCheck.question}\n` +
+        `${prompt}\n` +
         `${optLines}\n\n` +
-        `**Answer Key:** **${correctLetter}**. ${content.quickCheck.explanation || content.proTip || ''}`,
+        `**Answer Key:** **${correctLetter}**. ${feedback}`,
       phaseGuard: `Mini Quiz · ${meta?.courseNumber || `Phase ${phase}`}.`,
       suggestedPrompts: [
         `Show me an example hand for: ${topicDisplay}`,
@@ -955,7 +953,7 @@ function buildOneSentenceFollowUp({ topicDisplay, domain, matchedLingo, content,
   const halfPotNeed = pct(requiredEquity(50, 100), 1);
 
   const byDomain = {
-    pot_odds: `Multiply your clean outs by 4 on the flop (or 2 on the turn) and call whenever that hit percentage exceeds your pot odds price (such as ${halfPotNeed} against a half-pot bet).`,
+    pot_odds: `A half-pot all-in requires ${halfPotNeed} equity before rake; estimate clean outs times two with one card to come or times four with two cards guaranteed.`,
     hand_rankings: `Every player builds the single strongest 5-card hand from their 2 hole cards and 5 board cards, with Flush beating Straight, kickers breaking ties, and suits never breaking ties.`,
     etiquette: `Announce your action verbally before touching chips, keep your cards protected, and speak up for the Floor whenever anything at a live table feels unclear.`,
     multiway: `Raise to isolate limpers with strong hands preflop, and postflop bet your strong value hands big while cutting pure bluffs near zero against three or more callers.`,
@@ -1081,7 +1079,7 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
         `Keep poker math dead-simple with two steps:\n` +
         `1. **Your Chance To Hit (Rule of 4 & 2):** Count cards that complete your hand ("outs"). Multiply by **4 on the flop** or **2 on the turn**. For a 9-out flush draw, 9×4 = about 36% by the river (exact: ${flushFlop}) and 9×2 = about 18% on the river (exact: ${flushTurn}).\n` +
         `2. **The Price To Call (Pot Odds):** Facing a **half-pot bet**, you need **${halfPotNeed}** equity to break even. Facing a **full-pot bet**, you need **${fullPotNeed}**.\n` +
-        `If your chance to hit is higher than the price to call, calling makes chips long-term!`,
+        `Compare the price with your chance of winning. A flop call can face another bet on the turn. Use the two-card estimate when the call guarantees both cards.`,
       phaseGuard: `Computed live via Smarter.Poker pokerMath.js at Phase ${phase} level.`,
       suggestedPrompts: [
         'What are dirty outs?',
