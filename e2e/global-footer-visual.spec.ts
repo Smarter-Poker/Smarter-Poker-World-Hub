@@ -128,6 +128,10 @@ const reachableRouteOverrides: Record<string, string> = {
   // Las Vegas does, and it renders the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/[city]/this-weekend': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
   '/hub/venues/[id]': '/hub/venues/1868',
+  // Unknown ids 404 before the world footer is painted.
+  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
+  '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
+  '/hub/series/[id]': '/hub/series/468',
 };
 
 // These legacy pages are still physical Pages Router routes, but their

@@ -6574,7 +6574,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .bravo-live-updated {
           font-size:12px;
-          color: rgba(255, 255, 255, 0.4);
+          color: #86daff;
           font-style: italic;
         }
         .bravo-live-games-grid {
