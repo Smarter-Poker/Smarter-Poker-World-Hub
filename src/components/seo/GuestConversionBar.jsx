@@ -59,6 +59,7 @@ export function isGuestBarHiddenRoute(rawPath) {
   if (path === '/') return true;
   if (path === '/404' || path === '/500' || path === '/_error') return true;
   if (path === '/jurisdiction-blocked' || path.startsWith('/jurisdiction-blocked/')) return true;
+  if (path.startsWith('/i/')) return true;
   if (path === '/auth' || path.startsWith('/auth/')) return true;
   if (path === '/hub/club-arena' || path.startsWith('/hub/club-arena/')) return true;
   if (path === '/commander' || path.startsWith('/commander/')) return true;
