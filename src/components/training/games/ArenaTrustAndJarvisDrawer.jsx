@@ -1,6 +1,45 @@
 import React from 'react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
+const HAND_CLASS_TOKEN_RE = /\b(AA|KK|QQ|JJ|TT|99|88|77|66|55|44|33|22|[AKQJT98765432]{2}[so])\b/g;
+
+function renderTextWithHandClassPills(text, onHighlightHandClass) {
+  const str = String(text ?? '');
+  if (!onHighlightHandClass || !str) return str;
+  const parts = str.split(HAND_CLASS_TOKEN_RE);
+  if (parts.length <= 1) return str;
+  return parts.map((part, idx) => {
+    if (idx % 2 === 1) {
+      return (
+        <button
+          key={`${part}-${idx}`}
+          type="button"
+          data-jarvis-hand-pill={part}
+          onClick={() => onHighlightHandClass(part)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            margin: '0 2px',
+            padding: '1px 6px',
+            borderRadius: 4,
+            background: 'rgba(14, 165, 233, 0.2)',
+            border: '1px solid rgba(56, 189, 248, 0.55)',
+            color: '#38bdf8',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+            verticalAlign: 'baseline',
+          }}
+          title={`Highlight ${part} on 13x13 Solver Matrix`}
+        >
+          {part}
+        </button>
+      );
+    }
+    return <React.Fragment key={`txt-${idx}`}>{part}</React.Fragment>;
+  });
+}
+
 /**
  * Code-split Trust Provenance Drawer + Ask Jarvis "Why" Panel +
  * All-Action EV Comparison Strip + Bluff-Catcher Indifference Boundary Inspector.
@@ -14,6 +53,7 @@ export default function ArenaTrustAndJarvisDrawer({
   onCloseTrust,
   onCloseJarvis,
   onOpenSpotLab,
+  onHighlightHandClass = null,
 }) {
   if (!showTrust && !showJarvis) return null;
 
@@ -26,6 +66,8 @@ export default function ArenaTrustAndJarvisDrawer({
     <div style={{ display: 'grid', gap: 10, marginTop: 10 }} data-arena-trust-jarvis="true">
       {showTrust && (
         <section
+          role="region"
+          aria-label="Verified PioSOLVER Provenance"
           data-training-trust-drawer="true"
           data-trust-provenance-drawer="true"
           style={{
@@ -108,6 +150,8 @@ export default function ArenaTrustAndJarvisDrawer({
 
       {showJarvis && (
         <section
+          role="region"
+          aria-label="Ask Jarvis Deterministic Solver Reasoning"
           data-jarvis-why-drawer="true"
           style={{
             background: 'rgba(15, 23, 42, 0.94)',
@@ -226,7 +270,8 @@ export default function ArenaTrustAndJarvisDrawer({
                       color: '#e2e8f0',
                     }}
                   >
-                    <strong style={{ color: '#38bdf8' }}>{b.label}:</strong> {b.detail}
+                    <strong style={{ color: '#38bdf8' }}>{b.label}:</strong>{' '}
+                    {renderTextWithHandClassPills(b.detail, onHighlightHandClass)}
                   </div>
                 ))}
               </div>

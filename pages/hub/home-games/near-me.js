@@ -601,73 +601,134 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </p>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              {groups.map((g) => (
-                <PokerNearMePanelShell key={g.id} as={Link} href={groupHref(g)} className="block">
-                  <div style={{ paddingBottom: '3cqw' }}>
-                    <div className="flex items-start gap-3">
-                      {/* The host's own photo is real data, so it prints; the
-                          fallback is the kit's painted home holder, never a
-                          drawn glyph. */}
-                      {safeImageUrl(g.avatar_url) ? (
-                        <img
-                          src={safeImageUrl(g.avatar_url)}
-                          alt=""
-                          width={44}
-                          height={44}
-                          loading="lazy"
-                          decoding="async"
-                          style={{ width: 44, height: 44, flex: '0 0 44px', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <PokerNearMeConsoleIcon name="home" />
-                      )}
+              {groups.map((g) => {
+                const maxSeats = Number(g.next_game_max_players || g.max_players || 9);
+                const seatsLeft = g.next_game_seats_left != null ? Number(g.next_game_seats_left) : null;
+                const rsvpTaken = g.next_game_rsvp_yes != null
+                  ? Number(g.next_game_rsvp_yes)
+                  : (seatsLeft != null ? Math.max(0, maxSeats - seatsLeft) : null);
+                const icsParams = new URLSearchParams({
+                  type: 'home_game',
+                  id: String(g.next_game_id || g.id || ''),
+                  title: g.next_game_title || g.name || 'Home Game',
+                  city: g.city || '',
+                  state: g.state || '',
+                });
+                if (g.next_game_date) icsParams.set('date', String(g.next_game_date).slice(0, 10));
+                if (g.next_game_time || g.typical_time) icsParams.set('time', String(g.next_game_time || g.typical_time));
 
-                      <div className="flex-1 min-w-0">
-                        <h3 className="pnc-data-row__value" style={{ textAlign: 'left' }}>{g.name}</h3>
-                        <p className="pnc-copy">
-                          {g.city}{g.state ? `, ${g.state}` : ''}
-                          {g.distance_miles != null ? ` · ${g.distance_miles} Mi` : ''}
-                        </p>
+                return (
+                  <PokerNearMePanelShell key={g.id} className="block">
+                    <div style={{ paddingBottom: '3cqw' }}>
+                      <Link href={groupHref(g)} className="block" style={{ textDecoration: 'none', color: 'inherit' }}>
+                        <div className="flex items-start gap-3">
+                          {safeImageUrl(g.avatar_url) ? (
+                            <img
+                              src={safeImageUrl(g.avatar_url)}
+                              alt=""
+                              width={44}
+                              height={44}
+                              loading="lazy"
+                              decoding="async"
+                              style={{ width: 44, height: 44, flex: '0 0 44px', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <PokerNearMeConsoleIcon name="home" />
+                          )}
+
+                          <div className="flex-1 min-w-0">
+                            <h3 className="pnc-data-row__value" style={{ textAlign: 'left' }}>{g.name}</h3>
+                            <p className="pnc-copy">
+                              {g.city}{g.state ? `, ${g.state}` : ''}
+                              {g.distance_miles != null ? ` · ${g.distance_miles} Mi` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        {g.description && (
+                          <p className="pnc-copy line-clamp-2" style={{ marginTop: '2cqw' }}>{g.description}</p>
+                        )}
+
+                        {(g.default_game_type || g.default_stakes) && (
+                          <div className="pnc-data-row">
+                            <span className="pnc-data-row__label">Stakes</span>
+                            <span className="pnc-data-row__value">
+                              {g.default_game_type ? g.default_game_type.toUpperCase() : ''}
+                              {g.default_game_type && g.default_stakes ? ' · ' : ''}
+                              {formatStakes(g.typical_buyin_min, g.typical_buyin_max, g.default_stakes)}
+                            </span>
+                          </div>
+                        )}
+                        {g.typical_day && (
+                          <div className="pnc-data-row">
+                            <span className="pnc-data-row__label">Schedule</span>
+                            <span className="pnc-data-row__value">{g.typical_day}{g.typical_time ? ` · ${formatTime(g.typical_time)}` : ''}</span>
+                          </div>
+                        )}
+                        <div className="pnc-data-row">
+                          <span className="pnc-data-row__label">Members</span>
+                          <span className="pnc-data-row__value">{g.member_count} {g.member_count === 1 ? 'Member' : 'Members'}</span>
+                        </div>
+
+                        {g.next_game_date && (
+                          <div className="pnc-data-row">
+                            <span className="pnc-data-row__label">Next Game</span>
+                            <span className="pnc-data-row__value">
+                              {formatDate(g.next_game_date)}{g.next_game_time ? ` · ${formatTime(g.next_game_time)}` : ''}
+                              {rsvpTaken != null ? ` · ${rsvpTaken}/${maxSeats} Seats` : ''}
+                            </span>
+                          </div>
+                        )}
+                      </Link>
+
+                      <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                        <span
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#38BDF8',
+                          }}
+                        >
+                          Address Revealed After Host Approval
+                        </span>
+                        <Link
+                          href={`/hub/commander/home-games/${encodeURIComponent(String(g.id))}`}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 8,
+                            background: '#1877F2',
+                            color: '#FFFFFF',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          RSVP In Commander
+                        </Link>
+                        <a
+                          href={`/api/social/calendar-ics?${icsParams.toString()}`}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 8,
+                            border: '1px solid #334155',
+                            background: '#0F172A',
+                            color: '#E2E8F0',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Add To Calendar (.ICS)
+                        </a>
                       </div>
                     </div>
-
-                    {g.description && (
-                      <p className="pnc-copy line-clamp-2" style={{ marginTop: '2cqw' }}>{g.description}</p>
-                    )}
-
-                    {(g.default_game_type || g.default_stakes) && (
-                      <div className="pnc-data-row">
-                        <span className="pnc-data-row__label">Stakes</span>
-                        <span className="pnc-data-row__value">
-                          {g.default_game_type ? g.default_game_type.toUpperCase() : ''}
-                          {g.default_game_type && g.default_stakes ? ' · ' : ''}
-                          {formatStakes(g.typical_buyin_min, g.typical_buyin_max, g.default_stakes)}
-                        </span>
-                      </div>
-                    )}
-                    {g.typical_day && (
-                      <div className="pnc-data-row">
-                        <span className="pnc-data-row__label">Schedule</span>
-                        <span className="pnc-data-row__value">{g.typical_day}{g.typical_time ? ` · ${formatTime(g.typical_time)}` : ''}</span>
-                      </div>
-                    )}
-                    <div className="pnc-data-row">
-                      <span className="pnc-data-row__label">Members</span>
-                      <span className="pnc-data-row__value">{g.member_count} {g.member_count === 1 ? 'Member' : 'Members'}</span>
-                    </div>
-
-                    {g.next_game_date && (
-                      <div className="pnc-data-row">
-                        <span className="pnc-data-row__label">Next Game</span>
-                        <span className="pnc-data-row__value">
-                          {formatDate(g.next_game_date)}{g.next_game_time ? ` · ${formatTime(g.next_game_time)}` : ''}
-                          {g.next_game_seats_left != null ? ` · ${g.next_game_seats_left} Seats Left` : ''}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </PokerNearMePanelShell>
-              ))}
+                  </PokerNearMePanelShell>
+                );
+              })}
             </div>
           </div>
         )}

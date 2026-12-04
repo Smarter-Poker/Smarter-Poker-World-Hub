@@ -185,7 +185,7 @@ test('OG result cards distinguish DB-verified VERIFIED RESULT seals from unverif
 
     const ogRoute = read('pages/api/trivia/og-result-card.js');
     assert.match(ogRoute, /from\('trivia_sessions'\)/);
-    assert.match(ogRoute, /\.eq\('status', 'submitted'\)/);
+    assert.match(ogRoute, /\.in\('status', \['submitted', 'completed', 'expired'\]\)/);
     assert.match(ogRoute, /from\('trivia_pvp_matches'\)/);
     assert.match(ogRoute, /\.in\('status', \['complete', 'completed'\]\)/);
     assert.match(ogRoute, /verified: true/);

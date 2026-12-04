@@ -13,6 +13,7 @@
  * ===========================================================================
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -31,9 +32,9 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import Card from '../Card';
+import AcademyHandDiagram from './AcademyHandDiagram';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
-import { getSuitPalette, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import { shareOrCopy } from '../../../lib/academy/shareUtils';
 import { authedFetch } from '../../../lib/authUtils';
@@ -64,12 +65,6 @@ function seededShuffle(items, rand) {
     arr[j] = tmp;
   }
   return arr;
-}
-
-function parseCard(code) {
-  const s = String(code || '').trim();
-  if (s.length === 3 && s.startsWith('10')) return { rank: 'T', suit: s[2].toLowerCase() };
-  return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
 }
 
 function generateFreshSeed() {
@@ -870,43 +865,6 @@ export default function ChallengeFriendDuelCard({
     };
   }, [inboundChallenge, isFinished, score, total, seed]);
 
-  const renderCards = (codes, label) => (
-    <div style={{ display: 'grid', gap: 5 }}>
-      <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
-        {label}
-      </span>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {codes.map((c, idx) => {
-          const { rank, suit } = parseCard(c);
-          const fourColorRing =
-            prefs.fourColorDeck && (suit === 'd' || suit === 'c')
-              ? suit === 'd'
-                ? '#3b82f6'
-                : '#22c55e'
-              : prefs.fourColorDeck
-              ? getSuitPalette(suit, true, false).fg
-              : null;
-          return (
-            <Card
-              key={`${c}-${idx}`}
-              rank={rank}
-              suit={suit}
-              size="small"
-              animate="none"
-              cardBackUrl={arenaTheme?.cardBackUrl}
-              fourColorDeck={prefs.fourColorDeck}
-              style={
-                fourColorRing
-                  ? { boxShadow: `0 0 0 2px ${fourColorRing}`, borderRadius: 6 }
-                  : undefined
-              }
-            />
-          );
-        })}
-      </div>
-    </div>
-  );
-
   const isCurrentCorrect =
     selectedChoice !== null &&
     (mode === 'showdown'
@@ -926,6 +884,7 @@ export default function ChallengeFriendDuelCard({
         gap: 14,
       }}
     >
+      {currentItem && (<AcademySpotHelp href="/hub/poker-academy" label={`Friend Duel · ${mode} · Round ${roundIdx + 1}`} excerpt={mode === 'showdown' ? `Hero: ${currentItem.heroCards.join(' ')} · Opponent: ${currentItem.villainCards.join(' ')} · Board: ${currentItem.board.join(' ')}` : currentItem.incident} />)}
       {/* Header Row */}
       <div
         style={{
@@ -963,7 +922,7 @@ export default function ChallengeFriendDuelCard({
               resetWith('showdown', seed, Boolean(inboundChallenge && inboundChallenge.mode !== 'showdown'))
             }
             style={{
-              minHeight: 38,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: mode === 'showdown' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
@@ -987,7 +946,7 @@ export default function ChallengeFriendDuelCard({
               resetWith('floor', seed, Boolean(inboundChallenge && inboundChallenge.mode !== 'floor'))
             }
             style={{
-              minHeight: 38,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: mode === 'floor' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
@@ -1011,7 +970,7 @@ export default function ChallengeFriendDuelCard({
               onClick={onClose}
               aria-label="Close Friend Duel"
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 minWidth: 38,
                 borderRadius: 6,
                 border: '1px solid rgba(148, 163, 184, 0.28)',
@@ -1127,7 +1086,7 @@ export default function ChallengeFriendDuelCard({
             type="button"
             onClick={() => resetWith(mode, generateFreshSeed(), true)}
             style={{
-              minHeight: 34,
+              minHeight: 44,
               padding: '0 10px',
               borderRadius: 5,
               border: '1px solid rgba(148, 163, 184, 0.35)',
@@ -1259,7 +1218,7 @@ export default function ChallengeFriendDuelCard({
                 setMintedReceipt(null);
               }}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
                 border: '1px solid rgba(56, 189, 248, 0.35)',
@@ -1466,7 +1425,7 @@ export default function ChallengeFriendDuelCard({
                 value={activeShareUrl || encodedDuelLink}
                 onFocus={(e) => e.target.select()}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: '1px solid rgba(56, 189, 248, 0.35)',
@@ -1500,11 +1459,9 @@ export default function ChallengeFriendDuelCard({
                 <span style={{ fontSize: 12, color: '#94A3B8' }}>Who Wins This Showdown Pot?</span>
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
-                {renderCards(currentItem.heroCards, 'Hero Hand')}
-                {renderCards(currentItem.board, 'Community Board')}
-                {renderCards(currentItem.villainCards, 'Opponent Hand')}
-              </div>
+              <AcademyHandDiagram hero={currentItem.heroCards} board={currentItem.board}
+                opponentCards={currentItem.villainCards} dealerPosition={null}
+                theme={arenaTheme} fourColorDeck={prefs.fourColorDeck} />
 
               {/* 3 Direct Decision Buttons (no inline 3-option array) */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
@@ -1609,7 +1566,7 @@ export default function ChallengeFriendDuelCard({
                 {currentItem.incident}
               </p>
 
-              <div style={{ display: 'grid', gap: 8 }}>
+              <div role="group" aria-label="Floor Ruling Answers" style={{ display: 'grid', gap: 8 }}>
                 {currentItem.shuffledOptions.map((optText, optIdx) => {
                   const isPicked = selectedChoice === optText;
                   const isRight = optText === currentItem.correctText;
@@ -1696,7 +1653,7 @@ export default function ChallengeFriendDuelCard({
                   type="button"
                   onClick={handleNextRound}
                   style={{
-                    minHeight: 42,
+                    minHeight: 44,
                     padding: '0 16px',
                     borderRadius: 6,
                     border: 'none',

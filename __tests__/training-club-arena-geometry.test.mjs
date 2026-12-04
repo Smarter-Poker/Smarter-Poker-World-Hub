@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   CLUB_ARENA_GEOMETRY_SOURCE,
   CLUB_ARENA_SEAT_LAYOUTS,
+  TRAINING_SEAT_CONFIGS,
   clubArenaHeroClearPx,
   clubArenaChipPosition,
   clubArenaDealerPosition,
@@ -56,6 +57,20 @@ test('Training pins the current Club Arena geometry source and supported rings',
     { x: 92, y: 58 },
     { x: 89.5, y: 82.5 },
   ]);
+});
+
+test('Academy rail layouts preserve each supported seated player and betting lane', () => {
+  for (let count = 2; count <= 9; count++) {
+    const seats = CLUB_ARENA_SEAT_LAYOUTS[count];
+    assert.equal(seats.length, count);
+    assert.deepEqual(seats[0], { x: 50, y: 100 });
+    assert.equal(new Set(seats.map(({ x, y }) => x + ',' + y)).size, count);
+    assert.ok(seats.every(seat => seat.y <= 25 || seat.y >= 58));
+  }
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[4][1], { x: 8, y: 58 });
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[5][2], { x: 20.5, y: 6 });
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[7][3], { x: 27, y: 6 });
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[8][1], { x: 10.5, y: 82.5 });
 });
 
 test('Club Arena responsive box keeps the short small ring and full 9-max ring', () => {
@@ -137,4 +152,17 @@ test('Club Arena marker math remains exact at desktop and phone geometry', () =>
   closeTo(mobileChip.y, 32.60310596733186, 'mobile chip y');
   closeTo(mobileDealer.x, 20.028727774556078, 'mobile dealer x');
   closeTo(mobileDealer.y, 28.053546872701624, 'mobile dealer y');
+});
+
+test('every Club Arena ring initializes with a distinct named Training seat at each coordinate', () => {
+  assert.deepEqual(Object.keys(TRAINING_SEAT_CONFIGS), Object.keys(CLUB_ARENA_SEAT_LAYOUTS));
+  for (const [size, ring] of Object.entries(CLUB_ARENA_SEAT_LAYOUTS)) {
+    const seats = TRAINING_SEAT_CONFIGS[size];
+    assert.deepEqual(seats.map(({ x, y }) => ({ x, y })), ring);
+    assert.equal(new Set(seats.map(seat => seat.name)).size, ring.length);
+    for (const [index, seat] of seats.entries()) {
+      assert.equal(seat.id, index);
+      assert.match(seat.name, /^(BTN(?:\/SB)?|SB|BB|UTG(?:\+1)?|MP(?:\+1)?|HJ|CO)$/);
+    }
+  }
 });

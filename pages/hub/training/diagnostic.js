@@ -4,16 +4,24 @@
  * Computes real `bb/100` EV-loss handicap by Position and Street from
  * `public.training_answers` and generates a 14-day personalized study plan.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import { formatCoachDossierCsv, formatCoachDossierJson } from '../../../src/lib/training/wave9Logic.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
+
+const RADAR_PILLARS = [
+  { id: 'preflop', label: 'Preflop', streetKey: 'preflop', academyHref: '/hub/training/academy', academyTitle: 'Preflop Open, 3-Bet & Range Construction' },
+  { id: 'flop', label: 'Flop C-Bet', streetKey: 'flop', academyHref: '/hub/training/academy', academyTitle: 'Flop C-Betting & Board Texture Geometry' },
+  { id: 'turn', label: 'Turn Barrel', streetKey: 'turn', academyHref: '/hub/training/academy', academyTitle: 'Turn Barreling, Overbets & Delayed Lines' },
+  { id: 'river', label: 'River Bluff-Catch', streetKey: 'river', academyHref: '/hub/training/academy', academyTitle: 'River Polarization, Blockers & MDF Defense' },
+  { id: 'icm', label: 'ICM / Short-Stack', streetKey: 'icm', academyHref: '/hub/training/academy', academyTitle: 'MTT ICM Pressure & Final Table Survival' },
+];
 
 function downloadDossierFile(filename, mime, content) {
   if (typeof window === 'undefined') return;
@@ -28,11 +36,130 @@ function downloadDossierFile(filename, mime, content) {
   URL.revokeObjectURL(url);
 }
 
+function buildAdaptiveStudyHref(step) {
+  const baseHref = step?.href || `/hub/training/arena/${encodeURIComponent(step?.gameId || 'cash-002')}?level=1`;
+  const [pathname, existingQuery] = String(baseHref).split('?');
+  const params = new URLSearchParams(existingQuery || '');
+  params.set('mode', 'adaptive');
+  if (step?.street) params.set('street', String(step.street).toLowerCase());
+  if (step?.position) params.set('position', String(step.position).toUpperCase());
+  return `${pathname}?${params.toString()}`;
+}
+
+function PillarRadarChart({ axes }) {
+  const cx = 170;
+  const cy = 148;
+  const maxR = 96;
+  const n = axes.length;
+
+  const pointAt = (index, ratio) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * index) / n;
+    return {
+      x: +(cx + Math.cos(angle) * maxR * ratio).toFixed(2),
+      y: +(cy + Math.sin(angle) * maxR * ratio).toFixed(2),
+    };
+  };
+
+  const rings = [0.25, 0.5, 0.75, 1];
+  const dataPoints = axes.map((axis, i) => {
+    const pct = axis.accuracyPct !== null ? Math.max(8, Math.min(100, Number(axis.accuracyPct))) : 15;
+    return pointAt(i, pct / 100);
+  });
+  const polygonStr = dataPoints.map((pt) => `${pt.x},${pt.y}`).join(' ');
+
+  return (
+    <div
+      data-diagnostic-radar="true"
+      style={{
+        display: 'grid',
+        gap: 10,
+        justifyItems: 'center',
+        padding: '12px 8px',
+        background: 'rgba(15, 23, 42, 0.72)',
+        border: '1px solid rgba(56, 189, 248, 0.25)',
+        borderRadius: 8,
+      }}
+    >
+      <svg
+        viewBox="0 0 340 296"
+        width="100%"
+        style={{ maxWidth: 360, height: 'auto' }}
+        role="img"
+        aria-label={`5-Pillar GTO Accuracy Radar: ${axes.map((a) => `${a.label} ${a.accuracyPct !== null ? `${a.accuracyPct}%` : 'Unmeasured'}`).join(', ')}`}
+      >
+        {rings.map((ring) => {
+          const pts = axes.map((_, i) => pointAt(i, ring)).map((pt) => `${pt.x},${pt.y}`).join(' ');
+          return (
+            <polygon
+              key={ring}
+              points={pts}
+              fill="none"
+              stroke="rgba(148, 163, 184, 0.24)"
+              strokeWidth="1"
+            />
+          );
+        })}
+
+        {axes.map((axis, i) => {
+          const outer = pointAt(i, 1);
+          const labelPt = pointAt(i, 1.24);
+          const anchor = Math.abs(labelPt.x - cx) < 14 ? 'middle' : labelPt.x > cx ? 'start' : 'end';
+          return (
+            <g key={axis.id}>
+              <line x1={cx} y1={cy} x2={outer.x} y2={outer.y} stroke="rgba(148, 163, 184, 0.28)" strokeWidth="1" />
+              <text
+                x={labelPt.x}
+                y={labelPt.y - 4}
+                textAnchor={anchor}
+                fill="#e2e8f0"
+                fontSize="11"
+                fontWeight="700"
+              >
+                {axis.label}
+              </text>
+              <text
+                x={labelPt.x}
+                y={labelPt.y + 10}
+                textAnchor={anchor}
+                fill={axis.accuracyPct !== null ? '#38bdf8' : '#94a3b8'}
+                fontSize="10"
+                fontWeight="700"
+              >
+                {axis.accuracyPct !== null ? `${axis.accuracyPct}%` : 'Pending'}
+              </text>
+            </g>
+          );
+        })}
+
+        <polygon
+          points={polygonStr}
+          fill="rgba(56, 189, 248, 0.24)"
+          stroke="#38bdf8"
+          strokeWidth="2.2"
+        />
+
+        {dataPoints.map((pt, i) => (
+          <circle
+            key={axes[i].id}
+            cx={pt.x}
+            cy={pt.y}
+            r="4"
+            fill={axes[i].accuracyPct !== null && axes[i].accuracyPct >= 75 ? '#22c55e' : '#38bdf8'}
+            stroke="#0f172a"
+            strokeWidth="1.5"
+          />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 export default function DiagnosticPage() {
   useTrainingBus('diagnostic');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [sm2Queue, setSm2Queue] = useState({ dueCount: 0, totalTrackedLeaks: 0, spots: [], loaded: false });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,12 +182,76 @@ export default function DiagnosticPage() {
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
+
+    if (getAccessToken()) {
+      authedFetch('/api/training/leak-review-queue', { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (controller.signal.aborted) return;
+          if (json?.success) {
+            setSm2Queue({
+              dueCount: Number(json.dueCount || 0),
+              totalTrackedLeaks: Number(json.totalTrackedLeaks || 0),
+              spots: Array.isArray(json.spots) ? json.spots : [],
+              loaded: true,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
     return () => controller.abort();
   }, []);
 
   const lp = data?.leakProfile || null;
   const recentAnswers = Array.isArray(data?.recentAnswers) ? data.recentAnswers : [];
   const hasExportData = Boolean(lp && (recentAnswers.length > 0 || lp.byPosition?.length > 0));
+
+  const radarAxes = useMemo(() => {
+    const streetMap = new Map(
+      (lp?.byStreet || []).map((row) => [String(row.key || '').toLowerCase(), row]),
+    );
+    const apiPillarMap = new Map(
+      (data?.pillars || []).map((p) => [String(p.id || '').toLowerCase(), p]),
+    );
+    return RADAR_PILLARS.map((pillar) => {
+      const st = streetMap.get(pillar.streetKey);
+      const apiP = apiPillarMap.get(pillar.id);
+      const acc = st?.accuracyPct !== undefined && st?.accuracyPct !== null
+        ? Number(st.accuracyPct)
+        : apiP?.accuracyPct !== undefined && apiP?.accuracyPct !== null
+          ? Number(apiP.accuracyPct)
+          : pillar.id === 'icm' && lp?.accuracyPct !== null && lp?.accuracyPct !== undefined
+            ? Number(lp.accuracyPct)
+            : null;
+      return {
+        ...pillar,
+        accuracyPct: acc,
+        hands: Number(st?.hands || 0),
+      };
+    });
+  }, [lp, data?.pillars]);
+
+  const weakestPillar = useMemo(() => {
+    const measured = radarAxes.filter((a) => a.accuracyPct !== null);
+    if (measured.length === 0) return radarAxes[1];
+    return [...measured].sort((a, b) => a.accuracyPct - b.accuracyPct)[0];
+  }, [radarAxes]);
+
+  const sm2DrillHref = useMemo(() => {
+    const topSpot = sm2Queue.spots?.[0];
+    if (topSpot?.gameId) {
+      const params = new URLSearchParams({
+        level: '1',
+        mode: 'adaptive',
+        source: 'sm2-leak-review',
+      });
+      if (topSpot.street) params.set('street', String(topSpot.street).toLowerCase());
+      if (topSpot.heroPosition) params.set('position', String(topSpot.heroPosition).toUpperCase());
+      return `/hub/training/arena/${encodeURIComponent(topSpot.gameId)}?${params.toString()}`;
+    }
+    return '/hub/training/arena/cash-002?level=1&mode=adaptive&source=sm2-leak-review';
+  }, [sm2Queue.spots]);
 
   const buildDossierHands = () => {
     if (recentAnswers.length > 0) {
@@ -98,18 +289,106 @@ export default function DiagnosticPage() {
           title="GTO Diagnostic & Leak Index"
           note="Real BB/100 EV-Loss Handicap & Personalized 14-Day Study Plan"
         />
-        <div className={at.page} data-training-diagnostic="true">
-          <section className={`sd-panel ${at.panel}`}>
-            <h2 className={at.sectionTitle}>5-Pillar Calibration Gauntlet</h2>
-            <p className={at.small}>
-              Complete 3 To 5 Hands In Each Pillar Below To Calibrate Your Exact Position And Street EV-Loss Profile.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+        <main className={at.page} data-training-diagnostic="true" aria-label="GTO Diagnostic & Leak Radar">
+          <section className={`sd-panel ${at.panel}`} aria-labelledby="diagnostic-radar-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <h2 id="diagnostic-radar-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  5-Pillar Calibration Gauntlet &amp; Skill Radar
+                </h2>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Complete 15 Adaptive Placement Hands Across All Five Solver Pillars To Benchmark Your Exact Position And Street EV-Loss Profile.
+                </p>
+              </div>
+              <Link
+                href="/hub/training/arena/cash-002?level=1&mode=adaptive&hands=15&source=diagnostic-gauntlet"
+                className="sd-button sd-primary"
+                data-diagnostic-gauntlet-cta="true"
+                aria-label="Start 5-Min 15-Hand Placement Gauntlet"
+                style={{ textDecoration: 'none' }}
+              >
+                Start 5-Min 15-Hand Placement Gauntlet →
+              </Link>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, alignItems: 'center', marginTop: 10 }}>
+              <PillarRadarChart axes={radarAxes} />
+
+              <div style={{ display: 'grid', gap: 10 }}>
+                <div
+                  data-diagnostic-sm2-card="true"
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.78)',
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ color: '#e2e8f0', fontSize: 13 }}>SM-2 Spaced-Repetition Leak Queue</strong>
+                    <span style={{ color: sm2Queue.dueCount > 0 ? '#38bdf8' : '#6ee7b7', fontWeight: 800, fontSize: 13 }}>
+                      {sm2Queue.dueCount} Due Now
+                    </span>
+                  </div>
+                  <p className={at.small} style={{ margin: 0 }}>
+                    {sm2Queue.dueCount > 0
+                      ? `You Have ${countLabel(sm2Queue.dueCount, 'Due Leak')} Scheduled For Spaced-Repetition Review Out Of ${sm2Queue.totalTrackedLeaks} Tracked Spots.`
+                      : 'Sign In Or Complete Graded Drills To Populate Your SM-2 Leak Review Cadence.'}
+                  </p>
+                  <Link
+                    href={sm2DrillHref}
+                    className="sd-button sd-primary"
+                    data-drill-sm2-leaks="true"
+                    aria-label="Drill Due SM-2 Leaks"
+                    style={{ textDecoration: 'none', justifySelf: 'start' }}
+                  >
+                    Drill Due SM-2 Leaks ({sm2Queue.dueCount}) →
+                  </Link>
+                </div>
+
+                {weakestPillar && (
+                  <div
+                    data-diagnostic-academy-bridge="true"
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: '1px solid rgba(34, 197, 94, 0.28)',
+                      display: 'grid',
+                      gap: 6,
+                    }}
+                  >
+                    <strong style={{ color: '#6ee7b7', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                      Recommended Poker Academy Course ({weakestPillar.label})
+                    </strong>
+                    <span style={{ color: '#e2e8f0', fontSize: 13, fontWeight: 700 }}>{weakestPillar.academyTitle}</span>
+                    <Link
+                      href={weakestPillar.academyHref}
+                      className="sd-button"
+                      aria-label={`Open Poker Academy Course For ${weakestPillar.label}`}
+                      style={{ textDecoration: 'none', justifySelf: 'start' }}
+                    >
+                      Open Poker Academy Course →
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div
+              role="list"
+              aria-label="Diagnostic Pillar Quick Launchers"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 12 }}
+            >
               {(data?.pillars || []).map((p) => (
                 <Link
                   key={p.id}
-                  href={`${p.recommendedRoute}?source=diagnostic`}
+                  role="listitem"
+                  href={`${p.recommendedRoute}?source=diagnostic&mode=adaptive`}
                   className="sd-button"
+                  aria-label={`Launch ${p.label} Calibration Arena`}
                   style={{ display: 'flex', flexDirection: 'column', gap: 4, textDecoration: 'none', alignItems: 'flex-start', padding: '10px 12px' }}
                 >
                   <strong>{p.label}</strong>
@@ -120,24 +399,24 @@ export default function DiagnosticPage() {
           </section>
 
           {loading && (
-            <section className={`sd-panel ${at.panel}`}>
+            <section className={`sd-panel ${at.panel}`} aria-live="polite">
               <p className={at.small}>Loading Your Verified Training Telemetry...</p>
             </section>
           )}
 
           {!loading && loadError && (
-            <section className={`sd-panel ${at.panel}`}>
+            <section className={`sd-panel ${at.panel}`} role="alert">
               <p className={at.small}>{loadError}</p>
             </section>
           )}
 
           {!loading && !loadError && data?.authenticated === false && (
-            <section className={`sd-panel ${at.panel}`}>
-              <h2 className={at.sectionTitle}>Sign In For Your Personal BB/100 Leak Index</h2>
+            <section className={`sd-panel ${at.panel}`} aria-labelledby="diagnostic-signin-heading">
+              <h2 id="diagnostic-signin-heading" className={at.sectionTitle}>Sign In For Your Personal BB/100 Leak Index</h2>
               <p className={at.small}>
                 Sign In To Compute Your Measured Position &amp; Street EV-Loss Handicap And Export Your Coach Dossier.
               </p>
-              <Link href="/auth/login?redirect=/hub/training/diagnostic" className="sd-button sd-primary">
+              <Link href="/auth/login?redirect=/hub/training/diagnostic" className="sd-button sd-primary" aria-label="Sign In To View Leak Index">
                 Sign In To View Leak Index →
               </Link>
             </section>
@@ -145,7 +424,7 @@ export default function DiagnosticPage() {
 
           {!loading && lp && (
             <>
-              <div className={`${at.metrics} ${at.metrics3}`}>
+              <div className={`${at.metrics} ${at.metrics3}`} role="region" aria-label="Diagnostic Summary Metrics">
                 <div className={`sd-metric ${at.metric}`}>
                   <span className={at.metricLabel}>Graded Hands</span>
                   <strong className={at.metricValue}>{lp.totalHands}</strong>
@@ -162,11 +441,12 @@ export default function DiagnosticPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} data-diagnostic-dossier-export="true">
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} data-diagnostic-dossier-export="true" role="group" aria-label="Export Coach Dossier">
                 <button
                   type="button"
                   className="sd-button"
                   disabled={!hasExportData}
+                  aria-label="Export Coach Dossier As CSV"
                   onClick={() => {
                     downloadDossierFile(
                       'smarter-poker-diagnostic-dossier.csv',
@@ -181,6 +461,7 @@ export default function DiagnosticPage() {
                   type="button"
                   className="sd-button"
                   disabled={!hasExportData}
+                  aria-label="Export Coach Dossier As JSON"
                   onClick={() => {
                     downloadDossierFile(
                       'smarter-poker-diagnostic-dossier.json',
@@ -206,8 +487,8 @@ export default function DiagnosticPage() {
               </div>
 
               {lp.byPosition?.length > 0 && (
-                <section className={`sd-panel ${at.panel}`}>
-                  <h2 className={at.sectionTitle}>Leak Breakdown By Position</h2>
+                <section className={`sd-panel ${at.panel}`} aria-labelledby="diagnostic-position-heading">
+                  <h2 id="diagnostic-position-heading" className={at.sectionTitle}>Leak Breakdown By Position</h2>
                   <div className={at.list}>
                     {lp.byPosition.map((row) => (
                       <div key={row.key} className={at.listRow} style={{ display: 'grid', gap: 4 }}>
@@ -224,8 +505,8 @@ export default function DiagnosticPage() {
               )}
 
               {lp.byStreet?.length > 0 && (
-                <section className={`sd-panel ${at.panel}`}>
-                  <h2 className={at.sectionTitle}>Leak Breakdown By Street</h2>
+                <section className={`sd-panel ${at.panel}`} aria-labelledby="diagnostic-street-heading">
+                  <h2 id="diagnostic-street-heading" className={at.sectionTitle}>Leak Breakdown By Street</h2>
                   <div className={at.list}>
                     {lp.byStreet.map((row) => (
                       <div key={row.key} className={at.listRow} style={{ display: 'grid', gap: 4 }}>
@@ -242,18 +523,33 @@ export default function DiagnosticPage() {
               )}
 
               {lp.studyPlan?.length > 0 && (
-                <section className={`sd-panel ${at.panel}`}>
-                  <h2 className={at.sectionTitle}>Personalized 14-Day Study Plan</h2>
+                <section className={`sd-panel ${at.panel}`} aria-labelledby="diagnostic-study-plan-heading">
+                  <h2 id="diagnostic-study-plan-heading" className={at.sectionTitle}>Personalized 14-Day Study Plan</h2>
                   <div className={at.list}>
                     {lp.studyPlan.map((step) => (
-                      <div key={`${step.dayRange}-${step.gameId}`} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <div key={`${step.dayRange}-${step.gameId}`} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <div>
                           <strong>{step.dayRange}: </strong>
                           <span>{step.focus}</span>
                         </div>
-                        <Link href={step.href} className="sd-button sd-primary">
-                          Train Now →
-                        </Link>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <Link
+                            href={buildAdaptiveStudyHref(step)}
+                            className="sd-button sd-primary"
+                            aria-label={`Train ${step.focus} In Adaptive Mode`}
+                            style={{ textDecoration: 'none' }}
+                          >
+                            Train Now →
+                          </Link>
+                          <Link
+                            href="/hub/training/academy"
+                            className="sd-button"
+                            aria-label={`Open Poker Academy For ${step.focus}`}
+                            style={{ textDecoration: 'none' }}
+                          >
+                            Academy Course
+                          </Link>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -261,7 +557,7 @@ export default function DiagnosticPage() {
               )}
             </>
           )}
-        </div>
+        </main>
       </div>
       <HubPageSummary page="training-diagnostic" />
     </>

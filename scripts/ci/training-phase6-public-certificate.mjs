@@ -6,7 +6,7 @@ import { runProductionDeliveryAttestation, validateDesignatedAuditAuthState, val
 
 export const AUDIT_UUID = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
 export function validateConfig(env) {
-  assert.ok(['authority', 'catalog', 'results-mobile', 'results-desktop'].includes(env.TRAINING_VERIFICATION || 'authority'), 'unknown verification');
+  assert.ok(['authority', 'academy', 'academy-full', 'catalog', 'results-mobile', 'results-desktop'].includes(env.TRAINING_VERIFICATION || 'authority'), 'unknown verification');
   assert.ok(!env.TRAINING_GAME_IDS?.trim() || env.TRAINING_VERIFICATION?.startsWith('results-'),
     'game filters only apply to results verification');
   assert.equal(env.GITHUB_REF, 'refs/heads/main', 'protected main required');
@@ -37,6 +37,10 @@ export async function collectPublic(env = process.env, runtime = {}) {
         name: `sp_firstrun_notif_v2_${AUDIT_UUID}`,
         value: String(Date.now()),
       });
+      if (['academy', 'academy-full'].includes(env.TRAINING_VERIFICATION)) {
+        const { verifyLiveAcademy } = await import('./academy-browser-live.mjs');
+        return await verifyLiveAcademy({ ...config, state: storageState, output: env.PUBLIC_EVIDENCE, auditUserId: AUDIT_UUID, full: env.TRAINING_VERIFICATION === 'academy-full' });
+      }
       console.log('TRAINING_CATALOG_TEST_ACCOUNT_CONFIRMED');
       const verifyCatalog = runtime.verifyCatalog || verifyLiveTrainingCatalog;
       return await verifyCatalog({

@@ -145,3 +145,9 @@ test('the law reads real copy', () => {
   for (const [rel, src] of SOURCES) assert.ok(src.length > 50000, `${rel} read`);
   assert.ok(REMOVED.length > 50, 'phrases listed');
 });
+
+test('video library page SEO metadata and JSON-LD never claim unmounted AI tactical analysis and noindex filtered views', () => {
+  const vl = fs.readFileSync(path.join(ROOT, 'pages/hub/video-library.js'), 'utf8');
+  assert.doesNotMatch(vl, /AI Tactical Analysis|Jarvis Adds Tactical/i, 'pages/hub/video-library.js must not claim AI Tactical Analysis');
+  assert.match(vl, /router\.query\.game\s*\|\|\s*router\.query\.stakes\s*\|\|\s*router\.query\.skill/, 'filtered query URLs must set noindex');
+});

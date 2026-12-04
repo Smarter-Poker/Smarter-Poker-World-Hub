@@ -74,13 +74,13 @@ export default async function handler(req, res) {
               const [definitionResult, historicalResult] = await Promise.all([
                   supabase
                       .from('training_challenge_definitions')
-                      .select('*')
+                      .select('id, name, description, challenge_type, target_type, target_value, target_category, diamond_reward, icon, is_active, created_at')
                       .eq('is_active', true)
                       .order('challenge_type', { ascending: true })
                       .limit(100),
                   supabase
                       .from('training_user_challenges')
-                      .select('*')
+                      .select('id, user_id, challenge_id, period_key, progress, completed, claimed, created_at, completed_at, claimed_at')
                       .eq('user_id', userId)
                       .in('period_key', [periods.weekly, periods.monthly])
                       .limit(100)

@@ -10,7 +10,6 @@
     min-height: 100vh;
     margin: 0 auto;
     padding-bottom: 70px;
-    overflow-x: clip;
     background: var(--tc-black, #000);
     font-family: Inter, -apple-system, sans-serif;
 }
@@ -26,6 +25,15 @@
 .content {
     position: relative;
     padding: 15px 0 40px;
+}
+
+/* Horizontal clip stays off the lobby shell. overflow-x: clip computes
+   overflow-y to auto, and WebKit then scrolls that box instead of the
+   document, so the footer stays shown while the reader travels down.
+   This rule is the clip the lobby contract requires, on a box that is
+   not the page scroller. */
+.horizontalClip {
+    overflow-x: clip;
 }
 
 .loading {

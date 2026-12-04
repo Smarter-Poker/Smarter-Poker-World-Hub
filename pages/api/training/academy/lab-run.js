@@ -17,6 +17,8 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
 import { loadAcademyProgressSnapshot } from './progress';
 
+import { storePracticeRun, validPracticeRunId } from '../../../../src/lib/academy/storePracticeRun.mjs';
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -126,25 +128,23 @@ export default async function handler(req, res) {
 
     const nowIso = new Date().toISOString();
 
-    const { data: runRow, error: insertErr } = await supabase
-      .from('academy_lab_runs')
-      .insert({
-        user_id: user.id,
-        lab_id: labId,
-        mode,
-        tier,
-        correct_count: correctCount,
-        total_count: totalCount,
-        accuracy_pct: accuracyPct,
-        best_streak: bestStreak,
-        duration_sec: durationSec,
-        metadata: safeMetadata,
-        created_at: nowIso,
-      })
-      .select('id, lab_id, tier, accuracy_pct, best_streak, created_at')
-      .maybeSingle();
-
-    if (insertErr) throw insertErr;
+    if (body.clientRunId !== undefined && !validPracticeRunId(body.clientRunId)) {
+      return res.status(400).json({ success: false, error: 'Invalid practice run ID' });
+    }
+    const runRow = await storePracticeRun(supabase, {
+      user_id: user.id,
+      lab_id: labId,
+      mode,
+      tier,
+      correct_count: correctCount,
+      total_count: totalCount,
+      accuracy_pct: accuracyPct,
+      best_streak: bestStreak,
+      duration_sec: durationSec,
+      metadata: safeMetadata,
+      created_at: nowIso,
+    }, body.clientRunId);
+    if (!runRow) return res.status(409).json({ success: false, error: 'Practice run ID already used' });
 
     let badgeAwarded = null;
     if (labId === 'felt-lab' && tier === 5 && totalCount >= 10 && accuracyPct >= 80) {

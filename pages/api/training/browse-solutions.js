@@ -239,6 +239,7 @@ export default async function handler(req, res) {
                 });
             }
             res.setHeader('Cache-Control', PUBLIC_LIBRARY_CACHE);
+            if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
             return res.status(200).json({ success: true, spot: matches[0] });
         }
 
@@ -292,6 +293,7 @@ export default async function handler(req, res) {
         const hasMore = queried.length > limit;
         const spots = queried.slice(0, limit).map(listSpot).filter(Boolean);
         res.setHeader('Cache-Control', PUBLIC_LIBRARY_CACHE);
+        if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
         return res.status(200).json({
             success: true,
             spots,

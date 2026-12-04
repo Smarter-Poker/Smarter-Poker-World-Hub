@@ -212,7 +212,7 @@ export default function SessionHandReview({ userId, displayEUR = false }) {
                             <div style={styles.handHeader}>
                                 <div style={styles.handId}>
                                     <span style={styles.handIdLabel}>HAND</span>
-                                    <span style={styles.handIdValue}>{hand.hand_id || `#${hand.id.slice(0, 6)}`}</span>
+                                    <span style={styles.handIdValue}>{hand.hand_id || `#${String(hand.id ?? '').slice(0, 6)}`}</span>
                                 </div>
                                 <span style={{
                                     ...styles.positionBadge,

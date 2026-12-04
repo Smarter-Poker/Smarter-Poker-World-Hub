@@ -84,10 +84,11 @@ export const MULTI_STACK_PROFILES = Object.freeze({
     tightenFactor: 0.84,
     suitedConnectorPenalty: -0.12,
     broadwayBoost: -0.04,
+    positions: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
     positionsByScenario: Object.freeze({
-      rfi: Object.freeze(['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB']),
-      vs3bet: Object.freeze(['UTG', 'CO', 'BTN']),
-      bb_defense: Object.freeze(['UTG', 'CO', 'BTN', 'SB']),
+      rfi: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB']),
+      vs3bet: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN']),
+      bb_defense: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
     }),
   }),
   mtt_bba_30: Object.freeze({
@@ -168,18 +169,93 @@ export function resolveMultiStackProfile(gameType, stackDepth) {
   return Object.hasOwn(MULTI_STACK_PROFILES, key) ? MULTI_STACK_PROFILES[key] : null;
 }
 
+const NINE_MAX_POSITION_SCALES = Object.freeze({
+  rfi: Object.freeze({
+    UTG: { baseKey: 'UTG', scale: 0.78 },
+    'UTG+1': { baseKey: 'UTG', scale: 0.88 },
+    'UTG+2': { baseKey: 'UTG', scale: 0.98 },
+    LJ: { baseKey: 'MP', scale: 0.96 },
+    MP: { baseKey: 'MP', scale: 1.0 },
+    HJ: { baseKey: 'HJ', scale: 1.0 },
+    CO: { baseKey: 'CO', scale: 1.0 },
+    BTN: { baseKey: 'BTN', scale: 1.0 },
+    SB: { baseKey: 'SB', scale: 1.0 },
+    BB: { baseKey: 'CO', scale: 0.85 },
+  }),
+  vs3bet: Object.freeze({
+    UTG: { baseKey: 'UTG_vs_3bet', scale: 0.85 },
+    'UTG+1': { baseKey: 'UTG_vs_3bet', scale: 0.92 },
+    'UTG+2': { baseKey: 'UTG_vs_3bet', scale: 0.98 },
+    LJ: { baseKey: 'CO_vs_3bet', scale: 0.90 },
+    MP: { baseKey: 'CO_vs_3bet', scale: 0.94 },
+    HJ: { baseKey: 'CO_vs_3bet', scale: 0.97 },
+    CO: { baseKey: 'CO_vs_3bet', scale: 1.0 },
+    BTN: { baseKey: 'BTN_vs_3bet', scale: 1.0 },
+    SB: { baseKey: 'BTN_vs_3bet', scale: 0.95 },
+  }),
+  bb_defense: Object.freeze({
+    UTG: { baseKey: 'vs_UTG', scale: 0.85 },
+    'UTG+1': { baseKey: 'vs_UTG', scale: 0.93 },
+    'UTG+2': { baseKey: 'vs_UTG', scale: 1.02 },
+    LJ: { baseKey: 'vs_CO', scale: 0.88 },
+    MP: { baseKey: 'vs_CO', scale: 0.92 },
+    HJ: { baseKey: 'vs_CO', scale: 0.96 },
+    CO: { baseKey: 'vs_CO', scale: 1.0 },
+    BTN: { baseKey: 'vs_BTN', scale: 1.0 },
+    SB: { baseKey: 'vs_SB', scale: 1.0 },
+    BB: { baseKey: 'vs_BTN', scale: 1.0 },
+  }),
+});
+
+const PREMIUM_VALUE_HANDS = new Set(['AA', 'KK', 'QQ', 'AKs', 'AKo']);
+const POLAR_BLOCKER_HANDS = new Set(['A5s', 'A4s', 'A3s', 'A2s', 'K5s', 'K4s', 'K3s', 'K2s', 'AJo', 'ATo', 'KQo']);
+const SUITED_WHEEL_BLOCKERS = new Set(['A5s', 'A4s', 'A3s', 'A2s']);
+const DEEP_FLATTING_IMPLIED_HANDS = new Set(['88', '99', 'TT', 'KJs', 'KTs', 'QJs', 'QTs', 'JTs']);
+
+function resolveBaselineSpotAndScale(profile, scenario, position) {
+  const cleanPos = String(position || '').trim().toUpperCase().replace(/^VS_/, '');
+  if (!cleanPos) return { baseSpot: null, positionScale: 1.0, cleanPos };
+
+  const isNineMax = profile?.gameType === 'cash_9max_live';
+  const nineMaxEntry = NINE_MAX_POSITION_SCALES[scenario]?.[cleanPos] || null;
+
+  if (scenario === 'rfi') {
+    const baseKey = isNineMax && nineMaxEntry ? nineMaxEntry.baseKey : cleanPos;
+    return {
+      baseSpot: RFI[baseKey] || (nineMaxEntry ? RFI[nineMaxEntry.baseKey] : null),
+      positionScale: isNineMax && nineMaxEntry ? nineMaxEntry.scale : 1.0,
+      cleanPos,
+    };
+  }
+  if (scenario === 'vs3bet') {
+    const directKey = `${cleanPos}_vs_3bet`;
+    const baseKey = isNineMax && nineMaxEntry ? nineMaxEntry.baseKey : directKey;
+    return {
+      baseSpot: FOUR_BET[baseKey] || (nineMaxEntry ? FOUR_BET[nineMaxEntry.baseKey] : null),
+      positionScale: isNineMax && nineMaxEntry ? nineMaxEntry.scale : 1.0,
+      cleanPos,
+    };
+  }
+  if (scenario === 'bb_defense') {
+    const directKey = `vs_${cleanPos}`;
+    const baseKey = isNineMax && nineMaxEntry ? nineMaxEntry.baseKey : directKey;
+    return {
+      baseSpot: BB_DEFENSE[baseKey] || (nineMaxEntry ? BB_DEFENSE[nineMaxEntry.baseKey] : null),
+      positionScale: isNineMax && nineMaxEntry ? nineMaxEntry.scale : 1.0,
+      cleanPos,
+    };
+  }
+  return { baseSpot: null, positionScale: 1.0, cleanPos };
+}
+
 /**
  * Compute deterministic multi-stack frequencies for one hand class from the
  * 100 BB baseline and the stack/format profile parameters.
  */
 export function getMultiStackHandFrequencies(profile, scenario, position, hand) {
-  const baseSpot = scenario === 'rfi'
-    ? RFI[position]
-    : scenario === 'vs3bet'
-      ? FOUR_BET[`${position}_vs_3bet`]
-      : BB_DEFENSE[`vs_${position}`];
-
-  if (!baseSpot || !profile) return { raise: 0, call: 0, fold: 1 };
+  if (!profile) return { raise: 0, call: 0, fold: 1 };
+  const { baseSpot, positionScale, cleanPos } = resolveBaselineSpotAndScale(profile, scenario, position);
+  if (!baseSpot) return { raise: 0, call: 0, fold: 1 };
 
   const base = getHandFrequencies(baseSpot, hand);
   if (profile.gameType === 'cash_6max' && profile.stackDepth === 100) {
@@ -190,19 +266,21 @@ export function getMultiStackHandFrequencies(profile, scenario, position, hand) 
   let widenedBorderline = false;
   if (active <= 0.005) {
     // Only widen playable borderline hands for BB ante defense, or 200BB deep
-    // suited connectors in non-UTG RFI / BB defense (never vs3bet or trash).
+    // suited connectors in non-EP RFI / BB defense (never vs3bet or trash).
     const canWidenBbAnte = scenario === 'bb_defense'
       && (profile.bbAnteBonus || 0) > 0
-      && isPlayableBbAnteBorderline(hand, position);
+      && isPlayableBbAnteBorderline(hand, cleanPos);
+    const isNineMaxEarly = profile.gameType === 'cash_9max_live'
+      && ['UTG', 'UTG+1', 'UTG+2'].includes(cleanPos);
     const canWidenDeep = profile.stackDepth >= 200
       && scenario !== 'vs3bet'
-      && !(profile.gameType === 'cash_9max_live' && position === 'UTG')
+      && !isNineMaxEarly
       && isSuitedConnectorOrSmallPair(hand);
     if (!canWidenBbAnte && !canWidenDeep) return { raise: 0, call: 0, fold: 1 };
     active = canWidenBbAnte ? 0.35 : 0.25;
     widenedBorderline = true;
   } else {
-    let mult = profile.tightenFactor || 1.0;
+    let mult = (profile.tightenFactor || 1.0) * positionScale;
     if (isSuitedConnectorOrSmallPair(hand)) mult -= (profile.suitedConnectorPenalty || 0);
     if (isOffsuitBroadway(hand)) mult += (profile.broadwayBoost || 0);
     if (scenario === 'bb_defense' && profile.bbAnteBonus) mult += profile.bbAnteBonus;
@@ -218,9 +296,33 @@ export function getMultiStackHandFrequencies(profile, scenario, position, hand) 
   if (active <= 0.02) return { raise: 0, call: 0, fold: 1 };
 
   const baseActive = (Number(base.raise) || 0) + (Number(base.call) || 0);
-  const raiseShare = baseActive > 0.01
+  let raiseShare = baseActive > 0.01
     ? (Number(base.raise) || 0) / baseActive
     : (scenario === 'rfi' ? 1 : (widenedBorderline && scenario === 'bb_defense' ? 0 : 0.2));
+
+  // Stack-depth-dependent 3-bet / 4-bet / jam vs flatting shift on facing-raise spots
+  if (scenario !== 'rfi' && !widenedBorderline) {
+    if (profile.stackDepth <= 40) {
+      // Short stacks (30-40BB): higher 3-bet/jam frequency on polarized blockers & premiums
+      if (PREMIUM_VALUE_HANDS.has(hand)) {
+        raiseShare = Math.min(1, raiseShare + 0.12);
+      } else if (POLAR_BLOCKER_HANDS.has(hand)) {
+        raiseShare = Math.min(0.95, raiseShare + 0.18);
+      } else if (isSuitedConnectorOrSmallPair(hand)) {
+        raiseShare = Math.max(0, raiseShare - 0.05);
+      }
+    } else if (profile.stackDepth >= 200) {
+      // Deep stacks (200BB): widen flatting on implied-odds hands & polarize 3-betting
+      if (PREMIUM_VALUE_HANDS.has(hand)) {
+        raiseShare = Math.min(1, raiseShare + 0.08);
+      } else if (SUITED_WHEEL_BLOCKERS.has(hand)) {
+        raiseShare = Math.min(0.92, raiseShare + 0.10);
+      } else if (isSuitedConnectorOrSmallPair(hand) || DEEP_FLATTING_IMPLIED_HANDS.has(hand)) {
+        raiseShare = Math.max(0, raiseShare - 0.12);
+      }
+    }
+  }
+
   const raise = +(active * raiseShare).toFixed(4);
   const call = +(active - raise).toFixed(4);
   const fold = +(Math.max(0, 1 - raise - call)).toFixed(4);

@@ -8,6 +8,7 @@ on:
       - '.github/workflows/shared-schema-lineage.yml'
       - 'scripts/ci/*shared-schema-lineage.py'
       - 'scripts/verify-training-solver-catalog-postgres.mjs'
+      - 'scripts/verify-training-authority-postgres.mjs'
       - 'scripts/training-m1-repin-qualification.mjs'
   push:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - '.github/workflows/shared-schema-lineage.yml'
       - 'scripts/ci/*shared-schema-lineage.py'
       - 'scripts/verify-training-solver-catalog-postgres.mjs'
+      - 'scripts/verify-training-authority-postgres.mjs'
       - 'scripts/training-m1-repin-qualification.mjs'
   workflow_dispatch:
 permissions:
@@ -32,13 +34,22 @@ jobs:
       - name: Load the immutable canonical shared schema qualification source
         uses: actions/checkout@v4
         with:
-          repository: Smarter-Poker/Smarter-Poker-Club-Arena
-          ref: 672c582d3e9cdac3e19f8bd3ae522863cc56df71
+          repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
+          ref: 05a856ef1d6b62200719ef21b53335ea2c7eaa0a
           path: shared-schema-source
           sparse-checkout: |
             supabase/bootstrap
             supabase/migrations
             scripts/schema-rebuild
+            .github/workflows
+          persist-credentials: false
+      - name: Load the exact Club Arena migration inventory source
+        uses: actions/checkout@v4
+        with:
+          repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
+          ref: 9d15966fd1fa33ac659c46992bffc83c18b17b71
+          path: audited-arena-source
+          sparse-checkout: supabase/migrations
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -46,7 +57,7 @@ jobs:
       - name: Verify pinned source and admission boundaries
         run: |
           python3 shared-schema-source/scripts/schema-rebuild/check_source.py
-          python3 shared-schema-source/scripts/schema-rebuild/test_boundaries.py
+          SCHEMA_AUDITED_SOURCE="$PWD/audited-arena-source" python3 shared-schema-source/scripts/schema-rebuild/test_boundaries.py
           python3 scripts/ci/test-shared-schema-lineage.py
       - name: Install PostgreSQL 17 for isolated transition qualification
         run: |
@@ -64,7 +75,7 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: npm ci --no-audit --no-fund
-      - name: Qualify exact DML and verify every migration against pinned history
+      - name: Qualify exact transitions and verify every migration against pinned history
         env:
           PHASE6_POSTGRES_BIN: /usr/lib/postgresql/17/bin
         run: python3 scripts/ci/check-shared-schema-lineage.py --checkout . --shared-source shared-schema-source

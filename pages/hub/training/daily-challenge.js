@@ -162,9 +162,13 @@ export default function DailyChallengePage() {
   const [signedOut, setSignedOut] = useState(false);
   const completionResponseTimeRef = useRef(0);
   const answered = useRef(false);
+  const challengeAbortRef = useRef(null);
 
   // Fetch daily challenge
   const fetchChallenge = useCallback(async () => {
+    challengeAbortRef.current?.abort();
+    const controller = new AbortController();
+    challengeAbortRef.current = controller;
     setLoading(true);
     setError(null);
     setSelected(null);
@@ -180,17 +184,21 @@ export default function DailyChallengePage() {
     answered.current = false;
     try {
       // authedFetch attaches Authorization only when a session token exists.
-      let res = await authedFetch('/api/training/hand-of-the-day');
+      let res = await authedFetch('/api/training/hand-of-the-day', { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (res.status === 401) {
         // A stored session that could not be refreshed is a signed-out visit:
         // read the shared hand without the stale credential.
         res = await authedFetch('/api/training/hand-of-the-day', {
           anonymous: true,
           cache: 'no-store',
+          signal: controller.signal,
           headers: { Accept: 'application/json' },
         });
       }
+      if (controller.signal.aborted) return;
       const data = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
       if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
       if (data.success) {
         setChallenge(data.question);
@@ -253,14 +261,18 @@ export default function DailyChallengePage() {
         setError(data.error || 'Failed to load daily challenge');
       }
     } catch (err) {
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     fetchChallenge();
+    return () => {
+      challengeAbortRef.current?.abort();
+    };
   }, [fetchChallenge]);
 
   // Bus listener
@@ -422,6 +434,24 @@ export default function DailyChallengePage() {
     id: String(option?.id ?? option),
     text: String(option?.text ?? option),
   }));
+
+  // Keyboard shortcuts 1-4 for action buttons
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) return;
+      if (loading || showResult || submitting || signedOut || answered.current) return;
+      if (!['1', '2', '3', '4'].includes(event.key)) return;
+      const idx = Number(event.key) - 1;
+      const opt = options[idx];
+      if (!opt) return;
+      event.preventDefault();
+      handleAnswer(opt.id);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleAnswer, loading, options, showResult, signedOut, submitting]);
   const correctAnswer = feedback?.correctAnswer || '';
   const correctAnswerText = feedback?.correctAnswerText
     || options.find((option) => option.id === correctAnswer)?.text

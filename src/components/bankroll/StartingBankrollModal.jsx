@@ -7,7 +7,7 @@
  */
 
 import { GRADIENTS, METAL } from './metalStyles';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { motion } from 'framer-motion';
@@ -19,6 +19,14 @@ import { Z_INDEX } from '../../lib/zIndexAuthority';
 export default function StartingBankrollModal({ userId, onComplete, onClose }) {
     const [amount, setAmount] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const submittingRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => () => { mountedRef.current = false; }, []);
+    useEffect(() => {
+        const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
     // Phone back gesture closes the sheet (mobile phase 0a). Mounted only while
     // open, so isOpen is constant; the hook pops our history entry on unmount
     // (an X-close never leaves a dead "back" behind).
@@ -28,6 +36,7 @@ export default function StartingBankrollModal({ userId, onComplete, onClose }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submittingRef.current) return;
         if (!requireOnlineNow(toast)) return;
         const value = parseFloat(amount);
         if (!value || value <= 0) {
@@ -35,15 +44,18 @@ export default function StartingBankrollModal({ userId, onComplete, onClose }) {
             return;
         }
 
+        submittingRef.current = true;
         setIsSubmitting(true);
         try {
             await setStartingBankroll(userId, value);
+            if (!mountedRef.current) return;
             toast.success(`Starting Bankroll Set To $${value.toLocaleString()}`);
             onComplete();
         } catch (err) {
-            toast.error(err.message || 'Failed To Set Starting Bankroll');
+            if (mountedRef.current) toast.error(err.message || 'Failed To Set Starting Bankroll');
         } finally {
-            setIsSubmitting(false);
+            submittingRef.current = false;
+            if (mountedRef.current) setIsSubmitting(false);
         }
     };
 
@@ -60,6 +72,7 @@ export default function StartingBankrollModal({ userId, onComplete, onClose }) {
                 className="bankroll-modal"
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="starting-bankroll-title"
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -75,9 +88,9 @@ export default function StartingBankrollModal({ userId, onComplete, onClose }) {
                 <div className="bankroll-modal-body">
                 <div style={styles.iconCircle}>$</div>
 
-                <h2 style={styles.title}>Set Your Starting Bankroll</h2>
+                <h2 id="starting-bankroll-title" style={styles.title}>Set Your Starting Bankroll</h2>
                 <p style={styles.subtitle}>
-                    Before Logging Sessions, Tell Us How Much Money You&apos;Re Starting With.
+                    Before Logging Sessions, Tell Us How Much Money You Are Starting With.
                     This Is The Total Amount Dedicated To Gambling.
                 </p>
 

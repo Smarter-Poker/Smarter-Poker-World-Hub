@@ -37,7 +37,9 @@ export default async function handler(req, res) {
     if (!user) return;
 
     const rawId = Array.isArray(req.query.venue_id) ? req.query.venue_id[0] : req.query.venue_id;
-    const venueId = rawId && /^\d+$/.test(String(rawId).trim()) ? parseInt(String(rawId).trim(), 10) : null;
+    const trimmedId = rawId != null ? String(rawId).trim() : '';
+    const parsedId = /^\d+$/.test(trimmedId) ? Number(trimmedId) : NaN;
+    const venueId = Number.isSafeInteger(parsedId) && parsedId > 0 && parsedId <= 2147483647 ? parsedId : null;
     if (!venueId) {
       return res.status(400).json({ success: false, error: 'Valid numeric venue_id is required' });
     }
@@ -67,17 +69,18 @@ export default async function handler(req, res) {
       });
     }
 
-    const entries = await fetchAllRows((from, to) =>
+    const entries = await fetchAllRows(() =>
       supabase
         .from('bankroll_ledger')
-        .select('gross_in, gross_out, entry_date, category, is_revision')
+        .select('id, gross_in, gross_out, entry_date, created_at, category, is_revision')
         .eq('user_id', user.id)
         .eq('is_revision', false)
         // in-list: bounded fixed SESSION_CATEGORIES constant
         .in('category', SESSION_CATEGORIES)
         .in('location_id', locationIds.slice(0, 50))
         .order('entry_date', { ascending: false })
-        .range(from, to),
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false }),
     );
 
     const sessions = (entries || []).filter((e) => isCurrentRow(e) && isSessionRow(e));

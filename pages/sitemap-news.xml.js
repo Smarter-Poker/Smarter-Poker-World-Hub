@@ -16,6 +16,17 @@ import {
 
 export async function getServerSideProps({ req, res }) {
   const articles = await buildNewsArticleUrls();
+  if (!Array.isArray(articles) || articles.length === 0) {
+    // Never emit or cache an empty 200 sitemap on transient DB failure —
+    // a 503 tells search engines to retry without de-indexing live articles.
+    res.statusCode = 503;
+    res.setHeader('Retry-After', '600');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/plain');
+    res.write('News sitemap temporarily unavailable');
+    res.end();
+    return { props: {} };
+  }
   const xml = generateNewsSitemapXml(articles);
 
   res.setHeader('Content-Type', 'text/xml');

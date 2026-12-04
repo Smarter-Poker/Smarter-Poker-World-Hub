@@ -65,10 +65,10 @@ export default async function handler(req, res) {
     const client = serviceClient();
     if (!client) return res.status(503).json({ success: false, error: 'server_misconfigured' });
 
-    const operator = await requireTriviaOperator(req, res, client);
-    if (!operator) return;
-
     try {
+        const operator = await requireTriviaOperator(req, res, client);
+        if (!operator) return;
+
         const limit = parseLimit(req.query?.limit);
         const { data, error } = await client.rpc('trivia_integrity_review_queue_v1', {
             p_limit: limit,

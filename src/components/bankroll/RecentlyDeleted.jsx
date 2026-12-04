@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
 import { createLedgerEntry, loadStakingDeal } from '../../lib/bankroll/bankrollSelectors';
+import { clearSettledDelete } from './usePendingDeletes';
 import { restoreEntryLinks, restoredMessage } from '../../lib/bankroll/restoreLinks.mjs';
 import { formatCurrencyWithSign, formatCurrency } from '../../lib/bankroll/currencyUtils';
 import { entryNetCents } from '../../lib/bankroll/ledgerReport.mjs';
@@ -226,13 +227,16 @@ export default function RecentlyDeleted({ userId, displayEUR = false, client = s
         const message = restoredMessage(result.links);
         if (message.warn) toast.warning(message.text);
         else toast.success(message.text);
+        clearSettledDelete(userId, 'ledger', row.entry_id);
         setState((prev) => ({ ...prev, present: new Set([...prev.present, row.entry_id]) }));
         // The page reloads the ledger and every total on this event.
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
       } else {
         toast.error(result.message);
         if (result.code === '23505' || /Already Back/.test(result.message)) {
+          clearSettledDelete(userId, 'ledger', row.entry_id);
           setState((prev) => ({ ...prev, present: new Set([...prev.present, row.entry_id]) }));
+          if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
         }
       }
     } catch (error) {

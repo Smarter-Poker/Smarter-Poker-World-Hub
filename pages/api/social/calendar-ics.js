@@ -1,0 +1,221 @@
+/**
+ * RFC 5545 .ics Calendar Export API for Commander Home Games & Charity Tournaments.
+ *
+ * GET /api/social/calendar-ics?type=home_game&id=<uuid>
+ * GET /api/social/calendar-ics?type=tournament&id=<uuid>
+ * GET /api/social/calendar-ics?title=...&date=YYYY-MM-DD&time=19:00&city=...&state=...
+ *
+ * PRIVACY: Never leaks private/unapproved home-game street addresses or gate codes!
+ * Home games ALWAYS emit "City, State (Exact Address Revealed After Host Approval)"
+ * in the ICS LOCATION field.
+ */
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { reportApiError } from '../../../src/lib/apiErrorHandler';
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    _supabase = createClient(url, key);
+  }
+  return _supabase;
+}
+
+export function escapeIcsText(value) {
+  return String(value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+export function formatIcsUtcStamp(dateObj) {
+  const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return (
+    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
+    `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`
+  );
+}
+
+export function buildIcsDocument({
+  uid,
+  title,
+  description = '',
+  location = '',
+  startDate,
+  durationHours = 4,
+  url = 'https://smarter.poker',
+  now = new Date(),
+}) {
+  const start = startDate instanceof Date && !Number.isNaN(startDate.getTime())
+    ? startDate
+    : new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const end = new Date(start.getTime() + Math.max(1, Number(durationHours) || 4) * 60 * 60 * 1000);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Smarter.Poker//Club Commander Calendar//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${escapeIcsText(uid || `sp-${Date.now()}@smarter.poker`)}`,
+    `DTSTAMP:${formatIcsUtcStamp(now)}`,
+    `DTSTART:${formatIcsUtcStamp(start)}`,
+    `DTEND:${formatIcsUtcStamp(end)}`,
+    `SUMMARY:${escapeIcsText(title || 'Smarter.Poker Live Event')}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    `LOCATION:${escapeIcsText(location)}`,
+    `URL:${escapeIcsText(url)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+function parseStartDate(dateStr, timeStr) {
+  if (!dateStr) return null;
+  const isoDay = String(dateStr).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) {
+    const parsed = new Date(dateStr);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const timeMatch = String(timeStr || '19:00').match(/(\d{1,2}):(\d{2})/);
+  const hh = timeMatch ? String(Math.min(23, parseInt(timeMatch[1], 10))).padStart(2, '0') : '19';
+  const mm = timeMatch ? String(Math.min(59, parseInt(timeMatch[2], 10))).padStart(2, '0') : '00';
+  const d = new Date(`${isoDay}T${hh}:${mm}:00Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  try {
+    if (req.method !== 'GET') {
+      return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
+
+    const safeQ = (v) => (v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? '' : String(v)) : '');
+    const type = safeQ(req.query.type).toLowerCase();
+    const id = safeQ(req.query.id).trim();
+
+    let eventTitle = safeQ(req.query.title).trim().slice(0, 140);
+    let eventDesc = safeQ(req.query.description).trim().slice(0, 500);
+    let eventLocation = '';
+    let startDate = parseStartDate(safeQ(req.query.date), safeQ(req.query.time));
+    let eventUrl = 'https://smarter.poker/hub/poker-near-me/lobby';
+    let uid = `sp-event-${id || Date.now()}@smarter.poker`;
+    let filename = 'smarter-poker-event.ics';
+
+    if (type === 'home_game' && id) {
+      const sb = getSupabase();
+      const { data: hg } = await sb
+        .from('commander_home_games')
+        .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, max_players, status')
+        .eq('id', id)
+        .maybeSingle();
+
+      let grp = null;
+      if (hg?.group_id) {
+        const { data: gRow } = await sb
+          .from('commander_home_groups')
+          .select('id, name, city, state, is_active, is_private, default_game_type, default_stakes')
+          .eq('id', hg.group_id)
+          .maybeSingle();
+        grp = gRow;
+      } else {
+        // Allow group UUID directly when linking from a home-group card
+        const { data: gRow } = await sb
+          .from('commander_home_groups')
+          .select('id, name, city, state, is_active, is_private, default_game_type, default_stakes, typical_time')
+          .eq('id', id)
+          .maybeSingle();
+        grp = gRow;
+      }
+
+      if (!grp || grp.is_active === false || grp.is_private === true) {
+        return res.status(404).json({ success: false, error: 'Public home game not found' });
+      }
+
+      const stakes = hg?.stakes || grp.default_stakes || '';
+      const gameType = (hg?.game_type || grp.default_game_type || 'NLH').toUpperCase();
+      eventTitle = hg?.title || `${grp.name} - ${gameType} ${stakes}`.trim();
+      const cityState = [grp.city, grp.state].filter(Boolean).join(', ');
+      // Privacy shield: NEVER emit street address or gate code in a public .ics export
+      eventLocation = cityState
+        ? `${cityState} (Exact Address Revealed After Host Approval)`
+        : 'Exact Address Revealed After Host Approval';
+      eventDesc = `Commander Home Game hosted by ${grp.name}. Stakes: ${stakes || 'TBD'} (${gameType}). Exact address is revealed after host RSVP approval on Smarter.Poker.`;
+      startDate = parseStartDate(hg?.scheduled_date || safeQ(req.query.date), hg?.start_time || grp.typical_time || '19:00');
+      eventUrl = `https://smarter.poker/hub/commander/home-games/${encodeURIComponent(grp.id)}`;
+      uid = `sp-homegame-${hg?.id || grp.id}@smarter.poker`;
+      filename = `home-game-${String(grp.id).slice(0, 8)}.ics`;
+    } else if (type === 'tournament' && id) {
+      const sb = getSupabase();
+      const { data: tourney } = await sb
+        .from('commander_tournaments')
+        .select('id, venue_id, name, tournament_type, buyin_amount, scheduled_start, status, guaranteed_pool')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (!tourney) {
+        return res.status(404).json({ success: false, error: 'Tournament not found' });
+      }
+      let venue = null;
+      if (tourney.venue_id) {
+        const { data: vRow } = await sb
+          .from('poker_venues')
+          .select('id, name, city, state, venue_type')
+          .eq('id', tourney.venue_id)
+          .maybeSingle();
+        venue = vRow;
+      }
+      const place = [venue?.name, venue?.city, venue?.state].filter(Boolean).join(', ');
+      eventTitle = tourney.name || 'Poker Tournament';
+      eventLocation = venue?.venue_type === 'home_game'
+        ? `${[venue.city, venue.state].filter(Boolean).join(', ')} (Exact Address Revealed After Host Approval)`
+        : (place || 'Poker Room');
+      const buyinTxt = tourney.buyin_amount ? `Buy-In: $${tourney.buyin_amount}. ` : '';
+      const gtdTxt = tourney.guaranteed_pool ? `Guaranteed: $${Number(tourney.guaranteed_pool).toLocaleString()}. ` : '';
+      eventDesc = `${buyinTxt}${gtdTxt}Listed on Smarter.Poker.`;
+      startDate = tourney.scheduled_start ? new Date(tourney.scheduled_start) : startDate;
+      eventUrl = venue?.id
+        ? `https://smarter.poker/hub/venues/${encodeURIComponent(String(venue.id))}`
+        : 'https://smarter.poker/hub/poker-near-me/lobby';
+      uid = `sp-tournament-${tourney.id}@smarter.poker`;
+      filename = `tournament-${String(tourney.id).slice(0, 8)}.ics`;
+    } else {
+      const city = safeQ(req.query.city).trim().slice(0, 80);
+      const state = safeQ(req.query.state).trim().slice(0, 32);
+      const isHomeGame = type === 'home_game' || safeQ(req.query.home_game) === 'true';
+      const cityState = [city, state].filter(Boolean).join(', ');
+      eventLocation = isHomeGame
+        ? (cityState ? `${cityState} (Exact Address Revealed After Host Approval)` : 'Exact Address Revealed After Host Approval')
+        : (cityState || safeQ(req.query.venue).trim().slice(0, 120) || 'Smarter.Poker');
+      if (!eventTitle) eventTitle = 'Smarter.Poker Live Poker Event';
+      if (!eventDesc) eventDesc = 'Scheduled poker event via Smarter.Poker.';
+    }
+
+    const ics = buildIcsDocument({
+      uid,
+      title: eventTitle,
+      description: eventDesc,
+      location: eventLocation,
+      startDate,
+      url: eventUrl,
+    });
+
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.status(200).send(ics);
+  } catch (err) {
+    try { reportApiError(err, req); } catch (_e) { /* non-fatal */ }
+    console.warn('[calendar-ics] Error:', err?.message || err);
+    if (!res.headersSent) {
+      return res.status(500).json({ success: false, error: 'Could not generate calendar file' });
+    }
+  }
+}

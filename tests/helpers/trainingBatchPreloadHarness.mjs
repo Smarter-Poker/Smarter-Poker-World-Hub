@@ -249,7 +249,12 @@ export async function loadRealBatchPreloadModule(db, { authUserId, privateNames 
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
   };
-  const specifiers = [...source.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
+  const specifiers = [
+    ...new Set([
+      ...[...source.matchAll(/from '([^']+)'/g)].map((match) => match[1]),
+      ...[...source.matchAll(/import\('([^']+)'\)/g)].map((match) => match[1]),
+    ]),
+  ];
   for (const specifier of specifiers) {
     if (ROUTE_INFRASTRUCTURE.includes(specifier)) continue;
     // Everything else is the real application module.

@@ -898,7 +898,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const explanation = [
     `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
     mixed
-      ? `The solver mixes here; ${best.label} is its most frequent action, and any action it takes at least 20% of the time is graded as best.`
+      ? `The solver mixes here; ${best.label} is its most frequent action, and any action within ${answer.toleranceBb.toFixed(2)} ${evUnitShort} EV of the optimal line (max(0.05 BB, 0.5% pot)) is graded as best.`
       : `${best.label} is the solver's play with this hand.`,
     isIcm
       ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`

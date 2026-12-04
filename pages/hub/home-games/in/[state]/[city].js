@@ -138,6 +138,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       if (!isGroupPubliclyVisible(g)) return null;
       return {
         id: p.id,
+        group_id: p.linked_entity_id || null,
         name: p.name,
         slug: p.slug,
         description: p.description || '',
@@ -251,12 +252,31 @@ function GameCard({ game }) {
             )}
           </div>
           <div className="text-xs text-[#64748B] pt-1">
-            {game.member_count > 0 && <>{game.member_count} member{game.member_count === 1 ? '' : 's'}</>}
+            {game.member_count > 0 && <>{game.member_count} {game.member_count === 1 ? 'Member' : 'Members'}</>}
             {game.member_count > 0 && game.follower_count > 0 && <> • </>}
-            {game.follower_count > 0 && <>{game.follower_count} follower{game.follower_count === 1 ? '' : 's'}</>}
+            {game.follower_count > 0 && <>{game.follower_count} {game.follower_count === 1 ? 'Follower' : 'Followers'}</>}
+          </div>
+          <div className="text-[11px] text-[#38BDF8] font-semibold pt-1">
+            Address Revealed After Host Approval
           </div>
         </div>
       </Link>
+      <div className="px-4 pb-3 flex flex-wrap gap-2">
+        {game.group_id && (
+          <Link
+            href={`/hub/commander/home-games/${encodeURIComponent(String(game.group_id))}`}
+            className="px-2.5 py-1 rounded bg-[#1877F2] text-white text-xs font-semibold"
+          >
+            Commander RSVP
+          </Link>
+        )}
+        <a
+          href={`/api/social/calendar-ics?type=home_game&id=${encodeURIComponent(String(game.group_id || game.id || ''))}&title=${encodeURIComponent(game.name || 'Home Game')}`}
+          className="px-2.5 py-1 rounded bg-[#0F172A] border border-[#334155] text-[#E2E8F0] text-xs font-semibold"
+        >
+          Add To Calendar (.ICS)
+        </a>
+      </div>
     </article>
   );
 }

@@ -73,6 +73,10 @@ const LiveStreamViewer = dynamic(
   () => import('../../../src/components/social/LiveStreamViewer').then((m) => m.LiveStreamViewer),
   { ssr: false, loading: () => null }
 );
+const ActiveWaitlistPill = dynamic(
+  () => import('../../../src/components/social/ActiveWaitlistPill'),
+  { ssr: false, loading: () => null }
+);
 // Reads only (getLiveStreams / getStream). Importing LiveStreamService here
 // pulled livekit-client - a 527 KB WebRTC chunk - onto every feed load.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
@@ -8865,6 +8869,7 @@ function SocialMediaPage() {
           {newPostsCount === 1 ? '1 new post' : `${newPostsCount} new posts`} ↑
         </button>
       )}
+      <ActiveWaitlistPill />
     </PageTransition>
   );
 }

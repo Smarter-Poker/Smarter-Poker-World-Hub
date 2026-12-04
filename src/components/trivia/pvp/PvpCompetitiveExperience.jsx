@@ -6,8 +6,9 @@ import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
 import { createCompetitiveJourneyTracker } from '../../../lib/trivia/competitiveJourneyAnalytics.mjs';
+import { opponentDisplayName } from '../../../lib/trivia/opponentLabel.mjs';
 import { preloadTriviaDeckAhead } from '../../../lib/trivia/preloadTriviaCards';
-import { cardDealWhoosh, clockHeartbeatTick, victoryFanfare } from '../../../lib/trivia/triviaAudio';
+import { cardDealWhoosh, clockHeartbeatTick, dramaticRevealWrong, victoryFanfare } from '../../../lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../lib/trivia/triviaHaptics';
 import ResponsiveModeArt from '../console/ResponsiveModeArt';
 import TriviaConsole, { TriviaGlassAction } from '../console/TriviaConsole';
@@ -74,8 +75,7 @@ function formatSeriesRecord(series) {
 }
 
 function displayOpponent(match) {
-    if (match?.opponent?.isHorse) return 'House Player';
-    return match?.opponent?.displayName || match?.opponent?.label || 'Player';
+    return opponentDisplayName(match?.opponent, 'Player');
 }
 
 function readableEndReason(reason) {
@@ -1762,6 +1762,7 @@ export default function PvpCompetitiveExperience({
     const currentQuestion = questions[questionIndex] || null;
     const pvpAnswerLocked = answerState === 'sending' || answerState === 'recorded' || finishing || matchSeconds === 0;
 
+    const resultOutcome = dto?.result?.outcome || null;
     useEffect(() => {
         const prev = prevEffectiveStateRef.current;
         prevEffectiveStateRef.current = effectiveState;
@@ -1769,27 +1770,31 @@ export default function PvpCompetitiveExperience({
             try { cardDealWhoosh(); } catch (_err) { /* audio optional */ }
             triggerTriviaHaptic('correct');
         } else if (prev && prev !== 'result' && effectiveState === 'result') {
-            try { victoryFanfare(); } catch (_err) { /* audio optional */ }
+            if (resultOutcome === 'win') {
+                try { victoryFanfare(); } catch (_err) { /* audio optional */ }
+            } else if (resultOutcome === 'loss') {
+                try { dramaticRevealWrong(); } catch (_err) { /* audio optional */ }
+            }
         }
-    }, [effectiveState]);
+    }, [effectiveState, resultOutcome]);
 
     useEffect(() => {
         if (typeof document === 'undefined') return undefined;
         const baseTitle = 'Head To Head Poker Trivia | Smarter.Poker';
+        let nextTitle = baseTitle;
         if (effectiveState === 'searching') {
-            document.title = 'Searching Queue | 1v1 PvP Trivia';
+            nextTitle = 'Searching Queue | 1v1 PvP Trivia';
         } else if (effectiveState === 'dealing' || effectiveState === 'playing') {
-            document.title = 'Match Live | 1v1 PvP Trivia';
+            nextTitle = 'Match Live | 1v1 PvP Trivia';
         } else if (effectiveState === 'waiting' || effectiveState === 'settling') {
-            document.title = 'Settling Match | 1v1 PvP Trivia';
+            nextTitle = 'Settling Match | 1v1 PvP Trivia';
         } else if (effectiveState === 'result') {
-            document.title = 'Result Ready | 1v1 PvP Trivia';
-        } else {
-            document.title = baseTitle;
+            nextTitle = 'Result Ready | 1v1 PvP Trivia';
         }
-        return () => {
-            document.title = baseTitle;
-        };
+        if (document.title !== nextTitle) {
+            document.title = nextTitle;
+        }
+        return undefined;
     }, [effectiveState]);
 
     useEffect(() => {

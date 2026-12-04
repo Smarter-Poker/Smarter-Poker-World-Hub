@@ -132,6 +132,7 @@ JOB_TIMEOUTS = {
     '/api/cron/revalidate-poker-clips': 120,
     '/api/news/digest':                300,
     '/api/news/digest?days=7':         300,
+    '/api/retention/weekly-hand-breakdown': 300,
     '/api/news/magazine-vault':        300,
     '/api/cron/image-health-sweep':    300,   # 240s internal budget over news and magazine pictures and links
     '/api/news/magazine':              300,
@@ -1040,6 +1041,16 @@ ALL_CRONS = [
     # real send. (The workflow defaulted dry_run=true only to make a mis-click
     # on the manual button harmless; workflow_dispatch is kept for that.)
     ('/api/news/digest?days=7',                   dict(day_of_week='tue', hour=14, minute=0)),
+
+    # Weekly Hand Breakdown retention mail (2026-12-03).
+    # Tuesday 10:00 America/Chicago is 16:00 UTC under CST. The route is not a
+    # vercel.json cron and not a file in pages/api/cron/: CHECK 6 caps both.
+    # Open Claw is the scheduler section 11 requires. The 17:00 UTC fire
+    # finishes anyone the 16:00 pass did not reach. weekly_hand_sends makes
+    # that second fire a no-op for anyone already sent that ISO week. The
+    # handler returns 200 and sends nothing until a Resend key is set.
+    ('/api/retention/weekly-hand-breakdown',      dict(day_of_week='tue', hour=16, minute=0)),
+    ('/api/retention/weekly-hand-breakdown',      dict(day_of_week='tue', hour=17, minute=0)),
 
     # ══ Monthly Smarter.Poker Magazine — continuous vault harvester & 1st-of-month publisher ══
     ('/api/news/magazine-vault',                  dict(hour='*/6', minute=45)),

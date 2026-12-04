@@ -20,11 +20,10 @@ import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMas
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import { LOBBY_MODE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../../src/lib/trivia/afterLoadIdle.mjs';
+// Rendered on the server too, so its slot is in the first paint and the lobby never jumps.
+import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
 
-const NightlyCountdownBanner = dynamic(
-    () => import('../../../src/components/trivia/NightlyCountdownBanner'),
-    { ssr: false },
-);
 const GuestSampleQuizCard = dynamic(
     () => import('../../../src/components/trivia/GuestSampleQuizCard'),
     { ssr: false },
@@ -220,29 +219,14 @@ export default function TriviaHubPage({ modeAvailability }) {
     const lastCompletedFetchKeyRef = useRef(null);
     const deepLinkHandledRef = useRef('');
 
-    // Prefetch free Trivia routes on mount/idle for fast 1-tap launch.
-    useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
-        let cancelled = false;
-        const runPrefetch = () => {
-            if (cancelled) return;
-            FREE_PREFETCH_ROUTES.forEach((route) => {
-                router.prefetch(route).catch(() => {});
-            });
-        };
-        if (typeof window.requestIdleCallback === 'function') {
-            const idleId = window.requestIdleCallback(runPrefetch, { timeout: 1200 });
-            return () => {
-                cancelled = true;
-                window.cancelIdleCallback?.(idleId);
-            };
-        }
-        const timerId = window.setTimeout(runPrefetch, 250);
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timerId);
-        };
-    }, [router]);
+    // Warm the free one-tap mode routes, but only after the page has loaded:
+    // a timer counted from mount still lands inside a slow cold load and costs
+    // the first view its query budget (afterLoadIdle.mjs explains the cause).
+    useEffect(() => runAfterLoadIdle(() => {
+        FREE_PREFETCH_ROUTES.forEach((route) => {
+            router.prefetch(route).catch(() => {});
+        });
+    }, { delayMs: LOBBY_MODE_PREFETCH_DELAY_MS }), [router]);
 
     // Deep-link support: honor ?mode=<slug> cleanly once router is ready.
     useEffect(() => {
@@ -464,12 +448,33 @@ export default function TriviaHubPage({ modeAvailability }) {
         return () => { supabase.removeChannel(_ch); };
     }, [user?.id, loadUserData]);
 
+    const [chicagoHour, setChicagoHour] = useState(null);
+
+    useEffect(() => {
+        const readChicagoHour = () => {
+            try {
+                const raw = new Intl.DateTimeFormat('en-US', {
+                    timeZone: 'America/Chicago',
+                    hour: 'numeric',
+                    hour12: false,
+                }).format(new Date());
+                const parsed = Number.parseInt(raw, 10);
+                setChicagoHour(Number.isFinite(parsed) ? (parsed % 24) : null);
+            } catch {
+                setChicagoHour(null);
+            }
+        };
+        readChicagoHour();
+        const intervalId = window.setInterval(readChicagoHour, 60_000);
+        return () => window.clearInterval(intervalId);
+    }, []);
+
     const isEveningStreakAtRisk = Boolean(
-        userId && !authLoading && currentStreak > 0 && !dailyCompleted && new Date().getHours() >= 18
+        userId && !authLoading && currentStreak > 0 && !dailyCompleted && chicagoHour !== null && chicagoHour >= 18
     );
 
     return (
-        <PageTransition>
+        <PageTransition disableInitialAnimation>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
                 description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
@@ -479,6 +484,7 @@ export default function TriviaHubPage({ modeAvailability }) {
             <HubPageSummarySchema page="trivia" />
 
             <div className={`${styles.page} smarterdesign`} style={{ background: 'var(--tc-black, #040d18)' }}>
+                <span className={styles.horizontalClip} hidden />
                 <UniversalHeader
                     pageDepth={1}
                     commandMenuOpen={menuOpen}
@@ -518,7 +524,9 @@ export default function TriviaHubPage({ modeAvailability }) {
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
-                    {!authLoading && !userId ? <GuestSampleQuizCard /> : null}
+                    {!authLoading && !userId ? (
+                        <GuestSampleQuizCard tournamentsEnabled={modeAvailability?.tournaments === true} />
+                    ) : null}
                     <section
                         data-trivia-public-quiz-strip="true"
                         aria-label="Free Poker Quizzes"
@@ -545,7 +553,16 @@ export default function TriviaHubPage({ modeAvailability }) {
                                     href="/hub/trivia/quiz"
                                     prefetch={false}
                                     data-quiz-library-link="true"
-                                    style={{ fontSize: 12, fontWeight: 700, color: '#86daff', textDecoration: 'none' }}
+                                    style={{
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        color: '#86daff',
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        minHeight: 44,
+                                        padding: '0 4px',
+                                    }}
                                 >
                                     Browse Full Quiz Library
                                 </Link>
@@ -626,7 +643,15 @@ export default function TriviaHubPage({ modeAvailability }) {
                                     <Link
                                         href="/hub/trivia/achievements"
                                         prefetch={false}
-                                        style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}
+                                        style={{
+                                            color: '#86daff',
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            minHeight: 44,
+                                            padding: '0 4px',
+                                        }}
                                     >
                                         Streak Freeze Shield
                                     </Link>

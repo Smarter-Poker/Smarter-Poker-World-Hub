@@ -307,6 +307,11 @@ export default function TriviaModePage() {
             setResult(null);
             setSaveErrorPayload(null);
             setWheelPrize(null);
+            setWheelSpun(false);
+            setShowPrizeWheel(false);
+            setIsPerfectScore(false);
+            setWheelError(null);
+            setDailyResumeSeed(null);
             setArcadeInventory({ streakShield: 0, freeEntry: 0, status: 'idle' });
         }
         if (accountChanged && ['playing', 'saving', 'saving_error'].includes(gameStateRef.current)) {

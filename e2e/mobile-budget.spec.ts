@@ -9,8 +9,10 @@
  * production build. Numbers come from the browser's own Performance API.
  *
  * What is measured per route:
- *   - jsBytes: transferred bytes of every script the page loads before
- *     `load` (the thing that actually hurts on a phone radio);
+ *   - jsBytes: transferred bytes of every first-party script the page loads
+ *     before `load` (the thing that actually hurts on a phone radio). Meta
+ *     pixel scripts on connect.facebook.net and facebook.com are not in this
+ *     total. They have their own ceiling in mobile-budget.json thirdParty.
  *   - lcpMs: Largest Contentful Paint;
  *   - overflow: document.scrollWidth must equal innerWidth (no sideways
  *     page scroll, the always-displayed law);
@@ -32,6 +34,7 @@ import type { ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as approvedHeaderSkin from '../src/components/ui/approvedHeaderSkin';
 import { assertPnmMobileBudget } from '../scripts/ci/lib/pnmMobileBudget.mjs';
+import { assertMetaPixelWithinAllowance, metaPixelHostRules, partitionTransferScripts } from '../scripts/ci/lib/metaPixelTransfer.mjs';
 
 // Playwright rewrites directly imported JSX into its component-test objects,
 // which React's server renderer cannot render. Compile the actual presenter
@@ -57,9 +60,16 @@ new Function('require', 'module', 'exports', compiledHeader)((name: string) => {
 const ApprovedHeaderSurface = headerModule.exports.default!;
 
 type Budget = { jsKb: number; lcpMs: number; converted: boolean };
-const budgets: Record<string, Budget> = JSON.parse(
+type BudgetFile = {
+  routes: Record<string, Budget>;
+  thirdParty: { metaPixel: { hosts: string[]; jsKb: number } };
+};
+const budgetFile: BudgetFile = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), 'scripts/ci/mobile-budget.json'), 'utf8'),
-).routes;
+);
+const budgets = budgetFile.routes;
+const metaPixelRules = metaPixelHostRules(budgetFile.thirdParty.metaPixel.hosts);
+const metaPixelAllowanceKb = budgetFile.thirdParty.metaPixel.jsKb;
 
 const ROUTES = Object.keys(budgets);
 
@@ -227,20 +237,22 @@ for (const route of ROUTES) {
     });
 
     await Promise.all(scriptMeasurements);
-    const jsBytes = scripts.reduce((n, s) => n + (s.bytes || 0), 0);
+    const transfer = partitionTransferScripts(scripts, metaPixelRules);
+    const jsBytes = transfer.firstPartyBytes;
     const jsKb = Math.round(jsBytes / 1024);
+    const metaPixelKb = transfer.metaPixelBytes / 1024;
 
     if (route === '/hub/poker-near-me') {
       assertPnmMobileBudget({ jsBytes, lcpMs: metrics.lcp, scriptCount: scripts.length, unmeasuredScripts, overflow: metrics.overflow }, budget);
     }
 
-    test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, ...metrics, headerPngRequests: headerPngRequests.length }) });
+    test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, metaPixelKb: Math.round(metaPixelKb), ...metrics, headerPngRequests: headerPngRequests.length }) });
     // One line per route on every run, pass or fail, so the job log shows how
     // much headroom each root has left before a change pushes it over.
-    console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
+    console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) meta-pixel ${metaPixelKb.toFixed(1)}/${metaPixelAllowanceKb}KB lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
     if (jsKb >= budget.jsKb * 0.9) {
-      // Within a tenth of the budget: name the five heaviest scripts now, before it fails.
-      for (const s of [...scripts].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 5)) {
+      // Within a tenth of the budget: name the five heaviest first-party scripts now, before it fails.
+      for (const s of [...transfer.firstParty].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 5)) {
         console.log(`[mobile-budget]   ${route} ${((s.bytes || 0) / 1024).toFixed(1)}KB ${s.url.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')}`);
       }
     }
@@ -264,10 +276,11 @@ for (const route of ROUTES) {
     }
 
     expect(metrics.overflow, `${route} scrolls sideways by ${metrics.overflow}px`).toBeLessThanOrEqual(0);
-    // A miss names the heaviest scripts, so the log says what to cut.
-    const heaviest = [...scripts].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 15)
+    assertMetaPixelWithinAllowance(transfer.metaPixelBytes, metaPixelAllowanceKb, `${route} Meta pixel`);
+    // A miss names the heaviest first-party scripts, so the log says what to cut.
+    const heaviest = [...transfer.firstParty].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 15)
       .map((s) => `${((s.bytes || 0) / 1024).toFixed(1)}KB ${s.url.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')}`).join('\n  ');
-    expect(jsKb, `${route} ships ${jsKb}KB of JS (budget ${budget.jsKb}KB); heaviest:\n  ${heaviest}`).toBeLessThanOrEqual(budget.jsKb);
+    expect(jsKb, `${route} ships ${jsKb}KB of first-party JS (budget ${budget.jsKb}KB); heaviest:\n  ${heaviest}`).toBeLessThanOrEqual(budget.jsKb);
     expect(metrics.lcpSupported, `${route} ran in a browser without Largest Contentful Paint`).toBe(true);
     expect(metrics.lcp, `${route} never reported a Largest Contentful Paint`).toBeGreaterThan(0);
     expect(metrics.lcp, `${route} LCP ${Math.round(metrics.lcp)}ms (budget ${budget.lcpMs}ms); last LCP element ${metrics.lcpElement}`).toBeLessThanOrEqual(budget.lcpMs);

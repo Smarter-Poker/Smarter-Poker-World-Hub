@@ -180,8 +180,12 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
     return () => { cancelled = true; };
   }, [userId]);
 
-  const cents = toCents(buyIn);
-  const valid = buyIn !== '' && (cents > 0 || category === 'poker_mtt') && !rateError;
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
+
+  const validAmount = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(buyIn.trim());
+  const cents = validAmount ? toCents(buyIn) : 0;
+  const valid = validAmount && (cents > 0 || category === 'poker_mtt') && !rateError;
 
   async function submit(e) {
     e.preventDefault();
@@ -193,6 +197,7 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
         fetchBankrollRules(userId).catch(() => null),
         todaysRows(userId, localDay(new Date(now))),
       ]);
+      if (!mountedRef.current) return;
       setChecking(false);
       const found = rules && today
         ? startWarnings({
@@ -204,6 +209,7 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
       if (!rules || !today) toast.error('Your Bankroll Rules Could Not Be Checked. Check Your Connection.');
       if (found.length > 0) { setWarnings(found); return; }
     }
+    if (!mountedRef.current) return;
     onStart({ category, detail, venue, tripId, buyInCents: cents, currency: currencyState.currency, fxRateToUsd });
   }
 
@@ -256,12 +262,15 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
 }
 
 function TopUpSheet({ userId, session, kind, balance, displayEUR, onClose, onAdd }) {
-  const fixed = session.category === 'poker_mtt' && kind === 'rebuy';
+  const fixed = session.category === 'poker_mtt' && kind === 'rebuy' && session.buyIns[0].cents > 0;
   const [amount, setAmount] = useState('');
   const [warnings, setWarnings] = useState(null);
   const [checking, setChecking] = useState(false);
-  const cents = topUpCents(session, kind, toCents(amount));
-  const valid = cents > 0;
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
+  const validAmount = fixed || /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(amount.trim());
+  const cents = validAmount ? topUpCents(session, kind, toCents(amount)) : 0;
+  const valid = validAmount && cents > 0;
   const label = kind === 'rebuy' ? 'Rebuy' : 'Add On';
 
   async function submit(e) {
@@ -274,6 +283,7 @@ function TopUpSheet({ userId, session, kind, balance, displayEUR, onClose, onAdd
         fetchBankrollRules(userId).catch(() => null),
         todaysRows(userId, localDay(new Date(session.startedAt))),
       ]);
+      if (!mountedRef.current) return;
       setChecking(false);
       if (!rules || !today) toast.error('Your Bankroll Rules Could Not Be Checked. Check Your Connection.');
       const found = rules && today
@@ -281,6 +291,7 @@ function TopUpSheet({ userId, session, kind, balance, displayEUR, onClose, onAdd
         : [];
       if (found.length > 0) { setWarnings(found); return; }
     }
+    if (!mountedRef.current) return;
     onAdd(kind, cents, warnings || []);
   }
 
@@ -288,7 +299,7 @@ function TopUpSheet({ userId, session, kind, balance, displayEUR, onClose, onAdd
     <Sheet title={label} onClose={onClose} labelId="bankroll-live-topup-title">
       <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
         {fixed ? (
-          <p className={styles.note}>A Tournament Rebuy Is One More Buy-In: <strong>{sessionMoney(session, cents, false)}</strong>.</p>
+          <p className={styles.note}>A Tournament Rebuy Is One More Buy-In: <strong>{sessionMoney(session, cents, displayEUR)}</strong>.</p>
         ) : (
           <label className={styles.field}>{label} Amount ({amountUnit(session.currency)})
             <input type="text" inputMode="decimal" autoComplete="off" value={amount} placeholder="0.00" autoFocus
@@ -310,7 +321,7 @@ function TopUpSheet({ userId, session, kind, balance, displayEUR, onClose, onAdd
 function EndSheet({ session, displayEUR, discardOnly = false, onClose, onEnd, onDiscard }) {
   const [cashOut, setCashOut] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(discardOnly);
-  const valid = cashOut !== '' && dollarsText(cashOut);
+  const valid = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(cashOut.trim());
   // One sheet for both steps, so the phone back gesture has one history entry.
   return (
     <Sheet title={confirmDiscard ? 'Discard Session?' : 'End Session'} onClose={confirmDiscard && !discardOnly ? () => setConfirmDiscard(false) : onClose} labelId="bankroll-live-end-title">

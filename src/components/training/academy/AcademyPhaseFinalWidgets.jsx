@@ -23,7 +23,7 @@ import {
   Sparkles,
   Swords,
 } from 'lucide-react';
-import Card from '../Card';
+import Card from './AcademyLessonCard';
 import Chip from '../Chip';
 import { ACADEMY_LINGO } from '../../../content/academy/lingo';
 import { pct, requiredEquity } from '../../../lib/learn/pokerMath';
@@ -42,10 +42,10 @@ const FINAL_WIDGET_STYLES = `
 // ============================================================================
 
 const DECK_SUITS = [
-  { code: 's', name: 'Spades', symbol: '♠', accent: '#E2E8F0', note: 'Black Suit - Equal Rank To All Other Suits' },
-  { code: 'h', name: 'Hearts', symbol: '♥', accent: '#F87171', note: 'Red Suit - Equal Rank To All Other Suits' },
-  { code: 'd', name: 'Diamonds', symbol: '♦', accent: '#38BDF8', note: 'Red Suit - Equal Rank To All Other Suits' },
-  { code: 'c', name: 'Clubs', symbol: '♣', accent: '#4ADE80', note: 'Black Suit - Equal Rank To All Other Suits' },
+  { code: 's', name: 'Spades', symbol: '♠', accent: '#E2E8F0', note: 'Look for the spade shape.' },
+  { code: 'h', name: 'Hearts', symbol: '♥', accent: '#F87171', note: 'Look for the heart shape.' },
+  { code: 'd', name: 'Diamonds', symbol: '♦', accent: '#38BDF8', note: 'Look for the diamond shape.' },
+  { code: 'c', name: 'Clubs', symbol: '♣', accent: '#4ADE80', note: 'Look for the club shape.' },
 ];
 
 const DECK_RANKS = [
@@ -71,10 +71,10 @@ const CASINO_CHIPS = [
     accent: '#E2E8F0',
     border: 'rgba(226, 232, 240, 0.45)',
     bg: 'rgba(226, 232, 240, 0.1)',
-    barrelTotal: '$20',
+    barrelTotal: '20',
     role: 'Small Blinds, Antes & Dealer Tips In 1/2 And 1/3 Cash Games',
-    stack12: '5 White ($5) + 39 Red ($195) = $200 Starting Stack (100 BB)',
-    stack13: '10 White ($10) + 58 Red ($290) = $300 Starting Stack (100 BB)',
+    stack12: '5 White (5) + 39 Red (195) = 200 Starting Stack (100 BB)',
+    stack13: '10 White (10) + 58 Red (290) = 300 Starting Stack (100 BB)',
   },
   {
     denomination: 5,
@@ -82,10 +82,10 @@ const CASINO_CHIPS = [
     accent: '#F87171',
     border: 'rgba(248, 113, 113, 0.45)',
     bg: 'rgba(248, 113, 113, 0.12)',
-    barrelTotal: '$100',
+    barrelTotal: '100',
     role: 'Primary Workhorse Chip Of Every Live 1/2 And 1/3 No-Limit Table',
-    stack12: '2 Full Red Barrels (40 Red) = $200 Standard 100 BB Buy-In',
-    stack13: '3 Full Red Barrels (60 Red) = $300 Standard 100 BB Buy-In',
+    stack12: '2 Full Red Barrels (40 Red) = 200 Standard 100 BB Buy-In',
+    stack13: '3 Full Red Barrels (60 Red) = 300 Standard 100 BB Buy-In',
   },
   {
     denomination: 25,
@@ -93,10 +93,10 @@ const CASINO_CHIPS = [
     accent: '#4ADE80',
     border: 'rgba(74, 222, 128, 0.45)',
     bg: 'rgba(74, 222, 128, 0.12)',
-    barrelTotal: '$500',
+    barrelTotal: '500',
     role: 'Clean Mid-Size Raises, 3-Bets & Reload Stacks Keep Pots Tidy',
-    stack12: '4 Emerald ($100) + 1 Red Barrel ($100) = $200 Compact Stack',
-    stack13: '4 Emerald ($100) + 2 Red Barrels ($200) = $300 Compact Stack',
+    stack12: '4 Emerald (100) + 1 Red Barrel (100) = 200 Compact Stack',
+    stack13: '4 Emerald (100) + 2 Red Barrels (200) = 300 Compact Stack',
   },
   {
     denomination: 100,
@@ -104,10 +104,10 @@ const CASINO_CHIPS = [
     accent: '#00D4FF',
     border: 'rgba(0, 212, 255, 0.45)',
     bg: 'rgba(0, 212, 255, 0.12)',
-    barrelTotal: '$2,000',
+    barrelTotal: '2,000',
     role: 'High-Denomination Stack Anchor - Always Place Big Chips Clearly In Front',
-    stack12: '1 Obsidian ($100) + 1 Red Barrel ($100) = $200 Top-Off Mix',
-    stack13: '1 Obsidian ($100) + 2 Red Barrels ($200) = $300 Top-Off Mix',
+    stack12: '1 Obsidian (100) + 1 Red Barrel (100) = 200 Top-Off Mix',
+    stack13: '1 Obsidian (100) + 2 Red Barrels (200) = 300 Top-Off Mix',
   },
   {
     denomination: 500,
@@ -115,7 +115,7 @@ const CASINO_CHIPS = [
     accent: '#BAE6FD',
     border: 'rgba(186, 230, 253, 0.45)',
     bg: 'rgba(186, 230, 253, 0.12)',
-    barrelTotal: '$10,000',
+    barrelTotal: '10,000',
     role: 'Deep-Stack & Higher-Stakes Marker Kept Visible On Top Or In Front',
     stack12: 'Used For Deep 250 BB+ Reloads Or Table Color-Ups At Cash-Out',
     stack13: 'Covers Almost Two Full 100 BB Buy-Ins At A 1/3 Play-Credit Table',
@@ -152,7 +152,7 @@ export function InlineDeckAndChipsExplorer() {
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <Layers size={16} color="#00D4FF" aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-            52-Card Deck &amp; Casino Chip Color Explorer
+            Explore The Deck And Chips
           </h3>
         </div>
         <span
@@ -183,7 +183,7 @@ export function InlineDeckAndChipsExplorer() {
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Part 1: 4 Equal Suits X 13 Ranks = 52 Cards
+            Choose A Suit And A Rank
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {DECK_SUITS.map((suit) => {
@@ -195,7 +195,7 @@ export function InlineDeckAndChipsExplorer() {
                   onClick={() => setSelectedSuit(suit.code)}
                   aria-pressed={active}
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: '0 10px',
                     borderRadius: 6,
                     border: active ? `1px solid ${suit.accent}` : '1px solid rgba(148, 163, 184, 0.25)',
@@ -225,7 +225,7 @@ export function InlineDeckAndChipsExplorer() {
                 aria-pressed={active}
                 style={{
                   minWidth: 40,
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 8px',
                   borderRadius: 6,
                   border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.22)',
@@ -297,7 +297,7 @@ export function InlineDeckAndChipsExplorer() {
                   onClick={() => setBuyInGame(stake)}
                   aria-pressed={active}
                   style={{
-                    minHeight: 34,
+                    minHeight: 44,
                     padding: '0 10px',
                     borderRadius: 6,
                     border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
@@ -554,7 +554,7 @@ export function InlineTableTalkTranslator() {
               onClick={() => handleSelectSentence(idx)}
               aria-pressed={active}
               style={{
-                minHeight: 36,
+                minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
                 border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
@@ -740,12 +740,12 @@ const ETIQUETTE_SCENARIOS = [
   {
     id: 'tipping-dealer',
     title: 'Tipping The Dealer',
-    proMove: 'Toss A $1 White Chip On Standard Won Pots (And $2-$5 On Big Pots) With A Quick Thank You.',
+    proMove: 'Toss A 1 White Chip On Standard Won Pots (And 2-5 On Big Pots) With A Quick Thank You.',
     violationMove: 'Berate The Dealer For Bad River Cards Or Never Acknowledge Good Pace And Clean Pots.',
     proVerdict: 'Pro Approval - Smooth Room Energy & Great Table Karma',
     violationVerdict: 'Table Friction - Dealers Control Zero Cards And Keep The Game Fair',
     explanation:
-      'Dealers do not control deck order. Polite players who tip a modest $1 chip on won pots help create a relaxed table everyone wants to sit at.',
+      'Dealers do not control deck order. Polite players who tip a modest 1 chip on won pots help create a relaxed table everyone wants to sit at.',
   },
 ];
 
@@ -1118,7 +1118,7 @@ export function InlineFacingRaiseMatrix() {
                 onClick={() => setHandId(hand.id)}
                 aria-pressed={active}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
@@ -1152,7 +1152,7 @@ export function InlineFacingRaiseMatrix() {
                   onClick={() => setOpenerId(pos.id)}
                   aria-pressed={active}
                   style={{
-                    minHeight: 40,
+                    minHeight: 44,
                     padding: '6px 12px',
                     borderRadius: 6,
                     border: active ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.22)',
@@ -1185,7 +1185,7 @@ export function InlineFacingRaiseMatrix() {
                   onClick={() => setRaiseId(sz.id)}
                   aria-pressed={active}
                   style={{
-                    minHeight: 40,
+                    minHeight: 44,
                     padding: '6px 12px',
                     borderRadius: 6,
                     border: active ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.22)',

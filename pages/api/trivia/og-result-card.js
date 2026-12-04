@@ -35,6 +35,11 @@ export default async function handler(req, res) {
     }
     if (!applyRateLimit(req, res, LIMITS.read)) return undefined;
 
+    if (Array.isArray(req.query?.sessionId) || Array.isArray(req.query?.matchId)) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(400).json({ success: false, error: 'invalid_record_id' });
+    }
+
     const rawSessionId = typeof req.query?.sessionId === 'string' ? req.query.sessionId.trim() : '';
     const rawMatchId = typeof req.query?.matchId === 'string' ? req.query.matchId.trim() : '';
 
@@ -57,9 +62,9 @@ export default async function handler(req, res) {
             if (rawSessionId) {
                 const { data: session, error: sessionErr } = await client
                     .from('trivia_sessions')
-                    .select('id, user_id, mode, status, score, correct_count, diamonds_awarded, question_ids, submitted_at')
+                    .select('id, user_id, mode, status, score, correct_count, diamonds_awarded, question_ids, submitted_at, settlement_result')
                     .eq('id', rawSessionId)
-                    .eq('status', 'submitted')
+                    .in('status', ['submitted', 'completed', 'expired'])
                     .maybeSingle();
 
                 if (sessionErr) {
@@ -90,7 +95,16 @@ export default async function handler(req, res) {
                         : Promise.resolve({ data: null }),
                 ]);
 
-                const totalQuestions = Array.isArray(session.question_ids) ? session.question_ids.length : 0;
+                const sr = session.settlement_result && typeof session.settlement_result === 'object'
+                    ? session.settlement_result
+                    : null;
+                const gradedFromSettlement = Number(
+                    sr?.gradedTotal ?? sr?.graded_total ?? sr?.totalQuestions ?? sr?.total_questions ?? sr?.answeredCount,
+                );
+                const rawTotal = Array.isArray(session.question_ids) ? session.question_ids.length : 0;
+                const totalQuestions = Number.isFinite(gradedFromSettlement) && gradedFromSettlement > 0
+                    ? Math.trunc(gradedFromSettlement)
+                    : rawTotal;
                 const correctCount = Math.max(0, Number(session.correct_count) || 0);
                 const diamondsAwarded = Math.max(0, Number(session.diamonds_awarded) || 0);
                 const currentStreak = Math.max(0, Number(streakRes?.data?.current_streak) || 0);

@@ -57,7 +57,7 @@ export default async function handler(req, res) {
               const [definitionResult, historicalResult] = await Promise.all([
                   supabase
                       .from('training_achievement_definitions')
-                      .select('*')
+                      .select('id, category, name, description, icon_url, threshold, reward_diamonds, created_at, evidence')
                       .order('category', { ascending: true })
                       .limit(100),
                   supabase

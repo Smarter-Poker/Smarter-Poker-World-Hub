@@ -676,6 +676,28 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(drift_behind['repo_sha'], new_sha)
         self.assertEqual(drift_behind['component_files_changed'], ['scripts/pokeratlas-live-daemon.py'])
 
+    def test_runtime_drift_flags_runner_only_changes_on_origin_main(self):
+        # 2026-12-03: check_runtime_drift must watch scripts/local_scraper_runtime.py
+        # itself so runner-only upgrades (headroom/drift/timeouts) are detected.
+        result = self.install()
+        runner_file = self.repo / 'scripts' / 'local_scraper_runtime.py'
+        runner_file.parent.mkdir(exist_ok=True)
+        runner_file.write_text('# runner v1\n')
+        self.git('add', 'scripts/local_scraper_runtime.py')
+        self.git('commit', '-qm', 'runner v1')
+        sha1 = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', sha1)
+        manifest_v1 = dict(result, revision=sha1)
+        self.assertFalse(runtime.check_runtime_drift(manifest_v1, self.repo)['behind'])
+
+        runner_file.write_text('# runner v2\n')
+        self.git('commit', '-am', 'runner v2')
+        sha2 = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', sha2)
+        drift = runtime.check_runtime_drift(manifest_v1, self.repo)
+        self.assertTrue(drift['behind'])
+        self.assertIn('scripts/local_scraper_runtime.py', drift['component_files_changed'])
+
 
 class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
     """2026-11-14: a PokerAtlas collector outlived its runner, held the writer

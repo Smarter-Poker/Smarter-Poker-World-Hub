@@ -26,7 +26,7 @@ let _supabase = null;
  * to the public anon key, which would silently return RLS-filtered counts.
  */
 function getSupabase() {
-    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co').trim();
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     if (!url || !key) return null;
     if (!_supabase) _supabase = createClient(url, key);
@@ -121,7 +121,11 @@ async function resolveAdminAccess(req, supabase) {
         const { data: opCtx, error: opErr } = await supabase.rpc('trivia_operator_context_v1', {
             p_operator_id: authUser.id,
         });
-        return !opErr && opCtx?.allowed === true ? 'allowed' : 'forbidden';
+        if (opErr) {
+            console.warn('[Trivia Pool Status] operator context RPC failed:', opErr.message || opErr);
+            return 'unavailable';
+        }
+        return opCtx?.allowed === true ? 'allowed' : 'forbidden';
     } catch (err) {
         console.warn('[Trivia Pool Status] role lookup failed:', err?.message || err);
         return 'unauthenticated';
@@ -131,7 +135,11 @@ async function resolveAdminAccess(req, supabase) {
 export default async function handler(req, res) {
   try {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
-    if (!applyRateLimit(req, res, ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? LIMITS.write : LIMITS.read)) return;
+    res.setHeader('Allow', 'GET, POST');
+    if (req.method !== 'GET' && req.method !== 'POST') {
+        return res.status(405).json({ success: false, error: 'method_not_allowed' });
+    }
+    if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
 
     // Auth is required for EVERY method, including GET. Either credential is
     // accepted: an admin/superadmin/god session token, or the machine secret.
@@ -140,11 +148,28 @@ export default async function handler(req, res) {
     const supabase = getSupabase();
     if (!supabase) return res.status(503).json({ success: false, error: 'server_misconfigured' });
     const access = await resolveAdminAccess(req, supabase);
+    if (access === 'unavailable') {
+        return res.status(503).json({ success: false, error: 'operator_authority_unavailable' });
+    }
     if (access === 'forbidden') {
         // Valid session, but not an admin / Trivia operator: 403, never 401.
         return res.status(403).json({ success: false, error: 'trivia_operator_required' });
     }
     if (access !== 'allowed' && !requireAdminSecret(req, res, { label: 'trivia-pool-status' })) return;
+
+    // POST manual-trigger removed 2026-04-27 (Phase 2B.3 Option B).
+    // Fail fast with 410 BEFORE issuing 60 parallel count queries.
+    if (req.method === 'POST') {
+        return res.status(410).json({
+            success: false,
+            error: 'bulk_generation_retired',
+            bulkGeneration: {
+                triggered: false,
+                error: 'Manual bulk-generation removed. Generation now runs daily at 04:30 UTC via Open Claw -> workers VM. Stats endpoint (GET) still works.',
+                nextScheduledRun: 'Daily 04:30 UTC',
+            },
+        });
+    }
 
     const sixtyDaysAgo = new Date();
     sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - NO_REPEAT_WINDOW_DAYS);
@@ -169,6 +194,20 @@ export default async function handler(req, res) {
         ]);
         return { cat, total, usable, easy, medium, hard, available };
     }));
+
+    const failedCountCategories = [];
+    for (const row of perCategory) {
+        if ([row.total, row.usable, row.easy, row.medium, row.hard, row.available].some((v) => v === null)) {
+            failedCountCategories.push(row.cat.id);
+        }
+    }
+    if (failedCountCategories.length > 0) {
+        return res.status(503).json({
+            success: false,
+            error: 'pool_status_query_failed',
+            failedCategories: failedCountCategories,
+        });
+    }
 
     const stats = {};
     let totalQuestions = 0;
@@ -302,19 +341,6 @@ export default async function handler(req, res) {
         poolStatus.recommendations.push(
             `PRIORITY: Focus on ${lowCategories.map(c => c.name).join(', ')}`
         );
-    }
-
-    // POST manual-trigger removed 2026-04-27 (Phase 2B.3 Option B).
-    // Generation now runs daily at 04:30 UTC via Open Claw on Hetzner.
-    if (req.method === 'POST') {
-        return res.status(410).json({
-            ...poolStatus,
-            bulkGeneration: {
-                triggered: false,
-                error: 'Manual bulk-generation removed. Generation now runs daily at 04:30 UTC via Open Claw -> workers VM. Stats endpoint (GET) still works.',
-                nextScheduledRun: 'Daily 04:30 UTC',
-            }
-        });
     }
 
     return res.status(200).json(poolStatus);

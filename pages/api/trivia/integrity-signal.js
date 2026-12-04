@@ -48,6 +48,23 @@ export default async function handler(req, res) {
         }
 
         const s = parsed.value;
+        const { data: sessionRow, error: sessionErr } = await sb
+            .from('trivia_sessions')
+            .select('id, user_id')
+            .eq('id', s.sessionId)
+            .maybeSingle();
+
+        if (sessionErr) {
+            console.warn('[trivia/integrity-signal] session lookup failed:', sessionErr.code || sessionErr.message);
+            return res.status(503).json({ success: false, error: 'integrity_signal_unavailable' });
+        }
+        if (!sessionRow) {
+            return res.status(404).json({ success: false, error: 'session_not_found' });
+        }
+        if (sessionRow.user_id !== user.id) {
+            return res.status(403).json({ success: false, error: 'session_owner_mismatch' });
+        }
+
         const { data, error } = await sb.rpc('trivia_record_integrity_signal_v1', {
             p_session_id: s.sessionId,
             p_user_id: user.id,

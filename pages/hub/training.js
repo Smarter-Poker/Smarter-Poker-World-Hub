@@ -94,6 +94,10 @@ const TrainingGameWizardModal = dynamic(
   () => import('../../src/components/training/lobby/TrainingGameWizardModal'),
   { ssr: false }
 );
+const SmartPracticeBanner = dynamic(
+  () => import('../../src/components/training/SmartPracticeBanner'),
+  { ssr: false }
+);
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
@@ -612,6 +616,24 @@ export default function TrainingPage() {
             />
 
             <AcademyHubBanner authUser={authUser} />
+
+            {Boolean(authUser?.id && recommendation) && (
+              <div data-training-smart-practice-banner="true">
+                <SmartPracticeBanner
+                  gameId={heroGame?.id || 'cash-002'}
+                  onStartSmartPractice={(cfg) => {
+                    const targetPos = Array.isArray(cfg?.targetPositions)
+                      ? cfg.targetPositions[0]
+                      : cfg?.targetPositions;
+                    playGame(heroGame || TRAINING_LIBRARY[0], {
+                      targetStreet: cfg?.targetStreet || undefined,
+                      targetPositions: targetPos || undefined,
+                      source: 'smart-practice',
+                    });
+                  }}
+                />
+              </div>
+            )}
 
             <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
               <TrainingLobbyControls
@@ -2228,7 +2250,7 @@ function GlobalStyle() {
            drill controls and the bottom navigation. It docks beneath the
            unchanged global header, over the non-interactive hero artwork. */
         body:has(.sp-main) .sp-pwa-install-bar {
-          top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+          top: var(--sp-header-height, 58px) !important;
           bottom: auto !important;
         }
       }

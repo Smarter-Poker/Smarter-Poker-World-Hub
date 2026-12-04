@@ -4,6 +4,33 @@ export function isEmailVerificationCode(code) {
     return /^\d{6}$/.test(code);
 }
 
+export const CLUB_LOBBY_NEXT = '/hub/club-arena/';
+export const PAID_SIGNUP_NEXT = '/hub/training';
+
+/**
+ * Where a finished signup continues after the verify-phone welcome step.
+ * A club invite wins, then an explicit redirect, then paid first-touch
+ * traffic, then the club lobby.
+ */
+export function defaultSignupNext({ firstTouch, invitePath, redirect } = {}) {
+    if (typeof invitePath === 'string' && invitePath) return invitePath;
+    if (typeof redirect === 'string' && redirect) return redirect;
+    const medium = firstTouch && (firstTouch.utm_medium || firstTouch.acquisition_utm_medium);
+    if (medium === 'paid') return PAID_SIGNUP_NEXT;
+    return CLUB_LOBBY_NEXT;
+}
+
+/** Letters from the first name plus 3 or 4 digits, trimmed to 3-20 characters. */
+export function suggestSignupAlias(firstName, digitCount) {
+    const letters = String(firstName || '').replace(/[^a-zA-Z]/g, '');
+    if (!letters) return '';
+    const count = digitCount == null ? 3 + Math.floor(Math.random() * 2) : digitCount;
+    const n = count < 3 ? 3 : count > 4 ? 4 : count;
+    const suffix = String(Math.floor(Math.random() * (10 ** n))).padStart(n, '0');
+    const alias = `${letters.slice(0, Math.max(0, 20 - suffix.length))}${suffix}`.slice(0, 20);
+    return alias.length >= 3 ? alias : '';
+}
+
 export const INSTALL_ACCOUNT_DELAY_MS = 180_000;
 export function installPromptDelay(user, pathname, now = Date.now()) {
     if (!user?.id || /^\/(?:auth|i)(?:\/|$)/.test(pathname || '')) return null;

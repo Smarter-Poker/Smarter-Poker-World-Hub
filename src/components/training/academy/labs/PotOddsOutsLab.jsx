@@ -27,11 +27,13 @@ import {
   ruleOfFour,
   ruleOfTwo,
 } from '../../../../lib/learn/pokerMath';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+
+const DRAW_ASSUMPTIONS = 'For this exercise, assume your call buys every remaining card. You win if a listed out arrives and lose otherwise. A live draw can still lose or face another bet.';
 
 const SCENARIOS = [
   {
@@ -56,7 +58,7 @@ const SCENARIOS = [
     bet: 35,
     situation: 'Villain fires a small 35% pot continuation bet into $100 on the flop.',
     decisionTip:
-      'With two cards to come, your 9-out flush draw clears the break-even threshold with massive room to spare - an easy +EV call.',
+      'When this call buys both remaining cards, hitting at least one of nine outs is more likely than the price requires.',
   },
   {
     id: 'oesd-flop',
@@ -80,7 +82,7 @@ const SCENARIOS = [
     bet: 40,
     situation: 'Villain bets half-pot ($40 into $80) on a rainbow 9-8-2 flop.',
     decisionTip:
-      'Half-pot asks for 25% equity. With two streets left, an 8-out OESD delivers comfortably above 30% - a textbook profitable call.',
+      'Calling 40 makes a final pot of 160. With two cards guaranteed and eight winning outs, the draw clears the 25% needed.',
   },
   {
     id: 'gutshot-turn',
@@ -129,7 +131,7 @@ const SCENARIOS = [
     bet: 100,
     situation: 'Villain blasts $100 into a $120 flop pot trying to price out draws.',
     decisionTip:
-      'A 15-out combo draw on the flop is actually an equity FAVORITE against one-pair hands! Never fold a monster combo draw here.',
+      'With two cards guaranteed, the chance of hitting one of these 15 outs is over 50%. In this exercise each out wins, so that clears the price.',
   },
   {
     id: 'two-overcards-flop',
@@ -148,7 +150,7 @@ const SCENARIOS = [
     cleanOuts: 6,
     outsOptions: [3, 6, 8, 9],
     outsExplanation:
-      'Assuming villain holds a Jack (top pair), any remaining Ace (3) or King (3) pairs you up for a better top pair: 3 + 3 = 6 clean outs.',
+      'Count only the cards that pair your ace or king. Assuming those cards win, there are 3 + 3 = 6 clean outs.',
     pot: 60,
     bet: 50,
     situation: 'Tight villain bets $50 into $60 (83% pot) on a dry J-7-3 board.',
@@ -228,7 +230,7 @@ const SCENARIOS = [
     bet: 90,
     situation: 'With only the river left, villain fires a chunky $90 bet into $100.',
     decisionTip:
-      'A flush draw on the TURN only has about 19.6% equity (Rule of 2 = 18%), not 36%! Against a near-pot bet requiring 32%+, calling is a costly leak.',
+      'Nine of 46 unseen cards complete the flush, about 19.6%. Calling 90 to make a final pot of 280 requires about 32.1%, so fold in this exercise.',
   },
   {
     id: 'flush-gutshot-turn',
@@ -253,7 +255,7 @@ const SCENARIOS = [
     bet: 50,
     situation: 'Villain bets half-pot ($50 into $100) on the turn.',
     decisionTip:
-      'Those 3 extra gutshot outs push your exact river equity just past the 25% break-even line! Plus implied odds make this a clear +EV call.',
+      'Those 3 extra gutshot outs push your exact river equity just past the 25% break-even line! With no further payment, the draw narrowly meets the price.',
   },
   {
     id: 'short-stack-shove',
@@ -742,82 +744,23 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
     } catch (_) {}
   }, []);
 
-  const persistCuratedMathRun = useCallback(
-    async (correctCount, totalCount, bestStreakVal) => {
-      try {
-        if (getAccessToken()) {
-          const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'pot-odds-outs',
-              mode: 'curated',
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({ labId: 'pot-odds-outs', correctCount, totalCount });
-      }
-    },
-    [onComplete]
-  );
+  const persistCuratedMathRun = useCallback((correctCount, totalCount, bestStreak) =>
+    reportAcademyLabRun(onComplete, {
+      labId: 'pot-odds-outs', mode: 'curated', correctCount, totalCount, bestStreak, completed: true,
+    }), [onComplete]);
 
-  const persistEndlessMathRun = useCallback(async (correctCount, totalCount, bestStreakVal) => {
+  const persistEndlessMathRun = useCallback((correctCount, totalCount, bestStreak, completed = false) => {
     if (totalCount < 5 || totalCount === lastPersistedProcRef.current) return;
-    if (!getAccessToken()) return;
     lastPersistedProcRef.current = totalCount;
-    const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-    try {
-      await authedFetch('/api/training/academy/lab-run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          labId: 'pot-odds-outs',
-          mode: 'endless_procedural',
-          correctCount,
-          totalCount,
-          accuracyPct,
-          bestStreak: bestStreakVal,
-        }),
-      });
-    } catch {
-      // Ignore network errors
-    }
-  }, []);
+    return reportAcademyLabRun(onComplete, {
+      labId: 'pot-odds-outs', mode: 'endless_procedural', correctCount, totalCount, bestStreak, completed,
+    });
+  }, [onComplete]);
 
-  const persistIcmRun = useCallback(
-    async (correctCount, totalCount, bestStreakVal) => {
-      try {
-        if (getAccessToken()) {
-          const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'pot-odds-outs',
-              mode: 'icm',
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({ labId: 'pot-odds-outs', mode: 'icm', correctCount, totalCount });
-      }
-    },
-    [onComplete]
-  );
+  const persistIcmRun = useCallback((correctCount, totalCount, bestStreak) =>
+    reportAcademyLabRun(onComplete, {
+      labId: 'pot-odds-outs', mode: 'icm', correctCount, totalCount, bestStreak, completed: true,
+    }), [onComplete]);
 
   const icmSpot = ICM_SPOTS[icmIdx];
 
@@ -895,13 +838,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
 
     if (nextAnswered >= 6 && !completionFired) {
       setCompletionFired(true);
-      (async () => {
-        try {
-          await persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
-        } finally {
-          onComplete?.();
-        }
-      })();
+      persistEndlessMathRun(nextCorrect, nextAnswered, nextBest, true);
     } else if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
       persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
     }
@@ -1793,7 +1730,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                 Instant Pot Odds Decision · {countLabel(procScenario.cleanOuts, 'Clean Out')}
               </div>
-              <div style={{ fontSize: 14, color: '#E2E8F0', marginBottom: 12 }}>{procScenario.situation}</div>
+              <div style={{ fontSize: 14, color: '#E2E8F0', marginBottom: 12 }}>{procScenario.situation} {DRAW_ASSUMPTIONS}</div>
 
               <div
                 style={{
@@ -1953,7 +1890,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
                     {procScenario.outsNote} Calling ${procScenario.bet} Into A ${procScenario.pot} Pot requires{' '}
                     <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> Equity, While Your Draw delivers{' '}
-                    <strong style={{ color: '#00D4FF' }}>{pct(procMath.exactEq)}</strong> ({procMath.exactEq >= procMath.reqEq ? 'profitable +EV call' : 'unprofitable -EV fold'}).
+                    <strong style={{ color: '#00D4FF' }}>{pct(procMath.exactEq)}</strong> ({procMath.exactEq >= procMath.reqEq ? 'profitable +EV call' : 'fold because the call loses value'}).
                   </p>
 
                   <button type="button" className="sp-po-primary-btn" onClick={handleNextProcedural}>
@@ -2270,7 +2207,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                   Step 3 Of 3 · Pot Odds Decision (+EV Vs -EV)
                 </div>
-                <div style={{ fontSize: 14, color: '#e2e8f0', marginBottom: 12 }}>{scenario.situation}</div>
+                <div style={{ fontSize: 14, color: '#e2e8f0', marginBottom: 12 }}>{scenario.situation} {DRAW_ASSUMPTIONS}</div>
 
                 {/* Pot / Bet / Equity Summary Strip */}
                 <div
@@ -2345,7 +2282,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     }}
                   >
                     <TrendingDown size={18} />
-                    <span>Disciplined Fold (-EV)</span>
+                    <span>Fold (Call Loses Value)</span>
                   </button>
                 </div>
 
@@ -2392,7 +2329,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       )}
                       <span style={{ fontWeight: 800, fontSize: 15, color: '#f8fafc' }}>
                         {actionPicked === math.correctAction ? 'Exact Math Approved · ' : 'Check the Price · '}
-                        {math.correctAction === 'call' ? 'Profitable Call (+EV)' : 'Disciplined Fold (-EV)'}
+                        {math.correctAction === 'call' ? 'Profitable Call (+EV)' : 'Fold (Call Loses Value)'}
                       </span>
                     </div>
 

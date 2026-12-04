@@ -9,6 +9,7 @@
 // Every figure is US dollars and summed in cents. Nothing here is tax advice
 // and the document says so on every page.
 
+import { expenseCostCents } from './ledgerMath.mjs';
 import { CATEGORY_NAMES, SESSION_CATEGORIES, formatUsd } from './ledgerReport.mjs';
 import { lossDeductionRate, taxYearTotals, w2gThresholds } from './taxMath.mjs';
 import { irsMileageRate } from './tokeReport.mjs';
@@ -50,7 +51,7 @@ export function buildTaxPacket({ rows = [], w2gForms = [], gigs = [], year }) {
   const byType = new Map();
   for (const r of current) {
     if (r.category !== 'expense') continue;
-    const amount = Math.abs(cents(r.gross_in) || cents(r.gross_out) - cents(r.gross_in));
+    const amount = expenseCostCents(r);
     const key = r.expense_type || 'other';
     byType.set(key, (byType.get(key) || 0) + amount);
   }
@@ -75,7 +76,7 @@ export function buildTaxPacket({ rows = [], w2gForms = [], gigs = [], year }) {
   let mileageCents = 0;
   let miles = 0;
   const mileage = gigs
-    .filter((g) => g && inYear(g.start_date, y) && Number(g.mileage) > 0)
+    .filter((g) => g && g.status !== 'deleted' && inYear(g.start_date, y) && Number(g.mileage) > 0)
     .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))
     .map((g) => {
       const m = Math.round(Number(g.mileage) * 10) / 10;

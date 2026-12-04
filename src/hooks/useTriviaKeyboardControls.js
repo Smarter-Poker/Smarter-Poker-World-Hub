@@ -66,28 +66,27 @@ export default function useTriviaKeyboardControls({
     }, []);
 
     useEffect(() => {
-        if (!enabled || typeof window === 'undefined') return undefined;
+        if (typeof window === 'undefined') return undefined;
         const onKeyDown = (event) => {
             const cfg = latestRef.current;
-            if (!cfg.enabled) return;
             const action = resolveTriviaKeyAction(event, {
-                optionCount: cfg.optionCount,
-                canSelect: cfg.canSelect,
-                canAdvance: cfg.canAdvance,
+                optionCount: cfg.enabled ? cfg.optionCount : 0,
+                canSelect: Boolean(cfg.enabled && cfg.canSelect),
+                canAdvance: Boolean(cfg.enabled && cfg.canAdvance),
                 eliminatedIndices: cfg.eliminatedIndices,
-                allowArrows: Boolean(cfg.onPrev || cfg.onNext),
+                allowArrows: Boolean(cfg.enabled && (cfg.onPrev || cfg.onNext)),
             });
             if (!action) return;
-            if (action.type === 'select' && typeof cfg.onSelectOption === 'function') {
+            if (action.type === 'select' && cfg.enabled && typeof cfg.onSelectOption === 'function') {
                 event.preventDefault();
                 cfg.onSelectOption(action.index);
-            } else if (action.type === 'advance' && typeof cfg.onAdvance === 'function') {
+            } else if (action.type === 'advance' && cfg.enabled && typeof cfg.onAdvance === 'function') {
                 event.preventDefault();
                 cfg.onAdvance();
-            } else if (action.type === 'prev' && typeof cfg.onPrev === 'function') {
+            } else if (action.type === 'prev' && cfg.enabled && typeof cfg.onPrev === 'function') {
                 event.preventDefault();
                 cfg.onPrev();
-            } else if (action.type === 'next' && typeof cfg.onNext === 'function') {
+            } else if (action.type === 'next' && cfg.enabled && typeof cfg.onNext === 'function') {
                 event.preventDefault();
                 cfg.onNext();
             } else if (action.type === 'mute') {
@@ -102,5 +101,5 @@ export default function useTriviaKeyboardControls({
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [enabled]);
+    }, []);
 }

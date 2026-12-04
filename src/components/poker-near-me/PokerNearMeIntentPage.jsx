@@ -256,12 +256,30 @@ export default function PokerNearMeIntentPage({
                 ].filter(Boolean);
                 return (
                   <li key={`${row.venue_id}-${row.start_time}-${row.tournament_name}-${date}`}>
-                    <Link href={`/hub/venues/${row.venue_id}`} className="pnm-location-index__link">
-                      <span className="pnm-location-index__name">
-                        {formatIntentTime(row.start_time)} | {row.tournament_name}
-                      </span>
-                      <span className="pnm-location-index__where">{metaParts.join(' | ')}</span>
-                    </Link>
+                    <div className="pnm-location-index__link" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <Link href={`/hub/venues/${row.venue_id}`} style={{ textDecoration: 'none', color: 'inherit', flex: 1, minWidth: 200 }}>
+                        <span className="pnm-location-index__name" style={{ display: 'block' }}>
+                          {formatIntentTime(row.start_time)} | {row.tournament_name}
+                        </span>
+                        <span className="pnm-location-index__where" style={{ display: 'block' }}>{metaParts.join(' | ')}</span>
+                      </Link>
+                      <a
+                        href={`/api/social/calendar-ics?title=${encodeURIComponent(row.tournament_name || 'Poker Tournament')}&date=${encodeURIComponent(String(date || '').slice(0, 10))}&time=${encodeURIComponent(String(row.start_time || ''))}&venue=${encodeURIComponent(row.venue_name || '')}&city=${encodeURIComponent(row.city || '')}`}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 8,
+                          border: '1px solid #334155',
+                          background: '#0F172A',
+                          color: '#38BDF8',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Add To Calendar (.ICS)
+                      </a>
+                    </div>
                   </li>
                 );
               })}

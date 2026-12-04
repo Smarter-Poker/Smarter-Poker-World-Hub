@@ -49,6 +49,7 @@ const AUTH_ALWAYS_ALLOW = [
   '/api/health/signup',
   // CAN-SPAM 15 U.S.C. § 7704(a)(3) requires opt-out & preference routes to remain reachable from every jurisdiction including restricted US states
   '/api/news/subscribe',
+  '/api/retention/unsubscribe',
   '/api/news/email-image',
   '/api/news/wire-rss',
   '/api/news/calendar-ics',
@@ -346,7 +347,8 @@ export async function middleware(request: NextRequest) {
   const PUBLIC_AUTH_PREFIX_EXEMPT = new Set<string>([
     '/api/bankroll/fx-rates',
   ]);
-  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(pathname);
+  const normalizedPublicPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(normalizedPublicPath);
 
   const needsAuth =
     !isTombstoned

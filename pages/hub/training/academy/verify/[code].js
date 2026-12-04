@@ -28,6 +28,8 @@ import {
   ShieldCheck,
   Trophy,
 } from 'lucide-react';
+import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
@@ -276,13 +278,8 @@ export default function VerifyAcademyCertificatePage({
 
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
         <main id="main" style={{ padding: '24px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}>
-          <Link
-            href="/hub/training/academy"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94A3B8', fontWeight: 700, fontSize: 13, textDecoration: 'none', minHeight: 44 }}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>Explore Zero-To-Hero Poker Academy</span>
-          </Link>
+          <AcademyCourseNav />
+          <BankrollImageHeader art="training-achievements" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
           {loading && (
             <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
@@ -340,11 +337,11 @@ export default function VerifyAcademyCertificatePage({
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  <button
+                  <button className="sd-button"
                     type="button"
                     onClick={handleShareVerifiedDiploma}
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 16px',
                       borderRadius: 6,
                       border: 'none',
@@ -376,7 +373,7 @@ export default function VerifyAcademyCertificatePage({
                     href={downloadDiplomaUrl}
                     download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 14px',
                       borderRadius: 6,
                       border: '1px solid rgba(0, 212, 255, 0.45)',
@@ -394,11 +391,11 @@ export default function VerifyAcademyCertificatePage({
                     <span>Download PNG Diploma</span>
                   </a>
 
-                  <button
+                  <button className="sd-button"
                     type="button"
                     onClick={handleCopyVerificationLink}
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 14px',
                       borderRadius: 6,
                       border: copiedLink
@@ -425,7 +422,7 @@ export default function VerifyAcademyCertificatePage({
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 14px',
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.35)',
@@ -448,7 +445,7 @@ export default function VerifyAcademyCertificatePage({
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 14px',
                       borderRadius: 6,
                       border: '1px solid rgba(56, 189, 248, 0.4)',
@@ -466,11 +463,11 @@ export default function VerifyAcademyCertificatePage({
                     <span>Add To LinkedIn</span>
                   </a>
 
-                  <button
+                  <button className="sd-button"
                     type="button"
                     onClick={handlePrintDiploma}
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 14px',
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -592,7 +589,7 @@ export default function VerifyAcademyCertificatePage({
               <Link
                 href="/hub/club-arena"
                 style={{
-                  minHeight: 44,
+                  minHeight: 48,
                   padding: '0 14px',
                   borderRadius: 6,
                   background: '#4ADE80',
@@ -634,9 +631,9 @@ export default function VerifyAcademyCertificatePage({
                 </p>
               </div>
               <Link
-                href="/hub/training/academy"
+                href="/hub/poker-academy"
                 style={{
-                  minHeight: 44,
+                  minHeight: 48,
                   padding: '0 14px',
                   borderRadius: 6,
                   background: '#00D4FF',

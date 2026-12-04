@@ -87,7 +87,7 @@ import {
 import { formatViewCount, getVideoChannel, getVideoMetaLine } from '../../../../../src/lib/videoLibraryCards';
 import { creatorChapters } from '../../../../../src/lib/videoLibraryChapters.mjs';
 
-const UniversalHeader = dynamic(() => import('../../../../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../../../../src/components/ui/HamburgerMenu'), { ssr: false });
 
 // Help steps live in the shared Video Library help standard (src/lib/videoLibraryHelpSteps.mjs).

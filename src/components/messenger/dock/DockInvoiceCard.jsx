@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { canMarkInvoicePaid, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline,
+import { canMarkInvoicePaid, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount,
     invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel, isAwaitingConfirmation, isPayableInvoiceMeta,
     submitMarkPaid } from '../../../lib/invoiceDisplay.mjs';
 
@@ -73,7 +73,7 @@ export default function DockInvoiceCard({ meta, request, onOpen }) {
         <div className="dock-invoice-kicker">{row.number ? `INVOICE · ${row.number}` : 'INVOICE'}</div>
         <div className="dock-invoice-title">{row.title}</div>
         {headline && <div className="dock-invoice-headline">{headline}</div>}
-        <div className="dock-invoice-amount">{formatInvoiceAmount(row.owed)} <small>Chips</small></div>
+        <div className="dock-invoice-amount">{formatInvoiceAmount(invoiceHeadlineAmount(row))} <small>Chips</small></div>
         <dl className="dock-invoice-facts">
             <div><dt>Week</dt><dd>{week || 'Not Available'}</dd></div>
             <div><dt>Due</dt><dd>{due || 'No Due Date'}</dd></div>

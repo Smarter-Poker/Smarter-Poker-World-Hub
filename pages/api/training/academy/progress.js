@@ -18,6 +18,7 @@ import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
   ALL_LESSONS,
+  ALL_COURSES,
   CAPSTONE_EXAM,
   GOAL_TRACKS,
 } from '../../../../src/content/academy/curriculum';
@@ -28,6 +29,8 @@ import {
   computeNextRecommendedLesson,
   summarizeAcademyLabRuns,
 } from '../../../../src/lib/academy/academyEngine.server';
+
+import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -40,6 +43,7 @@ function getSupabase() {
   return _supabase;
 }
 
+const ACADEMY_ENROLLMENT_COLUMNS = 'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
 const VALID_TRACKS = new Set(GOAL_TRACKS.map((t) => t.id));
 
 function isTableMissing(err) {
@@ -50,7 +54,7 @@ function isTableMissing(err) {
 export async function loadAcademyProgressSnapshot(supabase, userId) {
   let { data: enrollment, error: enrollErr } = await supabase
     .from('academy_enrollments')
-    .select('*')
+    .select(ACADEMY_ENROLLMENT_COLUMNS)
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -70,7 +74,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
         },
         { onConflict: 'user_id' }
       )
-      .select('*')
+      .select(ACADEMY_ENROLLMENT_COLUMNS)
       .maybeSingle();
     if (insertErr) throw insertErr;
     enrollment = inserted;
@@ -124,7 +128,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       .limit(400),
     supabase
       .from('academy_lab_runs')
-      .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at')
+      .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at, metadata')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(200),
@@ -145,6 +149,30 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   const completedLabCourseIds = new Set(
     lessonRows.filter((r) => r.lab_completed).map((r) => r.course_id)
   );
+
+  const completedCourseLabs = {};
+  const latestRuns = labRunsRes.data || [];
+  addCompletedCourseLabs(completedCourseLabs, latestRuns);
+  if (latestRuns.length === 200) {
+    // A busy player's recent history can contain only standalone Felt Lab runs.
+    // Read course receipts independently so a previously earned checkmark survives.
+    let after = null;
+    for (;;) {
+      let query = supabase.from('academy_lab_runs').select('id, lab_id, metadata')
+        .eq('user_id', userId).contains('metadata', { source: 'course_player' })
+        .order('id', { ascending: true }).limit(500);
+      if (after) query = query.gt('id', after);
+      const { data, error } = await query;
+      if (error) throw error;
+      addCompletedCourseLabs(completedCourseLabs, data);
+      if (data.length < 500) break;
+      after = data[data.length - 1].id;
+    }
+  }
+
+  for (const course of ALL_COURSES) {
+    if (completedCourseLabs[course.id]?.includes(course.labId)) completedLabCourseIds.add(course.id);
+  }
 
   // Merge non-warmup core attempts (never evicted by warmup volume) with recent attempts
   const coreAttempts = coreAttemptsRes.data || [];
@@ -212,6 +240,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     },
     completedLessonIds: [...completedLessonIds],
     completedLabCourseIds: [...completedLabCourseIds],
+    completedCourseLabs,
     bestScoresByTarget,
     recentAttempts: recentAttemptsAll.slice(0, 12).map((row) => ({
       assessmentType: row.assessment_type,

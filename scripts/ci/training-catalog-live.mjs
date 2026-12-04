@@ -134,21 +134,16 @@ async function verifyBrowserSession(context) {
 
 export async function findCatalogPlayButton(page, game) {
   const entry = page.locator(`[data-training-play-game="${game.id}"]`);
-  const pagination = page.getByRole('navigation', { name: 'Training Game Pages' });
-  const next = pagination.getByRole('button', { name: 'Next', exact: true });
   await page.locator('[data-training-play-game]').first().waitFor({ timeout: ANSWER_TIMEOUT });
-  for (let index = 0; index < TRAINING_LIBRARY.length; index++) {
-    if (await entry.count()) {
-      return await entry.evaluate(element => element.tagName === 'BUTTON')
-        ? entry
-        : entry.getByRole('button', { name: `Play ${game.name},`, exact: false });
-    }
-    assert.ok(await next.count() && await next.isEnabled(), 'catalog Play control missing');
-    const current = await pagination.locator('span').textContent();
-    await next.click();
-    await pagination.locator('span').filter({ hasNotText: current || '' }).waitFor();
+  if (!await entry.count()) {
+    // Search the category's full catalog, independent of the current order or page.
+    const search = page.getByRole('main').getByRole('searchbox', { name: /^Search / });
+    await search.fill(game.name);
+    await entry.waitFor({ timeout: ANSWER_TIMEOUT });
   }
-  throw new Error('catalog pagination exceeded the game count');
+  return await entry.evaluate(element => element.tagName === 'BUTTON')
+    ? entry
+    : entry.getByRole('button', { name: `Play ${game.name},`, exact: false });
 }
 
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer) {
@@ -198,6 +193,17 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         const receipt = await response.json();
         assert.equal(receipt.success, true);
         assert.equal(receipt.attemptId, attemptId);
+        if (endpoint === '/api/training/save-progress') {
+          assert.ok(Number.isInteger(receipt.requiredQuestions) && receipt.requiredQuestions > 0);
+          assert.equal(receipt.answered, receipt.requiredQuestions);
+          assert.ok(Number.isInteger(receipt.diamondsEarned) && receipt.diamondsEarned >= 0);
+          entry.diamondsEarned = receipt.diamondsEarned;
+          entry.diamondDailyCapRefused = receipt.rewardVerdict?.reason === 'daily_cap'
+            && receipt.rewardVerdict.success === false
+            && receipt.rewardVerdict.requested > 0
+            && receipt.rewardVerdict.awarded === 0
+            && receipt.diamondsEarned === 0;
+        }
       }
       entry.stage = 'results';
       await results.getByText('Session Results', { exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });

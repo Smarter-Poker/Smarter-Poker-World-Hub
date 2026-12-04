@@ -14,7 +14,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
 import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
-import { isEmailVerificationCode } from '../../src/lib/signupExperience.mjs';
+import { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias } from '../../src/lib/signupExperience.mjs';
 import {
   PENDING_PROMO_KEY,
   PENDING_REFERRAL_KEY,
@@ -25,6 +25,11 @@ import {
   refFromRedirect,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
+import { arenaInviteFromQuery, isArenaInviteCode, readArenaInvite, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
+import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
+import RedditWelcomeBanner from '../../src/components/growth/RedditWelcomeBanner';
+import ArenaInviteBanner from '../../src/components/growth/ArenaInviteBanner';
 import { Mail } from 'lucide-react';
 import { getAccessToken } from '../../src/lib/authUtils';
 import SignupWelcome from '../../src/components/auth/SignupWelcome';
@@ -180,7 +185,7 @@ const months = [
 ];
 const days = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));
 const currentYear = new Date().getFullYear();
-const years = Array.from({ length: 100 }, (_, i) => String(currentYear - i));
+const years = Array.from({ length: 100 }, (_, i) => String(currentYear - 18 - i));
 const usStates = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'
 ];
@@ -384,6 +389,8 @@ export default function SignUpPage() {
   // Track whether the player manually interacted with location fields so smart
   // geo-defaulting never overrides an explicit choice.
   const locationTouchedRef = useRef(false);
+  const aliasEditedRef = useRef(false);
+  const [fieldBlur, setFieldBlur] = useState({ email: false, password: false });
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -446,6 +453,8 @@ export default function SignUpPage() {
   const [referralDetails, setReferralDetails] = useState(null); // { referrerId, playerNumber, referrerName }
   const [isReferralCode, setIsReferralCode] = useState(false); // true if input looks like a referral code
   const [promoOpen, setPromoOpen] = useState(false);
+  const [redditOffer, setRedditOffer] = useState(false);
+  const [arenaInviteOffer, setArenaInviteOffer] = useState(false);
 
   // Safe same-origin redirect helper (?redirect= or ?next=), preserving clean
   // return paths like /tools/preflop-ranges/btn or /hub/series/5001355.
@@ -470,6 +479,12 @@ export default function SignUpPage() {
     return raw;
   };
 
+  const signupContinueNext = (invitePath) => defaultSignupNext({
+    firstTouch: firstTouchMetadata(),
+    invitePath: invitePath || null,
+    redirect: getSafeRedirect(),
+  });
+
   const buildCallbackUrl = () => {
     const base = `${window.location.origin}/auth/callback`;
     const parts = [];
@@ -490,7 +505,14 @@ export default function SignUpPage() {
       const { ref, promo, code, invite, pt } = router.query;
       // A Share & Invite link (/i/<code>) sends the player here first. Keep
       // the code (first link wins) so it survives email confirmation.
-      if (invite) rememberInvite(String(invite));
+      // An Arena friend code is 8 characters and is stored separately.
+      const rawInvite = Array.isArray(invite) ? invite[0] : invite;
+      if (rawInvite && isArenaInviteCode(rawInvite)) rememberArenaInvite(String(rawInvite));
+      else if (invite) rememberInvite(String(invite));
+      const rawRef = Array.isArray(ref) ? ref[0] : ref;
+      const rawPromo = Array.isArray(promo) ? promo[0] : promo;
+      const rawCode = Array.isArray(code) ? code[0] : code;
+      const redditToken = isRedditOfferToken(rawRef) || isRedditOfferToken(rawPromo) || isRedditOfferToken(rawCode);
       if (pt && typeof rememberPromoSignupToken === 'function') {
         rememberPromoSignupToken(Array.isArray(pt) ? pt[0] : pt);
       }
@@ -498,21 +520,31 @@ export default function SignUpPage() {
       // its ref inside ?redirect=, not at the top level. Read it there too,
       // so the referral is shown and recorded (2026-10-17).
       const nestedRef = !ref ? (refFromRedirect(router.query.redirect) || refFromRedirect(router.query.next)) : null;
-      if (nestedRef && !formData.promoCode) {
+      if (!redditToken && nestedRef && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: nestedRef }));
         setPromoOpen(true);
-      } else if (ref && !formData.promoCode) {
+      } else if (!redditToken && ref && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(ref).toUpperCase() }));
         setPromoOpen(true);
-      } else if (promo && !formData.promoCode) {
+      } else if (!redditToken && promo && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(promo).toUpperCase() }));
         setPromoOpen(true);
-      } else if (code && !formData.promoCode) {
+      } else if (!redditToken && code && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(code).toUpperCase() }));
         setPromoOpen(true);
       }
     }
   }, [router.isReady]);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    setRedditOffer(redditOfferApplies({
+      query: router.query,
+      firstTouch: firstTouchMetadata(),
+      promoCode: formData.promoCode,
+    }));
+    setArenaInviteOffer(Boolean(arenaInviteFromQuery(router.query) || readArenaInvite()));
+  }, [router.isReady, router.query, formData.promoCode]);
 
   // [2026-05-03] Pick up email pre-fill from /auth/login (the simple form
   // there now redirects here so users don't end up with under-provisioned
@@ -1058,6 +1090,12 @@ export default function SignUpPage() {
             // landing path and SEO unlock intent metadata kept on
             // auth.users.raw_user_meta_data. src/lib/acquisition/firstTouch.mjs
             ...firstTouchMetadata(),
+            ...redditWelcomeMetadata({
+              query: router.query,
+              firstTouch: firstTouchMetadata(),
+              promoCode: formData.promoCode,
+            }),
+            ...(readArenaInvite() ? { arena_invite_code: readArenaInvite() } : {}),
             ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
             ...(querySeoSource ? { seo_source: querySeoSource } : {}),
           },
@@ -1075,7 +1113,7 @@ export default function SignUpPage() {
       console.log('Auth user created:', authData);
 
       // ── Save pending promo/referral for after email verification ──
-      if (formData.promoCode && promoValid && !isReferralCode) {
+      if (formData.promoCode && promoValid && !isReferralCode && !isRedditOfferToken(formData.promoCode)) {
         localStorage.setItem(PENDING_PROMO_KEY, formData.promoCode);
       }
       if (isReferralCode && referralValid && referralDetails) {
@@ -1148,14 +1186,17 @@ export default function SignUpPage() {
           }
         };
         const redeemCodes = session?.access_token && authData?.user?.id
-          ? redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id })
+          ? Promise.all([
+              redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id }),
+              redeemGrowthOffers({ accessToken: session.access_token }),
+            ])
           : Promise.resolve();
         const [, , clubNext] = await Promise.all([
           fetchPlayerNumber(),
           redeemCodes,
           resolveSignupClubPath(session, rawRedirect),
         ]);
-        const next = clubNext || getSafeRedirect();
+        const next = signupContinueNext(clubNext);
         setSignupClubPath(next);
         setStep('success');
         const rawAutoUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -1269,7 +1310,10 @@ export default function SignUpPage() {
       // The six-digit code never visits /auth/callback, which is the only
       // place a pending promo or referral code used to be redeemed (2026-10-17).
       const redeemCodes = data?.session?.access_token && data?.user?.id
-        ? redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id })
+        ? Promise.all([
+            redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id }),
+            redeemGrowthOffers({ accessToken: data.session.access_token }),
+          ])
         : Promise.resolve();
       const rawVerifyRedirect = Array.isArray(router.query?.redirect)
         ? router.query.redirect[0]
@@ -1283,7 +1327,7 @@ export default function SignUpPage() {
         redeemCodes,
         resolveSignupClubPath(data?.session, rawVerifyRedirect),
       ]);
-      const next = clubNext || getSafeRedirect();
+      const next = signupContinueNext(clubNext);
       setSignupClubPath(next);
       setStep('success');
       const rawOtpUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -1325,7 +1369,53 @@ export default function SignUpPage() {
   ].filter(Boolean).length;
   const signupProgressPct = Math.round((signupCompletedSteps / 8) * 100);
 
-  const signupFields = (
+  const passwordLocal = validatePasswordLocal(formData.password || '');
+  const passwordBits = estimateEntropyBits(formData.password || '');
+  const passwordChecks = [
+    {
+      id: 'length',
+      ok: (formData.password || '').length >= PW_MIN_LENGTH,
+      label: `At Least ${PW_MIN_LENGTH} Characters`,
+    },
+    {
+      id: 'common',
+      ok: (formData.password || '').length > 0 && !(passwordLocal.reason || '').toLowerCase().includes('common'),
+      label: 'Not A Common Password',
+    },
+    {
+      id: 'strength',
+      ok: passwordBits >= MIN_ENTROPY_BITS,
+      label: `At Least ${MIN_ENTROPY_BITS} Bits Of Strength`,
+    },
+  ];
+  const emailFieldError = fieldBlur.email && formData.email.trim() && !isValidEmail(formData.email)
+    ? 'Enter A Valid Email Address'
+    : '';
+  const passwordFieldError = fieldBlur.password && formData.password.length > 0 && formData.password.length < PW_MIN_LENGTH
+    ? `Password Must Be At Least ${PW_MIN_LENGTH} Characters`
+    : '';
+  const aliasFieldError = aliasAvailable === false ? (aliasError || 'Username Not Available') : '';
+  const missingSignupLabels = [];
+  if (!formData.firstName.trim()) missingSignupLabels.push('First Name');
+  if (!formData.lastName.trim()) missingSignupLabels.push('Last Name');
+  if (!isValidEmail(formData.email)) missingSignupLabels.push('Valid Email');
+  if (formData.password.length < PW_MIN_LENGTH) missingSignupLabels.push('Password');
+  if (!formData.birthMonth) missingSignupLabels.push('Birth Month');
+  if (!formData.birthDay) missingSignupLabels.push('Birth Day');
+  if (!formData.birthYear) missingSignupLabels.push('Birth Year');
+  if (!formData.city.trim()) missingSignupLabels.push('City');
+  if (formData.outsideUs ? !formData.country : !formData.state) missingSignupLabels.push(formData.outsideUs ? 'Country' : 'State');
+  if (formData.pokerAlias.length < 3) missingSignupLabels.push('Alias');
+  else if (aliasAvailable === false) missingSignupLabels.push('Available Alias');
+  if (!ageConfirmed) missingSignupLabels.push('18+ Confirmation');
+  const submitDisabled = loading || aliasAvailable === false || !ageConfirmed;
+  const missingHint = submitDisabled && !loading && missingSignupLabels.length > 0
+    ? `Still Needed: ${missingSignupLabels.join(', ')}`
+    : '';
+
+  const renderSignupFields = (scope) => {
+    const fid = (name) => `signup-${scope}-${name}`;
+    return (
     <>
                 {/* Real-time Account Progress Indicator */}
                 <div
@@ -1383,21 +1473,33 @@ export default function SignUpPage() {
                 {/* First Name & Last Name */}
                 <div className="auth-field-row">
                   <div className="auth-field-group">
-                    <label className="auth-label">First Name</label>
+                    <label className="auth-label" htmlFor={fid('first-name')}>First Name</label>
                     <input
+                      id={fid('first-name')}
+                      name="firstName"
                       type="text"
                       className="auth-input-styled"
+                      autoComplete="given-name"
                       placeholder=""
                       value={formData.firstName}
                       onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                      onBlur={(e) => {
+                        if (aliasEditedRef.current) return;
+                        const suggestion = suggestSignupAlias(e.target.value);
+                        if (!suggestion) return;
+                        setFormData((prev) => (prev.pokerAlias ? prev : { ...prev, pokerAlias: suggestion }));
+                      }}
                       required
                     />
                   </div>
                   <div className="auth-field-group">
-                    <label className="auth-label">Last Name</label>
+                    <label className="auth-label" htmlFor={fid('last-name')}>Last Name</label>
                     <input
+                      id={fid('last-name')}
+                      name="lastName"
                       type="text"
                       className="auth-input-styled"
+                      autoComplete="family-name"
                       placeholder=""
                       value={formData.lastName}
                       onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
@@ -1408,37 +1510,74 @@ export default function SignUpPage() {
 
                 {/* Email Address */}
                 <div className="auth-field-group">
-                  <label className="auth-label">Email Address</label>
+                  <label className="auth-label" htmlFor={fid('email')}>Email Address</label>
                   <input
+                    id={fid('email')}
+                    name="email"
                     type="email"
                     className="auth-input-styled"
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder=""
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onBlur={() => setFieldBlur((prev) => ({ ...prev, email: true }))}
+                    aria-invalid={emailFieldError ? 'true' : 'false'}
+                    aria-describedby={emailFieldError ? fid('email-error') : undefined}
                     required
                   />
+                  {emailFieldError && (
+                    <p id={fid('email-error')} role="alert" style={{ margin: '4px 0 0', color: '#f87171', fontSize: '12px', fontWeight: 600 }}>
+                      {emailFieldError}
+                    </p>
+                  )}
                 </div>
 
                 {/* Password */}
                 <div className="auth-field-group">
-                  <label className="auth-label">Password</label>
+                  <label className="auth-label" htmlFor={fid('password')}>Password</label>
                   <input
+                    id={fid('password')}
+                    name="password"
                     type="password"
                     className="auth-input-styled"
+                    autoComplete="new-password"
                     placeholder=""
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    onBlur={() => setFieldBlur((prev) => ({ ...prev, password: true }))}
+                    aria-invalid={passwordFieldError ? 'true' : 'false'}
+                    aria-describedby={passwordFieldError ? fid('password-error') : fid('password-checks')}
                     required
                     minLength={PW_MIN_LENGTH}
                   />
+                  {passwordFieldError && (
+                    <p id={fid('password-error')} role="alert" style={{ margin: '4px 0 0', color: '#f87171', fontSize: '12px', fontWeight: 600 }}>
+                      {passwordFieldError}
+                    </p>
+                  )}
+                  <ul id={fid('password-checks')} aria-label="Password Requirements" style={{ margin: '6px 0 0', padding: '0 0 0 16px', color: '#cbd5e1', fontSize: '12px', lineHeight: 1.5 }}>
+                    {passwordChecks.map((check) => (
+                      <li key={check.id} style={{ color: check.ok ? '#4ade80' : '#cbd5e1' }}>
+                        {check.ok ? 'Met' : 'Needed'}: {check.label}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 {/* Date of Birth */}
                 <div className="auth-field-group">
-                  <label className="auth-label">Date Of Birth <span className="auth-label-hint" style={{ color: "#00d4ff", fontSize: "9px", textTransform: "none" }}>(Must Be 18+)</span></label>
+                  <label className="auth-label" htmlFor={fid('birth-month')}>Date Of Birth <span className="auth-label-hint" style={{ color: "#00d4ff", fontSize: "9px", textTransform: "none" }}>(Must Be 18+)</span></label>
                   <div className="auth-field-row">
+                    <label className="auth-label" htmlFor={fid('birth-month')} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>Birth Month</label>
                     <select
+                      id={fid('birth-month')}
+                      name="birthMonth"
                       className="auth-input-styled"
+                      autoComplete="bday-month"
                       value={formData.birthMonth || ""}
                       onChange={(e) => setFormData({ ...formData, birthMonth: e.target.value })}
                       required
@@ -1448,8 +1587,12 @@ export default function SignUpPage() {
                         <option key={m.value} value={m.value}>{m.label}</option>
                       ))}
                     </select>
+                    <label className="auth-label" htmlFor={fid('birth-day')} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>Birth Day</label>
                     <select
+                      id={fid('birth-day')}
+                      name="birthDay"
                       className="auth-input-styled"
+                      autoComplete="bday-day"
                       value={formData.birthDay || ""}
                       onChange={(e) => setFormData({ ...formData, birthDay: e.target.value })}
                       required
@@ -1459,8 +1602,12 @@ export default function SignUpPage() {
                         <option key={d} value={d}>{d}</option>
                       ))}
                     </select>
+                    <label className="auth-label" htmlFor={fid('birth-year')} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>Birth Year</label>
                     <select
+                      id={fid('birth-year')}
+                      name="birthYear"
                       className="auth-input-styled"
+                      autoComplete="bday-year"
                       value={formData.birthYear || ""}
                       onChange={(e) => setFormData({ ...formData, birthYear: e.target.value })}
                       required
@@ -1475,7 +1622,7 @@ export default function SignUpPage() {
 
                 {/* Country: United States by default; "Outside The US" reveals the country dropdown */}
                 <div className="auth-field-group">
-                  <label className="auth-label">Where Do You Live?</label>
+                  <label className="auth-label" htmlFor={fid('country-us')}>Where Do You Live?</label>
                   <div className="auth-field-row" role="radiogroup" aria-label="Where Do You Live?">
                     {[
                       { outside: false, label: 'United States' },
@@ -1485,6 +1632,7 @@ export default function SignUpPage() {
                       return (
                         <button
                           key={opt.label}
+                          id={opt.outside ? fid('country-outside') : fid('country-us')}
                           type="button"
                           role="radio"
                           aria-checked={active}
@@ -1515,10 +1663,13 @@ export default function SignUpPage() {
                 {/* City & State (US) or City & Country (outside the US) */}
                 <div className="auth-field-row">
                   <div className="auth-field-group" style={{ flex: formData.outsideUs ? 1 : 2 }}>
-                    <label className="auth-label">City</label>
+                    <label className="auth-label" htmlFor={fid('city')}>City</label>
                     <input
+                      id={fid('city')}
+                      name="city"
                       type="text"
                       className="auth-input-styled"
+                      autoComplete="address-level2"
                       placeholder=""
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
@@ -1527,9 +1678,12 @@ export default function SignUpPage() {
                   </div>
                   {formData.outsideUs ? (
                     <div className="auth-field-group" style={{ flex: 1 }}>
-                      <label className="auth-label">Select Your Country</label>
+                      <label className="auth-label" htmlFor={fid('country')}>Select Your Country</label>
                       <select
+                        id={fid('country')}
+                        name="country"
                         className="auth-input-styled"
+                        autoComplete="country-name"
                         value={formData.country}
                         onChange={(e) => {
                           locationTouchedRef.current = true;
@@ -1545,9 +1699,12 @@ export default function SignUpPage() {
                     </div>
                   ) : (
                     <div className="auth-field-group" style={{ flex: 1 }}>
-                      <label className="auth-label">State</label>
+                      <label className="auth-label" htmlFor={fid('state')}>State</label>
                       <select
+                        id={fid('state')}
+                        name="state"
                         className="auth-input-styled"
+                        autoComplete="address-level1"
                         value={formData.state}
                         onChange={(e) => {
                           locationTouchedRef.current = true;
@@ -1566,24 +1723,31 @@ export default function SignUpPage() {
 
                 {/* Poker Alias */}
                 <div className="auth-field-group">
-                  <label className="auth-label">Poker Alias <span className="auth-label-hint" style={{ color: "#00d4ff", fontSize: "9px", textTransform: "none" }}>(You Can Change This Later)</span></label>
+                  <label className="auth-label" htmlFor={fid('alias')}>Poker Alias <span className="auth-label-hint" style={{ color: "#00d4ff", fontSize: "9px", textTransform: "none" }}>(You Can Change This Later)</span></label>
                   <input
+                    id={fid('alias')}
+                    name="username"
                     type="text"
                     className="auth-input-styled"
+                    autoComplete="username"
+                    autoCapitalize="none"
                     placeholder=""
                     value={formData.pokerAlias}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      aliasEditedRef.current = true;
                       setFormData({
                         ...formData,
                         pokerAlias: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
-                      })
-                    }
+                      });
+                    }}
+                    aria-invalid={aliasFieldError ? 'true' : 'false'}
+                    aria-describedby={formData.pokerAlias.length >= 3 ? fid('alias-status') : undefined}
                     required
                     minLength={3}
                   />
-                  {formData.pokerAlias.length >= 3 && aliasAvailable !== null && (
-                    <div style={{ fontSize: "11px", fontWeight: "bold", color: aliasAvailable ? "#4ade80" : "#f87171" }}>
-                      {aliasAvailable ? "User Name Is Available" : "Username Not Available"}
+                  {formData.pokerAlias.length >= 3 && (aliasFieldError || aliasAvailable !== null) && (
+                    <div id={fid('alias-status')} role={aliasFieldError ? 'alert' : 'status'} style={{ fontSize: "11px", fontWeight: "bold", color: aliasAvailable ? "#4ade80" : "#f87171" }}>
+                      {aliasFieldError || (aliasAvailable ? "User Name Is Available" : "Username Not Available")}
                     </div>
                   )}
                 </div>
@@ -1633,15 +1797,18 @@ export default function SignUpPage() {
                         borderRadius: '8px',
                       }}
                     >
-                      <label className="auth-label">
+                      <label className="auth-label" htmlFor={fid('promo')}>
                         Promo Or Referral Code{' '}
                         <span className="auth-label-hint" style={{ color: '#38bdf8', fontSize: '9px', textTransform: 'none' }}>
                           (Optional)
                         </span>
                       </label>
                       <input
+                        id={fid('promo')}
+                        name="promoCode"
                         type="text"
                         className="auth-input-styled"
+                        autoComplete="off"
                         placeholder="Enter Code"
                         value={formData.promoCode}
                         onChange={(e) =>
@@ -1682,13 +1849,19 @@ export default function SignUpPage() {
                         </div>
                       )}
                       <p style={{ ...phoneStyles.termsText, fontSize: '11px', margin: '4px 0 0', color: '#94a3b8' }}>
-                        {promoPlayThroughTerms}
-                      </p>
-                    </div>
+                      {promoPlayThroughTerms}
+                    </p>
+                  </div>
                   )}
                 </div>
+                {scope === 'desk' && missingHint && (
+                  <p id={fid('missing')} role="status" style={{ margin: '8px 0 0', color: '#f87171', fontSize: '12px', fontWeight: 700 }}>
+                    {missingHint}
+                  </p>
+                )}
     </>
-  );
+    );
+  };
 
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER
@@ -1702,6 +1875,8 @@ export default function SignUpPage() {
         canonical="/auth/signup"
         noindex
       />
+      <RedditWelcomeBanner show={redditOffer} />
+      <ArenaInviteBanner show={arenaInviteOffer} />
 
       <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} />
       {step === 'info' ? (
@@ -2018,7 +2193,7 @@ export default function SignUpPage() {
                   }
                 ` }} />
 
-                {signupFields}
+                {renderSignupFields('desk')}
               </div>
               
 {/* Checkbox 18+ — the box and its label are baked into the artwork.
@@ -2184,6 +2359,24 @@ export default function SignUpPage() {
             .sp-signup-phone button.sp-google-cta:focus-visible,
             .sp-signup-phone button.sp-touch-link:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
             .sp-signup-phone button.sp-touch-link { min-height: 44px !important; }
+            .sp-signup-narrow-back { display: none; }
+            @media (max-width: 480px) {
+              .sp-signup-phone-art { display: none !important; }
+              .sp-signup-narrow-back {
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                min-height: 44px;
+                margin: 8px 16px 0;
+                padding: 0 14px;
+                background: transparent;
+                border: 1px solid rgba(56, 189, 248, 0.45);
+                border-radius: 8px;
+                color: #38bdf8;
+                font-size: 14px;
+                font-weight: 700;
+              }
+            }
             @media (prefers-reduced-motion: reduce) {
               .sp-signup-phone * { transition: none !important; animation: none !important; }
             }
@@ -2195,7 +2388,15 @@ export default function SignUpPage() {
               sits at rows 113-126 of a 166px header on a 390px phone (68-76%),
               Facebook at 86-89%; each hotspot is 24px tall, centred on its
               button, and they do not overlap. */}
-          <div style={phoneStyles.art}>
+          <button
+            type="button"
+            className="sp-signup-narrow-back"
+            onClick={() => router.push('/')}
+            aria-label="Back"
+          >
+            Back
+          </button>
+          <div className="sp-signup-phone-art" style={phoneStyles.art}>
             <button
               type="button"
               onClick={() => router.push('/')}
@@ -2305,7 +2506,7 @@ export default function SignUpPage() {
               </div>
             </div>
 
-            {signupFields}
+            {renderSignupFields('phone')}
 
             <label style={phoneStyles.termsRow}>
               <input
@@ -2327,6 +2528,12 @@ export default function SignUpPage() {
                 {error}
                 {errorDetail && <div style={phoneStyles.errorDetail}>{errorDetail}</div>}
               </div>
+            )}
+
+            {missingHint && (
+              <p id="signup-phone-missing" role="status" style={{ margin: 0, color: '#f87171', fontSize: '13px', fontWeight: 700, lineHeight: 1.4 }}>
+                {missingHint}
+              </p>
             )}
 
             <button
@@ -2679,7 +2886,7 @@ export default function SignUpPage() {
                 alias={formData.pokerAlias}
                 city={formData.city}
                 state={formData.outsideUs ? formData.country : formData.state}
-                onContinue={() => window.location.assign(signupClubPath || getSafeRedirect() || '/hub/club-arena')}
+                onContinue={() => window.location.assign(signupClubPath || signupContinueNext(null))}
                 onVerifyPhone={async () => {
                   const rawBtnRedirect = Array.isArray(router.query?.redirect)
                     ? router.query.redirect[0]
@@ -2692,7 +2899,7 @@ export default function SignUpPage() {
                     { access_token: getAccessToken() },
                     rawBtnRedirect
                   );
-                  const next = clubNext || getSafeRedirect();
+                  const next = signupContinueNext(clubNext);
                   router.push(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}${btnPt ? `&pt=${encodeURIComponent(btnPt)}` : ''}`);
                 }}
               />

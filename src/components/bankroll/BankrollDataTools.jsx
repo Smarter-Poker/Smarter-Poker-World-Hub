@@ -49,7 +49,10 @@ export default function BankrollDataTools({ userId }) {
   const working = useRef(false);
 
   const refreshLastImport = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      setLastImport(null);
+      return;
+    }
     try {
       setLastImport(await findLastImport(supabase, userId));
     } catch (error) {
@@ -96,6 +99,9 @@ export default function BankrollDataTools({ userId }) {
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
       if (result.failed.length) toast.error(`Removed ${result.deleted.toLocaleString('en-US')}. ${result.failed.length} Could Not Be Removed; Tap Undo Again.`);
       else toast.success(`Removed ${result.deleted.toLocaleString('en-US')} Imported ${result.deleted === 1 ? 'Row' : 'Rows'}.`);
+    } catch (error) {
+      console.warn('[data] undo last import failed:', error?.message || error);
+      toast.error('Could Not Finish Undoing That Import. Try Again.');
     } finally {
       working.current = false;
       setBusy(null);
@@ -133,10 +139,10 @@ export default function BankrollDataTools({ userId }) {
       <h3 id="bankroll-data-title" className={css.cardTitle}>Your Bankroll Data</h3>
       <span className={css.hint}>Import Sessions From A Spreadsheet, Download Everything You Keep Here, Or Delete It. Amounts Are US Dollars (USD).</span>
       <div className={css.actions}>
-        <button type="button" className={`sd-button ${css.actionButton}`} disabled={!!busy} onClick={() => setShowImport(true)}>
+        <button type="button" className={`sd-button ${css.actionButton}`} disabled={!userId || !!busy} onClick={() => setShowImport(true)}>
           Import Sessions <span aria-hidden="true">›</span>
         </button>
-        <button type="button" className={`sd-button ${css.actionButton}`} disabled={!!busy || !lastImport || lastImport === 'error'} onClick={startUndo} data-testid="undo-last-import">
+        <button type="button" className={`sd-button ${css.actionButton}`} disabled={!userId || !!busy || !lastImport || lastImport === 'error'} onClick={startUndo} data-testid="undo-last-import">
           Undo Last Import <span aria-hidden="true">›</span>
         </button>
         <span className={css.hint} style={{ margin: 0 }}>{lastImportText}</span>

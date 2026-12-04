@@ -200,6 +200,16 @@ function buildRecordedAnswerResponse({
 
   const measuredMix = measuredActionFrequencies(servedQuestion, verified);
   const resolvedIsCorrect = Boolean(storedOr('is_correct', 'canonicalSolverIsCorrect', canonicalGrade.isCorrect));
+  const revealedArtifactId = canonicalQuestion?.solverProvenance?.artifactId
+    || canonicalQuestion?.solverPolicy?.sourceArtifact?.artifactId
+    || canonicalQuestion?.artifactId
+    || canonicalScenario?.artifactId
+    || null;
+  const revealedScenarioHash = canonicalQuestion?.solverProvenance?.scenarioHash
+    || canonicalQuestion?.solverPolicy?.sourceArtifact?.scenarioHash
+    || canonicalScenario?.scenarioHash
+    || canonicalQuestion?.scenarioHash
+    || null;
 
   return {
     success: true,
@@ -213,6 +223,8 @@ function buildRecordedAnswerResponse({
     decisionOrdinal: receiptPayload.decisionOrdinal,
     countsTowardCompletion: receiptPayload.countsTowardCompletion,
     practiceOnly: receiptPayload.practiceOnly,
+    ...(revealedArtifactId ? { artifactId: revealedArtifactId } : {}),
+    ...(revealedScenarioHash ? { scenarioHash: revealedScenarioHash } : {}),
     evidence: {
       solverVerified: verified,
       classification: persistedClassification,
@@ -257,6 +269,8 @@ function buildRecordedAnswerResponse({
       actionEVs: verified ? (servedQuestion.actionEVs || null) : null,
       solverVerified: verified,
       dataQuality: servedQuestion.dataQuality || null,
+      artifactId: revealedArtifactId,
+      scenarioHash: revealedScenarioHash,
       continuation: revealedContinuationAction
         ? {
             actionId: revealedContinuationAction,
@@ -608,6 +622,16 @@ export default async function handler(req, res) {
       const resolvedAnswerBettingStructure = submittedBettingStructure || canonicalScenario.bettingStructure || canonicalQuestion?.bettingStructure || null;
       const resolvedAnswerFormat = submittedFormat || canonicalScenario.format || canonicalQuestion?.format || null;
 
+      const rawDecisionMs = req.body?.decisionMs ?? req.body?.timeSpentMs ?? req.body?.decisionTimeMs;
+      const clampedDecisionMs = (
+        rawDecisionMs !== null
+        && rawDecisionMs !== undefined
+        && rawDecisionMs !== ''
+        && Number.isFinite(Number(rawDecisionMs))
+      )
+        ? Math.max(0, Math.min(300000, Math.round(Number(rawDecisionMs))))
+        : null;
+
       const evidenceRow = {
         ...baseRow,
         submission_id: String(receiptPayload.jti).slice(0, 180),
@@ -631,9 +655,8 @@ export default async function handler(req, res) {
           variant: canonicalScenario.variant || submittedVariant || canonicalQuestion?.variant || 'nlh',
           bettingStructure: canonicalScenario.bettingStructure || submittedBettingStructure || canonicalQuestion?.bettingStructure || null,
           format: canonicalScenario.format || submittedFormat || canonicalQuestion?.format || null,
-          timeSpentMs: Number.isFinite(Number(req.body?.timeSpentMs ?? req.body?.decisionTimeMs))
-            ? Math.max(0, Math.min(600000, Math.round(Number(req.body.timeSpentMs ?? req.body.decisionTimeMs))))
-            : null,
+          decisionMs: clampedDecisionMs,
+          timeSpentMs: clampedDecisionMs,
           ...(verified ? { sourceChecksum: canonicalGrade.sourceChecksum } : {}),
           ...(verified ? {} : { reason: 'question_not_solver_verified' }),
         },

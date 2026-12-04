@@ -37,7 +37,7 @@ const VIDEO_LIBRARY_SCHEMA = hubProductSchema({
     path: '/hub/video-library',
     name: 'Smarter.Poker Video Library',
     description:
-        'A Curated Poker Video Library: Strategy Content, Tournament Coverage And Training Videos, With Watch History And AI Tactical Analysis. Free To Watch.',
+        'Poker Strategy Breakdowns, Tournament Coverage And Creator Channels In One Place, With Watch History And In-Video Pause Quizzes. Free To Watch.',
     trail: [['Hub', '/hub'], ['Video Library', '/hub/video-library']],
     course: {
         name: 'Smarter.Poker Video Coaching Curriculum & Interactive Pause Quizzes',
@@ -95,7 +95,7 @@ import {
     dedupeVideos,
 } from '../../src/lib/videoLibraryCuration.mjs';
 
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 import { getVideoLibraryPreferences, updateVideoLibraryPreferences } from '../../src/services/videoLibraryPreferences';
 import { getVideoFavorites, addVideoFavorite, removeVideoFavorite } from '../../src/services/videoFavorites';
@@ -2047,9 +2047,9 @@ export default function VideoLibraryPage() {
                 sitting in the sitemap at priority 0.8. */}
             <SEOHead
                 title="Poker Video Library: Strategy And Coverage"
-                description="A Curated Poker Video Library On Smarter.Poker: Strategy Content, Tournament Coverage And Training Videos, With Watch History And AI Tactical Analysis. Free To Watch."
+                description="Poker Strategy Breakdowns, Tournament Coverage And Creator Channels On Smarter.Poker, With Watch History And In-Video Pause Quizzes. Free To Watch."
                 canonical={selectedVideo && requestedQueryVideoId ? watchPath(selectedVideo) : '/hub/video-library'}
-                noindex={Boolean(rawRequestedQueryVideoId || router.query.type || router.query.source || router.query.filter || router.query.q || router.query.sort)}
+                noindex={Boolean(rawRequestedQueryVideoId || router.query.type || router.query.source || router.query.filter || router.query.q || router.query.sort || router.query.game || router.query.stakes || router.query.skill)}
                 jsonLd={VIDEO_LIBRARY_SCHEMA}
             />
 
@@ -3107,7 +3107,7 @@ export default function VideoLibraryPage() {
                             <button onClick={() => { setTtsOverlay(null); router.push('/hub/training?source=video-library'); }}>
                                 Open Verified Training
                             </button>
-                            <button onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 100 Training Games</button>
+                            <button onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</button>
                         </div>
                     </div>
                 </div>

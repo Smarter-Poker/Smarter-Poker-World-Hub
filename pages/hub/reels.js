@@ -3551,7 +3551,7 @@ null
               <ReelAction onClick={() => { setTtsOverlay(null); router.push(`/hub/training?autoLaunch=${game.id}`); }}>Start Drill</ReelAction>
             </div>
           ))}
-          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 100 Training Games</ReelAction>
+          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</ReelAction>
         </ReelsConsoleDialog>
       )}
       {/* Server rendered: measured on production this page returned

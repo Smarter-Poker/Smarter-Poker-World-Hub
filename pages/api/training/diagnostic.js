@@ -33,6 +33,7 @@ export default async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -72,6 +73,9 @@ export default async function handler(req, res) {
       }));
     }
 
+    if (!user?.id) {
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+    }
     return res.status(200).json({
       success: true,
       authenticated: Boolean(user?.id),

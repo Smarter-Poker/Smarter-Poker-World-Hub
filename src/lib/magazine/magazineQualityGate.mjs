@@ -22,6 +22,8 @@ import {
     MAGAZINE_PAGE_KINDS,
     MAGAZINE_SITE_URL,
     isMagazineFallbackImageUrl,
+    isVanguardPlateImageUrl,
+    isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
@@ -69,6 +71,39 @@ const HAND_PAGE_BUDGET = Object.freeze({ para: 0, items: 2, itemChars: 220 });
 
 /** Pages that must print a real picture, never the generic placeholder. */
 const ART_REQUIRED_KINDS = new Set(['capture_the_moment_left']);
+
+/**
+ * Pages that must print a real photograph and never a generated editorial
+ * plate. A plate anywhere else is a warning for the editor.
+ */
+export const MAGAZINE_PLATE_FORBIDDEN_KINDS = Object.freeze(['front_cover', 'capture_the_moment_left', 'capture_the_moment_right']);
+const PLATE_FORBIDDEN_KINDS = new Set(MAGAZINE_PLATE_FORBIDDEN_KINDS);
+
+/**
+ * Returns a test for "this picture is a generated editorial plate": by its
+ * `plate-` file name or fallback URL, or because a vault row flagged as a plate
+ * (`isVanguardPlateVaultRecord`) stores that same picture.
+ */
+export function buildPlatePictureTest(vaultItems = []) {
+    const plateKeys = new Set();
+    for (const row of Array.isArray(vaultItems) ? vaultItems : []) {
+        if (!row || typeof row !== 'object') continue;
+        const rowIsPlate = isVanguardPlateVaultRecord(row);
+        for (const u of [row.vaulted_image_url, row.vaulted_master_url]) {
+            if (!u || isMagazineFallbackImageUrl(u)) continue;
+            if (!rowIsPlate && !isVanguardPlateImageUrl(u)) continue;
+            const key = magazineImageAssetKey(u);
+            if (key) plateKeys.add(key);
+        }
+    }
+    return (url) => {
+        const u = str(url).trim();
+        if (!u) return false;
+        if (isVanguardPlateImageUrl(u)) return true;
+        const key = magazineImageAssetKey(u);
+        return Boolean(key && plateKeys.has(key));
+    };
+}
 
 /** Pages whose rows are story decks, so each deck must end on a full sentence. */
 const DECK_KINDS = new Set(['news_rail', 'final_table_live']);
@@ -552,6 +587,17 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     if (isMagazineFallbackImageUrl(manifest?.coverImageUrl)) block(1, 'cover_art', 'The cover has no real picture.');
     if (!isFirstPartyImage(manifest?.coverImageUrl)) block(1, 'cover_hotlink', 'The cover picture is loaded from another site.');
 
+    // Generated editorial plates: never on the cover or Capture The Moment, a warning anywhere else.
+    const isPlatePicture = buildPlatePictureTest(vaultItems);
+    const frontPage = pages.find((p) => p?.kind === 'front_cover');
+    const coverPrintedOnPage =
+        frontPage?.imageRole !== 'none' &&
+        Boolean(frontPage?.imageUrl) &&
+        magazineImageAssetKey(frontPage.imageUrl) === magazineImageAssetKey(manifest?.coverImageUrl);
+    if (!coverPrintedOnPage && !isMagazineFallbackImageUrl(manifest?.coverImageUrl) && isPlatePicture(manifest?.coverImageUrl)) {
+        block(1, 'plate_art', 'The cover picture is a generated placeholder plate, not a real photo.');
+    }
+
     const seenHeadlines = new Map();
     const seenPictures = new Map();
     const seenQr = new Map();
@@ -652,7 +698,23 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
         // Pictures.
         const pagePic = page?.imageRole !== 'none' && page?.imageUrl && !isMagazineFallbackImageUrl(page.imageUrl) ? page.imageUrl : '';
         if (ART_REQUIRED_KINDS.has(page?.kind) && !pagePic) block(pn, 'art_missing', `Page ${pn} needs a real picture.`);
-        const pics = [pagePic, ...rows.map((r) => (r && r.imageUrl && !isMagazineFallbackImageUrl(r.imageUrl) ? r.imageUrl : ''))].filter(Boolean);
+        const rowPics = rows.map((r) => (r && r.imageUrl && !isMagazineFallbackImageUrl(r.imageUrl) ? r.imageUrl : ''));
+        const pagePicIsPlate =
+            Boolean(pagePic) &&
+            (isPlatePicture(pagePic) ||
+                (page?.masterImageUrl && !isMagazineFallbackImageUrl(page.masterImageUrl) && isPlatePicture(page.masterImageUrl)));
+        if (pagePicIsPlate && PLATE_FORBIDDEN_KINDS.has(page?.kind)) {
+            block(pn, 'plate_art', `Page ${pn} prints a generated placeholder plate instead of a real photo.`);
+        } else if (pagePicIsPlate) {
+            warn(pn, 'plate_art', `Page ${pn} picture is a generated placeholder plate; use a real photo if one exists.`);
+        }
+        rowPics.forEach((url, i) => {
+            if (url && isPlatePicture(url)) {
+                if (PLATE_FORBIDDEN_KINDS.has(page?.kind)) block(pn, 'plate_art', `Page ${pn} row ${i + 1} prints a generated placeholder plate.`);
+                else warn(pn, 'plate_art', `Page ${pn} row ${i + 1} picture is a generated placeholder plate.`);
+            }
+        });
+        const pics = [pagePic, ...rowPics].filter(Boolean);
         for (const url of pics) {
             if (!isFirstPartyImage(url)) block(pn, 'hotlink', `Page ${pn} loads a picture from another site.`);
             const key = magazineImageAssetKey(url);

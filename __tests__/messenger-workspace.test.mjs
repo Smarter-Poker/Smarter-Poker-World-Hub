@@ -277,7 +277,7 @@ function emptyThreadFixture({ context=null, request=false, sender=ids.user, exis
 }
 test('a newly created empty authorized conversation resolves before its first message',async()=>{
  const {db,emptyId}=emptyThreadFixture();const result=await getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:emptyId});
- assert.equal(result.conversation.id,emptyId);assert.equal(result.conversation.title,'New Conversation');assert.equal(result.conversation.unreadCount,0);assert.equal(result.conversation.otherUser.id,ids.other);assert.equal(result.conversation.isAccounting,false);
+ assert.equal(result.conversation.id,emptyId);assert.equal(result.conversation.title,'New Conversation');assert.equal(result.conversation.unreadCount,0);assert.equal(result.conversation.otherUser,null);assert.equal(result.conversation.isAccounting,false);
 });
 test('empty resolution never resurrects a thread that has message rows, including deleted rows',async()=>{
  const {db,emptyId}=emptyThreadFixture({existing:true});await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:emptyId}),error=>error.status===404);
@@ -352,6 +352,24 @@ function withInbox(rows) {
 const orphanId = '30000000-0000-4000-8000-000000000009';
 const namedId = '30000000-0000-4000-8000-000000000008';
 const unreadId = '30000000-0000-4000-8000-000000000007';
+test('club and union groups show their own identities beside a direct chat with the same sender', async () => {
+    const participant = { other_user_id: ids.other, other_user_username: 'KingFish', other_user_avatar: '/kingfish.png' };
+    const { db } = withInbox([
+        { ...participant, conversation_id: namedId, is_group: true, title: 'KINGS CLUB Accounting', unread_count: 6 },
+        { ...participant, conversation_id: unreadId, is_group: true, title: 'Midway Union Accounting', unread_count: 4 },
+        { ...participant, conversation_id: orphanId, is_group: false, unread_count: 2 },
+    ]);
+    const result = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
+    for (const [id, name, count] of [[namedId, 'KINGS CLUB Accounting', 6], [unreadId, 'Midway Union Accounting', 4]]) {
+        const group = result.conversations.find(row => row.id === id);
+        assert.equal(group.title, name);
+        assert.equal(group.otherUser, null);
+        assert.equal(group.unreadCount, count);
+    }
+    const chat = result.conversations.find(row => row.id === orphanId);
+    assert.equal(chat.otherUser.display_name, 'KingFish');
+    assert.equal(chat.unreadCount, 2);
+});
 test('a one-to-one thread whose other account was deleted is neither listed nor counted', async () => {
     const { db } = withInbox([
         { conversation_id: orphanId, is_group: false, unread_count: 2, last_message_at: '2026-10-24T19:30:00Z', other_user_id: null, other_user_username: null },

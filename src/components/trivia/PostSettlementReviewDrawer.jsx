@@ -89,6 +89,11 @@ export default function PostSettlementReviewDrawer({
             );
             const payload = await response.json().catch(() => ({}));
             if (signal?.aborted || requestIdRef.current !== requestId) return;
+            if (response.status === 409 && payload?.error === 'review_not_available_until_round_closes') {
+                setReview(null);
+                setLockedMessage('Question Review Unlocks When This Round Closes For Every Match.');
+                return;
+            }
             if (response.status === 409 && payload?.error === 'review_not_available_before_settlement') {
                 setReview(null);
                 setLockedMessage('Question Review Unlocks Automatically After Your Match Or Round Settles.');
