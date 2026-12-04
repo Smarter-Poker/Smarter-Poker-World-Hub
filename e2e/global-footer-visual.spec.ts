@@ -121,6 +121,9 @@ const reachableRouteOverrides: Record<string, string> = {
   // "sample" is not a game, so the page 404s and the footer contract never
   // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
+  // "sample" is not a tournament intent, so the page 404s before the footer
+  // is painted. Illinois under $100 is a live page with that footer.
+  '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
   '/hub/venues/[id]': '/hub/venues/1868',
 };
 
