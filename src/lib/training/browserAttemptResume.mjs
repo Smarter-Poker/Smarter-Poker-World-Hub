@@ -44,6 +44,13 @@ export function forgetTrainingAttempt(storage, key) {
   }
 }
 
+export function trainingReplayQuestion(answer, attemptId) {
+  if (answer?.decisionOrdinal !== 1 || answer.isCorrect !== false
+    || typeof answer.questionId !== 'string' || !answer.questionId
+    || !UUID.test(attemptId)) return null;
+  return { id: answer.questionId, _gradingContext: { attemptId } };
+}
+
 export function projectTrainingAttemptResume(payload, identity) {
   const { answers, questions, level, targetHands, answeredHands, nextHandOrdinal, state } = payload;
   if (payload.success !== true || payload.attemptId !== identity.attemptId

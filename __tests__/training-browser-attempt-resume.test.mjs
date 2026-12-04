@@ -6,6 +6,7 @@ import {
   readTrainingAttemptResume,
   rememberTrainingAttempt,
   trainingAttemptResumeKey,
+  trainingReplayQuestion,
 } from '../src/lib/training/browserAttemptResume.mjs';
 
 const identity = {
@@ -72,4 +73,18 @@ test('hand 19 restores the authoritative score and the exact signed ordinal 20',
     answers: [...payload.answers, { handOrdinal: 20, decisionOrdinal: 1, isCorrect: true }],
     questions: [],
   }, identity));
+});
+
+test('replay projects only immutable selectors for wrong opening decisions', () => {
+  const answer = {
+    questionId: 'pio31:mtt-013:177266e4:Ad5s', decisionOrdinal: 1, isCorrect: false,
+    answerId: 'fold', explanation: 'omitted',
+  };
+  assert.deepEqual(trainingReplayQuestion(answer, identity.attemptId), {
+    id: answer.questionId,
+    _gradingContext: { attemptId: identity.attemptId },
+  });
+  assert.equal(trainingReplayQuestion({ ...answer, decisionOrdinal: 2 }, identity.attemptId), null);
+  assert.equal(trainingReplayQuestion({ ...answer, isCorrect: true }, identity.attemptId), null);
+  assert.equal(trainingReplayQuestion(answer, 'unknown-attempt'), null);
 });

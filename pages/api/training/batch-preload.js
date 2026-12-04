@@ -14,6 +14,7 @@ import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
 import {
+    distinctMathCurriculumSuffix,
     filterCachedRowsForGame,
     isAuditedTournamentChartScenarioHash,
     isDefaultPlo4Game,
@@ -879,6 +880,10 @@ export default async function handler(req, res) {
                           query = query
                               .eq('source_classification', 'CHART_AUDITED')
                               .order('generated_at', { ascending: false });
+                      } else if (distinctMathCurriculumSuffix(gameId, effectiveVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
+                          // Keep older identities available for signed attempts,
+                          // while reading revised exact math slots first.
+                          query = query.order('generated_at', { ascending: false });
                       }
                       return query.limit(Math.max(100, candidateQuestionCount * 3));
                   },

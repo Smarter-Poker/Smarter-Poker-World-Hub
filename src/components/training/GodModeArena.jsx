@@ -490,6 +490,7 @@ function GodModeArenaInner({
     startNextLevel,
     retryLevel,
     retrainMistakes,
+    canReplayMistakes,
     resetGame,
     reloadQuestions,
     // PvP Blitz Match state
@@ -1764,7 +1765,7 @@ function GodModeArenaInner({
             >
               Play Again
             </button>
-            {sessionMistakes > 0 && (
+            {canReplayMistakes && (
               <button
                 type="button"
                 onClick={() => retrainMistakes()}
@@ -1782,7 +1783,7 @@ function GodModeArenaInner({
                   cursor: 'pointer',
                 }}
               >
-                Train Mistakes ({sessionMistakes})
+                Practice Missed Hands
               </button>
             )}
             <button

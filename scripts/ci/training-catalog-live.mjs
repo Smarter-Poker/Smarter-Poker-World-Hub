@@ -253,6 +253,9 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   assert.ok(opened?.ok(), 'game entry did not load');
   if (throughResults) {
     entry.stage = 'locate-play';
+    if (verifyRecovery) {
+      await page.getByRole('main').getByRole('searchbox', { name: /^Search / }).fill(game.name);
+    }
     const play = await findCatalogPlayButton(page, game);
     entry.stage = 'click-play';
     await play.click({ timeout: ANSWER_TIMEOUT });
@@ -332,6 +335,14 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         await award.waitFor({ timeout: ANSWER_TIMEOUT });
         assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'reopening results exceeded the read-only recovery path');
         entry.recoveryVerified = true;
+        entry.stage = 'return-to-catalog';
+        await results.getByRole('button', { name: /Back To Training/i }).click({ timeout: ANSWER_TIMEOUT });
+        await page.waitForURL(candidate => candidate.origin === origin
+          && candidate.pathname === entryUrl.pathname && candidate.searchParams.get('resumeCatalog') === '1',
+        { timeout: ANSWER_TIMEOUT });
+        await page.waitForFunction(name => Array.from(document.querySelectorAll('main input[type="search"]'))
+          .some(input => input.value === name), game.name, { timeout: ANSWER_TIMEOUT });
+        entry.catalogReturnVerified = true;
       }
       return;
     }
