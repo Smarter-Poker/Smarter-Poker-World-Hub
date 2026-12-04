@@ -64415,7 +64415,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 24,
+          "line": 28,
           "handler": null,
           "destination": "primaryDestination.href",
           "type": null,
@@ -64425,7 +64425,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 33,
+          "line": 37,
           "handler": null,
           "destination": "href",
           "type": null,
@@ -64435,7 +64435,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 48,
+          "line": 52,
           "handler": null,
           "destination": "href",
           "type": null,
@@ -131271,11 +131271,11 @@
       "effectRef": "src/components/training/academy/AcademyBeginnerPractice.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyCourseNav.jsx:24:1",
+      "id": "src/components/training/academy/AcademyCourseNav.jsx:28:1",
       "file": "src/components/training/academy/AcademyCourseNav.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 24,
+      "line": 28,
       "handler": null,
       "destination": "primaryDestination.href",
       "type": null,
@@ -131284,11 +131284,11 @@
       "effectRef": "src/components/training/academy/AcademyCourseNav.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyCourseNav.jsx:33:2",
+      "id": "src/components/training/academy/AcademyCourseNav.jsx:37:2",
       "file": "src/components/training/academy/AcademyCourseNav.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 33,
+      "line": 37,
       "handler": null,
       "destination": "href",
       "type": null,
@@ -131297,11 +131297,11 @@
       "effectRef": "src/components/training/academy/AcademyCourseNav.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyCourseNav.jsx:48:3",
+      "id": "src/components/training/academy/AcademyCourseNav.jsx:52:3",
       "file": "src/components/training/academy/AcademyCourseNav.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 48,
+      "line": 52,
       "handler": null,
       "destination": "href",
       "type": null,
