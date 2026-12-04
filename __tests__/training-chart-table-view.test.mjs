@@ -250,10 +250,11 @@ test('answered chart retries until it receives the matching audited artifact and
   const { act, create } = require('react-test-renderer');
   const component = fileURLToPath(new URL('../src/components/training/AnsweredChartRange.jsx', import.meta.url));
   const compiled = require('esbuild').buildSync({
-    entryPoints: [component], platform: 'node', format: 'cjs', bundle: true, packages: 'external', write: false,
+    entryPoints: [component], platform: 'node', format: 'cjs', bundle: true, packages: 'external', external: ['../../lib/authUtils'], write: false,
   }).outputFiles[0].text;
   const mod = { exports: {} };
-  runInThisContext(`(function(require,module,exports){${compiled}\n})`)(require, mod, mod.exports);
+  const requireComponent = id => id === '../../lib/authUtils' ? { authedFetch: (...args) => fetch(...args) } : require(id);
+  runInThisContext(`(function(require,module,exports){${compiled}\n})`)(requireComponent, mod, mod.exports);
   const AnsweredChartRange = mod.exports.default;
   const scenario = {
     chartScenarioHash: 'chart|Tournament_9max_bba|sb_push|BB|10',

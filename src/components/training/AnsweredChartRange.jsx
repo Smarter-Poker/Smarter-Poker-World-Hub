@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { authedFetch } from '../../lib/authUtils';
 import RangeGrid from './RangeGrid';
 import { getAllHands } from '../../utils/trainingApiUtils';
 import { chartHandMix } from '../../lib/training/chartHandMix.mjs';
@@ -23,7 +24,7 @@ export default function AnsweredChartRange({ scenario, heroHand }) {
             const [kind, gameType, villainAction, heroPosition, stackDepth] = String(identity).split('|');
             if (kind !== 'chart' || !artifact || !stackDepth) throw new Error('Missing chart identity');
             const query = new URLSearchParams({ gameType, villainAction, heroPosition, stackDepth });
-            const response = await fetch('/api/training/pushfold-chart-library?' + query, { signal: controller.signal });
+            const response = await authedFetch('/api/training/pushfold-chart-library?' + query, { signal: controller.signal });
             if (!response.ok) throw new Error('Chart unavailable');
             const payload = await response.json();
             const row = payload.authority === 'CHART_AUDITED' && payload.charts?.find(chart =>
