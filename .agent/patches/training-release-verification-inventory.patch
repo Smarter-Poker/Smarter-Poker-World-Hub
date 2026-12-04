@@ -1,0 +1,12 @@
+diff --git a/.agent/audits/2026-08-31-training-phase-2-inventory.json b/.agent/audits/2026-08-31-training-phase-2-inventory.json
+index 1b278d004..afb91dd04 100644
+--- a/.agent/audits/2026-08-31-training-phase-2-inventory.json
++++ b/.agent/audits/2026-08-31-training-phase-2-inventory.json
+@@ -171519,6 +171519,7 @@
+         "__tests__/training-hub-progressive-grid.test.mjs",
+         "__tests__/training-journey-telemetry.test.mjs",
+         "__tests__/training-level-launch-authority.test.mjs",
++        "__tests__/training-phase6-public-certificate.test.mjs",
+         "__tests__/training-poker-academy.law.test.mjs",
+         "__tests__/training-secondary-surfaces-phase-6.test.mjs",
+         "__tests__/training-session-config-contract.test.mjs",
