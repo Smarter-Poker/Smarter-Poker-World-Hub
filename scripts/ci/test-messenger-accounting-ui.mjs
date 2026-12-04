@@ -20,6 +20,8 @@ try {
  browser=await puppeteer.launch({executablePath,headless:true,userDataDir:path.join(scratch,'profile'),args:process.platform==='linux'?['--no-sandbox']:[]});
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const week='2026-11-16T08:00:00Z';let records=[],failOnce=false,deleted=false,bulk=false,statusVariant='disputed',cardPaid=false;
+ const receiptId='66666666-6666-4666-8666-666666666666';
+ const attempts=[];let correction=null,viewerSide='payee';
  const doc={scope:'agent',club_name:'Fixture Club',message_id:'statement-1',conversation_id:'conversation-1',period_end:week,payload:{period_start:'2026-11-09T08:00:00Z',period_end:week,agent_user_id:'fixture',totals:{poker_net:10,fees:100,player_rakeback:5,agent_net:45},people:[]}};
  const ids=['22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333'];
  const row=(id,n,extra={})=>({id,number:'TEST-'+n,kind:'credit',title:'Agent Wallet Top-Up',payer_name:'Downline Agent '+n,payee_name:'Fixture Club',purpose:'Chips Added To The Agent Wallet.',details:[{label:'Chips Added',amount:100}],
@@ -30,8 +32,14 @@ try {
   if(url.endsWith('/delete-message')){assert.equal(body.deleteType,'for_me');deleted=true;return {status:200,body:{success:true}};}
   if(body.action==='status'){
    if(body.invoiceId!=='44444444-4444-4444-8444-444444444444')return {status:200,body:{success:true,payable:true,paid:100,remaining:0,status:statusVariant}};
-   const invoice={...row('44444444-4444-4444-8444-444444444444',9,{kind:'union',title:'Weekly Union Settlement',payer_name:'Fixture Club',payee_name:'Fixture Union',owed:250,remaining:cardPaid?0:250,paid:cardPaid?250:0,status:cardPaid?'paid':'unpaid'}),receipts:cardPaid?[{amount:250,reference:'Marked Paid',received_at:'2026-11-18T23:31:00Z',by_name:'kingfish'}]:[]};
+   const received=cardPaid?(correction?.correctedAmount ?? 250):0;
+   const invoice={...row('44444444-4444-4444-8444-444444444444',9,{kind:'union',title:'Weekly Union Settlement',payer_name:'Fixture Club',payee_name:'Fixture Union',viewer_side:viewerSide,can_mark_paid:viewerSide==='payee'&&received<250,owed:250,remaining:250-received,paid:received,status:received===250?'paid':received>0?'partial':'unpaid'}),receipts:cardPaid?[{receipt_id:receiptId,original_amount:250,amount:received,can_correct:viewerSide==='payee',corrections:correction?[{previous_amount:250,corrected_amount:received,reason:correction.reason,by_name:'kingfish',corrected_at:'2026-11-19T23:31:00Z'}]:[],reference:'A-72',received_at:'2026-11-18T23:31:00Z',by_name:'kingfish'}]:[]};
    return {status:200,body:{success:true,payable:true,owed:250,paid:invoice.paid,remaining:invoice.remaining,status:invoice.status,invoice}};
+  }
+  if(body.action==='correct_receipt'){
+   attempts.push(body);assert.equal(body.receiptId,receiptId);assert.equal(body.expectedAmount,250);assert.equal(body.expectedRemaining,0);
+   if(!correction){correction=body;return {status:503,body:{success:false}};}
+   assert.deepEqual(body,correction);return {status:200,body:{success:true,operation_id:body.operationId,invoice_id:body.invoiceId,receipt_id:body.receiptId,amount:body.correctedAmount,remaining:250-body.correctedAmount}};
   }
   if(body.action==='mark_paid'){
    for(const item of body.items){assert.equal(typeof item.expected_remaining,'number');if(!records.some(r=>r.operation_id===item.operation_id))records.push(item);if(item.invoice_id.startsWith('4444'))cardPaid=true;}
@@ -54,10 +62,17 @@ try {
  await click('Mark As Paid');failOnce=true;await click('Confirm 100.00 Chips Received From Downline Agent 0');await text('Connection Problem');
  assert.equal(records.length,1);await click('Confirm 100.00 Chips Received From Downline Agent 0');await text('Invoice TEST-0 Marked Paid.');
  assert.equal(records.length,1,'Unknown outcome retry must reuse the same operation');assert.equal(records[0].expected_remaining,100);
- await click('Recently Paid (1)');await text('Marked Paid By kingfish');
+ await click('Recently Paid (1)');await text('kingfish Confirmed 100.00 Chips Received');
  bulk=true;records=[];await page.evaluate(()=>window.showFixture('payments',1));await click('Mark All Paid (2)');await click('Confirm 2 Invoices Received · 200.00 Chips');await text('2 Invoices Marked Paid.');assert.equal(records.length,2);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'Outstanding invoices overflow after marking paid');
- await page.evaluate(()=>window.showFixture('card'));await text('Fixture Club Owes Fixture Union');await text('250.00');await click('Mark As Paid');await click('Confirm 250.00 Chips Received From Fixture Club');await text('Marked Paid By kingfish');await text('Fixture Club Paid Fixture Union');
+ await page.evaluate(()=>window.showFixture('card'));await text('Fixture Club Owes Fixture Union');await text('250.00');await click('Mark As Paid');await click('Confirm 250.00 Chips Received From Fixture Club');await text('kingfish Confirmed 250.00 Chips Received');await text('Fixture Club Paid Fixture Union');
+ await text('Nothing Owed');
+ await page.click('[data-receipt-details] summary');await text('Reference: A-72');await click('Correct Receipt');
+ const fields=await page.$$('form[aria-label="Correct Receipt"] input');await fields[0].click({clickCount:3});await fields[0].type('100');await fields[1].type('Duplicate entry');
+ await text('Remaining After Correction: 150.00 Chips');await click('Confirm Correction');await text('Correction Unconfirmed');await click('Retry Correction');
+ await text("You're Owed 150.00 Chips");await text('Corrected To 100.00 Chips');await text('Duplicate entry');assert.equal(attempts.length,2);
+ viewerSide='payer';await page.evaluate(()=>window.showFixture('card',2));await text('You Owe 150.00 Chips');
+ assert.equal(await page.$$eval('button',items=>items.filter(button=>['Correct Receipt','Mark As Paid'].includes(button.textContent.trim())).length),0);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'Invoice card overflows a 360px phone');
  await page.evaluate(()=>window.showFixture('statements'));await click('Delete for me');await click('Delete for me');await page.waitForFunction(()=>document.body.textContent.includes('No Saved Statements'));
  await page.evaluate(()=>window.showFixture('statements',1));await page.waitForFunction(()=>document.body.textContent.includes('No Saved Statements'));
