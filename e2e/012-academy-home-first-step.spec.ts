@@ -30,6 +30,7 @@ test('Academy home presents one first lesson and keeps other destinations option
     .toHaveAttribute('href', '/hub/training');
   await expect(navigation.getByRole('link', { name: 'Roadmaps' }))
     .toHaveAttribute('href', '/learn/roadmaps');
+  await navigation.getByText('More Academy').click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await chapterMap.click();

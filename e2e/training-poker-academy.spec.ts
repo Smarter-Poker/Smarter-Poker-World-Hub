@@ -439,6 +439,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       await hand.getByRole('button', { name: action }).click();
       await expect(hand.getByLabel(`${cards} shared cards`)).toBeVisible();
     }
+    await page.getByText(/Browse All 5 Chapters And 100 Lessons/i).click();
     await page.getByRole('button', { name: 'Chapter 2 Table Rules' }).click();
     await expect(page.locator('#academy-chapter h3')).toHaveText('Table Rules');
     await expect(page.locator('#academy-chapter')).toContainText(/Preview this chapter/i);
@@ -697,6 +698,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByText(/Preflop & Math/i).first()).toBeVisible();
 
     // 1-Click Save Phase 1 Offline
+    await page.getByText(/Browse All 5 Chapters And 100 Lessons/i).click();
     await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
     await expect(page.getByRole('button', { name: /Offline Ready \(20 Lessons\)/i })).toBeVisible();
     const cachedPackSaved = await page.evaluate(() =>
@@ -1254,17 +1256,16 @@ test.describe('First table touch path', () => {
       await route.fulfill({ status: reports.length === 1 ? 503 : 200, json: reports.length === 1 ? { success: false } : { success: true, ticketId: 'test-receipt' } });
     });
     await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
-    await page.getByRole('button', { name: /^Help For / }).last().click();
-    const help = page.getByRole('dialog');
-    await help.getByRole('button', { name: 'Report A Confusing Spot' }).click();
-    await expect(help.getByRole('button', { name: 'Retry Report' })).toBeVisible();
-    await help.getByRole('button', { name: 'Retry Report' }).click();
-    await expect(help.getByRole('button', { name: 'Report Sent' })).toBeDisabled();
+    await page.getByText('Need Help?', { exact: true }).click();
+    const reportButton = page.getByRole('button', { name: 'Report A Confusing Spot' });
+    await reportButton.click();
+    await expect(page.getByRole('button', { name: 'Retry Report' })).toBeVisible();
+    await page.getByRole('button', { name: 'Retry Report' }).click();
+    await expect(page.getByRole('button', { name: 'Report Sent' })).toBeDisabled();
     expect(reports).toHaveLength(2);
     const link = new URL(reports[1].currentPage);
     expect(link.searchParams.get('lesson')).toBe('lesson-1-1-2');
     expect(link.origin).toBe('https://smarter.poker');
-  await help.getByRole('button', { name: 'Close Help' }).click();
     await page.goto(BASE + link.pathname + link.search + link.hash);
     await expect(page.getByRole('complementary', { name: 'Reported Academy Spot' })).toBeVisible();
     await page.getByRole('button', { name: 'Close Reported Spot' }).click();
