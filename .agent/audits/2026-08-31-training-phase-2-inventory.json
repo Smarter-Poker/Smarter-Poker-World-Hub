@@ -20,7 +20,7 @@
     "realtimeFiles": 8,
     "tests": 266,
     "markerCandidates": 477,
-    "possibleUnwiredFunctions": 776,
+    "possibleUnwiredFunctions": 778,
     "routeStateCells": 808,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -62052,7 +62052,7 @@
         {
           "element": "button",
           "name": "Sign In",
-          "line": 1304,
+          "line": 1306,
           "handler": "() => {\n                  try {\n                    window.top.location.href = '/auth/login';\n                  } catch (err) {\n                    window.location.href = '/auth/login';\n                  }\n                }",
           "destination": null,
           "type": "button",
@@ -62062,7 +62062,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 1325,
+          "line": 1327,
           "handler": "handleRetryLoad",
           "destination": null,
           "type": "button",
@@ -62072,7 +62072,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1329,
+          "line": 1331,
           "handler": "onExit",
           "destination": null,
           "type": "button",
@@ -62082,7 +62082,7 @@
         {
           "element": "button",
           "name": "← Back",
-          "line": 1420,
+          "line": 1422,
           "handler": "onExit",
           "destination": null,
           "type": "button",
@@ -62092,7 +62092,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1551,
+          "line": 1554,
           "handler": "() => retrainMistakes()",
           "destination": null,
           "type": "button",
@@ -62102,7 +62102,7 @@
         {
           "element": "button",
           "name": "Next Level ( ) →",
-          "line": 1726,
+          "line": 1729,
           "handler": "() => startNextLevel()",
           "destination": null,
           "type": "button",
@@ -62112,7 +62112,7 @@
         {
           "element": "button",
           "name": "Play Again",
-          "line": 1746,
+          "line": 1749,
           "handler": "() => retryLevel()",
           "destination": null,
           "type": "button",
@@ -62122,7 +62122,7 @@
         {
           "element": "button",
           "name": "Practice Missed Hands",
-          "line": 1769,
+          "line": 1772,
           "handler": "() => retrainMistakes()",
           "destination": null,
           "type": "button",
@@ -62132,7 +62132,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1789,
+          "line": 1792,
           "handler": "() => {\n                emitCompletionOnce({\n                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,\n                  measuredEVDecisions: measuredEVReviewHistory.length,\n                });\n                onExit?.();\n              }",
           "destination": null,
           "type": "button",
@@ -62142,7 +62142,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2015,
+          "line": 2018,
           "handler": "() => setReviewTab(tab.id)",
           "destination": null,
           "type": "button",
@@ -62152,7 +62152,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3928,
+          "line": 3931,
           "handler": "retryAnswerPersistence",
           "destination": null,
           "type": "button",
@@ -62162,7 +62162,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3991,
+          "line": 3994,
           "handler": "retryTransition",
           "destination": null,
           "type": "button",
@@ -62172,7 +62172,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4302,
+          "line": 4305,
           "handler": "() => setDifficulty(d.key)",
           "destination": null,
           "type": null,
@@ -62182,7 +62182,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4350,
+          "line": 4353,
           "handler": "() => setTimerMode(t.key)",
           "destination": null,
           "type": null,
@@ -62192,7 +62192,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 4510,
+          "line": 4513,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": null,
@@ -62202,7 +62202,7 @@
         {
           "element": "button",
           "name": "← Exit",
-          "line": 4603,
+          "line": 4606,
           "handler": "onExit",
           "destination": null,
           "type": null,
@@ -62212,7 +62212,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 4616,
+          "line": 4619,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": null,
@@ -62254,7 +62254,7 @@
       "functions": [
         {
           "name": "ClassificationSVGIcon",
-          "line": 180,
+          "line": 181,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62262,7 +62262,7 @@
         },
         {
           "name": "getEngineType",
-          "line": 231,
+          "line": 232,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62270,7 +62270,7 @@
         },
         {
           "name": "SessionScoreTarget",
-          "line": 272,
+          "line": 273,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62278,7 +62278,7 @@
         },
         {
           "name": "GodModeArenaInner",
-          "line": 354,
+          "line": 355,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62286,7 +62286,7 @@
         },
         {
           "name": "fetchCoaching",
-          "line": 545,
+          "line": 547,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62294,7 +62294,7 @@
         },
         {
           "name": "GodModeArena",
-          "line": 5060,
+          "line": 5063,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -62302,7 +62302,7 @@
         },
         {
           "name": "resolveTimerSeconds",
-          "line": 349,
+          "line": 350,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -62310,7 +62310,7 @@
         },
         {
           "name": "isTimerEnabled",
-          "line": 352,
+          "line": 353,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62318,7 +62318,7 @@
         },
         {
           "name": "handleLinkedNodeEvent",
-          "line": 513,
+          "line": 515,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62326,7 +62326,7 @@
         },
         {
           "name": "findWeakest",
-          "line": 555,
+          "line": 557,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62334,7 +62334,7 @@
         },
         {
           "name": "hdOf",
-          "line": 585,
+          "line": 587,
           "references": 11,
           "exported": false,
           "defaultExport": false,
@@ -62342,7 +62342,7 @@
         },
         {
           "name": "handler",
-          "line": 918,
+          "line": 920,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -62350,7 +62350,7 @@
         },
         {
           "name": "grade",
-          "line": 3760,
+          "line": 3763,
           "references": 17,
           "exported": false,
           "defaultExport": false,
@@ -62361,7 +62361,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 756,
+          "line": 758,
           "excerpt": "// timerEnabled through trainerConfig below. A \"fallback\" interval used to",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -62369,7 +62369,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1229,
+          "line": 1231,
           "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -62378,7 +62378,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 2004,
+          "line": 2007,
           "excerpt": "was an explicit sample-data placeholder). Their imports and",
           "disposition": "historical-defect-comment",
           "review": "accepted",
@@ -85949,7 +85949,7 @@
       "functions": [
         {
           "name": "readFailedAnswerOutbox",
-          "line": 49,
+          "line": 50,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -85957,7 +85957,7 @@
         },
         {
           "name": "writeFailedAnswerOutbox",
-          "line": 67,
+          "line": 68,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85965,7 +85965,7 @@
         },
         {
           "name": "enqueueFailedAnswerOutbox",
-          "line": 83,
+          "line": 84,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -85973,7 +85973,7 @@
         },
         {
           "name": "flushFailedAnswerOutbox",
-          "line": 102,
+          "line": 103,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -85981,7 +85981,7 @@
         },
         {
           "name": "applyStreetFilter",
-          "line": 151,
+          "line": 152,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -85989,7 +85989,7 @@
         },
         {
           "name": "createServerFeedbackOnlyInsightBoundary",
-          "line": 182,
+          "line": 183,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85997,7 +85997,7 @@
         },
         {
           "name": "trainingApiResponseError",
-          "line": 217,
+          "line": 218,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -86005,7 +86005,7 @@
         },
         {
           "name": "resolveSharedDifficulty",
-          "line": 243,
+          "line": 244,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86013,7 +86013,7 @@
         },
         {
           "name": "resolveDeliveryDifficulty",
-          "line": 251,
+          "line": 252,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -86021,7 +86021,7 @@
         },
         {
           "name": "createClientTrainingSessionId",
-          "line": 255,
+          "line": 256,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -86029,7 +86029,7 @@
         },
         {
           "name": "createChildTrainingSessionId",
-          "line": 261,
+          "line": 262,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -86037,7 +86037,7 @@
         },
         {
           "name": "normalizeExternalTrainingSessionId",
-          "line": 267,
+          "line": 268,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -86045,7 +86045,7 @@
         },
         {
           "name": "createDeliveryFamilyKey",
-          "line": 273,
+          "line": 274,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -86053,7 +86053,7 @@
         },
         {
           "name": "createDeliveryContractKey",
-          "line": 309,
+          "line": 310,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -86061,7 +86061,7 @@
         },
         {
           "name": "containsPreAnswerGradingData",
-          "line": 328,
+          "line": 329,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -86069,7 +86069,7 @@
         },
         {
           "name": "assertSignedTrainingDelivery",
-          "line": 353,
+          "line": 354,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -86077,7 +86077,7 @@
         },
         {
           "name": "assertRecordedAnswerAcknowledgement",
-          "line": 445,
+          "line": 446,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86085,7 +86085,7 @@
         },
         {
           "name": "useGTOTrainer",
-          "line": 463,
+          "line": 464,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -86093,7 +86093,7 @@
         },
         {
           "name": "unavailable",
-          "line": 184,
+          "line": 185,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86101,7 +86101,7 @@
         },
         {
           "name": "NOOP_INSIGHT",
-          "line": 208,
+          "line": 209,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -86109,7 +86109,7 @@
         },
         {
           "name": "finalizePersistedAnswer",
-          "line": 2066,
+          "line": 2068,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86117,7 +86117,7 @@
         },
         {
           "name": "postAttempt",
-          "line": 3034,
+          "line": 3038,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -86125,7 +86125,7 @@
         },
         {
           "name": "handleOnlineFlush",
-          "line": 3777,
+          "line": 3768,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -86136,7 +86136,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 217,
+          "line": 218,
           "excerpt": "function trainingApiResponseError(payload, response, fallback) {",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -86144,7 +86144,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 218,
+          "line": 219,
           "excerpt": "const error = new Error(payload?.error || fallback || `Training request failed (${response?.status || 500}).`);",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -86152,7 +86152,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 799,
+          "line": 800,
           "excerpt": "* FALLBACK: fetch ONE question from the independent single-question route.",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -86161,7 +86161,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 801,
+          "line": 802,
           "excerpt": "* ── A FALLBACK THAT CALLS THE ROUTE IT IS FALLING BACK FROM IS NOT ONE ────",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -86170,7 +86170,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1467,
+          "line": 1469,
           "excerpt": "// single-question fallback. That fallback intentionally requests one",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -86179,7 +86179,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1467,
+          "line": 1469,
           "excerpt": "// single-question fallback. That fallback intentionally requests one",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -86188,7 +86188,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 3216,
+          "line": 3222,
           "excerpt": "// fallback. Keep the persisted verdict and manual Next on screen so a",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -86197,7 +86197,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 3343,
+          "line": 3348,
           "excerpt": "// Fallback to single-question mode",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -101763,8 +101763,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "trainingDailyCapNotice",
+          "line": 40,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "forgetTrainingAttempt",
-          "line": 38,
+          "line": 64,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101772,7 +101780,7 @@
         },
         {
           "name": "trainingReplayQuestion",
-          "line": 47,
+          "line": 73,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101780,7 +101788,7 @@
         },
         {
           "name": "projectTrainingAttemptResume",
-          "line": 54,
+          "line": 80,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101792,6 +101800,7 @@
         "trainingAttemptResumeKey",
         "readTrainingAttemptResume",
         "rememberTrainingAttempt",
+        "trainingDailyCapNotice",
         "forgetTrainingAttempt",
         "trainingReplayQuestion",
         "projectTrainingAttemptResume"
@@ -105959,7 +105968,7 @@
         {
           "name": "handFieldOf",
           "line": 57,
-          "references": 5,
+          "references": 8,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -106005,6 +106014,14 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "recordedDecisionTakeaway",
+          "line": 139,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "strip",
           "line": 121,
           "references": 3,
@@ -106017,7 +106034,8 @@
         "heroPositionOf",
         "streetOf",
         "playerActionOf",
-        "compactHandHistoryEntry"
+        "compactHandHistoryEntry",
+        "recordedDecisionTakeaway"
       ],
       "markers": [
         {
@@ -130530,11 +130548,11 @@
       "effectRef": "src/components/training/GTOQuestionCard.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1304:1",
+      "id": "src/components/training/GodModeArena.jsx:1306:1",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Sign In",
-      "line": 1304,
+      "line": 1306,
       "handler": "() => {\n                  try {\n                    window.top.location.href = '/auth/login';\n                  } catch (err) {\n                    window.location.href = '/auth/login';\n                  }\n                }",
       "destination": null,
       "type": "button",
@@ -130543,11 +130561,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1325:2",
+      "id": "src/components/training/GodModeArena.jsx:1327:2",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Try Again",
-      "line": 1325,
+      "line": 1327,
       "handler": "handleRetryLoad",
       "destination": null,
       "type": "button",
@@ -130556,11 +130574,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1329:3",
+      "id": "src/components/training/GodModeArena.jsx:1331:3",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1329,
+      "line": 1331,
       "handler": "onExit",
       "destination": null,
       "type": "button",
@@ -130569,11 +130587,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1420:4",
+      "id": "src/components/training/GodModeArena.jsx:1422:4",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "← Back",
-      "line": 1420,
+      "line": 1422,
       "handler": "onExit",
       "destination": null,
       "type": "button",
@@ -130582,11 +130600,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1551:5",
+      "id": "src/components/training/GodModeArena.jsx:1554:5",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1551,
+      "line": 1554,
       "handler": "() => retrainMistakes()",
       "destination": null,
       "type": "button",
@@ -130595,11 +130613,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1726:6",
+      "id": "src/components/training/GodModeArena.jsx:1729:6",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Next Level ( ) →",
-      "line": 1726,
+      "line": 1729,
       "handler": "() => startNextLevel()",
       "destination": null,
       "type": "button",
@@ -130608,11 +130626,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1746:7",
+      "id": "src/components/training/GodModeArena.jsx:1749:7",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Play Again",
-      "line": 1746,
+      "line": 1749,
       "handler": "() => retryLevel()",
       "destination": null,
       "type": "button",
@@ -130621,11 +130639,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1769:8",
+      "id": "src/components/training/GodModeArena.jsx:1772:8",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Practice Missed Hands",
-      "line": 1769,
+      "line": 1772,
       "handler": "() => retrainMistakes()",
       "destination": null,
       "type": "button",
@@ -130634,11 +130652,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1789:9",
+      "id": "src/components/training/GodModeArena.jsx:1792:9",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1789,
+      "line": 1792,
       "handler": "() => {\n                emitCompletionOnce({\n                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,\n                  measuredEVDecisions: measuredEVReviewHistory.length,\n                });\n                onExit?.();\n              }",
       "destination": null,
       "type": "button",
@@ -130647,11 +130665,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2015:10",
+      "id": "src/components/training/GodModeArena.jsx:2018:10",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2015,
+      "line": 2018,
       "handler": "() => setReviewTab(tab.id)",
       "destination": null,
       "type": "button",
@@ -130660,11 +130678,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:3928:11",
+      "id": "src/components/training/GodModeArena.jsx:3931:11",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3928,
+      "line": 3931,
       "handler": "retryAnswerPersistence",
       "destination": null,
       "type": "button",
@@ -130673,11 +130691,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:3991:12",
+      "id": "src/components/training/GodModeArena.jsx:3994:12",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3991,
+      "line": 3994,
       "handler": "retryTransition",
       "destination": null,
       "type": "button",
@@ -130686,11 +130704,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4302:13",
+      "id": "src/components/training/GodModeArena.jsx:4305:13",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4302,
+      "line": 4305,
       "handler": "() => setDifficulty(d.key)",
       "destination": null,
       "type": null,
@@ -130699,11 +130717,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4350:14",
+      "id": "src/components/training/GodModeArena.jsx:4353:14",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4350,
+      "line": 4353,
       "handler": "() => setTimerMode(t.key)",
       "destination": null,
       "type": null,
@@ -130712,11 +130730,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4510:15",
+      "id": "src/components/training/GodModeArena.jsx:4513:15",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 4510,
+      "line": 4513,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": null,
@@ -130725,11 +130743,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4603:16",
+      "id": "src/components/training/GodModeArena.jsx:4606:16",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "← Exit",
-      "line": 4603,
+      "line": 4606,
       "handler": "onExit",
       "destination": null,
       "type": null,
@@ -130738,11 +130756,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4616:17",
+      "id": "src/components/training/GodModeArena.jsx:4619:17",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 4616,
+      "line": 4619,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": null,
@@ -176284,6 +176302,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/training-client-endpoint-wiring.test.mjs",
         "__tests__/training-surface-inventory-classifier.test.mjs"
       ]
     },
@@ -179184,7 +179203,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 756,
+        "line": 758,
         "excerpt": "// timerEnabled through trainerConfig below. A \"fallback\" interval used to",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -179193,7 +179212,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1229,
+        "line": 1231,
         "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -179203,7 +179222,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2004,
+        "line": 2007,
         "excerpt": "was an explicit sample-data placeholder). Their imports and",
         "disposition": "historical-defect-comment",
         "review": "accepted",
@@ -180467,7 +180486,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 217,
+        "line": 218,
         "excerpt": "function trainingApiResponseError(payload, response, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -180476,7 +180495,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 218,
+        "line": 219,
         "excerpt": "const error = new Error(payload?.error || fallback || `Training request failed (${response?.status || 500}).`);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -180485,7 +180504,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 799,
+        "line": 800,
         "excerpt": "* FALLBACK: fetch ONE question from the independent single-question route.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -180495,7 +180514,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 801,
+        "line": 802,
         "excerpt": "* ── A FALLBACK THAT CALLS THE ROUTE IT IS FALLING BACK FROM IS NOT ONE ────",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -180505,7 +180524,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1467,
+        "line": 1469,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -180515,7 +180534,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1467,
+        "line": 1469,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -180525,7 +180544,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 3216,
+        "line": 3222,
         "excerpt": "// fallback. Keep the persisted verdict and manual Next on screen so a",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -180535,7 +180554,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 3343,
+        "line": 3348,
         "excerpt": "// Fallback to single-question mode",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -191532,8 +191551,24 @@
       },
       {
         "file": "src/lib/training/browserAttemptResume.mjs",
+        "name": "trainingDailyCapNotice",
+        "line": 40,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-browser-attempt-resume.test.mjs",
+          "src/hooks/useGTOTrainer.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/browserAttemptResume.mjs",
         "name": "forgetTrainingAttempt",
-        "line": 38,
+        "line": 64,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191549,7 +191584,7 @@
       {
         "file": "src/lib/training/browserAttemptResume.mjs",
         "name": "trainingReplayQuestion",
-        "line": 47,
+        "line": 73,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191565,7 +191600,7 @@
       {
         "file": "src/lib/training/browserAttemptResume.mjs",
         "name": "projectTrainingAttemptResume",
-        "line": 54,
+        "line": 80,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -192789,6 +192824,21 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "scripts/trainer-difficulty-check.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/handHistoryEntry.js",
+        "name": "recordedDecisionTakeaway",
+        "line": 139,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/GodModeArena.jsx"
         ]
       },
       {
@@ -196708,7 +196758,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 756,
+        "line": 758,
         "excerpt": "// timerEnabled through trainerConfig below. A \"fallback\" interval used to",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -196717,7 +196767,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1229,
+        "line": 1231,
         "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -196727,7 +196777,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2004,
+        "line": 2007,
         "excerpt": "was an explicit sample-data placeholder). Their imports and",
         "disposition": "historical-defect-comment",
         "review": "accepted",
@@ -197991,7 +198041,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 217,
+        "line": 218,
         "excerpt": "function trainingApiResponseError(payload, response, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -198000,7 +198050,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 218,
+        "line": 219,
         "excerpt": "const error = new Error(payload?.error || fallback || `Training request failed (${response?.status || 500}).`);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -198009,7 +198059,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 799,
+        "line": 800,
         "excerpt": "* FALLBACK: fetch ONE question from the independent single-question route.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -198019,7 +198069,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 801,
+        "line": 802,
         "excerpt": "* ── A FALLBACK THAT CALLS THE ROUTE IT IS FALLING BACK FROM IS NOT ONE ────",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -198029,7 +198079,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1467,
+        "line": 1469,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -198039,7 +198089,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1467,
+        "line": 1469,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -198049,7 +198099,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 3216,
+        "line": 3222,
         "excerpt": "// fallback. Keep the persisted verdict and manual Next on screen so a",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -198059,7 +198109,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 3343,
+        "line": 3348,
         "excerpt": "// Fallback to single-question mode",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -209056,8 +209106,24 @@
       },
       {
         "file": "src/lib/training/browserAttemptResume.mjs",
+        "name": "trainingDailyCapNotice",
+        "line": 40,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-browser-attempt-resume.test.mjs",
+          "src/hooks/useGTOTrainer.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/browserAttemptResume.mjs",
         "name": "forgetTrainingAttempt",
-        "line": 38,
+        "line": 64,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209073,7 +209139,7 @@
       {
         "file": "src/lib/training/browserAttemptResume.mjs",
         "name": "trainingReplayQuestion",
-        "line": 47,
+        "line": 73,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209089,7 +209155,7 @@
       {
         "file": "src/lib/training/browserAttemptResume.mjs",
         "name": "projectTrainingAttemptResume",
-        "line": 54,
+        "line": 80,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -210313,6 +210379,21 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "scripts/trainer-difficulty-check.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/handHistoryEntry.js",
+        "name": "recordedDecisionTakeaway",
+        "line": 139,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/GodModeArena.jsx"
         ]
       },
       {
