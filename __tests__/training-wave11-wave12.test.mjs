@@ -352,3 +352,14 @@ test('8. HARDENING LAW: Flagship UI upgrades, Offline Study Pack, Bulk Importer,
     assert.doesNotMatch(readText(rel), bannedColorRe, `${rel} must not contain banned purple/gold/amber colors`);
   }
 });
+
+
+test('fold protection recognizes controls without treating preflop quiz prose as a poker action', async () => {
+  const { getExplicitPassiveTrainingAction } = await import('../src/lib/training/clubArenaTableParity.js');
+  assert.equal(getExplicitPassiveTrainingAction({ id: 'd', text: 'Making the first voluntary raise after action folds to you' }), null);
+  assert.equal(getExplicitPassiveTrainingAction({ id: 'b', text: 'Betting the Turn after the preflop aggressor checks back the Flop' }), null);
+  assert.equal(getExplicitPassiveTrainingAction({ id: 'a', text: 'Checking, facing a bet, and then raising on the same street' }), null);
+  assert.equal(getExplicitPassiveTrainingAction({ id: 'f', text: 'Fold' }), 'fold');
+  assert.equal(getExplicitPassiveTrainingAction({ id: 'x', text: 'Check (Free)' }), 'check');
+  assert.equal(getExplicitPassiveTrainingAction('Check Back'), 'check');
+});

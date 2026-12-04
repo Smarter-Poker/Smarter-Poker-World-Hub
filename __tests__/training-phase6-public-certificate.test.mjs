@@ -122,7 +122,8 @@ test('results follow-ups can select exact canonical games without dropping unkno
 test('the results browser paces answer clicks using the existing production pacer', () => {
   const runner = readFileSync(new URL('../scripts/ci/training-catalog-live.mjs', import.meta.url), 'utf8');
   assert.match(runner, /resultsViewport \? createSlidingWindowRequestPacer\(\)/);
-  assert.match(runner, /await recordPacer\.waitForSlot\(\);[\s\S]{0,620}decision\.click/);
+  assert.match(runner, /await recordPacer\.waitForSlot\(\);[\s\S]{0,950}decision\.click/);
+  assert.match(runner, /training-fold-confirmation[\s\S]*?if \(!answerOutcome\) await decision\.click/);
 });
 
 test('catalog results traversal searches the category when its first page omits the game', () => {
