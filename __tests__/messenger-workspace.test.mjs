@@ -562,3 +562,33 @@ test('a message-less conversation with a saved draft appears in its matching wor
     assert.equal(resolved.conversation?.draftPreview,'See you at the 2/5 table');
     assert.ok(resolved.conversations.some(c=>c.id===draftThread),'resolved draft thread must appear in returned conversation list');
 });
+
+test('invoice questions reuse visible original deliveries and keep withheld documents and unopened issuer threads private', async () => {
+    const { db, tables } = fixture();
+    const invoiceId = '55555555-0000-4000-8000-000000000001';
+    const messageId = '66666666-0000-4000-8000-000000000001';
+    const original = db.rpc.bind(db);
+    db.rpc = async (name, args) => {
+        if (name !== 'fn_messenger_invoice_payment_status') return original(name, args);
+        assert.deepEqual(args, { p_user: ids.user, p_invoice: invoiceId });
+        return { data: { success: true, payable: true, invoice: { id: invoiceId, number: 'MIDWAY-55',
+            period_start: '2026-11-23T08:00:00Z', period_end: '2026-11-30T08:00:00Z' } } };
+    };
+    tables.accounting_invoice_deliveries = [{ invoice_id: invoiceId, recipient_id: ids.user, message_id: messageId }];
+    tables.social_messages = [{ id: messageId, conversation_id: ids.invoice, media_metadata: { invoice_id: invoiceId } }];
+    tables.messenger_hidden_messages = [];
+    const request = { workspace: 'invoice-question', invoiceId };
+    const result = await getMessengerWorkspace(db, ids.user, request);
+    assert.equal(result.conversation.id, ids.invoice);
+    assert.equal(result.question.messageId, messageId);
+    assert.match(result.question.text, /MIDWAY-55.*Mon Nov 23 To Sun Nov 29, 2026/);
+    await assert.rejects(getMessengerWorkspace(db, ids.user, { ...request, conversationId: ids.chat }), e => e.status === 404);
+    tables.messenger_hidden_messages.push({ user_id: ids.user, message_id: messageId });
+    await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
+    tables.messenger_hidden_messages = [];
+    tables.social_messages[0].is_deleted = true;
+    await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
+    tables.social_messages[0].is_deleted = false;
+    tables.accounting_conversations[0].recipient_visible = false;
+    await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
+});
