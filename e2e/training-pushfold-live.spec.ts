@@ -35,6 +35,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
+import { PIO_V31_CATALOG_GAME_IDS } from '../src/lib/training/pioV31GameIds.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 import {
   APP_ORIGIN,
@@ -46,6 +47,9 @@ import {
   pushfoldQuestionProblems,
   pushfoldResultProblems,
   pushfoldTableProblems,
+  solverTableProblems,
+  solverAccountingProblems,
+  rememberPublicPioDeals,
 } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
@@ -208,11 +212,13 @@ async function readQuestion(page: Page) {
     const seats = Array.from(document.querySelectorAll('[data-training-seat]')).map((el) => {
       const plate = el.querySelector('[data-seat-stack-display="true"]');
       const bubble = el.querySelector('[data-training-seat-action="true"]');
+      const chip = table?.querySelector(`[data-training-chip-seat-index="${el.getAttribute('data-training-seat-index')}"]`);
       return {
         position: el.getAttribute('data-training-seat-position') || '',
         hero: el.getAttribute('data-training-seat') === 'hero',
         folded: el.getAttribute('data-training-seat-folded') === 'true',
-        stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : NaN,
+        stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : null,
+        committed: chip ? Number(chip.getAttribute('data-training-chip-amount')) : 0,
         actionText: bubble && visible(bubble) ? clean(bubble.textContent) : '',
       };
     });
@@ -224,7 +230,8 @@ async function readQuestion(page: Page) {
       street: table?.getAttribute('data-training-street') || null,
       playerCount: Number(table?.getAttribute('data-training-player-count')),
       visualState: table?.getAttribute('data-training-visual-state') || null,
-      pot: document.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot') || null,
+      pot: table?.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot') || null,
+      livePot: table?.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-live-pot') || null,
       actions,
       seats,
       tableChip: clean(document.querySelector('[data-preset-active-summary="true"]')?.textContent),
@@ -508,17 +515,14 @@ const SOLVER_GAMES = [
   { gameId: 'cash-004', tableSizes: [2, 6, 9] },
   { gameId: 'spins-003', tableSizes: [3] },
   { gameId: 'spins-010', tableSizes: [3] },
-  { gameId: 'mtt-003', tableSizes: [6, 9] },
+  { gameId: 'mtt-003' },
   { gameId: 'mtt-010', tableSizes: [9] },
   { gameId: 'mtt-019', tableSizes: [9] },
   { gameId: 'spins-002', tableSizes: [3] },
   { gameId: 'adv-003', tableSizes: [6] },
 ];
-const ALL_CATALOG_IDS: string[] = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
-  ? (fs.readFileSync(path.resolve(__dirname, '../src/lib/training/pioV31GameIds.mjs'), 'utf8').match(/'([a-z]+-\d+)'/g) || []).map((s) => s.slice(1, -1))
-  : [];
-const ACTIVE_SOLVER_GAMES = ALL_CATALOG_IDS.length > 0
-  ? ALL_CATALOG_IDS.map((gameId) => SOLVER_GAMES.find((g) => g.gameId === gameId) || { gameId, tableSizes: [2, 3, 6, 9] })
+const ACTIVE_SOLVER_GAMES = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
+  ? PIO_V31_CATALOG_GAME_IDS.map(gameId => SOLVER_GAMES.find(game => game.gameId === gameId) || { gameId })
   : SOLVER_GAMES;
 // The answer button appends its key hint and chip amount to the label
 // ("Check2", "Call 7.5 BB17.5 BB"), and grouped difficulty mode renders
@@ -526,9 +530,23 @@ const ACTIVE_SOLVER_GAMES = ALL_CATALOG_IDS.length > 0
 // "Overbet · More Than 100% Pot"), so match both exact and grouped solver labels.
 const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:small|medium|large)\s+(?:bet|raise)|overbet)(?![a-z])/i;
 
+// Read the existing public delivery once. Only the seat and amount fields
+// used by the felt are kept in memory. No credentials or envelopes enter receipts.
+function observePublicPioDeals(page: Page) {
+  const deals = new Map();
+  page.on('response', async response => {
+    const url = new URL(response.url());
+    if (url.origin !== APP_ORIGIN || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname) || !response.ok()) return;
+    const payload = await response.json().catch(() => null);
+    rememberPublicPioDeals(deals, payload);
+  });
+  return deals;
+}
+
 for (const game of ACTIVE_SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
     const guard = await guardPage(page);
+    const deals = observePublicPioDeals(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -562,12 +580,13 @@ for (const game of ACTIVE_SOLVER_GAMES) {
       expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
       expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
       const shown = question.actions.filter((action) => action.visible);
-      const problems: string[] = [];
+      const questionId = await table.getAttribute('data-training-question-id');
+      await expect.poll(() => deals.has(questionId), { message: 'waiting for the public solver deal displayed on the table' }).toBe(true);
+      const problems: string[] = [...solverTableProblems(question, game), ...solverAccountingProblems(question, deals.get(questionId))];
       if (shown.length < 2 || shown.length > 4) problems.push(`${shown.length} answers shown; a solved node here has two to four`);
       for (const action of shown) {
         if (!SOLVER_ANSWER_LABEL.test(action.label)) problems.push(`answer "${action.label}" is not a solver action`);
       }
-      if (!game.tableSizes.includes(question.playerCount)) problems.push(`table drawn ${question.playerCount}-handed, solved at ${game.tableSizes.join(' or ')}`);
       if (!['flop', 'turn', 'river'].includes(String(question.street || '').toLowerCase())) problems.push(`street "${question.street}" is not postflop`);
       // The arena title-cases the prompt and words "you hold" as "You Have".
       if (!/preflop:/i.test(question.prompt) || !/you (?:hold|have)/i.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
