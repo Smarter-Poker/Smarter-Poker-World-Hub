@@ -8,6 +8,8 @@ The published 100-lesson curriculum uses written explanations, worked examples, 
 
 ### First production batch
 
+The first seven optional narrated demonstrations are embedded inside the existing worked examples for 26 lessons. Each has English captions, a text transcript and playback-speed control. The live-table clip is an illustrated rehearsal using the Arena deck and Smarter.Poker artwork. The shot list below also describes scenes for a future on-location shoot.
+
 | Shoot in this order | What to show | Where it goes |
 | --- | --- | --- |
 | 1. One hand, from deal to pot | Film a complete hand on the Arena layout. Move the button, post the blinds, deal two private cards, then reveal the flop, turn and river. Repeat the ending with everyone folding. | Course home, five-skill path, lessons 1.1.2 and 1.3.1–2, Table Flow |

@@ -11,6 +11,7 @@ const PRACTICE = Object.freeze({
         cards: [{ rank: 'A', suit: 's' }],
         options: ['Its rank', 'Its suit', 'Its chip value'],
         answer: 0,
+        hint: 'Look at the letter and the shape separately. Which one changes when a king becomes an ace?',
         feedback: 'A is the rank. The spade shape is the suit.',
       },
       {
@@ -18,6 +19,7 @@ const PRACTICE = Object.freeze({
         cards: [{ rank: '7', suit: 'h' }],
         options: ['Spades', 'Hearts', 'Diamonds', 'Clubs'],
         answer: 1,
+        hint: 'Look at the small shape next to the seven. The shape names the suit.',
         feedback: 'The heart shape tells you this card is hearts.',
       },
       {
@@ -25,6 +27,7 @@ const PRACTICE = Object.freeze({
         cards: [{ rank: 'K', suit: 'h' }, { rank: 'K', suit: 'c' }],
         options: ['They have the same rank', 'The king of hearts', 'The king of clubs'],
         answer: 0,
+        hint: 'Read the letter on each card. A different suit keeps the same letter.',
         feedback: 'Both cards are kings. Their suits do not change the rank or break a tie.',
       },
     ],
@@ -36,12 +39,14 @@ const PRACTICE = Object.freeze({
         prompt: 'Everyone else folds. What happens to the pot?',
         options: ['You collect it now', 'The dealer must show all five shared cards'],
         answer: 0,
+        hint: 'Count how many players still have cards after everyone else folds.',
         feedback: 'When you are the last player with cards, you win the pot without a showdown.',
       },
       {
         prompt: 'Two players remain after betting ends. What happens next?',
         options: ['They compare their best five cards', 'The player with the most chips wins'],
         answer: 0,
+        hint: 'At showdown, compare the cards each player can use.',
         feedback: 'At showdown, each player makes their best five-card hand. The stronger hand wins.',
       },
     ],
@@ -58,12 +63,14 @@ const PRACTICE = Object.freeze({
         ],
         options: ['45 chips', '75 chips', '100 chips'],
         answer: 1,
+        hint: 'Multiply each chip value by its count, then add the three amounts.',
         feedback: 'Five plus twenty plus fifty equals 75 chips.',
       },
       {
         prompt: 'You have 60 chips. The big blind is 3. How many big blinds is your stack?',
         options: ['20 big blinds', '57 big blinds', '180 big blinds'],
         answer: 0,
+        hint: 'Count how many groups of three fit into sixty.',
         feedback: 'Divide your stack by the big blind: 60 divided by 3 is 20.',
       },
     ],
@@ -75,12 +82,14 @@ const PRACTICE = Object.freeze({
         prompt: 'Which game usually raises its blinds over time?',
         options: ['A tournament', 'A cash game'],
         answer: 0,
+        hint: 'Think about which game needs the field to shrink as the event goes on.',
         feedback: 'Tournament blinds rise on a schedule. Cash-game blinds usually stay the same.',
       },
       {
         prompt: 'Which game lets you leave between hands with your chips?',
         options: ['A cash game', 'A tournament still in progress'],
         answer: 0,
+        hint: 'Think about which game lets you exchange your remaining stack when you leave.',
         feedback: 'In a cash game, you can leave between hands. Tournament play continues until you finish or are eliminated.',
       },
     ],
@@ -93,6 +102,7 @@ const PRACTICE = Object.freeze({
         chips: [{ denomination: 5, count: 20 }],
         options: ['25 chips', '100 chips', '200 chips'],
         answer: 1,
+        hint: 'There are twenty pieces. Count five chips of value for every piece.',
         feedback: 'Twenty chips times five chips each equals 100 chips.',
       },
       {
@@ -103,6 +113,7 @@ const PRACTICE = Object.freeze({
         ],
         options: ['110 chips', '120 chips', '210 chips'],
         answer: 0,
+        hint: 'Start with the original hundred, then add five twice.',
         feedback: 'The stack is worth 100. The two extra chips add 10, for 110 total.',
       },
     ],
@@ -178,7 +189,7 @@ export default function AcademyBeginnerPractice({ lessonId }) {
       </div>
       {selected !== null && (
         <div role="status" aria-live="polite" style={{ display: 'grid', gap: 10, padding: 12, borderLeft: `3px solid ${correct ? '#86daff' : '#bdd0e2'}`, background: '#071523', color: '#f2f7ff', lineHeight: 1.45 }}>
-          <span>{correct ? round.feedback : 'Not quite. Look at the example once more and choose again.'}</span>
+          <span>{correct ? round.feedback : round.hint}</span>
           {correct && !finished && <button type="button" className="sd-button sd-primary" onClick={advance} style={{ minHeight: 48 }}>Next Example</button>}
           {finished && <strong>Practice Complete. You Can Move On To The Check.</strong>}
         </div>

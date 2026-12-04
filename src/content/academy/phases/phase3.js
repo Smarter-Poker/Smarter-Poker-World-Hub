@@ -323,14 +323,13 @@ export const PHASE_3_LESSONS = Object.freeze({
         bullets: [
           'When you are dominated and miss the flop, you fold and lose a small pot.',
           'When you are dominated and hit your Ace or King, you often lose a massive pot because you cannot easily fold top pair.',
-          `On an A-9-3 flop with A5o vs AQo, you have only 3 remaining Fives (roughly ${pct(hitByRiver(3))} to improve by the river) to outdraw them!`,
+          'If a five comes on the turn, your aces and fives take the lead. A queen on the river can put the other player back ahead.',
         ],
-        cards: ['Ad', '5c', 'As', 'Qs'],
+        cards: { hero: ['Ad', '5c'], board: ['Ac', '9d', '3s'], villain: ['As', 'Qs'] },
         mathBox: {
-          formula: '3 kicker outs (remaining 5s) from flop to river',
-          inputs: `3 clean outs out of ${UNSEEN_ON_FLOP} unseen flop cards`,
-          result: `${pct(hitByRiver(3))} chance to spike a 5 by the river (${pct(hitOnTurn(3))} on turn)`,
-          ruleOf4And2: `Rule of 4 estimate: ${pct(ruleOfFour(3))}`,
+          formula: 'Chance the turn is a five when both hands are shown',
+          inputs: 'Seven cards are known: both players’ four private cards and the three flop cards. Three fives remain among 45 unseen cards.',
+          result: `3 ÷ 45 = ${pct(3 / 45)}. That is the chance of turning a five. The river can still change the winner.`,
         },
       },
       {

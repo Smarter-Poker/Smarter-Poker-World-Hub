@@ -11,11 +11,9 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
   CheckCircle2,
   Coins,
-  ExternalLink,
   Layers,
   MessageSquare,
   Scale,
@@ -428,7 +426,7 @@ const TABLE_TALK_SENTENCES = [
       { label: 'Villain', slug: 'villain' },
       { text: ' tried a ' },
       { label: 'string bet', slug: 'string-bet' },
-      { text: ' and triggered the ' },
+      { text: '. In the next hand, a silent oversized chip facing a bet was a call under the ' },
       { label: 'one-chip rule', slug: 'one-chip-rule' },
       { text: '.' },
     ],
@@ -656,24 +654,6 @@ export function InlineTableTalkTranslator() {
           {activeEntry.example && (
             <div style={{ fontSize: 13, color: '#94A3B8', lineHeight: 1.55 }}>
               <strong style={{ color: '#CBD5E1' }}>Table Example:</strong> {activeEntry.example}
-            </div>
-          )}
-          {activeEntry.glossarySlug && (
-            <div>
-              <Link
-                href={`/glossary/${activeEntry.glossarySlug}`}
-                style={{
-                  color: '#38BDF8',
-                  fontSize: 12.5,
-                  fontWeight: 800,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <span>Open Full Glossary Entry</span>
-                <ExternalLink size={13} aria-hidden="true" />
-              </Link>
             </div>
           )}
         </div>

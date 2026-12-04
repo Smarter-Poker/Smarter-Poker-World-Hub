@@ -25,6 +25,32 @@ export const LINGO_CATEGORIES = Object.freeze([
 export const ACADEMY_LINGO = Object.freeze([
   // ─── 1. HAND NOTATION (17) ────────────────────────────────────────────────
   {
+    slug: 'rank',
+    term: 'Rank',
+    aliases: ['ranks'],
+    category: 'Hand Notation',
+    shortDef: 'A card’s rank is its value, from two through ace.',
+    example: 'The queen of hearts and the queen of clubs have the same rank.',
+    glossarySlug: null,
+  },
+  {
+    slug: 'suit',
+    term: 'Suit',
+    aliases: ['suits'],
+    category: 'Hand Notation',
+    shortDef: 'A card’s suit is the shape on it: a heart, diamond, club or spade.',
+    example: 'Two hearts share a suit even when their ranks differ.',
+    glossarySlug: null,
+  },
+  {
+    slug: 'position',
+    term: 'Position',
+    category: 'Preflop Actions',
+    shortDef: 'Your position is where you sit relative to the dealer button and when that makes you act.',
+    example: 'On the flop, the button acts after the other players still in the hand.',
+    glossarySlug: null,
+  },
+  {
     slug: 'suited',
     term: 'Suited (s)',
     category: 'Hand Notation',
@@ -271,7 +297,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Isolation Raise (Iso)',
     category: 'Preflop Actions',
     shortDef: 'Raising over one or more limpers specifically to narrow the pot down to heads-up (ideally in position) against a weaker range.',
-    example: '"Two players limped in a 1/2 game, so I iso-raised to 12 chips (3 BB + 1 BB per limper) with AJo."',
+    example: '"Two players limped in a 1/2 game, so I iso-raised to 10 chips (3 BB + 1 BB per limper) with AJo."',
     glossarySlug: 'isolation-raise',
   },
   {
@@ -756,9 +782,10 @@ export const ACADEMY_LINGO = Object.freeze([
   },
   {
     slug: 'showdown',
-    term: 'Showdown & Showdown Order',
+    term: 'Showdown',
+    aliases: ['showdown order'],
     category: 'Live Rules & Etiquette',
-    shortDef: 'Revealing remaining hands after river betting ends: the last aggressor on the river shows first; if the river checked through, the first live player clockwise from the Button shows first.',
+    shortDef: 'At showdown, the remaining players compare their cards to decide who wins the pot.',
     example: '"Never stall at showdown - if you were the last river bettor and got called, turn both cards face-up cleanly right away."',
     glossarySlug: 'showdown',
   },
@@ -913,7 +940,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Waitlist',
     category: 'Formats & Stakes',
     shortDef: 'The live queue maintained by a cardroom brush desk (and visible on Poker Near Me / Club Commander) that calls players in order as open seats become available.',
-    example: '"Check the waitlist on Poker Near Me before driving so you can register early and skip a long lobby wait."',
+    example: '"The room added my name to its waitlist until a seat in the game opens up."',
     glossarySlug: 'waitlist',
   },
   {
@@ -1001,8 +1028,9 @@ export const ACADEMY_LINGO = Object.freeze([
   {
     slug: 'blinds',
     term: 'Blinds',
+    aliases: ['blind'],
     category: 'Preflop Actions',
-    shortDef: 'The two mandatory forced bets (Small Blind and Big Blind) posted before cards are dealt so every single hand starts with chips in the pot to fight for.',
+    shortDef: 'A blind is a required bet posted before the deal. In Hold’em the small blind and big blind start the pot.',
     example: '"In a 1/2 game, the blinds rotate clockwise every hand so everyone pays their fair share."',
     glossarySlug: 'blinds',
   },
@@ -1011,7 +1039,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Outs',
     category: 'Board & Outcomes',
     shortDef: 'The exact unseen cards remaining in the deck that will improve your incomplete draw into a likely winning hand.',
-    example: '"Holding two hearts on a two-heart flop leaves 9 unseen hearts in the deck, giving you 9 clean flush outs."',
+    example: '"Two hearts in your hand and two on the flop leave nine unseen hearts that can complete your flush. An opponent could still make a higher flush or a full house."',
     glossarySlug: 'outs',
   },
   {
@@ -1059,7 +1087,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'SPR (Stack-To-Pot Ratio)',
     category: 'Postflop Actions',
     shortDef: 'Effective remaining stack divided by the pot size on the flop; low SPR (under 4) commits top pair easily, while high SPR (9+) demands two pair or better to stack off.',
-    example: '"With 150 chips behind and a 50-chip flop pot, the SPR is 3, so Top Pair Top Kicker is happy to play for all chips."',
+    example: '"With 150 chips behind and a 50-chip flop pot, the SPR is 3, meaning the effective stack is three times the pot."',
     glossarySlug: 'spr',
   },
   {
