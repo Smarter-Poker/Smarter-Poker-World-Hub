@@ -96,6 +96,8 @@
 }
 
 .firstTable { display:grid; min-width:0; gap:12px; scroll-margin-top:100px; }
+.firstTable summary { min-height:48px; display:flex; align-items:center; cursor:pointer; color:var(--sd-ice,#86daff); font-weight:700; }
+.firstTableDetails { display:grid; min-width:0; gap:12px; padding-top:8px; }
 .firstTable :is(h2,p,ol) { margin:0; }
 .firstTable p, .firstTable small { color:var(--sd-silver,#bdd0e2); }
 .firstTable ol { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:6px; }

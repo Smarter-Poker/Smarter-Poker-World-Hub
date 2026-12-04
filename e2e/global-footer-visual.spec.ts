@@ -111,6 +111,7 @@ const dynamicSamples: Record<string, string> = {
   rewardId: 'daily_login',
   slug: 'sample',
   state: 'il',
+  intent: 'under-100',
   tableId: 'sample',
   username: 'sample',
 };

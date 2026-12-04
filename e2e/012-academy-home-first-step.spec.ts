@@ -11,9 +11,12 @@ test('Academy home presents one first lesson and keeps other destinations option
   await expect(start).toHaveAttribute('href', /course-1-1\?lesson=lesson-1-1-1$/);
   await expect(start).toBeVisible();
   const guide = page.getByText('Explore The Beginner Guide', { exact: true });
-  await expect(page.getByRole('link', { name: 'Five Skills For Your First Table' })).toBeHidden();
+  const fiveSkills = page.getByRole('region', { name: 'Five Skills For Your First Table' });
+  await expect(fiveSkills).toBeVisible();
+  await expect(fiveSkills.getByRole('link', { name: /Start the five skills/i })).toBeHidden();
   await guide.click();
-  await expect(page.getByRole('link', { name: 'Five Skills For Your First Table' })).toBeVisible();
+  await fiveSkills.getByText('Explore the optional five-skill path').click();
+  await expect(fiveSkills.getByRole('link', { name: /Start the five skills/i })).toBeVisible();
 
   const navigation = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
   await expect(navigation.getByRole('link', { name: 'Course Home' })).toBeHidden();

@@ -169,9 +169,9 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
   assert.equal(resolveShowdown(hero, ['6h', '8c'], board).winner, 'A');
   assert.equal(resolveShowdown(hero, ['6h', '8c'], ['5c', '4h', '3s', '2d', 'Kc']).winner, 'B');
 
-  const counterfeited = table('lesson-1-2-4');
-  const fullHouse = resolveShowdown(counterfeited.hero, ['Ac', 'Kh'], counterfeited.board);
-  assert.deepEqual([fullHouse.winner, fullHouse.playerB.categoryName], ['B', 'Full House']);
+  const tiedPairs = table('lesson-1-2-4');
+  const tie = resolveShowdown(tiedPairs.hero, tiedPairs.villain, tiedPairs.board);
+  assert.deepEqual([tie.playerA.categoryName, tie.playerB.categoryName, tie.winner], ['Two Pair', 'Two Pair', 'split']);
   const quiz = getQuestionById('c12-q7');
   const graded = resolveShowdown(quiz.visual.heroCards, quiz.visual.villainCards, quiz.visual.board);
   assert.equal(graded.winner, 'A');
@@ -209,6 +209,21 @@ test('all 100 lessons have complete authored content with sections, takeaways, t
   }
   for (const [courseId, slots] of answerSlotsByCourse) {
     assert.ok(slots.size > 1, `${courseId} should teach the concept without giving away the answer by position`);
+  }
+});
+
+test('beginner opening lessons stay focused on one small concept', () => {
+  const beginnerLessons = ['lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-2-4'];
+  for (const id of beginnerLessons) {
+    const lesson = getLessonContent(id);
+    const teachingCopy = (lesson.sections || []).flatMap(section => [
+      ...(section.paragraphs || []),
+      ...(section.bullets || []),
+    ]).join(' ');
+    const wordCount = teachingCopy.trim().split(/\s+/).filter(Boolean).length;
+    assert.ok(wordCount <= 90, `${id} should keep its main explanation under 90 words (found ${wordCount})`);
+    assert.doesNotMatch(teachingCopy, /push\/fold|counterfeited|odd-chip|multi-table tournament|sit\s*&\s*go|\bUTG\b/i,
+      `${id} should defer advanced poker jargon`);
   }
 });
 
