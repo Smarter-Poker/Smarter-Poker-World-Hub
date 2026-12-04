@@ -227,12 +227,24 @@ test('beginner opening lessons stay focused on one small concept', () => {
   }
 });
 
-test('course pages guide lessons in order and keep extra destinations optional', () => {
+test('in-lesson tutor reproduces every authored quick check and answer key', () => {
+  for (const lesson of ALL_LESSONS) {
+    const check = getLessonContent(lesson.id).quickCheck;
+    const { reply } = buildBeginnerAnswer({ question: 'Quiz me on this concept: my lesson',
+      lessonId: lesson.id, phaseNumber: lesson.phaseNumber });
+    assert.ok(reply.includes(check.prompt), lesson.id);
+    assert.ok(reply.includes(check.feedback), lesson.id);
+    assert.ok(reply.includes(`**Answer Key:** **${String.fromCharCode(65 + check.answerIndex)}**`), lesson.id);
+  }
+});
+
+test('course pages keep lessons in order and gate advancement on the check', () => {
   const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
   assert.match(player, /<AcademyCourseNav current="course" compact \/>/);
-  assert.match(player, /Optional Course Tools And Quizzes/);
+  assert.doesNotMatch(player, /Optional Course Tools And Quizzes|data-academy-spot-lab-bridge|Related Training Games/);
+  assert.match(canvas, /completionAction\.saving \|\| selectedQuickIdx !== lesson\.quickCheck\?\.answerIndex/);
   assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);
   assert.doesNotMatch(player, /Lessons \(\{course\.lessons\.length\}\)/,
     'a second lesson/lab mode switch must not compete with the active lesson');
@@ -460,10 +472,10 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
   assert.match(academyIndex, /LingoEncyclopediaModal/);
   assert.match(academyIndex, /getGameById/);
 
-  // 4. Course Player wires FirstSessionChecklist on Course 2.4, Lingo Vault & Course Progress Bar
+  // 4. Course Player wires FirstSessionChecklist on Course 2.4 and keeps the full Lingo Vault on home
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(coursePlayer, /FirstSessionChecklist/);
-  assert.match(coursePlayer, /LingoEncyclopediaModal/);
+  assert.doesNotMatch(coursePlayer, /LingoEncyclopediaModal/);
   assert.match(coursePlayer, /key=\{activeLessonMeta\.id\}/);
 
   // 5. Exam Runner supports Focus Card Mode, keyboard hotkeys, and smart next-step CTA
@@ -679,7 +691,7 @@ test('Phase 4-5 UI, Visual Sandboxes, Endless Procedural Labs, Multiway, Verbal 
   assert.match(academyIndex, /offlineCache/);
 
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
-  assert.match(coursePlayer, /testout-/);
+  assert.doesNotMatch(coursePlayer, /testout-/);
   assert.match(coursePlayer, /offlineCache/);
 
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
@@ -963,7 +975,7 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.match(coursePlayer, /coursePct === 100/);
   const readerCss = read('src/components/training/academy/AcademyLesson.module.css');
   assert.match(readerCss, /@media\s*\(max-width:[^)]+\)[^{]*\{\s*\.workspace\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(coursePlayer, /onClick=\{\(\) => markLessonComplete\(false, Boolean\(nextLessonMeta\)\)\}/);
+  assert.match(coursePlayer, /onSave: \(\) => markLessonComplete\(\)/);
 
   // 4. Cheat Sheet active-recall quiz mode, 3-player side-pot splitter & cloud sync + Spoken Lingo Vault
   const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
@@ -1053,8 +1065,8 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
   assert.ok(!/import\s+[^;]*from\s+['"][^'"]*content\/academy\/lingo['"]/.test(lessonCanvas), 'LessonCanvas must lazy-load lingo.js instead of static import');
   assert.match(lessonCanvas, /useAcademyPrefs/);
   assert.match(lessonCanvas, /getLessonFontScale/);
-  assert.match(lessonCanvas, /\/hub\/bankroll-manager/);
-  assert.match(lessonCanvas, /\/hub\/poker-near-me\/lobby/);
+  assert.doesNotMatch(lessonCanvas, /\/hub\/bankroll-manager/);
+  assert.doesNotMatch(lessonCanvas, /\/hub\/poker-near-me\/lobby/);
 
   // 4. Felt Lab audio cues, Training Wheels pot-odds helper, Personal Assistant export & Club Arena CTA
   const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
@@ -1372,7 +1384,7 @@ test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, Lesson
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(canvas, /lesson-5-3-4[\s\S]*InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to lesson-5-3-4 (Tilt & Stop-Losses)');
   assert.match(canvas, /lesson-5-4-5[\s\S]*variant="plo"/, 'PLO sandbox must be scoped to lesson-5-4-5');
-  assert.match(canvas, /lesson-2-3-5[\s\S]*\/hub\/club-arena|\/hub\/club-arena[\s\S]*lesson-2-3-5/, 'lesson-2-3-5 must bridge to Club Arena');
+  assert.doesNotMatch(canvas, /href=["']\/hub\/club-arena/, 'lessons keep table practice inside the course');
   assert.match(canvas, /speechSeqRef/, 'LessonCanvas must guard Web Speech speed toggle with speechSeqRef');
 
   // 4. Dashboard card fixes
@@ -1763,5 +1775,44 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
       /const\s*\{[^}]*\}\s*=\s*useHaptics\s*\(/,
       `${rel} must never destructure useHaptics() — it returns a callable function haptic(kind)`
     );
+  }
+});
+
+test('the first seven worked-example clips include synchronized captions, transcripts and course placements', () => {
+  const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
+  const seenLessons = new Set();
+  assert.equal(clips.length, 7);
+  assert.equal(new Set(clips.map(clip => clip.slug)).size, 7);
+  for (const clip of clips) {
+    assert.ok(clip.seconds > 0 && clip.seconds <= 60);
+    assert.ok(clip.lessons.length > 0);
+    for (const lessonId of clip.lessons) {
+      assert.ok(!seenLessons.has(lessonId), 'a worked example has at most one optional video');
+      seenLessons.add(lessonId);
+      const lesson = getLessonContent(lessonId);
+      assert.ok(lesson?.workedExample && lesson.sections?.length, lessonId + ' can display its clip');
+    }
+    const dir = new URL('../public/academy/clips/', import.meta.url);
+    const movie = fs.readFileSync(new URL(clip.slug + '.mp4', dir));
+    assert.equal(movie.toString('ascii', 4, 8), 'ftyp');
+    assert.ok(movie.indexOf('moov') > 0 && movie.indexOf('moov') < movie.indexOf('mdat'), 'streamable MP4');
+    const poster = fs.readFileSync(new URL(clip.slug + '.webp', dir));
+    assert.equal(poster.toString('ascii', 8, 12), 'WEBP');
+    const captions = fs.readFileSync(new URL(clip.slug + '.vtt', dir), 'utf8').trim().split(/\n\s*\n/);
+    assert.equal(captions.shift(), 'WEBVTT');
+    let previousEnd = 0;
+    const words = captions.map(cue => {
+      const [range, ...lines] = cue.split('\n');
+      const times = range.split(' --> ').map(value => {
+        assert.match(value, /^\d{2}:\d{2}:\d{2}\.\d{3}$/);
+        const [hour, min, seconds] = value.split(':').map(Number);
+        return hour * 3600 + min * 60 + seconds;
+      });
+      assert.equal(times.length, 2);
+      assert.ok(times[0] >= previousEnd && times[0] < times[1] && times[1] <= clip.seconds + 0.5);
+      previousEnd = times[1];
+      return lines.join(' ');
+    });
+    assert.equal(words.join(' '), clip.transcript.join(' '), clip.slug + ' transcript matches captions');
   }
 });

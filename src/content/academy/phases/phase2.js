@@ -990,7 +990,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       {
         heading: 'Step-By-Step Pre-Arrival Checklist',
         paragraphs: [
-          'Walking cold into a big casino poker room without knowing what games are running is the #1 source of first-timer nerves. Five minutes of prep on **Poker Near Me** (and **Club Commander** rooms) removes every unknown:',
+          'Suppose the room lists a 1/2 Hold’em game. Ask what the minimum buy-in is and whether a seat is open. If the game is full, ask how to join its waiting list.',
         ],
         bullets: [
           '1. Check Live Running Games & Stakes: Look for the lowest standard entry game (typically 1/2 or 1/3 No-Limit Holdem) and check how many tables are currently active.',
@@ -1013,7 +1013,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Check live games, stakes, and waitlists on Smarter.Poker Poker Near Me / Club Commander before driving.',
+      'Check the game, blinds and waiting list before you travel.',
       'Always check in physically at the front Brush Desk when you arrive so your waitlist name stays active.',
       'Bring valid ID, a light jacket, and a calm willingness to ask the brush desk how their room handles chips.',
     ],
@@ -1240,43 +1240,40 @@ export const PHASE_2_LESSONS = Object.freeze({
     durationMin: 4,
     sections: [
       {
-        heading: 'Your Zero-Risk Flight Simulator Before The Felt',
+        heading: 'Find Your Seat And The Button',
         paragraphs: [
-          'Pilots do not step into a jetliner on Day 1 - they log confident hours in a flight simulator until every switch feels automatic. **Smarter.Poker Club Arena** is your exact poker flight simulator: authentic 6-Max and 9-Max tables, real blinds, real clocks, real showdown order, and real human opponents, powered strictly by virtual club play-credits.',
-          'Smarter.Poker is play-credit only with no real-money gambling. That honesty matters: you can drill 100% of your Phase 1 mechanics and Phase 2 etiquette habits - reading positions, counting Big Blinds, avoiding string-bet habits by clicking exact raise totals cleanly, respecting time banks, and staying tilt-free - without risking a cent of real money.',
+          'Picture a six-player table. Your two cards are in front of you. A round dealer button sits one seat to your right, so you are the small blind.',
+          'Before looking for an action, find the button and the player whose turn it is. At a live table, the dealer can tell you who is up.',
         ],
         bullets: [
-          'Rehearsal Goal #1: Play 100+ play-credit hands in Club Arena while naming your exact seat (UTG/HJ/CO/BTN/SB/BB) BEFORE looking at your cards.',
-          'Rehearsal Goal #2: Call out every flop texture silently ("Dry Rainbow", "Wet Two-Tone", "Paired") within 2 seconds.',
-          'Rehearsal Goal #3: Practice speaking your actions aloud softly at your desk ("Raise to 6", "Check", "Call") to lock in Verbal-First muscle memory for live tables!',
+          'Identify your own two cards.',
+          'Locate the button to work out where you act in the hand.',
         ],
       },
       {
-        heading: 'Phase 2 Complete - Ready For Your Rules & Etiquette Boss Exam!',
+        heading: 'Read The Price Before Acting',
         paragraphs: [
-          'Look how far you have already come in just 10 days: you speak fluent poker shorthand and table lingo, you will NEVER fall for the One-Chip Rule, a String Bet, an unprotected muck, or a showdown angle-shoot, and you know exactly how to walk into a cardroom via Poker Near Me and Club Commander like you have played there for years.',
-          'Pass the Phase 2 Boss Exam now to earn your **Fluent At The Felt** badge and your Phase 2 Academy Diamonds - then step into Phase 3, where we turn your solid foundation into winning preflop ranges and effortless poker math!',
+          'You posted 1 chip as the small blind. The big blind is 2 chips and the button raises to 6. When your turn arrives, a call costs 5 more because your first chip counts.',
+          'Try saying the action and its amount aloud. You can fold and add nothing, call 5 more, or make a legal raise.',
         ],
         bullets: [
-          'Phase 1 unlocked: Deck, Hand Rankings, Streets, Side Pots, Min-Raises & Positions.',
-          'Phase 2 unlocked: 120+ Lingo Terms, Official TDA Rules, Angle-Shoot Defense & Live Cardroom Mastery.',
-          'Next up in Phase 3: The 169 Starting Hand Matrix, RFI Ranges, 3-Betting, Rule of 4 & 2, and Pot Odds!',
+          'The price for a call is the current bet minus what you already put in on this street.',
+          'If the amount is unclear, ask before acting.',
         ],
       },
     ],
     keyTakeaways: [
-      'Smarter.Poker is play-credit only with no real-money gambling - use Club Arena as your zero-risk flight simulator.',
-      'Rehearse position identification, board texture calls, and verbal-first habits across 100+ play-credit hands.',
-      'Pass the Phase 2 Boss Exam to unlock the Fluent At The Felt badge and advance to Phase 3 Preflop & Math.',
+      'Find your cards, the dealer button and the player whose turn it is.',
+      'Check how much you have posted before paying for a call.',
     ],
     mythBuster: {
-      myth: 'Play-credit practice cannot prepare you for live casino poker.',
-      truth: 'Rehearsing rules, seat order, action rhythm, board reading, and calm mindset in structured play-credit Club Arena games eliminates 90% of first-time live mistakes.',
+      myth: 'Facing a raise to 6 always costs 6 more to call.',
+      truth: 'Chips already posted on this street count toward the call.',
     },
     beginnerTrap:
-      'Skipping deliberate practice and jumping straight into high-pressure tables before basic positions, hand rankings, and bet rules feel automatic.',
+      'Acting while the player ahead of you is still deciding can give away information.',
     proTip:
-      'Pair every 30-minute Club Arena play-credit session with 5 minutes of reviewing your three biggest pots - deliberate feedback doubles how fast you improve.',
+      'Say the price to yourself before acting. In this example, six minus one leaves five more to call.',
     lingoSlugs: ['play-credit', 'six-max', 'time-bank', 'waitlist', 'tag'],
     quickCheck: {
       prompt: "You sit down at a practice table for the first time. What should you identify before tapping an action?",

@@ -18,7 +18,6 @@
 import {
   bluffBreakEven,
   hitByRiver,
-  hitOnRiver,
   icmCallThreshold,
   icmEquities,
   mRatio,
@@ -68,7 +67,6 @@ const CAP_THIRD_POT_REQ = pct(requiredEquity(1, 3)); // 20%
 const CAP_TWO_THIRDS_REQ = pct(requiredEquity(2, 3)); // 28.6%
 const CAP_FULL_POT_REQ = pct(requiredEquity(1, 1)); // 33.3%
 const CAP_THIRD_BLUFF_BE = pct(bluffBreakEven(1, 3)); // 25%
-const CAP_FLUSH_TURN_TO_RIVER = pct(hitOnRiver(9)); // 19.6%
 const CAP_FLUSH_FLOP_TO_RIVER = pct(hitByRiver(9)); // 35%
 
 export const PHASE_5_LESSONS = Object.freeze({
@@ -1104,44 +1102,37 @@ export const PHASE_5_LESSONS = Object.freeze({
     durationMin: 5,
     sections: [
       {
-        heading: 'The 5-Line 15-Second Hand Shorthand Format',
+        heading: 'Record The Action In Order',
         paragraphs: [
-          'Between hands at a live table (while folded!) or right after a tough Club Arena pot, you do not need to write a novel. Capture the entire decision tree in under 15 seconds using five compact lines:',
+          'The blinds are 1 and 3. You and the big blind start with 300 chips each. You raise to 12 from the cutoff with the ace of hearts and queen of diamonds. The big blind calls and everyone else folds.',
+          'The pot is 25 chips, counting the folded small blind. The flop is queen of spades, nine of spades and four of diamonds. The big blind checks. You bet 18 and the big blind calls. The pot is now 61.',
         ],
-        bullets: [
-          'Line 1 - Stakes, Eff Stack & Villain Tag: `1/3 (300 eff) vs Loose Station BB` (or `Club Arena 6-Max 100BB eff`).',
-          'Line 2 - Hero Seat, Hand & Preflop Action: `CO AhQd open 12, BB calls (pot 25)`.',
-          'Line 3 - Flop & Action: `Flop: Qs 9s 4d | BB x, H b18, BB c (pot 61)`.',
-          'Line 4 - Turn & Action: `Turn: 2c | BB x, H b45, BB x/r 135!`.',
-          'Line 5 - River / Decision Question: `Q: Fold TPTK to passive x/r (Baluga) or call?` (Notice: keep the outcome separate so you analyze the decision without hindsight bias!)',
-        ],
-        cards: ['Ah', 'Qd', 'Qs', '9s', '4d', '2c'],
+        cards: { hero: ['Ah', 'Qd'], board: ['Qs', '9s', '4d'] },
       },
       {
-        heading: 'Bridging Into Smarter.Poker Review Tools',
+        heading: 'Stop The Note At Your Decision',
         paragraphs: [
-          'Logging hands only creates mastery when you actually review them! Smarter.Poker gives you two built-in study destinations right inside your Training Hub:',
+          'The turn is the two of clubs. The big blind checks, you bet 45 and the big blind raises to 135. It costs 90 more to call. Your note now contains enough information to replay that decision.',
         ],
         bullets: [
-          'Hand History Upload (`/hub/training/hand-history-upload`): Import your Club Arena hand histories or paste logged hands directly for structured street-by-street GTO & exploit review.',
-          'Session Notes (`/hub/training/session-notes`): Record your daily focus goal, live 15-second shorthand hands, opponent archetype notes, and tilt-check reflections so you can track measurable growth over 30, 60, and 90 days.',
-          'Pro Shorthand Glossary: `x` = check, `b` = bet, `c` = call, `r` = raise, `x/r` = check-raise, `f` = fold, `eff` = effective stack, `H` = Hero, `V` = Villain.',
+          'Include both cards, the board and the amount of each bet.',
+          'Write a raise as its total, such as “raises to 135.”',
+          'Put the result at the end so you can first consider what you knew when you acted.',
         ],
       },
     ],
     keyTakeaways: [
-      'Log every tough spot in 15 seconds using the 5-line shorthand: Stakes/Eff/Tag → Preflop → Flop → Turn → River & Decision Question.',
-      'Always record EFFECTIVE stack depth and VILLAIN archetype - without those two details, no coach can accurately grade the hand.',
-      'Upload and track your logged hands inside `/hub/training/hand-history-upload` and `/hub/training/session-notes` right after each session.',
+      'Record the starting stacks, seats, cards and actions in order.',
+      'Include how much it cost to continue when the decision reached you.',
     ],
     mythBuster: {
-      myth: 'I will remember the important hands from tonight and look them up tomorrow morning.',
-      truth: 'Within 20 minutes, humans misremember exact bet sizes, effective stacks, and suit textures. Logging in 15 seconds immediately preserves 100% accurate data.',
+      myth: 'The winner and the size of the final pot tell the whole story.',
+      truth: 'Bet sizes and stack sizes at the time tell you which choices each player had.',
     },
     beginnerTrap:
-      'Logging ONLY your bad beats ("My AA lost to 99!") instead of logging genuine tough spots where you were unsure whether to bet, check, call, or fold.',
+      'Writing “big raise” without an amount makes it hard to work out the price later.',
     proTip:
-      'Keep your phone notes template ready (or open `/hub/training/session-notes` right after Club Arena sessions) and aim to log exactly 2 genuine decision-point hands per session.',
+      'If you cannot remember a detail, label it as an estimate in your note.',
     lingoSlugs: ['effective-stack', 'villain', 'range', 'gto'],
     quickCheck: {
       prompt: 'Which note would help you replay a decision later?',
@@ -1173,13 +1164,13 @@ export const PHASE_5_LESSONS = Object.freeze({
         bullets: [
           `Hand 1 (Dry-Board Range Advantage - 100BB 6-Max): You open A♠ J♦ from Hijack to 2.5BB; Big Blind calls (pot 5.5BB, SPR 17.7). Flop: K♦ 7♣ 2♠ (Dry Static!). You missed completely, yet you hold massive Range Advantage. Best Play: Fire a small 33% pot C-bet (1.8BB). It needs only ${CAP_THIRD_BLUFF_BE} folds to auto-profit, folds out BB’s huge missed range cleanly, and uses the exact same size as your AA/KK/AK!`,
           `Hand 2 (Fast-Playing A Monster On A Wet Board - 100BB Cash): You call a Cutoff 2.5BB open on the Button with 8♥ 8♣ (15:1+ set-mining depth satisfied!). Flop: J♠ 9♠ 8♦ (Wet Dynamic!). You flopped Bottom Set (Bucket 1 Monster!). Cutoff C-bets 4BB into 6.5BB. Best Play: RAISE immediately to about 13BB! Never slow-play sets on J-9-8 two-tone - charge every overpair, Jx, straight draw, and spade flush draw to build a 100BB pot!`,
-          `Hand 3 (Direct Pot Odds On The Turn - 100BB Cash): You hold A♥ 5♥ on a K♥ 9♦ 4♥ 2♣ turn with a clean 9-out Nut Flush Draw (${CAP_FLUSH_TURN_TO_RIVER} exact river hit rate). Pot is 30BB and villain bets 10BB (1/3 pot → requires ${CAP_THIRD_POT_REQ} equity). Best Play: Easy CALL! Your ${CAP_FLUSH_TURN_TO_RIVER} direct equity is virtually break-even on the spot AND hitting the Ace-high flush carries great implied odds if villain holds KQ/AK. (Conversely, if villain had bet full pot 30BB requiring ${CAP_FULL_POT_REQ}, fold unless huge stack implied odds exist!)`,
+          `Hand 3: You have A♥ 5♥ on K♥ 9♦ 4♥ 2♣. The pot was 30 big blinds and your opponent bets 10. Calling 10 would make the pot 50, so you need ${CAP_THIRD_POT_REQ} equity to break even if there is no more betting or rake. Nine unseen hearts make a flush. Three non-heart threes also make a straight. Which of these cards wins depends on the other hand.`,
         ],
-        cards: ['Ah', '5h', 'Kh', '9d', '4h', '2c'],
+        cards: { hero: ['Ah', '5h'], board: ['Kh', '9d', '4h', '2c'] },
         mathBox: {
-          formula: 'Hand 3 Exact Turn Comparison: 9-Out Flush Draw vs 1/3 Pot Bet',
-          inputs: `Turn→River flush hit rate = ${CAP_FLUSH_TURN_TO_RIVER} | 1/3 pot required equity = ${CAP_THIRD_POT_REQ}`,
-          result: 'Compare the direct price first. Future winnings might justify a close call, but the opponent may fold when the flush arrives.',
+          formula: 'Hand 3: count cards that complete a flush or a straight',
+          inputs: 'Four hearts are visible. Count the nine remaining hearts and only the three non-heart threes, since the three of hearts already counts.',
+          result: `12 of 46 unseen cards complete a flush or straight, about ${pct(12 / 46)}. The chance of completing a draw and the chance of winning the pot can differ.`,
         },
       },
       {
@@ -1197,7 +1188,7 @@ export const PHASE_5_LESSONS = Object.freeze({
     keyTakeaways: [
       'Hand 1: Dry K-7-2 rainbow favors the preflop raiser → small 33% C-bet at high frequency.',
       'Hand 2: Flopped sets on wet J-9-8 two-tone fast-play immediately - raise to build the pot and charge draws.',
-      `Hand 3-5: Match draw equity (${CAP_FLUSH_TURN_TO_RIVER}) directly to pot odds (${CAP_THIRD_POT_REQ}), pot-control vulnerable top pairs on the turn, and harvest thin 45%-50% river value on safe bricks.`,
+      `Hand 3-5: Compare the price of a call with the hands that could win, pot-control vulnerable top pairs on the turn, and harvest thin 45%-50% river value on safe bricks.`,
     ],
     mythBuster: {
       myth: 'Every single hand in poker requires a totally unique, memorized solution.',

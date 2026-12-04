@@ -8,6 +8,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { FIRST_HAND } from '../firstHand.js';
+
 export const PHASE_1_LESSONS = Object.freeze({
   // ─── COURSE 1.1: THE DECK, CHIPS & OBJECTIVE ──────────────────────────────
   'lesson-1-1-1': {
@@ -69,13 +71,9 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'See Who Wins When Hands Are Shown',
         paragraphs: [
           'Only you can use your two private cards. Everyone still playing can use the cards in the middle. If two or more players remain after betting ends, they compare their best five cards. This is called a showdown.',
-          'Find both queens in the example. Your queen and the shared queen make a pair. Your opponent has no pair, so you win the pot.',
+          'Deal the shared cards below. Watch for a queen to match the one in your hand. At showdown, compare your hand with your opponent’s.',
         ],
-        cards: {
-          hero: ['Ah', 'Qd'],
-          board: ['Qs', '8c', '4h', '2d', '7s'],
-          villain: ['Kc', 'Jd'],
-        },
+        cards: FIRST_HAND,
       },
       {
         heading: 'Win When Everyone Else Folds',

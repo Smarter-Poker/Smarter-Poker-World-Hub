@@ -201,16 +201,18 @@ test('catalog compares rendered frequencies with the revealed action IDs, includ
 test('full Academy certificate requires distinct mobile interactions on all canonical lessons', () => {
   const rows = ALL_LESSONS.map(({ id }) => ({
     id, stage: 'passed', learn: { sections: 2 },
-    practice: { widget: 'Practice', modes: [{ label: 'Change mode', changed: true }], control: 'Test action', before: 'a'.repeat(64), after: 'b'.repeat(64) },
-    check: { correct: true, correction: true, transfer: true }, mobileFit: true,
+    practice: { widget: 'Practice', rounds: id === 'lesson-1-1-1' ? 3 : 2, modes: [{ label: 'Change mode', changed: true }], control: 'Test action', before: 'a'.repeat(64), after: 'b'.repeat(64) },
+    check: { correct: true, correction: true, transfer: true }, completion: { receipt: true, next: '/next' }, mobileFit: true,
   }));
   assert.doesNotThrow(() => verifyLessonCoverage(rows));
+  assert.throws(() => verifyLessonCoverage([{ ...rows[0], practice: { ...rows[0].practice, rounds: 1 } }, ...rows.slice(1)]), /Every beginner practice round/);
   assert.throws(() => verifyLessonCoverage(rows.slice(1)), /100 lesson records/);
   assert.throws(() => verifyLessonCoverage([rows[1], ...rows.slice(1)]));
   const inert = { ...rows[0].practice, modes: [{ label: 'Unresponsive mode', changed: false }] };
   assert.throws(() => verifyLessonCoverage([{ ...rows[0], practice: inert }, ...rows.slice(1)]), /Unresponsive control/);
   for (const broken of [
     { stage: 'phase locked' }, { mobileFit: false },
+    { completion: { receipt: false, next: '/next' } },
     { practice: { ...rows[0].practice, after: rows[0].practice.before } },
     { check: { correct: true, correction: false, transfer: true } },
     { check: { correct: true, correction: true, transfer: false } },

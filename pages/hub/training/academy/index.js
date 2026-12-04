@@ -15,6 +15,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { CHAPTER_NAMES as PHASE_NAMES, courseContinuation } from '../../../../src/lib/academy/courseContinuation.mjs';
 import FirstTablePath from '../../../../src/components/training/academy/FirstTablePath';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -401,7 +402,6 @@ const ACADEMY_FAQ_SCHEMA = {
   ],
 };
 
-const PHASE_NAMES = ['Cards & Hands', 'Table Rules', 'Starting Hands', 'After The Flop', 'Table Decisions'];
 const PHASE_OUTCOMES = [
   'Learn the deck, compare hands, and follow the action around the table.',
   'Understand table talk and know what to do when it is your turn.',
@@ -1011,31 +1011,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
     dueWarmupCount,
   ]);
 
-  // A shared device may retain a lesson outside the current learner's unlocked chapter.
-  const lastCourse = ACADEMY_PHASES
-    .find(phase => phase.id === lastVisited?.phaseId && phase.number <= highestUnlockedPhase)
-    ?.courses.find(course => course.id === lastVisited.courseId);
-  const lastLesson = lastCourse?.lessons.find(lesson => lesson.id === lastVisited.lessonId);
-  const canResumeLab = authUser?.id && lastCourse && lastVisited.tab === 'lab';
-  const canResumeLesson = lastLesson && (authUser?.id || lastLesson.previewFree) && !completedSet.has(lastLesson.id);
-  const unlockedPhase = ACADEMY_PHASES.find(phase => phase.number === highestUnlockedPhase) || ACADEMY_PHASES[0];
-  const resumePhaseId = canResumeLab || canResumeLesson ? lastCourse.phaseId : nextLesson.phaseId;
-  const resumePhase = ACADEMY_PHASES.find(phase => phase.id === resumePhaseId) || unlockedPhase;
-  const chapterNeedsQuiz = authUser?.id && unlockedPhase.courses.every(course =>
-    course.lessons.every(lesson => completedSet.has(lesson.id))) && !bestScores[unlockedPhase.examId]?.passed;
-  let resumeHref = `/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`;
-  let resumeLabel = completedCount > 0 ? 'Continue Learning' : `Start My First Lesson · ${nextLesson.durationMin || 4} Min`;
-  if (canResumeLab || canResumeLesson) {
-    const query = canResumeLab ? 'tab=lab' : `lesson=${lastLesson.id}`;
-    resumeHref = `/hub/training/academy/${lastVisited.phaseId}/${lastCourse.id}?${query}`;
-    resumeLabel = canResumeLab ? 'Continue Practice' : 'Continue Learning';
-  } else if (chapterNeedsQuiz) {
-    resumeHref = `/hub/training/academy/exam/${unlockedPhase.examId}`;
-    resumeLabel = `Take Chapter ${unlockedPhase.number} Quiz`;
-  } else if (completedCount === totalLessonsCount && !progress?.summary?.capstonePassed) {
-    resumeHref = '/hub/training/academy/exam/capstone';
-    resumeLabel = 'Take The Final Quiz';
-  }
+  const continuation = courseContinuation({ signedIn: Boolean(authUser?.id), progress, guestProgress, lastVisited });
 
   const handleToggleFourColorDeck = useCallback(() => {
     const nextPrefs = updatePrefs({ fourColorDeck: !prefs.fourColorDeck });
@@ -1125,13 +1101,10 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
           <section className={`sd-panel ${styles.intro}`} aria-labelledby="academy-start">
             <div className={styles.introCopy}>
               <strong>Beginner Texas Hold’em</strong>
-              <h2 id="academy-start">{completedCount > 0 ? `Chapter ${resumePhase.number} · ${PHASE_NAMES[resumePhase.number - 1]}` : 'Learn Your First Hand'}</h2>
-              <p data-preserve-case="true">{completedCount > 0
-                ? chapterNeedsQuiz ? 'You have finished this chapter’s lessons. Try the quiz to check what you remember.'
-                  : `Pick up where you left off with ${canResumeLesson ? lastLesson.title : nextLesson.title}.`
-                : 'Start with the cards in your hand. We’ll teach the rest one step at a time.'}</p>
-              <Link className="sd-button sd-primary" href={resumeHref}>
-                {resumeLabel} <ArrowRight size={18} aria-hidden="true" />
+              <h2 id="academy-start">{continuation.title}</h2>
+              <p data-preserve-case="true">{continuation.copy}</p>
+              <Link className="sd-button sd-primary" href={continuation.href}>
+                {continuation.label} <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <details>
                 <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
