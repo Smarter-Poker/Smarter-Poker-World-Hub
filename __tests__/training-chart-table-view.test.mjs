@@ -304,3 +304,12 @@ test('answered chart retries until it receives the matching audited artifact and
   act(() => cell.props.onClick());
   assert.ok(tree.root.findByProps({ 'aria-label': 'Q6s strategy' }));
 });
+
+test('Training names card groups and reads card ranks and suits aloud', () => {
+  const table = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(table, /role="group" aria-label="Your hole cards"[\s\S]*?alt=\{cardName\(card\)\}/);
+  assert.match(table, /role="group" aria-label="Community cards"[\s\S]*?alt=\{cardName\(card\)\}/);
+  const arena = read('src/components/training/GodModeArena.jsx');
+  assert.match(arena, /gameComplete && isFocused\) resultsHeadingRef.current\?\.focus/);
+  assert.match(arena, /<h1\s+ref=\{resultsHeadingRef\}\s+tabIndex=\{-1\}[\s\S]*?Session Results/);
+});

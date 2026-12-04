@@ -261,7 +261,11 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         }
       }
       entry.stage = 'results';
-      await results.getByText('Session Results', { exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
+      await results.getByRole('heading', { name: 'Session Results', exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
+      await results.locator('h1:focus').waitFor({ timeout: ANSWER_TIMEOUT });
+      if (entry.diamondDailyCapRefused) {
+        await results.getByText('Session saved. Daily Diamond limit reached.', { exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
+      }
       assert.ok(await results.getByRole('button', { name: 'Play Again', exact: true }).isEnabled());
       entry.recordedDecisions = seen.size;
       return;
