@@ -121,9 +121,6 @@ export default async function handler(req, res) {
         .eq('client_nonce', sessionId)
         .eq('answers.user_id', user.id)
         .eq('results.user_id', user.id)
-        .order('hand_ordinal', { referencedTable: 'hands' })
-        .order('hand_ordinal', { referencedTable: 'answers' })
-        .order('decision_ordinal', { referencedTable: 'answers' })
         .limit(MAX_HANDS + 1, { referencedTable: 'hands' })
         .limit(MAX_DECISIONS + 1, { referencedTable: 'answers' })
         .limit(1, { referencedTable: 'continuations' })
@@ -140,7 +137,8 @@ export default async function handler(req, res) {
       return unsupported(res);
     }
 
-    const answers = (attempt.answers || []).map(answerProjection);
+    const answers = (attempt.answers || []).map(answerProjection)
+      .sort((left, right) => left.handOrdinal - right.handOrdinal || left.decisionOrdinal - right.decisionOrdinal);
     const result = {
       success: true, attemptId: attempt.id, gameId: attempt.game_id, sessionId: attempt.client_nonce,
       level: attempt.level, sessionKind: attempt.session_kind, difficultyMode: attempt.difficulty,
@@ -170,7 +168,7 @@ export default async function handler(req, res) {
     }
     if (attempt.status !== 'open' || attempt.continuations?.length) return unsupported(res);
 
-    const hands = attempt.hands || [];
+    const hands = [...(attempt.hands || [])].sort((left, right) => left.hand_ordinal - right.hand_ordinal);
     const answeredHands = answers.length;
     if (hands.length !== targetHands || answeredHands > targetHands
       || hands.some((hand, index) => hand.hand_ordinal !== index + 1

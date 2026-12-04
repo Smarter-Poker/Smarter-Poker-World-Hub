@@ -568,7 +568,10 @@ async function callResume({
 }
 
 test('resume signs only unanswered immutable ordinals and binds them to the authenticated attempt', async () => {
-  const { response, filters, signatures, audits } = await callResume();
+  const attempt = savedAttempt(19);
+  attempt.answers.reverse();
+  attempt.hands.reverse();
+  const { response, filters, signatures, audits } = await callResume({ attempt });
   assert.equal(response.statusCode, 200);
   assert.equal(response.headers['Cache-Control'], 'private, no-store');
   assert.equal(response.body.state, 'open');
