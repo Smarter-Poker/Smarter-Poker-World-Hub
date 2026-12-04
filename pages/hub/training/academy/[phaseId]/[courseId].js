@@ -579,7 +579,10 @@ export default function AcademyCoursePlayerPage({
     if (nextLessonMeta) {
       selectLesson(nextLessonMeta.id, { scrollTop: true });
     } else if (nextCourseMeta?.phaseId === phase.id) {
-      return router.push(`/hub/training/academy/${phase.id}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`);
+      return router.push({
+        pathname: '/hub/training/academy/[phaseId]/[courseId]',
+        query: { phaseId: phase.id, courseId: nextCourseMeta.id, lesson: nextCourseMeta.lessons[0].id },
+      });
     } else {
       return router.push(`/hub/training/academy/exam/${phase.examId}`);
     }
