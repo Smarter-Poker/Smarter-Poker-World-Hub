@@ -37,7 +37,12 @@ function scopedReviews(reviews, target, ids) {
 }
 
 function completeResult(row, recovery) {
-  return row.status === 'passed' && row.recordedDecisions === 20
+  // Older reports counted decisions only. Extra streets count when the collector
+  // also verified all 20 opening hands against the saved campaign receipt.
+  const completeHands = row.recordedHands === undefined
+    ? row.recordedDecisions === 20
+    : row.recordedHands === 20 && Number.isSafeInteger(row.recordedDecisions) && row.recordedDecisions >= row.recordedHands;
+  return row.status === 'passed' && completeHands
     && Number.isSafeInteger(row.diamondsEarned) && row.diamondsEarned >= 0
     && typeof row.diamondDailyCapRefused === 'boolean'
     && (!row.diamondDailyCapRefused || row.diamondsEarned === 0)

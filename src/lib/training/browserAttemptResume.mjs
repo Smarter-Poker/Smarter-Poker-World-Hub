@@ -1,3 +1,5 @@
+import { MultiStreetHand } from '../../engines/MultiStreetHandManager.js';
+
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const CLIENT_NONCE = /^[a-zA-Z0-9_+.\-]{1,180}$/;
 
@@ -15,21 +17,30 @@ export function trainingAttemptResumeKey({ launchId, gameId, userId, configType 
   return `training-attempt-resume:${userId}:${gameId}:${launchId}`;
 }
 
-export function readTrainingAttemptResume(storage, key, familyKey) {
+export function readTrainingAttemptResume(storage, key, familyKey, launchFamilyKey = null) {
   if (!key) return null;
   try {
     const entry = JSON.parse(storage.getItem(key));
-    if (entry?.familyKey !== familyKey || !UUID.test(entry.attemptId) || !CLIENT_NONCE.test(entry.sessionId)) return null;
-    return { attemptId: entry.attemptId, sessionId: entry.sessionId };
+    if (!entry || !UUID.test(entry.attemptId) || !CLIENT_NONCE.test(entry.sessionId)) return null;
+    const pointer = { attemptId: entry.attemptId, sessionId: entry.sessionId };
+    if (launchFamilyKey && entry.launchFamilyKey && entry.launchFamilyKey !== launchFamilyKey) return null;
+    if (entry.familyKey === familyKey) return pointer;
+    // A refresh starts at the level in the original URL. An advanced pointer
+    // locates the attempt; only the server response can select its real level.
+    if (launchFamilyKey && familyKey === launchFamilyKey && entry.launchFamilyKey === launchFamilyKey
+      && typeof entry.familyKey === 'string' && entry.familyKey) {
+      return { ...pointer, advancedFamilyKey: entry.familyKey };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-export function rememberTrainingAttempt(storage, key, familyKey, attempt) {
+export function rememberTrainingAttempt(storage, key, familyKey, attempt, launchFamilyKey = null) {
   if (!key || !UUID.test(attempt?.attemptId) || !CLIENT_NONCE.test(attempt?.sessionId)) return;
   try {
-    storage.setItem(key, JSON.stringify({ familyKey, attemptId: attempt.attemptId, sessionId: attempt.sessionId }));
+    storage.setItem(key, JSON.stringify({ familyKey, launchFamilyKey, attemptId: attempt.attemptId, sessionId: attempt.sessionId }));
   } catch {
     // Private browsing and storage quotas must leave fresh gameplay available.
   }
@@ -79,9 +90,11 @@ export function trainingReplayQuestion(answer, attemptId) {
 
 export function projectTrainingAttemptResume(payload, identity) {
   const { answers, questions, level, targetHands, answeredHands, nextHandOrdinal, state } = payload;
+  const supportedKind = (payload.sessionKind === 'campaign' && payload.practiceOnly === false)
+    || (payload.sessionKind === 'replay' && payload.practiceOnly === true);
   if (payload.success !== true || payload.attemptId !== identity.attemptId
     || payload.gameId !== identity.gameId || payload.sessionId !== identity.sessionId
-    || level !== identity.level || payload.sessionKind !== 'campaign'
+    || level !== identity.level || !supportedKind
     || !['open', 'ready-to-complete', 'complete'].includes(state)
     || !Number.isInteger(targetHands) || targetHands < 1 || targetHands > 100
     || !Number.isInteger(answeredHands) || answeredHands < 0 || answeredHands > targetHands
@@ -90,14 +103,19 @@ export function projectTrainingAttemptResume(payload, identity) {
   }
 
   const recordedHands = new Set();
+  const decisions = new Map();
   let correct = 0;
   let bestStreak = 0;
   let streak = 0;
   for (const answer of answers) {
     if (!Number.isInteger(answer.handOrdinal) || answer.handOrdinal < 1 || answer.handOrdinal > answeredHands
+      || !Number.isInteger(answer.decisionOrdinal) || answer.decisionOrdinal < 1 || answer.decisionOrdinal > 8
+      || answer.decisionOrdinal !== (decisions.get(answer.handOrdinal)?.length || 0) + 1
       || typeof answer.isCorrect !== 'boolean') {
       throw new Error('Training returned an invalid saved decision.');
     }
+    if (!decisions.has(answer.handOrdinal)) decisions.set(answer.handOrdinal, []);
+    decisions.get(answer.handOrdinal).push(answer);
     if (answer.decisionOrdinal !== 1) continue;
     if (recordedHands.has(answer.handOrdinal)) throw new Error('Training returned a repeated hand.');
     recordedHands.add(answer.handOrdinal);
@@ -107,16 +125,60 @@ export function projectTrainingAttemptResume(payload, identity) {
   }
   if (recordedHands.size !== answeredHands) throw new Error('Training is missing a saved hand.');
 
+  const continuation = payload.continuation;
+  if (continuation) {
+    const prior = decisions.get(answeredHands);
+    if (state !== 'open' || typeof continuation.hasPendingSlot !== 'boolean' || !prior?.length
+      || !Array.isArray(continuation.parents) || continuation.parents.length !== prior.length || prior.length >= 8
+      || continuation.parents.some(({ question, actionId, sourceAction, incrementBb }, index) =>
+        !question || question.id !== prior[index].questionId || !actionId || actionId !== prior[index].answerId
+        || !/^b[1-9]\d*$/.test(sourceAction)
+        || (question.scenario?.solverActionUnits === 'chips' && !(Number.isFinite(incrementBb) && incrementBb > 0))
+        || question._gradingContext?.handOrdinal !== answeredHands || question._gradingContext?.decisionOrdinal !== index + 1
+        || question._gradingContext?.sessionKind !== payload.sessionKind
+        || question._gradingContext?.practiceOnly !== payload.practiceOnly)) {
+      throw new Error('Training could not verify the saved street.');
+    }
+  }
   if (state === 'open') {
-    if (nextHandOrdinal !== answeredHands + 1 || questions.length !== targetHands - answeredHands
-      || !questions.length || questions.some((question, index) =>
+    if (nextHandOrdinal !== (answeredHands < targetHands ? answeredHands + 1 : null) || questions.length !== targetHands - answeredHands
+      || (!questions.length && !continuation) || questions.some((question, index) =>
         question?._gradingContext?.handOrdinal !== nextHandOrdinal + index
-        || question._gradingContext.decisionOrdinal !== 1)) {
+        || question._gradingContext.decisionOrdinal !== 1
+        || question._gradingContext.sessionKind !== payload.sessionKind
+        || question._gradingContext.practiceOnly !== payload.practiceOnly)) {
       throw new Error('Training could not identify the next saved hand.');
     }
   } else if (answeredHands !== targetHands || questions.length !== 0) {
     throw new Error('Training returned incomplete Session Results.');
   }
+  if (state === 'complete' && (payload.completion?.practiceOnly !== payload.practiceOnly
+    || (payload.practiceOnly && payload.completion.diamondsEarned !== 0))) {
+    throw new Error('Training returned inconsistent Session Results.');
+  }
 
-  return { answers, questions, targetHands, answeredHands, correct, streak, bestStreak, state };
+  return { answers, questions, targetHands, answeredHands, correct, streak, bestStreak, state, continuation };
+}
+
+export function restoreScoredTrainingStreet(saved, identity, assertSignedTrainingDelivery) {
+  const prior = saved.answers.filter(answer => answer.handOrdinal === saved.answeredHands);
+  let hand = null;
+  for (const [index, parent] of saved.continuation.parents.entries()) {
+    const { question, actionId, sourceAction, incrementBb } = parent;
+    assertSignedTrainingDelivery({ sessionId: identity.sessionId, attemptId: identity.attemptId,
+      targetHands: saved.targetHands, question }, identity.sessionId, {
+      attemptId: identity.attemptId, handOrdinal: saved.answeredHands, decisionOrdinal: index + 1,
+    });
+    const scenario = { ...question.scenario, nextStreetContinuationAction: actionId,
+      nextStreetContinuationSourceAction: sourceAction, nextStreetContinuationIncrementBb: incrementBb };
+    const graded = { ...question, scenario };
+    if (hand) {
+      const board = scenario.boardCards || question.boardCards;
+      hand.applyServerContinuation({ question: graded, street: scenario.street, boardCards: board, newCard: board?.at(-1) });
+    } else {
+      hand = new MultiStreetHand(graded);
+    }
+    hand.recordAction(actionId, prior[index].classification, prior[index].evLoss);
+  }
+  return hand;
 }

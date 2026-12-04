@@ -62,9 +62,13 @@ test('custom requests carry config while next-street sends only the signed paren
   const nextStreetStart = hook.indexOf('const advanceToNextStreet = useCallback');
   const nextStreetEnd = hook.indexOf('/**\n   * Save progress to database', nextStreetStart);
   const nextStreet = hook.slice(nextStreetStart, nextStreetEnd);
-  assert.match(nextStreet, /trainingFetch\('\/api\/training\/next-street', \{/);
-  assert.match(nextStreet, /method: 'POST'/);
-  assert.match(nextStreet, /JSON\.stringify\(\{ gradingReceipt: activeContext\.receipt \}\)/);
+  const requestStart = hook.indexOf('function requestNextTrainingStreet(');
+  const request = hook.slice(requestStart, hook.indexOf('\n}', requestStart));
+  assert.match(nextStreet, /requestNextTrainingStreet\(activeContext\)/);
+  assert.match(hook.slice(preloadStart, customStart), /requestNextTrainingStreet\(parentContext\)/);
+  assert.match(request, /trainingFetch\('\/api\/training\/next-street', \{/);
+  assert.match(request, /method: 'POST'/);
+  assert.match(request, /JSON\.stringify\(\{ gradingReceipt: activeContext\.receipt \}\)/);
   assert.match(nextStreet, /attemptId: activeContext\.attemptId/);
   assert.match(nextStreet, /decisionOrdinal: Number\(activeContext\.decisionOrdinal\) \+ 1/);
   assert.match(nextStreet, /assertSignedTrainingDelivery\(data, activeContext\.sessionId, \{/);
@@ -209,6 +213,10 @@ test('lobby readiness is derived from the active question and resets after inval
   assert.doesNotMatch(arena, /const \[splashReady, setSplashReady\]/);
   assert.match(arena, /const loadFailed = gamePhase === 'splash' && !currentQuestion && !loading && Boolean\(error\)/);
   assert.match(arena, /onClick=\{loadFailed \? handleRetryLoad : handleStartTraining\}/);
+  assert.match(arena, /loadErrorCode === 'TRAINING_RESUME_AUTH'/);
+  assert.match(arena, /trainingSignInHref\(window\.location\.pathname \+ window\.location\.search\)/);
+  assert.match(arena, /'TRAINING_RESUME_EXPIRED', 'TRAINING_RESUME_UNSUPPORTED', 'TRAINING_RESUME_NOT_FOUND'/);
+  assert.match(arena, /onClick=\{savedSessionUnavailable \? retryLevel : handleRetryLoad\}/);
   assert.match(arena, /disabled=\{!splashReady && !loadFailed\}/);
 });
 

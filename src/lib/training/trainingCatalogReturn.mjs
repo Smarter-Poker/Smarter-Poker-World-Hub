@@ -39,3 +39,12 @@ export function consumeTrainingCatalog(path, ownerId, storage) {
     return null;
   }
 }
+
+export function trainingSignInHref(returnPath) {
+  const path = typeof returnPath === 'string'
+    && returnPath.startsWith('/')
+    && !returnPath.startsWith('//')
+    ? returnPath
+    : '/hub/training';
+  return `/auth/login?redirect=${encodeURIComponent(path)}`;
+}

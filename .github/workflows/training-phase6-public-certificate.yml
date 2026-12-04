@@ -5,7 +5,7 @@ on:
       verification:
         description: Verification to run
         type: choice
-        options: [authority, academy, academy-full, catalog, results-mobile, results-desktop]
+        options: [authority, academy, academy-full, catalog, results-mobile, results-desktop, replay-mobile, replay-desktop]
         default: authority
       game_ids:
         description: Optional comma-separated game IDs for a results verification follow-up
@@ -51,6 +51,7 @@ jobs:
       - run: node --test __tests__/training-phase6-public-certificate.test.mjs
       - run: npx playwright install --with-deps chromium
       - name: Collect public evidence only
+        timeout-minutes: 100
         env:
           TRAINING_VERIFICATION: ${{ inputs.verification }}
           TRAINING_GAME_IDS: ${{ inputs.game_ids }}

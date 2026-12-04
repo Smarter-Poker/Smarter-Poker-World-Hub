@@ -50,6 +50,7 @@ test('hand 19 restores the authoritative score and the exact signed ordinal 20',
     success: true,
     state: 'open',
     sessionKind: 'campaign',
+    practiceOnly: false,
     targetHands: 20,
     answeredHands: 19,
     nextHandOrdinal: 20,
@@ -58,7 +59,7 @@ test('hand 19 restores the authoritative score and the exact signed ordinal 20',
       decisionOrdinal: 1,
       isCorrect: index !== 4,
     })),
-    questions: [{ _gradingContext: { handOrdinal: 20, decisionOrdinal: 1 } }],
+    questions: [{ _gradingContext: { handOrdinal: 20, decisionOrdinal: 1, sessionKind: 'campaign', practiceOnly: false } }],
   };
   const saved = projectTrainingAttemptResume(payload, identity);
   assert.equal(saved.correct, 18);
@@ -118,4 +119,47 @@ test('only the confirmed cap notice follows the same account, attempt and sessio
   assert.equal(trainingDailyCapNotice(afterReload, key, identity, reopened), false);
   assert.equal(trainingDailyCapNotice(null, key, identity, capped), true);
   assert.equal(trainingDailyCapNotice(null, key, identity, reopened), false);
+});
+
+test('resumed practice must retain its replay contract on every decision and the saved zero award', () => {
+  const signed = { sessionKind: 'replay', practiceOnly: true, handOrdinal: 2, decisionOrdinal: 1 };
+  const replay = {
+    ...identity, success: true, state: 'open', sessionKind: 'replay', practiceOnly: true,
+    targetHands: 2, answeredHands: 1, nextHandOrdinal: 2,
+    answers: [{ handOrdinal: 1, decisionOrdinal: 1, isCorrect: true }],
+    questions: [{ _gradingContext: signed }],
+  };
+  assert.equal(projectTrainingAttemptResume(replay, identity).questions[0]._gradingContext.practiceOnly, true);
+  for (const change of [
+    { sessionKind: 'custom' }, { practiceOnly: false },
+    { questions: [{ _gradingContext: { ...signed, practiceOnly: false } }] },
+    { questions: [{ _gradingContext: { ...signed, sessionKind: 'campaign' } }] },
+  ]) assert.throws(() => projectTrainingAttemptResume({ ...replay, ...change }, identity));
+  const finished = {
+    ...replay, state: 'complete', answeredHands: 2, nextHandOrdinal: null, questions: [],
+    answers: [...replay.answers, { handOrdinal: 2, decisionOrdinal: 1, isCorrect: true }],
+    completion: { passed: true, practiceOnly: true, diamondsEarned: 0 },
+  };
+  assert.equal(projectTrainingAttemptResume(finished, identity).correct, 2);
+  for (const completion of [{ practiceOnly: false, diamondsEarned: 0 }, { practiceOnly: true, diamondsEarned: 5 }]) {
+    assert.throws(() => projectTrainingAttemptResume({ ...finished, completion }, identity));
+  }
+});
+
+test('a later-level pointer follows only its original catalog launch and still requires the server family', () => {
+  const entries = new Map();
+  const storage = { getItem: key => entries.get(key), setItem: (key, value) => entries.set(key, value) };
+  const key = trainingAttemptResumeKey({ launchId: identity.sessionId, gameId: identity.gameId, userId: 'one', configType: 'catalog-preset' });
+  const pointer = { attemptId: identity.attemptId, sessionId: 'next-level-session' };
+  rememberTrainingAttempt(storage, key, 'same-config-level-2', pointer, 'same-config-level-1');
+  assert.deepEqual(readTrainingAttemptResume(storage, key, 'same-config-level-2', 'same-config-level-1'), pointer);
+  assert.deepEqual(readTrainingAttemptResume(storage, key, 'same-config-level-1', 'same-config-level-1'), {
+    ...pointer, advancedFamilyKey: 'same-config-level-2',
+  });
+  assert.equal(readTrainingAttemptResume(storage, key, 'other-config-level-1', 'other-config-level-1'), null);
+  assert.equal(readTrainingAttemptResume(storage, key, 'same-config-level-2', 'changed-launch-level-2'), null);
+  assert.equal(readTrainingAttemptResume(storage, key, 'same-config-level-3', 'same-config-level-1'), null);
+  storage.setItem(key, JSON.stringify({ familyKey: 'same-config-level-1', ...pointer }));
+  assert.deepEqual(readTrainingAttemptResume(storage, key, 'same-config-level-1', 'same-config-level-1'), pointer);
+  assert.equal(readTrainingAttemptResume(storage, key, 'same-config-level-2', 'same-config-level-2'), null);
 });

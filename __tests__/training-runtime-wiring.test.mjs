@@ -858,7 +858,7 @@ test('next-street client sends only the signed parent while the API derives exac
   );
   assert.match(trainer, /body: JSON\.stringify\(\{ gradingReceipt: activeContext\.receipt \}\)/);
   const requestStart = trainer.indexOf("trainingFetch('/api/training/next-street'");
-  const requestEnd = trainer.indexOf('\n      });', requestStart);
+  const requestEnd = trainer.indexOf('});', trainer.indexOf('body: JSON.stringify(', requestStart));
   assert.ok(requestStart >= 0 && requestEnd > requestStart, 'next-street request boundary is present');
   const requestSource = trainer.slice(requestStart, requestEnd);
   assert.doesNotMatch(requestSource, /heroCards|boardCards|heroPosition|villainPosition|\bpot\b|stackDepth/);
