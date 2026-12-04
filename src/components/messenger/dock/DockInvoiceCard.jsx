@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { canMarkInvoicePaid, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount,
+import { canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount,
     invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel, isAwaitingConfirmation, isPayableInvoiceMeta,
     submitMarkPaid } from '../../../lib/invoiceDisplay.mjs';
 
@@ -14,7 +14,7 @@ export function isDockPayableInvoice(message) {
     return message?.message_type === 'invoice' && meta?.kind === 'accounting_invoice' && meta?.accounting_verified === true && isPayableInvoiceMeta(meta);
 }
 
-export default function DockInvoiceCard({ meta, request, onOpen }) {
+export default function DockInvoiceCard({ meta, request, onOpen, conversationId }) {
     const fallback = invoiceRowFromMeta(meta);
     const [live, setLive] = useState(null);
     const [state, setState] = useState('loading');
@@ -91,6 +91,7 @@ export default function DockInvoiceCard({ meta, request, onOpen }) {
         {state === 'ready' && live && isAwaitingConfirmation(row) && <div className="dock-invoice-awaiting">{invoiceAwaitingLabel(row)}</div>}
         {error && <div className="dock-invoice-error" role="alert">{error}</div>}
         {state === 'error' && <div className="dock-invoice-note" role="status">Current Payment Status Unavailable. <button type="button" className="dock-invoice-link" onClick={() => setReload(n => n + 1)}>Retry</button></div>}
+        {invoiceQuestionHref(row.id, conversationId) && <a className="dock-invoice-open" target="_top" href={'https://smarter.poker' + invoiceQuestionHref(row.id, conversationId)}>Ask About This Invoice</a>}
         <button type="button" className="dock-invoice-open" onClick={onOpen}>Open In Messenger</button>
     </div>;
 }

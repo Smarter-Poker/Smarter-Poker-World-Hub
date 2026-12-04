@@ -22,7 +22,7 @@ function fixture() {
     const page = fs.readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
     const start = page.indexOf('    resolveConversationRef.current = async');
     const end = page.indexOf('    useMessengerConversationLink({', start);
-    const buildResolver = new Function('context', `const { user, workspaceRef, getAccessToken, authedFetch, setClubAccess, setWorkspaceSelection, setConversations, setPendingConversationId, deepLinkDraftRef, setToast } = context; const resolveConversationRef = {}; ${page.slice(start, end)} return resolveConversationRef.current;`);
+    const buildResolver = new Function('context', `const { user, workspaceRef, getAccessToken, authedFetch, setClubAccess, setWorkspaceSelection, setConversations, setPendingConversationId, deepLinkDraftRef, explicitAnchorRef, setQuestionChoices, setToast } = context; const resolveConversationRef = {}; ${page.slice(start, end)} return resolveConversationRef.current;`);
     const pending = [], accepted = [], toasts = [], workspaceRef = { current: 'account-a:social:1' };
     const props = { userId: 'account-a', scope: workspaceRef.current, conversation: 'invoice-a', draft: '' };
     const context = {
@@ -33,6 +33,8 @@ function fixture() {
         setConversations: value => accepted.push(['conversations', value]),
         setPendingConversationId: value => accepted.push(['pending', value]),
         deepLinkDraftRef: { set current(value) { accepted.push(['draft', value.text]); accepted.push(['draftOwner', value]); } },
+        explicitAnchorRef: { set current(value) { accepted.push(['anchor', value]); } },
+        setQuestionChoices: value => accepted.push(['choices', value]),
         setToast: value => toasts.push(value),
     };
     return {
@@ -123,4 +125,20 @@ test('main-feed unread club clicks resolve their workspace before opening or mar
     assert.equal(pending[2].isCurrent(), false);
     assert.equal(await select({ id: 'social-read' }), 'local');
     assert.match(page, /workspace: workspaceSelection.clubId \? 'club' : 'feed'/);
+});
+
+test('asking about two invoices in the same thread anchors each original and prepares its own unsent draft', async () => {
+    const f = fixture();
+    for (const [index, invoiceId] of ['one', 'two'].entries()) {
+        f.render({ conversation: undefined, invoiceId }); f.commit();
+        assert.deepEqual(f.pending[index].body, { workspace: 'invoice-question', invoiceId });
+        const workspace = await response('shared-thread').json();
+        f.pending[index].resolve({ ok: true, json: async () => ({ ...workspace, question: {
+            invoiceId, messageId: 'original-' + invoiceId, text: 'Question about ' + invoiceId,
+        } }) });
+        await settle();
+        assert.deepEqual(f.accepted.filter(([kind]) => kind === 'anchor').at(-1)[1], { conversationId: 'shared-thread', messageId: 'original-' + invoiceId });
+        assert.equal(f.accepted.filter(([kind]) => kind === 'draft').at(-1)[1], 'Question about ' + invoiceId);
+    }
+    f.unmount();
 });

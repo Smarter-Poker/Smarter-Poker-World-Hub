@@ -98,7 +98,8 @@ function traceArenaRequests(page) {
   const pageErrors = [];
   page.on('response', response => {
     const url = new URL(response.url());
-    if (url.origin === CATALOG_ORIGIN && TRAINING_REQUEST_PATHS.has(url.pathname) && responses.length < 12) {
+    if (url.origin === CATALOG_ORIGIN && TRAINING_REQUEST_PATHS.has(url.pathname)) {
+      if (responses.length === 12) responses.splice(1, 1);
       responses.push({ path: url.pathname, http: response.status() });
     }
   });
@@ -156,13 +157,13 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   const opened = await page.goto(entryUrl.href, { waitUntil: 'domcontentloaded' });
   assert.ok(opened?.ok(), 'game entry did not load');
   if (throughResults) {
-    entry.stage = 'play';
+    entry.stage = 'locate-play';
     const play = await findCatalogPlayButton(page, game);
-    await Promise.all([
-      page.waitForURL(candidate => candidate.origin === origin && candidate.pathname === url.pathname
-        && candidate.searchParams.get('start') === '1', { timeout: ANSWER_TIMEOUT }),
-      play.click({ timeout: ANSWER_TIMEOUT }),
-    ]);
+    entry.stage = 'click-play';
+    await play.click({ timeout: ANSWER_TIMEOUT });
+    entry.stage = 'play-navigation';
+    await page.waitForURL(candidate => candidate.origin === origin && candidate.pathname === url.pathname
+      && candidate.searchParams.get('start') === '1', { timeout: ANSWER_TIMEOUT });
   }
 
   const surface = page.locator('[data-training-game-id="' + game.id + '"]');
@@ -213,16 +214,23 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     }
 
     if (recordPacer) await recordPacer.waitForSlot();
-    const [response] = await Promise.all([
-      page.waitForResponse(candidate => {
-        const target = new URL(candidate.url());
-        return target.origin === origin
-          && target.pathname === '/api/training/record-question'
-          && candidate.request().method() === 'POST'
-          && candidate.request().postDataJSON()?.gameId === game.id;
-      }, { timeout: ANSWER_TIMEOUT }),
+    const receiptPromise = page.waitForResponse(candidate => {
+      const target = new URL(candidate.url());
+      return target.origin === origin
+        && target.pathname === '/api/training/record-question'
+        && candidate.request().method() === 'POST'
+        && candidate.request().postDataJSON()?.gameId === game.id;
+    }, { timeout: ANSWER_TIMEOUT });
+    const confirmation = surface.locator('[data-training-fold-confirmation="true"]');
+    const [answerOutcome] = await Promise.all([
+      Promise.race([
+        receiptPromise,
+        confirmation.waitFor({ timeout: ANSWER_TIMEOUT }).then(() => null),
+      ]),
       decision.click({ timeout: ANSWER_TIMEOUT }),
     ]);
+    if (!answerOutcome) await decision.click({ timeout: ANSWER_TIMEOUT });
+    const response = answerOutcome || await receiptPromise;
 
     entry.stage = 'receipt';
     assert.ok(response.ok(), 'grading request failed with HTTP ' + response.status());
@@ -296,7 +304,11 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
           ? 'auth'
           : location.pathname.startsWith('/hub/training/arena/') ? 'arena' : 'other';
         const hasStoredSession = await page.evaluate(() => Boolean(localStorage.getItem('smarter-poker-auth'))).catch(() => null);
-        entry.diagnostics = { ...trace, path, hasStoredSession };
+        const arenaState = await page.evaluate(() => ({
+          foldConfirmation: Boolean(document.querySelector('[data-training-fold-confirmation="true"]')),
+          transitionError: Boolean(document.querySelector('[data-testid="training-transition-error"]')),
+        })).catch(() => null);
+        entry.diagnostics = { ...trace, path, hasStoredSession, arenaState };
         entry.reason = message.startsWith('grading request failed with HTTP ')
           ? message
           : error?.name === 'TimeoutError' ? 'Decision or feedback timed out' : 'Arena or grading assertion failed';
