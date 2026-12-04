@@ -88,8 +88,8 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         <dl style={{ margin: '12px 0 0' }}>
             <div style={fact}><dt style={quiet}>Week</dt><dd style={{ margin: 0, textAlign: 'right' }}>{week || 'Not Available'}</dd></div>
             <div style={fact}><dt style={quiet}>Due</dt><dd style={{ margin: 0, textAlign: 'right' }}>{due || 'No Due Date'}</dd></div>
-            <div style={{ ...fact, borderBottom: 'none' }}><dt style={quiet}>Status</dt><dd style={{ margin: 0, textAlign: 'right' }}>
-                <InvoiceStatusPill row={row} label={loading && !row.status ? 'Checking Status' : null} /></dd></div>
+            {invoiceStatusDisplay(row).label !== viewerHeadline && <div style={{ ...fact, borderBottom: 'none' }}><dt style={quiet}>Status</dt><dd style={{ margin: 0, textAlign: 'right' }}>
+                <InvoiceStatusPill row={row} label={loading && !row.status ? 'Checking Status' : null} /></dd></div>}
         </dl>
         {notice && <p role="status" style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0 0' }}>Needs Reconciliation · These Posted Amounts Are Not A Certified Settlement.</p>}
         {!calculation && row.purpose && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '10px 0 0', ...quiet }}>{row.purpose}</p>}

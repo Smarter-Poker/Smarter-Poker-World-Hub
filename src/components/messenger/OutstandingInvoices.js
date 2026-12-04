@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceCalculation, InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
 import { INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceHeadline, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+    invoiceHeadline, invoiceStatusDisplay, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import PartialInvoicePayment from './PartialInvoicePayment';
 import { receivablesRequest } from './invoiceReceivablesClient';
@@ -23,7 +23,7 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
         {partial && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>Paid {formatInvoiceAmount(row.paid)} Of {formatInvoiceAmount(row.owed)}</div>}
         <InvoiceReceiptDetails row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 }}>
-            <InvoiceStatusPill row={row} />
+            {invoiceStatusDisplay(row).label !== viewerHeadline && <InvoiceStatusPill row={row} />}
             {!settled && canMarkInvoicePaid(row) ? <div style={{ marginLeft: 'auto', maxWidth: '100%', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                 <MarkPaidControl theme={C} disabled={busy} confirmLabel={invoiceConfirmLabel(row)} onConfirm={() => onMarkPaid([row])} />
                 <PartialInvoicePayment row={row} theme={C} disabled={busy} onChanged={onChanged} />
