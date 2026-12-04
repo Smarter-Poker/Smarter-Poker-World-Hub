@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { authedFetch } from '../../lib/authUtils';
 import RangeGrid from './RangeGrid';
 import { getAllHands } from '../../utils/trainingApiUtils';
-import { chartHandMix } from '../../lib/training/chartHandMix.mjs';
+import { chartHandMix, chartJamOpenerSeat } from '../../lib/training/chartHandMix.mjs';
 
 const presentation = {
     call: { label: 'Call', short: 'Call', color: '#2978da' },
@@ -32,7 +32,7 @@ export default function AnsweredChartRange({ scenario, heroHand }) {
                 chart.hero_position === heroPosition && chart.villain_action === villainAction &&
                 String(chart.stack_depth) === stackDepth);
             if (!row?.hand_matrix || !Object.keys(row.hand_matrix).length) throw new Error('Missing chart');
-            const facingJam = scenario.chartNode === 'facing_jam';
+            const facingJam = chartJamOpenerSeat(row.villain_action) !== null;
             const action = facingJam ? 'call' : 'all_in';
             const grid = Object.fromEntries(getAllHands().map(hand => {
                 const mix = chartHandMix(row.hand_matrix[hand], facingJam);
@@ -42,7 +42,7 @@ export default function AnsweredChartRange({ scenario, heroHand }) {
         }
         load().catch(() => { if (!controller.signal.aborted) setFailed(true); });
         return () => controller.abort();
-    }, [identity, artifact, scenario.chartNode, request]);
+    }, [identity, artifact, request]);
 
     if (failed) return <p role="status">The Chart For This Hand Is Unavailable. <button type="button" onClick={() => setRequest(value => value + 1)}>Retry Chart</button></p>;
     if (!range) return <p role="status">Loading The Chart For This Hand…</p>;

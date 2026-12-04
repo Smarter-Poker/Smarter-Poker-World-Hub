@@ -99,6 +99,18 @@ export const TRAINING_SEAT_CONFIGS = Object.fromEntries(
   ]),
 );
 
+// Pio v31 names these seats by its solved preflop order. Keep the
+// physical chair and chip lane while using the solver's position label.
+const PIO_POSITION_NAMES = {
+  5: { UTG: 'HJ' },
+  7: { 'UTG+1': 'MP' },
+};
+export function pioSeatRing(playerCount) {
+  const ring = TRAINING_SEAT_CONFIGS[playerCount];
+  const names = PIO_POSITION_NAMES[playerCount];
+  return names ? ring.map(seat => names[seat.name] ? { ...seat, name: names[seat.name] } : seat) : ring;
+}
+
 const POSITION_ALIASES = {
   BUTTON: 'BTN', 'SMALL BLIND': 'SB', 'BIG BLIND': 'BB',
   MIDDLE: 'MP', HIJACK: 'HJ', CUTOFF: 'CO', LOJACK: 'LJ',
@@ -112,17 +124,17 @@ const RING_ALIASES = {
 };
 
 // An unknown villain or action position must never resolve to the button.
-export function positionSeatIndex(position, playerCount) {
+export function positionSeatIndex(position, playerCount, ring) {
   if (!position) return null;
   const normalized = String(position).toUpperCase().trim();
   const canonical = POSITION_ALIASES[normalized] ?? normalized;
   const size = TRAINING_SEAT_CONFIGS[playerCount] ? playerCount : 6;
   const name = RING_ALIASES[size]?.[canonical] ?? canonical;
-  return TRAINING_SEAT_CONFIGS[size].find(seat => seat.name === name)?.id ?? null;
+  return (ring ?? TRAINING_SEAT_CONFIGS[size]).find(seat => seat.name === name)?.id ?? null;
 }
 
-export function getHeroSeatIndex(heroPosition, playerCount) {
-  return positionSeatIndex(heroPosition, playerCount) ?? 0;
+export function getHeroSeatIndex(heroPosition, playerCount, ring) {
+  return positionSeatIndex(heroPosition, playerCount, ring) ?? 0;
 }
 
 export const CLUB_ARENA_FELT_WINDOW = Object.freeze({
