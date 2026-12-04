@@ -414,11 +414,11 @@ export function buildMultiwayPostflopDrill(index = 0, level = 1) {
 // ---------------------------------------------------------------------------
 const PLO4_CASH_SPOTS = Object.freeze([
   { type: 'max_raise', potBefore: 14, villainBet: 10, dead: 0, heroCards: ['As', 'Ks', 'Jd', 'Td'], board: ['Qh', '9s', '4c'], label: 'PLO4 Flop Pot-Sized Check-Raise' },
-  { type: 'max_raise', potBefore: 24, villainBet: 18, dead: 0, heroCards: ['Ah', 'Kh', 'Qd', 'Jd'], board: ['Ts', '8h', '3h'], label: 'PLO4 Turn Pot-Sized Raise' },
+  { type: 'max_raise', potBefore: 24, villainBet: 18, dead: 0, heroCards: ['Ah', 'Kh', 'Qd', 'Jd'], board: ['Ts', '8h', '3h'], label: 'PLO4 Flop Pot-Sized Raise' },
   { type: 'max_raise', potBefore: 6, villainBet: 4, dead: 0, heroCards: ['Ac', 'Ad', 'Kc', 'Kd'], board: ['Js', '7c', '2d'], label: 'PLO4 100 BB Flop Pot Raise' },
-  { type: 'wrap_outs', heroCards: ['Jd', 'Tc', '9h', '8s'], board: ['7d', '6c', '2s'], straightRanks: ['T', '9', '8', '5', '4', '3'], label: 'PLO4 20-Out Super Wrap' },
-  { type: 'wrap_outs', heroCards: ['Ah', 'Kd', 'Qh', 'Ts'], board: ['Jc', '9d', '2h'], straightRanks: ['K', 'Q', 'T', '8'], label: 'PLO4 13-Out Broadway Wrap' },
-  { type: 'wrap_outs', heroCards: ['Qd', 'Js', 'Th', '8c'], board: ['9d', '7c', '2s'], straightRanks: ['J', 'T', '8', '6', '5'], label: 'PLO4 17-Out Middle Wrap' },
+  { type: 'wrap_outs', heroCards: ['Jd', 'Tc', '9h', '8s'], board: ['7d', '6c', '2s'] },
+  { type: 'wrap_outs', heroCards: ['Ah', 'Kd', 'Qh', 'Ts'], board: ['Jc', '9d', '2h'] },
+  { type: 'wrap_outs', heroCards: ['Qd', 'Js', 'Th', '8c'], board: ['9d', '7c', '2s'] },
 ]);
 
 const PLO4_MTT_SPOTS = Object.freeze([
@@ -449,12 +449,31 @@ export function exactPlo4WrapOuts(straightRanks, deadCards) {
   return { outs, unseen, turnHitPct };
 }
 
+const STRAIGHT_RANKS = [
+  ['A', '2', '3', '4', '5'],
+  ...RANKS.slice(0, -4).map((_, index) => RANKS.slice(index, index + 5)),
+];
+
+function omahaFlopStraightRanks(heroCards, flopCards) {
+  const rankPairs = (cards) => cards.flatMap((first, index) =>
+    cards.slice(index + 1).map((second) => [first[0], second[0]]));
+  const holePairs = rankPairs(heroCards);
+  const flopPairs = rankPairs(flopCards);
+  return RANKS.filter((turnRank) => holePairs.some((holePair) =>
+    flopPairs.some((flopPair) => {
+      // A turn straight must use two hole cards, two flop cards, and the turn.
+      const ranks = new Set([...holePair, ...flopPair, turnRank]);
+      return STRAIGHT_RANKS.some((straight) => straight.every((rank) => ranks.has(rank)));
+    })));
+}
+
 export function buildPlo4CashMathDrill(index = 0, level = 1) {
   const spot = PLO4_CASH_SPOTS[Math.abs(index) % PLO4_CASH_SPOTS.length];
   if (spot.type === 'wrap_outs') {
     const dead = [...spot.heroCards, ...spot.board];
-    const w = exactPlo4WrapOuts(spot.straightRanks, dead);
-    const ansText = `${w.outs} Clean Straight Outs (${w.turnHitPct}% Next-Card Hit Rate)`;
+    const straightRanks = omahaFlopStraightRanks(spot.heroCards, spot.board);
+    const w = exactPlo4WrapOuts(straightRanks, dead);
+    const ansText = `${w.outs} Straight Outs (${w.turnHitPct}% Next-Card Hit Rate)`;
     const d1 = `${w.outs + 3} Straight Outs (${(((w.outs + 3) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
     const d2 = `${Math.max(4, w.outs - 3)} Straight Outs (${((Math.max(4, w.outs - 3) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
     const d3 = `${Math.max(4, w.outs - 6)} Straight Outs (${((Math.max(4, w.outs - 6) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
@@ -465,7 +484,7 @@ export function buildPlo4CashMathDrill(index = 0, level = 1) {
     const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
     const correctIdx = rotated.indexOf(ansText);
     return {
-      question: `${spot.label} (PLO4): Holding ${spot.heroCards.join(' ')} on ${spot.board.join(' ')}, how many exact remaining straight outs complete your wrap after removing Hero's 4 cards and the board?`,
+      question: `PLO4: Holding ${spot.heroCards.join(' ')} on ${spot.board.join(' ')}, how many unseen turn cards give you a straight?`,
       heroCards: [...spot.heroCards],
       boardCards: [...spot.board],
       street: 'flop',
@@ -474,7 +493,7 @@ export function buildPlo4CashMathDrill(index = 0, level = 1) {
       options,
       correctAnswer: labels[correctIdx],
       correctAnswerText: ansText,
-      explanation: `Every remaining card of ranks {${spot.straightRanks.join(', ')}} completes a straight using 2 of Hero's 4 cards: ${w.outs} exact outs out of ${w.unseen} unseen cards (${w.turnHitPct}% on the turn).`,
+      explanation: `The remaining ${straightRanks.join(', ')} cards complete a straight using exactly two hole cards and three board cards. That's ${w.outs} of ${w.unseen} unseen cards (${w.turnHitPct}% on the turn).`,
       exactMetrics: w,
     };
   }

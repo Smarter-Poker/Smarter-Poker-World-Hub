@@ -451,6 +451,7 @@ function GodModeArenaInner({
     gameComplete,
     levelPassed,
     diamondsEarned,
+    diamondDailyCapReached,
     // GTOW scoring
     moveClassification,
     evLoss,
@@ -1680,7 +1681,9 @@ function GodModeArenaInner({
                     ) : null;
                   })()}
                   <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: '.08em' }}>
-                    SERVER SETTLED
+                    {diamondDailyCapReached
+                      ? 'Session saved. Daily Diamond limit reached.'
+                      : 'Session saved'}
                   </div>
                 </div>
               </motion.div>

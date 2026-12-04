@@ -5,6 +5,58 @@ import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../trai
 
 export const CATALOG_ORIGIN = 'https://smarter.poker';
 const ANSWER_TIMEOUT = 20_000;
+const DECISION_SELECTOR = '.sp-club-gto-actions button[data-action], button[data-training-answer-option]';
+
+export function summarizeCatalogTimeout(error) {
+  if (error?.name !== 'TimeoutError') return null;
+  const log = error.message || '';
+  if (/intercepts pointer events/.test(log)) return 'pointer-intercepted';
+  if (/element is not stable/.test(log)) return 'moving-control';
+  if (/element is outside of the viewport/.test(log)) return 'outside-viewport';
+  if (/element is not enabled/.test(log)) return 'disabled-control';
+  if (/element is not visible/.test(log)) return 'hidden-control';
+  if (/element was detached/.test(log)) return 'detached-control';
+  return 'condition-not-met';
+}
+
+async function readFailureState(page, gameId) {
+  return page.evaluate(({ gameId, decisionSelector }) => {
+    const surface = document.querySelector(`[data-training-game-id="${gameId}"]`);
+    const entry = document.querySelector(`[data-training-play-game="${gameId}"]`);
+    const play = entry?.matches('button') ? entry : entry?.querySelector('[data-play-game]');
+    const controls = Array.from(surface?.querySelectorAll(decisionSelector) || []);
+    const saveStatus = surface?.querySelector('[data-training-answer-status]')
+      ?.getAttribute('data-training-answer-status');
+    const hitTest = element => {
+      if (!element) return 'absent';
+      const box = element.getBoundingClientRect();
+      const x = Math.max(0, box.left) + Math.min(window.innerWidth, box.right);
+      const y = Math.max(0, box.top) + Math.min(window.innerHeight, box.bottom);
+      if (!box.width || !box.height) return 'hidden';
+      if (box.right <= 0 || box.bottom <= 0 || box.left >= window.innerWidth
+        || box.top >= window.innerHeight) return 'offscreen';
+      const hit = document.elementFromPoint(x / 2, y / 2);
+      return element.contains(hit) ? 'clear' : 'obscured';
+    };
+    return {
+      hasStoredSession: Boolean(localStorage.getItem('smarter-poker-auth')),
+      arenaState: {
+        foldConfirmation: Boolean(surface?.querySelector('[data-training-fold-confirmation="true"]')),
+        transitionError: Boolean(document.querySelector('[data-testid="training-transition-error"]')),
+        answerSaveError: Boolean(document.querySelector('[data-testid="training-answer-save-error"]')),
+        saveStatus: ['ready', 'saving', 'loading-hand', 'error'].includes(saveStatus) ? saveStatus : null,
+        answerControls: controls.length,
+        enabledAnswerControls: controls.filter(element => !element.matches(':disabled')).length,
+        feedbackVisible: Boolean(surface?.querySelector('[data-training-feedback="verdict"]')?.getClientRects().length),
+      },
+      hitTests: {
+        play: hitTest(play),
+        answer: hitTest(controls.find(element => !element.matches(':disabled'))),
+      },
+    };
+  }, { gameId, decisionSelector: DECISION_SELECTOR }).catch(() => null);
+}
+
 export const RESULTS_VIEWPORTS = {
   mobile: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
   desktop: { viewport: { width: 1440, height: 900 } },
@@ -142,9 +194,11 @@ export async function findCatalogPlayButton(page, game) {
     await search.fill(game.name);
     await entry.waitFor({ timeout: ANSWER_TIMEOUT });
   }
-  return await entry.evaluate(element => element.tagName === 'BUTTON')
-    ? entry
-    : entry.getByRole('button', { name: `Play ${game.name},`, exact: false });
+  const play = page.locator(
+    `button[data-training-play-game="${game.id}"], [data-training-play-game="${game.id}"] button[data-play-game="${game.id}"]`,
+  );
+  await play.waitFor({ timeout: ANSWER_TIMEOUT });
+  return play;
 }
 
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer) {
@@ -168,7 +222,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
 
   const surface = page.locator('[data-training-game-id="' + game.id + '"]');
   const decision = surface.locator(
-    '.sp-club-gto-actions button[data-action]:enabled:visible, button[data-training-answer-option]:enabled:visible',
+    DECISION_SELECTOR.split(', ').map(selector => `${selector}:enabled:visible`).join(', '),
   ).first();
   const results = page.locator('[data-training-visual-state="completion"]:visible');
   const completionResponses = [];
@@ -213,6 +267,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       return;
     }
 
+    entry.stage = 'answer-action';
     if (recordPacer) await recordPacer.waitForSlot();
     const receiptPromise = page.waitForResponse(candidate => {
       const target = new URL(candidate.url());
@@ -288,6 +343,10 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
     await verifyBrowserSession(context);
     const { categoryStarters, gamesInOrder } = orderCatalogGames(games);
     for (const game of gamesInOrder) {
+      if (recordPacer) {
+        const serving = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
+        assert.deepEqual(serving, identity, 'serving deployment changed before the game');
+      }
       const page = await context.newPage();
       const entry = { gameId: game.id, status: 'failed' };
       const trace = traceArenaRequests(page);
@@ -303,21 +362,17 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
         const path = location.pathname.startsWith('/auth/')
           ? 'auth'
           : location.pathname.startsWith('/hub/training/arena/') ? 'arena' : 'other';
-        const hasStoredSession = await page.evaluate(() => Boolean(localStorage.getItem('smarter-poker-auth'))).catch(() => null);
-        const arenaState = await page.evaluate(() => ({
-          foldConfirmation: Boolean(document.querySelector('[data-training-fold-confirmation="true"]')),
-          transitionError: Boolean(document.querySelector('[data-testid="training-transition-error"]')),
-        })).catch(() => null);
-        entry.diagnostics = { ...trace, path, hasStoredSession, arenaState };
+        const state = await readFailureState(page, game.id);
+        entry.diagnostics = { ...trace, path, ...state, timeout: summarizeCatalogTimeout(error) };
         entry.reason = message.startsWith('grading request failed with HTTP ')
           ? message
           : error?.name === 'TimeoutError' ? 'Decision or feedback timed out' : 'Arena or grading assertion failed';
       } finally {
         await page.close();
       }
-      if (recordPacer && entry.status === 'passed') {
-        // Preserve exact-build evidence for each completed game, even if a
-        // later production release supersedes this long-running certificate.
+      if (recordPacer) {
+        // Both results and failure diagnostics must belong to the pinned build.
+        // Older certified game receipts remain available after a release shift.
         const serving = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
         assert.deepEqual(serving, identity, 'serving deployment changed during the game');
       }
