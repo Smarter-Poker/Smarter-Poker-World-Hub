@@ -397,6 +397,8 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
 
     return (
         <motion.div
+            role="region"
+            aria-label={`${hand} strategy`}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -429,6 +431,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                     )}
                 </div>
                 <button
+                    aria-label="Close Hand Details"
                     onClick={onClose}
                     style={{
                         background: 'none', border: 'none', color: 'var(--sp-fg-dim)',

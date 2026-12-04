@@ -121,3 +121,133 @@ test('psychology reveal retains the submitted option across replacement, remount
   act(() => view.unmount());
   assert.match(read('src/hooks/useGTOTrainer.js'), /\.\.\.feedback,\s*selectedAnswer: submission\.selectedAnswer/);
 });
+
+test('offline choice, delayed acknowledgement and concurrent retries credit one decision', async (t) => {
+  process.env.NODE_ENV = 'test';
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const { outputFiles } = require('esbuild').buildSync({
+    entryPoints: ['src/hooks/useGTOTrainer.js'], bundle: true, write: false,
+    format: 'cjs', platform: 'node', external: ['react', '../lib/authUtils'],
+    alias: { '@smarter-poker/commander-shared/engine/EventBus': '@smarter-poker/commander-shared/engine/EventBus.js' },
+  });
+  const sessionId = 'slow-training-session';
+  const attemptId = 'slow-training-attempt';
+  const context = {
+    receipt: 'signed-test-receipt', submissionId: 'one-decision', sessionId, attemptId,
+    snapshotKey: 'a'.repeat(64), sessionKind: 'campaign', sessionTargetHands: 1,
+    handOrdinal: 1, decisionOrdinal: 1, countsTowardCompletion: true, practiceOnly: false,
+    difficultyMode: 'standard', expiresAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  const question = {
+    id: 'facing-a-shove', policyChecksum: 'b'.repeat(64), _gradingContext: context,
+    question: 'Should you call?', scenario: { street: 'preflop' },
+    options: [{ id: 'call', text: 'Call' }, { id: 'fold', text: 'Fold' }],
+  };
+  const questions = Array.from({ length: 4 }, (_, index) => ({
+    ...question,
+    id: index ? 'next-hand-' + index : question.id,
+    _gradingContext: {
+      ...context, sessionTargetHands: 4, handOrdinal: index + 1,
+      submissionId: 'submission-' + index, snapshotKey: index.toString().repeat(64),
+    },
+  }));
+  const deliveries = [];
+  const requests = [];
+  const fetch = async (url, init) => {
+    if (url.startsWith('/api/training/batch-preload?')) {
+      return Response.json({ sessionId, attemptId, targetHands: questions.length, questions });
+    }
+    assert.equal(url, '/api/training/record-question');
+    requests.push(JSON.parse(init.body));
+    return new Promise(resolve => deliveries.push(resolve));
+  };
+  const hookModule = { exports: {} };
+  const auth = { authedFetch: fetch, getAuthUser: () => ({ id: 'test-player' }) };
+  Function('require', 'module', 'exports', outputFiles[0].text)(
+    name => name === '../lib/authUtils' ? auth : require(name), hookModule, hookModule.exports,
+  );
+  const useTrainer = hookModule.exports.default;
+  let trainer;
+  function Table() {
+    trainer = useTrainer('mtt-001', 'PIO', 1, null, sessionId);
+    return null;
+  }
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let online = true;
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { get onLine() { return online; } } });
+  let view;
+  t.after(() => {
+    if (view) act(() => view.unmount());
+    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    else delete globalThis.navigator;
+  });
+  await act(async () => { view = create(React.createElement(Table)); });
+  assert.equal(trainer.currentQuestion?.id, question.id, trainer.error);
+  online = false;
+  await act(async () => { await trainer.submitAnswer('call'); });
+  assert.equal(requests.length, 0);
+  assert.match(trainer.answerSaveError, /Reconnect/);
+  assert.equal(trainer.answerSaveCanRetry, true);
+  online = true;
+  await act(async () => { await trainer.submitAnswer('fold'); });
+  assert.equal(requests.length, 0, 'a second choice cannot replace the retained offline answer');
+
+  let retries;
+  act(() => { retries = [trainer.retryAnswerPersistence(), trainer.retryAnswerPersistence()]; });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].selectedAnswer, 'call');
+  assert.equal(trainer.answerSavePending, true);
+  assert.equal(trainer.showFeedback, false);
+  assert.equal(trainer.correctCount, 0);
+  await act(async () => {
+    deliveries.shift()(new Response('{'));
+    assert.deepEqual(await Promise.all(retries), [false, false]);
+  });
+  assert.equal(trainer.answerSavePending, false);
+  assert.equal(trainer.correctCount, 0);
+  assert.equal(trainer.showFeedback, false);
+  await act(async () => { await trainer.submitAnswer('fold'); });
+  assert.equal(requests.length, 1);
+  act(() => { retries = [trainer.retryAnswerPersistence(), trainer.retryAnswerPersistence()]; });
+  assert.deepEqual(requests, [requests[0], requests[0]]);
+  await act(async () => {
+    deliveries.shift()(Response.json({
+      ...questions[0]._gradingContext, success: true, idempotentReplay: true, evidence: { isCorrect: true, classification: 'best' },
+      feedback: { correctAnswer: 'call', explanation: 'Server grading confirms Call.' },
+    }));
+    assert.deepEqual(await Promise.all(retries), [true, true]);
+  });
+  await act(async () => { await trainer.retryAnswerPersistence(); });
+  assert.equal(trainer.answerSavePending, false);
+  assert.equal(trainer.answerSaveError, null);
+  assert.equal(trainer.showFeedback, true);
+  assert.equal(trainer.correctCount, 1);
+  assert.equal(trainer.streak, 1);
+  assert.equal(trainer.currentQuestion.selectedAnswer, 'call');
+  assert.equal(trainer.questionNumber, 1);
+  assert.equal(requests.length, 2);
+
+  await act(async () => { await trainer.nextQuestion(); });
+  assert.equal(trainer.questionNumber, 2);
+  assert.equal(trainer.currentQuestion.id, questions[1].id);
+  let taps;
+  act(() => { taps = [trainer.submitAnswer('fold'), trainer.submitAnswer('call')]; });
+  assert.equal(trainer.answerSavePending, true, 'the first online tap shows progress before its acknowledgement');
+  assert.equal(trainer.showFeedback, false);
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2].selectedAnswer, 'fold');
+  await act(async () => {
+    deliveries.shift()(Response.json({
+      ...questions[1]._gradingContext, success: true, evidence: { isCorrect: true, classification: 'best' },
+      feedback: { correctAnswer: 'fold', explanation: 'Server grading confirms Fold.' },
+    }));
+    await Promise.all(taps);
+  });
+  assert.equal(trainer.answerSavePending, false);
+  assert.equal(trainer.correctCount, 2);
+  assert.equal(trainer.streak, 2);
+  assert.equal(trainer.questionNumber, 2);
+});

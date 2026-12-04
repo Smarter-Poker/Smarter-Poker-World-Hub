@@ -596,8 +596,8 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
   // (b) Toolbar seat-count badge must read authoritative playerCount (not activeGameFormat === "9max" which mislabeled MTT as 6-Max)
   assert.match(
     udt,
-    /playerCount === 9 \? '9-Max' : playerCount === 3 \? '3-Max' : playerCount === 2 \? 'Heads-Up' : '6-Max'/,
-    'Toolbar seat-count badge must derive 9-Max/6-Max/3-Max/Heads-Up from authoritative playerCount',
+    /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Max`/,
+    'Toolbar seat-count badge must derive every supported ring size from authoritative playerCount',
   );
 
   // (c) Desktop & Mobile Club Arena poker tables must never be crushed into a narrow sliver by fixed 100dvh overflow:hidden

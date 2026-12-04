@@ -33,6 +33,8 @@ import {
 } from '../../src/lib/clubInvite';
 import { getSessionToken } from '../../src/lib/authUtils';
 
+import styles from '../../styles/ClubInvite.module.css';
+
 const ORIGIN = 'https://smarter.poker';
 
 export async function getServerSideProps({ params, req, res }) {
@@ -88,18 +90,10 @@ export async function getServerSideProps({ params, req, res }) {
     };
 }
 
-const C = {
-    bg: '#04060b',
-    glass: 'linear-gradient(155deg, #263541 0%, #0d151e 18%, #04080d 66%, #101c28 100%)',
-    steel: 'linear-gradient(160deg,#5b6472 0%,#2a2f38 35%,#8a93a1 55%,#23272e 100%)',
-    neon: '#2f8cff',
-    accent: '#8bd7ff',
-    text: '#e7ebf2',
-    sub: '#9aa4b2',
-};
-
 export default function ClubInviteLanding({ invite, code }) {
     const [signedIn, setSignedIn] = useState(false);
+
+    const [failedLogoUrl, setFailedLogoUrl] = useState(null);
 
     useEffect(() => {
         if (!invite) return;
@@ -116,16 +110,16 @@ export default function ClubInviteLanding({ invite, code }) {
 
     if (!invite) {
         return (
-            <main style={styles.page}>
+            <main className={styles.page}>
                 <Head>
                     <title>Invite Not Found | Smarter.Poker</title>
                     <meta name="robots" content="noindex" />
                 </Head>
-                <div style={styles.frame}>
-                    <div style={styles.card}>
-                        <h1 style={styles.title}>This Invite Did Not Work</h1>
-                        <p style={styles.sub}>The Link May Be Mistyped Or The Club Is No Longer Available.</p>
-                        <a href="/hub/club-arena/clubs-list" style={styles.primary}>Browse Clubs</a>
+                <div className={styles.ticket}>
+                    <div className={styles.panel}>
+                        <h1 className={styles.title}>This Invite Did Not Work</h1>
+                        <p className={styles.sub}>The Link May Be Mistyped Or The Club Is No Longer Available.</p>
+                        <a href="/hub/club-arena/clubs-list" className={styles.primary}>Browse Clubs</a>
                     </div>
                 </div>
             </main>
@@ -144,7 +138,7 @@ export default function ClubInviteLanding({ invite, code }) {
     const description = inviteDescription(club.figureLines, club.clubNumber);
 
     return (
-        <main style={styles.page}>
+        <main className={styles.page}>
             <Head>
                 <title>{headline}</title>
                 <meta name="description" content={description} />
@@ -165,153 +159,46 @@ export default function ClubInviteLanding({ invite, code }) {
                 <meta key="twitter-image" name="twitter:image" content={ogImage} />
             </Head>
 
-            <div style={styles.frame}>
-                <div style={styles.card}>
-                    {club.logoUrl ? (
-                        <div style={styles.logo}>
-                            <img src={club.logoUrl} alt={`${club.name} Logo`} style={styles.logoImg}
-                                onError={(event) => { event.currentTarget.parentElement.style.display = 'none'; }} />
+            <article className={styles.ticket}>
+                <header className={styles.mast}>
+                    <span className={styles.wordmark}>Smarter.Poker</span>
+                    <span>Club Invitation</span>
+                </header>
+                <section className={styles.hero}>
+                    {failedLogoUrl !== club.logoUrl && club.logoUrl ? (
+                        <div className={styles.medal}>
+                            <img src={club.logoUrl} alt="" onError={() => setFailedLogoUrl(club.logoUrl)} />
                         </div>
                     ) : null}
-
-                    <p style={styles.kicker}>
-                        <span style={{ color: C.accent }}>{inviter.alias}</span> Invited You To Join
-                    </p>
-                    <h1 style={styles.title}>{club.name}</h1>
-                    {club.description ? <p style={styles.desc}>{club.description}</p> : null}
-
-                    <div style={styles.chips}>
-                        {club.figureLines.map((line, i) => (
-                            <span
-                                key={line}
-                                style={i === 0 ? styles.chip : { ...styles.chip, color: '#7fd1ff', borderColor: 'rgba(47,140,255,0.55)' }}
-                            >
-                                {line}
-                            </span>
-                        ))}
-                        {club.clubNumber ? <span style={styles.chip}>Club ID: {club.clubNumber}</span> : null}
+                    <div className={styles.identity}>
+                        <p className={styles.kicker}><strong>{inviter.alias}</strong> Invited You To Join</p>
+                        <h1 className={styles.title}>{club.name}</h1>
+                        {club.description && <p className={styles.desc}>{club.description}</p>}
                     </div>
-
-                    <hr style={styles.rule} />
-
-                    {signedIn ? (
-                        <p style={styles.sub}>Taking You To The Club...</p>
-                    ) : (
+                </section>
+                <div className={styles.panel}>
+                    {signedIn ? <p role="status">Taking You To The Club...</p> : (
                         <>
-                            <ol style={styles.steps}>
-                                <li>Create Your Free Account</li>
-                                <li>Verify Your Phone Number</li>
-                                <li>Join {club.name} With One Tap</li>
-                            </ol>
-                            <a href={signupHref} style={styles.primary}>Sign Up</a>
-                            <a href={loginHref} style={styles.secondary}>Sign In</a>
-                            {inviter.playerNumber ? (
-                                <p style={styles.fine}>Referral Number {inviter.playerNumber} Is Saved For You.</p>
-                            ) : null}
+                            <h2 className={styles.heading}>Join The Club</h2>
+                            <p className={styles.sub}>Create Your Free Account And Verify Your Phone To Join.</p>
+                            <div className={styles.actions}>
+                                <a href={signupHref} className={styles.primary}>Sign Up</a>
+                                <a href={loginHref} className={styles.secondary}>Sign In</a>
+                            </div>
+                            {inviter.playerNumber && <p className={styles.referral}>Referral Number {inviter.playerNumber} Is Saved For You.</p>}
                         </>
                     )}
                 </div>
-            </div>
+                {(club.clubNumber || club.figureLines.length > 0) && (
+                    <footer className={styles.details}>
+                        <div className={styles.detailHead}>
+                            <h2>Club Details</h2>
+                            {club.clubNumber && <span>Club ID: {club.clubNumber}</span>}
+                        </div>
+                        <ul>{club.figureLines.map((line) => <li key={line}>{line}</li>)}</ul>
+                    </footer>
+                )}
+            </article>
         </main>
     );
 }
-
-const styles = {
-    page: {
-        minHeight: '100vh',
-        background: `radial-gradient(1200px 600px at 50% -10%, rgba(47,140,255,0.18), transparent 60%), ${C.bg}`,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px 16px',
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
-        color: C.text,
-        boxSizing: 'border-box',
-    },
-    frame: {
-        width: '100%',
-        maxWidth: 420,
-        padding: 6,
-        borderRadius: 22,
-        background: C.steel,
-        boxShadow: 'inset 0 1px 0 #afbdc8, 0 24px 64px #000, 0 0 30px rgba(47,140,255,0.18)',
-    },
-    card: {
-        borderRadius: 17,
-        background: C.glass,
-        padding: '32px 22px 26px',
-        boxShadow: 'inset 0 2px 2px #060a0f, inset 0 -1px 0 #384b5d',
-        minWidth: 0,
-        overflowWrap: 'anywhere',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        textAlign: 'center',
-    },
-    logo: {
-        width: 96,
-        height: 96,
-        borderRadius: '50%',
-        overflow: 'hidden',
-        border: `2px solid ${C.accent}`,
-        boxShadow: 'inset 0 1px 0 #d5e5ee, 0 10px 20px #000',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#0b0f17',
-        marginBottom: 16,
-    },
-    logoImg: { width: '100%', height: '100%', objectFit: 'cover' },
-    kicker: { margin: 0, fontSize: 15, color: C.sub, fontWeight: 600 },
-    title: { margin: '6px 0 4px', fontSize: 26, lineHeight: 1.2, fontWeight: 800, color: '#fff' },
-    desc: { margin: '6px 0 0', fontSize: 14, color: C.sub, lineHeight: 1.45 },
-    chips: { display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 14 },
-    chip: {
-        fontSize: 13,
-        fontWeight: 700,
-        color: C.accent,
-        border: '1px solid #455d73',
-        background: 'linear-gradient(180deg,#253747,#0a121c)',
-        boxShadow: 'inset 0 1px 0 #587087, 0 3px 7px #020406',
-        borderRadius: 999,
-        padding: '5px 12px',
-    },
-    rule: { width: '100%', border: 0, borderTop: '1px solid rgba(255,255,255,0.08)', margin: '20px 0 14px' },
-    steps: {
-        margin: '0 0 18px',
-        padding: '0 0 0 20px',
-        textAlign: 'left',
-        alignSelf: 'stretch',
-        color: C.text,
-        fontSize: 14,
-        lineHeight: 1.9,
-    },
-    primary: {
-        display: 'block',
-        width: '100%',
-        boxSizing: 'border-box',
-        padding: '14px 16px',
-        borderRadius: 12,
-        background: 'linear-gradient(180deg,#3d9bff,#1b6fe0)',
-        color: '#fff',
-        fontWeight: 800,
-        fontSize: 16,
-        textDecoration: 'none',
-        boxShadow: 'inset 0 1px 0 #a9dcff, inset 0 -3px 0 #08489a, 0 8px 18px #02060d',
-    },
-    secondary: {
-        display: 'block',
-        width: '100%',
-        boxSizing: 'border-box',
-        marginTop: 10,
-        padding: '13px 16px',
-        borderRadius: 12,
-        border: '1px solid rgba(255,255,255,0.16)',
-        color: C.text,
-        fontWeight: 700,
-        fontSize: 15,
-        textDecoration: 'none',
-    },
-    sub: { margin: '4px 0 0', fontSize: 14, color: C.sub },
-    fine: { margin: '12px 0 0', fontSize: 12, color: C.sub },
-};
