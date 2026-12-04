@@ -278,6 +278,26 @@ function policyDistribution(policy) {
   return normalized;
 }
 
+function decimalParts(value) {
+  const [mantissa, exponent = '0'] = String(value).toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  return { units: BigInt(whole + fraction), scale: fraction.length - Number(exponent) };
+}
+
+// The database subtracts decimal EVs before rounding to three places.
+// Preserve the JSON decimal values so a binary midpoint cannot flip the grade.
+export function roundMeasuredEvLoss(optimal, selected) {
+  if (optimal <= selected) return 0;
+  const high = decimalParts(optimal);
+  const low = decimalParts(selected);
+  const scale = Math.max(3, high.scale, low.scale);
+  const difference = high.units * (10n ** BigInt(scale - high.scale))
+    - low.units * (10n ** BigInt(scale - low.scale));
+  const divisor = 10n ** BigInt(scale - 3);
+  const rounded = (difference + divisor / 2n) / divisor;
+  return Number(`${rounded}e-3`);
+}
+
 /**
  * Grade only from the canonical policy artifact persisted by the server.
  * Cached question prose and `correctAnswer` are intentionally not parameters,
@@ -324,7 +344,7 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
   const finiteEvs = Object.values(byAction).map(finite).filter((value) => value !== null);
   const selectedEv = finite(selectedEvEntry?.[1]);
   const measuredEVLoss = selectedEv !== null && finiteEvs.length === entries.length
-    ? Math.max(0, Math.max(...finiteEvs) - selectedEv)
+    ? roundMeasuredEvLoss(Math.max(...finiteEvs), selectedEv)
     : null;
   const sourceClassification = POLICY_SEAL_TO_CLASSIFICATION[policy.qualitySeal]
     || TRAINING_SOURCE_CLASSIFICATION.LEGACY_UNVERIFIED;
@@ -339,7 +359,7 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
     selectedFrequency: +selectedFrequency.toFixed(2),
     optimalFrequency: +optimal.frequency.toFixed(2),
     optimalAction: optimal.id.toLowerCase(),
-    evLoss: measuredEVLoss === null ? null : +measuredEVLoss.toFixed(3),
+    evLoss: measuredEVLoss,
     evLossMeasured: measuredEVLoss !== null,
     policyVersion: policy.policyVersion,
     sourceChecksum: policy?.sourceArtifact?.sourceArtifactChecksum || null,
