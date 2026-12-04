@@ -45,7 +45,6 @@ import {
 } from 'lucide-react';
 import Card from './AcademyLessonCard';
 import SandboxPokerTable from '../../sandbox/SandboxPokerTable';
-import AcademyHandDiagram from './AcademyHandDiagram';
 import styles from './AcademyLesson.module.css';
 import Chip from '../Chip';
 import {
@@ -108,27 +107,6 @@ export function SvgOvalPokerTable({
       </button>
       {(activeSeat || highlightSeats.length > 0) && <small>Seats In This Example: {highlightSeats.length ? highlightSeats.join(', ') : activeSeat}.</small>}
       {caption && <p style={{ margin: 0 }}>{caption}</p>}
-    </section>
-  );
-}
-
-export function InlineTwoWaysToWin({ fourColorDeck }) {
-  const [ending, setEnding] = useState(null);
-  return (
-    <section className={styles.content} aria-label="Two ways to win">
-      <h3 style={{ margin: 0 }}>Play The Ending</h3>
-      <p data-preserve-case="true">You Have A Pair Of Queens On The Flop. Choose An Ending To See How The Pot Can Be Won.</p>
-      <AcademyHandDiagram hero={['Ah', 'Qd']} board={ending === 'showdown' ? ['Qs', '8c', '4h', '2d', '7s'] : ['Qs', '8c', '4h']}
-        opponentCards={ending === 'showdown' ? ['Kc', 'Jd'] : undefined}
-        fourColorDeck={fourColorDeck} opponentFolded={ending === 'fold'} />
-      <div className={styles.controls} role="group" aria-label="Choose a hand ending">
-        <button type="button" className="sd-button" aria-pressed={ending === 'fold'} onClick={() => setEnding('fold')}>Opponent Folds</button>
-        <button type="button" className="sd-button" aria-pressed={ending === 'showdown'} onClick={() => setEnding('showdown')}>See A Showdown</button>
-      </div>
-      <p role="status" data-preserve-case="true">
-        {ending === 'fold' && 'Your opponent folds to your bet. You win immediately. No turn or river is needed.'}
-        {ending === 'showdown' && 'Both players check through the river. Your queens beat king-high, so you win the pot at showdown.'}
-      </p>
     </section>
   );
 }

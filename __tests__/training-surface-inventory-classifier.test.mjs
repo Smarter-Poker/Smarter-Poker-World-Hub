@@ -22,10 +22,14 @@ test('live Training inventory has no unresolved marker or function review', () =
   assert.equal(inventory.counts.functionPhaseReview, 0);
 });
 
-test('lazy lesson widgets retain their runtime owners', () => {
-  const widget = classificationFor('src/components/training/academy/AcademyInlineWidgets.jsx', 'InlineTwoWaysToWin');
-  assert.equal(widget?.disposition, 'imported-entrypoint');
-  assert.ok(widget.externalReferenceFiles.includes('src/components/training/academy/LessonCanvas.jsx'));
+test('lazy lesson widgets retain runtime owners and removed duplicate drills stay removed', () => {
+  const widgets = readFileSync(join(ROOT, 'src/components/training/academy/AcademyInlineWidgets.jsx'), 'utf8');
+  const lessonCanvas = readFileSync(join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8');
+  assert.match(widgets, /export function InlineHandRankingsExplorer/);
+  assert.match(lessonCanvas, /m\.InlineHandRankingsExplorer/);
+  assert.match(lessonCanvas, /<InlineHandRankingsExplorer\s*\/>/);
+  assert.equal(classificationFor('src/components/training/academy/AcademyInlineWidgets.jsx', 'InlineTwoWaysToWin'), undefined);
+  assert.doesNotMatch(widgets, /InlineTwoWaysToWin|Play The Ending/);
 });
 
 test('transport policy prefixes are inventoried separately from callable API routes', () => {
