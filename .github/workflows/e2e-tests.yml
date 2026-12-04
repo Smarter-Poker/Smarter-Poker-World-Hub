@@ -41,7 +41,7 @@ on:
       suite:
         description: Verification suite to run
         type: choice
-        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live]
+        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live, training-scroll-webkit]
         default: full
       reels_qa_setup_run:
         description: Exact private Reels QA setup run (successful for live checks, retained partial receipt for setup recovery)
@@ -1603,7 +1603,9 @@ jobs:
   # query strings or bodies, and never the saved sign-in state).
   training-pushfold-live:
     name: Published Push/Fold Training Signed-In Verification
-    if: ${{ inputs.suite == 'training-pushfold-live' }}
+    if: ${{ inputs.suite == 'training-pushfold-live' || inputs.suite == 'training-scroll-webkit' }}
+    env:
+      TRAINING_SCROLL_WEBKIT: ${{ inputs.suite == 'training-scroll-webkit' && '1' || '0' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     concurrency:
@@ -1635,7 +1637,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install verification browser
         run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
+          browsers=(chromium)
+          if [ "$TRAINING_SCROLL_WEBKIT" = 1 ]; then browsers+=(webkit); fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install "${browsers[@]}"; else npx playwright install --with-deps "${browsers[@]}"; fi
       - name: Check the published push/fold training games with the designated test account
         run: npx playwright test --config=playwright.training-pushfold-live.config.ts --project=training-pushfold-live-mobile-375 --workers=1
         env:

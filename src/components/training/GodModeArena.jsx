@@ -58,7 +58,6 @@ const Confetti = dynamic(() => import('react-confetti'), { ssr: false });
 import { getLevel } from '../../config/LevelRegistry';
 import { getGameConfig as getGameEngineConfig } from '../../config/gameConfigs';
 import { eventBus, EventType } from '../../engine/EventBus';
-import { acquireScrollLock } from '../../lib/scrollLock';
 
 // ALL GAMES use full-screen immersive UI with GameUIRouter
 const FULL_SCREEN_UI_GAMES = [
@@ -1121,30 +1120,6 @@ function GodModeArenaInner({
       setIsTransitioning(false);
     }, 350);
   }, [nextQuestion, isTransitioning]);
-
-  // ●●● GLOBAL KEYBOARD LISTENER & SCROLL LOCK ●●●
-  useEffect(() => {
-    // 2026-07-26 (roadmap #47 hardening): the previous version captured
-    // document.body.style.overflow at MOUNT and restored that value on unmount.
-    // If the arena ever mounted while the body was already locked -- a modal
-    // open, a route transition, a second arena instance -- it restored
-    // 'hidden' and left the whole app permanently unscrollable, which is
-    // exactly the symptom #47 describes on /hub/training.
-    //
-    // Reference-count instead: the last component to release always CLEARS the
-    // property rather than restoring a possibly-stale value. Overlapping locks
-    // are now safe and the page can never be stranded.
-    //
-    // 2026-08-06 (roadmap #47, second pass): the bare counter fixed stranding
-    // by a stale captured value but could itself get stuck positive — an
-    // unmount whose cleanup did not run leaves it at 1 forever, and every
-    // safety valve in the app stands down when it is positive, so the page
-    // becomes permanently unscrollable with no recovery. src/lib/scrollLock.js
-    // holds the same reference count in an auditable registry that heals
-    // itself on the next navigation. Behaviour here is otherwise identical.
-    if (typeof window === 'undefined') return undefined;
-    return acquireScrollLock('GodModeArena');
-  }, []);
 
   // ●●● QW-2 / T2-2: KEYBOARD SHORTCUTS ●●●
   useEffect(() => {

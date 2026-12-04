@@ -151,7 +151,7 @@ test('the workflow runs the suite signed in as the service account and pinned to
   assert.match(wf, /options: \[[^\]]*\btraining-pushfold-live\b[^\]]*\]/);
   const job = wf.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
   assert.ok(job, 'training-pushfold-live job missing');
-  assert.match(job, /if: \$\{\{ inputs\.suite == 'training-pushfold-live' \}\}/);
+  assert.ok(job.includes("if: ${{ inputs.suite == 'training-pushfold-live' || inputs.suite == 'training-scroll-webkit' }}"));
   assert.match(job, /TEST_USER_EMAIL: \$\{\{ vars\.TEST_USER_EMAIL \|\| secrets\.TEST_USER_EMAIL \}\}/);
   assert.match(job, /TEST_USER_PASSWORD: \$\{\{ secrets\.TEST_USER_PASSWORD \}\}/);
   assert.match(job, /TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
