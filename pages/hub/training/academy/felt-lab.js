@@ -112,7 +112,7 @@ export default function FeltLabPage() {
               gap: 16,
             }}
           >
-            <AcademyCourseNav current="practice" />
+            <AcademyCourseNav current="practice" compact />
             <BankrollImageHeader
               art="training-hand-lab"
               title="Practice Table"
@@ -122,10 +122,14 @@ export default function FeltLabPage() {
             {guided ? <FoundationPractice /> : <>
               <div className="practice-entries">
                 {freePractice && <p><strong>Free Practice</strong> · Play At Your Own Pace With Practice Chips.</p>}
-                <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
-                  query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }}>
-                  Try A Guided Hand
-                </Link>
+                <details className="guided-practice-option">
+                  <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
+                  <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
+                  <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
+                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }}>
+                    Start Guided Practice
+                  </Link>
+                </details>
                 {router.query.path === 'first-table' && <>
                   <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')}>Back To My Lesson</Link>
                   <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
@@ -135,7 +139,12 @@ export default function FeltLabPage() {
             </>}
             <style jsx>{`
               .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
-              .practice-entries p {width:100%;margin:0;} .practice-entries :global(a) {min-height:44px;}
+              .practice-entries > p {width:100%;margin:0;}
+              .guided-practice-option {width:100%;padding:10px 12px;border:1px solid rgba(134,190,220,.45);border-radius:12px;background:rgba(8,22,34,.72);}
+              .guided-practice-option summary {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;}
+              .guided-practice-option summary span {font-size:.88em;font-weight:500;opacity:.78;}
+              .guided-practice-option p {margin:6px 0 10px;}
+              .practice-entries :global(a) {min-height:44px;}
             `}</style>
             <details className="sd-panel">
               <summary style={{ cursor: 'pointer', minHeight: 44, alignContent: 'center', fontWeight: 750 }}>Practice Progress And Reference</summary>

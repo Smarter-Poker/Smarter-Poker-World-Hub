@@ -63,7 +63,6 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
-import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../../../src/lib/academy/firstTablePath.mjs';
@@ -155,6 +154,9 @@ export default function AcademyCoursePlayerPage({
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
     : null;
+  const activeLessonNumber = course
+    ? Math.max(1, course.lessons.findIndex((lesson) => lesson.id === activeLessonMeta?.id) + 1)
+    : 1;
 
   const selectLesson = useCallback(
     (nextLessonId, { scrollTop = false } = {}) => {
@@ -751,11 +753,19 @@ export default function AcademyCoursePlayerPage({
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
-          <AcademyCourseNav />
-          {/* Course Title Header + In-Flow 3px Reading Progress Hairline Bar */}
-          <BankrollImageHeader art={course.headerArt} title={course.title}
-            parent={`Chapter ${phase.number} · Unit ${course.number}`}
-            helpContent={<><p>Read The Example, Try The Practice, Then Check Your Answer. Use The Lesson List To Revisit A Topic. Sign In To Save Your Progress.</p><AcademySpotReport label={activeTab === 'lab' ? effectiveLabTitle || effectiveLabId : activeLessonMeta?.title} href={activeTab === 'lab' ? `/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}` : `/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta?.id}`} includeLab={activeTab === 'lab'} /></>} />
+          <AcademyCourseNav compact />
+          <section className={lessonStyles.lessonOrientation} aria-label="How to begin this lesson">
+            <h1>{course.title}</h1>
+            <strong>Start Here · Lesson {activeLessonNumber} Of {course.lessons.length} · {activeLessonMeta?.durationMin || 4} Min</strong>
+            <span>Learn One Idea, Practice It, Then Check What You Learned. No Experience Needed.</span>
+          </section>
+          <details className={`${lessonStyles.disclosure} ${lessonStyles.lessonHelp}`}>
+            <summary>Need Help?</summary>
+            <div>
+              <p>Read The Example First, Then Choose Practice And Check Below. You Can Return To The Academy Home At Any Time.</p>
+              <AcademySpotReport label={activeTab === 'lab' ? effectiveLabTitle || effectiveLabId : activeLessonMeta?.title} href={activeTab === 'lab' ? `/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}` : `/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta?.id}`} includeLab={activeTab === 'lab'} />
+            </div>
+          </details>
           <div className={lessonStyles.unitControls}>
             <div>
               <div>
@@ -782,7 +792,7 @@ export default function AcademyCoursePlayerPage({
               </div>
 
               <details className={lessonStyles.disclosure}>
-                <summary>Course Tools &amp; Quizzes</summary>
+                <summary>Optional Course Tools And Quizzes</summary>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button
                 type="button"

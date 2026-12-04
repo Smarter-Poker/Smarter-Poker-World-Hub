@@ -10,7 +10,38 @@ const destinations = [
   { id: 'roadmaps', href: '/learn/roadmaps', label: 'Roadmaps', icon: Map },
 ];
 
-export default function AcademyCourseNav({ current }) {
+export default function AcademyCourseNav({ current, compact = false }) {
+  if (compact) {
+    const primaryDestination = current === 'lessons' ? null : destinations[0];
+    const moreDestinations = destinations.filter(({ id }) =>
+      id !== primaryDestination?.id && id !== current
+    );
+    return (
+      <>
+        <ReportedSpotPreview />
+        <nav className={`${styles.nav} ${styles.navCompact}`} aria-label="Poker Academy">
+          {primaryDestination && (
+            <Link href={primaryDestination.href} prefetch={false} className="sd-button">
+              <primaryDestination.icon size={18} aria-hidden="true" />
+              <span>{primaryDestination.label}</span>
+            </Link>
+          )}
+          <details className={`${styles.moreNav} ${primaryDestination ? styles.moreNavAfterHome : ''}`}>
+            <summary>More Academy</summary>
+            <div className={styles.moreDestinations}>
+              {moreDestinations.map(({ id, href, label, icon: Icon }) => (
+                <Link key={id} href={href} prefetch={false} className="sd-button"
+                  aria-current={current === id ? 'page' : undefined}>
+                  <Icon size={18} aria-hidden="true" />{label}
+                </Link>
+              ))}
+            </div>
+          </details>
+        </nav>
+      </>
+    );
+  }
+
   return (
     <><ReportedSpotPreview /><nav className={styles.nav} aria-label="Poker Academy">
       {destinations.map(({ id, href, label, icon: Icon }) => (

@@ -1092,8 +1092,9 @@ export default function LessonCanvas({
       <div ref={stepRef} className={styles.stepBody} tabIndex={-1} aria-label="Lesson activities">
         <div className={styles.controls} role="group" aria-label="Lesson steps">
           {['Learn', 'Practice', 'Check'].map((name, index) => (
-            <button key={name} type="button" className="sd-button" aria-pressed={step === index} onClick={() => setStep(index)}>
-              {name}
+            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} onClick={() => setStep(index)}>
+              <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
+              <span>{name}</span>
             </button>
           ))}
         </div>

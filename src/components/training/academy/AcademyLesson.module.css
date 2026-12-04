@@ -5,7 +5,8 @@
 .reader > header h2 { font-size:clamp(1.55rem, 3.6vw, 2.45rem); margin:0; line-height:1.12; }
 .controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .controls > button, .next { min-height:48px; }
-.controls > button { flex:1 1 72px; }
+.controls > button { flex:1 1 72px; display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.stepNumber { display:inline-grid; place-items:center; width:21px; height:21px; border:1px solid currentColor; border-radius:50%; font-size:.75rem; line-height:1; }
 .disclosure > summary { cursor:pointer; padding:12px 0; min-height:44px; box-sizing:border-box; color:var(--sd-ice,#86daff); font-weight:750; }
 .disclosure[open] > summary { margin-bottom:8px; }
 .disclosure > summary::marker { color:var(--sd-ice,#86daff); }
@@ -31,6 +32,12 @@
 .example h3 { margin-bottom:5px; font-size:1rem; color:var(--sd-ice,#86daff); }
 
 .unitControls { padding:0 8px 10px; border-bottom:1px solid #446078; }
+.lessonOrientation { display:grid; gap:4px; padding:10px 12px; border-left:3px solid var(--sd-cobalt,#1874eb); background:rgba(10,34,54,.72); }
+.lessonOrientation h1 { margin:0; color:var(--sd-text,#f2f7ff); font-size:1.15rem; line-height:1.2; }
+.lessonOrientation strong { color:var(--sd-text,#f2f7ff); font-size:.92rem; }
+.lessonOrientation span { color:var(--sd-silver,#bdd0e2); font-size:.84rem; line-height:1.45; }
+.lessonHelp { margin-top:4px; }
+.lessonHelp > summary { min-height:44px; display:flex; align-items:center; color:var(--sd-ice,#86daff); cursor:pointer; font-weight:700; }
 .reader .next { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; }
 
 .pathNav { display:flex; align-items:center; justify-content:space-between; gap:8px 18px; flex-wrap:wrap; padding:10px 0; }
