@@ -41,8 +41,12 @@ on:
       suite:
         description: Verification suite to run
         type: choice
-        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live, training-scroll-webkit]
+        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live]
         default: full
+      training_scroll_webkit:
+        description: Limit training-pushfold-live to the iPhone scrolling regression
+        type: boolean
+        default: false
       reels_qa_setup_run:
         description: Exact private Reels QA setup run (successful for live checks, retained partial receipt for setup recovery)
         type: string
@@ -1603,9 +1607,9 @@ jobs:
   # query strings or bodies, and never the saved sign-in state).
   training-pushfold-live:
     name: Published Push/Fold Training Signed-In Verification
-    if: ${{ inputs.suite == 'training-pushfold-live' || inputs.suite == 'training-scroll-webkit' }}
+    if: ${{ inputs.suite == 'training-pushfold-live' }}
     env:
-      TRAINING_SCROLL_WEBKIT: ${{ inputs.suite == 'training-scroll-webkit' && '1' || '0' }}
+      TRAINING_SCROLL_WEBKIT: ${{ inputs.training_scroll_webkit && '1' || '0' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     concurrency:
