@@ -1081,6 +1081,18 @@
       "sha256": "1d1e256e0fdd64c58ed4a9326359c4d713eda1bdffd54b355134795afab0cfc6",
       "installedVersion": "20261203212655",
       "installedName": "stale_invoice_payments_return_conflict"
+    },
+    {
+      "path": "supabase/migrations/20261203011550_digest_rakeback_and_invoices.sql",
+      "sha256": "8fb896ce9e80e0162d980e59e82a6315a4fb2630c1678895e4168dfc7b99fe9d",
+      "installedVersion": "20261203011550",
+      "installedName": "digest_rakeback_and_invoices"
+    },
+    {
+      "path": "supabase/migrations/20261203042627_trivia_event_flags_service_role_revoke.sql",
+      "sha256": "d0e1f0ae4b9cdd230630ce0561e81ab2b09943531f464ebf4c95c7cfc5fac4b8",
+      "installedVersion": "20261203042627",
+      "installedName": "trivia_event_flags_service_role_revoke"
     }
   ]
 }
