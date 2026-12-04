@@ -46,7 +46,8 @@ test('the Arena carries one stable signed-delivery session through every endpoin
 
 test('custom requests carry config while next-street sends only the signed parent receipt', () => {
   const hook = read('src/hooks/useGTOTrainer.js');
-  const customStart = hook.indexOf("if (isCustomTrainerConfig(trainerConfig))");
+  const preloadStart = hook.indexOf("const preloadAllQuestions = useCallback");
+  const customStart = hook.indexOf("if (isCustomTrainerConfig(trainerConfig))", preloadStart);
   const customEnd = hook.indexOf('} else {', customStart);
   const custom = hook.slice(customStart, customEnd);
 

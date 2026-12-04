@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
+import { assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
@@ -38,6 +38,8 @@ test('workflow connects maintained public collector without exporting session or
   const source = readFileSync(new URL('../scripts/ci/training-phase6-public-certificate.mjs', import.meta.url), 'utf8');
   assert.match(workflow, /node scripts\/ci\/training-phase6-public-certificate.mjs/);
   assert.match(workflow, /vars.TEST_USER_EMAIL \|\| secrets.TEST_USER_EMAIL/);
+  assert.match(workflow, /verify_recovery:[\s\S]*?type: boolean/);
+  assert.match(workflow, /TRAINING_VERIFY_RECOVERY: \$\{\{ inputs.verify_recovery \}\}/);
   assert.match(source, /auth.getUser/);
   assert.match(source, /mode: 0o600/);
   assert.match(source, /runProductionDeliveryAttestation/);
@@ -117,6 +119,38 @@ test('results follow-ups can select exact canonical games without dropping unkno
   assert.throws(() => selectCatalogGames(games, 'cash-001,missing'), /unknown/);
   assert.throws(() => validateConfig({ ...base, TRAINING_GAME_IDS: 'cash-001' }), /game filters/);
   assert.doesNotThrow(() => validateConfig({ ...base, TRAINING_GAME_IDS: 'cash-001', TRAINING_VERIFICATION: 'results-mobile' }));
+});
+
+test('recovery is opt-in and requires explicitly selected results games', () => {
+  assert.equal(validateConfig(base).verifyRecovery, false);
+  const recovery = { ...base, TRAINING_VERIFY_RECOVERY: 'true' };
+  assert.throws(() => validateConfig(recovery), /results mode and explicit game IDs/);
+  assert.throws(() => validateConfig({ ...recovery, TRAINING_VERIFICATION: 'results-desktop' }), /explicit game IDs/);
+  const selected = { ...recovery, TRAINING_VERIFICATION: 'results-mobile', TRAINING_GAME_IDS: 'psy-001' };
+  assert.equal(validateConfig(selected).verifyRecovery, true);
+  assert.throws(() => validateConfig({ ...selected, TRAINING_VERIFY_RECOVERY: 'yes' }), /must be a boolean/);
+});
+
+test('recovery certificates require the same signed hand, saved result and original award', () => {
+  const identity = { attemptId: 'expected-attempt', sessionId: 'expected-nonce', gameId: 'psy-001' };
+  const open = {
+    ...identity, success: true, state: 'open', targetHands: 20,
+    answeredHands: 19, nextHandOrdinal: 20, answers: Array(19).fill({}),
+    questions: [{ _gradingContext: { ...identity, receipt: 'fixture', handOrdinal: 20, decisionOrdinal: 1 } }],
+  };
+  assert.doesNotThrow(() => assertCatalogRecovery(open, identity, { completed: false }));
+  assert.throws(() => assertCatalogRecovery({ ...open, attemptId: 'new-attempt' }, identity, { completed: false }), /original/);
+  assert.throws(() => assertCatalogRecovery({ ...open, sessionId: 'new-nonce' }, identity, { completed: false }), /original/);
+  assert.throws(() => assertCatalogRecovery({ ...open, nextHandOrdinal: 19 }, identity, { completed: false }), /wrong hand/);
+  const complete = {
+    ...open, state: 'complete', answeredHands: 20, nextHandOrdinal: null,
+    answers: Array(20).fill({}), questions: [], completion: { hasResults: true, diamondsEarned: 3 },
+  };
+  assert.doesNotThrow(() => assertCatalogRecovery(complete, identity, { completed: true, diamondsEarned: 3 }));
+  assert.throws(() => assertCatalogRecovery(complete, identity, { completed: true, diamondsEarned: 0 }), /saved award/);
+  assert.throws(() => assertCatalogRecovery({
+    ...complete, completion: { ...complete.completion, hasResults: false },
+  }, identity, { completed: true, diamondsEarned: 3 }), /were not saved/);
 });
 
 test('the results browser paces answer clicks using the existing production pacer', () => {

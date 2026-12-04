@@ -449,6 +449,7 @@ function GodModeArenaInner({
     feedbackResult,
     explanation,
     gameComplete,
+    restoredResults,
     levelPassed,
     diamondsEarned,
     diamondDailyCapReached,
@@ -937,6 +938,7 @@ function GodModeArenaInner({
   useEffect(() => {
     if (gameComplete && gamePhase === 'playing') {
       setGamePhase('review');
+      if (restoredResults) return;
       // Phase 2: Emit session-complete bus event with engine scoring
       try {
         // Engine: Calculate diamond rewards + grade from GTOScoreEngine
@@ -1003,6 +1005,7 @@ function GodModeArenaInner({
   }, [
     gameComplete,
     gamePhase,
+    restoredResults,
     gameId,
     gameName,
     gtowScore,
@@ -1050,7 +1053,7 @@ function GodModeArenaInner({
   const exitLabelText = resolvedExitLabel.replace(/^\s*←\s*/, '');
 
   const emitCompletionOnce = useCallback((overrides = null) => {
-    if (!gameComplete || totalQuestions <= 0) return;
+    if (!gameComplete || restoredResults || totalQuestions <= 0) return;
     const completionKey = `${trainingSessionId || sessionId || gameId}:${currentLevel}:${totalQuestions}:${correctCount}`;
     if (completedEmissionKeyRef.current === completionKey) return;
     completedEmissionKeyRef.current = completionKey;
@@ -1077,6 +1080,7 @@ function GodModeArenaInner({
     });
   }, [
     gameComplete,
+    restoredResults,
     totalQuestions,
     trainingSessionId,
     sessionId,
@@ -1313,6 +1317,11 @@ function GodModeArenaInner({
                 }}
               >
                 Sign In
+              </button>
+            )}
+            {!isAuthError && (
+              <button type="button" className="sd-button sd-primary" onClick={handleRetryLoad}>
+                Try Again
               </button>
             )}
             <button
