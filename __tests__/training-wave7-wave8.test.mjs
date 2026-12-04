@@ -7,7 +7,10 @@ import deck from '../src/lib/poker-engine/Deck.js';
 import evaluator from '../src/lib/poker-engine/HandEvaluator.js';
 
 import {
+  DISTINCT_MATH_CURRICULUM_SIZE,
+  buildComboCountingDrill,
   buildPreflopBlueprintDrill,
+  buildLateRegIcmDrill,
   buildClockManagementDrill,
   buildMultiwayPostflopDrill,
   buildPlo4CashMathDrill,
@@ -18,7 +21,7 @@ import {
   exactPlo4WrapOuts,
 } from '../src/lib/training/deterministicMathGames.mjs';
 import { generateCuratedPokerConceptBatch } from '../src/lib/training/curatedPokerConcepts.js';
-import { filterCachedRowsForGame, PLO4_CASH_MATH_QUESTION_SUFFIX } from '../src/lib/training/cacheContract.mjs';
+import { distinctMathCurriculumSuffix, filterCachedRowsForGame } from '../src/lib/training/cacheContract.mjs';
 import {
   buildGroundedMatrixAnswer,
   computeLeakIndexFromAnswers,
@@ -74,11 +77,25 @@ test('PLO4 wrap drills grade every live turn card with the two-hole, three-board
     cards.slice(index + 1).map((second) => [first, second]));
   const { STRAIGHT, STRAIGHT_FLUSH } = evaluator.HAND_CATEGORIES;
 
-  for (let index = 3; index <= 5; index += 1) {
+  const distinctOutCounts = new Set();
+  for (let index = 0; index < DISTINCT_MATH_CURRICULUM_SIZE; index += 1) {
     const drill = buildPlo4CashMathDrill(index, 1);
+    assert.equal(new Set(drill.options.map(({ text }) => text)).size, 4);
+    if (!Object.hasOwn(drill.exactMetrics, 'outs')) {
+      const [, pot, bet] = drill.question.match(/Into a ([\d.]+) BB pot.+Villain bets ([\d.]+) BB/);
+      const toCall = Number(bet);
+      const potAfterCall = Number(pot) + 2 * toCall;
+      assert.equal(drill.exactMetrics.maxRaiseTo, potAfterCall + toCall);
+      assert.ok(drill.exactMetrics.maxRaiseTo <= 100, 'sizing must fit the standard 100 BB stack');
+      continue;
+    }
     const holeCards = deck.parseCards(drill.heroCards);
     const boardCards = deck.parseCards(drill.boardCards);
     const seen = new Set([...holeCards, ...boardCards]);
+    assert.equal(seen.size, 7);
+    assert.ok(!pairs(holeCards).some((holePair) =>
+      [STRAIGHT, STRAIGHT_FLUSH].includes(evaluator.evaluate5([...holePair, ...boardCards]).category)),
+    'the player must be drawing to a straight');
     const unseen = Array.from({ length: 52 }, (_, card) => card).filter((card) => !seen.has(card));
     const outs = unseen.filter((turnCard) => pairs(holeCards).some((holePair) =>
       pairs(boardCards).some((boardPair) => {
@@ -91,27 +108,113 @@ test('PLO4 wrap drills grade every live turn card with the two-hole, three-board
     assert.match(drill.options.find(({ id }) => id === drill.correctAnswer).text, new RegExp(`^${outs.length} `));
     assert.doesNotMatch(drill.question, /\d+-Out/);
     assert.doesNotMatch(drill.correctAnswerText, /clean/i);
+    distinctOutCounts.add(outs.length);
+  }
+  assert.deepEqual([...distinctOutCounts].sort((a, b) => a - b), [12, 13, 16, 17, 20]);
+});
+
+test('Clock and registration questions keep numerically exact keys across their expanded inputs', () => {
+  for (let index = 0; index < DISTINCT_MATH_CURRICULUM_SIZE; index += 1) {
+    const clock = buildClockManagementDrill(index);
+    const [, stack, small, big, ante, next] = clock.question.match(
+      /hold ([\d,]+) chips at (\d+)\/(\d+) with a (\d+) big-blind ante.+blinds rise to \d+\/(\d+)/,
+    );
+    const chips = Number(stack.replaceAll(',', ''));
+    const orbitCost = Number(small) + Number(big) + Number(ante);
+    assert.equal(clock.exactMetrics.mRatio, Number((chips / orbitCost).toFixed(2)));
+    assert.equal(clock.exactMetrics.nextBbs, Number((chips / Number(next)).toFixed(1)));
+
+    const registration = buildLateRegIcmDrill(index);
+    const [, player, opponents, opponent, payoutText] = registration.question.match(
+      /with ([\d,]+) chips\. Each of the (\d+) remaining opponents has ([\d,]+) chips\. Payouts: \$([\d /$]+)\./,
+    );
+    const playerStack = Number(player.replaceAll(',', ''));
+    const opponentStack = Number(opponent.replaceAll(',', ''));
+    const fieldSize = Number(opponents);
+    const payouts = payoutText.split(' / $').map(Number);
+    const independentEquity = payouts.reduce((equity, payout, finishIndex) => {
+      const remaining = fieldSize - finishIndex;
+      const ahead = Array.from({ length: finishIndex }, (_, offset) => fieldSize - offset);
+      const opponentsFinishFirst = ahead.reduce((probability, count) =>
+        probability * (count * opponentStack) / (playerStack + count * opponentStack), 1);
+      return equity + payout * opponentsFinishFirst * playerStack / (playerStack + remaining * opponentStack);
+    }, 0);
+    assert.equal(registration.exactMetrics.heroEquity, Number(independentEquity.toFixed(4)));
+    for (const drill of [clock, registration]) {
+      assert.equal(new Set(drill.options.map(({ text }) => text)).size, 4);
+      assert.equal(drill.options.find(({ id }) => id === drill.correctAnswer).text, drill.correctAnswerText);
+    }
   }
 });
 
-test('New PLO4 cash allocations accept revised cache rows and leave earlier question identities intact', () => {
-  const gameConfig = { id: 'cash-005', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 };
-  const [currentQuestion] = generateCuratedPokerConceptBatch({
-    gameId: gameConfig.id,
-    gameConfig,
-    level: 1,
-    count: 1,
-  });
-  const current = { engine_type: 'PIO', question_id: currentQuestion.id, question_data: currentQuestion };
-  const legacyId = currentQuestion.id.replace(PLO4_CASH_MATH_QUESTION_SUFFIX, '');
-  const legacy = { ...current, question_id: legacyId, question_data: { ...currentQuestion, id: legacyId } };
-  const concept = { ...legacy, question_data: { ...legacy.question_data, scenario: {
-    ...legacy.question_data.scenario, exactMathMetrics: undefined,
-  } } };
+test('Combo counting and multi-way math keep distinct inputs and independently verified answer keys', () => {
+  const rankOrder = '23456789TJQKA';
+  const deckCards = Array.from({ length: 52 }, (_, card) => deck.cardToString(card));
+  const comboInputs = new Set();
+  const multiwayInputs = new Set();
+  for (let index = 0; index < DISTINCT_MATH_CURRICULUM_SIZE; index += 1) {
+    const combo = buildComboCountingDrill(index);
+    const deadCards = new Set([...combo.heroCards, ...combo.boardCards]);
+    assert.equal(deadCards.size, 2 + combo.boardCards.length);
+    const liveDeck = deckCards.filter((card) => !deadCards.has(card));
+    const [, rangeText] = combo.question.match(/combinations of \{([^}]+)\}/);
+    const range = new Set(rangeText.split(', '));
+    comboInputs.add([...deadCards].sort().join('') + '|' + [...range].sort().join(','));
+    let exactCount = 0;
+    for (let first = 0; first < liveDeck.length; first += 1) {
+      for (let second = first + 1; second < liveDeck.length; second += 1) {
+        const [cardA, cardB] = [liveDeck[first], liveDeck[second]].sort(
+          (a, b) => rankOrder.indexOf(b[0]) - rankOrder.indexOf(a[0]),
+        );
+        const kind = cardA[0] + cardB[0] + (cardA[0] === cardB[0] ? '' : cardA[1] === cardB[1] ? 's' : 'o');
+        if (range.has(kind)) exactCount += 1;
+      }
+    }
+    assert.equal(combo.exactMetrics.total, exactCount, combo.question);
+    assert.equal(combo.correctAnswerText, `${exactCount} Combos`);
 
-  assert.notEqual(current.question_id, legacy.question_id);
-  assert.deepEqual(filterCachedRowsForGame([legacy, current, concept], gameConfig), [current, concept]);
-  assert.equal(legacy.question_data.id, legacyId);
+    const multiway = buildMultiwayPostflopDrill(index);
+    const { pot, toCall: bet } = multiway;
+    assert.match(multiway.question, new RegExp(`bets ${bet} BB into a ${pot} BB pot`));
+    multiwayInputs.add(`${pot}|${bet}`);
+    const bothFold = (1 - parseFloat(multiway.correctAnswerText) / 100) ** 2;
+    const bluffEv = bothFold * pot - (1 - bothFold) * bet;
+    assert.ok(Math.abs(bluffEv) <= (pot + bet) * 0.001, multiway.question);
+    for (const drill of [combo, multiway]) {
+      assert.equal(new Set(drill.options.map(({ text }) => parseFloat(text))).size, 4);
+      assert.equal(drill.options.find(({ id }) => id === drill.correctAnswer).text, drill.correctAnswerText);
+    }
+  }
+  assert.equal(comboInputs.size, DISTINCT_MATH_CURRICULUM_SIZE);
+  assert.equal(multiwayInputs.size, DISTINCT_MATH_CURRICULUM_SIZE);
+});
+
+test('Revised exact math slots are finite, distinct, and exclude legacy cache rows by game and variant', () => {
+  for (const [gameId, variant] of [['cash-005', 'plo4'], ['mtt-022', 'nlh'], ['mtt-023', 'nlh'], ['adv-013', 'nlh'], ['cash-016', 'nlh']]) {
+    const gameConfig = { id: gameId, sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 };
+    const generate = (extra = {}) => generateCuratedPokerConceptBatch({
+      gameId, gameConfig, level: 12, count: 100, ...extra,
+    });
+    const currentQuestions = generate();
+    assert.equal(currentQuestions.length, 60, gameId);
+    const ids = currentQuestions.map(({ id }) => id);
+    assert.equal(new Set(ids).size, 60, gameId);
+    assert.equal(new Set(currentQuestions.map(({ question }) => question)).size, 60, gameId);
+    assert.deepEqual(generate({ seenIds: ids.slice(0, 30) }).map(({ id }) => id), ids.slice(30));
+    assert.deepEqual(generate({ seenIds: ids }), []);
+    assert.deepEqual(generate({ gameConfig: { ...gameConfig, variant } }).map(({ id }) => id), ids);
+    const [currentQuestion] = currentQuestions;
+    const current = { engine_type: 'PIO', question_id: currentQuestion.id, question_data: currentQuestion };
+    const legacyId = currentQuestion.id.replace(distinctMathCurriculumSuffix(gameId, variant), '');
+    const legacy = { ...current, question_id: legacyId, question_data: { ...currentQuestion, id: legacyId } };
+    const concept = { ...legacy, question_data: { ...legacy.question_data, scenario: {
+      ...legacy.question_data.scenario, exactMathMetrics: undefined,
+    } } };
+
+    assert.notEqual(current.question_id, legacy.question_id);
+    assert.deepEqual(filterCachedRowsForGame([legacy, current, concept], gameConfig), [current, concept]);
+    assert.equal(legacy.question_data.id, legacyId);
+  }
 });
 
 test('2. custom-solve.js has ZERO horseBrain heuristic evaluation and exposes on-demand M1/M2 queue', () => {

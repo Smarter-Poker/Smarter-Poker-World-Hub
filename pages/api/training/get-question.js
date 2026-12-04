@@ -26,6 +26,7 @@ import {
 } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
+  distinctMathCurriculumSuffix,
   filterCachedRowsForGame,
   isAuditedTournamentChartScenarioHash,
   isDefaultPlo4Game,
@@ -792,6 +793,8 @@ export default async function handler(req, res) {
               query = query.eq('source_classification', 'SOLVER_EXACT').like('question_id', 'pio31:%');
             } else if (declaredCacheCfg?.sourceOfTruth === 'ICMIZER') {
               query = query.eq('source_classification', 'CHART_AUDITED').order('generated_at', { ascending: false });
+            } else if (distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
+              query = query.order('generated_at', { ascending: false });
             }
             return query.limit(50);
           },

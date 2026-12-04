@@ -351,9 +351,22 @@ export default function TrainingArenaPage() {
 
     useEffect(() => {
         if (!router.isReady || !gameId) return;
-        setResolvedSessionId(
-            sessionId || `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-        );
+        if (typeof sessionId === 'string' && sessionId) {
+            setResolvedSessionId(sessionId);
+            return;
+        }
+        const launchId = globalThis.crypto?.randomUUID
+            ? `session-${globalThis.crypto.randomUUID()}`
+            : `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        setResolvedSessionId(launchId);
+        if (router.query.start === '1') {
+            // Anchor this launch to the current history entry so refresh can
+            // recover its exact attempt while a new Play creates a new entry.
+            void router.replace({
+                pathname: router.pathname,
+                query: { ...router.query, session: launchId },
+            }, undefined, { shallow: true, scroll: false }).catch(() => {});
+        }
     }, [router.isReady, gameId, sessionId]);
 
     // Resolve user ID.

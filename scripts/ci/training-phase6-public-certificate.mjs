@@ -9,12 +9,17 @@ export function validateConfig(env) {
   assert.ok(['authority', 'academy', 'academy-full', 'catalog', 'results-mobile', 'results-desktop'].includes(env.TRAINING_VERIFICATION || 'authority'), 'unknown verification');
   assert.ok(!env.TRAINING_GAME_IDS?.trim() || env.TRAINING_VERIFICATION?.startsWith('results-'),
     'game filters only apply to results verification');
+  const recoveryInput = env.TRAINING_VERIFY_RECOVERY || 'false';
+  assert.ok(['true', 'false'].includes(recoveryInput), 'recovery verification must be a boolean');
+  const verifyRecovery = recoveryInput === 'true';
+  assert.ok(!verifyRecovery || (env.TRAINING_VERIFICATION?.startsWith('results-') && env.TRAINING_GAME_IDS?.trim()),
+    'recovery verification requires results mode and explicit game IDs');
   assert.equal(env.GITHUB_REF, 'refs/heads/main', 'protected main required');
   assert.match(env.EXPECTED_SHA || '', /^[a-f0-9]{40}$/);
   assert.equal(env.GITHUB_SHA, env.EXPECTED_SHA, 'source identity mismatch');
   for (const key of ['TEST_USER_EMAIL', 'TEST_USER_PASSWORD', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'RUNNER_TEMP', 'PUBLIC_EVIDENCE']) assert.ok(env[key], `${key} required`);
   assert.equal(env.NEXT_PUBLIC_SUPABASE_URL, 'https://kuklfnapbkmacvwxktbh.supabase.co');
-  return { origin: validateImmutableDeploymentUrl(env.DEPLOYMENT_URL), expectedSha: env.EXPECTED_SHA };
+  return { origin: validateImmutableDeploymentUrl(env.DEPLOYMENT_URL), expectedSha: env.EXPECTED_SHA, verifyRecovery };
 }
 export async function collectPublic(env = process.env, runtime = {}) {
   const config = validateConfig(env);
