@@ -4274,8 +4274,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         )
                       }
                       style={{
-                        minHeight: 44,
                         padding: '5px 11px',
+                        minHeight: 44,
                         borderRadius: 999,
                         border: active ? '1px solid #22C55E' : '1px solid #334155',
                         background: active ? 'rgba(34, 197, 94, 0.18)' : '#1E293B',

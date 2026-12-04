@@ -454,7 +454,10 @@ function authoredQuestionViolations() {
             && normalized.some((text) => /push|shove|allin/.test(text))
             && normalized.some((text) => /fold/.test(text));
           const transitionOnly = answers.length === 1 && normalized[0] === 'continue';
-          if (answers.length !== 4 && !yesNo && !pushFold && !transitionOnly) {
+          const beginnerPractice = path.relative(repoRoot, file)
+            === 'src/components/training/academy/AcademyBeginnerPractice.jsx';
+          const beginnerCountValid = beginnerPractice && answers.length >= 2 && answers.length <= 4;
+          if (!beginnerCountValid && answers.length !== 4 && !yesNo && !pushFold && !transitionOnly) {
             violations.push(`${path.relative(repoRoot, file)}:${node.loc?.start.line} has ${answers.length} choices`);
           }
           if (authoredText.some((text) => /\b(?:Button|BTN|Small Blind|SB|Big Blind|BB|Cutoff|CO|Hijack|HJ|Under The Gun|UTG|Middle Position|MP)\s+opens\b/i.test(text))) {

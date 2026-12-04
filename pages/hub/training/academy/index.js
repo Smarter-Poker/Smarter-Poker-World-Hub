@@ -1024,7 +1024,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const chapterNeedsQuiz = authUser?.id && unlockedPhase.courses.every(course =>
     course.lessons.every(lesson => completedSet.has(lesson.id))) && !bestScores[unlockedPhase.examId]?.passed;
   let resumeHref = `/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`;
-  let resumeLabel = completedCount > 0 ? 'Continue Learning' : 'Start My First Lesson';
+  let resumeLabel = completedCount > 0 ? 'Continue Learning' : `Start My First Lesson · ${nextLesson.durationMin || 4} Min`;
   if (canResumeLab || canResumeLesson) {
     const query = canResumeLab ? 'tab=lab' : `lesson=${lastLesson.id}`;
     resumeHref = `/hub/training/academy/${lastVisited.phaseId}/${lastCourse.id}?${query}`;
@@ -1129,19 +1129,23 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <p data-preserve-case="true">{completedCount > 0
                 ? chapterNeedsQuiz ? 'You have finished this chapter’s lessons. Try the quiz to check what you remember.'
                   : `Pick up where you left off with ${canResumeLesson ? lastLesson.title : nextLesson.title}.`
-                : 'Start with the two cards in your hand. Learn what beats what, when to act, and how to play a hand from start to finish.'}</p>
+                : 'Start with the cards in your hand. We’ll teach the rest one step at a time.'}</p>
               <Link className="sd-button sd-primary" href={resumeHref}>
                 {resumeLabel} <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <Link href="#first-table">Five Skills For Your First Table</Link>
+              <details>
+                <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
+                  Explore The Beginner Guide
+                </summary>
+                <Link href="#first-table">Five Skills For Your First Table</Link>
+              </details>
               {authUser?.id && progress
                 ? <small>{completedCount} Of {totalLessonsCount} Lessons Complete</small>
                 : !loading && !authUser?.id && <small>Try The Opening Lessons For Free. Sign In To Save Course Progress.</small>}
             </div>
             <AcademyFirstHand />
           </section>
-          <AcademyCourseNav current="lessons" />
-          <FirstTablePath signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
+          <AcademyCourseNav current="lessons" compact />
           {isOffline && (
             <div
               role="status"
@@ -1234,7 +1238,9 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
             </div>
           )}
 
-          <section className={`sd-panel ${styles.plan}`} aria-labelledby="roadmap-h">
+          <details className={`sd-panel ${styles.disclosure}`}>
+            <summary>Browse All 5 Chapters And {totalLessonsCount} Lessons</summary>
+            <section className={styles.plan} aria-labelledby="roadmap-h">
             <div className={styles.planHead}>
               <h2 id="roadmap-h">Your Lesson Map</h2>
               <span className={styles.eyebrow}>5 Chapters · {totalLessonsCount} Lessons</span>
@@ -1289,7 +1295,9 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 </button>
               </div>
             </div>
-          </section>
+            </section>
+          </details>
+          <FirstTablePath signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
           {/* Verified Graduate Certificate Banner (when graduated) */}
           {certificate && (
             <AcademyWidgetErrorBoundary label="Graduation Certificate">

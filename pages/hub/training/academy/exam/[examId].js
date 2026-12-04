@@ -499,24 +499,33 @@ export default function AcademyExamPage() {
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
-          <AcademyCourseNav />
-          <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<><p>Choose One Answer Per Question. You Can Revisit A Question Before Submitting Your Answers.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>} />
+          <AcademyCourseNav compact />
+          {authUser?.id && !needsSignIn && (
+            <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<><p>Choose One Answer Per Question. You Can Change Answers Before Submitting.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>} />
+          )}
 
           {(!authUser?.id || needsSignIn) && !loading && (
-            <div className="sd-panel">
-              <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Ready To Take The Quiz?</h2>
-              <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                Sign In To Take The Quiz And Save Your Score, Or Try A Free Lesson First.
+            <section className="sd-panel" aria-labelledby="assessment-first-step" style={{ display: 'grid', gap: 10 }}>
+              <p style={{ margin: 0, color: '#86DAFF', fontSize: 12, fontWeight: 800, letterSpacing: '.04em' }}>ACADEMY QUIZ</p>
+              <h1 id="assessment-first-step" style={{ margin: 0, fontSize: 24, lineHeight: 1.15 }}>Start With Your First Lesson</h1>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#CBD5E1' }}>
+                This Quiz Checks What You Have Learned. Start At The Beginning, Then Come Back When You Are Ready.
               </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                <Link className="sd-button sd-primary" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}>
-                  Sign In To Start Assessment
+              {firstPreview && (
+                <Link className="sd-button sd-primary" href={`/hub/training/academy/${firstPreview.phaseId}/${firstPreview.courseId}?lesson=${firstPreview.id}`}>
+                  Start My First Lesson
                 </Link>
-                {firstPreview && <Link className="sd-button" href={`/hub/training/academy/${firstPreview.phaseId}/${firstPreview.courseId}?lesson=${firstPreview.id}`}>
-                  Try A Free Lesson
-                </Link>}
-              </div>
-            </div>
+              )}
+              <details>
+                <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
+                  Already Have An Account?
+                </summary>
+                <p style={{ margin: '0 0 8px', color: '#CBD5E1', lineHeight: 1.45 }}>Sign In To Take This Quiz And Save Your Score.</p>
+                <Link className="sd-button" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}>
+                  Sign In To Take This Quiz
+                </Link>
+              </details>
+            </section>
           )}
 
           {loading && (

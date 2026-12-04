@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import footerRegistry from '../src/config/world-footer-navigation.json';
 import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
+import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.mjs';
+import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
 // This file plants a fabricated session. Keep it off live Supabase Realtime.
@@ -111,11 +113,18 @@ const dynamicSamples: Record<string, string> = {
   rewardId: 'daily_login',
   slug: 'sample',
   state: 'il',
+  intent: 'under-100',
   tableId: 'sample',
   username: 'sample',
 };
 
 const reachableRouteOverrides: Record<string, string> = {
+  // The route inventory stores the Pages Router template, not a public URL.
+  // Exercise the first authored course with real ids in this footer matrix.
+  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
+  // The quiz page resolves only authored topic slugs; the generic "sample"
+  // placeholder correctly renders its not-found state without a world footer.
+  '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never
@@ -174,6 +183,36 @@ async function playerFooterSample(request: APIRequestContext): Promise<string> {
   // An empty eligible catalog is still a real player page with its own footer.
   expect(Array.isArray(payload?.data)).toBe(true);
   return payload.player.path;
+}
+
+const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/this-weekend';
+
+/** Pick a city route that the same live tournament inventory says currently exists. */
+async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
+  complete: boolean;
+  path: string | null;
+}> {
+  const dates = weekendWindowDates();
+  const results = await Promise.all(dates.map(async (date) => {
+    const response = await request.get(`/api/poker/daily-tournaments?exact_date=${encodeURIComponent(date)}`, {
+      failOnStatusCode: false,
+      timeout: 30_000,
+    });
+    const payload = await response.json().catch(() => null);
+    return {
+      ok: response.ok() && payload?.success !== false && Array.isArray(payload?.tournaments),
+      rows: Array.isArray(payload?.tournaments) ? payload.tournaments : [],
+    };
+  }));
+  if (results.length === 0 || results.some((result) => !result.ok)) {
+    return { complete: false, path: null };
+  }
+
+  const page = tournamentIntentInventory(results.flatMap((result) => result.rows), {
+    budgetDates: [],
+    weekendDates: dates,
+  }).find((entry) => entry.city);
+  return { complete: true, path: page?.path || null };
 }
 
 // The watch page requires a verified catalog ID. A generic "sample" renders
@@ -463,11 +502,14 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     const watchRoute = await watchFooterSample(request);
     const channelRoute = await channelFooterSample(request);
     const playerRoute = await playerFooterSample(request);
+    const cityWeekendSample = await cityWeekendFooterSample(request);
     for (let offset = 0; offset < routeMatrix.length; offset += 8) {
       const batch = routeMatrix.slice(offset, offset + 8);
       await Promise.all(
         batch.map(async ({ sourceRoute, reachableRoute, world }) => {
-          const sampledRoute = sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
+          const sampledRoute = sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && cityWeekendSample.path
+            ? cityWeekendSample.path
+            : sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
           const channelSampledRoute = sourceRoute === VIDEO_CHANNEL_SOURCE_ROUTE ? channelRoute : sampledRoute;
           const response = await request.get(sourceRoute === VIDEO_PLAYER_SOURCE_ROUTE ? playerRoute : channelSampledRoute, {
             failOnStatusCode: false,
@@ -475,6 +517,17 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
           });
           expect(response.status(), `${sourceRoute} returned a server error`).toBeLessThan(500);
           const html = await response.text();
+          if (sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && !cityWeekendSample.path) {
+            if (cityWeekendSample.complete) {
+              expect(response.status(), `${sampledRoute} should be absent without qualifying tournaments`).toBe(404);
+              expect(html).not.toContain('data-global-bottom-nav="true"');
+            } else {
+              expect(response.status(), `${sampledRoute} should expose unavailable schedule data as 503`).toBe(503);
+              expect(html).toContain(`<nav`);
+              expect(html).toContain(`data-footer-world="poker-near-me"`);
+            }
+            return;
+          }
           const redirectOwner = redirectOwnedRoutes[sourceRoute];
           if (redirectOwner) {
             const destination = new URL(response.url());

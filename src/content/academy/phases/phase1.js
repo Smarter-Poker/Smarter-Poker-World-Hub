@@ -113,57 +113,37 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'Count Your Chips',
     summary:
-      'Your stack is the pile of chips you can play. Divide its value by the big blind, the larger of the two starting bets, to compare stacks at different tables.',
+      'Your stack is the chips in front of you. To compare it at different tables, divide your stack by the big blind.',
     workedExample:
-      'There are 40 chips in your stack. With a big blind of 2 chips, you have 20 big blinds. If the blind rises to 4, those same chips are now 10 big blinds.',
+      'You have 40 chips and the big blind is 2. Your stack is 20 big blinds: 40 divided by 2.',
     durationMin: 4,
     sections: [
       {
-        heading: 'Standard Casino & Club Chip Colors',
+        heading: 'Count the Chips You Have',
         paragraphs: [
-          'Poker tables use color-coded chips instead of loose bills so dealers can verify pots in a split second. While exact colors can vary slightly by cardroom or tournament set, most North American poker rooms follow one standard cash-game palette.',
-          'Always glance at the printed number on the chip face when you sit at a new table - especially in tournaments, where a green chip might be 25 and a yellow chip might be 1,000.',
-        ],
-        bullets: [
-          'White (or Blue) = 1 unit - used for Small Blinds, tipping, and odd change.',
-          'Red = 5 units - the workhorse chip of low-stakes cash games.',
-          'Green = 25 units - used for larger pots and quick stack counting.',
-          'Black = 100 units - high-value chip that MUST sit visibly at the front of your stack.',
+          'Add the printed values on your chips. Chip colors can vary, so check the number on the chip or ask the dealer.',
         ],
         chips: [
           { denomination: 1, count: 5, label: 'White (1)' },
           { denomination: 5, count: 4, label: 'Red (5)' },
-          { denomination: 25, count: 4, label: 'Green (25)' },
-          { denomination: 100, count: 2, label: 'Black (100)' },
+          { denomination: 25, count: 2, label: 'Green (25)' },
         ],
       },
       {
-        heading: 'Why Pros Think In Big Blinds (BB), Not Raw Numbers',
+        heading: 'Compare Stacks With Big Blinds',
         paragraphs: [
-          'Suppose you have 200 chips in a 1/2 game (Small Blind = 1, Big Blind = 2). Divide your stack by the Big Blind: 200 ÷ 2 = 100 BB. Now suppose you play a tournament at 500/1,000 blinds with 100,000 chips: 100,000 ÷ 1,000 = 100 BB.',
-          'Even though 100,000 sounds gigantic compared to 200, both stacks contain 100 big blinds. The game format and tournament payouts can still change how you play.',
+          'The big blind is the larger of the two required starting bets. Divide your stack by that amount to compare stacks at different tables.',
         ],
-        bullets: [
-          'Formula: Stack Depth in BB = Total Chips ÷ Current Big Blind.',
-          '100 BB is the classic "full stack" benchmark in cash games.',
-          'Under 20 BB is "short-stacked" (common in tournaments), where preflop all-ins replace fancy postflop play.',
-        ],
+        bullets: ['40 chips ÷ a 2-chip big blind = 20 big blinds.'],
       },
     ],
     keyTakeaways: [
-      'Standard chip colors are White (1), Red (5), Green (25), and Black (100) - always verify printed values at a new table.',
-      'Convert any stack into Big Blinds by dividing your chip total by the Big Blind.',
-      'Thinking in Big Blinds removes emotional intimidation and keeps your strategy consistent across every game size.',
+      'Your stack is the chips you can play.',
+      'Stack size in big blinds = your chip total ÷ the big blind.',
     ],
-    mythBuster: {
-      myth: 'Having 50,000 chips in a tournament means you have a massive chip lead.',
-      truth: 'Raw chip totals mean nothing without knowing the Big Blind. If blinds are 2,500/5,000, a 50,000-chip stack is actually a short 10 BB stack!',
-    },
-    beginnerTrap:
-      'Forgetting to update your mental Big Blind count when tournament blinds double - suddenly your "comfortable" stack is only 12 BB deep and needs urgent push/fold play.',
-    proTip:
-      'In Smarter.Poker Club Arena settings, toggle "Display Stacks In Big Blinds" during training sessions until dividing by the Big Blind becomes automatic.',
-    lingoSlugs: ['big-blind', 'small-blind', 'effective-stack', 'buy-in'],
+    beginnerTrap: 'Do not compare chip totals without checking the big blind.',
+    proTip: 'Check the printed value before counting a chip.',
+    lingoSlugs: ['big-blind', 'small-blind'],
     quickCheck: {
       prompt: "You have 60 chips. The big blind is 3 chips. How many big blinds do you have?",
       options: [
@@ -182,50 +162,35 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'Choose a Game Format',
     summary:
-      'In a cash game, chips keep their value and you can leave between hands. In a tournament, players compete for places and the starting bets rise over time.',
+      'Cash games let you join or leave between hands. Tournaments keep you playing toward a finishing place while the blinds rise.',
     workedExample:
-      'Two friends each have 100 chips left. One plays a cash game and can leave with those chips. The other plays a tournament and keeps playing for a finishing place.',
+      'In a cash game, you can leave after a hand with your chips. In a tournament, you stay in until you are eliminated or the event ends.',
     durationMin: 4,
     sections: [
       {
-        heading: 'The Four Main Poker Formats',
+        heading: 'Cash Game or Tournament?',
         paragraphs: [
-          'Before you ever sit down, know which format you are entering. Each format changes how long you play, whether blinds go up, and how much risk each chip carries.',
+          'Check the game type before you sit down. It tells you how long you may play and what the chips mean.',
         ],
         bullets: [
-          'Cash Games (Ring Games): Blinds NEVER increase. You can sit down, top off your stack between hands, or stand up and leave at any exact minute.',
-          'Multi-Table Tournaments (MTTs): Everyone starts with the exact same chip stack for one fixed entry. Blinds climb on a timer (e.g., every 15-30 minutes) until one player holds all the chips; top finishers split prizes.',
-          'Sit & Gos (SNGs): Mini one-table tournaments (usually 6 or 9 seats) that kick off immediately once the seats fill and finish in 30-60 minutes.',
-          'Play-Credit Club Poker (Smarter.Poker Club Arena): Private club ring tables, SNGs, and MTTs run on virtual club play-credits - Smarter.Poker is play-credit only with no real-money gambling, giving you authentic table mechanics with zero financial risk.',
+          'Cash game: blinds stay the same. You can leave between hands.',
+          'Tournament: blinds rise over time. You play until you are eliminated or the event ends.',
         ],
       },
       {
-        heading: 'Why Strategy Shifts Between Cash And Tournaments',
+        heading: 'Before You Join',
         paragraphs: [
-          'In a Cash Game, stacks stay deep (often 100 BB or more) and every chip won is worth the exact same amount as every chip lost. You can reload immediately if you run into a cooler.',
-          'In a Tournament or SNG, once your last chip is gone, you are eliminated! Because blinds escalate rapidly, stack depths shrink into 15-30 BB territory, and surviving near the money bubble becomes hugely valuable - a concept you will master in Phase 5.',
-        ],
-        bullets: [
-          'Cash Games reward deep-stack postflop mastery and flexible session lengths.',
-          'MTTs reward adapting across stack depths (deep → mid → short push/fold) and tournament patience.',
-          'SNGs are the fastest way to practice final-table pressure in under an hour.',
+          'Choose the format that fits the time you have. Smarter.Poker training uses play credits, not real-money gambling.',
         ],
       },
     ],
     keyTakeaways: [
-      'Cash games have fixed blinds and let you join, reload, or leave anytime.',
-      'MTTs and SNGs have escalating blinds and play until elimination.',
-      'Smarter.Poker is play-credit only with no real-money gambling - Club Arena lets you master all three formats safely.',
+      'Cash games have steady blinds; tournaments raise the blinds.',
+      'Check the format and blind structure before joining.',
     ],
-    mythBuster: {
-      myth: 'Good cash-game strategy and good tournament strategy are identical.',
-      truth: 'Core hand rankings and pot odds are identical, but escalating blinds and elimination risk make short-stack survival much more critical in tournaments.',
-    },
-    beginnerTrap:
-      'Entering a 6-hour Multi-Table Tournament when you only have 45 minutes free - if you need a short session, choose a Cash Game or a single-table SNG.',
-    proTip:
-      'Start your first 500 practice hands in play-credit 6-Max Cash tables inside Smarter.Poker Club Arena so you can pause, review hands, and learn deep-stack habits without a ticking blind clock.',
-    lingoSlugs: ['cash-game', 'mtt', 'sng', 'play-credit'],
+    beginnerTrap: 'Do not assume tournament blinds stay the same.',
+    proTip: 'Choose a format that fits the time you have.',
+    lingoSlugs: ['cash-game', 'buy-in'],
     quickCheck: {
       prompt: "You want to leave after your next hand and take your remaining chips with you. Which format fits?",
       options: [
@@ -525,61 +490,32 @@ export const PHASE_1_LESSONS = Object.freeze({
     durationMin: 5,
     sections: [
       {
-        heading: 'How Kickers Decide Identical Pairs (And When They Tie)',
+        heading: 'Compare the Next Highest Card',
         paragraphs: [
-          'When two players both make Top Pair (say both hold an Ace on A♠ 9♦ 6♣ 4♥ 2♠), their best 5-card hands compare the remaining unpaired cards ("kickers") from highest to lowest. A♣ K♦ (A-A-K-9-6) beats A♥ J♠ (A-A-J-9-6) because King outranks Jack.',
-          'Now watch what happens if the board runs out big: A♠ K♦ Q♣ J♥ 3♠! If Player 1 holds A♣ 8♦ and Player 2 holds A♥ 5♠, BOTH players\' best 5-card hands are A-A-K-Q-J! Neither the 8 nor the 5 fits inside the top 5 cards - so the pot is a SPLIT POT!',
+          'If both players have the same pair, compare the next highest card in each five-card hand. The player with the higher card wins.',
         ],
         bullets: [
-          'Always build the exact 5-card hand for BOTH players - only cards inside the 5 count as kickers.',
-          'Big board cards (like K-Q-J) can "chop" kickers and turn A-8 vs. A-5 into a tie.',
-        ],
-      },
-      {
-        heading: 'Counterfeited Two-Pair: The Classic Beginner Shock',
-        paragraphs: [
-          'Picture this exact hand: You hold A♦ 2♦ on a K♣ 7♠ 2♥ flop. You hit a pair of 2s, and on the 7♦ turn you think "Nice, Two Pair - Sevens and Twos!" Then the river lands K♠, making the final board K♣ K♠ 7♠ 7♦ 2♥.',
-          'What is your best 5-card hand now? NOT "Kings, Sevens, and Twos" (that would be 6 cards!). Your best 5-card hand is K-K-7-7-A! Your pair of 2s got completely erased ("counterfeited") because the board already contains TWO higher pairs (Kings and Sevens). An opponent with A-9 ties you. An opponent with A-K makes kings full of sevens and wins.',
-        ],
-        bullets: [
-          'Example: Holding A♦ 2♦ on K♣ K♠ 7♠ 7♦ 2♥ gives K-K-7-7-A - your 2♦ is completely counterfeited and useless.',
-          'If Opponent holds A♣ 9♠ on that same K-K-7-7-2 board, BOTH players have K-K-7-7-A and split the pot!',
-          'Whenever the board pairs higher than your bottom pair, re-check your exact 5 cards immediately.',
+          'Pair of queens + ace beats pair of queens + king.',
         ],
         cards: {
-          hero: ['Ad', '2d'],
-          board: ['Kc', 'Ks', '7s', '7d', '2h'],
-          villain: ['Ac', '9s'],
-          caption: 'Counterfeited Two-Pair! Both Hero (A♦ 2♦) and Villain (A♣ 9♠) play K-K-7-7-A for a Split Pot.',
+          hero: ['As', 'Kd'],
+          board: ['Qs', 'Qh', '9c', '9d', '2s'],
+          villain: ['Ah', 'Jc'],
+          caption: 'Both players use the board pairs and an ace kicker, so they split the pot.',
         },
       },
       {
-        heading: 'Split Pots & The Official Odd-Chip Rule',
-        paragraphs: [
-          'When two players tie with identical 5-card hands, the dealer splits the pot evenly. What if the pot is an odd number (say 25 chips in a game whose smallest chip is 1) and cannot divide cleanly into two halves?',
-          'Official TDA and casino rules use the Odd-Chip Rule: the dealer breaks down the pot to the smallest denomination chip in play, splits evenly (12 each), and awards the single leftover odd chip to the tied player seated closest clockwise (to the LEFT) of the Dealer Button - meaning Small Blind beats Big Blind, Big Blind beats UTG, and the Button gets it last.',
-        ],
-        bullets: [
-          'Step 1: Break down chips into the smallest denomination in play.',
-          'Step 2: Split equal shares to all tied winners.',
-          'Step 3: Award the single remaining odd chip to the tied player in worst position (closest clockwise left of the Dealer Button).',
-        ],
+        heading: 'When Both Hands Are the Same',
+        paragraphs: ['Compare all five cards. If they match exactly, the players split the pot.'],
       },
     ],
     keyTakeaways: [
-      'Only the 5 cards inside your best hand count - board cards higher than your hole cards can replace your kicker.',
-      'A double-paired board higher than your pair (like K-K-7-7-2 when you hold A-2) counterfeits your small pair.',
-      'In an uneven split pot, the Odd-Chip Rule awards the extra chip to the tied player closest clockwise (left) of the Dealer Button.',
+      'Compare the next highest card when pairs match.',
+      'If both five-card hands match, split the pot.',
     ],
-    mythBuster: {
-      myth: 'Holding A-2 on K-K-7-7-2 beats A-9 because A-2 paired the Deuce on the board.',
-      truth: 'Both hands play K-K-7-7-A! Your pair of Twos was counterfeited by the higher Kings and Sevens on the board, resulting in an exact split pot.',
-    },
-    beginnerTrap:
-      'Calling a huge river bet with a counterfeited two-pair like 6-5 on Q-Q-9-9-5 thinking you have "two pair" when your 5s no longer even play.',
-    proTip:
-      'Before calling any river bet on a double-paired board, speak your exact 5-card hand silently in your head - if neither hole card improves the board pairs, you only hold kicker value.',
-    lingoSlugs: ['kicker', 'counterfeited', 'split-pot', 'odd-chip-rule'],
+    beginnerTrap: 'Do not compare only the pair; check the remaining cards too.',
+    proTip: 'Name each best five-card hand to compare them.',
+    lingoSlugs: ['kicker', 'split-pot'],
     quickCheck: {
       prompt: "Both players have one pair of queens. One has an ace as their highest side card and the other has a king. Who wins?",
       options: [

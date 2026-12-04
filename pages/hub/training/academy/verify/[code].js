@@ -278,7 +278,7 @@ export default function VerifyAcademyCertificatePage({
 
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
         <main id="main" style={{ padding: '24px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}>
-          <AcademyCourseNav />
+          <AcademyCourseNav compact />
           <BankrollImageHeader art="training-achievements" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
           {loading && (
@@ -312,7 +312,7 @@ export default function VerifyAcademyCertificatePage({
             <>
               <GraduationCertificateCard certificate={certificate} />
 
-              {/* 1-Click Social Proof & Credential Actions Bar */}
+              {/* Keep the common save action visible and group optional sharing routes. */}
               <section
                 aria-label="Credential Actions And Sharing"
                 style={{
@@ -325,18 +325,28 @@ export default function VerifyAcademyCertificatePage({
                 }}
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <Share2 size={16} color="#00D4FF" aria-hidden="true" />
-                    <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
-                      Share &amp; Export Verified Credential
-                    </strong>
+                  <div style={{ display: 'grid', gap: 3 }}>
+                    <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Your Certificate Is Verified</strong>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>Save It Or Choose Another Way To Share.</span>
                   </div>
-                  <span style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>
-                    {code}
-                  </span>
+                  <span style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>{code}</span>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <a
+                  href={downloadDiplomaUrl}
+                  download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
+                  className="sd-button sd-primary"
+                  style={{ minHeight: 48, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 16px', textDecoration: 'none' }}
+                >
+                  <Download size={15} aria-hidden="true" />
+                  <span>Download Certificate</span>
+                </a>
+
+                <details>
+                  <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
+                    More Ways To Share
+                  </summary>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 }}>
                   <button className="sd-button"
                     type="button"
                     onClick={handleShareVerifiedDiploma}
@@ -368,28 +378,6 @@ export default function VerifyAcademyCertificatePage({
                         : 'Share Verified Diploma'}
                     </span>
                   </button>
-
-                  <a
-                    href={downloadDiplomaUrl}
-                    download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
-                    style={{
-                      minHeight: 48,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(0, 212, 255, 0.45)',
-                      background: 'rgba(0, 212, 255, 0.14)',
-                      color: '#E0F2FE',
-                      fontWeight: 800,
-                      fontSize: 13,
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Download size={15} aria-hidden="true" />
-                    <span>Download PNG Diploma</span>
-                  </a>
 
                   <button className="sd-button"
                     type="button"
@@ -484,7 +472,8 @@ export default function VerifyAcademyCertificatePage({
                     <Printer size={15} aria-hidden="true" />
                     <span>Print Diploma</span>
                   </button>
-                </div>
+                  </div>
+                </details>
               </section>
 
               {/* Inline Scannable Verification QR Code Panel */}

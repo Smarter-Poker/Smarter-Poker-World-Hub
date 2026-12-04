@@ -169,9 +169,9 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
   assert.equal(resolveShowdown(hero, ['6h', '8c'], board).winner, 'A');
   assert.equal(resolveShowdown(hero, ['6h', '8c'], ['5c', '4h', '3s', '2d', 'Kc']).winner, 'B');
 
-  const counterfeited = table('lesson-1-2-4');
-  const fullHouse = resolveShowdown(counterfeited.hero, ['Ac', 'Kh'], counterfeited.board);
-  assert.deepEqual([fullHouse.winner, fullHouse.playerB.categoryName], ['B', 'Full House']);
+  const tiedPairs = table('lesson-1-2-4');
+  const tie = resolveShowdown(tiedPairs.hero, tiedPairs.villain, tiedPairs.board);
+  assert.deepEqual([tie.playerA.categoryName, tie.playerB.categoryName, tie.winner], ['Two Pair', 'Two Pair', 'split']);
   const quiz = getQuestionById('c12-q7');
   const graded = resolveShowdown(quiz.visual.heroCards, quiz.visual.villainCards, quiz.visual.board);
   assert.equal(graded.winner, 'A');
@@ -210,6 +210,47 @@ test('all 100 lessons have complete authored content with sections, takeaways, t
   for (const [courseId, slots] of answerSlotsByCourse) {
     assert.ok(slots.size > 1, `${courseId} should teach the concept without giving away the answer by position`);
   }
+});
+
+test('beginner opening lessons stay focused on one small concept', () => {
+  const beginnerLessons = ['lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-2-4'];
+  for (const id of beginnerLessons) {
+    const lesson = getLessonContent(id);
+    const teachingCopy = (lesson.sections || []).flatMap(section => [
+      ...(section.paragraphs || []),
+      ...(section.bullets || []),
+    ]).join(' ');
+    const wordCount = teachingCopy.trim().split(/\s+/).filter(Boolean).length;
+    assert.ok(wordCount <= 90, `${id} should keep its main explanation under 90 words (found ${wordCount})`);
+    assert.doesNotMatch(teachingCopy, /push\/fold|counterfeited|odd-chip|multi-table tournament|sit\s*&\s*go|\bUTG\b/i,
+      `${id} should defer advanced poker jargon`);
+  }
+});
+
+test('course pages guide lessons in order and keep extra destinations optional', () => {
+  const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
+  assert.match(player, /<AcademyCourseNav current="course" compact \/>/);
+  assert.match(player, /Optional Course Tools And Quizzes/);
+  assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);
+  assert.doesNotMatch(player, /Lessons \(\{course\.lessons\.length\}\)/,
+    'a second lesson/lab mode switch must not compete with the active lesson');
+  assert.match(player, /<summary>Optional: Ask For Another Explanation<\/summary>/,
+    'the tutor remains reachable without taking over every lesson page');
+  assert.match(canvas, /disabled=\{index > step\}/,
+    'future steps must be unavailable until the learner reaches them in order');
+  assert.match(canvas, /idx === learnSectionIndex/,
+    'only the active lesson idea may be expanded in the Learn step');
+  assert.match(canvas, /<summary>Optional: Read The Full Lesson<\/summary>/,
+    'the complete reading remains available as a deliberate secondary action');
+  assert.match(canvas, /<summary>Optional: See One More Example<\/summary>/,
+    'the second worked example cannot compete with the active lesson idea');
+  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-1-5']) {
+    assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
+  }
+  assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
+  assert.match(practice, /Practice Complete/);
 });
 
 test('lingo lexicon has 100+ distinct terms and every linked glossarySlug resolves', () => {

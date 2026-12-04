@@ -63,7 +63,6 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
-import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../../../src/lib/academy/firstTablePath.mjs';
@@ -155,6 +154,9 @@ export default function AcademyCoursePlayerPage({
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
     : null;
+  const activeLessonNumber = course
+    ? Math.max(1, course.lessons.findIndex((lesson) => lesson.id === activeLessonMeta?.id) + 1)
+    : 1;
 
   const selectLesson = useCallback(
     (nextLessonId, { scrollTop = false } = {}) => {
@@ -751,11 +753,19 @@ export default function AcademyCoursePlayerPage({
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
-          <AcademyCourseNav />
-          {/* Course Title Header + In-Flow 3px Reading Progress Hairline Bar */}
-          <BankrollImageHeader art={course.headerArt} title={course.title}
-            parent={`Chapter ${phase.number} · Unit ${course.number}`}
-            helpContent={<><p>Read The Example, Try The Practice, Then Check Your Answer. Use The Lesson List To Revisit A Topic. Sign In To Save Your Progress.</p><AcademySpotReport label={activeTab === 'lab' ? effectiveLabTitle || effectiveLabId : activeLessonMeta?.title} href={activeTab === 'lab' ? `/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}` : `/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta?.id}`} includeLab={activeTab === 'lab'} /></>} />
+          <AcademyCourseNav current="course" compact />
+          <section className={lessonStyles.lessonOrientation} aria-label="How to begin this lesson">
+            <h1>{course.title}</h1>
+            <strong>Start Here · Lesson {activeLessonNumber} Of {course.lessons.length} · {activeLessonMeta?.durationMin || 4} Min</strong>
+            <span>Follow The Lessons In Order. Learn One Idea, Practice It, Then Check What You Learned.</span>
+          </section>
+          <details className={`${lessonStyles.disclosure} ${lessonStyles.lessonHelp}`}>
+            <summary>Need Help?</summary>
+            <div>
+              <p>Read The Example First, Then Choose Practice And Check Below. You Can Return To The Academy Home At Any Time.</p>
+              <AcademySpotReport label={activeTab === 'lab' ? effectiveLabTitle || effectiveLabId : activeLessonMeta?.title} href={activeTab === 'lab' ? `/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}` : `/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta?.id}`} includeLab={activeTab === 'lab'} />
+            </div>
+          </details>
           <div className={lessonStyles.unitControls}>
             <div>
               <div>
@@ -782,8 +792,16 @@ export default function AcademyCoursePlayerPage({
               </div>
 
               <details className={lessonStyles.disclosure}>
-                <summary>Course Tools &amp; Quizzes</summary>
+                <summary>Optional Course Tools And Quizzes</summary>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                className="sd-button"
+                onClick={() => selectTab(activeTab === 'lab' ? 'lesson' : 'lab', { scrollTop: true })}
+                style={{ minHeight: 48, padding: '0 14px' }}
+              >
+                {activeTab === 'lab' ? 'Return To The Lesson' : 'Open Optional Course Practice Lab'}
+              </button>
               <button
                 type="button"
                 onClick={() => setLingoOpen(true)}
@@ -884,54 +902,6 @@ export default function AcademyCoursePlayerPage({
                 </div>
               </div>
 
-              {/* Mode Switch: Lesson vs Interactive Lab */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button
-                  type="button"
-                  className="sd-button"
-                  aria-pressed={activeTab === 'lesson'}
-                  onClick={() => selectTab('lesson')}
-                  style={{
-                    minHeight: 44,
-                    padding: '0 16px',
-                    borderRadius: 8,
-                    border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                    background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                    color: activeTab === 'lesson' ? '#E0F2FE' : '#CBD5E1',
-                    fontWeight: 800,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Lessons ({course.lessons.length})
-                </button>
-                <button
-                  type="button"
-                  className="sd-button"
-                  aria-pressed={activeTab === 'lab'}
-                  onClick={() => selectTab('lab')}
-                  style={{
-                    minHeight: 44,
-                    padding: '0 16px',
-                    borderRadius: 8,
-                    border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
-                    background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.16)' : 'rgba(255,255,255,0.03)',
-                    color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
-                    fontWeight: 800,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <Gamepad2 size={15} aria-hidden="true" />
-                  <span>Practice Lab</span>
-                  {labClearedInProgress && (
-                    <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
             </div>
 
             {/* In-Lesson Reading Progress Hairline Bar (In-Flow, 3px Cyan) */}
@@ -1251,18 +1221,20 @@ export default function AcademyCoursePlayerPage({
           {!phaseLocked && (
             <div className={lessonStyles.workspace}>
               {/* Syllabus Selector */}
-              <aside
-                aria-label="Course lessons"
-                style={{
-                  padding: 14,
-                  borderRadius: 8,
-                  background: 'rgba(15, 23, 42, 0.72)',
-                  border: '1px solid rgba(148, 163, 184, 0.16)',
-                  display: 'grid',
-                  gap: 8,
-                  maxWidth: 360,
-                }}
-              >
+              <details className={lessonStyles.courseOutline}>
+                <summary>Course Outline · {course.lessons.length} Lessons</summary>
+                <aside
+                  aria-label="Course lessons"
+                  style={{
+                    padding: 14,
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    border: '1px solid rgba(148, 163, 184, 0.16)',
+                    display: 'grid',
+                    gap: 8,
+                    maxWidth: 360,
+                  }}
+                >
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', padding: '0 4px' }}>
                   Course {course.number} Syllabus
                 </div>
@@ -1351,7 +1323,8 @@ export default function AcademyCoursePlayerPage({
                   </Link>
                 </div>
                 </details>
-              </aside>
+                </aside>
+              </details>
 
               {/* Main Lesson OR Interactive Lab Workspace */}
               <div className={lessonStyles.content}>
@@ -1573,51 +1546,8 @@ export default function AcademyCoursePlayerPage({
                           </span>
                         </button>
 
-                        {nextLessonMeta ? (
-                          <button
-                            type="button"
-                            onClick={() => selectLesson(nextLessonMeta.id, { scrollTop: true })}
-                            style={{
-                              minHeight: 46,
-                              padding: '0 16px',
-                              borderRadius: 8,
-                              border: '1px solid rgba(148,163,184,0.3)',
-                              background: 'rgba(255,255,255,0.05)',
-                              color: '#F1F5F9',
-                              fontWeight: 700,
-                              fontSize: 13.5,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                            }}
-                          >
-                            <span>Next Lesson</span>
-                            <ArrowRight size={15} aria-hidden="true" />
-                          </button>
-                        ) : (
+                        {!nextLessonMeta && (
                           <>
-                            <button
-                              type="button"
-                              onClick={() => selectTab('lab', { scrollTop: true })}
-                              style={{
-                                minHeight: 46,
-                                padding: '0 16px',
-                                borderRadius: 8,
-                                border: '1px solid rgba(74, 222, 128, 0.45)',
-                                background: 'rgba(74, 222, 128, 0.14)',
-                                color: '#86EFAC',
-                                fontWeight: 800,
-                                fontSize: 13.5,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                              }}
-                            >
-                              <Gamepad2 size={15} aria-hidden="true" />
-                              <span>Open Course Lab</span>
-                            </button>
                             {nextCourseMeta && nextCourseMeta.phaseId === phase.id && (
                               <Link
                                 href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}`}
@@ -1645,13 +1575,16 @@ export default function AcademyCoursePlayerPage({
                       </div>
                     </div>}
 
-                    <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
-                      <JarvisBeginnerTutor
-                        lessonId={activeLessonMeta.id}
-                        phaseNumber={phase.number}
-                        lessonTitle={activeLessonMeta.title}
-                      />
-                    </AcademyWidgetErrorBoundary>
+                    <details className={lessonStyles.optionalTutor}>
+                      <summary>Optional: Ask For Another Explanation</summary>
+                      <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
+                        <JarvisBeginnerTutor
+                          lessonId={activeLessonMeta.id}
+                          phaseNumber={phase.number}
+                          lessonTitle={activeLessonMeta.title}
+                        />
+                      </AcademyWidgetErrorBoundary>
+                    </details>
                   </>
                 )}
               </div>

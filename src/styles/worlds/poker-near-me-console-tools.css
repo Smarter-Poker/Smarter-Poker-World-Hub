@@ -321,13 +321,14 @@
 
 .seasonal-cal .sc-month-body {
   min-width: 0;
-  padding: 4px 6px 10px;
   overflow-x: auto;
+  padding: 4px 6px 10px;
 }
 
 .seasonal-cal :is(.sc-day-headers, .sc-day-grid) {
   display: grid;
-  min-width: max-content;
+  width: max-content;
+  min-width: 100%;
   grid-template-columns: repeat(7, minmax(44px, 1fr));
   gap: 4px;
 }
@@ -343,7 +344,7 @@
 .seasonal-cal .sc-day {
   position: relative;
   display: flex;
-  min-width: 0;
+  min-width: 44px;
   min-height: 44px;
   padding: 4px 2px;
   align-items: center;

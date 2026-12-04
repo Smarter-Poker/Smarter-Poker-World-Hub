@@ -96,7 +96,7 @@ export default function PokerRoadmapsIndexPage() {
       <UniversalHeader pageDepth={2} />
 
       <main className={styles.main}>
-        <AcademyCourseNav current="roadmaps" />
+        <AcademyCourseNav current="roadmaps" compact />
         <BankrollImageHeader art="training-skill-tree" title="Poker Study Roadmaps"
           helpContent={<p>Pick One Plan. Open Its First Milestone For A Short Checklist And Links To Practice.</p>} />
         <section>
