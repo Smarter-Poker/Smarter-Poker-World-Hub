@@ -482,8 +482,8 @@ test('Statements workspace retains club authorization without duplicating invoic
  await assert.rejects(getMessengerWorkspace(fixture({member:false}).db,ids.user,{workspace:'club',clubId:ids.club,folder:'statements'}),e=>e.status===403);
 });
 
-// The inbox reader omits a one-to-one thread that holds only the caller's own
-// club welcomes (Club Arena migration 20261119015312). Opening it must still work.
+// An earlier inbox reader omitted outgoing-only welcomes. Keep deep links available
+// while a deployment still uses that reader.
 const welcomeThread='30000000-0000-4000-8000-000000000009';
 function welcomeFixture(messages,{profile=true}={}){
     const made=fixture();
@@ -495,6 +495,26 @@ function welcomeFixture(messages,{profile=true}={}){
     return made;
 }
 const ownWelcome={sender_id:ids.user,media_metadata:{club_welcome:true,welcome_kind:'downline'}};
+test('a first unanswered welcome returned by the personal inbox appears in the main feed', async () => {
+    const { db, tables } = welcomeFixture([ownWelcome]);
+    const originalRpc = db.rpc.bind(db);
+    const sentAt = '2026-12-03T19:10:00.000Z';
+    tables.social_conversations.find(row => row.id === welcomeThread).last_message_preview = 'Your agent introduction';
+    db.rpc = async (name, args) => {
+        const result = await originalRpc(name, args);
+        if (name === 'fn_get_user_conversations' && args.p_context_entity_id === null) {
+            result.data.push({ conversation_id: welcomeThread, other_user_id: ids.other, other_user_username: 'Welcomed Member',
+                is_group: false, unread_count: 0, last_message_at: sentAt });
+        }
+        return result;
+    };
+    const feed = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
+    const thread = feed.conversations.find(row => row.id === welcomeThread);
+    assert.equal(thread?.otherUser?.id, ids.other);
+    assert.equal(thread.unreadCount, 0);
+    assert.equal(thread.last_message_at, sentAt);
+    assert.equal(thread.last_message_preview, 'Your agent introduction');
+});
 test('a thread holding only the sender\'s own club welcomes still opens for the sender',async()=>{
     const {db}=welcomeFixture([ownWelcome,{...ownWelcome,media_metadata:{club_welcome:true,welcome_kind:'club_owner'}}]);
     const listed=await getMessengerWorkspace(db,ids.user,{workspace:'social'});
