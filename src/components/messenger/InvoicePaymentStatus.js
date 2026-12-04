@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import { PayableInvoiceView } from './AccountingInvoiceCard';
 import { submitMarkPaid } from '../../lib/invoiceDisplay.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
@@ -53,5 +54,6 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
     };
     return <PayableInvoiceView row={row} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content}
         live={state === 'loading' || state === 'error' ? { state, retry: refresh } : null}
+        renderReceipts={current => <InvoiceReceiptDetails key={current.id} row={current} request={receivablesRequest} onChanged={state === 'ready' && live ? refresh : null} />}
         onMarkPaid={state === 'ready' && live ? markPaid : null} />;
 }

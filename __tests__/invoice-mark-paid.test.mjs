@@ -29,7 +29,10 @@ function compile(path, resolve, jsx = ts.JsxEmit.React) {
         fileName: 'fixture.jsx', compilerOptions: { jsx, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(resolve, module, module.exports);
+    const dependencies = name => name.endsWith('/InvoiceReceiptDetails')
+        ? compile('../src/components/messenger/InvoiceReceiptDetails.jsx', dep => dep.endsWith('/invoiceDisplay.mjs') ? display : resolve(dep))
+        : resolve(name);
+    new Function('require', 'module', 'exports', code)(dependencies, module, module.exports);
     return module.exports;
 }
 
@@ -251,7 +254,8 @@ test('the live card reads the current row, marks it paid once and flips to Paid;
     await press(tree, 'Confirm 1,234.50 Chips Received From PokerMogul');
     assert.match(text(render(element())), /PokerMogul Paid KINGS CLUB/, 'the card flips to Paid at once');
     await settle(); tree = render(element());
-    assert.match(text(tree), /Marked Paid By kingfish · Wed Dec 2, 5:31 PM CST/);
+    assert.match(text(tree), /kingfish Confirmed 1,234.50 Chips Received/);
+    assert.match(text(tree), /Wed Dec 2, 5:31 PM CST/);
     assert.equal(requests.filter(body => body.action === 'mark_paid').length, 1);
     assert.equal(buttons(tree).filter(b => b.props['data-invoice-action']).length, 0);
     const second = host(); current = row(); conflict = true; requests.length = 0;
@@ -262,7 +266,7 @@ test('the live card reads the current row, marks it paid once and flips to Paid;
     press(tree, 'Mark As Paid'); tree = second.render(element2());
     await press(tree, 'Confirm 1,234.50 Chips Received From PokerMogul');
     second.render(element2()); await settle();
-    assert.match(text(second.render(element2())), /Marked Paid By danimal/, 'a 409 shows the state someone else recorded');
+    assert.match(text(second.render(element2())), /danimal Confirmed 1,234.50 Chips Received/, 'a 409 shows the state someone else recorded');
 });
 
 const partialControlModule = (mock, receivablesRequest) => compile('../src/components/messenger/PartialInvoicePayment.js',
@@ -388,4 +392,15 @@ test('partial receipt confirms a valid amount once and retries an uncertain requ
     assert.equal(requests[0].amount, 12.34);
     assert.equal(changed, 1);
     assert.match(text(render()), /Record Partial Payment/);
+});
+
+test('historical payments without an itemized receipt preserve the paid record without a correction action', () => {
+    const { mock, render } = host();
+    const { default: Details } = compile('../src/components/messenger/InvoiceReceiptDetails.jsx', name => name === 'react' ? mock : display);
+    const view = render(mock.createElement(Details, {row: row({paid: 1200, receipts: []})}));
+    assert.match(text(view), /Recorded Without An Itemized Receipt/);
+    assert.equal(buttons(view).length, 0);
+    const legacy = render(mock.createElement(Details, {row: row({paid: 1200, receipts: [{amount:1200, by_name:'KingFish', can_correct:false, cannot_correct_reason:'Historical Receipt Is Read Only'}]})}));
+    assert.match(text(legacy), /Historical Receipt Is Read Only/);
+    assert.equal(buttons(legacy).length, 0);
 });

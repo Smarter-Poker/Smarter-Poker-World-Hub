@@ -1,6 +1,7 @@
+import InvoiceReceiptDetails from '../InvoiceReceiptDetails';
 import { useEffect, useRef, useState } from 'react';
 import { canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount,
-    invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel, isAwaitingConfirmation, isPayableInvoiceMeta,
+    invoiceViewerHeadline, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel, isAwaitingConfirmation, isPayableInvoiceMeta,
     submitMarkPaid } from '../../../lib/invoiceDisplay.mjs';
 
 // A payable invoice (weekly union settlement or agent wallet top-up) in the
@@ -46,10 +47,10 @@ export default function DockInvoiceCard({ meta, request, onOpen, conversationId 
     const row = live || fallback;
     if (!row) return null;
     const status = state === 'loading' && !row.status ? { key: 'loading', label: 'Checking Status', tone: 'muted' } : invoiceStatusDisplay(row);
+    const viewerHeadline = invoiceViewerHeadline(row);
     const headline = invoiceHeadline(row);
     const week = invoiceWeekLabel(row.period_start, row.period_end);
     const due = invoiceDueLabel(row.due_at);
-    const lastReceipt = Array.isArray(row.receipts) && row.receipts.length ? row.receipts[row.receipts.length - 1] : null;
     const markable = state === 'ready' && live && canMarkInvoicePaid(row);
     const confirm = async () => {
         setBusy(true); setError('');
@@ -73,14 +74,14 @@ export default function DockInvoiceCard({ meta, request, onOpen, conversationId 
         <div className="dock-invoice-kicker">{row.number ? `INVOICE · ${row.number}` : 'INVOICE'}</div>
         <div className="dock-invoice-title">{row.title}</div>
         {headline && <div className="dock-invoice-headline">{headline}</div>}
-        <div className="dock-invoice-amount">{formatInvoiceAmount(invoiceHeadlineAmount(row))} <small>Chips</small></div>
+        <div className="dock-invoice-amount">{viewerHeadline || <>{formatInvoiceAmount(invoiceHeadlineAmount(row))} <small>Chips</small></>}</div>
         <dl className="dock-invoice-facts">
             <div><dt>Week</dt><dd>{week || 'Not Available'}</dd></div>
             <div><dt>Due</dt><dd>{due || 'No Due Date'}</dd></div>
             <div><dt>Status</dt><dd><span className={`dock-invoice-pill dock-invoice-pill-${status.tone}`} data-invoice-status={status.key}>{status.label}</span></dd></div>
         </dl>
         {row.remaining !== null && row.remaining !== undefined && Number(row.paid) > 0 && Number(row.remaining) > 0 && <div className="dock-invoice-note">Paid {formatInvoiceAmount(row.paid)} · Remaining {formatInvoiceAmount(row.remaining)}</div>}
-        {lastReceipt && <div className="dock-invoice-note">{invoiceReceiptLine(lastReceipt)}</div>}
+        <InvoiceReceiptDetails key={row.id} row={row} request={request} onChanged={state === 'ready' && live ? () => setReload(n => n + 1) : null} />
         {markable && (armed ? <div className="dock-invoice-actions">
             <button type="button" className="dock-invoice-primary" data-invoice-action="confirm" disabled={busy} onClick={() => void confirm()}>{busy ? 'Marking Paid...' : invoiceConfirmLabel(row)}</button>
             <button type="button" className="dock-invoice-secondary" disabled={busy} onClick={() => { setArmed(false); setError(''); }}>Cancel</button>

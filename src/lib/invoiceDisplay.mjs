@@ -84,6 +84,15 @@ const named = value => typeof value === 'string' && value.trim() ? value.trim() 
 
 // "PokerMogul Owes KINGS CLUB". Null when either side is unknown, so a
 // fallback card never guesses who owes whom.
+export function invoiceViewerHeadline(row) {
+    const remaining = remainingAmount(row);
+    if (remaining === null || remaining < 0 || row?.status === 'disputed' || row?.status === 'cancelled') return null;
+    if (remaining === 0) return 'Nothing Owed';
+    if (row?.viewer_side === 'payer') return 'You Owe ' + formatInvoiceChips(remaining);
+    if (row?.viewer_side === 'payee') return "You're Owed " + formatInvoiceChips(remaining);
+    return null;
+}
+
 export function invoiceHeadline(row) {
     const payer = named(row?.payer_name);
     const payee = named(row?.payee_name);

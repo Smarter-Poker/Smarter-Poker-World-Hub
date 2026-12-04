@@ -1,26 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceCalculation, InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
 import { INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceHeadline, invoiceReceiptLine, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+    invoiceHeadline, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import PartialInvoicePayment from './PartialInvoicePayment';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
 
 function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = false }) {
+    const viewerHeadline = invoiceViewerHeadline(row);
     const headline = invoiceHeadline(row) || row.title;
     const calculation = weeklyInvoiceCalculation(row);
     const partial = !settled && finite(row.paid) && Number(row.paid) > 0 && finite(row.owed);
-    const lastReceipt = Array.isArray(row.receipts) && row.receipts.length ? row.receipts[row.receipts.length - 1] : null;
     return <li data-invoice-row={row.id} style={{ listStyle: 'none', borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
             <strong style={{ fontSize: 14, minWidth: 0, overflowWrap: 'anywhere' }}>{headline}</strong>
-            <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceAmount(settled ? row.owed : row.remaining)}</span>
+            <span style={{ fontSize: 15, fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{viewerHeadline || formatInvoiceAmount(settled ? row.owed : row.remaining)}</span>
         </div>
         <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{[row.title, invoiceSubline(row)].filter(Boolean).join(' · ')}</div>
         {calculation && <InvoiceCalculation lines={calculation} theme={C} />}
         {partial && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>Paid {formatInvoiceAmount(row.paid)} Of {formatInvoiceAmount(row.owed)}</div>}
-        {settled && lastReceipt && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2, overflowWrap: 'anywhere' }}>{invoiceReceiptLine(lastReceipt)}</div>}
+        <InvoiceReceiptDetails row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 }}>
             <InvoiceStatusPill row={row} />
             {!settled && canMarkInvoicePaid(row) ? <div style={{ marginLeft: 'auto', maxWidth: '100%', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -128,7 +129,7 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
         {owes.length > 0 && <Section title={`${name} Owes`} total={filterId ? sumRemaining(owes) : data?.totals?.club_owes ?? sumRemaining(owes)} rows={owes} theme={C} busy={busy} onMarkPaid={markPaid} onChanged={refreshPayments} />}
         {paid.length > 0 && <details style={{ marginTop: 14 }}>
             <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>Recently Paid ({paid.length})</summary>
-            <ul style={{ padding: 0, margin: '6px 0 0' }}>{paid.map(row => <InvoiceRow key={row.id} row={row} theme={C} busy={busy} onMarkPaid={markPaid} settled />)}</ul>
+            <ul style={{ padding: 0, margin: '6px 0 0' }}>{paid.map(row => <InvoiceRow key={row.id} row={row} theme={C} busy={busy} onMarkPaid={markPaid} onChanged={refreshPayments} settled />)}</ul>
         </details>}
     </section>;
 }
