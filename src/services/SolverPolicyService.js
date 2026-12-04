@@ -7,6 +7,7 @@
  * route imports this service directly.
  */
 
+import { chartHandMix } from '../lib/training/chartHandMix.mjs';
 import { getAllHands } from '../utils/trainingApiUtils.js';
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust.js';
 import { parseSolverScenarioHash } from '../lib/training/solverRowIdentity.mjs';
@@ -1038,16 +1039,7 @@ function chartActions(chart, key, { aggregate = false, requestedHoldingClass = n
   let count = 0;
   const range = {};
   for (const name of handNames) {
-    const value = matrix[name];
-    const yesValue = finite(value?.[callNode ? 'call' : 'push']);
-    const foldValue = finite(value?.fold);
-    // memory_charts_gold is sparse by design. A hand missing from a present
-    // chart is a pure fold, not unavailable data.
-    const yesFrequency = Math.max(0, yesValue ?? (foldValue === null ? 0 : 1 - foldValue));
-    const foldFrequency = Math.max(0, foldValue ?? (yesValue === null ? 1 : 1 - yesValue));
-    const total = yesFrequency + foldFrequency;
-    const normalizedYes = total > 0 ? yesFrequency / total : 0;
-    const normalizedFold = total > 0 ? foldFrequency / total : 1;
+    const { play: normalizedYes, fold: normalizedFold } = chartHandMix(matrix[name], callNode);
     range[name] = { [yes]: normalizedYes, fold: normalizedFold };
     yesTotal += normalizedYes;
     foldTotal += normalizedFold;

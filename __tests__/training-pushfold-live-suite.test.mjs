@@ -97,7 +97,7 @@ test('an answer button is read by its label: Fold, an all-in, or Yes and No', ()
 const goodQuestion = (overrides = {}) => ({
   street: 'preflop',
   playerCount: 9,
-  actions: [{ action: 'allin', label: '1Push' }, { action: 'fold', label: '2Fold' }],
+  actions: [{ action: 'allin', label: '1All-in' }, { action: 'fold', label: '2Fold' }],
   rangeInputs: 0,
   sizingPresets: [],
   heroStackBb: 10,
@@ -111,8 +111,11 @@ test('a push/fold question is two answers, no sizing controls and a short stack'
   assert.deepEqual([mtt.gameId, mtt.minStackBb, mtt.maxStackBb, mtt.playerCount, mtt.tableChip], ['mtt-001', 8, 13, 9, '9-Max']);
   assert.deepEqual([spins.gameId, spins.minStackBb, spins.maxStackBb, spins.playerCount, spins.tableChip], ['spins-004', 6, 12, 3, '3-Max']);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion(), mtt), []);
-  assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }] }), mtt), []);
-  assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: 'Yes1' }, { action: 'bet', label: 'No2' }] }), mtt), []);
+  assert.match(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }] }), mtt).join(' '), /explicit call action with its price/);
+  for (const label of ['1Call $800', 'Call 800 CHIPS1', 'Call 8 BB2']) {
+    assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'call', label }, { action: 'fold', label: 'Fold2' }] }), mtt), []);
+  }
+  assert.match(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'call', label: 'Call' }, { action: 'fold', label: 'Fold2' }] }), mtt).join(' '), /explicit call action with its price/);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ playerCount: 3, heroStackBb: 6 }), spins), []);
   // A hidden button is not an answer the player can see.
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({
@@ -232,9 +235,9 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.match(spec, /expect\(guard\.spend/);
   assert.match(spec, /expect\(guard\.outsideWrites/);
   assert.match(spec, /TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA/);
-  // One answer per game, and nothing that moves on, buys or claims.
+  // One answer per game, and only the scoped mobile drill advances once.
   assert.equal((spec.match(/await fold\.click\(\)/g) || []).length, 1);
-  assert.equal((spec.match(/\.click\(\)/g) || []).length, 7, 'filters, option, show games, start, fold, then start and one answer per Pio game');
+  assert.equal((spec.match(/\.click\(\)/g) || []).length, 14, 'seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
   // The Pio games answer exactly one question each, the first answer shown.
   assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
   assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003', tableSizes: \[6, 9\] \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
@@ -248,7 +251,7 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
     assert.ok(spec.includes(hook), `spec no longer reads ${hook}`);
     assert.ok(table.includes(hook), `${hook} is no longer on the table`);
   }
-  assert.doesNotMatch(spec, /TEST_USER_PASSWORD|console\.log|data-training-next-decision|fullPage: true/);
+  assert.doesNotMatch(spec, /TEST_USER_PASSWORD|console\.log|fullPage: true/);
 });
 
 // What the two live screens of 2026-11-30 showed, as the spec reads them.
@@ -265,6 +268,7 @@ const goodJamTable = (overrides = {}) => ({
   pot: '14.5',
   chartDepth: 12,
   chartOpener: 'UTG',
+  chartNode: 'facing_jam',
   tableText: '1 BB ANTE',
   ...overrides,
 });
@@ -286,6 +290,13 @@ test('the prompt is read for who moved all-in and how deep the stacks are', () =
 test('the table must be the chart: size chip, equal stacks, the named all-in seat, a pot with the all-in in it', () => {
   const [mtt, spins] = PUSHFOLD_GAMES;
   assert.deepEqual(pushfoldTableProblems(goodJamTable(), mtt), []);
+  const compact = goodJamTable({
+    prompt: 'UTG moves all-in. You hold A♠ K♠ (small blind). Call or fold?',
+    subtitle: '9-handed · 12 BB stacks · 1 BB ante',
+    actions: [{ action: 'call', label: 'Call 1,150 CHIPS' }, { action: 'fold', label: 'Fold' }],
+  });
+  assert.deepEqual(pushfoldTableProblems(compact, mtt), []);
+  assert.match(pushfoldTableProblems({ ...compact, subtitle: '9-handed · 11 BB stacks · 1 BB ante' }, mtt).join(' '), /drawn for 12 BB but the prompt says 11 BB/);
   const problem = (overrides, game = mtt) => pushfoldTableProblems(goodJamTable(overrides), game).join(' | ');
 
   // The live nine-handed screen: made-up stacks, "ALL-IN 9 BB", a 2.5 BB pot, SPR and ICM REF.
