@@ -92,6 +92,13 @@ def fingerprint(root):
             for p in (root / 'supabase/migrations').rglob('*.sql')}
 
 
+TRAINING_CAP = ('supabase/migrations/20261126211919_training_results_at_diamond_daily_cap.sql',
+                'c576a2844c4e157c7c9b22957e29bd552a49a629dce9eac48fe2adbcce0922f1')
+TRAINING_CAP_PREFIX = 'Training journal cap PostgreSQL qualification passed: '
+TRAINING_CAP_CHECKS = ('cappedTrainingResults', 'unrelatedJournalRefusal',
+                       'ledgerAndBalancePreserved', 'idempotentCompletion')
+
+
 def validate_inputs(inventory, forward, actual, installed=None):
     installed = {} if installed is None else installed
     if forward.get('hub') != []:
@@ -104,7 +111,7 @@ def validate_inputs(inventory, forward, actual, installed=None):
         raise ValueError('Historical migration missing')
     if any(actual[p] != digest for p, digest in expected.items()):
         raise ValueError('Historical migration bytes changed')
-    qualified = dict(TRANSITIONS + REPORT_TRANSITIONS + MARKETPLACE_TRANSITIONS)
+    qualified = dict(TRANSITIONS + REPORT_TRANSITIONS + MARKETPLACE_TRANSITIONS + (TRAINING_CAP,))
     overlap = sorted(set(installed) & (set(expected) | set(qualified)))
     if overlap:
         raise ValueError('Installed history repeats pinned or qualified history: ' + ', '.join(overlap))
@@ -115,9 +122,9 @@ def validate_inputs(inventory, forward, actual, installed=None):
     if changed:
         raise ValueError('Installed migration bytes changed: ' + ', '.join(changed))
     new = set(actual) - set(expected) - set(installed)
-    if new != set(qualified) or any(actual.get(p) != digest for p, digest in qualified.items()):
+    if new != set(qualified) - set(expected) or any(actual.get(p) != digest for p, digest in qualified.items()):
         unrecorded = sorted(new - set(qualified))
-        raise ValueError('Only exact independently qualified M1, digest and marketplace transitions, and migrations '
+        raise ValueError('Only exact independently qualified transitions and migrations '
                          'recorded as installed in ' + INSTALLED_HISTORY + ', are admitted'
                          + ('. Not recorded: ' + ', '.join(unrecorded) + '. ' + record_instructions(unrecorded, actual)
                             if unrecorded else ''))
@@ -150,7 +157,7 @@ def record_instructions(paths, actual):
     return '\n'.join(lines)
 
 
-def extend_inventory(inventory, forward, actual, proof, report_proof=None, marketplace_proof=None, installed=None):
+def extend_inventory(inventory, forward, actual, proof, report_proof=None, marketplace_proof=None, installed=None, training_cap_proof=None):
     installed = {} if installed is None else installed
     validate_inputs(inventory, forward, actual, installed)
     if not isinstance(proof, list) or len(proof) != len(TRANSITIONS):
@@ -168,11 +175,21 @@ def extend_inventory(inventory, forward, actual, proof, report_proof=None, marke
     expected_marketplace = [{'path': p, 'sha256': digest, 'postgresMajor': 17} for p, digest in MARKETPLACE_TRANSITIONS]
     if marketplace_proof != expected_marketplace:
         raise ValueError('Fresh exact PostgreSQL 17 marketplace qualification required')
+    path, digest = TRAINING_CAP
+    if (not isinstance(training_cap_proof, dict)
+            or training_cap_proof.get('path') != path
+            or training_cap_proof.get('sha256') != digest
+            or type(training_cap_proof.get('postgresMajor')) is not int
+            or training_cap_proof['postgresMajor'] != 17
+            or any(training_cap_proof.get(key) is not True for key in TRAINING_CAP_CHECKS)):
+        raise ValueError('Fresh exact PostgreSQL 17 Training daily cap qualification required')
     admitted = copy.deepcopy(inventory)
+    captured = {record['path'] for record in inventory['repositories']['hub']['files']}
     admitted['repositories']['hub']['files'].extend(
-        {'path': migration, 'sha256': digest} for migration, digest in TRANSITIONS + REPORT_TRANSITIONS + MARKETPLACE_TRANSITIONS)
+        {'path': migration, 'sha256': digest} for migration, digest in TRANSITIONS + REPORT_TRANSITIONS + MARKETPLACE_TRANSITIONS + (TRAINING_CAP,)
+        if migration not in captured)
     admitted['repositories']['hub']['files'].extend(
-        {'path': migration, 'sha256': digest} for migration, digest in sorted(installed.items()))
+        {'path': migration, 'sha256': digest} for migration, digest in sorted(installed.items()) if migration not in captured)
     return admitted
 
 
@@ -182,6 +199,15 @@ def native_proof(stdout):
     if len(receipts) != 1:
         raise ValueError('Expected exactly one fresh native qualification receipt')
     return json.loads(receipts[0])['m1RepinTransitions']
+
+
+def uncaptured_installed_history(inventory, installed):
+    """Retain post-capture installed history and verify captured overlaps byte-for-byte."""
+    captured = {row['path']: row['sha256'] for row in inventory['repositories']['hub']['files']}
+    for path in set(captured) & set(installed):
+        if captured[path] != installed[path]:
+            raise ValueError('Captured and installed migration bytes disagree: ' + path)
+    return {path: digest for path, digest in installed.items() if path not in captured}
 
 
 def main():
@@ -208,7 +234,8 @@ def main():
     forward_path = shared / 'supabase/bootstrap/forward-schema.json'
     forward = json.loads(forward_path.read_text())
     actual = fingerprint(root)
-    installed = installed_history(json.loads((root / INSTALLED_HISTORY).read_text()))
+    installed = uncaptured_installed_history(
+        inventory, installed_history(json.loads((root / INSTALLED_HISTORY).read_text())))
     validate_inputs(inventory, forward, actual, installed)
     # No production connection settings or credentials reach the disposable verifier.
     allowed = ('PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP',
@@ -235,9 +262,17 @@ def main():
     if len(receipts) != 1:
         raise ValueError('Expected one fresh marketplace native qualification receipt')
     marketplace_proof = json.loads(receipts[0])
+    training = subprocess.run(['node', str(root / 'scripts/verify-training-authority-postgres.mjs')],
+                              cwd=root, env=environment, check=True, capture_output=True, text=True)
+    receipts = [line[len(TRAINING_CAP_PREFIX):] for line in training.stdout.splitlines()
+                if line.startswith(TRAINING_CAP_PREFIX)]
+    if len(receipts) != 1:
+        raise ValueError('Expected one fresh Training daily cap native qualification receipt')
+    training_cap_proof = json.loads(receipts[0])
     # Re-read migration bytes after execution so the receipt cannot admit changed input.
-    installed = installed_history(json.loads((root / INSTALLED_HISTORY).read_text()))
-    admitted = extend_inventory(inventory, forward, fingerprint(root), proof, report_proof, marketplace_proof, installed)
+    installed = uncaptured_installed_history(
+        inventory, installed_history(json.loads((root / INSTALLED_HISTORY).read_text())))
+    admitted = extend_inventory(inventory, forward, fingerprint(root), proof, report_proof, marketplace_proof, installed, training_cap_proof)
     with tempfile.TemporaryDirectory(prefix='training-qualified-lineage-') as scratch:
         derived = Path(scratch) / 'qualified-inventory.json'
         derived.write_text(json.dumps(admitted), encoding='utf-8')
@@ -245,7 +280,7 @@ def main():
         subprocess.run([sys.executable, str(shared / 'scripts/schema-rebuild/check_history.py'),
                         '--checkout', str(root), '--repo', 'hub', '--inventory', str(derived),
                         '--forward', str(forward_path)], check=True, env=environment)
-    print(json.dumps({'status': 'EXACT_DML_TRANSITIONS_QUALIFIED', 'proof': proof,
+    print(json.dumps({'status': 'EXACT_TRANSITIONS_QUALIFIED', 'proof': proof, 'trainingCapProof': training_cap_proof,
                       'productionDatabaseAccess': False, 'solverExecution': False}, sort_keys=True))
     return 0
 

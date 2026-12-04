@@ -7,15 +7,34 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'pages/hub/poker-academy.js'
       - 'pages/hub/training/academy/**'
+      - 'pages/learn/roadmaps/**'
+      - 'src/content/learn/roadmaps.js'
       - 'pages/api/training/academy/**'
       - 'pages/api/og/academy-certificate.js'
       - 'src/components/training/academy/**'
       - 'src/content/academy/**'
       - 'src/lib/academy/**'
       - 'scripts/ci/academy-live-smoke.mjs'
+      - 'scripts/ci/academy-browser-live.mjs'
+      - 'scripts/ci/academy-mobile-lessons.mjs'
+      - 'scripts/ci/academy-first-table-live.mjs'
+      - 'pages/api/live-help/report-bug.js'
+      - 'src/components/messenger/BugReportInboxWidget.jsx'
+      - 'scripts/qa/academy-mobile-*.mjs'
+      - 'scripts/verify-academy-felt-mobile.mjs'
+      - 'src/components/sandbox/SandboxPokerTable.jsx'
+      - 'src/lib/training/clubArenaTableGeometry.mjs'
+      - '__tests__/academy-mobile-practice-progress.test.mjs'
+      - '__tests__/academy-telemetry-queue.test.mjs'
+      - '__tests__/academy-hand-accuracy.test.mjs'
+      - '__tests__/academy-spot-report.test.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
       - 'e2e/training-poker-academy.spec.ts'
+      - 'e2e/012-academy-home-first-step.spec.ts'
+      - 'e2e/033-academy-felt-lab-mobile-first-step.spec.ts'
+      - 'playwright.config.ts'
       - '.github/workflows/academy-regression-gate.yml'
   workflow_dispatch:
 
@@ -54,13 +73,13 @@ jobs:
           HUSKY: '0'
 
       - name: Run Zero-to-Hero Poker Academy Law Suite
-        run: node --test __tests__/training-poker-academy.law.test.mjs
+        run: node --test __tests__/academy-hand-accuracy.test.mjs __tests__/academy-spot-report.test.mjs __tests__/academy-telemetry-queue.test.mjs __tests__/training-poker-academy.law.test.mjs __tests__/academy-mobile-practice-progress.test.mjs __tests__/training-phase6-public-certificate.test.mjs __tests__/training-club-arena-geometry.test.mjs
 
       - name: Run Safe-Area Top Guard
         run: node scripts/check-safe-area-top.mjs
 
       - name: Verify Playwright E2E Spec Compiles Cleanly
-        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --moduleResolution node --target es2020 e2e/training-poker-academy.spec.ts || node -e "const fs=require('fs'); const p=require('@babel/parser'); p.parse(fs.readFileSync('e2e/training-poker-academy.spec.ts','utf8'),{sourceType:'module',plugins:['typescript']}); console.log('E2E spec parsed cleanly');"
+        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --moduleResolution node --target es2020 e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts || node -e "const fs=require('fs'); const p=require('@babel/parser'); for (const f of ['e2e/training-poker-academy.spec.ts','e2e/012-academy-home-first-step.spec.ts','e2e/033-academy-felt-lab-mobile-first-step.spec.ts']) p.parse(fs.readFileSync(f,'utf8'),{sourceType:'module',plugins:['typescript']}); console.log('Academy E2E specs parsed cleanly');"
 
   academy-browser-e2e:
     name: Poker Academy Live Chromium E2E Gate
@@ -171,7 +190,7 @@ jobs:
 
       - name: Run Poker Academy Live Chromium E2E Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
-        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts --project=academy-chromium --workers=2
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts --project=academy-chromium --workers=2
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}

@@ -32,6 +32,7 @@ const { TRAINING_LIBRARY } = await load('src/data/TRAINING_LIBRARY.js');
 const { pioQueryService } = await load('src/services/PIOQueryService.js');
 const { getGameConfig } = await load('src/config/gameConfigs.js');
 const gradingReceipt = await load('src/lib/training/gradingReceipt.mjs');
+const { distinctMathCurriculumSuffix } = await load('src/lib/training/cacheContract.mjs');
 
 const USER_ID = '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e';
 const GAME_IDS = TRAINING_LIBRARY.map((game) => game.id);
@@ -49,8 +50,7 @@ function classify(gameId) {
   return 'unknown';
 }
 
-async function requestCampaignBatch(gameId, level, difficulty = 'grouped') {
-  const db = createInMemorySupabase();
+async function requestCampaignBatch(gameId, level, difficulty = 'grouped', db = createInMemorySupabase()) {
   const result = await invokeBatchPreload({
     db,
     authUserId: USER_ID,
@@ -117,6 +117,62 @@ test('cash-001 Level 1 (the production smoke request) delivers a full honest cam
   // authored-concept fallback the other 78 solver games take.
   const result = await requestCampaignBatch('cash-001', 1);
   assertHonestCuratedBatch(result, 'cash-001', { street: 'preflop' });
+});
+
+test('Distinct math allocations replace serving eligibility, preserve predecessor rows, and redact answer metrics', async () => {
+  for (const [gameId, variant] of [['cash-005', 'plo4'], ['mtt-022', 'nlh'], ['mtt-023', 'nlh'], ['adv-013', 'nlh'], ['cash-016', 'nlh']]) {
+    const suffix = distinctMathCurriculumSuffix(gameId, variant);
+    const initial = await requestCampaignBatch(gameId, 1);
+    assertHonestCuratedBatch(initial, gameId);
+    const currentRows = initial.db.tables.get('training_question_cache');
+    assert.ok(currentRows.every((row) => row.question_data.scenario.exactMathMetrics), gameId);
+    const legacyRows = currentRows.map((row, index) => {
+      assert.ok(row.question_id.endsWith(suffix), row.question_id);
+      const priorSuffix = gameId === 'cash-005' ? '_plo4_cash_math_v2' : '';
+      const legacyId = `curated_${gameId}_L1_rfi_0_${index}${priorSuffix}`;
+      return { ...row, question_id: legacyId, question_data: { ...row.question_data, id: legacyId } };
+    });
+    const db = createInMemorySupabase({ tables: { training_question_cache: legacyRows } });
+    const { response } = await requestCampaignBatch(gameId, 1, 'grouped', db);
+    assert.equal(response.statusCode, 200, JSON.stringify(response.body).slice(0, 300));
+    assert.equal(response.body.questions.length, 20);
+    assert.equal(new Set(response.body.questions.map(({ question }) => question)).size, 20, gameId);
+    for (const question of response.body.questions) {
+      assert.ok(question.id.endsWith(suffix), question.id);
+      assert.equal(question.scenario.exactMathMetrics, undefined);
+      assert.ok(question._gradingContext?.receipt);
+      if (gameId === 'cash-016') {
+        const [, bet, pot] = question.question.match(/bets ([\d.]+) BB into a ([\d.]+) BB pot/);
+        assert.equal(question.scenario.pot, Number(pot));
+        assert.equal(question.scenario.toCall, Number(bet));
+      }
+    }
+    const persistedRows = db.tables.get('training_question_cache');
+    for (const legacy of legacyRows) {
+      assert.deepEqual(persistedRows.find((row) => row.question_id === legacy.question_id), legacy);
+    }
+
+    const seenAll = Array.from({ length: 60 }, (_, index) => ({
+      user_id: USER_ID, game_id: gameId, question_id: `curated_${gameId}_L1_math_${index}${suffix}`,
+    }));
+    const older = Array.from({ length: 130 }, (_, index) => {
+      const row = legacyRows[index % legacyRows.length];
+      return { ...row, question_id: `${row.question_id}_${index}`, generated_at: '2000-01-01T00:00:00.000Z' };
+    });
+    const warmDb = createInMemorySupabase({ tables: {
+      training_question_cache: [...older, ...currentRows],
+      user_seen_questions: seenAll,
+    } });
+    const warm = await requestCampaignBatch(gameId, 1, 'grouped', warmDb);
+    assert.equal(warm.response.statusCode, 200, JSON.stringify(warm.response.body).slice(0, 300));
+    assert.equal(new Set(warm.response.body.questions.map(({ question }) => question)).size, 20, gameId);
+    assert.ok(warm.response.body.questions.every(({ id }) => id.endsWith(suffix)));
+
+    const mastery = await requestCampaignBatch(gameId, 12);
+    assert.equal(mastery.response.statusCode, 200, JSON.stringify(mastery.response.body).slice(0, 300));
+    assert.equal(mastery.response.body.questions.length, 30);
+    assert.equal(new Set(mastery.response.body.questions.map(({ question }) => question)).size, 30, gameId);
+  }
 });
 
 for (const gameId of PREFLOP_LOCAL_RANGE_GAMES) {

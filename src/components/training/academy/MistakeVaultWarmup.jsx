@@ -6,6 +6,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useMemo, useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import Card from '../Card';
@@ -57,7 +58,7 @@ function WarmupVisual({ visual }) {
   );
 }
 
-export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCompleted }) {
+export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], onCompleted }) {
   const haptic = useHaptics();
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -79,7 +80,10 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
     return map;
   }, [dueReviews]);
 
-  if (dueCount <= 0 && !active) return null;
+  if (dueCount == null && !active) return null;
+  if (dueCount === 0 && !active) {
+    return <p role="status">No Mistake Vault Cards Are Due For Review.</p>;
+  }
 
   async function startWarmup() {
     setLoading(true);
@@ -89,7 +93,9 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
     try {
       const res = await authedFetch('/api/training/academy/assessment?type=warmup&targetId=mistake-vault');
       const data = await res.json();
-      if (data?.success && Array.isArray(data.questions) && data.questions.length > 0) {
+      if (!res.ok || !data?.success || !Array.isArray(data.questions)) {
+        setError('Could not load Mistake Vault warm-up.');
+      } else if (data.questions.length > 0) {
         const snapshot = {};
         for (const q of data.questions) {
           snapshot[q.id] = reviewBoxByQuestionId.get(q.id) || 1;
@@ -193,15 +199,16 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
         )}
       </div>
 
-      {error && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#FCA5A5' }}>{error}</p>}
+      {error && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, color: '#FCA5A5' }}>{error}</p>}
 
       {active && !graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 12 }}>
           {questions.map((q, idx) => {
             const boxNum = startingBoxByQid[q.id] || reviewBoxByQuestionId.get(q.id) || 1;
             return (
-              <div key={q.id} style={{ padding: 12, borderRadius: 8, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+              <div key={q.id} data-warmup-question={q.id} style={{ padding: 12, borderRadius: 8, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
+      <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
+                                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', flex: '1 1 240px' }}>
                     {idx + 1}. {q.prompt}
                   </div>
@@ -228,6 +235,8 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={selected}
+                        disabled={loading}
                         onClick={() => {
                           haptic('light');
                           setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
@@ -272,7 +281,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
         </div>
       )}
 
-      {graded && (
+      {active && graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
           <div style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
             Warm-Up Complete: {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)

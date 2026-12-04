@@ -196,7 +196,7 @@ const staticPages = [
   ...POKER_DISCOVERY_SITEMAP_ROUTES,
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
-  { path: '/hub/training/academy', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,
@@ -872,8 +872,10 @@ export async function getServerSideProps({ req, res }) {
   ]);
 
   res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
-  sendSitemapXmlResponse(req, res, sitemap);
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800');
+  sendSitemapXmlResponse(req, res, sitemap, {
+    cacheControl: 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800',
+  });
 
   return { props: {} };
 }

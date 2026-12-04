@@ -821,6 +821,9 @@ export default function ReelsPage({ reelsListing = null, initialReel = null, ree
     import('../../src/lib/meta/pixel')
       .then((m) => m.trackMetaViewContent({ id: activeReelId, kind: 'reel' }))
       .catch(() => {});
+    import('../../src/lib/reddit/pixel')
+      .then((m) => m.trackRedditViewContent({ id: activeReelId, kind: 'reel' }))
+      .catch(() => {});
   }, [activeReelId, loading]);
 
   const handleUnmute = () => {
@@ -3548,7 +3551,7 @@ null
               <ReelAction onClick={() => { setTtsOverlay(null); router.push(`/hub/training?autoLaunch=${game.id}`); }}>Start Drill</ReelAction>
             </div>
           ))}
-          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 100 Training Games</ReelAction>
+          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</ReelAction>
         </ReelsConsoleDialog>
       )}
       {/* Server rendered: measured on production this page returned

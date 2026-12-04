@@ -29,7 +29,10 @@ function compile(path, resolve, jsx = ts.JsxEmit.React) {
         fileName: 'fixture.jsx', compilerOptions: { jsx, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(resolve, module, module.exports);
+    const dependencies = name => name.endsWith('/InvoiceReceiptDetails')
+        ? compile('../src/components/messenger/InvoiceReceiptDetails.jsx', dep => dep.endsWith('/invoiceDisplay.mjs') ? display : resolve(dep))
+        : resolve(name);
+    new Function('require', 'module', 'exports', code)(dependencies, module, module.exports);
     return module.exports;
 }
 
@@ -114,6 +117,40 @@ test('headline, confirm and awaiting lines say who owes whom in plain words', ()
     assert.equal(display.isAwaitingConfirmation(row({ can_mark_paid: false })), true);
 });
 
+test('new weekly invoices retain the same issue-time arithmetic in message and live views', () => {
+    const collection = { version: 1, basis: 'player_result_plus_rakeback', player_win_loss: -400, rakeback_credit: 75, net_before_advances: 325, prior_advance_to_union: 335, net_after_advances: -10 };
+    const results = { version: 1, sign_convention: 'positive_club_owes_union', total_net_loss: 400, rakeback_credit: 75, eco_charge: 65, weekly_net_due_to_union: 390 };
+    const original = { weekly_collection: collection, weekly_player_results: results };
+    const meta = { invoice_type: 'union_weekly_squareup', amount: 10, lines: original };
+    const fallback = display.invoiceRowFromMeta(meta);
+    const live = row({ owed: 10, calculation: { ...original, issued_amount: 10 } });
+    const lines = display.weeklyInvoiceCalculation(live);
+    assert.deepEqual(lines, display.weeklyInvoiceCalculation(fallback));
+    const asAmounts = list => Object.fromEntries(list.map(({label, amount}) => [label, amount]));
+    assert.deepEqual(asAmounts(lines), {
+        'Players Lost': 400, 'Club Rakeback Credit': 75,
+        'Due To Union Before Advances': 325, 'Advance Paid To Union': 335, 'Invoice At Issue To Club': 10,
+    });
+    assert.equal(asAmounts(display.weeklyInvoiceCalculation({ ...live, owed: 0 }))['Credits Applied After Issue'], 10);
+    assert.equal(display.weeklyInvoiceCalculation(row()), null);
+    const credit = display.invoiceRowFromMeta({ source_credit_invoice_id: 'credit', amount: 125, lines: {
+        weekly_credit_basis: { version: 1, credit_line: 200, agent_wallet_before_rakeback: 75 },
+    } });
+    assert.deepEqual(asAmounts(display.weeklyInvoiceCalculation(credit)), {
+        'Credit Line': 200, 'Less Agent Wallet Before Rakeback': 75, 'Agent Top-Up At Issue': 125,
+    });
+    const noWallet = { ...credit, calculation: { weekly_credit_basis: {version:1, credit_line:200}, issued_amount:125 }};
+    assert.equal(display.weeklyInvoiceCalculation(noWallet)[1].amount, null);
+    const html = renderToStaticMarkup(React.createElement(cardModule().PayableInvoiceView, { row:noWallet, theme }));
+    assert.match(html, /Less Agent Wallet Before Rakeback/); assert.match(html, /Not Available/);
+    assert.doesNotMatch(html, /Credit Line Used/);
+    const partial = renderToStaticMarkup(React.createElement(cardModule().PayableInvoiceView, {
+        row: { ...credit, payer_name:'Agent', payee_name:'Club', status:'partial', paid:50, remaining:75 }, theme,
+    }));
+    assert.match(partial, /Agent Owes Club<\/div><div[^>]*>75\.00 /);
+    assert.match(partial, /Agent Top-Up At Issue<\/dt><dd[^>]*>125\.00/);
+});
+
 test('the message-only fallback keeps the union direction and never guesses a top-up direction', () => {
     const union = display.invoiceRowFromMeta({ invoice_type: 'union_weekly_squareup', invoice_id: 'i', invoice_number: 'N', amount: -50,
         lines: { union_name: 'Midway', club_name: 'KINGS CLUB', direction: 'union owes club', eco_amount: 50, rake_generated: null } });
@@ -161,6 +198,15 @@ test('the payer sees who must confirm and no button', () => {
     const html = renderToStaticMarkup(React.createElement(PayableInvoiceView, { row: row({ can_mark_paid: false }), theme, onMarkPaid: async () => { throw new Error('never'); } }));
     assert.match(html, /Awaiting KINGS CLUB To Confirm Payment/);
     assert.doesNotMatch(html, /<button/);
+});
+
+test('zero-at-issue notices show the result once while retaining both party names', () => {
+    const { PayableInvoiceView } = cardModule();
+    const invoice = row({ nothing_owed: true, owed: 0, paid: 0, remaining: 0 });
+    const html = renderToStaticMarkup(React.createElement(PayableInvoiceView, { row: invoice, theme }));
+    assert.equal(html.match(/Nothing Owed/g)?.length, 1);
+    assert.match(html, /PokerMogul · KINGS CLUB/);
+    assert.doesNotMatch(html, /Mark As Paid/);
 });
 
 test('a paid invoice shows its receipt and no action', () => {
@@ -217,7 +263,8 @@ test('the live card reads the current row, marks it paid once and flips to Paid;
     await press(tree, 'Confirm 1,234.50 Chips Received From PokerMogul');
     assert.match(text(render(element())), /PokerMogul Paid KINGS CLUB/, 'the card flips to Paid at once');
     await settle(); tree = render(element());
-    assert.match(text(tree), /Marked Paid By kingfish · Wed Dec 2, 5:31 PM CST/);
+    assert.match(text(tree), /kingfish Confirmed 1,234.50 Chips Received/);
+    assert.match(text(tree), /Wed Dec 2, 5:31 PM CST/);
     assert.equal(requests.filter(body => body.action === 'mark_paid').length, 1);
     assert.equal(buttons(tree).filter(b => b.props['data-invoice-action']).length, 0);
     const second = host(); current = row(); conflict = true; requests.length = 0;
@@ -228,27 +275,32 @@ test('the live card reads the current row, marks it paid once and flips to Paid;
     press(tree, 'Mark As Paid'); tree = second.render(element2());
     await press(tree, 'Confirm 1,234.50 Chips Received From PokerMogul');
     second.render(element2()); await settle();
-    assert.match(text(second.render(element2())), /Marked Paid By danimal/, 'a 409 shows the state someone else recorded');
+    assert.match(text(second.render(element2())), /danimal Confirmed 1,234.50 Chips Received/, 'a 409 shows the state someone else recorded');
 });
+
+const partialControlModule = (mock, receivablesRequest) => compile('../src/components/messenger/PartialInvoicePayment.js',
+    name => name === 'react' ? mock : name === '../../lib/invoiceDisplay.mjs' ? display
+        : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
 
 test('the Invoices folder lists every open invoice, marks one paid in two taps and leaves the payer row read-only', async () => {
     const { mock, render } = host();
     const requests = [];
-    const owed = [row(), row({ id: '33333333-3333-4333-8333-333333333333', number: 'CA-000124', payer_name: 'Lucky Agent', remaining: 40, owed: 100, paid: 60, status: 'partial' })];
+    const owed = [row({ kind: 'credit', calculation: { weekly_credit_basis: { version: 1, credit_line: 1500, agent_wallet_before_rakeback: 265.5 }, issued_amount: 1234.5 } }), row({ id: '33333333-3333-4333-8333-333333333333', number: 'CA-000124', payer_name: 'Lucky Agent', remaining: 40, owed: 100, paid: 60, status: 'partial' })];
     const owes = [row({ id: '44444444-4444-4444-8444-444444444444', number: 'CA-000125', payer_name: 'KINGS CLUB', payee_name: 'Midway Union', can_mark_paid: false, status: 'overdue' })];
     const receivablesRequest = async body => { requests.push(body); return body.action === 'outstanding'
         ? { ok: true, status: 200, data: { success: true, club: { id: CLUB, name: 'KINGS CLUB', is_union: false }, owed_to_club: owed, club_owes: owes, recently_paid: [], totals: { owed_to_club: 1274.5, club_owes: 1234.5 } } }
         : { ok: true, status: 200, data: { success: true, payments: [] } }; };
     const cards = cardModule(mock);
     const { default: Panel } = compile('../src/components/messenger/OutstandingInvoices.js', name => name === 'react' ? mock
-        : name === './AccountingInvoiceCard' ? cards : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
+        : name === './PartialInvoicePayment' ? partialControlModule(mock, receivablesRequest) : name === './AccountingInvoiceCard' ? cards : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
     const element = () => mock.createElement(Panel, { clubId: CLUB, clubName: 'KINGS CLUB', userId: 'u', theme });
     render(element()); await settle();
     let tree = render(element());
     const all = text(tree);
     for (const part of ['Outstanding Invoices', 'Owed To KINGS CLUB', '1,274.50 Chips', 'KINGS CLUB Owes', 'PokerMogul Owes KINGS CLUB',
-        'CA-000123 · Week Mon Nov 23 To Sun Nov 29, 2026 · Due Wed Dec 2, 2:00 AM CST', 'Paid 60.00 Of 100.00', 'Awaiting Midway Union To Confirm Payment', 'Mark All Paid (2)']) assert.ok(all.includes(part), part);
+        'CA-000123 · Week Mon Nov 23 To Sun Nov 29, 2026 · Due Wed Dec 2, 2:00 AM CST', 'Paid 60.00 Of 100.00', 'Less Agent Wallet Before Rakeback', '265.50', 'Awaiting Midway Union To Confirm Payment', 'Mark All Paid (2)']) assert.ok(all.includes(part), part);
     assert.equal(buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').length, 3, 'two rows and Mark All, none for the payer row');
+    assert.equal(buttons(tree).filter(b => text(b) === 'Record Partial Payment').length, 2, 'only the receiving side can record a partial payment');
     const markRow = buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').find(b => text(b) === 'Mark As Paid');
     markRow.props.onClick();
     tree = render(element());
@@ -267,7 +319,7 @@ test('an empty folder says so plainly', async () => {
     const { mock, render } = host();
     const receivablesRequest = async () => ({ ok: true, status: 200, data: { success: true, club: { id: CLUB, name: 'KINGS CLUB', is_union: false }, owed_to_club: [], club_owes: [], recently_paid: [], totals: { owed_to_club: 0, club_owes: 0 } } });
     const { default: Panel } = compile('../src/components/messenger/OutstandingInvoices.js', name => name === 'react' ? mock
-        : name === './AccountingInvoiceCard' ? cardModule(mock) : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
+        : name === './PartialInvoicePayment' ? partialControlModule(mock, receivablesRequest) : name === './AccountingInvoiceCard' ? cardModule(mock) : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
     const element = () => mock.createElement(Panel, { clubId: CLUB, theme });
     render(element()); await settle();
     assert.match(text(render(element())), /No Outstanding Invoices/);
@@ -311,4 +363,53 @@ test('the Invoices folder uses the outstanding list and the old weekly tracker i
         assert.doesNotMatch(source, /—/, `${file} has no em dash`);
         assert.doesNotMatch(source, /\p{Extended_Pictographic}/u, `${file} has no emoji`);
     }
+});
+
+test('partial receipt confirms a valid amount once and retries an uncertain request with its original identity', async () => {
+    const h = host();
+    const requests = [];
+    let changed = 0;
+    const Component = compile('../src/components/messenger/PartialInvoicePayment.js', name => {
+        if (name === 'react') return h.mock;
+        if (name.includes('invoiceDisplay')) return display;
+        if (name.includes('ReceivablesClient')) return { receivablesRequest: async body => {
+            const item = body.payments[0];
+            requests.push({ ...item });
+            if (requests.length === 1) throw new TypeError('Connection interrupted');
+            return { ok:true, data:{ success:true, payments:[{...item, success:true, chips_transferred:false, duplicate:true}] } };
+        }};
+        throw Error(name);
+    }).default;
+    const render = (change = {}) => h.render(React.createElement(Component, {
+        row:row(change), disabled:false, theme, onChanged: async () => { changed++; },
+    }));
+    assert.equal(render({can_mark_paid:false}), null);
+    press(render(), 'Record Partial Payment');
+    const fill = (index, value) => walk(render()).filter(n => n.type === 'input')[index].props.onChange({target:{value}});
+    const submitButton = () => buttons(render()).find(n => n.props.type === 'submit');
+    fill(0, '1234.51'); fill(1, 'receipt-117');
+    assert.equal(submitButton().props.disabled, true);
+    fill(0, '12.34'); fill(1, '  ');
+    assert.equal(submitButton().props.disabled, true);
+    fill(1, 'receipt-117');
+    const submit = () => render().props.onSubmit({preventDefault() {}});
+    await submit();
+    assert.match(text(render()), /Payment Unconfirmed/);
+    assert.ok(walk(render()).filter(n => n.type === 'input').every(n => n.props.disabled));
+    await submit();
+    assert.deepEqual(requests[0], requests[1]);
+    assert.equal(requests[0].amount, 12.34);
+    assert.equal(changed, 1);
+    assert.match(text(render()), /Record Partial Payment/);
+});
+
+test('historical payments without an itemized receipt preserve the paid record without a correction action', () => {
+    const { mock, render } = host();
+    const { default: Details } = compile('../src/components/messenger/InvoiceReceiptDetails.jsx', name => name === 'react' ? mock : display);
+    const view = render(mock.createElement(Details, {row: row({paid: 1200, receipts: []})}));
+    assert.match(text(view), /Recorded Without An Itemized Receipt/);
+    assert.equal(buttons(view).length, 0);
+    const legacy = render(mock.createElement(Details, {row: row({paid: 1200, receipts: [{amount:1200, by_name:'KingFish', can_correct:false, cannot_correct_reason:'Historical Receipt Is Read Only'}]})}));
+    assert.match(text(legacy), /Historical Receipt Is Read Only/);
+    assert.equal(buttons(legacy).length, 0);
 });

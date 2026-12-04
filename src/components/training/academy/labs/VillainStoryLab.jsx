@@ -31,9 +31,9 @@ import {
   VolumeX,
   XCircle,
 } from 'lucide-react';
-import Card from '../../Card';
+import AcademyHandDiagram from '../AcademyHandDiagram';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -68,7 +68,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     id: 'story-missed-draw-river-overbet',
     tag: 'Missed Flush Draw Overbet',
     title: 'Passive Check-Call Line Turns Into 2x River Bomb',
-    stakes: '6-Max 100 BB · Pot 14 BB Going To River',
+    stakes: '6-Max 100 BB · Pot 9.5 BB Going To River',
     heroPos: 'BTN',
     villainPos: 'BB',
     hero: [
@@ -88,7 +88,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '5.5 BB',
-        actionText: 'Hero opens BTN 2.5 BB with Ad Kc. Villain calls in the BB (no 3-bet).',
+        actionText: 'Hero opens to 2.5 BB on the button. The big blind calls.',
         funnelWidthPct: 86,
         funnelLabel: 'Preflop: Wide BB Defense (38% Range)',
         rangeBuckets: ['Pocket Pairs 22-TT', 'Suited Broadways', 'Weak Ax & 9x', 'Suited Connectors'],
@@ -98,36 +98,36 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '9.5 BB',
-        actionText: 'Flop Ah 9s 4s: Villain checks, Hero c-bets 33% pot, Villain calls smoothly.',
+        actionText: 'On Ah 9s 4s, the big blind checks. You bet 2 BB and get called.',
         funnelWidthPct: 54,
         funnelLabel: 'Flop Call: Pairs, Spade Draws & Wheel Gutshots',
-        rangeBuckets: ['Weak Ax (AJ-A5)', '9x & 4x Pairs', 'Spade Flush Draws', '5-3 / 6-5 Gutshots'],
+        rangeBuckets: ['Weak Ax (AJ-A5)', '9x & 4x Pairs', 'Spade Flush Draws', '5-3 Gutshots'],
       },
       {
         key: 'turn',
         label: 'Turn',
         boardCount: 4,
         potText: '9.5 BB',
-        actionText: 'Turn 2c (brick): Villain checks again. Hero checks back to control the pot.',
+        actionText: 'On 2c, both players check. An opponent with 5-3 has a straight.',
         funnelWidthPct: 40,
         funnelLabel: 'Turn Check: Capped Pairs & Unimproved Draws',
-        rangeBuckets: ['Medium Ax & 9x', 'Unimproved Spade Draws', 'Missed Gutshots'],
+        rangeBuckets: ['Medium Ax & 9x', 'Unimproved Spade Draws', '5-3 Straights'],
       },
       {
         key: 'river',
         label: 'River',
         boardCount: 5,
         potText: '28.5 BB (Facing 19 BB)',
-        actionText: 'River 7d (clean brick): Villain suddenly fires a massive 2x Pot Overbet!',
+        actionText: 'On 7d, the big blind bets 19 BB into 9.5 BB. You have seen this player use large river bluffs after missing a flush draw.',
         funnelWidthPct: 16,
         funnelLabel: 'River 2x Overbet: Polarized Busted Draws vs Rare Traps',
-        rangeBuckets: ['Busted Spade Flush Draws', 'Missed 6-5 / 5-3 Bluffs', 'Rare Slowplayed 44/99'],
+        rangeBuckets: ['Busted Spade Flush Draws', 'Made Straights With 6-5 Or 5-3', 'Rare Slowplayed 44/99'],
       },
     ],
     correctId: 'hero_call',
     explanation:
-      'Villain never 3-bet preflop (removing AA and AK) and played passively on both the flop and turn despite a wet two-spade board where sets usually raise for value. On the clean 2c 7d brick runout, every spade flush draw and straight draw missed. Best of all, your Ad Kc holds zero spades, so you unblock all of Villain busted spade bluffs. Call down confidently!',
-    keyTell: 'Unblocking missed flush draws against a passive line that suddenly overbets a brick river screams Hero Call.',
+      'Your ace and king beat the missed spade draws. You hold no spade, so none of those cards is blocked. An opponent can also hold 5-3 or 6-5 for a straight. Calling 19 makes a 47.5 BB pot and needs a win more than 40% of the time to show a profit. The observed bluffs are the reason to consider calling.',
+    keyTell: 'Compare the price with how often this specific opponent bluffs. The large bet alone cannot settle the decision.',
   },
   {
     id: 'story-utg-triple-barrel-dry',
@@ -153,7 +153,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '6.5 BB',
-        actionText: 'Villain opens UTG to 3 BB. Folds to Hero in the BB, who defends Qd Jd.',
+        actionText: 'The under-the-gun player opens to 3 BB. You call from the big blind.',
         funnelWidthPct: 60,
         funnelLabel: 'Preflop: Tight UTG Open (15% Range)',
         rangeBuckets: ['AA-77', 'AK, AQ, AJ, KQ', 'Suited Broadways'],
@@ -163,7 +163,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '13 BB',
-        actionText: 'Flop Qh 7c 2s (dry rainbow): Villain c-bets 50% pot, Hero calls with Top Pair.',
+        actionText: 'On Qh 7c 2s, you check. The opener bets 3.25 BB and you call with top pair.',
         funnelWidthPct: 44,
         funnelLabel: 'Flop C-Bet: Strong Overpairs, Top Pairs & Few Backdoors',
         rangeBuckets: ['AA, KK, QQ, 77', 'AQ, KQ', 'AK / AJ Backdoors'],
@@ -173,7 +173,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Turn',
         boardCount: 4,
         potText: '32.5 BB',
-        actionText: 'Turn Kd: Villain immediately fires a heavy 75% pot second barrel. Hero calls.',
+        actionText: 'On Kd, you check. The opener bets 9.75 BB and you call.',
         funnelWidthPct: 24,
         funnelLabel: 'Turn Barrel: King Smashes UTG Value Range',
         rangeBuckets: ['AK, KQ, KK', 'AA, QQ, 77', 'Almost Zero Natural Draws'],
@@ -183,7 +183,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'River',
         boardCount: 5,
         potText: '58.5 BB (Facing 26 BB)',
-        actionText: 'River 4h (brick): Villain stays relentless with an 80% pot third barrel.',
+        actionText: 'On 4h, you check. The opener bets 26 BB into 32.5 BB.',
         funnelWidthPct: 12,
         funnelLabel: 'River Triple Barrel: Pure Value-Heavy UTG Story',
         rangeBuckets: ['AK, KQ Two Pair', 'AA, KK, QQ, 77', 'Almost No Plausible Bluffs'],
@@ -198,7 +198,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     id: 'story-capped-turn-checkback',
     tag: 'Capped Turn Check-Back',
     title: 'Cutoff C-Bets Flop Then Checks Back Safe Turn',
-    stakes: '6-Max 100 BB · Pot 10 BB On River',
+    stakes: '6-Max 100 BB · Pot 9.5 BB On River',
     heroPos: 'BB',
     villainPos: 'CO',
     hero: [
@@ -218,7 +218,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '5.5 BB',
-        actionText: 'Villain opens CO to 2.5 BB. Hero defends BB with Kc Qd.',
+        actionText: 'The cutoff opens to 2.5 BB. You call from the big blind.',
         funnelWidthPct: 76,
         funnelLabel: 'Preflop: Standard CO Open (27% Range)',
         rangeBuckets: ['Pairs 22-AA', 'All Broadways', 'Suited Aces & Connectors'],
@@ -228,7 +228,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '9.5 BB',
-        actionText: 'Flop Kh 8d 3c (dry): Hero checks, Villain c-bets small (33% pot), Hero calls.',
+        actionText: 'On Kh 8d 3c, you check. The cutoff bets 2 BB and you call.',
         funnelWidthPct: 58,
         funnelLabel: 'Flop Small C-Bet: High-Frequency Range Bet',
         rangeBuckets: ['Strong Kx & Sets', 'Medium Pairs 99-QQ', '8x & Low Pairs', 'Overcard Air'],
@@ -238,7 +238,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Turn',
         boardCount: 4,
         potText: '9.5 BB',
-        actionText: 'Turn 5s (brick): Hero checks, and Villain checks back quickly in position.',
+        actionText: 'On 5s, you check and the cutoff checks behind.',
         funnelWidthPct: 32,
         funnelLabel: 'Turn Check-Back: Capped Range (No Monster Value)',
         rangeBuckets: ['Weak Kx (KJ, KT, K9)', 'Medium Pairs 99-JJ', '8x Bluff Catchers'],
@@ -248,7 +248,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'River',
         boardCount: 5,
         potText: '9.5 BB (Action On Hero)',
-        actionText: 'River 2h (brick): Action is on Hero first to act after Villain capped their hand.',
+        actionText: 'On 2h, you act first with top pair. The cutoff has called small river bets with weaker kings before.',
         funnelWidthPct: 24,
         funnelLabel: 'River Spot: Attack Villain Capped Medium Pairs',
         rangeBuckets: ['Weak Kx That Must Call', '8x & 99-JJ Showdown Hands', 'Very Few AA/AK/Sets'],
@@ -256,7 +256,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'value_raise',
     explanation:
-      'When Villain checks back a dry 5s turn in position, their range becomes heavily capped: monsters like AA, AK, KK, 88, and 33 almost always keep betting to build a pot. Their check-back bucket is packed with weaker Kings (KJ, KT, K9), 8x, and pocket pairs 99 through JJ. Do not check passively here; lead out with a crisp river value bet to get paid by worse pairs!',
+      'When Villain checks back the 5s turn in position, their range becomes heavily capped: monsters like AA, AK, KK, 88, and 33 almost always keep betting to build a pot. Their check-back bucket is packed with weaker Kings (KJ, KT, K9), 8x, and pocket pairs 99 through JJ. Do not check passively here; lead out with a crisp river value bet to get paid by worse pairs!',
     keyTell: 'When an aggressive opponent checks back a dry turn, their range is capped and ripe for a thin river value bet.',
   },
   {
@@ -283,7 +283,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '5.5 BB',
-        actionText: 'Hero opens CO 2.5 BB with Ah Qs. Villain defends the Big Blind.',
+        actionText: 'You open to 2.5 BB in the cutoff and the big blind calls.',
         funnelWidthPct: 84,
         funnelLabel: 'Preflop: Wide BB Defense (36% Range)',
         rangeBuckets: ['All Suited 8x & 5x', 'Offsuit A8, K8, 98', 'Small Pairs 22-88', 'Weak Ax'],
@@ -293,27 +293,27 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '9.5 BB',
-        actionText: 'Flop As 8d 5c: Villain checks, Hero c-bets 33% pot, Villain calls calmly.',
+        actionText: 'On As 8d 5c, the big blind checks. You bet 2 BB and get called.',
         funnelWidthPct: 54,
         funnelLabel: 'Flop Call: Ax, 8x Middle Pairs, 5x & 76s',
-        rangeBuckets: ['Weak Ax', '8x Middle Pairs', '55 / 5x Pairs', '76s Gutshots'],
+        rangeBuckets: ['Weak Ax', '8x Middle Pairs', '55 / 5x Pairs', '76s Straight Draws'],
       },
       {
         key: 'turn',
         label: 'Turn',
         boardCount: 4,
         potText: '47.5 BB',
-        actionText: 'Turn 8c (middle card pairs): Hero bets 66% pot; Villain check-raises 3x! Hero calls.',
+        actionText: 'On 8c, the big blind checks. You bet 6 BB, the big blind raises to 19 BB, and you call.',
         funnelWidthPct: 18,
-        funnelLabel: 'Turn 3x Check-Raise: Polarized Trips & Full Houses',
-        rangeBuckets: ['8x Trips (A8, K8, 98, 87)', '55 Full House', 'Very Rare 76c'],
+        funnelLabel: 'Turn Check-Raise: Polarized Trips & Full Houses',
+        rangeBuckets: ['8x Trips (K8, 98, 87)', 'A8 Or 55 Full House', 'Possible 76c Draw'],
       },
       {
         key: 'river',
         label: 'River',
         boardCount: 5,
-        potText: '100 BB (Facing All-In)',
-        actionText: 'River 3h (brick): Villain instantly shoves remaining stack all-in for 1.1x pot.',
+        potText: '124 BB (Facing 76.5 BB All-In)',
+        actionText: 'On 3h, the big blind bets the remaining 76.5 BB into 47.5 BB. You face an all-in.',
         funnelWidthPct: 10,
         funnelLabel: 'River Jam: Overwhelmingly 8x Trips & Full Houses',
         rangeBuckets: ['Trips 8x (Many Combos)', '55 Full House', 'Almost Zero Turn X/R Bluffs'],
@@ -321,7 +321,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'value_heavy',
     explanation:
-      'A passive BB defender who flat-calls an Ace-high flop and suddenly explodes with a 3x turn check-raise the exact moment the middle card pairs (8c) is telling the truest value story in poker. Big Blind ranges hold tons of 8x combos (A8, K8, Q8s, J8s, T8s, 98, 87s, 86s) plus 55. Top Pair Good Kicker is crushed here; make the disciplined fold.',
+      'A passive BB defender who flat-calls an Ace-high flop and suddenly explodes with a turn check-raise the exact moment the middle card pairs (8c) is telling the truest value story in poker. Big Blind ranges hold tons of 8x combos (A8, K8, Q8s, J8s, T8s, 98, 87s, 86s) plus 55. Top Pair Good Kicker is crushed here; make the disciplined fold.',
     keyTell: 'A turn check-raise on a middle-card pairing card followed by a river jam is massively under-bluffed. Fold one pair.',
   },
   {
@@ -348,7 +348,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '6 BB',
-        actionText: 'Hero opens BTN 2.5 BB with Qd Qc. Villain calls in SB (capped, no 3-bet).',
+        actionText: 'You open to 2.5 BB on the button. The small blind calls and the big blind folds.',
         funnelWidthPct: 68,
         funnelLabel: 'Preflop: Capped SB Flat (20% Range)',
         rangeBuckets: ['Pocket Pairs 33-TT', 'Suited Broadways', 'Suited Connectors', 'No AA / KK'],
@@ -358,7 +358,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '12 BB',
-        actionText: 'Flop Js 7h 3h: Villain checks, Hero bets 50% pot, Villain calls.',
+        actionText: 'On Js 7h 3h, the small blind checks. You bet 3 BB and get called.',
         funnelWidthPct: 46,
         funnelLabel: 'Flop Call: Jx, 7x, Heart Flush Draws & Floats',
         rangeBuckets: ['Top Pair Jx (KJ, QJ, JT)', 'Heart Flush Draws', '88-TT & 7x'],
@@ -368,7 +368,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Turn',
         boardCount: 4,
         potText: '12 BB',
-        actionText: 'Turn 2c (brick): Villain checks again. Hero checks back to trap and control.',
+        actionText: 'On 2c, both players check.',
         funnelWidthPct: 36,
         funnelLabel: 'Turn Check: One-Pair Hands & Unimproved Hearts',
         rangeBuckets: ['One-Pair Jx & 7x', 'Missed Heart Draws', 'Overcard Floats'],
@@ -378,7 +378,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'River',
         boardCount: 5,
         potText: '31 BB (Facing 19 BB)',
-        actionText: 'River 2s (pairs the 2; zero flushes or straights possible): Villain bombs 1.6x pot!',
+        actionText: 'On 2s, the small blind bets 19 BB into 12 BB. You have seen this opponent take this line with missed hearts.',
         funnelWidthPct: 14,
         funnelLabel: 'River Overbet: Busted Heart Draws Trying To Steal',
         rangeBuckets: ['Missed Heart Flush Draws (AhKh-6h5h)', 'Random Air Floats', 'Almost Zero 2x Combos'],
@@ -386,7 +386,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'hero_call',
     explanation:
-      'Trace Villain story: they flatted SB preflop (removing AA, KK, and almost all JJ), checked both flop and turn on a wet two-heart board (sets 77 and 33 almost never check twice), and almost never flat SB with weak 2x hands (especially with two Deuces already on the board!). Meanwhile zero flushes and zero straights are possible on Js 7h 3h 2c 2s, and every heart draw bricked. Holding Qd Qc with zero hearts makes this a pure Hero Call!',
+      'The missed hearts give this opponent possible bluffs. Your queens beat a single pair of jacks, but a deuce can make trips and a set from the flop can make a full house. Calling 19 makes a 50 BB pot. You need to win more than 38% of the time. Use what you have seen this player do with missed draws.',
     keyTell: 'Count the value combos Villain can actually hold before folding an overpair on a zero-straight, zero-flush brick river.',
   },
   {
@@ -413,7 +413,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '5.5 BB',
-        actionText: 'Hero opens BTN 2.5 BB with Ac Jc. Villain calls in the Big Blind.',
+        actionText: 'You open to 2.5 BB on the button. The big blind calls.',
         funnelWidthPct: 84,
         funnelLabel: 'Preflop: Wide BB Defense (38% Range)',
         rangeBuckets: ['All Jx, 9x, 6x Hands', 'Small & Medium Pairs', 'Suited Connectors'],
@@ -423,7 +423,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '11 BB',
-        actionText: 'Flop Js 6d 2c: Villain checks, Hero bets 50% pot, Villain calls.',
+        actionText: 'On Js 6d 2c, the big blind checks. You bet 2.75 BB and get called.',
         funnelWidthPct: 50,
         funnelLabel: 'Flop Call: Jx, 6x, Pocket Pairs & Backdoors',
         rangeBuckets: ['Jx (QJ, JT, J8, J7)', '6x & 77-88', 'Overcard Floats'],
@@ -433,7 +433,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Turn',
         boardCount: 4,
         potText: '28 BB',
-        actionText: 'Turn 9s (adds backdoor spades): Villain checks, Hero bets 66% pot, Villain calls without raising.',
+        actionText: 'On 9s, the big blind checks. You bet 8.5 BB and get called.',
         funnelWidthPct: 28,
         funnelLabel: 'Turn Call (No Raise): Heavily Capped One-Pair Range',
         rangeBuckets: ['Worse Jx (QJ, JT, J8)', '9x Pairs (T9, 98)', 'Spade Draws & 77-88'],
@@ -443,7 +443,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'River',
         boardCount: 5,
         potText: '28 BB (Action On Hero)',
-        actionText: 'River 4d (total brick, zero flushes or straights): Villain checks a third time!',
+        actionText: 'On 4d, the big blind checks. An opponent with 5-3 makes a straight. This player has also called river bets with weaker jacks.',
         funnelWidthPct: 18,
         funnelLabel: 'River Check: Capped Bluff-Catchers Ready To Pay Value',
         rangeBuckets: ['Worse Jx (KJ, QJ, JT, J8)', 'Sticky 9x & 77-88', 'Rarely Sets Or Two Pair'],
@@ -451,8 +451,8 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'value_raise',
     explanation:
-      'On Js 6d 2c 9s 4d, no flush and no straight can even exist! Villain checked and called both flop and turn without ever check-raising a set or two pair (J9, 66, 22). Their triple-check line caps them squarely at worse one-pair hands like QJ, JT, J8, T9, and 98. Checking back Top Pair Top Kicker here leaves huge value on the table; fire a confident 55% to 65% river Value Bet!',
-    keyTell: 'Do not miss thin third-street value bets when Villain checks three times on a brick runout.',
+      'Your A-J can get called by K-J or Q-J. The 4d also completes a straight for 5-3, and a set or two pair remains possible. A small value bet targets the weaker hands this opponent has shown they will call with.',
+    keyTell: 'Before betting for value, name a worse hand that can call and a better one the opponent could still hold.',
   },
   {
     id: 'story-btn-flush-completes-turn-river',
@@ -478,7 +478,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '6.5 BB',
-        actionText: 'Hero opens CO 2.5 BB with Kh Qd. Villain flat-calls on the Button.',
+        actionText: 'You open to 2.5 BB in the cutoff. The button calls and both blinds fold.',
         funnelWidthPct: 72,
         funnelLabel: 'Preflop: BTN Flat Range (Loaded With Suited Clubs)',
         rangeBuckets: ['Suited Aces (AcXc)', 'Suited Connectors & Gappers', 'Pocket Pairs 22-TT', 'Broadways'],
@@ -488,7 +488,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '13 BB',
-        actionText: 'Flop Kc 8h 4c: Hero c-bets 50% pot, Villain smoothly calls in position.',
+        actionText: 'On Kc 8h 4c, you bet 3.25 BB and the button calls.',
         funnelWidthPct: 48,
         funnelLabel: 'Flop Call: Club Flush Draws, Kx, 8x & Sets',
         rangeBuckets: ['Club Flush Draws', 'Medium Kx (KJ, KT)', 'Sets 88 & 44', 'QJs / J9s Backdoors'],
@@ -498,7 +498,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Turn',
         boardCount: 4,
         potText: '30 BB',
-        actionText: 'Turn Tc (3rd club completes flushes): Hero checks; Villain fires 66% pot. Hero calls.',
+        actionText: 'On Tc, you check. The button bets 8.5 BB and you call.',
         funnelWidthPct: 26,
         funnelLabel: 'Turn Bet: Flushes, KT Two Pair & Sets Step Forward',
         rangeBuckets: ['Made Club Flushes', 'KT Two Pair', 'Sets 88 & 44', 'Single Ac Blocker Semi-Bluffs'],
@@ -508,7 +508,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'River',
         boardCount: 5,
         potText: '52.5 BB (Facing 22.5 BB)',
-        actionText: 'River 2d (brick): Hero checks; Villain fires a crisp 75% pot river value bet.',
+        actionText: 'On 2d, you check. The button bets 22.5 BB into 30 BB.',
         funnelWidthPct: 14,
         funnelLabel: 'River 75% Bet: Classic Value-Heavy Flush / Two-Pair Story',
         rangeBuckets: ['Made Club Flushes (Many Combos)', 'KT Two Pair', 'Sets 88 / 44'],
@@ -523,7 +523,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     id: 'story-co-brick-allin-zero-straights',
     tag: 'Zero-Straight Zero-Flush Brick Jam',
     title: 'Cutoff Flats Twice Then Shoves 2.2x Pot On Total Brick River',
-    stakes: '6-Max 100 BB · Facing 2.2x Pot River Jam',
+    stakes: '6-Max 69.25 BB · Facing 2.2x Pot River Jam',
     heroPos: 'HJ',
     villainPos: 'CO',
     hero: [
@@ -543,7 +543,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Preflop',
         boardCount: 0,
         potText: '6.5 BB',
-        actionText: 'Hero opens HJ 2.5 BB with Ad As. Villain flat-calls in the Cutoff (no 3-bet).',
+        actionText: 'You open to 2.5 BB in the hijack. The cutoff calls and both blinds fold.',
         funnelWidthPct: 70,
         funnelLabel: 'Preflop: CO Flat Range (Suited Clubs & Mid Pairs)',
         rangeBuckets: ['Pairs 22-JJ', 'Suited Broadways (KQc-JTc)', 'Suited Connectors (76c-54c)'],
@@ -553,7 +553,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Flop',
         boardCount: 3,
         potText: '13 BB',
-        actionText: 'Flop Qh 8c 3c: Hero c-bets 50% pot, Villain calls in position.',
+        actionText: 'On Qh 8c 3c, you bet 3.25 BB and the cutoff calls.',
         funnelWidthPct: 52,
         funnelLabel: 'Flop Call: Qx, Club Flush Draws & 8x',
         rangeBuckets: ['Club Flush Draws (KcJc-5c4c)', 'Top Pair Qx', '8x & 99-JJ'],
@@ -563,7 +563,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'Turn',
         boardCount: 4,
         potText: '26 BB',
-        actionText: 'Turn 2d (brick): Hero bets 50% pot, Villain calls smoothly without raising.',
+        actionText: 'On 2d, you bet 6.5 BB and the cutoff calls.',
         funnelWidthPct: 32,
         funnelLabel: 'Turn Call: One-Pair Qx & Unimproved Club Draws',
         rangeBuckets: ['Club Flush Draws', 'One-Pair Qx', '8x Bluff Catchers'],
@@ -573,7 +573,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         label: 'River',
         boardCount: 5,
         potText: '83 BB (Facing 57 BB Jam)',
-        actionText: 'River 7s (total brick: zero flushes and zero straights possible): Hero checks to induce; Villain shoves 2.2x pot!',
+        actionText: 'On 7s, you check and the cutoff bets the remaining 57 BB into 26 BB. You have seen this player shove missed draws before.',
         funnelWidthPct: 12,
         funnelLabel: 'River 2.2x Jam: Polarized Busted Club Draws vs Thin Traps',
         rangeBuckets: ['Missed Club Draws (KcJc, KcTc, JcTc, Tc9c, 6c5c)', 'Rare Slowplayed 88/33'],
@@ -581,13 +581,14 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'hero_call',
     explanation:
-      'Read the board texture carefully: on Qh 8c 3c 2d 7s, ZERO flushes and ZERO straights can exist! Villain flatted preflop (removing QQ almost always) and refused to raise flop or turn on a club-draw board where sets 88 and 33 normally charge draws. Shoving 2.2x pot after Hero checks the 7s brick screams desperate busted club flush draws, and your Ad As holds zero clubs to block them. Snap Hero Call!',
-    keyTell: 'When zero flushes and zero straights complete and your hand unblocks every busted flush draw, snap-call overbet river jams.',
+      'No flush or straight is possible on this board. Your aces beat missed clubs, but two pair and sets beat you. Calling 57 makes a 140 BB pot and needs a win more than about 41% of the time. The useful clue is this opponent’s past large bluffs, not just the river card.',
+    keyTell: 'A missed draw makes a bluff possible. The price and the opponent’s actual bluffing frequency determine whether to call.',
   },
 ]);
 
 export default function VillainStoryLab({
   onComplete,
+  courseContext,
   soundEnabled = true,
 }) {
   const arenaTheme = useClubArenaTableTheme('NLH');
@@ -627,42 +628,27 @@ export default function VillainStoryLab({
       const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
       const durationSec = Math.max(1, Math.round((Date.now() - runStartRef.current) / 1000));
 
-      recordAcademyFunnelEvent({
-        eventType: 'lab_complete',
-        labId: 'villain-story',
-        result: `story_reading_${accuracyPct}pct`,
-        durationSec,
-      });
-
-      try {
-        if (getAccessToken()) {
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'villain-story',
-              mode: 'story_reading',
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-              durationSec,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({
+      if (!courseContext) {
+        recordAcademyFunnelEvent({
+          eventType: 'lab_complete',
           labId: 'villain-story',
-          mode: 'story_reading',
-          correctCount,
-          totalCount,
-          accuracyPct,
+          result: `story_reading_${accuracyPct}pct`,
+          durationSec,
         });
       }
+
+      return reportAcademyLabRun(onComplete, {
+        labId: 'villain-story',
+        mode: 'story_reading',
+        correctCount,
+        totalCount,
+        accuracyPct,
+        bestStreak: bestStreakVal,
+        durationSec,
+        completed: true,
+      });
     },
-    [onComplete]
+    [courseContext, onComplete]
   );
 
   const spot = VILLAIN_STORY_SPOTS[spotIdx];
@@ -914,9 +900,7 @@ export default function VillainStoryLab({
                 padding: '18px 14px',
                 borderRadius: 8,
                 border: '2px solid #283654',
-                background:
-                  arenaTheme?.feltLayers ||
-                  'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
+                background: '#081829',
                 display: 'grid',
                 gap: 14,
               }}
@@ -957,7 +941,7 @@ export default function VillainStoryLab({
                     disabled={activeStreetIdx === 0}
                     aria-label="Previous Street"
                     style={{
-                      minHeight: 34,
+                      minHeight: 44,
                       minWidth: 34,
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.32)',
@@ -980,7 +964,7 @@ export default function VillainStoryLab({
                         aria-pressed={isCurrent}
                         onClick={() => setActiveStreetIdx(sIdx)}
                         style={{
-                          minHeight: 34,
+                          minHeight: 44,
                           padding: '0 10px',
                           borderRadius: 6,
                           border: isCurrent
@@ -1003,7 +987,7 @@ export default function VillainStoryLab({
                     disabled={activeStreetIdx === 3}
                     aria-label="Next Street"
                     style={{
-                      minHeight: 34,
+                      minHeight: 44,
                       minWidth: 34,
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.32)',
@@ -1020,83 +1004,9 @@ export default function VillainStoryLab({
                 </div>
               </div>
 
-              {/* Community Board + Hero Cards */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                  gap: 12,
-                  alignItems: 'center',
-                }}
-              >
-                <div style={{ textAlign: 'center' }}>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#E2E8F0',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      marginBottom: 8,
-                    }}
-                  >
-                    Board ({currentStreet.label} · Pot {currentStreet.potText})
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
-                    {spot.board.map((c, bIdx) => {
-                      const isFaceUp = bIdx < dealtBoardCount;
-                      return (
-                        <Card
-                          key={`${spot.id}-b-${c.rank}${c.suit}`}
-                          rank={c.rank}
-                          suit={c.suit}
-                          faceDown={!isFaceUp}
-                          size="small"
-                          animate="none"
-                          fourColorDeck={prefs.fourColorDeck}
-                          cardBackUrl={arenaTheme?.cardBackUrl}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    textAlign: 'center',
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    background: 'rgba(6, 16, 31, 0.8)',
-                    border: '1px solid rgba(56, 189, 248, 0.34)',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#00D4FF',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      marginBottom: 8,
-                    }}
-                  >
-                    Your Hand ({spot.heroPos})
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-                    {spot.hero.map((c) => (
-                      <Card
-                        key={`${spot.id}-h-${c.rank}${c.suit}`}
-                        rank={c.rank}
-                        suit={c.suit}
-                        size="medium"
-                        animate="none"
-                        fourColorDeck={prefs.fourColorDeck}
-                        cardBackUrl={arenaTheme?.cardBackUrl}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <AcademyHandDiagram hero={spot.hero} board={spot.board.slice(0, dealtBoardCount)}
+                heroPosition={spot.heroPos} opponents={[spot.villainPos]}
+                fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
 
               {/* Active Street Action Highlight */}
               <div

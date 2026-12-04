@@ -342,8 +342,152 @@ export function buildPioV31RangeMatrix(read) {
   };
 }
 
+const EQUITY_BUCKET_LABELS = Object.freeze([
+  '80-100% (Nuts)',
+  '60-80% (Strong)',
+  '40-60% (Medium)',
+  '20-40% (Weak)',
+  '0-20% (Air)',
+]);
+
+const HAND_VALUE_CAT_DIV = 16 ** 5;
+
+const STRAIGHT_WINDOW_MASKS = (() => {
+  const masks = [];
+  for (let high = 12; high >= 4; high -= 1) masks.push(0b11111 << (high - 4));
+  masks.push(0b1000000001111); // A-2-3-4-5 wheel
+  return masks;
+})();
+
+function outsToImproveProb(outs, cardsToCome) {
+  if (outs <= 0) return 0;
+  if (cardsToCome <= 1) return Math.min(0.48, outs / 46);
+  const miss1 = Math.max(0, 47 - outs) / 47;
+  const miss2 = Math.max(0, 46 - outs) / 46;
+  return Math.min(0.64, 1 - miss1 * miss2);
+}
+
 /**
- * Deterministic blocker & current-board strength analysis across all 3 streets.
+ * Compute exact draw profile (flush draw, backdoor flush draw, OESD/gutshot
+ * straight draw with flush overlap dedup, and overcard equity) for one concrete
+ * 2-card holding on a flop or turn board.
+ */
+function computeComboDrawProfile(lowCode, highCode, boardCodes, val) {
+  const cat = Math.floor(val / HAND_VALUE_CAT_DIV);
+  const cardsToCome = Math.max(0, 5 - boardCodes.length);
+  if (cardsToCome === 0 || cat >= 5) {
+    return { cat, flushDrawProb: 0, straightDrawProb: 0, overcardProb: 0, strongDrawProb: 0 };
+  }
+
+  const r1 = lowCode >> 2;
+  const r2 = highCode >> 2;
+  const s1 = lowCode & 3;
+  const s2 = highCode & 3;
+  const suitCounts = [0, 0, 0, 0];
+  const boardSuitCounts = [0, 0, 0, 0];
+  let boardRankMask = 0;
+  let maxBoardRank = -1;
+  for (let i = 0; i < boardCodes.length; i += 1) {
+    const c = boardCodes[i];
+    const r = c >> 2;
+    const s = c & 3;
+    suitCounts[s] += 1;
+    boardSuitCounts[s] += 1;
+    boardRankMask |= 1 << r;
+    if (r > maxBoardRank) maxBoardRank = r;
+  }
+  suitCounts[s1] += 1;
+  suitCounts[s2] += 1;
+
+  // Flush draw (4 to a flush with >= 1 hole card) + flop backdoor flush draw (3 to a flush)
+  let flushSuit = -1;
+  let flushOuts = 0;
+  for (let s = 0; s < 4; s += 1) {
+    const holeInSuit = (s1 === s ? 1 : 0) + (s2 === s ? 1 : 0);
+    if (holeInSuit === 0) continue;
+    if (suitCounts[s] === 4) {
+      flushSuit = s;
+      flushOuts = 9;
+      break;
+    }
+    if (cardsToCome === 2 && suitCounts[s] === 3 && boardSuitCounts[s] < 3) {
+      flushOuts = Math.max(flushOuts, 1.5);
+    }
+  }
+
+  // Straight draws (OESD = 8 outs, double gutshot = 8 outs, gutshot = 4 outs)
+  let straightOuts = 0;
+  if (cat < 4) {
+    const combinedMask = boardRankMask | (1 << r1) | (1 << r2);
+    let completingRanks = 0;
+    for (let addRank = 0; addRank < 13; addRank += 1) {
+      if (combinedMask & (1 << addRank)) continue;
+      const withAdd = combinedMask | (1 << addRank);
+      const boardWithAdd = boardRankMask | (1 << addRank);
+      let makesHoleStraight = false;
+      for (let w = 0; w < STRAIGHT_WINDOW_MASKS.length; w += 1) {
+        const need = STRAIGHT_WINDOW_MASKS[w];
+        if ((withAdd & need) === need && (boardWithAdd & need) !== need) {
+          makesHoleStraight = true;
+          break;
+        }
+      }
+      if (makesHoleStraight) completingRanks += 1;
+    }
+    if (completingRanks > 0) {
+      // Subtract 1 card per completing rank if it overlaps our active flush draw suit
+      const cardsPerRank = flushSuit >= 0 ? 3 : 4;
+      straightOuts = completingRanks * cardsPerRank;
+    }
+  }
+
+  // Overcard equity for unpaired hands (discounted for domination/two-pair)
+  let overcardOuts = 0;
+  if (cat === 0) {
+    const overs = (r1 > maxBoardRank ? 1 : 0) + (r2 > maxBoardRank ? 1 : 0);
+    overcardOuts = overs === 2 ? 4.5 : overs === 1 ? 2.2 : 0;
+  }
+
+  const flushDrawProb = outsToImproveProb(flushOuts, cardsToCome);
+  const straightDrawProb = outsToImproveProb(straightOuts, cardsToCome);
+  const strongDrawProb = outsToImproveProb(flushOuts + straightOuts, cardsToCome);
+  const overcardProb = outsToImproveProb(overcardOuts, cardsToCome);
+  return { cat, flushDrawProb, straightDrawProb, overcardProb, strongDrawProb };
+}
+
+/**
+ * Symmetric pairwise flop/turn equity between two non-overlapping holdings,
+ * combining made-hand rank with draw equity (`pairEq(h, v) + pairEq(v, h) === 1`).
+ */
+function flopTurnPairEquity(h, v) {
+  if (h.val === v.val) {
+    return Math.max(0.05, Math.min(0.95, 0.5 + 0.45 * (h.strongDrawProb - v.strongDrawProb)));
+  }
+  const ahead = h.val > v.val ? h : v;
+  const behind = h.val > v.val ? v : h;
+  let behindLive = 0;
+  if (ahead.cat >= 6) {
+    behindLive = 0;
+  } else if (ahead.cat === 5) {
+    behindLive = behind.flushDrawProb * 0.15;
+  } else if (ahead.cat === 4) {
+    behindLive = behind.flushDrawProb;
+  } else if (ahead.cat >= 2) {
+    // Two pair / trips: flush & straight draws live, discounted slightly for board-pair redraws
+    const redrawDiscount = ahead.cat >= 3 ? 0.78 : 0.88;
+    behindLive = behind.strongDrawProb * redrawDiscount;
+  } else {
+    behindLive = Math.min(0.65, behind.strongDrawProb + behind.overcardProb * (ahead.cat === 1 ? 0.75 : 0.9));
+  }
+  const aheadWin = Math.max(0.25, Math.min(1, 1 - behindLive * (1 - 0.25 * ahead.strongDrawProb)));
+  return h.val > v.val ? aheadWin : 1 - aheadWin;
+}
+
+/**
+ * Deterministic blocker & range-vs-range equity analysis across all 3 streets.
+ * River uses exact showdown enumeration (`pioV31RangeMetrics`); flop and turn
+ * use exact card removal plus draw-aware pairwise equity (flush draws, OESD,
+ * gutshots, combo draws) and emit the unified 5-element `equityBuckets` array.
  */
 function computeBlockerAndRangeEdge(read, holding) {
   const { spot, node } = read;
@@ -357,7 +501,7 @@ function computeBlockerAndRangeEdge(read, holding) {
   const heroCodes = Array.isArray(holding) && holding.length === 2 ? holding.map(cardCode) : [];
   const heroSet = new Set(heroCodes);
 
-  // Evaluate current-board made hand strength for every reached villain combo
+  // Evaluate current-board strength & draw profile for every reached villain combo
   const vCombos = [];
   let vTotalWeight = 0;
   let vBlockedWeight = 0;
@@ -370,7 +514,15 @@ function computeBlockerAndRangeEdge(read, holding) {
       if (!Number.isFinite(w) || w <= 0.005) continue;
       const val = handValue([high, low, ...board]);
       const blocked = heroSet.has(high) || heroSet.has(low);
-      vCombos.push({ val, weight: w, blocked });
+      const draw = board.length < 5 ? computeComboDrawProfile(low, high, board, val) : null;
+      vCombos.push({
+        a: low,
+        b: high,
+        val,
+        weight: w,
+        blocked,
+        ...(draw || {}),
+      });
       vTotalWeight += w;
       if (blocked) vBlockedWeight += w;
     }
@@ -393,7 +545,7 @@ function computeBlockerAndRangeEdge(read, holding) {
   const totalBlockedPct = +(vBlockedWeight / vTotalWeight * 100).toFixed(1);
   const topValueBlockedPct = vTopWeight > 0 ? +(vTopBlocked / vTopWeight * 100).toFixed(1) : null;
 
-  // River gets exact showdown metrics; flop/turn gets current-board made-hand edge
+  // River gets exact showdown metrics; flop/turn gets card-removal + draw-aware equity
   let rangeMetrics = null;
   if (board.length === 5) {
     rangeMetrics = pioV31RangeMetrics(read);
@@ -405,78 +557,72 @@ function computeBlockerAndRangeEdge(read, holding) {
         if (boardSet.has(low)) continue;
         const idx = (high * (high - 1)) / 2 + low;
         const w = heroReach[idx];
-        if (!Number.isFinite(w) || w <= 0.01) continue;
-        hCombos.push({ a: low, b: high, weight: w, val: handValue([high, low, ...board]) });
+        if (!Number.isFinite(w) || w <= 0.005) continue;
+        const val = handValue([high, low, ...board]);
+        const draw = computeComboDrawProfile(low, high, board, val);
+        hCombos.push({ a: low, b: high, weight: w, val, ...draw });
       }
     }
     if (hCombos.length > 0 && vCombos.length > 0) {
-      // Sample-free exact rank comparison using sorted villain values (O((H+V) log V))
-      const vVals = vCombos.map((c) => c.val).reverse(); // ascending
-      const vW = vCombos.map((c) => c.weight).reverse();
-      const prefix = new Array(vVals.length + 1).fill(0);
-      for (let i = 0; i < vVals.length; i += 1) prefix[i + 1] = prefix[i] + vW[i];
-      const totalV = prefix[vVals.length];
+      const hBuckets = [0, 0, 0, 0, 0];
+      const vBuckets = [0, 0, 0, 0, 0];
+      const bucketIdxOf = (eq) => (eq >= 0.8 ? 0 : eq >= 0.6 ? 1 : eq >= 0.4 ? 2 : eq >= 0.2 ? 3 : 4);
+
+      const vWonArr = new Float64Array(vCombos.length);
+      const vTotArr = new Float64Array(vCombos.length);
       let hEqSum = 0;
       let hW = 0;
       let hNutW = 0;
-      const hBuckets = { nuts: 0, strong: 0, medium: 0, weak: 0, air: 0 };
-      const vBuckets = { nuts: 0, strong: 0, medium: 0, weak: 0, air: 0 };
-      const addBucket = (b, eq, w) => {
-        if (eq >= 0.8) b.nuts += w;
-        else if (eq >= 0.6) b.strong += w;
-        else if (eq >= 0.4) b.medium += w;
-        else if (eq >= 0.2) b.weak += w;
-        else b.air += w;
-      };
-      for (const h of hCombos) {
-        let lo = 0; let hi = vVals.length;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (vVals[mid] < h.val) lo = mid + 1; else hi = mid; }
-        const less = prefix[lo];
-        let lo2 = lo; let hi2 = vVals.length;
-        while (lo2 < hi2) { const mid = (lo2 + hi2) >> 1; if (vVals[mid] <= h.val) lo2 = mid + 1; else hi2 = mid; }
-        const tie = prefix[lo2] - less;
-        const eq = (less + 0.5 * tie) / totalV;
+
+      for (let i = 0; i < hCombos.length; i += 1) {
+        const h = hCombos[i];
+        let won = 0;
+        let tot = 0;
+        for (let j = 0; j < vCombos.length; j += 1) {
+          const v = vCombos[j];
+          // Exact card removal: hero and villain cannot share any card
+          if (h.a === v.a || h.a === v.b || h.b === v.a || h.b === v.b) continue;
+          const share = flopTurnPairEquity(h, v);
+          won += v.weight * share;
+          tot += v.weight;
+          vWonArr[j] += h.weight * (1 - share);
+          vTotArr[j] += h.weight;
+        }
+        if (tot <= 0) continue;
+        const eq = won / tot;
         hEqSum += h.weight * eq;
         hW += h.weight;
         if (eq >= 0.8) hNutW += h.weight;
-        addBucket(hBuckets, eq, h.weight);
+        hBuckets[bucketIdxOf(eq)] += h.weight;
       }
-      // Symmetric villain nut-share & strength buckets vs Hero's sorted range
-      const hSorted = [...hCombos].sort((a, b) => a.val - b.val);
-      const hVals = hSorted.map((c) => c.val);
-      const hPrefix = new Array(hVals.length + 1).fill(0);
-      for (let i = 0; i < hVals.length; i += 1) hPrefix[i + 1] = hPrefix[i] + hSorted[i].weight;
-      const totalH = hPrefix[hVals.length] || 1;
+
+      let vW = 0;
       let vNutW = 0;
-      for (const v of vCombos) {
-        let lo = 0; let hi = hVals.length;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (hVals[mid] < v.val) lo = mid + 1; else hi = mid; }
-        const less = hPrefix[lo];
-        let lo2 = lo; let hi2 = hVals.length;
-        while (lo2 < hi2) { const mid = (lo2 + hi2) >> 1; if (hVals[mid] <= v.val) lo2 = mid + 1; else hi2 = mid; }
-        const tie = hPrefix[lo2] - less;
-        const vEq = (less + 0.5 * tie) / totalH;
+      for (let j = 0; j < vCombos.length; j += 1) {
+        if (vTotArr[j] <= 0) continue;
+        const v = vCombos[j];
+        const vEq = vWonArr[j] / vTotArr[j];
+        vW += v.weight;
         if (vEq >= 0.8) vNutW += v.weight;
-        addBucket(vBuckets, vEq, v.weight);
+        vBuckets[bucketIdxOf(vEq)] += v.weight;
       }
-      if (hW > 0) {
+
+      if (hW > 0 && vW > 0) {
         const heroRangeEquity = hEqSum / hW;
         const heroNutShare = hNutW / hW;
-        const villainNutShare = vNutW / totalV;
-        const norm = (b, denom) => ({
-          nutsPct: +((b.nuts / denom) * 100).toFixed(1),
-          strongPct: +((b.strong / denom) * 100).toFixed(1),
-          mediumPct: +((b.medium / denom) * 100).toFixed(1),
-          weakPct: +((b.weak / denom) * 100).toFixed(1),
-          airPct: +((b.air / denom) * 100).toFixed(1),
-        });
+        const villainNutShare = vNutW / vW;
+        const equityBuckets = EQUITY_BUCKET_LABELS.map((label, idx) => ({
+          label,
+          heroPct: +((hBuckets[idx] / hW) * 100).toFixed(1),
+          villainPct: +((vBuckets[idx] / vW) * 100).toFixed(1),
+        }));
         rangeMetrics = {
           heroRangeEquity,
           villainRangeEquity: 1 - heroRangeEquity,
           heroNutShare,
           villainNutShare,
           nutAdvantageGap: heroNutShare - villainNutShare,
-          equityBuckets: { hero: norm(hBuckets, hW), villain: norm(vBuckets, totalV) },
+          equityBuckets,
           exactShowdown: false,
         };
       }
@@ -506,7 +652,7 @@ export function buildPioV31WhyAnalysis(read, holding) {
     : null;
   const hasHolding = holdingIndex !== null && Number(read.heroRange?.[holdingIndex] || 0) > 0;
   const blockerEdge = computeBlockerAndRangeEdge(read, hasHolding ? holding : null);
-  const holdingEq = hasHolding && spot.board.length >= 4 ? pioV31HoldingEquity(read, holding) : null;
+  const holdingEq = hasHolding && spot.board.length >= 3 ? pioV31HoldingEquity(read, holding) : null;
   const suitSwing = hasHolding ? pioV31BlockerSensitivity(read, holding) : null;
 
   const stateForMath = read.node?.complete_public_state || {};
@@ -750,6 +896,17 @@ export function buildPioV31WhyAnalysis(read, holding) {
       exactShowdown: rm.exactShowdown !== false,
     } : null,
     equityBuckets: rm?.equityBuckets || null,
+    oopVsIpComparison: rm ? {
+      heroPosition: spot.heroPosition,
+      villainPosition: spot.villainPosition,
+      heroRole: Number(state.acting_solver_player) === 0 ? 'OOP' : 'IP',
+      villainRole: Number(state.acting_solver_player) === 0 ? 'IP' : 'OOP',
+      heroRangeEquityPct: +(rm.heroRangeEquity * 100).toFixed(1),
+      villainRangeEquityPct: +(rm.villainRangeEquity * 100).toFixed(1),
+      heroNutSharePct: rm.heroNutShare !== null && rm.heroNutShare !== undefined ? +(rm.heroNutShare * 100).toFixed(1) : null,
+      villainNutSharePct: rm.villainNutShare !== null && rm.villainNutShare !== undefined ? +(rm.villainNutShare * 100).toFixed(1) : null,
+      equityBuckets: rm.equityBuckets || null,
+    } : null,
     actionEvSummary,
     bluffCatcherBoundary,
     provenance: {

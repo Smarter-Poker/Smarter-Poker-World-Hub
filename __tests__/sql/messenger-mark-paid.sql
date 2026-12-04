@@ -25,6 +25,9 @@ CREATE FUNCTION test_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
 CREATE TRIGGER immutable BEFORE UPDATE ON settlement_invoices FOR EACH ROW EXECUTE FUNCTION test_immutable();
 \ir ../../supabase/migrations/20261117190700_accounting_received_payments.sql
 \ir ../../supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql
+\ir ../../supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql
+\ir ../../supabase/migrations/20261203204411_messenger_weekly_invoice_arithmetic.sql
+\ir ../../supabase/migrations/20261203204856_messenger_collectible_invoice_inputs.sql
 
 -- People: 01 union owner (also owns club A), 02 agent, 03 parent agent,
 -- 04 stranger, 05 owner of club B.
@@ -108,6 +111,12 @@ BEGIN
  r:=fn_messenger_outstanding_invoices(twin,club_a);
  IF jsonb_array_length(r->'owed_to_club')+jsonb_array_length(r->'club_owes')<>0 THEN RAISE EXCEPTION 'Payer agent saw manager list'; END IF;
 
+ -- A paying union can read its bill but cannot acknowledge its own payment.
+ IF (fn_messenger_invoice_row(kingfish,owes_b)->>'can_mark_paid')::boolean THEN RAISE EXCEPTION 'Paying union can confirm'; END IF;
+ BEGIN PERFORM fn_accounting_mark_invoices_paid(kingfish,jsonb_build_array(jsonb_build_object('invoice_id',owes_b,'operation_id',op1,'expected_remaining',500))); RAISE EXCEPTION 'Paying union marked paid'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ -- A club management role cannot turn the agent's personal debt into a receivable.
+ INSERT INTO club_members VALUES(club_a,twin,true,'active','active','admin');
+ IF (fn_messenger_invoice_row(twin,bill)->>'can_mark_paid')::boolean THEN RAISE EXCEPTION 'Debtor admin can confirm'; END IF;
  -- Mark as Paid: validation, authority, stale, idempotent retry.
  BEGIN PERFORM fn_accounting_mark_invoices_paid(kingfish,'[]'); RAISE EXCEPTION 'Empty batch accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN PERFORM fn_accounting_mark_invoices_paid(kingfish,jsonb_build_array(jsonb_build_object('invoice_id',sq,'operation_id',op1,'expected_remaining','2200.60'))); RAISE EXCEPTION 'String amount accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
@@ -138,3 +147,33 @@ DO $$ BEGIN
  BEGIN PERFORM set_config('test.service','false',true); PERFORM fn_messenger_outstanding_invoices('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000099'); RAISE EXCEPTION 'Non-engine read'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT 'Invoice rows, outstanding lists, receiver authority and one-tap Mark as Paid tests passed' result;
+
+
+-- Issue new fixture documents with immutable producer snapshots. Older invoice
+-- rows stay byte-for-byte compatible with all preexisting reader assertions.
+DO $$ DECLARE
+ club_id uuid:='00000000-0000-4000-8000-000000000010'; receiver uuid:='00000000-0000-4000-8000-000000000001';
+ old_doc uuid:='00000000-0000-4000-8000-000000000040'; squareup uuid:=gen_random_uuid(); credit uuid:=gen_random_uuid(); bill uuid:=gen_random_uuid();
+ results jsonb:='{"version":1,"sign_convention":"positive_club_owes_union","total_net_loss":500,"rakeback_credit":100,"eco_charge":40,"weekly_net_due_to_union":440}';
+ collection jsonb:='{"version":1,"basis":"player_result_plus_rakeback","player_win_loss":-500,"rakeback_credit":100,"net_before_advances":400,"prior_advance_to_union":400,"net_after_advances":0}';
+ snapshot jsonb:='{"version":1,"credit_line":1000,"agent_wallet_before_rakeback":750}';
+ displayed jsonb;
+BEGIN
+ IF fn_messenger_invoice_row(receiver,old_doc) ? 'calculation' THEN RAISE EXCEPTION 'Legacy calculation changed'; END IF;
+ INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,breakdown)
+ VALUES(squareup,club_id,'ARITH-1','union_weekly_squareup',0,'generated',jsonb_build_object('direction','square',
+   'union_id','00000000-0000-4000-8000-000000000099','weekly_collection',collection||jsonb_build_object('private_reference','do not disclose'),'weekly_player_results',results,
+   'private_bank_ledger_ids',jsonb_build_array('private-ledger')));
+ displayed:=fn_messenger_invoice_row(receiver,squareup);
+ IF displayed->'calculation' IS DISTINCT FROM jsonb_build_object('weekly_collection',collection,'weekly_player_results',results,'issued_amount',0)
+ OR displayed->>'purpose' IS DISTINCT FROM 'Weekly Player Result After Club Rakeback' OR displayed->'details' IS DISTINCT FROM '[]'::jsonb
+ OR displayed->>'nothing_owed' IS DISTINCT FROM 'true' OR displayed->>'can_mark_paid' IS DISTINCT FROM 'false'
+ THEN RAISE EXCEPTION 'Square invoice breakdown or authority changed %',displayed; END IF;
+ INSERT INTO credit_invoices(id,agent_id,debt_owed,amount_paid,amount_remaining,status)
+ VALUES(bill,'00000000-0000-4000-8000-000000000020',250,50,200,'partial');
+ INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,source_credit_invoice_id,breakdown)
+ VALUES(credit,club_id,'ARITH-2','transaction_receipt',250,'generated',bill,jsonb_build_object('weekly_credit_basis',snapshot));
+ displayed:=fn_messenger_invoice_row(receiver,credit);
+ IF displayed->'calculation' IS DISTINCT FROM jsonb_build_object('weekly_credit_basis',snapshot,'issued_amount',250)
+ OR (displayed->>'remaining')::numeric IS DISTINCT FROM 200 THEN RAISE EXCEPTION 'Wrong credit arithmetic %',displayed; END IF;
+END $$;

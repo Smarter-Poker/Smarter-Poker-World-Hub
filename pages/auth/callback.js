@@ -38,9 +38,11 @@ import {
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
+import { defaultSignupNext } from '../../src/lib/signupExperience.mjs';
 import {
     cleanPromoTokenShape,
     readPendingPromoSignupToken,
@@ -442,6 +444,9 @@ export default function AuthCallback() {
                         userId: user.id,
                     }).catch(() => null)
                     : Promise.resolve(null);
+                const growthDone = session?.access_token
+                    ? redeemGrowthOffers({ accessToken: session.access_token }).catch(() => null)
+                    : Promise.resolve(null);
 
                 // ── 6.6 Claim the club invite this account came from ──
                 // Share & Invite (Dan 2026-10-15): the code rides in the
@@ -509,6 +514,7 @@ export default function AuthCallback() {
                 }
 
                 await redeemDone;
+                await growthDone;
 
                 // ── 7. Decide where to send the user ──
                 let isCommanderOrigin = false;
@@ -537,11 +543,19 @@ export default function AuthCallback() {
 
 
                 // A Club Commander sign-in returns to Commander even when the
-                // account also carries a club invite.
+                // account also carries a club invite. Paid first touch, with no
+                // invite and no explicit next, continues to training. The typeof
+                // checks keep an isolated snippet on /hub when the helpers are
+                // not in scope.
                 const destination = nextPath
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
-                    || '/hub';
+                    || ((typeof defaultSignupNext === 'function'
+                        && defaultSignupNext({
+                            firstTouch: typeof firstTouchMetadata === 'function' ? firstTouchMetadata() : null,
+                        }) === '/hub/training')
+                        ? '/hub/training'
+                        : '/hub');
                 const canForwardNext = destination !== '/hub' && (
                     typeof isSafeRelativePath === 'function'
                         ? isSafeRelativePath(destination)

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -601,28 +601,11 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
     const isVerbal = labMode === 'verbal';
     const isEtiquette = labMode === 'etiquette';
 
-    const persistFloorRun = useCallback(async (modeName, correctCount, totalCount, runBestStreak, durationSec = 0) => {
-        if (totalCount < 1 || !getAccessToken()) return;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-        try {
-            await authedFetch('/api/training/academy/lab-run', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    labId: 'floor-ruling',
-                    mode: modeName,
-                    correctCount,
-                    totalCount,
-                    accuracyPct,
-                    bestStreak: runBestStreak,
-                    durationSec,
-                }),
-            });
-        } catch {
-            // Ignore network errors
-        }
-    }, []);
-
+    const persistFloorRun = useCallback((mode, correctCount, totalCount, bestStreak, durationSec = 0, completed = false) => {
+        return reportAcademyLabRun(onComplete, {
+            labId: 'floor-ruling', mode, correctCount, totalCount, bestStreak, durationSec, completed,
+        });
+    }, [onComplete]);
     // 60-second countdown timer for Verbal Action Rehearsal
     useEffect(() => {
         if (!isVerbal || timerPaused || verbalDone || timerSec <= 0) return undefined;
@@ -655,12 +638,12 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
             persistFloorRun(
                 'verbal_rehearsal',
                 verbalScore,
-                VERBAL_REHEARSAL_SPOTS.length,
+                verbalAnswered,
                 verbalBestStreak,
                 VERBAL_TIMER_START
             );
         }
-    }, [isVerbal, timerSec, verbalDone, verbalScore, verbalBestStreak, persistFloorRun, playSfx, haptic]);
+    }, [isVerbal, timerSec, verbalDone, verbalScore, verbalAnswered, verbalBestStreak, persistFloorRun, playSfx, haptic]);
 
     const activeList = isVerbal
         ? VERBAL_REHEARSAL_SPOTS
@@ -710,15 +693,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     setCompletedBanner(true);
                     playSfx('mastery');
                 }
-                (async () => {
-                    try {
-                        await persistFloorRun('etiquette', nextScore, nextAnswered, nextBest, 0);
-                    } finally {
-                        if (shouldNotify) {
-                            onComplete?.({ labId: 'floor-ruling', mode: 'etiquette', score: nextScore, total: nextAnswered });
-                        }
-                    }
-                })();
+                persistFloorRun('etiquette', nextScore, nextAnswered, nextBest, 0, true);
             }
             return;
         }
@@ -752,21 +727,8 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     setCompletedBanner(true);
                     playSfx('mastery');
                 }
-                (async () => {
-                    try {
-                        await persistFloorRun(
-                            'verbal_rehearsal',
-                            nextScore,
-                            nextAnswered,
-                            nextBest,
-                            Math.max(1, VERBAL_TIMER_START - timerSec)
-                        );
-                    } finally {
-                        if (shouldNotify) {
-                            onComplete?.({ score: nextScore, total: nextAnswered });
-                        }
-                    }
-                })();
+                persistFloorRun('verbal_rehearsal', nextScore, nextAnswered, nextBest,
+                    Math.max(1, VERBAL_TIMER_START - timerSec), true);
             }
             return;
         }
@@ -795,19 +757,8 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
             completedRef.current = true;
             setCompletedBanner(true);
             playSfx('mastery');
-            const shouldPersist = !persistedRulingsRef.current;
-            if (shouldPersist) {
-                persistedRulingsRef.current = true;
-            }
-            (async () => {
-                try {
-                    if (shouldPersist) {
-                        await persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0);
-                    }
-                } finally {
-                    onComplete?.({ score: nextScore, total: nextAnswered });
-                }
-            })();
+            persistedRulingsRef.current = true;
+            persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0, true);
         } else if (nextAnswered >= COMPLETE_TARGET && !persistedRulingsRef.current) {
             persistedRulingsRef.current = true;
             persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0);

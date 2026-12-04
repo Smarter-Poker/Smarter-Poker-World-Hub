@@ -11,6 +11,7 @@
 import {
   gradeCanonicalPolicyDecision,
   isSolverEvidenceClassification,
+  roundMeasuredEvLoss,
   sourceClassificationForQuestion,
 } from './cacheTruthContract.mjs';
 
@@ -173,6 +174,7 @@ export function classifyFrequencyDecision(frequencies = {}, selectedAnswer, decl
 
   let classification;
   if (answerMatches) classification = selectedFrequency === 0 && optimalFrequency > 0 ? 'correct' : 'best';
+  else if (selectedFrequency >= optimalFrequency - 0.0000001) classification = 'best';
   else if (selectedFrequency >= 20) classification = 'best';
   else if (selectedFrequency >= 5) classification = 'correct';
   else if (selectedFrequency >= 1) classification = 'inaccuracy';
@@ -196,8 +198,21 @@ export function classifyFrequencyDecision(frequencies = {}, selectedAnswer, decl
 }
 
 export function gradeSolverDecision(question, selectedAnswer) {
-  const canonicalGrade = gradeCanonicalPolicyDecision(question?.solverPolicy, selectedAnswer);
-  if (canonicalGrade.valid) return canonicalGrade;
+  // When grouped/simple difficulty actually remapped the served options (not
+  // the exact-solver fallback), `question.solverPolicy` still holds the raw
+  // pre-grouping actions. Never short-circuit into it for passthrough ids
+  // (`allin`, `x`, `c`, `f`), or JS grades against ungrouped unrounded EVs
+  // while Postgres `fn_training_grade_delivered_policy_v1` grades against the
+  // grouped distribution and 2-decimal rounded EVs (`training_answer_ev_evidence_mismatch`).
+  const isGroupedServedQuestion = Boolean(question?._originalOptions)
+    && question?._difficultyFallback !== 'exact-solver-actions'
+    && (question?._difficultyApplied === 'grouped' || question?._difficultyApplied === 'simple')
+    && Array.isArray(question?.options)
+    && question.options.length >= 4;
+  if (!isGroupedServedQuestion) {
+    const canonicalGrade = gradeCanonicalPolicyDecision(question?.solverPolicy, selectedAnswer);
+    if (canonicalGrade.valid) return canonicalGrade;
+  }
   const frequencyGrade = classifyFrequencyDecision(
     question?.gtoFrequencies || {},
     selectedAnswer,
@@ -213,7 +228,7 @@ export function gradeSolverDecision(question, selectedAnswer) {
     ? readActionEV(question?.evData, frequencyGrade.optimalAction)
     : null;
   const measuredEVLoss = selectedEV !== null && optimalEV !== null
-    ? Math.max(0, optimalEV - selectedEV)
+    ? roundMeasuredEvLoss(optimalEV, selectedEV)
     : null;
   const solverVerified = isVerifiedSolverQuestion(question);
 
@@ -224,7 +239,7 @@ export function gradeSolverDecision(question, selectedAnswer) {
     isCorrect: GOOD_CLASSIFICATIONS.has(frequencyGrade.classification),
     selectedFrequency: frequencyGrade.selectedFrequency,
     optimalFrequency: frequencyGrade.optimalFrequency,
-    evLoss: measuredEVLoss === null ? null : +measuredEVLoss.toFixed(3),
+    evLoss: measuredEVLoss,
     evLossMeasured: measuredEVLoss !== null,
     optimalAction: frequencyGrade.optimalAction,
     // Grouped answers use ids such as grouped_medium which deliberately do

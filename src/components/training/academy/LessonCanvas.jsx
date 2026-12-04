@@ -41,7 +41,8 @@ import {
   Volume2,
   Wallet,
 } from 'lucide-react';
-import Card from '../Card';
+import AcademyLessonCard from './AcademyLessonCard';
+import styles from './AcademyLesson.module.css';
 import Chip from '../Chip';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
 import {
@@ -50,11 +51,12 @@ import {
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
-import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+const AcademyTransferCheck = dynamic(() => import('./AcademyTransferCheck'));
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
@@ -116,6 +118,10 @@ const InlineDeckAndChipsExplorer = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
+const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
+  ssr: false,
+  loading: () => <p role="status" style={{ margin: 0, color: '#bdd0e2' }}>Preparing Your Practice…</p>,
+});
 const InlineTableTalkTranslator = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineTableTalkTranslator),
   { ssr: false }
@@ -292,15 +298,6 @@ function deriveCourseIdFromLessonId(lessonId) {
   return '';
 }
 
-function derivePhaseIdFromLessonId(lessonId) {
-  if (typeof lessonId !== 'string' || !lessonId.startsWith('lesson-')) return '';
-  const parts = lessonId.split('-');
-  if (parts.length >= 2 && parts[1]) {
-    return `phase-${parts[1]}`;
-  }
-  return '';
-}
-
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 const READING_COMFORT_KEY = 'sp_academy_reading_comfort_v1';
@@ -350,28 +347,15 @@ function writeLessonNotesSafe(items) {
   } catch {}
 }
 
-function parseCardCode(code) {
-  if (!code || typeof code !== 'string') return { rank: 'A', suit: 's' };
-  const trimmed = code.trim();
-  if (trimmed.length === 3 && trimmed.startsWith('10')) {
-    return { rank: 'T', suit: trimmed[2].toLowerCase() };
-  }
-  return { rank: trimmed[0].toUpperCase(), suit: trimmed[1]?.toLowerCase() || 's' };
-}
-
-function CardRow({ codes = [], label }) {
-  if (!codes || codes.length === 0) return null;
+function CardRow({ codes = [], label, fourColorDeck }) {
+  if (!codes?.length) return null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {label && (
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-          {label}
-        </span>
-      )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {codes.map((code, idx) => {
-          const { rank, suit } = parseCardCode(code);
-          return <Card key={`${code}-${idx}`} rank={rank} suit={suit} size="small" animate="none" />;
+    <div>
+      <strong>{label}</strong>
+      <div className={styles.cards}>
+        {codes.map((code, index) => {
+          const card = code.replace(/^10/, 'T');
+          return <AcademyLessonCard key={card + index} rank={card[0]} suit={card[1]} fourColorDeck={fourColorDeck} />;
         })}
       </div>
     </div>
@@ -417,6 +401,8 @@ export default function LessonCanvas({
   course = null,
   playlistMode = false,
   onTogglePlaylistMode,
+  onLessonView,
+  firstTableAction = null,
   onRequestNextLesson,
   onRequestPrevLesson,
   hasNextLesson = false,
@@ -432,6 +418,9 @@ export default function LessonCanvas({
         }
       : { matcher: { phraseMap: new Map(), regex: null }, getLingoBySlug: null }
   );
+  const [step, setStep] = useState(0);
+  const [learnSectionIndex, setLearnSectionIndex] = useState(0);
+  const stepRef = useRef(null);
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
   const [inlineLingoPopover, setInlineLingoPopover] = useState(null);
@@ -590,17 +579,8 @@ export default function LessonCanvas({
   }, [lesson?.id, lesson?.headline]);
 
   useEffect(() => {
-    const lid = String(lesson?.id || '');
-    if (!lid) return;
-    const phaseId = course?.phaseId || derivePhaseIdFromLessonId(lid);
-    const courseId = course?.id || deriveCourseIdFromLessonId(lid);
-    recordAcademyFunnelEvent({
-      eventType: 'lesson_view',
-      phaseId,
-      courseId,
-      lessonId: lid,
-    });
-  }, [lesson?.id, course?.id, course?.phaseId]);
+    if (lesson?.id) onLessonView?.(lesson.id);
+  }, [lesson?.id, onLessonView]);
 
   // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
   useEffect(() => {
@@ -684,7 +664,6 @@ export default function LessonCanvas({
   const primaryTextColor = readingComfort ? '#FFFFFF' : '#E2E8F0';
   const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
   const cardSurfaceBg = readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.72)';
-  const bannerSurfaceBg = readingComfort ? '#040D18' : 'rgba(0, 212, 255, 0.08)';
 
   function handleToggleFourColorDeck() {
     const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck });
@@ -753,7 +732,7 @@ export default function LessonCanvas({
   }
 
   function buildLessonSpeechText() {
-    const parts = [lesson.headline, lesson.summary];
+    const parts = [lesson.headline, lesson.summary, lesson.workedExample].filter(Boolean);
     for (const sec of lesson.sections || []) {
       if (sec.heading) parts.push(sec.heading);
       if (Array.isArray(sec.paragraphs)) parts.push(...sec.paragraphs);
@@ -919,21 +898,15 @@ export default function LessonCanvas({
     (effectiveCourseId === 'course-2-3' || effectiveCourseId === 'course-2-4') && !showClubArenaBridge;
 
   return (
-    <article style={{ display: 'grid', gap: 18 }}>
-      {/* Answer-First Summary Banner + 4-Color Deck + Text Size + Hands-Free Audio Narrator */}
-      <div
-        style={{
-          padding: '16px 18px',
-          borderRadius: 8,
-          background: bannerSurfaceBg,
-          border: readingComfort ? '1px solid #00D4FF' : '1px solid rgba(0, 212, 255, 0.25)',
-        }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#00D4FF' }}>
-            Core Takeaway · About {lesson.durationMin || 4} Min Read
-          </div>
-
+    <article className={styles.reader}>
+      <header className="sd-panel">
+        <small>Lesson {lessonId.split('-').at(-1)} · {lesson.durationMin || 4} Min</small>
+        <h2>{lesson.headline}</h2>
+        <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+          {renderTextWithCardPills(lesson.summary, fourColorDeck, 'summary')}
+        </p>
+        <details className={styles.disclosure}>
+          <summary>Reading &amp; Audio Settings</summary>
           <div
             role="toolbar"
             aria-label="Lesson Reading And Audio Controls"
@@ -946,7 +919,7 @@ export default function LessonCanvas({
               aria-pressed={fourColorDeck}
               aria-label={fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: fourColorDeck ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
@@ -989,7 +962,7 @@ export default function LessonCanvas({
                     aria-pressed={active}
                     aria-label={opt.ariaLabel}
                     style={{
-                      minHeight: 38,
+                      minHeight: 44,
                       minWidth: 34,
                       padding: '0 8px',
                       borderRadius: 6,
@@ -1012,7 +985,7 @@ export default function LessonCanvas({
               onClick={handleToggleReadingComfort}
               aria-pressed={readingComfort}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
                 border: readingComfort ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
@@ -1037,7 +1010,7 @@ export default function LessonCanvas({
                   onClick={handleToggleSpeech}
                   aria-pressed={speaking}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: speaking ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
@@ -1060,7 +1033,7 @@ export default function LessonCanvas({
                   aria-pressed={activePlaylistMode}
                   title="Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud"
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: activePlaylistMode
@@ -1096,7 +1069,7 @@ export default function LessonCanvas({
                         aria-pressed={active}
                         aria-label={`Set narration playback speed to ${opt.label}`}
                         style={{
-                          minHeight: 38,
+                          minHeight: 44,
                           padding: '0 9px',
                           borderRadius: 6,
                           border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -1115,17 +1088,44 @@ export default function LessonCanvas({
               </>
             )}
           </div>
+        </details>
+      </header>
+      <div ref={stepRef} className={styles.stepBody} tabIndex={-1} aria-label="Lesson activities">
+        <div className={styles.controls} role="group" aria-label="Lesson steps">
+          {['Learn', 'Practice', 'Check'].map((name, index) => (
+            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} disabled={index > step} onClick={() => setStep(index)}>
+              <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
+              <span>{name}</span>
+            </button>
+          ))}
         </div>
-        <h2 style={{ margin: '0 0 8px', fontSize: readingComfort ? 'clamp(22px, 2.8vw, 27px)' : 'clamp(19px, 2.5vw, 24px)', fontWeight: 800, color: '#FFFFFF' }}>
-          {lesson.headline}
-        </h2>
-        <p style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
-          {renderTextWithCardPills(lesson.summary, fourColorDeck, 'summary')}
+        <div className={styles.stepBody} key={step}>
+      {step === 0 && <>
+      {(lesson.sections || []).length > 1 && (
+        <p aria-live="polite" style={{ margin: 0, color: '#bdd0e2', fontSize: 13 }}>
+          Idea {learnSectionIndex + 1} Of {(lesson.sections || []).length}
         </p>
-      </div>
-
+      )}
+      {lesson.workedExample && (lesson.sections || []).length > 0 && (
+        <details className={styles.disclosure}>
+          <summary>Optional: See One More Example</summary>
+          <section className={styles.example}>
+            <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+              {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example')}
+            </p>
+          </section>
+        </details>
+      )}
+      {lesson.workedExample && (lesson.sections || []).length === 0 && (
+        <section className={styles.example}>
+          <h3>At The Table</h3>
+          <p data-preserve-case="true" style={{ fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+            {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example')}
+          </p>
+        </section>
+      )}
       {/* Rich Lesson Sections */}
-      {(lesson.sections || []).map((section, idx) => (
+      {(lesson.sections || []).map((section, idx) => (idx === learnSectionIndex && (section.cards || section.chips?.length || section.tableHighlight || section.mathBox || section.paragraphs?.length || section.bullets?.length)) && (
         <section
           key={idx}
           style={{
@@ -1139,13 +1139,102 @@ export default function LessonCanvas({
         >
           <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
 
+          {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
+            <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, color: secondaryTextColor, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+              {renderTextWithCardPills(paragraph, fourColorDeck, `section-${idx}-${paragraphIndex}`)}
+            </p>
+          ))}
+
+          {section.cards && (
+            <figure className={styles.figure}>
+              {Array.isArray(section.cards) ? (
+                <CardRow codes={section.cards} label="Cards in This Example" fourColorDeck={fourColorDeck} />
+              ) : (
+                <>
+                  <CardRow codes={section.cards.hero} label="Your Cards" fourColorDeck={fourColorDeck} />
+                  <CardRow codes={section.cards.board} label="Shared Cards" fourColorDeck={fourColorDeck} />
+                  <CardRow codes={section.cards.villain} label="Opponent’s Cards" fourColorDeck={fourColorDeck} />
+                  {section.cards.caption && <figcaption data-preserve-case="true">{renderTextWithCardPills(section.cards.caption, fourColorDeck, `cap-${idx}`)}</figcaption>}
+                </>
+              )}
+            </figure>
+          )}
+
+          {Array.isArray(section.chips) && section.chips.length > 0 && (
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 8,
+                background: readingComfort ? '#040D18' : 'rgba(6, 16, 31, 0.85)',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 16,
+                alignItems: 'center',
+              }}
+            >
+              {section.chips.map((c, cIdx) => (
+                <div key={cIdx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Chip denomination={c.denomination} size="medium" animate={false} />
+                  <div style={{ fontSize: 12.5 + fontOffset }}>
+                    <strong style={{ color: '#F8FAFC', display: 'block' }}>{c.label}</strong>
+                    {c.count != null && <span style={{ color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>X {countLabel(c.count, 'Chip')}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {section.tableHighlight && (
+            <AcademyWidgetErrorBoundary label="Interactive Poker Table Diagram">
+              <SvgOvalPokerTable {...buildTableHighlightProps(section.tableHighlight)} />
+            </AcademyWidgetErrorBoundary>
+          )}
+
+          {section.mathBox && (
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 8,
+                background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.08)',
+                border: '1px solid rgba(74, 222, 128, 0.35)',
+                display: 'grid',
+                gap: 6,
+                fontSize: 13.5 + fontOffset,
+                lineHeight: bodyLineHeight,
+              }}
+            >
+              <strong style={{ color: '#4ADE80' }}>{section.mathBox.formula}</strong>
+              {section.mathBox.inputs && (
+                <div style={{ color: secondaryTextColor }}>
+                  {renderTextWithCardPills(section.mathBox.inputs, fourColorDeck, `math-in-${idx}`)}
+                </div>
+              )}
+              <div style={{ color: '#FFFFFF', fontWeight: 700 }}>
+                {renderTextWithCardPills(section.mathBox.result, fourColorDeck, `math-res-${idx}`)}
+              </div>
+              {section.mathBox.ruleOf4And2 && (
+                <div style={{ fontSize: 12.5 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>
+                  {renderTextWithCardPills(section.mathBox.ruleOf4And2, fourColorDeck, `math-r42-${idx}`)}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      ))}
+      <details className={styles.disclosure}>
+        <summary>Optional: Read The Full Lesson</summary>
+        <div className={styles.content}>
+          {(lesson.sections || []).map((section, idx) => (
+            <section key={idx} className={styles.content}>
+              <h3>{section.heading}</h3>
           {(section.paragraphs || []).map((para, pIdx) => {
             const paraKey = `${idx}-${pIdx}`;
             const tokens = tokenizeParagraphWithLingo(para, lingoState.matcher, 3);
             const activePop = inlineLingoPopover?.paraKey === paraKey ? inlineLingoPopover.item : null;
             return (
               <div key={pIdx} style={{ display: 'grid', gap: 6 }}>
-                <p style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
                   {tokens.map((tok, tIdx) => {
                     if (tok.type !== 'lingo') {
                       return (
@@ -1212,7 +1301,7 @@ export default function LessonCanvas({
                         type="button"
                         onClick={() => setInlineLingoPopover(null)}
                         style={{
-                          minHeight: 30,
+                          minHeight: 44,
                           padding: '0 8px',
                           borderRadius: 4,
                           border: '1px solid rgba(148, 163, 184, 0.28)',
@@ -1249,106 +1338,43 @@ export default function LessonCanvas({
           })}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
-            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+            <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
               {section.bullets.map((b, bIdx) => (
                 <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`)}</li>
               ))}
             </ul>
           )}
 
-          {section.cards && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(6, 16, 31, 0.85)',
-                border: '1px solid rgba(0, 212, 255, 0.18)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 18,
-                alignItems: 'center',
-              }}
-            >
-              <CardRow codes={section.cards.hero} label="Your Hand" />
-              <CardRow codes={section.cards.board} label="Community Board" />
-              <CardRow codes={section.cards.villain} label="Opponent Hand" />
-              {section.cards.caption && (
-                <div style={{ flex: '1 1 220px', fontSize: 13 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8', lineHeight: bodyLineHeight }}>
-                  {renderTextWithCardPills(section.cards.caption, fourColorDeck, `cap-${idx}`)}
-                </div>
-              )}
-            </div>
-          )}
+            </section>
+          ))}
+        </div>
+      </details>
 
-          {Array.isArray(section.chips) && section.chips.length > 0 && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(6, 16, 31, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.18)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 16,
-                alignItems: 'center',
-              }}
-            >
-              {section.chips.map((c, cIdx) => (
-                <div key={cIdx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Chip denomination={c.denomination} size="medium" animate={false} />
-                  <div style={{ fontSize: 12.5 + fontOffset }}>
-                    <strong style={{ color: '#F8FAFC', display: 'block' }}>{c.label}</strong>
-                    {c.count != null && <span style={{ color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>X {countLabel(c.count, 'Chip')}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {section.tableHighlight && (
-            <AcademyWidgetErrorBoundary label="Interactive Poker Table Diagram">
-              <SvgOvalPokerTable {...buildTableHighlightProps(section.tableHighlight)} />
-            </AcademyWidgetErrorBoundary>
-          )}
-
-          {section.mathBox && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.08)',
-                border: '1px solid rgba(74, 222, 128, 0.35)',
-                display: 'grid',
-                gap: 6,
-                fontSize: 13.5 + fontOffset,
-                lineHeight: bodyLineHeight,
-              }}
-            >
-              <strong style={{ color: '#4ADE80' }}>{section.mathBox.formula}</strong>
-              {section.mathBox.inputs && (
-                <div style={{ color: secondaryTextColor }}>
-                  {renderTextWithCardPills(section.mathBox.inputs, fourColorDeck, `math-in-${idx}`)}
-                </div>
-              )}
-              <div style={{ color: '#FFFFFF', fontWeight: 700 }}>
-                {renderTextWithCardPills(section.mathBox.result, fourColorDeck, `math-res-${idx}`)}
-              </div>
-              {section.mathBox.ruleOf4And2 && (
-                <div style={{ fontSize: 12.5 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>
-                  {renderTextWithCardPills(section.mathBox.ruleOf4And2, fourColorDeck, `math-r42-${idx}`)}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-      ))}
-
-      {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {lessonId.startsWith('lesson-1-1-') && (
-        <AcademyWidgetErrorBoundary label="Deck And Chips Explorer">
-          <InlineDeckAndChipsExplorer />
-        </AcademyWidgetErrorBoundary>
+      </>}
+      {step === 1 && <>
+      {(lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
+            ...(firstTableAction ? { path: 'first-table' } : {}) } }}>
+          {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice the Big Blind Option'}
+        </Link>
       )}
+      {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
+      {lessonId.startsWith('lesson-1-1-') ? (
+        <>
+          <AcademyWidgetErrorBoundary label="Beginner Practice">
+            <AcademyBeginnerPractice lessonId={lessonId} />
+          </AcademyWidgetErrorBoundary>
+          {lessonId === 'lesson-1-1-1' && (
+            <details className={styles.disclosure}>
+              <summary>Optional: Explore More Cards And Chip Values</summary>
+              <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
+                <InlineDeckAndChipsExplorer />
+              </AcademyWidgetErrorBoundary>
+            </details>
+          )}
+        </>
+      ) : null}
       {lessonId.startsWith('lesson-1-2-') && (
         <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
           <InlineHandRankingsExplorer />
@@ -1460,6 +1486,82 @@ export default function LessonCanvas({
         </AcademyWidgetErrorBoundary>
       )}
 
+      </>}
+      {step === 2 && <>
+      {/* Ungraded Quick Check */}
+      {lesson.quickCheck && (
+        <div style={{ padding: 16, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 8 }}>
+            <HelpCircle size={15} aria-hidden="true" /> Try It Yourself
+          </div>
+          <p data-preserve-case="true" style={{ margin: '0 0 10px', fontSize: 14 + fontOffset, lineHeight: bodyLineHeight, fontWeight: 700, color: '#FFFFFF' }}>
+            {renderTextWithCardPills(lesson.quickCheck.prompt, fourColorDeck, 'qc-prompt')}
+          </p>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {(lesson.quickCheck.options || []).map((opt, idx) => {
+              const chosen = selectedQuickIdx === idx;
+              const isAnswer = idx === lesson.quickCheck.answerIndex;
+              const showState = selectedQuickIdx !== null;
+              let border = '1px solid rgba(148,163,184,0.22)';
+              let bg = 'rgba(255,255,255,0.03)';
+              if (showState && isAnswer) {
+                border = '1px solid #4ADE80';
+                bg = 'rgba(74, 222, 128, 0.14)';
+              } else if (showState && chosen && !isAnswer) {
+                border = '1px solid #F87171';
+                bg = 'rgba(248, 113, 113, 0.14)';
+              }
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => handleSelectQuick(idx)}
+                  style={{
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    border,
+                    background: bg,
+                    color: '#FFFFFF',
+                    fontSize: 13.5 + fontOffset,
+                    lineHeight: bodyLineHeight,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showState && isAnswer && <strong>Correct Answer · </strong>}
+                  {renderTextWithCardPills(opt, fourColorDeck, `qc-opt-${idx}`)}
+                </button>
+              );
+            })}
+          </div>
+          {selectedQuickIdx !== null && (
+            <div role="status" data-preserve-case="true" className={styles.feedback}>
+              <strong>{selectedQuickIdx === lesson.quickCheck.answerIndex ? 'That’s right.' : 'Let’s look at the answer.'}</strong>
+              <span>{renderTextWithCardPills(lesson.quickCheck.feedback, fourColorDeck, 'qc-fb')}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {firstTableAction && (
+        <div className={styles.pathSave}>
+          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose The Correct Answer Above To Finish This Skill.</p>}
+          <button type="button" className="sd-button sd-primary" disabled={firstTableAction.saving || selectedQuickIdx !== lesson.quickCheck?.answerIndex} onClick={firstTableAction.onSave}>
+            {firstTableAction.saving ? 'Saving…' : firstTableAction.label}
+          </button>
+          {firstTableAction.status && <p role="status">{firstTableAction.status}</p>}
+        </div>
+      )}
+
+      {selectedQuickIdx !== null && selectedQuickIdx !== lesson.quickCheck?.answerIndex && (
+        <AcademyTransferCheck key={lesson.id} lessonId={lesson.id} />
+      )}
+
+      <details className={styles.disclosure}>
+        <summary>Review Tips &amp; My Notes</summary>
+        <div className={styles.content}>
       {/* Contextual Smarter.Poker Ecosystem Graduation Bridges */}
       {showClubArenaBridge && (
         <aside
@@ -1648,7 +1750,7 @@ export default function LessonCanvas({
                 onClick={() => handleToggleBookmark('trap', lesson.beginnerTrap)}
                 aria-pressed={trapSaved}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: trapSaved ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.35)',
@@ -1685,7 +1787,7 @@ export default function LessonCanvas({
                 onClick={() => handleToggleBookmark('proTip', lesson.proTip)}
                 aria-pressed={proTipSaved}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: proTipSaved ? '1px solid #4ADE80' : '1px solid rgba(74, 222, 128, 0.35)',
@@ -1726,7 +1828,7 @@ export default function LessonCanvas({
               onClick={() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))}
               aria-pressed={takeawaySaved}
               style={{
-                minHeight: 34,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: takeawaySaved ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
@@ -1744,7 +1846,7 @@ export default function LessonCanvas({
               <span>{takeawaySaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
             </button>
           </div>
-          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+          <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
             {lesson.keyTakeaways.map((k, idx) => (
               <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`)}</li>
             ))}
@@ -1767,7 +1869,7 @@ export default function LessonCanvas({
                   type="button"
                   onClick={() => setActiveLingo(isSelected ? null : item)}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '6px 12px',
                     borderRadius: 6,
                     border: isSelected ? '1px solid #38BDF8' : '1px solid rgba(56, 189, 248, 0.3)',
@@ -1802,61 +1904,6 @@ export default function LessonCanvas({
                   </Link>
                 </div>
               )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Ungraded Quick Check */}
-      {lesson.quickCheck && (
-        <div style={{ padding: 16, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 8 }}>
-            <HelpCircle size={15} aria-hidden="true" /> QUICK SELF-CHECK (UNGRADED)
-          </div>
-          <p style={{ margin: '0 0 10px', fontSize: 14 + fontOffset, lineHeight: bodyLineHeight, fontWeight: 700, color: '#FFFFFF' }}>
-            {renderTextWithCardPills(lesson.quickCheck.prompt, fourColorDeck, 'qc-prompt')}
-          </p>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {(lesson.quickCheck.options || []).map((opt, idx) => {
-              const chosen = selectedQuickIdx === idx;
-              const isAnswer = idx === lesson.quickCheck.answerIndex;
-              const showState = selectedQuickIdx !== null;
-              let border = '1px solid rgba(148,163,184,0.22)';
-              let bg = 'rgba(255,255,255,0.03)';
-              if (showState && isAnswer) {
-                border = '1px solid #4ADE80';
-                bg = 'rgba(74, 222, 128, 0.14)';
-              } else if (showState && chosen && !isAnswer) {
-                border = '1px solid #F87171';
-                bg = 'rgba(248, 113, 113, 0.14)';
-              }
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleSelectQuick(idx)}
-                  style={{
-                    minHeight: 44,
-                    padding: '10px 14px',
-                    borderRadius: 8,
-                    border,
-                    background: bg,
-                    color: '#FFFFFF',
-                    fontSize: 13.5 + fontOffset,
-                    lineHeight: bodyLineHeight,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {renderTextWithCardPills(opt, fourColorDeck, `qc-opt-${idx}`)}
-                </button>
-              );
-            })}
-          </div>
-          {selectedQuickIdx !== null && (
-            <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'rgba(74, 222, 128, 0.08)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-              <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-              <span>{renderTextWithCardPills(lesson.quickCheck.feedback, fourColorDeck, 'qc-fb')}</span>
             </div>
           )}
         </div>
@@ -1938,7 +1985,7 @@ export default function LessonCanvas({
               onClick={handleSaveLessonNote}
               disabled={!noteDraft.trim()}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: noteDraft.trim() ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.22)',
@@ -1961,7 +2008,7 @@ export default function LessonCanvas({
                 type="button"
                 onClick={handleDeleteLessonNote}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(248, 113, 113, 0.35)',
@@ -1986,6 +2033,27 @@ export default function LessonCanvas({
           </span>
         </div>
       </section>
+        </div>
+      </details>
+      </>}
+      {step < 2 && (
+        <button className={`sd-button sd-primary ${styles.next}`} type="button" onClick={() => {
+          const sectionCount = (lesson.sections || []).length;
+          if (step === 0 && learnSectionIndex + 1 < sectionCount) {
+            setLearnSectionIndex((index) => index + 1);
+          } else {
+            setStep(step + 1);
+          }
+          stepRef.current?.focus();
+          stepRef.current?.scrollIntoView({ block: 'start' });
+        }}>
+          {step === 0 && learnSectionIndex + 1 < (lesson.sections || []).length
+            ? 'Next Idea'
+            : step === 0 ? 'Try the Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
+        </div>
+      </div>
     </article>
   );
 }

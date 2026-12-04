@@ -67,7 +67,8 @@ test('LAW 3: a story photo carries its credit from the vault byline', () => {
 test('LAW 3: the flipbook has a spread thumbnail strip with small optimized pictures', () => {
     assert.match(readerSrc, /className="sp-mag-thumbs" aria-label="Magazine Spread Thumbnails"/);
     assert.match(readerSrc, /aria-current=\{sIdx === boundedSpreadIndex \? 'true' : undefined\}/);
-    assert.match(readerSrc, /\/_next\/image\?url=\$\{encodeURIComponent\(url\)\}&w=256&q=60/);
+    assert.match(readerSrc, /return optimizedImageUrl\(url, 256\);/);
+    assert.match(readerSrc, /if \(el && el\.complete && !el\.naturalWidth\) el\.style\.visibility = 'hidden';/);
     assert.match(readerSrc, /loading="lazy"/);
 });
 
@@ -103,4 +104,137 @@ test('LAW 3: a house ad never pushes its QR off the page; the art gives up heigh
     const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
     assert.match(css, /\.spm-ad__art \{\n    flex: 1 1 38%;\n    height: auto;\n    min-height: 14%;/);
     assert.match(css, /\.spm-ad__body \{\n    flex: 0 0 auto;\n\}/);
+});
+
+// Root cause of the blank thumbnails (Dec 3, 2026): Next 16 answers 400 for any
+// /_next/image quality not listed in images.qualities (default [75]). Every
+// optimizer URL written in source must use an allowed quality.
+test('LAW 4: every hand-built /_next/image URL uses a quality next.config allows', () => {
+    const cfg = fs.readFileSync(path.join(REPO, 'next.config.js'), 'utf8');
+    const listed = cfg.match(/qualities:\s*\[([^\]]*)\]/);
+    const allowed = listed ? listed[1].split(',').map((n) => Number(n.trim())).filter(Boolean) : [75];
+    const bad = [];
+    const walk = (dir) => {
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, ent.name);
+            if (ent.isDirectory()) { if (ent.name !== 'node_modules' && !ent.name.startsWith('.')) walk(full); continue; }
+            if (!/\.(m?js|jsx|tsx?)$/.test(ent.name)) continue;
+            const src = fs.readFileSync(full, 'utf8');
+            for (const m of src.matchAll(/_next\/image\?url=[^`'"\n]*?&q=(\d+)/g)) {
+                if (!allowed.includes(Number(m[1]))) bad.push(`${path.relative(REPO, full)}: q=${m[1]}`);
+            }
+            for (const m of src.matchAll(/function optimizedImageUrl\([^)]*quality = (\d+)/g)) {
+                if (!allowed.includes(Number(m[1]))) bad.push(`${path.relative(REPO, full)}: default quality ${m[1]}`);
+            }
+        }
+    };
+    walk(path.join(REPO, 'pages'));
+    walk(path.join(REPO, 'src'));
+    assert.deepEqual(bad, [], `qualities allowed: ${allowed.join(', ')}`);
+});
+
+// LAW 5: a long contents list fits its page. Live Dec 3, 2026: contents page 4
+// lost Inside Smarter.Poker (p18) off the foot and page 5 cut the Weekly Wire
+// entry, because the page numbers, decks and section labels did not shrink
+// with the copyfit and the floor stopped at 0.86.
+const rendererSrc5 = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+function loadCopyfit5() {
+    const a = rendererSrc5.indexOf('// COPYFIT_START');
+    const b = rendererSrc5.indexOf('// COPYFIT_END');
+    assert.ok(a >= 0 && b > a);
+    const code = rendererSrc5.slice(rendererSrc5.indexOf('\n', a) + 1, b).replace(/^export /gm, '');
+    return new Function(`${code}\nreturn { fitMagazineBody, MAGAZINE_FIT_MIN, MAGAZINE_FIT_FLOOR_LIMIT };`)();
+}
+function fakePage({ textHeight, clientHeight, fitMin, optional = [] }) {
+    const props = {};
+    const opt = optional.map((o) => ({ dataset: { spmOptional: String(o.rank) }, style: { display: '' }, height: o.height }));
+    const fit = () => Number(props['--spm-fit'] || 1);
+    const body = {
+        dataset: fitMin ? { spmFitMin: String(fitMin) } : {},
+        style: { setProperty: (k, v) => (props[k] = v) },
+        get clientHeight() {
+            return clientHeight;
+        },
+        get scrollHeight() {
+            return textHeight * fit() + opt.filter((o) => o.style.display !== 'none').reduce((t, o) => t + o.height, 0);
+        },
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel === '[data-spm-optional]' ? opt : []),
+    };
+    return { body, opt };
+}
+
+test('LAW 5: a page with its own floor shrinks below 0.86 only after its optional blocks drop', () => {
+    const { fitMagazineBody } = loadCopyfit5();
+    // 1000 x 0.86 = 860 > 800 even with the picture gone, so the floor applies: 1000 x 0.8 = 800.
+    const { body, opt } = fakePage({ textHeight: 1000, clientHeight: 800, fitMin: 0.72, optional: [{ rank: 20, height: 150 }] });
+    const out = fitMagazineBody(body, 1000);
+    assert.equal(out.scale, 0.8);
+    assert.equal(opt[0].style.display, 'none', 'the contents picture goes before the text drops below 0.86');
+});
+
+test('LAW 5: a page that fits at 0.86 without its picture never uses the lower floor', () => {
+    const { fitMagazineBody, MAGAZINE_FIT_MIN } = loadCopyfit5();
+    const { body, opt } = fakePage({ textHeight: 900, clientHeight: 800, fitMin: 0.72, optional: [{ rank: 20, height: 150 }] });
+    const out = fitMagazineBody(body, 1000);
+    assert.ok(out.scale >= MAGAZINE_FIT_MIN, `scale ${out.scale}`);
+    assert.equal(opt[0].style.display, 'none');
+});
+
+test('LAW 5: a page without its own floor keeps the standard minimum, and no floor goes below 0.7', () => {
+    const { fitMagazineBody, MAGAZINE_FIT_MIN, MAGAZINE_FIT_FLOOR_LIMIT } = loadCopyfit5();
+    assert.equal(fitMagazineBody(fakePage({ textHeight: 1000, clientHeight: 800 }).body, 1000).scale, MAGAZINE_FIT_MIN);
+    assert.equal(MAGAZINE_FIT_FLOOR_LIMIT, 0.7);
+    assert.equal(fitMagazineBody(fakePage({ textHeight: 2000, clientHeight: 800, fitMin: 0.3 }).body, 1000).scale, 0.7);
+});
+
+test('LAW 5: the contents pages set a 0.72 floor and every part of an entry scales with the fit', () => {
+    assert.match(rendererSrc5, /<Frame page=\{page\} issueMeta=\{issueMeta\} mode=\{mode\} section="Contents" fitMin=\{0\.72\}>/);
+    assert.match(rendererSrc5, /<div className="spm-body" data-spm-fit-min=\{fitMin \? String\(fitMin\) : undefined\}>/);
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    for (const rule of [
+        /\.spm-toc-entry__num \{\n    font-size: calc\(4cqw \* var\(--spm-fit, 1\)\);/,
+        /\.spm-toc-entry__sub \{\n    font-size: calc\(1\.6cqw \* var\(--spm-fit, 1\)\);/,
+        /\.spm-toc-group__title \{\n    font-size: calc\(1\.85cqw \* var\(--spm-fit, 1\)\);/,
+    ]) {
+        assert.match(css, rule);
+    }
+});
+
+test('LAW 6: narrow two-column copy is ragged right and the decorative quote mark is silent', () => {
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    assert.match(css, /\.spm-copy--cols \{\n    text-align: left;\n\}/);
+    assert.match(css, /\.spm-pullquote::before \{\n    content: '\\201C' \/ '';\n\}/);
+});
+
+test('LAW 7: a text stack that spills under the picture counts as overflow, so the picture drops', () => {
+    const { fitMagazineBody } = loadCopyfit5();
+    // The body itself never overflows: the stack shrank and its last entries sit
+    // under the picture. Only the stack's own scroll height shows the spill.
+    const props = {};
+    const fit = () => Number(props['--spm-fit'] || 1);
+    const figure = { dataset: { spmOptional: '20' }, style: { display: '' } };
+    const stack = {
+        classList: { contains: (c) => c === 'spm-stack' },
+        style: { display: '' },
+        get scrollHeight() {
+            return 1000 * fit();
+        },
+        get clientHeight() {
+            return figure.style.display === 'none' ? 800 : 500;
+        },
+    };
+    const body = {
+        dataset: { spmFitMin: '0.72' },
+        style: { setProperty: (k, v) => (props[k] = v) },
+        children: [stack, figure],
+        clientHeight: 800,
+        scrollHeight: 800,
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel === '[data-spm-optional]' ? [figure] : []),
+    };
+    const out = fitMagazineBody(body, 1000);
+    assert.equal(figure.style.display, 'none', 'the picture gives way to the list it was covering');
+    assert.equal(out.scale, 0.8);
+    assert.match(rendererSrc5, /el\.classList\?\.contains\('spm-stack'\) &&/);
 });

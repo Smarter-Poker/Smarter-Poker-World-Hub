@@ -53,7 +53,7 @@ export default async function handler(req, res) {
         } else return res.status(400).json({ success: false, error: 'Unknown invoice action' });
         const { data, error } = await client.rpc(rpc, args);
         if (error) {
-            const status = error.code === '42501' ? 403 : ['40001', '23505'].includes(error.code) ? 409 : error.code === '22023' ? 400 : 503;
+            const status = error.code === '42501' ? 403 : ['PT409', '40001', '23505'].includes(error.code) ? 409 : error.code === '22023' ? 400 : 503;
             return res.status(status).json({ success: false, error: status === 503 ? 'Payment service unavailable. Keep this request and retry to check its outcome.' : error.message });
         }
         if (data?.success !== true) throw new Error('Invalid payment response');

@@ -6,6 +6,7 @@
 import { capture, identify, FunnelEvents } from '../analytics';
 import { firstTouchMetadata } from '../acquisition/firstTouch.mjs';
 import { newMetaEventId, trackMeta } from './pixel';
+import { trackRedditSignUp } from '../reddit/pixel';
 
 const DEDUPE_PREFIX = 'sp_signup_conversion_';
 const FRESH_MS = 10 * 60 * 1000;
@@ -66,6 +67,25 @@ export async function reportSignupConversion({ userId, email, posthog = true, po
     });
   } catch (_) {
     /* the pixel event still stands if the server call fails */
+  }
+  // Reddit SignUp: same conversion id in the browser pixel and the server CAPI
+  // call so Reddit deduplicates them. Both are no-ops until the Reddit pixel id
+  // (and, server-side, REDDIT_CAPI_TOKEN) are set.
+  try {
+    trackRedditSignUp(eventId);
+    await fetch('/api/reddit/sign-up', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        conversionId: eventId,
+        email: typeof email === 'string' ? email : undefined,
+        clickId: touch && touch.acquisition_rdt_cid ? touch.acquisition_rdt_cid : undefined,
+        eventSourceUrl: window.location?.href || undefined,
+      }),
+      keepalive: true,
+    });
+  } catch (_) {
+    /* Reddit reporting must never block signup */
   }
   return { reported: true, eventId, touch };
 }

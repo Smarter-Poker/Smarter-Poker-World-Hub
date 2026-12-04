@@ -18,7 +18,7 @@ import Card from '../../Card';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { ACADEMY_LINGO } from '../../../../content/academy/lingo';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -429,25 +429,12 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
         }
     }, []);
 
-    const persistLabRun = useCallback((modeName, correctCount, totalCount, runBestStreak) => {
-        if (totalCount < 1 || !getAccessToken()) return;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+    const persistLabRun = useCallback((mode, correctCount, totalCount, bestStreak, completed = false) => {
         const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
-        authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                labId: 'lingo-decoder',
-                mode: modeName,
-                correctCount,
-                totalCount,
-                accuracyPct,
-                bestStreak: runBestStreak,
-                durationSec,
-            }),
-        }).catch(() => {});
-    }, []);
-
+        return reportAcademyLabRun(onComplete, {
+            labId: 'lingo-decoder', mode, correctCount, totalCount, bestStreak, durationSec, completed,
+        });
+    }, [onComplete]);
     const flushPendingBlitzRun = useCallback(
         (curScore, curAnswered, curBest) => {
             if (curAnswered >= BLITZ_MIN_PERSIST && curAnswered !== lastPersistedBlitzRef.current) {
@@ -489,10 +476,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 completedRef.current = true;
                 setCompletedBanner(true);
                 playSfx('mastery');
-                onComplete?.({ mastered: nextMastered });
                 if (!curatedPersistedRef.current) {
                     curatedPersistedRef.current = true;
-                    persistLabRun(`curated_${sourceMode}`, nextMastered, nextAnswered, nextBest);
+                    persistLabRun(`curated_${sourceMode}`, nextMastered, nextAnswered, nextBest, true);
                 }
             }
         },
@@ -625,16 +611,17 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
             playSfx('incorrect');
         }
 
-        if (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0) {
+        const masteredNow = nextScore >= COMPLETE_TARGET && !completedRef.current;
+        if (masteredNow || (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0)) {
             lastPersistedBlitzRef.current = nextAnswered;
-            persistLabRun('endless_120_term_blitz', nextScore, nextAnswered, nextBest);
+            persistLabRun('endless_120_term_blitz', nextScore, nextAnswered, nextBest, masteredNow);
         }
 
-        if (nextScore >= COMPLETE_TARGET && !completedRef.current) {
+        if (masteredNow) {
             completedRef.current = true;
             setCompletedBanner(true);
             playSfx('mastery');
-            onComplete?.({ mastered: nextScore });
+
         }
     };
 

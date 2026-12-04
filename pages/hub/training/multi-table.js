@@ -632,6 +632,36 @@ export default function MultiTablePage() {
   const gridCols = isPhone ? '1fr' : 'repeat(2, 1fr)';
   const gridRows = isPhone || tableCount <= 2 ? '1fr' : 'repeat(2, 1fr)';
 
+  // Memoize per-table initialConfig, onComplete, and onExit so focusing one
+  // table tile does not break React.memo(GodModeArena) on sibling tables.
+  const noopOnComplete = useCallback(() => {}, []);
+
+  const perTableInitialConfigs = useMemo(() => {
+    const map = {};
+    visibleGames.forEach((gid, idx) => {
+      const cfg = paneConfigs[idx] || {
+        variant: selectedVariant,
+        bettingStructure: selectedVariant === 'nlh' ? 'no_limit' : 'pot_limit',
+        format: 'cash',
+      };
+      map[gid] = {
+        ...arenaInitialConfig,
+        variant: cfg.variant || selectedVariant,
+        bettingStructure: cfg.bettingStructure || 'no_limit',
+        format: cfg.format || 'cash',
+      };
+    });
+    return map;
+  }, [arenaInitialConfig, paneConfigs, selectedVariant, visibleGames]);
+
+  const perTableOnExitMap = useMemo(() => {
+    const map = {};
+    visibleGames.forEach((gid) => {
+      map[gid] = () => setCompletedTables((prev) => new Set([...prev, gid]));
+    });
+    return map;
+  }, [visibleGames]);
+
   return (
     <>
       <SEOHead
@@ -1106,7 +1136,9 @@ export default function MultiTablePage() {
                 display: 'grid',
                 gridTemplateColumns: gridCols,
                 gridTemplateRows: gridRows,
-                height: `calc(100dvh - ${isPhone && visibleGames.length > 1 ? 92 : 45}px)`,
+                height: isPhone && visibleGames.length > 1
+                  ? 'calc(100dvh - 138px)'
+                  : 'calc(100dvh - 96px)',
                 gap: 2,
               }}
             >
@@ -1147,8 +1179,10 @@ export default function MultiTablePage() {
                   // capture, clicking an action button would answer the wrong
                   // table's question without ever transferring focus to it.
                   onClickCapture={() => {
-                    setFocusedGameId(gameId);
-                    soundMgrRef.current?.playSpatial('yourTurn', i, tableCount);
+                    if (gameId !== activeGameId) {
+                      setFocusedGameId(gameId);
+                      soundMgrRef.current?.playSpatial('yourTurn', i, tableCount);
+                    }
                   }}
                   style={{
                     // Hidden, not unmounted. Unmounting would restart the
@@ -1179,21 +1213,14 @@ export default function MultiTablePage() {
                     </span>
                   </div>
 
-                  {/* The 0.85 down-scale exists to fit a tiled cell. On a
-                      phone the cell IS the viewport, so scaling it down just
-                      shrinks the type for no reason -- and the arena has
-                      already sized itself for this width. */}
+                  {/* Container-responsive tile without transform: scale(), so
+                      overlays/modals stay unclipped and geometry stays crisp. */}
                   <div
-                    style={
-                      isPhone
-                        ? { width: '100%', height: '100%' }
-                        : {
-                            transform: 'scale(0.85)',
-                            transformOrigin: 'top left',
-                            width: '117.6%',
-                            height: '117.6%',
-                          }
-                    }
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      containerType: 'inline-size',
+                    }}
                   >
                     <GodModeArena
                       presetOnly
@@ -1209,17 +1236,12 @@ export default function MultiTablePage() {
                       // tables at once and any table's win covered the screen.
                       userId={userId}
                       sessionId={`${runId}-${gameId}`}
-                      initialConfig={{
-                        ...arenaInitialConfig,
-                        variant: paneCfg.variant || selectedVariant,
-                        bettingStructure: paneCfg.bettingStructure || 'no_limit',
-                        format: paneCfg.format || 'cash',
-                      }}
+                      initialConfig={perTableInitialConfigs[gameId]}
                       isFocused={gameId === activeGameId}
                       onTableStateChange={handleTableStateChange}
                       autoAdvance={false}
-                      onComplete={() => {}}
-                      onExit={() => setCompletedTables((prev) => new Set([...prev, gameId]))}
+                      onComplete={noopOnComplete}
+                      onExit={perTableOnExitMap[gameId]}
                     />
                   </div>
                 </div>

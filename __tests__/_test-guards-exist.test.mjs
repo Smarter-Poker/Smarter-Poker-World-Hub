@@ -59,6 +59,7 @@ import './aeo-freerolls-calendar-og.test.mjs';
 import './aeo-freerolls-global-wiring.test.mjs';
 import './freeroll-schedule-is-canonical.test.mjs';
 import './first-touch-attribution.test.mjs';
+import './growth-reddit-referral.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
@@ -889,6 +890,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
+    '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -1263,6 +1265,7 @@ import './seo-universal-og-eeat-sitemaps-fortress-20261202.law.test.mjs';
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
 import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
 import './seo-phase2-hub-perf-fortress-20261202.law.test.mjs';
+import './seo-forensic-hardening-20261203.law.test.mjs';
 import './pnm-round4-hardening.law.test.mjs';
 // 2026-12-02: Social media <-> live club cards, club floor panels, waitlist signup,
 // PII redaction, and anti-regression wiring guards.
@@ -1276,6 +1279,19 @@ import './marketplace-stacking-and-play-money-integrity.law.test.mjs';
 // 2026-12-03: Meta pixel script bytes are outside every first-party mobile JS
 // ceiling and have their own documented allowance.
 import './meta-pixel-is-outside-the-first-party-js-budget.test.mjs';
+// 2026-12-03: mobile signup friction and the six /learn strategy guides.
+import './signup-mobile-friction-20261203.test.mjs';
+import './learn-guides-in-sitemap-20261203.test.mjs';
+// 2026-12-03: Wave 3 — synthetic club filtering, canonical slug resolution,
+// High Hand / tournament overlay tickers, Wall-TV board, incremental Realtime
+// delta patching, player rewards/self-exclusion, and live triangle canary.
+import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
+// 2026-12-03: GSC sitemap-indexing hygiene (zero-noindex sitemap contract,
+// /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
+// and dynamic sitemap empty-on-failure 503 guard).
+import './sitemap-indexing-hygiene-20261203.law.test.mjs';
+// 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
+import './international-phone-verification.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

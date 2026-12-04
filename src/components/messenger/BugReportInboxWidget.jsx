@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { reportedSpotLink } from '../../lib/academy/reportedSpot.mjs';
 import ReportBugWidget from '../ui/ReportBugWidget';
 import { authedFetch, getAuthUserId } from '../../lib/authUtils';
 import { supabase } from '../../lib/supabase';
@@ -337,6 +338,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                     }}>{selected.description || 'No Description Provided'}</div>
                                     <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                                         {[
+                                            ['Open Reported Academy Spot', reportedSpotLink(selected.page)],
                                             ['Open In Messenger', `/hub/messenger?conversation=${selected.conversationId}`],
                                             ['Open Ticket Queue', selected.queueUrl],
                                             ['Open Reporter Profile', selected.profileUrl],

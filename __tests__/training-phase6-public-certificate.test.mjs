@@ -4,11 +4,17 @@ import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { checkStrategyReveal, orderCatalogGames, selectCatalogGames } from '../scripts/ci/training-catalog-live.mjs';
+import { assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
+import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
+import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
+import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
 import { readDeploymentIdentity } from '../scripts/training-phase6-production-delivery-attestation.mjs';
 const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), TEST_USER_EMAIL: 'configured', TEST_USER_PASSWORD: 'fixture', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app' };
 test('fixed designated audit identity and refusal boundaries', () => {
   assert.equal(validateConfig(base).expectedSha, base.EXPECTED_SHA);
+  assert.equal(validateConfig({ ...base, TRAINING_VERIFICATION: 'academy' }).expectedSha, base.EXPECTED_SHA);
+  assert.throws(() => validateConfig({ ...base, TRAINING_VERIFICATION: 'academy', TRAINING_GAME_IDS: 'cash-001' }), /game filters/);
+  assert.doesNotThrow(() => validateConfig({ ...base, TRAINING_VERIFICATION: 'academy-full' }));
   assert.equal(AUDIT_UUID, '2d1cd6c3-5700-4af9-a271-d4863fdab20d');
   for (const changed of [{ GITHUB_REF: 'refs/heads/feature' }, { EXPECTED_SHA: 'b'.repeat(40) }, { TEST_USER_PASSWORD: '' }, { NEXT_PUBLIC_SUPABASE_URL: 'https://other.supabase.co' }, { DEPLOYMENT_URL: 'https://example.com' }]) assert.throws(() => validateConfig({ ...base, ...changed }));
 });
@@ -32,6 +38,8 @@ test('workflow connects maintained public collector without exporting session or
   const source = readFileSync(new URL('../scripts/ci/training-phase6-public-certificate.mjs', import.meta.url), 'utf8');
   assert.match(workflow, /node scripts\/ci\/training-phase6-public-certificate.mjs/);
   assert.match(workflow, /vars.TEST_USER_EMAIL \|\| secrets.TEST_USER_EMAIL/);
+  assert.match(workflow, /verify_recovery:[\s\S]*?type: boolean/);
+  assert.match(workflow, /TRAINING_VERIFY_RECOVERY: \$\{\{ inputs.verify_recovery \}\}/);
   assert.match(source, /auth.getUser/);
   assert.match(source, /mode: 0o600/);
   assert.match(source, /runProductionDeliveryAttestation/);
@@ -113,17 +121,65 @@ test('results follow-ups can select exact canonical games without dropping unkno
   assert.doesNotThrow(() => validateConfig({ ...base, TRAINING_GAME_IDS: 'cash-001', TRAINING_VERIFICATION: 'results-mobile' }));
 });
 
+test('recovery is opt-in and requires explicitly selected results games', () => {
+  assert.equal(validateConfig(base).verifyRecovery, false);
+  const recovery = { ...base, TRAINING_VERIFY_RECOVERY: 'true' };
+  assert.throws(() => validateConfig(recovery), /results mode and explicit game IDs/);
+  assert.throws(() => validateConfig({ ...recovery, TRAINING_VERIFICATION: 'results-desktop' }), /explicit game IDs/);
+  const selected = { ...recovery, TRAINING_VERIFICATION: 'results-mobile', TRAINING_GAME_IDS: 'psy-001' };
+  assert.equal(validateConfig(selected).verifyRecovery, true);
+  assert.throws(() => validateConfig({ ...selected, TRAINING_VERIFY_RECOVERY: 'yes' }), /must be a boolean/);
+});
+
+test('recovery certificates require the same signed hand, saved result and original award', () => {
+  const identity = { attemptId: 'expected-attempt', sessionId: 'expected-nonce', gameId: 'psy-001' };
+  const open = {
+    ...identity, success: true, state: 'open', targetHands: 20,
+    answeredHands: 19, nextHandOrdinal: 20, answers: Array(19).fill({}),
+    questions: [{ _gradingContext: { ...identity, receipt: 'fixture', handOrdinal: 20, decisionOrdinal: 1 } }],
+  };
+  assert.doesNotThrow(() => assertCatalogRecovery(open, identity, { completed: false }));
+  assert.throws(() => assertCatalogRecovery({ ...open, attemptId: 'new-attempt' }, identity, { completed: false }), /original/);
+  assert.throws(() => assertCatalogRecovery({ ...open, sessionId: 'new-nonce' }, identity, { completed: false }), /original/);
+  assert.throws(() => assertCatalogRecovery({ ...open, nextHandOrdinal: 19 }, identity, { completed: false }), /wrong hand/);
+  const complete = {
+    ...open, state: 'complete', answeredHands: 20, nextHandOrdinal: null,
+    answers: Array(20).fill({}), questions: [], completion: { hasResults: true, diamondsEarned: 3 },
+  };
+  assert.doesNotThrow(() => assertCatalogRecovery(complete, identity, { completed: true, diamondsEarned: 3 }));
+  assert.throws(() => assertCatalogRecovery(complete, identity, { completed: true, diamondsEarned: 0 }), /saved award/);
+  assert.throws(() => assertCatalogRecovery({
+    ...complete, completion: { ...complete.completion, hasResults: false },
+  }, identity, { completed: true, diamondsEarned: 3 }), /were not saved/);
+});
+
 test('the results browser paces answer clicks using the existing production pacer', () => {
   const runner = readFileSync(new URL('../scripts/ci/training-catalog-live.mjs', import.meta.url), 'utf8');
   assert.match(runner, /resultsViewport \? createSlidingWindowRequestPacer\(\)/);
-  assert.match(runner, /await recordPacer\.waitForSlot\(\);[\s\S]{0,620}decision\.click/);
+  assert.match(runner, /await recordPacer\.waitForSlot\(\);[\s\S]{0,950}decision\.click/);
+  assert.match(runner, /training-fold-confirmation[\s\S]*?if \(!answerOutcome\) await decision\.click/);
 });
 
-test('catalog results traversal uses the actual Play button across paged lobby rows', () => {
+test('catalog reports actionability categories without leaking Playwright DOM or request details', () => {
+  const error = { name: 'TimeoutError', message: 'waiting for button; <div data-private="example"> intercepts pointer events' };
+  assert.equal(summarizeCatalogTimeout(error), 'pointer-intercepted');
+  for (const [message, category] of [
+    ['element is not stable', 'moving-control'],
+    ['element is outside of the viewport', 'outside-viewport'],
+    ['element is not enabled', 'disabled-control'],
+    ['element is not visible', 'hidden-control'],
+    ['element was detached from the DOM', 'detached-control'],
+    ['locator was not found', 'condition-not-met'],
+  ]) assert.equal(summarizeCatalogTimeout({ ...error, message }), category);
+  assert.equal(summarizeCatalogTimeout(new Error(error.message)), null);
+});
+
+test('catalog results traversal searches the category when its first page omits the game', () => {
   const runner = readFileSync(new URL('../scripts/ci/training-catalog-live.mjs', import.meta.url), 'utf8');
-  assert.match(runner, /getByRole\('navigation', \{ name: 'Training Game Pages' \}\)/);
-  assert.match(runner, /next\.click\(\)[\s\S]*?hasNotText/);
-  assert.match(runner, /entry\.getByRole\('button', \{ name: `Play \$\{game\.name\},`/);
+  assert.match(runner, /getByRole\('searchbox', \{ name: \/\^Search \/ \}\)/);
+  assert.match(runner, /search\.fill\(game\.name\)[\s\S]*?entry\.waitFor/);
+  assert.match(runner, /button\[data-play-game=/);
+  assert.match(runner, /await play\.waitFor/);
   assert.match(runner, /const play = await findCatalogPlayButton\(page, game\)/);
 });
 
@@ -139,4 +195,70 @@ test('catalog compares rendered frequencies with the revealed action IDs, includ
   assert.throws(() => checkStrategyReveal(measured, 'verified', rows.slice(1)), /omitted/);
   assert.throws(() => checkStrategyReveal(measured, 'verified', [rows[0], { ...rows[1], text: 'Raise Pot 0%' }]), /visible percentage/);
   assert.throws(() => checkStrategyReveal({ solverVerified: false }, 'unavailable', rows), /numeric bars/);
+});
+
+
+test('full Academy certificate requires distinct mobile interactions on all canonical lessons', () => {
+  const rows = ALL_LESSONS.map(({ id }) => ({
+    id, stage: 'passed', learn: { sections: 2 },
+    practice: { widget: 'Practice', modes: [{ label: 'Change mode', changed: true }], control: 'Test action', before: 'a'.repeat(64), after: 'b'.repeat(64) },
+    check: { correct: true, correction: true, transfer: true }, mobileFit: true,
+  }));
+  assert.doesNotThrow(() => verifyLessonCoverage(rows));
+  assert.throws(() => verifyLessonCoverage(rows.slice(1)), /100 lesson records/);
+  assert.throws(() => verifyLessonCoverage([rows[1], ...rows.slice(1)]));
+  const inert = { ...rows[0].practice, modes: [{ label: 'Unresponsive mode', changed: false }] };
+  assert.throws(() => verifyLessonCoverage([{ ...rows[0], practice: inert }, ...rows.slice(1)]), /Unresponsive control/);
+  for (const broken of [
+    { stage: 'phase locked' }, { mobileFit: false },
+    { practice: { ...rows[0].practice, after: rows[0].practice.before } },
+    { check: { correct: true, correction: false, transfer: true } },
+    { check: { correct: true, correction: true, transfer: false } },
+  ]) {
+    assert.throws(() => verifyLessonCoverage([{ ...rows[0], ...broken }, ...rows.slice(1)]), /Incomplete touch evidence/);
+  }
+});
+
+test('course navigation waits for late HTTP acknowledgments and identifies missing views', async () => {
+  const lessons = [{ id: 'lesson-1-1-1', stage: 'passed' }, { id: 'lesson-1-1-2', stage: 'passed' }];
+  const received = new Set([lessons[0].id]);
+  assert.deepEqual(await collectCourseViewReceipts(lessons, received, 0), {
+    expected: 2, missing: ['lesson-1-1-2'],
+  });
+  const result = collectCourseViewReceipts(lessons, received);
+  setTimeout(() => received.add(lessons[1].id), 10);
+  assert.deepEqual(await result, { expected: 2, missing: [] });
+});
+
+
+test('warmup opens and reopens against the new document’s own progress receipt', async () => {
+  const origin = 'https://smarter.poker';
+  let documentURL = origin + '/hub/training/academy/felt-lab';
+  let pending;
+  let due = 1;
+  const page = {
+    async goto(url) {
+      documentURL = url;
+      if (url === 'about:blank') return;
+      assert.equal(url, origin + '/hub/poker-academy');
+      pending({ url: () => origin + '/api/training/academy/progress',
+        request: () => ({ method: () => 'GET' }), status: () => 200,
+        json: async () => ({ userId: AUDIT_UUID, summary: { dueWarmupCount: due } }) });
+    },
+    waitForResponse(matches) {
+      assert.equal(documentURL, 'about:blank', 'departing document must be unloaded before subscribing');
+      return new Promise(resolve => { pending = response => { assert.ok(matches(response)); resolve(response); }; });
+    },
+  };
+  assert.equal((await openWarmupProgress(page, origin, AUDIT_UUID)).summary.dueWarmupCount, 1);
+  due = 0;
+  assert.equal((await openWarmupProgress(page, origin, AUDIT_UUID)).summary.dueWarmupCount, 0);
+  await assert.rejects(openWarmupProgress(page, origin, 'wrong-account'));
+});
+
+test('Results recovery uses the dedicated header Back action and verifies catalog search', () => {
+  const runner = readFileSync(new URL('../scripts/ci/training-catalog-live.mjs', import.meta.url), 'utf8');
+  assert.match(runner, /\.sp-arena-review__header.*name: '← Back', exact: true/);
+  assert.match(runner, /candidate\.searchParams\.get\('resumeCatalog'\) === '1'/);
+  assert.match(runner, /input\.value === name/);
 });

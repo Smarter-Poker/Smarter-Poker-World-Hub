@@ -20,10 +20,27 @@ test.describe('Training Wave 9 + Wave 10 Interactive Flows', () => {
     await expect(page.locator('[data-paint-range-drill="true"]')).toBeVisible();
   });
 
-  test('GTO Diagnostic page renders 5-Pillar Calibration Gauntlet and Coach Dossier export surface', async ({ page }) => {
+  test('Aggregate Explorer renders live V31 texture aggregate datasets and table', async ({ page }) => {
+    await page.goto(`${BASE_URL}/hub/training/aggregate`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-aggregate-explorer="true"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cash 6-Max 100BB', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'MTT ICM', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'MTT ICM', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-aggregate-texture-table="true"], [role="alert"]').first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('GTO Diagnostic page renders 5-Pillar Calibration Gauntlet, 5-Axis Radar Chart, and SM-2 queue', async ({ page }) => {
     await page.goto(`${BASE_URL}/hub/training/diagnostic`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-training-diagnostic="true"]')).toBeVisible();
     await expect(page.getByText(/5-Pillar Calibration Gauntlet/i)).toBeVisible();
+    await expect(page.locator('[data-diagnostic-radar="true"]')).toBeVisible();
+    await expect(page.locator('[data-diagnostic-gauntlet-cta="true"]')).toBeVisible();
+  });
+
+  test('GTO Preloader exposes Offline Study Mode (Unranked) panel', async ({ page }) => {
+    await page.goto(`${BASE_URL}/hub/training/gto-preloader`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-offline-study-pack="true"]')).toBeVisible();
+    await expect(page.getByText(/Offline Study Mode \(Unranked\)/i)).toBeVisible();
   });
 
   test('Preflop Charts exposes Multi-Stack & Format selector', async ({ page }) => {
@@ -40,7 +57,7 @@ test.describe('Training Wave 9 + Wave 10 Interactive Flows', () => {
 
   test('PvP Lobby displays updated live Ranked Elo & Match Room capabilities', async ({ page }) => {
     await page.goto(`${BASE_URL}/hub/training/pvp-lobby`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/Ranked Elo Ratings/i)).toBeVisible();
+    await expect(page.getByText('Ranked Elo Ratings', { exact: true })).toBeVisible();
     await expect(page.getByText(/Live Blitz Match Rooms/i)).toBeVisible();
   });
 

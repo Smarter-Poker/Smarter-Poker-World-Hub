@@ -4275,6 +4275,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       }
                       style={{
                         padding: '5px 11px',
+                        minHeight: 44,
                         borderRadius: 999,
                         border: active ? '1px solid #22C55E' : '1px solid #334155',
                         background: active ? 'rgba(34, 197, 94, 0.18)' : '#1E293B',
@@ -4547,7 +4548,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             <div style={{ margin: '18px 0' }}>
-              <PreSessionWarmupCard contextLabel="Warm Up For Tonight's Room" compact />
+              <PreSessionWarmupCard
+                contextLabel="Warm Up For Tonight's Room"
+                venueName={venue?.name}
+                gameFormat="live"
+                compact
+              />
             </div>
 
             <VenueMobileActionBar
@@ -6354,7 +6360,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .venue-row-report {
           display: inline-flex;
           align-items: center;
-          min-height: 32px;
+          min-height: 44px;
           margin-left: 8px;
           padding: 0 8px;
           background: none;
@@ -6569,7 +6575,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .bravo-live-updated {
           font-size:12px;
-          color: rgba(255, 255, 255, 0.4);
+          color: #86daff;
           font-style: italic;
         }
         .bravo-live-games-grid {

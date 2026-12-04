@@ -1033,6 +1033,66 @@
       "sha256": "9947d5dc37025e8edf773485fdefd97fbfc322c7ea7ed2e21accd411d9f6658d",
       "installedVersion": "20261203041039",
       "installedName": "trivia_second_daily_start_flagged"
+    },
+    {
+      "path": "supabase/migrations/20261203083000_weekly_hand_breakdown_email.sql",
+      "sha256": "e0cf3890e0325260075f3dea88de59edf9aa1fcb0968044bf1a23d00afb1ed89",
+      "installedVersion": "20261203102034",
+      "installedName": "weekly_hand_breakdown_email"
+    },
+    {
+      "path": "supabase/migrations/20261203070000_growth_reddit_welcome_and_arena_referral.sql",
+      "sha256": "b377a029f8763135acdfce1738d7c3bf2f548e8bf9291113a209b3ecd689fd2d",
+      "installedVersion": "20261203103412",
+      "installedName": "growth_reddit_welcome_and_arena_referral"
+    },
+    {
+      "path": "supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql",
+      "sha256": "1663639c458b10cf96b84c3a47d54113aa15cb753650225c7572fca2211489a3",
+      "installedVersion": "20261203162500",
+      "installedName": "messenger_payment_requires_receiving_side"
+    },
+    {
+      "path": "supabase/migrations/20261203204411_messenger_weekly_invoice_arithmetic.sql",
+      "sha256": "be0e7b536de9007c4f05e2593a8e7bc0ab9f81adc24ace3a010c692d530a8fde",
+      "installedVersion": "20261203204411",
+      "installedName": "messenger_weekly_invoice_arithmetic"
+    },
+    {
+      "path": "supabase/migrations/20261203204856_messenger_collectible_invoice_inputs.sql",
+      "sha256": "861509511534d95e958eb9518a5064719e3616e7168c67716afdd245b0f2fab3",
+      "installedVersion": "20261203204856",
+      "installedName": "messenger_collectible_invoice_inputs"
+    },
+    {
+      "path": "supabase/migrations/20261203204858_messenger_collectible_statement_basis.sql",
+      "sha256": "025826eb812f532c94399543187c8f48e7b077cc52d7a3555b8e87a943678195",
+      "installedVersion": "20261203204858",
+      "installedName": "messenger_collectible_statement_basis"
+    },
+    {
+      "path": "supabase/migrations/20261203210509_union_statements_share_messenger_receipts.sql",
+      "sha256": "bfd7484f41b8d1c981dd05219606747cb36f8c00a6b342b55b582beabf6552da",
+      "installedVersion": "20261203210509",
+      "installedName": "union_statements_share_messenger_receipts"
+    },
+    {
+      "path": "supabase/migrations/20261203212655_stale_invoice_payments_return_conflict.sql",
+      "sha256": "1d1e256e0fdd64c58ed4a9326359c4d713eda1bdffd54b355134795afab0cfc6",
+      "installedVersion": "20261203212655",
+      "installedName": "stale_invoice_payments_return_conflict"
+    },
+    {
+      "path": "supabase/migrations/20261203011550_digest_rakeback_and_invoices.sql",
+      "sha256": "8fb896ce9e80e0162d980e59e82a6315a4fb2630c1678895e4168dfc7b99fe9d",
+      "installedVersion": "20261203011550",
+      "installedName": "digest_rakeback_and_invoices"
+    },
+    {
+      "path": "supabase/migrations/20261203042627_trivia_event_flags_service_role_revoke.sql",
+      "sha256": "d0e1f0ae4b9cdd230630ce0561e81ab2b09943531f464ebf4c95c7cfc5fac4b8",
+      "installedVersion": "20261203042627",
+      "installedName": "trivia_event_flags_service_role_revoke"
     }
   ]
 }

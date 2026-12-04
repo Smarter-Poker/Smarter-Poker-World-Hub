@@ -1997,6 +1997,13 @@ export function evaluateHeroActedFence({
   };
 }
 
+// Quiz explanations can mention checks or folds without offering either action.
+export function getExplicitPassiveTrainingAction(option) {
+  const label = typeof option === 'string' ? option : (option?.text || option?.label || '');
+  const match = label.trim().match(/^(fold|check(?: back)?)(?:\s*\([^)]*\))?[.!]?$/i);
+  return match ? (match[1].toLowerCase() === 'fold' ? 'fold' : 'check') : null;
+}
+
 /**
  * Item 17: Club Arena Fold Protection Modal (`Phase 2 T2-01 spec §5.6`)
  * Intercepts a Fold click whenever `toCallBb === 0` (checking is free).
@@ -2005,10 +2012,11 @@ export function shouldInterceptFreeCheckFold({
   actionType = 'fold',
   toCallBb = 0,
   foldProtectionEnabled = true,
+  hasFreeCheckOption = true,
 } = {}) {
   const normAction = String(actionType || '').trim().toLowerCase();
   const cleanToCall = Math.max(0, roundTableUnit(Number(toCallBb) || 0, 2));
-  const shouldIntercept = Boolean(foldProtectionEnabled) && normAction === 'fold' && cleanToCall <= 0;
+  const shouldIntercept = Boolean(foldProtectionEnabled) && Boolean(hasFreeCheckOption) && normAction === 'fold' && cleanToCall <= 0;
   return {
     shouldIntercept,
     recommendedReplacementAction: shouldIntercept ? 'check' : normAction,

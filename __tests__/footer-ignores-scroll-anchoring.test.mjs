@@ -118,11 +118,21 @@ function mount(startY = 0) {
 describe('a scroll the page made to keep its place is not travel', () => {
   // Inside the describe: top-level hooks would run around every test in the
   // _test-guards-exist bundle, not just this file's.
+  let resizeCallback = null;
+
   beforeEach(() => {
     frames.length = 0;
     contentHeight = 6000;
     scrollY = 0;
     listener = null;
+    resizeCallback = null;
+    globalThis.ResizeObserver = class {
+      constructor(callback) {
+        resizeCallback = callback;
+      }
+      observe() {}
+      disconnect() {}
+    };
   });
 
   afterEach(() => {
@@ -165,6 +175,18 @@ describe('a scroll the page made to keep its place is not travel', () => {
     assert.equal(current.hidden, true);
     page(3000);
     assert.equal(current.hidden, false);
+  });
+
+  it('hides when the reader travels by the same distance the page grew earlier', () => {
+    contentHeight = 3157;
+    mount();
+    // The lobby finishes laying out while the reader is still at the top.
+    // No scroll event fires for that growth.
+    contentHeight = 3757;
+    act(() => resizeCallback());
+
+    page(600);
+    assert.equal(current.hidden, true);
   });
 
   it('comes back when the page shrinks under a reader at its end', () => {

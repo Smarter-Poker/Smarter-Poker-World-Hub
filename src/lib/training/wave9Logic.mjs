@@ -251,7 +251,9 @@ export function formatCoachDossierCsv(session) {
       h.chosenAction || '',
       h.bestAction || '',
       h.correct ? 'YES' : 'NO',
-      Number.isFinite(Number(h.evLossBb)) ? Number(h.evLossBb).toFixed(2) : '0.00',
+      (h.evLossBb !== null && h.evLossBb !== undefined && h.evLossBb !== '' && Number.isFinite(Number(h.evLossBb)))
+        ? Number(h.evLossBb).toFixed(2)
+        : '',
       h.rngRoll ?? '',
       h.rngBandHit === undefined || h.rngBandHit === null ? '' : (h.rngBandHit ? 'YES' : 'NO'),
       h.artifactId || '',

@@ -36,17 +36,22 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
+import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import Card from '../../../../../src/components/training/Card';
+import { TableCard } from '../../../../../src/components/sandbox/SandboxPokerTable';
+import { useAcademyPrefs } from '../../../../../src/lib/academy/academyPrefs';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
   ALL_COURSES,
+  ALL_LESSONS,
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
@@ -56,10 +61,14 @@ import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academy
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
 
+const AcademyTransferCheck = dynamic(() => import('../../../../../src/components/training/academy/AcademyTransferCheck'));
+
 const JarvisBeginnerTutor = dynamic(
   () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
   { ssr: false }
 );
+
+const firstPreview = ALL_LESSONS.find(lesson => lesson.previewFree);
 
 function formatElapsedClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -127,23 +136,16 @@ function resolveAssessmentKind(examId, mode = '') {
   return null;
 }
 
-function parseCard(code) {
-  const s = String(code || '').trim();
-  if (s.length === 3 && s.startsWith('10')) return { rank: 'T', suit: s[2].toLowerCase() };
-  return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
-}
-
-function QuestionVisual({ visual }) {
+function QuestionVisual({ visual, fourColorDeck }) {
   if (!visual) return null;
   const renderRow = (codes, label) =>
     Array.isArray(codes) && codes.length > 0 ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {codes.map((c, i) => {
-            const { rank, suit } = parseCard(c);
-            return <Card key={`${c}-${i}`} rank={rank} suit={suit} size="small" animate="none" />;
-          })}
+          {codes.map((card, i) => (
+            <TableCard key={`${card}-${i}`} card={card} deckStyle={fourColorDeck ? '4color' : '2color'} />
+          ))}
         </div>
       </div>
     ) : null;
@@ -179,6 +181,7 @@ function QuestionVisual({ visual }) {
 
 export default function AcademyExamPage() {
   const router = useRouter();
+  const [prefs] = useAcademyPrefs();
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
   const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
   const resolved = resolveAssessmentKind(examId, queryMode);
@@ -274,6 +277,10 @@ export default function AcademyExamPage() {
   }, [router.isReady, examId, queryMode]);
 
   const questions = assessment?.questions || [];
+  useEffect(() => {
+    const index = assessment?.questions?.findIndex(q => q.id === router.query.question);
+    if (index >= 0) setFocusIdx(index);
+  }, [assessment, router.query.question]);
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
   const allAnswered = questions.length > 0 && answeredCount === questions.length;
   const activeQuestion = questions[focusIdx] || questions[0] || null;
@@ -373,7 +380,7 @@ export default function AcademyExamPage() {
   }
 
   useEffect(() => {
-    if (!focusMode || gradedPayload || !activeQuestion) return;
+    if (!focusMode || gradedPayload || !activeQuestion || submitting) return;
     function onKey(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (
@@ -457,7 +464,7 @@ export default function AcademyExamPage() {
           haptic('medium');
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (data.graded?.passed && typeof window !== 'undefined') {
+        if (data.graded?.passed && typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           import('canvas-confetti')
             .then((mod) => mod.default?.({ particleCount: 70, spread: 70, origin: { y: 0.65 } }))
             .catch(() => {});
@@ -471,7 +478,7 @@ export default function AcademyExamPage() {
         setError(data?.error || 'Could not grade assessment.');
       }
     } catch {
-      setError('Network error while grading.');
+      setError('We could not confirm that this attempt was graded.');
     } finally {
       setSubmitting(false);
     }
@@ -492,43 +499,33 @@ export default function AcademyExamPage() {
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <Link
-              href="/hub/training/academy"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94A3B8', fontWeight: 700, fontSize: 13, textDecoration: 'none', minHeight: 44 }}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>Back To Academy Roadmap</span>
-            </Link>
-            <span style={{ fontSize: 12, color: '#94A3B8', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <ShieldCheck size={14} color="#4ADE80" aria-hidden="true" />
-              Server-Graded Blind Assessment
-            </span>
-          </div>
+          <AcademyCourseNav compact />
+          {authUser?.id && !needsSignIn && (
+            <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<><p>Choose One Answer Per Question. You Can Change Answers Before Submitting.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>} />
+          )}
 
           {(!authUser?.id || needsSignIn) && !loading && (
-            <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
-              <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h1>
-              <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                Sign In Free So Your Server-Graded Score, Phase Unlocks, Mistake Vault Cards, And Diamond Milestones Save Permanently.
+            <section className="sd-panel" aria-labelledby="assessment-first-step" style={{ display: 'grid', gap: 10 }}>
+              <p style={{ margin: 0, color: '#86DAFF', fontSize: 12, fontWeight: 800, letterSpacing: '.04em' }}>ACADEMY QUIZ</p>
+              <h1 id="assessment-first-step" style={{ margin: 0, fontSize: 24, lineHeight: 1.15 }}>Start With Your First Lesson</h1>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#CBD5E1' }}>
+                This Quiz Checks What You Have Learned. Start At The Beginning, Then Come Back When You Are Ready.
               </p>
-              <Link
-                href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
-                style={{
-                  minHeight: 46,
-                  padding: '0 20px',
-                  borderRadius: 8,
-                  background: '#00D4FF',
-                  color: '#06101F',
-                  fontWeight: 800,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
-              >
-                Sign In To Start Assessment
-              </Link>
-            </div>
+              {firstPreview && (
+                <Link className="sd-button sd-primary" href={`/hub/training/academy/${firstPreview.phaseId}/${firstPreview.courseId}?lesson=${firstPreview.id}`}>
+                  Start My First Lesson
+                </Link>
+              )}
+              <details>
+                <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
+                  Already Have An Account?
+                </summary>
+                <p style={{ margin: '0 0 8px', color: '#CBD5E1', lineHeight: 1.45 }}>Sign In To Take This Quiz And Save Your Score.</p>
+                <Link className="sd-button" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}>
+                  Sign In To Take This Quiz
+                </Link>
+              </details>
+            </section>
           )}
 
           {loading && (
@@ -538,7 +535,7 @@ export default function AcademyExamPage() {
             </div>
           )}
 
-          {error && !needsSignIn && (
+          {error && !needsSignIn && (!assessment || gradedPayload) && (
             <div
               role="alert"
               style={{
@@ -554,9 +551,9 @@ export default function AcademyExamPage() {
               <div style={{ fontSize: 15, fontWeight: 700 }}>{error}</div>
               <div>
                 <Link
-                  href="/hub/training/academy"
+                  href="/hub/poker-academy"
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     padding: '0 16px',
                     borderRadius: 8,
                     background: '#00D4FF',
@@ -597,9 +594,9 @@ export default function AcademyExamPage() {
               </p>
               <div>
                 <Link
-                  href="/hub/training/academy"
+                  href="/hub/poker-academy"
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     padding: '0 16px',
                     borderRadius: 8,
                     background: '#00D4FF',
@@ -640,9 +637,9 @@ export default function AcademyExamPage() {
                   ) : (
                     <RotateCcw size={24} color="#60A5FA" aria-hidden="true" />
                   )}
-                  <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
+                  <h2 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
                     {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening - Almost There!'}
-                  </h1>
+                  </h2>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                   <span>
@@ -709,7 +706,7 @@ export default function AcademyExamPage() {
                     <Link
                       href={nextStepLink.href}
                       style={{
-                        minHeight: 44,
+                        minHeight: 48,
                         padding: '0 18px',
                         borderRadius: 8,
                         background: '#4ADE80',
@@ -728,9 +725,9 @@ export default function AcademyExamPage() {
                   )}
 
                   <Link
-                    href="/hub/training/academy"
+                    href="/hub/poker-academy"
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 18px',
                       borderRadius: 8,
                       background: gradedPayload.graded.passed && nextStepLink ? 'rgba(255,255,255,0.06)' : '#00D4FF',
@@ -749,7 +746,7 @@ export default function AcademyExamPage() {
                   </Link>
 
                   {!gradedPayload.graded.passed && (
-                    <button
+                    <button className="sd-button"
                       type="button"
                       onClick={() => {
                         setGradedPayload(null);
@@ -761,7 +758,7 @@ export default function AcademyExamPage() {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       style={{
-                        minHeight: 44,
+                        minHeight: 48,
                         padding: '0 16px',
                         borderRadius: 8,
                         border: '1px solid rgba(148,163,184,0.35)',
@@ -869,12 +866,12 @@ export default function AcademyExamPage() {
                   Detailed Answer Review (Missed Items Added To Your Mistake Vault)
                 </h2>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button
+                  <button className="sd-button"
                     type="button"
                     aria-pressed={reviewFilter === 'all'}
                     onClick={() => setReviewFilter('all')}
                     style={{
-                      minHeight: 38,
+                      minHeight: 48,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: reviewFilter === 'all' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -887,12 +884,12 @@ export default function AcademyExamPage() {
                   >
                     All ({gradedPayload.graded.results.length})
                   </button>
-                  <button
+                  <button className="sd-button"
                     type="button"
                     aria-pressed={reviewFilter === 'missed'}
                     onClick={() => setReviewFilter('missed')}
                     style={{
-                      minHeight: 38,
+                      minHeight: 48,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: reviewFilter === 'missed' ? '1px solid #F87171' : '1px solid rgba(148,163,184,0.25)',
@@ -938,12 +935,12 @@ export default function AcademyExamPage() {
                         Jarvis Coaching: Question {jarvisCoachState.questionNumber} · {jarvisCoachState.conceptLabel}
                       </strong>
                     </div>
-                    <button
+                    <button className="sd-button"
                       type="button"
                       onClick={() => setJarvisCoachState(null)}
                       aria-label="Close Jarvis coaching panel"
                       style={{
-                        minHeight: 34,
+                        minHeight: 48,
                         padding: '4px 10px',
                         borderRadius: 6,
                         border: '1px solid rgba(148, 163, 184, 0.32)',
@@ -986,6 +983,7 @@ export default function AcademyExamPage() {
                   return (
                     <div
                       key={r.questionId}
+                      data-review-question={r.questionId}
                       style={{
                         padding: 16,
                         borderRadius: 8,
@@ -1005,29 +1003,33 @@ export default function AcademyExamPage() {
                           {idx + 1}. {r.prompt}
                         </strong>
                       </div>
+                      <details><summary style={{ minHeight: 44, alignContent: 'center' }}>Question Help</summary><AcademySpotReport label={r.questionId} href={`/hub/training/academy/exam/${examId}?question=${r.questionId}`} excerpt={r.prompt} /></details>
                       <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
                         <div>
                           <strong>Your Answer:</strong>{' '}
-                          <span style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                          <span data-chosen-answer style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
                             {chosenOpt?.label || 'Unanswered'}
                           </span>
                         </div>
                         {!r.isCorrect && (
                           <div>
                             <strong>Best Answer:</strong>{' '}
-                            <span style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
+                            <span data-best-answer style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
                           </div>
                         )}
                         <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>
                           <InlineLingoHighlighter text={r.explanation || ''} />
                         </div>
+                        {!r.isCorrect && reviewMeta && (
+                          <AcademyTransferCheck key={r.questionId} lessonId={reviewMeta.id} />
+                        )}
                         {!r.isCorrect && (
                           <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                            <button
+                            <button className="sd-button"
                               type="button"
                               onClick={() => handleAskJarvisMissed(r, idx, chosenOpt, correctOpt, reviewMeta)}
                               style={{
-                                minHeight: 36,
+                                minHeight: 48,
                                 padding: '5px 12px',
                                 borderRadius: 6,
                                 border: isActiveJarvisQuestion
@@ -1068,18 +1070,18 @@ export default function AcademyExamPage() {
           )}
 
           {/* Active Unsubmitted Questions */}
-          {!loading && !error && !gradedPayload && assessment && questions.length > 0 && (
+          {!loading && !needsSignIn && !gradedPayload && assessment && questions.length > 0 && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <header style={{ padding: 18, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)', display: 'grid', gap: 10 }}>
+              <header className="sd-panel" style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>{assessment.title}</h1>
+                  <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>{assessment.title}</h2>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button
+                    <button className="sd-button"
                       type="button"
                       aria-pressed={focusMode}
                       onClick={() => setFocusMode(true)}
                       style={{
-                        minHeight: 38,
+                        minHeight: 48,
                         padding: '0 12px',
                         borderRadius: 6,
                         border: focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -1092,12 +1094,12 @@ export default function AcademyExamPage() {
                     >
                       Focus Card Mode
                     </button>
-                    <button
+                    <button className="sd-button"
                       type="button"
                       aria-pressed={!focusMode}
                       onClick={() => setFocusMode(false)}
                       style={{
-                        minHeight: 38,
+                        minHeight: 48,
                         padding: '0 12px',
                         borderRadius: 6,
                         border: !focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -1165,7 +1167,8 @@ export default function AcademyExamPage() {
                   />
                 </div>
 
-                {/* Interactive Question Navigator Strip (1 .. N) */}
+                <details>
+                  <summary style={{ cursor: 'pointer', minHeight: 48, alignContent: 'center' }}>Jump To A Question</summary>
                 <div
                   role="navigation"
                   aria-label="Question Navigator"
@@ -1195,7 +1198,7 @@ export default function AcademyExamPage() {
                         ? '#BAE6FD'
                         : '#94A3B8';
                     return (
-                      <button
+                      <button className="sd-button"
                         key={q.id}
                         type="button"
                         onClick={() => handleNavigatorJump(idx, q.id)}
@@ -1203,8 +1206,8 @@ export default function AcademyExamPage() {
                         aria-current={isCur ? 'step' : undefined}
                         style={{
                           position: 'relative',
-                          minWidth: 38,
-                          minHeight: 38,
+                          minWidth: 48,
+                          minHeight: 48,
                           borderRadius: 6,
                           border: borderStyle,
                           background: bgStyle,
@@ -1236,6 +1239,7 @@ export default function AcademyExamPage() {
                     );
                   })}
                 </div>
+                </details>
               </header>
 
               {focusMode && activeQuestion ? (
@@ -1256,12 +1260,12 @@ export default function AcademyExamPage() {
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                         Question {focusIdx + 1} Of {questions.length}
                       </div>
-                      <button
+                      <button className="sd-button"
                         type="button"
                         aria-pressed={flaggedIds.has(activeQuestion.id)}
                         onClick={() => toggleFlag(activeQuestion.id)}
                         style={{
-                          minHeight: 36,
+                          minHeight: 48,
                           padding: '0 10px',
                           borderRadius: 6,
                           border: flaggedIds.has(activeQuestion.id)
@@ -1286,14 +1290,16 @@ export default function AcademyExamPage() {
                     <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', marginBottom: 14, lineHeight: 1.5 }}>
                       {activeQuestion.prompt}
                     </div>
-                    <QuestionVisual visual={activeQuestion.visual} />
+                    <QuestionVisual visual={activeQuestion.visual} fourColorDeck={prefs.fourColorDeck} />
                     <div style={{ display: 'grid', gap: 8 }}>
                       {activeQuestion.options.map((opt, optIdx) => {
                         const selected = answers[activeQuestion.id] === opt.id;
                         return (
-                          <button
+                          <button className="sd-button"
                             key={opt.id}
                             type="button"
+                            aria-pressed={selected}
+                            disabled={submitting}
                             onClick={() => {
                               haptic('light');
                               setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));
@@ -1312,18 +1318,19 @@ export default function AcademyExamPage() {
                           >
                             <span style={{ color: '#94A3B8', marginRight: 8, fontWeight: 700 }}>{optIdx + 1}.</span>
                             {opt.label}
+                            {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
                           </button>
                         );
                       })}
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 10 }}>
-                      <button
+                      <button className="sd-button"
                         type="button"
                         disabled={focusIdx === 0}
                         onClick={() => setFocusIdx((i) => Math.max(0, i - 1))}
                         style={{
-                          minHeight: 44,
+                          minHeight: 48,
                           padding: '0 14px',
                           borderRadius: 8,
                           border: '1px solid rgba(148,163,184,0.28)',
@@ -1342,11 +1349,11 @@ export default function AcademyExamPage() {
                       </button>
 
                       {focusIdx < questions.length - 1 && (
-                        <button
+                        <button className="sd-button"
                           type="button"
                           onClick={() => setFocusIdx((i) => Math.min(questions.length - 1, i + 1))}
                           style={{
-                            minHeight: 44,
+                            minHeight: 48,
                             padding: '0 16px',
                             borderRadius: 8,
                             border: 'none',
@@ -1387,12 +1394,12 @@ export default function AcademyExamPage() {
                         <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', flex: '1 1 260px' }}>
                           {idx + 1}. {q.prompt}
                         </div>
-                        <button
+                        <button className="sd-button"
                           type="button"
                           aria-pressed={isFlagged}
                           onClick={() => toggleFlag(q.id)}
                           style={{
-                            minHeight: 36,
+                            minHeight: 48,
                             padding: '0 10px',
                             borderRadius: 6,
                             border: isFlagged
@@ -1415,20 +1422,23 @@ export default function AcademyExamPage() {
                           <span>{isFlagged ? 'Flagged' : 'Flag For Review'}</span>
                         </button>
                       </div>
-                      <QuestionVisual visual={q.visual} />
+                      <QuestionVisual visual={q.visual} fourColorDeck={prefs.fourColorDeck} />
                       <div style={{ display: 'grid', gap: 8 }}>
                         {q.options.map((opt) => {
                           const selected = answers[q.id] === opt.id;
                           return (
-                            <button
+                            <button className="sd-button"
                               key={opt.id}
                               type="button"
+                              aria-pressed={selected}
+                              disabled={submitting}
                               onClick={() => {
                                 haptic('light');
+                                setFocusIdx(idx);
                                 setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                               }}
                               style={{
-                                minHeight: 46,
+                                minHeight: 48,
                                 padding: '10px 14px',
                                 borderRadius: 8,
                                 border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
@@ -1440,6 +1450,7 @@ export default function AcademyExamPage() {
                               }}
                             >
                               {opt.label}
+                              {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
                             </button>
                           );
                         })}
@@ -1449,7 +1460,12 @@ export default function AcademyExamPage() {
                 })
               )}
 
-              <button
+              {error && (
+                <p role="alert" style={{ color: '#F1F5F9' }}>
+                  {error} Your Selections Are Still Here.
+                </p>
+              )}
+              <button className="sd-button"
                 type="button"
                 disabled={!allAnswered || submitting}
                 onClick={handleSubmit}
@@ -1467,7 +1483,7 @@ export default function AcademyExamPage() {
                 {submitting
                   ? 'Grading Answers On Server...'
                   : allAnswered
-                    ? 'Submit For Server Grading'
+                    ? 'Check My Answers'
                     : `Answer All Questions To Submit (${answeredCount}/${questions.length})`}
               </button>
             </section>

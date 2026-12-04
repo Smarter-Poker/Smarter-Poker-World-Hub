@@ -9,7 +9,7 @@
  */
 
 // TRAIN-CSS-TOKENS-BATCH4-3 — hex sweep batch 4: literals routed to --sp-* tokens
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -295,11 +295,18 @@ export default function CustomSolvePage() {
   const [queueLoading, setQueueLoading] = useState(false);
   const [queuedJobs, setQueuedJobs] = useState([]);
   const [queueListError, setQueueListError] = useState('');
+  const queueAbortRef = useRef(null);
+  const solveAbortRef = useRef(null);
 
   const refreshQueueJobs = useCallback(async () => {
+    queueAbortRef.current?.abort();
+    const controller = new AbortController();
+    queueAbortRef.current = controller;
     try {
-      const res = await trainingFetch('/api/training/custom-solve-queue');
+      const res = await trainingFetch('/api/training/custom-solve-queue', { signal: controller.signal });
+      if (controller.signal.aborted) return;
       const json = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
       const rows = Array.isArray(json?.requests)
         ? json.requests
         : (Array.isArray(json?.jobs) ? json.jobs : null);
@@ -314,6 +321,10 @@ export default function CustomSolvePage() {
 
   useEffect(() => {
     refreshQueueJobs();
+    return () => {
+      queueAbortRef.current?.abort();
+      solveAbortRef.current?.abort();
+    };
   }, [refreshQueueJobs]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -411,6 +422,9 @@ export default function CustomSolvePage() {
   }, []);
 
   const handleSolve = useCallback(async () => {
+    solveAbortRef.current?.abort();
+    const controller = new AbortController();
+    solveAbortRef.current = controller;
     setLoading(true);
     setError(null);
 
@@ -419,8 +433,11 @@ export default function CustomSolvePage() {
       if (selectedBoard.length < 3) {
         const res = await trainingFetch(
           `/api/training/preflop-ranges?gameType=cash_6max&stackDepth=100&position=${heroPos}&scenario=rfi`,
+          { signal: controller.signal },
         );
+        if (controller.signal.aborted) return;
         const data = await res.json().catch(() => null);
+        if (controller.signal.aborted) return;
         if (!res.ok || !data?.range) throw new Error(data?.error || `Request failed (${res.status})`);
 
         const comboWeightedTotals = {};
@@ -458,6 +475,7 @@ export default function CustomSolvePage() {
         const res = await trainingFetch('/api/training/solver-api', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             heroPosition: heroPos,
             villainPosition: villainPos,
@@ -467,7 +485,9 @@ export default function CustomSolvePage() {
             street: selectedBoard.length === 3 ? 'flop' : selectedBoard.length === 4 ? 'turn' : 'river',
           }),
         });
+        if (controller.signal.aborted) return;
         const data = await res.json().catch(() => null);
+        if (controller.signal.aborted) return;
         const hasExactSolverResult = data?.source === 'training_solver_artifact_catalog'
           && data?.matchQuality === 'exact_root_node'
           && data?.solution?.isEstimate === false
@@ -480,10 +500,12 @@ export default function CustomSolvePage() {
           const mq = data.artifactId
             ? `artifactId=${encodeURIComponent(data.artifactId)}`
             : `scenarioHash=${encodeURIComponent(data.scenarioHash)}`;
-          const mRes = await trainingFetch(`/api/training/node-range-matrix?${mq}`).catch(() => null);
+          const mRes = await trainingFetch(`/api/training/node-range-matrix?${mq}`, { signal: controller.signal }).catch(() => null);
+          if (controller.signal.aborted) return;
           const mJson = mRes && mRes.ok ? await mRes.json().catch(() => null) : null;
-          if (mJson?.success && mJson?.matrix?.grid) setSolverMatrix(mJson.matrix);
+          if (!controller.signal.aborted && mJson?.success && mJson?.matrix?.grid) setSolverMatrix(mJson.matrix);
         }
+        if (controller.signal.aborted) return;
         setResult({
           source: data.source,
           isEstimate: false,
@@ -498,11 +520,12 @@ export default function CustomSolvePage() {
         });
       }
     } catch (e) {
+      if (controller.signal.aborted || e?.name === 'AbortError') return;
       console.warn('[App] Handled exception:', e?.message || e);
       setError(e?.message || 'Solve failed. Please try again.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
-
-    setLoading(false);
   }, [heroPos, villainPos, stackDepth, boardCards]);
 
   const handleQueueCustomSolve = useCallback(async () => {

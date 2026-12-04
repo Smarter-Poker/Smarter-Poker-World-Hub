@@ -1,12 +1,33 @@
 import Link from 'next/link';
 import styles from './VerificationConsole.module.css';
 
+const DEFAULT_COUNTRY_CODES = [
+    { code: '+1', label: 'US / Canada (+1)', short: '+1' },
+    { code: '+44', label: 'United Kingdom (+44)', short: '+44' },
+    { code: '+61', label: 'Australia (+61)', short: '+61' },
+    { code: '+49', label: 'Germany (+49)', short: '+49' },
+    { code: '+33', label: 'France (+33)', short: '+33' },
+    { code: '+55', label: 'Brazil (+55)', short: '+55' },
+    { code: '+52', label: 'Mexico (+52)', short: '+52' },
+    { code: '+91', label: 'India (+91)', short: '+91' },
+    { code: '+63', label: 'Philippines (+63)', short: '+63' },
+    { code: 'other', label: 'Other (+)', short: 'Other' },
+];
+
+const CHANNEL_LABELS = {
+    sms: 'SMS Text',
+    call: 'Phone Call',
+    whatsapp: 'WhatsApp',
+};
+
 /** The owner's artwork is the complete surface. Transparent semantic controls
  * occupy its measured input, plate, close and link faces at the native ratio. */
 export default function VerificationConsole({ checking, alreadyVerified, stage, busy, error,
     phone, digits, code, codeRef, cooldown, formatPhone, onPhoneChange, onCodeChange,
-    sendCode, verifyCode, skip, goHub, changePhone, doneLead, vipDays, welcomeDiamonds,
-    bonusDiamonds, promoChips = 0, packageStatus, continueLabel }) {
+    sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, vipDays, welcomeDiamonds,
+    bonusDiamonds, promoChips = 0, packageStatus, continueLabel,
+    countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
+    channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone }) {
     if (stage === 'done' && !alreadyVerified) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-atomic="true">
             <span className={styles.confirmationMark} aria-hidden="true" />
@@ -27,9 +48,23 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     const doneShort = continueLabel || 'Go To The Hub';
     const complete = alreadyVerified || stage === 'done';
     const isCode = stage === 'code' && !complete;
+    const isPhoneReady = typeof phoneValid === 'boolean' ? phoneValid : digits.length === 10;
+    const isCodeReady = channel === 'whatsapp' ? /^\d{4,6}$/.test(code) : code.length === 4;
     const action = complete ? goHub : isCode ? verifyCode : sendCode;
+    const sendIdleLabel =
+        channel === 'call'
+            ? 'Call Me With Code'
+            : channel === 'whatsapp'
+                ? 'Send WhatsApp Code'
+                : 'Send Verification Code';
     const actionLabel = checking ? 'Loading Your Account...' : complete ? doneLabel
-        : busy ? (isCode ? 'Verifying...' : 'Sending...') : isCode ? 'Verify And Claim' : cooldown > 0 ? `Send In ${cooldown}s` : 'Send Verification Code';
+        : busy ? (isCode ? 'Verifying...' : channel === 'call' ? 'Calling...' : 'Sending...')
+        : isCode ? 'Verify And Claim'
+        : cooldown > 0 ? `Send In ${cooldown}s`
+        : sendIdleLabel;
+    const destinationDisplay = normalizedPhone || `+1 ${formatPhone(phone)}`;
+    const activeChannelLabel = CHANNEL_LABELS[channel] || 'SMS Text';
+    const isInternational = countryCode !== '+1';
     return <main className={styles.page}>
         <section className={styles.console} aria-labelledby="verification-title" aria-busy={busy || checking}>
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
@@ -45,26 +80,43 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                     {promoChips > 0 && <span>+{promoChips} Free Chips In Kings Club</span>}
                 </>}
             </div>}
-            <form onSubmit={(event) => { event.preventDefault(); if (!checking && !busy && (complete || (isCode ? code.length === 4 : digits.length === 10 && cooldown === 0))) action(); }}>
+            <form onSubmit={(event) => { event.preventDefault(); if (!checking && !busy && (complete || (isCode ? isCodeReady : isPhoneReady && cooldown === 0))) action(); }}>
                 <label className={isCode || complete || checking ? styles.liveLabel : styles.srOnly} htmlFor={isCode ? 'vp-code' : 'vp-phone'}>
-                    {checking ? 'Loading Your Account...' : complete ? 'Your Phone Is Verified' : isCode ? '4-Digit Verification Code' : 'US Mobile Number'}
+                    {checking ? 'Loading Your Account...' : complete ? 'Your Phone Is Verified' : isCode ? 'Verification Code' : 'Mobile Phone Number'}
                 </label>
                 {isCode && <span className={styles.codePrefix}>Code</span>}
+                {!isCode && !complete && !checking && (
+                    <select
+                        aria-label="Country Code"
+                        className={styles.countrySelect}
+                        value={countryCode}
+                        disabled={busy}
+                        onChange={onCountryCodeChange || (() => {})}
+                    >
+                        {countryCodes.map((entry) => (
+                            <option key={entry.code} value={entry.code}>
+                                {entry.code === countryCode ? entry.short : entry.label}
+                            </option>
+                        ))}
+                    </select>
+                )}
                 {!complete && !checking && <input id={isCode ? 'vp-code' : 'vp-phone'} ref={isCode ? codeRef : undefined}
                     className={`${styles.input} ${isCode ? styles.codeInput : ''}`} type={isCode ? 'text' : 'tel'} inputMode={isCode ? 'numeric' : 'tel'}
-                    autoComplete={isCode ? 'one-time-code' : 'tel-national'} maxLength={isCode ? 4 : 14}
-                    placeholder={isCode ? '4-Digit Code' : ''} value={isCode ? code : formatPhone(phone)}
+                    autoComplete={isCode ? 'one-time-code' : (isInternational ? 'tel' : 'tel-national')}
+                    maxLength={isCode ? (channel === 'whatsapp' ? 6 : 4) : (isInternational ? 20 : 16)}
+                    placeholder={isCode ? '4-Digit Code' : (countryCode === 'other' ? '+Country & Number' : isInternational ? 'Mobile Number' : '')}
+                    value={isCode ? code : formatPhone(phone)}
                     aria-describedby={error ? 'verification-error' : undefined} disabled={busy} onChange={isCode ? onCodeChange : onPhoneChange} />}
                 {complete && <p className={styles.completion}>{alreadyVerified ? 'Already Verified On This Account.' : doneLead}</p>}
                 <button type="submit" className={`${styles.hitbox} ${styles.send}`} aria-label={actionLabel}
-                    disabled={checking || busy || (!complete && (isCode ? code.length !== 4 : digits.length !== 10 || cooldown > 0))}>
-                    <span className={isCode || complete || checking || busy || cooldown > 0 ? styles.liveAction : styles.srOnly}>{actionLabel}</span>
+                    disabled={checking || busy || (!complete && (isCode ? !isCodeReady : !isPhoneReady || cooldown > 0))}>
+                    <span className={isCode || complete || checking || busy || cooldown > 0 || channel !== 'sms' ? styles.liveAction : styles.srOnly}>{actionLabel}</span>
                 </button>
             </form>
             {/* Everything below the submit plate lives in ONE panel laid out as fixed rows sized
                 to the artwork, so nothing can spill up over the submit or onto another control. */}
             {isCode && <div className={styles.stateFooter}>
-                <span className={styles.footerNote}>Code Sent To +1 {formatPhone(phone)}</span>
+                <span className={styles.footerNote}>{activeChannelLabel} Sent To {destinationDisplay}</span>
                 <div className={styles.footerActions}>
                     <button type="button" onClick={changePhone} disabled={busy}>Change Number</button>
                     <button type="button" onClick={sendCode} disabled={busy || cooldown > 0}>{cooldown > 0 ? `Resend In ${cooldown}s` : 'Resend Code'}</button>
@@ -79,6 +131,44 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <Link href="/hub" className={`${styles.hitbox} ${styles.hub}`} onClick={(event) => { event.preventDefault(); if (!busy && !checking) (complete ? goHub : skip)(); }} aria-label="Hub" />
             <Link href="/hub/help" className={`${styles.hitbox} ${styles.help}`} aria-label="Help" />
         </section>
+        {!complete && !checking && (
+            <section className={styles.channelPanel} aria-label="International And Verification Method">
+                <p className={styles.channelTitle}>
+                    {isCode
+                        ? 'Did Not Receive The Code? Try Another Delivery Method:'
+                        : 'Outside The US? Pick Your Country Code Above And Delivery Method:'}
+                </p>
+                <div className={styles.channelGrid} role="group" aria-label="Verification Delivery Method">
+                    {['sms', 'call', 'whatsapp'].map((ch) => {
+                        const active = channel === ch;
+                        const label = CHANNEL_LABELS[ch];
+                        return (
+                            <button
+                                key={ch}
+                                type="button"
+                                className={`${styles.channelBtn} ${active ? styles.channelBtnActive : ''}`}
+                                aria-pressed={active}
+                                disabled={busy}
+                                onClick={() => {
+                                    if (isCode && typeof sendViaChannel === 'function') {
+                                        sendViaChannel(ch);
+                                    } else if (typeof onChannelChange === 'function') {
+                                        onChannelChange(ch);
+                                    }
+                                }}
+                            >
+                                <span>{label}</span>
+                                {ch === 'call' && <small>Worldwide Voice</small>}
+                                {ch === 'sms' && <small>Text Message</small>}
+                                {ch === 'whatsapp' && (
+                                    <small>{whatsappEnabled ? 'Instant App' : 'Requires Setup'}</small>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            </section>
+        )}
         {error && <p id="verification-error" role="alert" className={styles.error}>{error}</p>}
     </main>;
 }

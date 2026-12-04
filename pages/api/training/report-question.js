@@ -46,6 +46,8 @@ async function canonicalQuestionExists(gameId, questionId) {
 
 export default async function handler(req, res) {
   try {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
     withTiming(res);
     if (!applyRateLimit(req, res, LIMITS.write)) return;
     if (req.method !== 'POST') {

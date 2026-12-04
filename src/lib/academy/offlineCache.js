@@ -16,7 +16,7 @@ export const OFFLINE_PHASE_PACK_PREFIX = 'sp_academy_phase_pack_v1:';
 const CANONICAL_PHASE_IDS = ['phase-1', 'phase-2', 'phase-3', 'phase-4', 'phase-5'];
 
 function hasStorage() {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+  try { return typeof window !== 'undefined' && Boolean(window.localStorage); } catch { return false; }
 }
 
 function normalizeUserId(userId) {
@@ -95,164 +95,107 @@ export function clearAcademyProgressCache() {
   }
 }
 
-/**
- * Read all pending offline lesson completion entries waiting for sync for userId.
- */
+// Each item owns its key. A delayed replay cannot remove another user's queue
+// or another lesson added while the request was in flight.
+const entryPrefix = OFFLINE_QUEUE_KEY + ':';
+const activeFlushes = new Map();
+const userPrefix = uid => entryPrefix + encodeURIComponent(uid) + ':';
+const entryKey = (uid, lessonId) => userPrefix(uid) + encodeURIComponent(lessonId);
+
+function migrateOfflineQueue(uid) {
+  const store = window.localStorage;
+  const raw = store.getItem(OFFLINE_QUEUE_KEY);
+  if (!raw) return;
+  const legacy = JSON.parse(raw);
+  if (Array.isArray(legacy)) { store.removeItem(OFFLINE_QUEUE_KEY); return; }
+  if (legacy?.userId !== uid || !Array.isArray(legacy.items)) return;
+  for (const item of legacy.items) {
+    if (!item?.lessonId) continue;
+    const key = entryKey(uid, item.lessonId);
+    const existing = JSON.parse(store.getItem(key));
+    store.setItem(key, JSON.stringify({ ...item, ...existing, labCompleted: Boolean(item.labCompleted || existing?.labCompleted) }));
+  }
+  store.removeItem(OFFLINE_QUEUE_KEY);
+}
+
 export function getOfflineCompletionQueue(userId = null) {
   const uid = normalizeUserId(userId);
   if (!hasStorage() || !uid) return [];
   try {
-    const raw = window.localStorage.getItem(OFFLINE_QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      // Discard legacy unscoped queue arrays so completions never replay onto a different account
-      try {
-        window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
-      } catch {}
-      return [];
+    migrateOfflineQueue(uid);
+    const store = window.localStorage;
+    const items = [];
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (key?.startsWith(userPrefix(uid))) items.push(JSON.parse(store.getItem(key)));
     }
-    if (!parsed || typeof parsed !== 'object') return [];
-    const cachedUserId = normalizeUserId(parsed.userId);
-    if (!cachedUserId || cachedUserId !== uid || !Array.isArray(parsed.items)) {
-      return [];
-    }
-    return parsed.items;
-  } catch {
-    return [];
-  }
+    return items.sort((a, b) => String(a.queuedAt).localeCompare(String(b.queuedAt)));
+  } catch { return []; }
 }
 
-/**
- * Enqueue a lesson completion while offline, scoped to userId and deduplicated by lessonId.
- */
 export function queueOfflineLessonCompletion(payload, userId = null) {
   const uid = normalizeUserId(userId ?? payload?.userId);
-  if (!hasStorage() || !uid || !payload || typeof payload.lessonId !== 'string' || !payload.lessonId.trim()) {
-    return [];
-  }
-  const lessonId = payload.lessonId.trim();
-  const labCompleted = Boolean(payload.labCompleted);
-  const existing = getOfflineCompletionQueue(uid);
-  const idx = existing.findIndex((item) => item && item.lessonId === lessonId);
-  const nextEntry = {
-    lessonId,
-    labCompleted: idx >= 0 ? Boolean(existing[idx].labCompleted || labCompleted) : labCompleted,
-    queuedAt: new Date().toISOString(),
-  };
-
-  const nextQueue =
-    idx >= 0
-      ? existing.map((item, i) => (i === idx ? nextEntry : item))
-      : [...existing, nextEntry];
-
+  const lessonId = typeof payload?.lessonId === 'string' && payload.lessonId.trim();
+  if (!hasStorage() || !uid || !lessonId) return [];
   try {
-    window.localStorage.setItem(
-      OFFLINE_QUEUE_KEY,
-      JSON.stringify({
-        userId: uid,
-        savedAt: new Date().toISOString(),
-        items: nextQueue,
-      })
-    );
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
-  return nextQueue;
+    migrateOfflineQueue(uid);
+    const key = entryKey(uid, lessonId);
+    const existing = JSON.parse(window.localStorage.getItem(key));
+    const entry = { lessonId, labCompleted: Boolean(existing?.labCompleted || payload.labCompleted), queuedAt: new Date().toISOString() };
+    window.localStorage.setItem(key, JSON.stringify(entry));
+    return getOfflineCompletionQueue(uid);
+  } catch { return []; }
 }
 
-/**
- * Clear the entire offline completion queue.
- */
 export function clearOfflineCompletionQueue() {
   if (!hasStorage()) return false;
   try {
-    window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
+    const store = window.localStorage;
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i);
+      if (key === OFFLINE_QUEUE_KEY || key?.startsWith(entryPrefix)) store.removeItem(key);
+    }
     return true;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 
-/**
- * Replay queued offline lesson completions to POST /api/training/academy/lesson-complete
- * using the provided authenticated fetch function, scoped strictly to userId.
- */
-export async function flushOfflineCompletionQueue(authedFetchFn, userId = null) {
+export function flushOfflineCompletionQueue(authedFetchFn, userId, currentUserId) {
   const uid = normalizeUserId(userId);
-  if (!hasStorage() || typeof authedFetchFn !== 'function' || !uid) {
-    return { flushedCount: 0, remainingCount: 0, lastProgress: null };
-  }
+  if (activeFlushes.has(uid)) return activeFlushes.get(uid);
+  const pending = replayOfflineQueue(authedFetchFn, uid, currentUserId)
+    .finally(() => activeFlushes.delete(uid));
+  activeFlushes.set(uid, pending);
+  return pending;
+}
 
-  const queue = getOfflineCompletionQueue(uid);
-  if (queue.length === 0) {
-    return { flushedCount: 0, remainingCount: 0, lastProgress: null };
-  }
-
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { flushedCount: 0, remainingCount: queue.length, lastProgress: null };
-  }
-
+async function replayOfflineQueue(authedFetchFn, uid, currentUserId) {
   let flushedCount = 0;
   let lastProgress = null;
-  const remaining = [];
-
-  for (let i = 0; i < queue.length; i += 1) {
-    const item = queue[i];
-    if (!item || typeof item.lessonId !== 'string' || !item.lessonId.trim()) {
-      continue;
-    }
+  const stillSignedIn = () => currentUserId?.() === uid;
+  for (const item of getOfflineCompletionQueue(uid)) {
+    if (!stillSignedIn() || (typeof navigator !== 'undefined' && navigator.onLine === false)) break;
     try {
+      const key = entryKey(uid, item.lessonId);
+      const before = window.localStorage.getItem(key);
+      if (!before) continue;
+      const entry = JSON.parse(before);
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          lessonId: item.lessonId,
-          labCompleted: Boolean(item.labCompleted),
-        }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lessonId: entry.lessonId, labCompleted: Boolean(entry.labCompleted) }),
       });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data?.success) {
-          flushedCount += 1;
-          lastProgress = data;
-          saveAcademyProgressCache(data, uid);
-        } else {
-          remaining.push(item);
-        }
-      } else if (res.status === 400 || res.status === 403) {
-        // Permanent client/lock rejection: do not loop forever
-      } else {
-        remaining.push(item);
+      if (!stillSignedIn()) break;
+      const data = res.ok ? await res.json() : null;
+      if (res.ok && data?.success && data.userId === uid) {
+        flushedCount += 1;
+        lastProgress = data;
+        saveAcademyProgressCache(data, uid);
+      } else if (res.status !== 400 && res.status !== 403) {
+        break;
       }
-    } catch {
-      remaining.push(...queue.slice(i));
-      break;
-    }
+      if (window.localStorage.getItem(key) === before) window.localStorage.removeItem(key);
+    } catch { break; }
   }
-
-  try {
-    if (remaining.length === 0) {
-      window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
-    } else {
-      window.localStorage.setItem(
-        OFFLINE_QUEUE_KEY,
-        JSON.stringify({
-          userId: uid,
-          savedAt: new Date().toISOString(),
-          items: remaining,
-        })
-      );
-    }
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
-
-  return {
-    flushedCount,
-    remainingCount: remaining.length,
-    lastProgress,
-  };
+  return { flushedCount, remainingCount: getOfflineCompletionQueue(uid).length, lastProgress };
 }
 
 export const loadOfflineCompletionQueue = getOfflineCompletionQueue;

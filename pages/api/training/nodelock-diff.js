@@ -49,9 +49,33 @@ function summarizeFamilies(matrix) {
   };
 }
 
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
+
 export default async function handler(req, res) {
   try {
     withTiming(res);
+    attachServerTiming(res);
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });

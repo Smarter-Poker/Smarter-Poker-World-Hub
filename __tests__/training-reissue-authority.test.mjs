@@ -327,6 +327,9 @@ test('campaign recovery cannot re-seal an authority-ineligible historical snapsh
 
 test('mistake replay accepts only incorrect parent hands and remains practice-only', async () => {
   const fixtures = openAttemptFixtures();
+  const canonicalId = 'pio31:cash-001:177266e4:Ad5s';
+  fixtures.training_question_snapshots[1].source_question_id = canonicalId;
+  fixtures.training_question_snapshots[1].question_data.id = canonicalId;
   fixtures.training_attempts[0] = {
     ...fixtures.training_attempts[0],
     status: 'completed',
@@ -358,7 +361,7 @@ test('mistake replay accepts only incorrect parent hands and remains practice-on
     sessionId: 'replay-session',
     sessionKind: 'replay',
     parentAttemptId: 'attempt-1',
-    questionIds: ['q-2'],
+    questionIds: [canonicalId],
     requestedHands: 100,
     difficulty: 'exact',
   });
@@ -369,5 +372,5 @@ test('mistake replay accepts only incorrect parent hands and remains practice-on
   assert.equal(accepted.calls.attemptDeliveries[0].difficultyMode, 'grouped');
   assert.equal(accepted.calls.attemptDeliveries[0].parentAttemptId, 'attempt-1');
   assert.equal(accepted.calls.servedDelivery.delivery.attemptId, 'replay-attempt');
-  assert.deepEqual(accepted.calls.servedDelivery.delivery.questions.map(({ id }) => id), ['q-2']);
+  assert.deepEqual(accepted.calls.servedDelivery.delivery.questions.map(({ id }) => id), [canonicalId]);
 });

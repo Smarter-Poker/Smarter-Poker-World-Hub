@@ -17,6 +17,7 @@
  * ===========================================================================
  */
 
+import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -602,17 +603,22 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         position: 'fixed',
         inset: 0,
         zIndex: 10120,
-        paddingTop: 'env(safe-area-inset-top, 0px)',
         boxSizing: 'border-box',
         background: 'rgba(3, 7, 18, 0.72)',
         display: 'flex',
-        justifyContent: 'flex-end',
-      }}
-      onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose?.();
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 'max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom))',
       }}
     >
+      <button
+        type="button"
+        className={styles.backdropDismiss}
+        aria-hidden="true"
+        tabIndex={-1}
+        aria-label="Close Pocket Cheat Sheet"
+        onClick={onClose}
+      />
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
 
       {/* Printable 1-Page Pocket Poker Cheat Card (display: none on screen) */}
@@ -790,11 +796,10 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         aria-modal="true"
         aria-labelledby="cheat-sheet-drawer-title"
         tabIndex={-1}
-        className="sp-cheat-sheet-panel"
-        onClick={(e) => e.stopPropagation()}
+        className={`sp-cheat-sheet-panel smarterdesign sd-panel ${styles.dialog} ${styles.referencePanel}`}
         style={{
-          width: 'min(560px, 100vw)',
-          height: '100%',
+          width: 'min(720px, 100%)',
+          height: 'min(88dvh, 760px)',
           background: '#0B1220',
           borderLeft: '1px solid rgba(0, 212, 255, 0.25)',
           display: 'flex',
@@ -817,7 +822,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookMarked size={18} color="#00D4FF" aria-hidden="true" />
             <strong id="cheat-sheet-drawer-title" style={{ fontSize: 16 }}>
-              Pocket Reference Cheat Sheet
+              Pocket Cheat Sheet
             </strong>
           </div>
           <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
@@ -827,7 +832,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               onClick={() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck })}
               title="Toggle 4-Color Suit Deck (Blue Diamonds, Green Clubs)"
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: prefs.fourColorDeck
@@ -848,7 +853,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               type="button"
               onClick={handlePrintPocketCard}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
                 border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -868,10 +873,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             <button
               type="button"
               onClick={onClose}
+              className={styles.dialogClose}
               aria-label="Close Pocket Reference"
               style={{
-                minWidth: 40,
-                minHeight: 40,
+                minWidth: 44,
+                minHeight: 44,
                 borderRadius: 6,
                 border: '1px solid rgba(148, 163, 184, 0.25)',
                 background: 'rgba(255,255,255,0.04)',
@@ -906,10 +912,21 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 key={id}
                 type="button"
                 role="tab"
+                id={`academy-reference-tab-${id}`}
+                aria-controls="academy-reference-content"
+                tabIndex={active ? 0 : -1}
+                onKeyDown={(event) => {
+                  const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+                  if (!direction) return;
+                  event.preventDefault();
+                  const next = (tabs.findIndex(item => item.id === id) + direction + tabs.length) % tabs.length;
+                  setTab(tabs[next].id);
+                  event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next]?.focus();
+                }}
                 aria-selected={active}
                 onClick={() => setTab(id)}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '6px 10px',
                   borderRadius: 6,
                   border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
@@ -945,7 +962,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           })}
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
+        <div role="tabpanel" id="academy-reference-content" aria-labelledby={`academy-reference-tab-${tab}`} style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
           {tab === 'rankings' && (
             <div style={{ display: 'grid', gap: 8 }}>
               <div
@@ -967,7 +984,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   aria-pressed={quizMode}
                   onClick={handleToggleQuizMode}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: quizMode
@@ -1019,7 +1036,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                           onClick={() => handleRevealAnswer(revealKey)}
                           aria-label={`Reveal explanation for ${h.name}`}
                           style={{
-                            minHeight: 34,
+                            minHeight: 44,
                             padding: '4px 10px',
                             borderRadius: 6,
                             border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1113,7 +1130,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   aria-pressed={quizMode}
                   onClick={handleToggleQuizMode}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: quizMode
@@ -1165,7 +1182,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                                 onClick={() => handleRevealAnswer(potKey)}
                                 aria-label={`Reveal required equity for ${r.label}`}
                                 style={{
-                                  minHeight: 32,
+                                  minHeight: 44,
                                   padding: '3px 10px',
                                   borderRadius: 6,
                                   border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1219,7 +1236,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                                 onClick={() => handleRevealAnswer(flopKey)}
                                 aria-label={`Reveal flop hit percentage for ${r.draw}`}
                                 style={{
-                                  minHeight: 32,
+                                  minHeight: 44,
                                   padding: '3px 8px',
                                   borderRadius: 6,
                                   border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1243,7 +1260,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                                 onClick={() => handleRevealAnswer(turnKey)}
                                 aria-label={`Reveal turn hit percentage for ${r.draw}`}
                                 style={{
-                                  minHeight: 32,
+                                  minHeight: 44,
                                   padding: '3px 8px',
                                   borderRadius: 6,
                                   border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1311,7 +1328,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     type="button"
                     onClick={handleCopyAllNotes}
                     style={{
-                      minHeight: 38,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: copiedNotes
@@ -1337,7 +1354,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     type="button"
                     onClick={handleExportNotesTxt}
                     style={{
-                      minHeight: 38,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: '1px solid rgba(56, 189, 248, 0.35)',
@@ -1426,7 +1443,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                               onClick={() => handleDeleteBookmark(item.id)}
                               aria-label={`Delete saved note from ${item.headline}`}
                               style={{
-                                minHeight: 34,
+                                minHeight: 44,
                                 padding: '0 10px',
                                 borderRadius: 6,
                                 border: '1px solid rgba(248, 113, 113, 0.35)',
@@ -1498,7 +1515,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                               onClick={() => handleDeleteLessonNote(note.id)}
                               aria-label={`Delete personal lesson note from ${note.headline || 'Academy Lesson'}`}
                               style={{
-                                minHeight: 34,
+                                minHeight: 44,
                                 padding: '0 10px',
                                 borderRadius: 6,
                                 border: '1px solid rgba(248, 113, 113, 0.35)',
@@ -1552,7 +1569,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         setActiveTrickyId(null);
                       }}
                       style={{
-                        minHeight: 38,
+                        minHeight: 44,
                         padding: '0 8px',
                         borderRadius: 6,
                         background: '#040D18',
@@ -1579,7 +1596,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         setActiveTrickyId(null);
                       }}
                       style={{
-                        minHeight: 38,
+                        minHeight: 44,
                         padding: '0 8px',
                         borderRadius: 6,
                         background: '#040D18',
@@ -1607,7 +1624,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         type="button"
                         onClick={() => setActiveTrickyId(selected ? null : spot.id)}
                         style={{
-                          minHeight: 34,
+                          minHeight: 44,
                           padding: '4px 10px',
                           borderRadius: 6,
                           border: selected ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -1736,7 +1753,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     className="sp-no-print"
                     onClick={() => handlePrintHomeGameCard(homeGamePrintConfig)}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 10px',
                       borderRadius: 6,
                       border: '1px solid rgba(0, 212, 255, 0.38)',

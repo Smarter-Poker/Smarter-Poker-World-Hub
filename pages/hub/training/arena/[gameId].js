@@ -72,17 +72,22 @@ class ArenaErrorBoundary extends React.Component {
     constructor(props) {
         super(props);
         this.state = { hasError: false, error: null, errorInfo: null };
+        this.handleResetBoundary = this.handleResetBoundary.bind(this);
     }
     static getDerivedStateFromError(error) {
         return { hasError: true, error };
     }
     componentDidCatch(error, errorInfo) {
         this.setState({ errorInfo });
-        console.warn('[ArenaErrorBoundary] Crash:', error?.message, error?.stack);
+        console.warn('[ArenaErrorBoundary] Crash:', error?.message);
+    }
+    handleResetBoundary() {
+        this.setState({ hasError: false, error: null, errorInfo: null });
     }
     render() {
         if (this.state.hasError) {
             const err = this.state.error;
+            const showDevDiagnostics = process.env.NODE_ENV !== 'production';
             return (
                 <div className="smarterdesign" style={{
                     minHeight: '100dvh',
@@ -92,32 +97,47 @@ class ArenaErrorBoundary extends React.Component {
                 }}>
                     <div className="sd-panel" style={{ maxWidth: 600, width: '100%', textAlign: 'center', padding: 24 }}>
                         <div style={{ fontSize: 40, marginBottom: 12, color: '#86daff' }}>▲</div>
-                        <h2 style={{ color: '#f2f7ff', fontSize: 22, marginBottom: 12, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>Arena Crash Detected</h2>
+                        <h2 style={{ color: '#f2f7ff', fontSize: 22, marginBottom: 12, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>Arena Session Interrupted</h2>
                         <div style={{
                             background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
                             padding: 14, textAlign: 'left', fontSize: 13,
                             whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                             maxHeight: 260, overflow: 'auto', marginBottom: 16,
                         }}>
-                            <div style={{ color: '#fca5a5', fontWeight: 700, marginBottom: 8 }}>
-                                {err?.message || 'Unknown error'}
+                            <div style={{ color: '#fca5a5', fontWeight: 700, marginBottom: showDevDiagnostics ? 8 : 0 }}>
+                                {showDevDiagnostics
+                                    ? (err?.message || 'Unexpected rendering error')
+                                    : 'The training table encountered an unexpected error. Reset the table or reload to resume.'}
                             </div>
-                            <div style={{ color: '#94a3b8', fontSize: 12 }}>
-                                {err?.stack?.substring(0, 800) || 'No stack trace'}
-                            </div>
-                            {this.state.errorInfo?.componentStack && (
-                                <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 8 }}>
-                                    {this.state.errorInfo.componentStack.substring(0, 500)}
-                                </div>
+                            {showDevDiagnostics && (
+                                <>
+                                    <div style={{ color: '#94a3b8', fontSize: 12 }}>
+                                        {err?.stack?.substring(0, 800) || 'No stack trace'}
+                                    </div>
+                                    {this.state.errorInfo?.componentStack && (
+                                        <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 8 }}>
+                                            {this.state.errorInfo.componentStack.substring(0, 500)}
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
-                        <button
-                            type="button"
-                            className="sd-button sd-primary"
-                            onClick={() => window.location.reload()}
-                        >
-                            Reload Arena
-                        </button>
+                        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                className="sd-button sd-primary"
+                                onClick={this.handleResetBoundary}
+                            >
+                                Try Recovering Table
+                            </button>
+                            <button
+                                type="button"
+                                className="sd-button"
+                                onClick={() => window.location.reload()}
+                            >
+                                Reload Arena
+                            </button>
+                        </div>
                     </div>
                 </div>
             );
@@ -275,6 +295,10 @@ export default function TrainingArenaPage() {
             const matchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
                 ? router.query.matchCode.trim().toUpperCase()
                 : null;
+            const rawShotClock = Number.parseInt(String(router.query.shotClockSec || ''), 10);
+            const shotClockSec = matchCode
+                ? (Number.isFinite(rawShotClock) && rawShotClock >= 5 && rawShotClock <= 60 ? rawShotClock : 15)
+                : null;
             if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !drillPackToken && !matchCode) {
                 return { config: null, error: null };
             }
@@ -313,7 +337,7 @@ export default function TrainingArenaPage() {
                     ...(holding ? { holding } : {}),
                     ...(studyMode ? { studyMode } : {}),
                     ...(drillPackToken ? { drillPackToken } : {}),
-                    ...(matchCode ? { matchCode } : {}),
+                    ...(matchCode ? { matchCode, shotClockSec: shotClockSec || 15 } : {}),
                 },
                 error: null,
             };
@@ -327,9 +351,22 @@ export default function TrainingArenaPage() {
 
     useEffect(() => {
         if (!router.isReady || !gameId) return;
-        setResolvedSessionId(
-            sessionId || `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-        );
+        if (typeof sessionId === 'string' && sessionId) {
+            setResolvedSessionId(sessionId);
+            return;
+        }
+        const launchId = globalThis.crypto?.randomUUID
+            ? `session-${globalThis.crypto.randomUUID()}`
+            : `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        setResolvedSessionId(launchId);
+        if (router.query.start === '1') {
+            // Anchor this launch to the current history entry so refresh can
+            // recover its exact attempt while a new Play creates a new entry.
+            void router.replace({
+                pathname: router.pathname,
+                query: { ...router.query, session: launchId },
+            }, undefined, { shallow: true, scroll: false }).catch(() => {});
+        }
     }, [router.isReady, gameId, sessionId]);
 
     // Resolve user ID.

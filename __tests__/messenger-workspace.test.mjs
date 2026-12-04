@@ -277,7 +277,7 @@ function emptyThreadFixture({ context=null, request=false, sender=ids.user, exis
 }
 test('a newly created empty authorized conversation resolves before its first message',async()=>{
  const {db,emptyId}=emptyThreadFixture();const result=await getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:emptyId});
- assert.equal(result.conversation.id,emptyId);assert.equal(result.conversation.title,'New Conversation');assert.equal(result.conversation.unreadCount,0);assert.equal(result.conversation.otherUser.id,ids.other);assert.equal(result.conversation.isAccounting,false);
+ assert.equal(result.conversation.id,emptyId);assert.equal(result.conversation.title,'New Conversation');assert.equal(result.conversation.unreadCount,0);assert.equal(result.conversation.otherUser,null);assert.equal(result.conversation.isAccounting,false);
 });
 test('empty resolution never resurrects a thread that has message rows, including deleted rows',async()=>{
  const {db,emptyId}=emptyThreadFixture({existing:true});await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:emptyId}),error=>error.status===404);
@@ -352,6 +352,24 @@ function withInbox(rows) {
 const orphanId = '30000000-0000-4000-8000-000000000009';
 const namedId = '30000000-0000-4000-8000-000000000008';
 const unreadId = '30000000-0000-4000-8000-000000000007';
+test('club and union groups show their own identities beside a direct chat with the same sender', async () => {
+    const participant = { other_user_id: ids.other, other_user_username: 'KingFish', other_user_avatar: '/kingfish.png' };
+    const { db } = withInbox([
+        { ...participant, conversation_id: namedId, is_group: true, title: 'KINGS CLUB Accounting', unread_count: 6 },
+        { ...participant, conversation_id: unreadId, is_group: true, title: 'Midway Union Accounting', unread_count: 4 },
+        { ...participant, conversation_id: orphanId, is_group: false, unread_count: 2 },
+    ]);
+    const result = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
+    for (const [id, name, count] of [[namedId, 'KINGS CLUB Accounting', 6], [unreadId, 'Midway Union Accounting', 4]]) {
+        const group = result.conversations.find(row => row.id === id);
+        assert.equal(group.title, name);
+        assert.equal(group.otherUser, null);
+        assert.equal(group.unreadCount, count);
+    }
+    const chat = result.conversations.find(row => row.id === orphanId);
+    assert.equal(chat.otherUser.display_name, 'KingFish');
+    assert.equal(chat.unreadCount, 2);
+});
 test('a one-to-one thread whose other account was deleted is neither listed nor counted', async () => {
     const { db } = withInbox([
         { conversation_id: orphanId, is_group: false, unread_count: 2, last_message_at: '2026-10-24T19:30:00Z', other_user_id: null, other_user_username: null },
@@ -543,4 +561,34 @@ test('a message-less conversation with a saved draft appears in its matching wor
     assert.equal(resolved.conversation?.id,draftThread,'resolving a message-less draft thread should succeed');
     assert.equal(resolved.conversation?.draftPreview,'See you at the 2/5 table');
     assert.ok(resolved.conversations.some(c=>c.id===draftThread),'resolved draft thread must appear in returned conversation list');
+});
+
+test('invoice questions reuse visible original deliveries and keep withheld documents and unopened issuer threads private', async () => {
+    const { db, tables } = fixture();
+    const invoiceId = '55555555-0000-4000-8000-000000000001';
+    const messageId = '66666666-0000-4000-8000-000000000001';
+    const original = db.rpc.bind(db);
+    db.rpc = async (name, args) => {
+        if (name !== 'fn_messenger_invoice_payment_status') return original(name, args);
+        assert.deepEqual(args, { p_user: ids.user, p_invoice: invoiceId });
+        return { data: { success: true, payable: true, invoice: { id: invoiceId, number: 'MIDWAY-55',
+            period_start: '2026-11-23T08:00:00Z', period_end: '2026-11-30T08:00:00Z' } } };
+    };
+    tables.accounting_invoice_deliveries = [{ invoice_id: invoiceId, recipient_id: ids.user, message_id: messageId }];
+    tables.social_messages = [{ id: messageId, conversation_id: ids.invoice, media_metadata: { invoice_id: invoiceId } }];
+    tables.messenger_hidden_messages = [];
+    const request = { workspace: 'invoice-question', invoiceId };
+    const result = await getMessengerWorkspace(db, ids.user, request);
+    assert.equal(result.conversation.id, ids.invoice);
+    assert.equal(result.question.messageId, messageId);
+    assert.match(result.question.text, /MIDWAY-55.*Mon Nov 23 To Sun Nov 29, 2026/);
+    await assert.rejects(getMessengerWorkspace(db, ids.user, { ...request, conversationId: ids.chat }), e => e.status === 404);
+    tables.messenger_hidden_messages.push({ user_id: ids.user, message_id: messageId });
+    await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
+    tables.messenger_hidden_messages = [];
+    tables.social_messages[0].is_deleted = true;
+    await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
+    tables.social_messages[0].is_deleted = false;
+    tables.accounting_conversations[0].recipient_visible = false;
+    await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
 });

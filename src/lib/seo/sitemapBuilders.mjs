@@ -82,7 +82,7 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
-  { path: '/hub/training/academy', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,
@@ -703,7 +703,9 @@ export function extractLatestLastmodHttpDate(xml, fallbackIso = COMPARE_AS_OF) {
  * conditional request handling (If-None-Match / If-Modified-Since) while preserving
  * res.setHeader('Content-Type', 'text/xml') and Cache-Control.
  */
-export function sendSitemapXmlResponse(req, res, xml, { cacheControl = 'public, s-maxage=300, stale-while-revalidate=1800', lastModified = null } = {}) {
+export const DEFAULT_SITEMAP_CACHE_CONTROL = 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400';
+
+export function sendSitemapXmlResponse(req, res, xml, { cacheControl = DEFAULT_SITEMAP_CACHE_CONTROL, lastModified = null } = {}) {
   const etag = computeSitemapEtag(xml);
   const httpLastMod = lastModified || extractLatestLastmodHttpDate(xml);
 

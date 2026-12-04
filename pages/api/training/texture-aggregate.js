@@ -69,9 +69,33 @@ function classifyRunoutShift(board) {
   return 'Blank / Brick';
 }
 
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
+
 export default async function handler(req, res) {
   try {
     withTiming(res);
+    attachServerTiming(res);
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -94,57 +118,59 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabase();
-    const { data, error } = await supabase
-      .from('solved_spots_gold')
-      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, quality_status')
-      .eq('game_type', gameType)
-      .eq('quality_status', 'validated')
-      .limit(350);
-
-    if (error) {
-      reportApiError(error, req);
-      return res.status(503).json({ success: false, error: 'Aggregate solver store temporarily unavailable' });
-    }
-
     const byTexture = new Map();
     const byRunoutType = new Map();
     const byRunoutRank = new Map();
     let analyzedNodes = 0;
 
-    for (const row of data || []) {
-      const read = readPioV31Spot(row);
-      if (!read.ok) continue;
-      const matrix = buildPioV31RangeMatrix(read);
-      if (!matrix) continue;
-      analyzedNodes += 1;
+    const addTo = (map, key, fam) => {
+      const cur = map.get(key) || { key, spots: 0, bet: 0, raise: 0, call: 0, check: 0, fold: 0 };
+      cur.spots += 1;
+      cur.bet += fam.bet;
+      cur.raise += fam.raise;
+      cur.call += fam.call;
+      cur.check += fam.check;
+      cur.fold += fam.fold;
+      map.set(key, cur);
+    };
 
-      const fam = { bet: 0, raise: 0, call: 0, check: 0, fold: 0 };
-      for (const a of matrix.actions) {
-        if (a.family === 'bet' || a.family === 'all_in') fam.bet += a.frequencyPct;
-        else if (a.family === 'raise') fam.raise += a.frequencyPct;
-        else if (a.family === 'call') fam.call += a.frequencyPct;
-        else if (a.family === 'check') fam.check += a.frequencyPct;
-        else if (a.family === 'fold') fam.fold += a.frequencyPct;
+    {
+      const { data, error } = await supabase
+        .from('solved_spots_gold')
+        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, quality_status')
+        .eq('game_type', gameType)
+        .eq('quality_status', 'validated')
+        .limit(350);
+
+      if (error) {
+        reportApiError(error, req);
+        return res.status(503).json({ success: false, error: 'Aggregate solver store temporarily unavailable' });
       }
 
-      const addTo = (map, key) => {
-        const cur = map.get(key) || { key, spots: 0, bet: 0, raise: 0, call: 0, check: 0, fold: 0 };
-        cur.spots += 1;
-        cur.bet += fam.bet;
-        cur.raise += fam.raise;
-        cur.call += fam.call;
-        cur.check += fam.check;
-        cur.fold += fam.fold;
-        map.set(key, cur);
-      };
+      for (const row of data || []) {
+        const read = readPioV31Spot(row);
+        if (!read.ok) continue;
+        const matrix = buildPioV31RangeMatrix(read);
+        if (!matrix) continue;
+        analyzedNodes += 1;
 
-      if (read.spot.street === 'flop') {
-        addTo(byTexture, classifyTexture(read.spot.board));
-      } else {
-        const shift = classifyRunoutShift(read.spot.board);
-        if (shift) addTo(byRunoutType, shift);
-        const runoutCard = read.spot.board[read.spot.board.length - 1];
-        if (runoutCard) addTo(byRunoutRank, runoutCard[0]);
+        const fam = { bet: 0, raise: 0, call: 0, check: 0, fold: 0 };
+        for (const a of matrix.actions) {
+          if (a.family === 'bet' || a.family === 'all_in') fam.bet += a.frequencyPct;
+          else if (a.family === 'raise') fam.raise += a.frequencyPct;
+          else if (a.family === 'call') fam.call += a.frequencyPct;
+          else if (a.family === 'check') fam.check += a.frequencyPct;
+          else if (a.family === 'fold') fam.fold += a.frequencyPct;
+        }
+
+        if (read.spot.street === 'flop') {
+          addTo(byTexture, classifyTexture(read.spot.board), fam);
+        } else {
+          const shift = classifyRunoutShift(read.spot.board);
+          if (shift) addTo(byRunoutType, shift, fam);
+          const runoutCard = read.spot.board[read.spot.board.length - 1];
+          if (runoutCard) addTo(byRunoutRank, runoutCard[0], fam);
+        }
       }
     }
 

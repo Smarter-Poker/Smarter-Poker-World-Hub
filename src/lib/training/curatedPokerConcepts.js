@@ -11,7 +11,9 @@
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
+import { distinctMathCurriculumSuffix } from './cacheContract.mjs';
 import {
+  DISTINCT_MATH_CURRICULUM_SIZE,
   buildComboCountingDrill,
   buildLateRegIcmDrill,
   buildPreflopBlueprintDrill,
@@ -291,6 +293,10 @@ export function generateCuratedPokerConceptBatch({
   const forcedStreet = ['preflop', 'flop', 'turn', 'river'].includes(requestedStreet)
     ? requestedStreet
     : String(gameConfig?.pioStreet || '').toLowerCase();
+  const explicitStructure = String(gameConfig?.bettingStructure || '').trim().toLowerCase();
+  const isFixedLimit = explicitStructure === 'fixed_limit';
+  const allowExactMath = !isFixedLimit && !forcedStreet;
+  const mathRevision = allowExactMath ? distinctMathCurriculumSuffix(String(gameId).toLowerCase(), effectiveVariant) : '';
   const requested = family.includes('_icm')
     ? ['icm']
     : (spotTypes.length > 0 ? spotTypes.map(normalizedTopic) : ['rfi']);
@@ -308,9 +314,11 @@ export function generateCuratedPokerConceptBatch({
       ? gameConfig.targetPositions
       : [];
   const questions = [];
-  const wanted = Math.max(1, Math.min(Number(count) || 1, 25));
+  const wanted = Math.max(1, Math.min(Number(count) || 1, mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE : 25));
   const excludedIds = new Set((seenIds || []).map(String));
-  const maxCandidates = wanted + excludedIds.size + 100;
+  // Exact curriculum slots own their question identities. Cycling the same
+  // finite pool with fresh IDs would let repeated problems fill one attempt.
+  const maxCandidates = mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE : wanted + excludedIds.size + 100;
   for (let index = 0; index < maxCandidates && questions.length < wanted; index += 1) {
     const topic = topics[index % topics.length];
     const fact = FACTS[topic];
@@ -369,8 +377,6 @@ export function generateCuratedPokerConceptBatch({
       ? (street === 'preflop' ? 2.5 : Number((pot * 0.5).toFixed(1)))
       : 0;
 
-    const explicitStructure = String(gameConfig?.bettingStructure || '').trim().toLowerCase();
-    const isFixedLimit = explicitStructure === 'fixed_limit';
     const brainEval = evaluateTrainingSpotWithHorseBrain({
       variant: effectiveVariant,
       bettingStructure: explicitStructure || undefined,
@@ -395,7 +401,6 @@ export function generateCuratedPokerConceptBatch({
     // Exact analytical math & canonical chart drills covering all 7 non-Pio/non-Nash-chart
     // games (107/107 exact coverage: adv-013, mtt-023, cash-001, mtt-022, cash-016, cash-005, mtt-018).
     // Respect explicit variant switches (e.g. NLH / PLO5 / PLO6 / PLO8) and explicit targetStreet leak filters.
-    const allowExactMath = !isFixedLimit && !forcedStreet;
     const exactMathDrill = allowExactMath && gIdLower === 'adv-013' && effectiveVariant === 'nlh'
       ? buildComboCountingDrill(index, level)
       : allowExactMath && gIdLower === 'mtt-023' && effectiveVariant === 'nlh'
@@ -439,7 +444,9 @@ export function generateCuratedPokerConceptBatch({
     const posSuffix = Array.isArray(effectivePositions) && effectivePositions.length === 1
       ? `_${String(heroPosition).toLowerCase()}`
       : '';
-    const id = `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
+    const id = mathRevision
+      ? `curated_${gameId}_L${level}_math_${index}${mathRevision}`
+      : `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
     if (excludedIds.has(id)) continue;
     const variantTitle = isFixedLimit
       ? `Fixed-Limit ${effectiveVariant.toUpperCase()} (1 BB / 2 BB Cap 4)`
@@ -475,7 +482,7 @@ export function generateCuratedPokerConceptBatch({
         bettingStructure: resolvedBettingStructure,
         board: effectiveBoardCards.join(''),
         boardCards: effectiveBoardCards,
-        action: fact.sequence,
+        action: exactMathDrill?.action ?? fact.sequence,
         context: exactMathDrill
           ? `${variantTitle} · Exact Analytical Math Drill.`
           : `${variantTitle} · Concept calibration for ${fact.label}.`,
@@ -485,8 +492,8 @@ export function generateCuratedPokerConceptBatch({
         heroStack: stackDepth,
         villainStack: stackDepth,
         stackDepth,
-        pot,
-        toCall: toCallBb,
+        pot: exactMathDrill?.pot ?? pot,
+        toCall: exactMathDrill?.toCall ?? toCallBb,
         gameType: family,
         spotType: topic,
         ...(exactMathDrill?.exactMetrics ? { exactMathMetrics: exactMathDrill.exactMetrics } : {}),

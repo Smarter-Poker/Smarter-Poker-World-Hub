@@ -46,7 +46,8 @@ test('the Arena carries one stable signed-delivery session through every endpoin
 
 test('custom requests carry config while next-street sends only the signed parent receipt', () => {
   const hook = read('src/hooks/useGTOTrainer.js');
-  const customStart = hook.indexOf("if (isCustomTrainerConfig(trainerConfig))");
+  const preloadStart = hook.indexOf("const preloadAllQuestions = useCallback");
+  const customStart = hook.indexOf("if (isCustomTrainerConfig(trainerConfig))", preloadStart);
   const customEnd = hook.indexOf('} else {', customStart);
   const custom = hook.slice(customStart, customEnd);
 
@@ -235,7 +236,8 @@ test('completion rewards displayed by the Arena come only from the settled serve
   assert.match(hook, /setGameComplete\(true\)[\s\S]*try \{[\s\S]*trainingSounds\.play[\s\S]*catch \(soundError\)[\s\S]*Completion sound failed \(non-critical\)/);
   assert.match(arena, /diamondReward: diamondsEarned/);
   assert.match(arena, /const totalReward = Number\(diamondsEarned\) \|\| 0/);
-  assert.match(arena, /SERVER SETTLED/);
+  assert.match(hook, /setDiamondDailyCapReached\(completion\.rewardVerdict\?\.reason === 'daily_cap'\s*&& completion\.rewardVerdict\.success === false\)/);
+  assert.match(arena, /diamondDailyCapReached\s*\? 'Session saved\. Daily Diamond limit reached\.'/);
   assert.doesNotMatch(arena, /calculateSessionDiamonds|getDiamondReward|checkSpeedBonus|speedBonusDiamonds/);
 });
 

@@ -20,7 +20,7 @@
  * ===========================================================================
  */
 
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -43,7 +43,9 @@ import {
   Wind,
   XCircle,
 } from 'lucide-react';
-import Card from '../Card';
+import Card from './AcademyLessonCard';
+import SandboxPokerTable from '../../sandbox/SandboxPokerTable';
+import styles from './AcademyLesson.module.css';
 import Chip from '../Chip';
 import {
   bluffBreakEven,
@@ -62,575 +64,50 @@ import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 
 const SIX_MAX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
-const NINE_MAX_SEATS = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
-
-const IP_SEATS = new Set(['BTN', 'CO']);
-const OOP_SEATS = new Set(['SB', 'BB']);
-
-function normalizeTableSeats(seats) {
-  if (!Array.isArray(seats) || seats.length === 0) return SIX_MAX_SEATS;
-  return seats;
-}
-
-/**
- * 1. Responsive SVG 6-Max / 9-Max Oval Poker Table
- */
+// Keep the public component name used by authored lessons and older offline packs.
 export function SvgOvalPokerTable({
   seats = SIX_MAX_SEATS,
   highlightSeats = [],
   buttonSeat = 'BTN',
-  activeSeat = null,
-  caption = '',
-  label = '',
+  activeSeat,
+  caption,
+  label,
   showPostflopArrows = false,
 }) {
-  const arenaTheme = useClubArenaTableTheme();
-  const patternUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const feltPatternId = `sp-arena-felt-${patternUid}`;
-  const [streetMode, setStreetMode] = useState(showPostflopArrows ? 'postflop' : 'preflop');
-
-  const seatList = useMemo(() => {
-    const raw = normalizeTableSeats(seats);
-    // Keep clockwise cycle visually anchored so UTG sits at upper-left when present
-    const utgIdx = raw.indexOf('UTG');
-    if (utgIdx > 0) {
-      return [...raw.slice(utgIdx), ...raw.slice(0, utgIdx)];
-    }
-    return raw;
-  }, [seats]);
-
-  const highlightSet = useMemo(() => {
-    const arr = Array.isArray(highlightSeats) ? highlightSeats : [];
-    const next = new Set(arr);
-    if (activeSeat) next.add(activeSeat);
-    return next;
-  }, [highlightSeats, activeSeat]);
-
-  const isNineMax = seatList.length > 6;
-  const width = 660;
-  const height = 356;
-  const cx = width / 2;
-  const cy = height / 2;
-  const seatRx = isNineMax ? 264 : 254;
-  const seatRy = isNineMax ? 132 : 126;
-  const startAngleDeg = isNineMax ? -160 : -150;
-
-  const positionedSeats = useMemo(() => {
-    const total = Math.max(seatList.length, 1);
-    return seatList.map((name, idx) => {
-      const deg = startAngleDeg + (360 / total) * idx;
-      const rad = (deg * Math.PI) / 180;
-      const x = cx + seatRx * Math.cos(rad);
-      const y = cy + seatRy * Math.sin(rad);
-      // Unit vector inward toward table center for dealer button & blind chips
-      const dx = cx - x;
-      const dy = cy - y;
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
-      return {
-        name,
-        x,
-        y,
-        innerX: x + ux * 46,
-        innerY: y + uy * 38,
-        isHighlighted: highlightSet.has(name),
-        isActive: activeSeat === name,
-        isButton: name === buttonSeat,
-        isSB: name === 'SB',
-        isBB: name === 'BB',
-        isIP: IP_SEATS.has(name),
-        isOOP: OOP_SEATS.has(name),
-      };
-    });
-  }, [seatList, startAngleDeg, cx, cy, seatRx, seatRy, highlightSet, activeSeat, buttonSeat]);
-
-  const isPostflop = streetMode === 'postflop';
-  const arrowColor = isPostflop ? '#4ADE80' : '#00D4FF';
-
+  const [postflop, setPostflop] = useState(showPostflopArrows);
+  const [turnIndex, setTurnIndex] = useState(0);
+  const positions = seats.length > 1 ? seats : SIX_MAX_SEATS;
+  const buttonIndex = Math.max(0, positions.indexOf(buttonSeat));
+  const clockwise = [...positions.slice(buttonIndex), ...positions.slice(0, buttonIndex)];
+  const firstIndex = postflop ? 1 : (clockwise.indexOf('BB') + 1) % clockwise.length;
+  const turn = (firstIndex + turnIndex) % clockwise.length;
+  const actor = turn === 0 ? 'hero' : 'villain_' + (turn - 1);
   return (
-    <div
-      style={{
-        padding: 14,
-        borderRadius: 8,
-        background: '#06101F',
-        border: '1px solid rgba(0, 212, 255, 0.28)',
-        display: 'grid',
-        gap: 10,
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 12,
-            fontWeight: 800,
-            color: '#00D4FF',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-          }}
-        >
-          <Compass size={14} aria-hidden="true" />
-          <span>{label || (isNineMax ? '9-Max Table Geometry' : '6-Max Table Geometry')}</span>
-        </div>
-
-        <div style={{ display: 'inline-flex', gap: 6 }}>
-          <button
-            type="button"
-            onClick={() => setStreetMode('preflop')}
-            aria-pressed={!isPostflop}
-            style={{
-              minHeight: 34,
-              padding: '0 10px',
-              borderRadius: 6,
-              border: !isPostflop ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
-              background: !isPostflop ? 'rgba(0, 212, 255, 0.16)' : 'rgba(15, 23, 42, 0.72)',
-              color: !isPostflop ? '#00D4FF' : '#CBD5E1',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Preflop Order
+    <section className={styles.content} aria-label={label || 'Action order at the table'}>
+      <strong>{label || 'Follow the Action'}</strong>
+      <div className={styles.controls} role="group" aria-label="Betting round">
+        {['Before the Flop', 'After the Flop'].map((name, idx) => (
+          <button key={name} type="button" className="sd-button" aria-pressed={Number(postflop) === idx}
+            onClick={() => { setPostflop(Boolean(idx)); setTurnIndex(0); }}>
+            {name}
           </button>
-          <button
-            type="button"
-            onClick={() => setStreetMode('postflop')}
-            aria-pressed={isPostflop}
-            style={{
-              minHeight: 34,
-              padding: '0 10px',
-              borderRadius: 6,
-              border: isPostflop ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
-              background: isPostflop ? 'rgba(74, 222, 128, 0.16)' : 'rgba(15, 23, 42, 0.72)',
-              color: isPostflop ? '#86EFAC' : '#CBD5E1',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Postflop Order
-          </button>
-        </div>
-      </div>
-
-      <div
-        style={{
-          borderRadius: 8,
-          padding: 6,
-          background: arenaTheme?.feltLayers
-            ? `linear-gradient(rgba(4, 13, 24, 0.84), rgba(4, 13, 24, 0.88)), ${arenaTheme.feltLayers}`
-            : '#040D18',
-          border: '1px solid rgba(56, 189, 248, 0.22)',
-        }}
-      >
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          width="100%"
-          role="img"
-          aria-label={`${isNineMax ? '9-Max' : '6-Max'} Poker Table Diagram Showing ${isPostflop ? 'Postflop' : 'Preflop'} Clockwise Action`}
-          style={{ display: 'block', maxHeight: 310 }}
-        >
-          <defs>
-            {arenaTheme?.feltUrl && (
-              <pattern
-                id={feltPatternId}
-                patternUnits="userSpaceOnUse"
-                x="100"
-                y="76"
-                width="460"
-                height="204"
-              >
-                <image
-                  href={arenaTheme.feltUrl}
-                  x="0"
-                  y="0"
-                  width="460"
-                  height="204"
-                  preserveAspectRatio="xMidYMid slice"
-                />
-              </pattern>
-            )}
-            <marker
-              id="sp-table-arrow-cyan"
-              viewBox="0 0 10 10"
-              refX="7"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#00D4FF" />
-            </marker>
-            <marker
-              id="sp-table-arrow-green"
-              viewBox="0 0 10 10"
-              refX="7"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ADE80" />
-            </marker>
-          </defs>
-
-          {/* Outer Metallic Rail */}
-          <rect
-            x="84"
-            y="60"
-            width="492"
-            height="236"
-            rx="118"
-            ry="118"
-            fill="#1E293B"
-            stroke="#38BDF8"
-            strokeWidth="2"
-          />
-
-          {/* Inner Club Arena Felt With Bright Cyan Border */}
-          <rect
-            x="100"
-            y="76"
-            width="460"
-            height="204"
-            rx="102"
-            ry="102"
-            fill={arenaTheme?.feltUrl ? `url(#${feltPatternId})` : '#071923'}
-            stroke="#00D4FF"
-            strokeWidth="2.5"
-          />
-          {arenaTheme?.feltUrl && (
-            <rect
-              x="100"
-              y="76"
-              width="460"
-              height="204"
-              rx="102"
-              ry="102"
-              fill="rgba(4, 13, 24, 0.54)"
-              pointerEvents="none"
-            />
-          )}
-
-        {/* Dashed Inner Betting Line */}
-        <rect
-          x="124"
-          y="100"
-          width="412"
-          height="156"
-          rx="78"
-          ry="78"
-          fill="none"
-          stroke="rgba(0, 212, 255, 0.22)"
-          strokeDasharray="6 6"
-          strokeWidth="1.25"
-        />
-
-        {/* Clockwise Action Arrows (Top Arc + Bottom Arc) */}
-        <path
-          d="M 222 120 A 155 62 0 0 1 438 120"
-          fill="none"
-          stroke={arrowColor}
-          strokeWidth="2.2"
-          strokeDasharray={isPostflop ? '0' : '6 4'}
-          markerEnd={isPostflop ? 'url(#sp-table-arrow-green)' : 'url(#sp-table-arrow-cyan)'}
-        />
-        <path
-          d="M 438 236 A 155 62 0 0 1 222 236"
-          fill="none"
-          stroke={arrowColor}
-          strokeWidth="2.2"
-          strokeDasharray={isPostflop ? '0' : '6 4'}
-          markerEnd={isPostflop ? 'url(#sp-table-arrow-green)' : 'url(#sp-table-arrow-cyan)'}
-        />
-
-        {/* Center Felt Legend */}
-        <text
-          x={cx}
-          y={cy - 12}
-          textAnchor="middle"
-          fill={arrowColor}
-          fontSize="13"
-          fontWeight="800"
-        >
-          {isPostflop ? 'POSTFLOP CLOCKWISE: SB FIRST -> BTN LAST' : 'PREFLOP CLOCKWISE: UTG FIRST -> BB LAST'}
-        </text>
-        <text
-          x={cx}
-          y={cy + 10}
-          textAnchor="middle"
-          fill="#CBD5E1"
-          fontSize="12"
-          fontWeight="600"
-        >
-          {isPostflop
-            ? 'Button Acts Last On Flop, Turn, And River (Max Info)'
-            : 'Under The Gun Acts First; Big Blind Closes Preflop'}
-        </text>
-        <text
-          x={cx}
-          y={cy + 30}
-          textAnchor="middle"
-          fill="#94A3B8"
-          fontSize="12"
-          fontWeight="600"
-        >
-          IP = In Position (CO / BTN) | OOP = Out Of Position (SB / BB)
-        </text>
-
-        {/* Dealer Puck & Forced Blind Chips */}
-        {positionedSeats.map((seat) => (
-          <g key={`markers-${seat.name}`}>
-            {seat.isButton && (
-              <g transform={`translate(${seat.innerX}, ${seat.innerY})`}>
-                {arenaTheme?.dealerButton ? (
-                  <foreignObject x="-14" y="-14" width="28" height="28">
-                    <div
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 8,
-                        background: arenaTheme.dealerButton.bg,
-                        color: arenaTheme.dealerButton.color,
-                        border: '2px solid #00D4FF',
-                        boxSizing: 'border-box',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 12,
-                        fontWeight: 900,
-                        lineHeight: 1,
-                      }}
-                    >
-                      D
-                    </div>
-                  </foreignObject>
-                ) : (
-                  <>
-                    <circle r="13" fill="#F8FAFC" stroke="#00D4FF" strokeWidth="2.2" />
-                    <text
-                      x="0"
-                      y="4"
-                      textAnchor="middle"
-                      fill="#040D18"
-                      fontSize="12"
-                      fontWeight="900"
-                    >
-                      D
-                    </text>
-                  </>
-                )}
-              </g>
-            )}
-            {seat.isSB && (
-              <g transform={`translate(${seat.innerX}, ${seat.innerY})`}>
-                <rect
-                  x="-22"
-                  y="-11"
-                  width="44"
-                  height="22"
-                  rx="4"
-                  fill="#0B1220"
-                  stroke="#38BDF8"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x="0"
-                  y="4"
-                  textAnchor="middle"
-                  fill="#BAE6FD"
-                  fontSize="12"
-                  fontWeight="800"
-                >
-                  0.5B
-                </text>
-              </g>
-            )}
-            {seat.isBB && (
-              <g transform={`translate(${seat.innerX}, ${seat.innerY})`}>
-                <rect
-                  x="-20"
-                  y="-11"
-                  width="40"
-                  height="22"
-                  rx="4"
-                  fill="#0B1220"
-                  stroke="#4ADE80"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x="0"
-                  y="4"
-                  textAnchor="middle"
-                  fill="#86EFAC"
-                  fontSize="12"
-                  fontWeight="800"
-                >
-                  1BB
-                </text>
-              </g>
-            )}
-          </g>
         ))}
-
-        {/* Seat Nodes */}
-        {positionedSeats.map((seat) => {
-          const boxW = seat.name.length > 4 ? 70 : 62;
-          const boxH = 30;
-          const fill = seat.isHighlighted ? '#00D4FF' : '#0B1220';
-          const textColor = seat.isHighlighted ? '#040D18' : '#E2E8F0';
-          const stroke = seat.isActive
-            ? '#4ADE80'
-            : seat.isHighlighted
-              ? '#BAE6FD'
-              : 'rgba(148, 163, 184, 0.45)';
-          const posTag = seat.isIP ? 'IP' : seat.isOOP ? 'OOP' : null;
-          const tagFill = seat.isIP ? '#4ADE80' : '#F87171';
-
-          return (
-            <g key={seat.name} transform={`translate(${seat.x}, ${seat.y})`}>
-              {seat.isActive && (
-                <rect
-                  x={-boxW / 2 - 4}
-                  y={-boxH / 2 - 4}
-                  width={boxW + 8}
-                  height={boxH + 8}
-                  rx="8"
-                  fill="none"
-                  stroke="#4ADE80"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 3"
-                />
-              )}
-              <rect
-                x={-boxW / 2}
-                y={-boxH / 2}
-                width={boxW}
-                height={boxH}
-                rx="6"
-                fill={fill}
-                stroke={stroke}
-                strokeWidth={seat.isHighlighted ? '2' : '1.4'}
-              />
-              <text
-                x="0"
-                y="4"
-                textAnchor="middle"
-                fill={textColor}
-                fontSize="12"
-                fontWeight="800"
-              >
-                {seat.name}
-              </text>
-              {posTag && (
-                <g transform={`translate(${boxW / 2 - 2}, ${-boxH / 2 - 4})`}>
-                  <rect
-                    x="-16"
-                    y="-10"
-                    width="34"
-                    height="18"
-                    rx="4"
-                    fill="#040D18"
-                    stroke={tagFill}
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="1"
-                    y="3"
-                    textAnchor="middle"
-                    fill={tagFill}
-                    fontSize="12"
-                    fontWeight="800"
-                  >
-                    {posTag}
-                  </text>
-                </g>
-              )}
-            </g>
-          );
-        })}
-      </svg>
       </div>
-
-      {/* Seat Badges & Note */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <span
-          style={{
-            padding: '4px 8px',
-            borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.14)',
-            border: '1px solid rgba(74, 222, 128, 0.35)',
-            color: '#86EFAC',
-            fontSize: 12,
-            fontWeight: 700,
-          }}
-        >
-          IP = In Position (CO, BTN)
-        </span>
-        <span
-          style={{
-            padding: '4px 8px',
-            borderRadius: 6,
-            background: 'rgba(248, 113, 113, 0.14)',
-            border: '1px solid rgba(248, 113, 113, 0.35)',
-            color: '#FCA5A5',
-            fontSize: 12,
-            fontWeight: 700,
-          }}
-        >
-          OOP = Out Of Position (SB, BB)
-        </span>
-        <span
-          style={{
-            padding: '4px 8px',
-            borderRadius: 6,
-            background: 'rgba(0, 212, 255, 0.12)',
-            border: '1px solid rgba(0, 212, 255, 0.3)',
-            color: '#BAE6FD',
-            fontSize: 12,
-            fontWeight: 700,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 4,
-              background: arenaTheme?.dealerButton?.bg || '#F8FAFC',
-              color: arenaTheme?.dealerButton?.color || '#040D18',
-              border: '1px solid rgba(0, 212, 255, 0.7)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 12,
-              fontWeight: 900,
-            }}
-          >
-            D
-          </span>
-          <span>Dealer Button Puck</span>
-        </span>
-      </div>
-
-      {caption && (
-        <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>{caption}</div>
-      )}
-    </div>
+      <SandboxPokerTable readOnly simpleMode heroPosition={clockwise[0]} heroStack={100}
+        heroCards={['As', 'Kd']} communityCards={postflop ? ['8s', '5h', '2c'] : []}
+        street={postflop ? 'flop' : 'preflop'} pot={postflop ? clockwise.length : 1.5}
+        villains={clockwise.slice(1).map(position => ({ position, stack: 100, archetype: { name: 'Player' } }))}
+        activeActorKey={actor} />
+      <p aria-live="polite" style={{ margin: 0 }}>
+        {turnIndex === 0 ? 'First to act' : 'Next to act'}: <strong>{clockwise[turn]}</strong>.
+        {' '}Action Moves Clockwise Around The Table.
+      </p>
+      <button type="button" className="sd-button" onClick={() => setTurnIndex((turnIndex + 1) % clockwise.length)}>
+        {turnIndex === clockwise.length - 1 ? 'Replay the Order' : 'Show the Next Seat'}
+      </button>
+      {(activeSeat || highlightSeats.length > 0) && <small>Seats In This Example: {highlightSeats.length ? highlightSeats.join(', ') : activeSeat}.</small>}
+      {caption && <p style={{ margin: 0 }}>{caption}</p>}
+    </section>
   );
 }
 
@@ -692,7 +169,7 @@ export function InlinePotOddsSandbox() {
             onClick={() => setStreet('flop')}
             aria-pressed={street === 'flop'}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: street === 'flop' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -710,7 +187,7 @@ export function InlinePotOddsSandbox() {
             onClick={() => setStreet('turn')}
             aria-pressed={street === 'turn'}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: street === 'turn' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -736,7 +213,7 @@ export function InlinePotOddsSandbox() {
               type="button"
               onClick={() => setOuts(preset.outs)}
               style={{
-                minHeight: 34,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: selected ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.22)',
@@ -1056,7 +533,6 @@ const CLASSIC_MATCHUPS = [
 ];
 
 export function InlineMatchupVisualizer() {
-  const arenaTheme = useClubArenaTableTheme();
   const [selectedId, setSelectedId] = useState('ako-vs-a5o');
 
   const active = useMemo(
@@ -1113,7 +589,7 @@ export function InlineMatchupVisualizer() {
               onClick={() => setSelectedId(item.id)}
               aria-pressed={isSelected}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 6,
                 border: isSelected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -1142,9 +618,7 @@ export function InlineMatchupVisualizer() {
         style={{
           padding: 14,
           borderRadius: 8,
-          background: arenaTheme?.feltLayers
-            ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.78)), ${arenaTheme.feltLayers}`
-            : '#0B1220',
+          background: '#0B1C30',
           border: '1px solid rgba(148, 163, 184, 0.2)',
           display: 'grid',
           gap: 14,
@@ -1430,7 +904,7 @@ export function InlineVarianceSimulator() {
           type="button"
           onClick={() => setSampleIndex((prev) => (prev % 12) + 1)}
           style={{
-            minHeight: 36,
+            minHeight: 44,
             padding: '0 12px',
             borderRadius: 6,
             border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1852,7 +1326,7 @@ export function InlineHandRankingsExplorer() {
           onClick={() => setShowKickerProof((prev) => !prev)}
           aria-pressed={showKickerProof}
           style={{
-            minHeight: 36,
+            minHeight: 44,
             padding: '0 12px',
             borderRadius: 6,
             border: showKickerProof ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
@@ -1878,7 +1352,7 @@ export function InlineHandRankingsExplorer() {
               onClick={() => setSelectedRank(item.rank)}
               aria-pressed={isSelected}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '6px 10px',
                 borderRadius: 6,
                 border: isSelected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
@@ -2146,7 +1620,7 @@ export function InlineBetSizingSimulator() {
                 onClick={() => setBlindId(preset.id)}
                 aria-pressed={selected}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.26)',
@@ -2232,7 +1706,7 @@ export function InlineBetSizingSimulator() {
                 type="button"
                 onClick={() => setYourRaise(minLegalRaiseTo)}
                 style={{
-                  minHeight: 30,
+                  minHeight: 44,
                   padding: '0 8px',
                   borderRadius: 4,
                   border: '1px solid #00D4FF',
@@ -2434,7 +1908,7 @@ export function InlineVerbalActionSimulator() {
               onClick={() => setSelectedId(item.id)}
               aria-pressed={selected}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 6,
                 border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -2644,7 +2118,7 @@ export function InlineFirstCasinoWalkthrough() {
               onClick={() => setStepIndex(idx)}
               aria-pressed={selected}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '6px 10px',
                 borderRadius: 6,
                 border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -2728,7 +2202,7 @@ export function InlineFirstCasinoWalkthrough() {
             disabled={stepIndex === 0}
             onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               padding: '0 14px',
               borderRadius: 6,
               border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -2747,7 +2221,7 @@ export function InlineFirstCasinoWalkthrough() {
             disabled={stepIndex === CASINO_WALKTHROUGH_STEPS.length - 1}
             onClick={() => setStepIndex((prev) => Math.min(CASINO_WALKTHROUGH_STEPS.length - 1, prev + 1))}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               padding: '0 14px',
               borderRadius: 6,
               border: '1px solid #00D4FF',
@@ -2854,7 +2328,6 @@ const CANONICAL_FLOP_TEXTURES = [
 ];
 
 export function InlineBoardTextureClassifier() {
-  const arenaTheme = useClubArenaTableTheme();
   const [selectedId, setSelectedId] = useState(CANONICAL_FLOP_TEXTURES[0].id);
   const [effectiveStack, setEffectiveStack] = useState(180);
   const [flopPot, setFlopPot] = useState(30);
@@ -2938,7 +2411,7 @@ export function InlineBoardTextureClassifier() {
               onClick={() => setSelectedId(tex.id)}
               aria-pressed={selected}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 6,
                 border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -2960,9 +2433,7 @@ export function InlineBoardTextureClassifier() {
         style={{
           padding: 14,
           borderRadius: 8,
-          background: arenaTheme?.feltLayers
-            ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.78)), ${arenaTheme.feltLayers}`
-            : '#0B1220',
+          background: '#0B1C30',
           border: '1px solid rgba(56, 189, 248, 0.26)',
           display: 'flex',
           flexWrap: 'wrap',
@@ -3298,7 +2769,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
                 onClick={() => setPloCaseId(item.id)}
                 aria-pressed={selected}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '6px 12px',
                   borderRadius: 6,
                   border: selected
@@ -3445,7 +2916,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
               onClick={() => setArchetypeId(arch.id)}
               aria-pressed={selected}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 6,
                 border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -3905,7 +3376,7 @@ export function InlineTurnRiverDecisionTree() {
                 aria-pressed={selected}
                 onClick={() => setSizingId(sizing.id)}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -4149,7 +3620,7 @@ export function InlineTiltResetTimer() {
             onClick={handleToggleTimer}
             aria-pressed={running}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: running ? '1px solid #4ADE80' : '1px solid #00D4FF',
@@ -4170,7 +3641,7 @@ export function InlineTiltResetTimer() {
             type="button"
             onClick={handleResetTimer}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: '1px solid rgba(148, 163, 184, 0.28)',
@@ -4590,9 +4061,7 @@ export function InlineMttPushFoldWidget() {
         style={{
           padding: 14,
           borderRadius: 8,
-          background: arenaTheme?.feltLayers
-            ? `linear-gradient(rgba(4, 13, 24, 0.74), rgba(4, 13, 24, 0.82)), ${arenaTheme.feltLayers}`
-            : '#0B1220',
+          background: '#0B1C30',
           border: '1px solid rgba(56, 189, 248, 0.28)',
           display: 'grid',
           gap: 12,
@@ -4741,7 +4210,7 @@ export function InlineMttPushFoldWidget() {
                   aria-pressed={active}
                   onClick={() => setSeatId(s.id)}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     minWidth: 58,
                     padding: '0 12px',
                     borderRadius: 6,
@@ -4774,7 +4243,7 @@ export function InlineMttPushFoldWidget() {
                   aria-pressed={active}
                   onClick={() => setStageId(st.id)}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: active ? `1px solid ${st.accent}` : '1px solid rgba(148, 163, 184, 0.25)',

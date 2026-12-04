@@ -53,7 +53,7 @@ export default function AcademyCurriculumSearch() {
     }
 
     const matchedLessons = ALL_LESSONS.filter((l) => {
-      const hay = `${l.title} ${l.courseTitle} ${l.courseNumber} day ${l.day} ${l.id}`.toLowerCase();
+      const hay = `${l.title} ${l.searchTerms || ''} ${l.courseTitle} ${l.courseNumber} day ${l.day} ${l.id}`.toLowerCase();
       return hay.includes(normalized);
     });
 

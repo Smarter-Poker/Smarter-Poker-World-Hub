@@ -3,6 +3,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { settleArenaReferrals } from '../../../../src/lib/growth/growthServer.mjs';
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -75,6 +76,19 @@ export default async function handler(req, res) {
         if (err_hand_history_8sdl8) {
           console.warn('[hand-history] Insert failed:', err_hand_history_8sdl8.message);
           return res.status(500).json({ ok: false, error: 'Failed to save hand' });
+        }
+        try {
+          const ids = new Set([String(user.id)]);
+          for (const player of players) {
+            const id = String(player?.userId || '');
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) ids.add(id);
+          }
+          for (const id of ids) {
+            const seatToken = id.toLowerCase() === String(user.id).toLowerCase() ? token : '';
+            await settleArenaReferrals(getSupabase(), id, seatToken);
+          }
+        } catch (qualifyErr) {
+          console.warn('[hand-history] arena referral qualify skipped:', qualifyErr?.message || qualifyErr);
         }
         return res.status(200).json({ ok: true });
       } catch (err) {

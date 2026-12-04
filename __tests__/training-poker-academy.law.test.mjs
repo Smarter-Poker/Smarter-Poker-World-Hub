@@ -140,19 +140,117 @@ test('curriculum defines exactly 5 phases, 20 courses, 100 unique lessons, and v
   }
 });
 
+test('Phase 1 worked showdowns agree with their cards, explanations and graded answers', async () => {
+  const { resolveShowdown, evaluateBestHand } = await import('../src/lib/academy/showdownEvaluator.js');
+  function table(id) {
+    return getLessonContent(id).sections.find(section => section.cards?.villain)?.cards;
+  }
+  for (const [id, heroHand, opposingHand, winner] of [
+    ['lesson-1-1-2', 'One Pair', 'High Card', 'A'],
+    ['lesson-1-2-1', 'Three Of A Kind', 'Two Pair', 'A'],
+    ['lesson-1-2-2', 'Royal Flush', 'Three Of A Kind', 'A'],
+    ['lesson-1-2-3', 'Flush', 'Flush', 'A'],
+    ['lesson-1-2-4', 'Two Pair', 'Two Pair', 'split'],
+    ['lesson-1-2-5', 'Straight', 'Straight', 'B'],
+  ]) {
+    const { hero, villain, board } = table(id);
+    const result = resolveShowdown(hero, villain, board);
+    assert.deepEqual([result.playerA.categoryName, result.playerB.categoryName, result.winner],
+      [heroHand, opposingHand, winner], id);
+  }
+
+  const wheel = getLessonContent('lesson-1-2-5');
+  const { hero, villain, board } = table(wheel.id);
+  const ranks = cards => cards.map(card => card[0]).join('-');
+  for (const cards of [hero, board, villain]) assert.ok(wheel.workedExample.includes(ranks(cards)));
+  const straight = resolveShowdown(hero, villain, board);
+  assert.deepEqual([straight.playerA.tiebreakers, straight.playerB.tiebreakers], [[5], [6]]);
+  assert.match(wheel.beginnerTrap, /six alone cannot beat it/i);
+  assert.equal(resolveShowdown(hero, ['6h', '8c'], board).winner, 'A');
+  assert.equal(resolveShowdown(hero, ['6h', '8c'], ['5c', '4h', '3s', '2d', 'Kc']).winner, 'B');
+
+  const tiedPairs = table('lesson-1-2-4');
+  const tie = resolveShowdown(tiedPairs.hero, tiedPairs.villain, tiedPairs.board);
+  assert.deepEqual([tie.playerA.categoryName, tie.playerB.categoryName, tie.winner], ['Two Pair', 'Two Pair', 'split']);
+  const quiz = getQuestionById('c12-q7');
+  const graded = resolveShowdown(quiz.visual.heroCards, quiz.visual.villainCards, quiz.visual.board);
+  assert.equal(graded.winner, 'A');
+  assert.deepEqual(graded.playerA.tiebreakers, [9, 5, 13]);
+  assert.deepEqual(graded.playerB.tiebreakers, [9, 14, 13, 5]);
+  assert.match(quiz.options.find(option => option.id === quiz.correctOptionId).label, /one pair of nines/i);
+
+  for (const five of ['5s', '5d']) {
+    assert.equal(evaluateBestHand(['As', five, '2h', '3d', '4c']).categoryName, 'Straight');
+  }
+  assert.equal(evaluateBestHand(['As', '5s', 'Ks', 'Ts', '2s']).categoryName, 'Flush');
+  assert.equal(evaluateBestHand(['As', '5d', 'Ks', 'Ts', '2s']).categoryName, 'High Card');
+});
+
 test('all 100 lessons have complete authored content with sections, takeaways, traps, and tips', () => {
   assert.equal(Object.keys(ALL_LESSON_CONTENT).length, 100);
+  const answerSlotsByCourse = new Map();
   for (const meta of ALL_LESSONS) {
     const content = getLessonContent(meta.id);
     assert.ok(content, `missing lesson content for ${meta.id}`);
     assert.ok(content.headline && content.headline.length >= 6, `${meta.id} needs headline`);
+    assert.ok(content.workedExample?.length >= 35, `${meta.id} needs a concrete beginner example`);
+    assert.equal(content.headline, meta.title, `${meta.id} navigation and reader titles must match`);
     assert.ok(content.summary && content.summary.length >= 20, `${meta.id} needs summary`);
     assert.ok(Array.isArray(content.sections) && content.sections.length >= 1, `${meta.id} needs sections`);
     assert.ok(Array.isArray(content.keyTakeaways) && content.keyTakeaways.length >= 2, `${meta.id} needs keyTakeaways`);
     assert.ok(content.beginnerTrap && content.beginnerTrap.length >= 10, `${meta.id} needs beginnerTrap`);
     assert.ok(content.proTip && content.proTip.length >= 10, `${meta.id} needs proTip`);
     assert.ok(content.quickCheck && Array.isArray(content.quickCheck.options) && content.quickCheck.options.length >= 2, `${meta.id} needs quickCheck`);
+    const { answerIndex, options } = content.quickCheck;
+    assert.ok(Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length);
+    const slots = answerSlotsByCourse.get(meta.courseId) || new Set();
+    slots.add(answerIndex);
+    answerSlotsByCourse.set(meta.courseId, slots);
   }
+  for (const [courseId, slots] of answerSlotsByCourse) {
+    assert.ok(slots.size > 1, `${courseId} should teach the concept without giving away the answer by position`);
+  }
+});
+
+test('beginner opening lessons stay focused on one small concept', () => {
+  const beginnerLessons = ['lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-2-4'];
+  for (const id of beginnerLessons) {
+    const lesson = getLessonContent(id);
+    const teachingCopy = (lesson.sections || []).flatMap(section => [
+      ...(section.paragraphs || []),
+      ...(section.bullets || []),
+    ]).join(' ');
+    const wordCount = teachingCopy.trim().split(/\s+/).filter(Boolean).length;
+    assert.ok(wordCount <= 90, `${id} should keep its main explanation under 90 words (found ${wordCount})`);
+    assert.doesNotMatch(teachingCopy, /push\/fold|counterfeited|odd-chip|multi-table tournament|sit\s*&\s*go|\bUTG\b/i,
+      `${id} should defer advanced poker jargon`);
+  }
+});
+
+test('course pages guide lessons in order and keep extra destinations optional', () => {
+  const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
+  assert.match(player, /<AcademyCourseNav current="course" compact \/>/);
+  assert.match(player, /Optional Course Tools And Quizzes/);
+  assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);
+  assert.doesNotMatch(player, /Lessons \(\{course\.lessons\.length\}\)/,
+    'a second lesson/lab mode switch must not compete with the active lesson');
+  assert.match(player, /<summary>Optional: Ask For Another Explanation<\/summary>/,
+    'the tutor remains reachable without taking over every lesson page');
+  assert.match(canvas, /disabled=\{index > step\}/,
+    'future steps must be unavailable until the learner reaches them in order');
+  assert.match(canvas, /idx === learnSectionIndex/,
+    'only the active lesson idea may be expanded in the Learn step');
+  assert.match(canvas, /<summary>Optional: Read The Full Lesson<\/summary>/,
+    'the complete reading remains available as a deliberate secondary action');
+  assert.match(canvas, /<summary>Optional: See One More Example<\/summary>/,
+    'the second worked example cannot compete with the active lesson idea');
+  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-1-5']) {
+    assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
+  }
+  assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
+  assert.match(practice, /Practice Complete/);
 });
 
 test('lingo lexicon has 100+ distinct terms and every linked glossarySlug resolves', () => {
@@ -433,14 +531,14 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
 
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(coursePlayer, /labMode=\{course\.labMode\}/);
-  assert.match(coursePlayer, /\[courseId,\s*queryTab\]/);
+  assert.match(coursePlayer, /\[courseId,\s*queryTab,\s*queryLab,\s*authUser\?\.id\]/);
 
   const calendar = read('src/components/training/academy/ThirtyDayCalendarStrip.jsx');
   assert.match(calendar, /userPickedRef/);
 
   const placement = read('src/components/training/academy/PlacementQuizModal.jsx');
   assert.match(placement, /needsSignIn/);
-  assert.match(placement, /\/auth\/login\?redirect=\/hub\/training\/academy/);
+  assert.match(placement, /\/auth\/login\?redirect=\/hub\/poker-academy/);
 
   const chipLab = read('src/components/training/academy/labs/ChipStackSpeedLab.jsx');
   assert.match(chipLab, /if \(isRevealed\) return undefined/);
@@ -615,11 +713,20 @@ test('Phase 6 Final Completion & Forensic Hardening: 10/10 lab-run parity, SSR d
     'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
     'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
   ];
-  for (const rel of allLabFiles) {
+  const recorder = read('src/components/training/academy/labs/reportAcademyLabRun.js');
+  assert.match(recorder, /if \(onComplete\) return onComplete\(run\)/);
+  assert.match(recorder, /getAccessToken\(\)[\s\S]*?authedFetch\('\/api\/training\/academy\/lab-run'/);
+  for (const rel of [...allLabFiles, 'src/components/training/academy/labs/PloVariantTrapLab.jsx', 'src/components/training/academy/labs/VillainStoryLab.jsx']) {
     const src = read(rel);
-    assert.match(src, /\/api\/training\/academy\/lab-run/, `${rel} must persist runs to /api/training/academy/lab-run`);
-    assert.match(src, /getAccessToken/, `${rel} must gate authenticated lab-run POST behind getAccessToken()`);
-    assert.doesNotMatch(src, /\bfetch\s*\(\s*['"]\/api\/training\//, `${rel} must use authedFetch, never raw fetch`);
+    if (rel.endsWith('FeltLabPracticeTable.jsx')) {
+      assert.match(src, /getAccessToken/);
+      assert.match(src, /authedFetch\('\/api\/training\/academy\/lab-run'/);
+    } else {
+      assert.match(src, /reportAcademyLabRun\(onComplete,/, rel);
+      assert.doesNotMatch(src, /\/api\/training\/academy\/lab-run|onComplete\?\.\(/, rel);
+      assert.match(src, /correctCount/);
+      assert.match(src, /totalCount/);
+    }
   }
 
   // 2. Remaining 4 labs have Endless / Blitz procedural modes
@@ -757,7 +864,7 @@ test('6-Phase Master Elevation: 10 inline sandboxes across Phases 1-5, 10/10 lab
   assert.match(warmupSrc, /dueReviews/);
   assert.match(warmupSrc, /Box 1|leitner_box/);
   const bannerSrc = read('src/components/training/academy/AcademyHubBanner.jsx');
-  assert.match(bannerSrc, /10 Interactive Labs/);
+  assert.match(bannerSrc, /href="\/hub\/poker-academy"/);
   assert.match(bannerSrc, /getAccessToken/);
   assert.match(read('pages/hub/training/academy/index.js'), /next\/dynamic/);
   assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /next\/dynamic/);
@@ -849,12 +956,14 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.equal(ssrHydrate.synced, false);
   assert.equal(await persistAcademyStudyNotes({ bookmarks: [], notes: [] }), false);
 
-  // 3. Course Player mobile sticky bar, completion banner & streak shield celebration
+  // 3. The reader reflows to one column and keeps an in-flow completion action.
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(coursePlayer, /shieldConsumed/);
   assert.match(coursePlayer, /Streak Shield Activated/);
   assert.match(coursePlayer, /coursePct === 100/);
-  assert.match(coursePlayer, /max-width:\s*768px/);
+  const readerCss = read('src/components/training/academy/AcademyLesson.module.css');
+  assert.match(readerCss, /@media\s*\(max-width:[^)]+\)[^{]*\{\s*\.workspace\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(coursePlayer, /onClick=\{\(\) => markLessonComplete\(false, Boolean\(nextLessonMeta\)\)\}/);
 
   // 4. Cheat Sheet active-recall quiz mode, 3-player side-pot splitter & cloud sync + Spoken Lingo Vault
   const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
@@ -1317,11 +1426,11 @@ test('Forensic Hardening #5: Audio integrity, evaluator guards, Felt Lab poker m
     'src/components/training/academy/labs/PotOddsOutsLab.jsx',
   ]) {
     const src = read(rel);
-    assert.match(src, /\/api\/training\/academy\/lab-run/, `${rel} must persist completions to /api/training/academy/lab-run`);
+    assert.match(src, /reportAcademyLabRun\(onComplete,/, rel);
     assert.match(src, /mode:\s*['"]curated['"]/, `${rel} must persist curated mode runs`);
   }
   const boardLabSrc = read('src/components/training/academy/labs/BoardTextureActionLab.jsx');
-  assert.match(boardLabSrc, /\/api\/training\/academy\/lab-run/, 'BoardTextureActionLab must persist completions to /api/training/academy/lab-run');
+  assert.match(boardLabSrc, /reportAcademyLabRun\(onComplete,/, 'Board texture must report the measured run');
   assert.match(boardLabSrc, /bestStreak/, 'BoardTextureActionLab must track consecutive bestStreak outside state updaters');
   assert.match(read('src/components/training/academy/labs/ShowdownJudgeLab.jsx'), /All 25 Hands/, 'ShowdownJudgeLab must have all 25 curated puzzles matching curriculum.js');
   assert.match(read('src/components/training/academy/labs/PotOddsOutsLab.jsx'), /trainingSounds/, 'PotOddsOutsLab must wire soundEnabled audio cues');

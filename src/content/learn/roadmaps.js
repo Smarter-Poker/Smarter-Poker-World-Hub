@@ -10,7 +10,7 @@
  * House style: Title Case, zero em dashes.
  */
 
-export const ROADMAPS_AS_OF = '2026-11-10';
+export const ROADMAPS_AS_OF = '2026-12-03';
 export const ROADMAPS_BASE_PATH = '/learn/roadmaps';
 export const ROADMAPS_URL = 'https://smarter.poker/learn/roadmaps';
 
@@ -44,23 +44,23 @@ export function getRoadmapBySlug(slug) {
 export const POKER_ROADMAPS = [
   {
     slug: 'beginner-to-beating-1-3-live',
-    code: 'Track 01: Beginner To $1/$3 Winner',
-    name: '90-Day Beginner To Winning $1/$3 Live Cash Roadmap',
-    title: '90-Day Beginner To Winning $1/$3 Live Cash Poker Roadmap',
-    h1: '90-Day Beginner To Winning $1/$3 Live Cash Game Player Roadmap',
-    duration: '90 Days (12 Weeks)',
+    code: 'Live Cash Foundations',
+    name: 'Live Cash Foundations',
+    title: 'Live Cash Foundations Study Plan',
+    h1: 'Live Cash Foundations',
+    duration: '90 Days',
     startingPoint: 'New Or Recreational Player Learning Hand Rankings & Table Rules',
-    graduationGoal: 'Consistent +10 BB/Hr ($30/Hr) Winner At $1/$2 & $1/$3 Live NLH',
+    graduationGoal: 'Explain the action in a hand and review one decision afterward.',
     summary:
-      'A Structured 90-Day Curriculum Taking Any Motivated Beginner From Basic Hand Rankings And Pot Odds To Beating Live $1/$2 And $1/$3 Casino Cash Games For $25 To $40 Per Hour Without Fancy Slow-Plays Or High-Variance Hero Calls.',
+      'Learn hand rankings, practice betting in turn, and review a hand from a live cash table.',
     milestones: [
       {
         phase: 'Days 1 - 30: Foundations, Hand Rankings, Position & Pot Odds',
-        objective: 'Eliminate Fundamental Preflop And Math Errors Before Stepping Into A Live Room.',
+        objective: 'Read the board and describe the action in a hand of Texas Hold’em.',
         actionItems: [
-          'Memorize The 10 Official Poker Hand Rankings, Kicker Rules, And The Rule Of 4 And 2 For Flush/Straight Draws.',
-          'Learn The 9 Table Positions (UTG Through Button And Blinds) And Memorize 100BB Raise-First-In (RFI) Charts.',
-          'Stop Open-Limping Completely: Enter Every Unopened Pot With A 3x To 4x Raise Or Fold.',
+          'Compare a pair, two pair and three of a kind. Pick the strongest five cards from your two private cards and the five on the table.',
+          'Find the dealer button and both blinds. Point to the first player to act before and after the flop.',
+          'Follow one practice hand and explain when a player can check, call, raise or fold.',
         ],
         recommendedLinks: [
           { label: 'Poker Hand Rankings Guide', href: '/learn/poker-hand-rankings' },
@@ -70,11 +70,11 @@ export const POKER_ROADMAPS = [
       },
       {
         phase: 'Days 31 - 60: Live Cardroom Etiquette, Value Betting & Multiway Pots',
-        objective: 'Master The Physical Cardroom Environment And Punish Loose-Passive Callers.',
+        objective: 'Get comfortable speaking and acting in turn at a live table.',
         actionItems: [
-          'Complete The 6-Step Casino Cage & Brush Check-In Routine With A Dedicated 20-Buy-In ($6,000) Bankroll.',
-          'Adopt Linear Isolation Raising (4x + 1BB Per Limper) To Punish Limp-Callers From Late Position.',
-          'Size Up Value Bets To 66% To 85% Pot With Top Pair Top Kicker Or Better Against Inelastic Recreational Callers.',
+          'Practice saying “call” or “raise” before moving chips. Ask the dealer for the amount if you are unsure.',
+          'Watch a hand from the button. Count how many players act before you after the flop.',
+          'Try the same decision at the practice table, then explain your choice in one sentence.',
         ],
         recommendedLinks: [
           { label: 'First-Time Live Poker Room Guide', href: '/poker-rooms/first-time-guide' },
@@ -84,11 +84,11 @@ export const POKER_ROADMAPS = [
       },
       {
         phase: 'Days 61 - 90: River Discipline, Session Tracking & Leak Plugging',
-        objective: 'Lock In A Verified +10 BB/Hr Winrate Across Your First 150 Live Hours.',
+        objective: 'Review one decision from each session and choose one skill to practice next.',
         actionItems: [
-          'Apply The Golden Rule Of $1/$3 Rivers: Over-Fold One-Pair Hands To River Raises Unless You Beat Value.',
-          'Track Every Session Hour, Buy-In, Rake Environment, And Tip Overhead To Verify Your Real Hourly Winrate.',
-          'Review Your Three Biggest Pots After Every Session Using The Smarter.Poker Odds And EV Calculators.',
+          'At the river, name two hands that could beat yours and one hand you beat. Use what happened earlier in the hand to narrow the possibilities.',
+          'Write down the cards, your position and the decision you found hardest. Review that spot while the details are fresh.',
+          'Replay one hand and explain what you would do if the opponent checked instead of betting.',
         ],
         recommendedLinks: [
           { label: 'Interactive Poker Odds Calculator', href: '/tools/poker-odds-calculator' },
@@ -99,8 +99,8 @@ export const POKER_ROADMAPS = [
     ],
     faqs: [
       {
-        q: 'Can A Complete Beginner Really Beat $1/$2 Or $1/$3 Live Within 90 Days?',
-        a: 'Yes. Because Live $1/$2 And $1/$3 Players Routinely Limp-Call 40% To 60% Of Hands And Pay Off Three Streets With Dominated Top Pairs, A Disciplined Player Who Studies Position, Eliminates Open-Limping, And Value Bets Relentlessly Can Become A Immediate Winner.',
+        q: 'How Do I Know I Am Ready For The Next Lesson?',
+        a: 'Deal a practice hand. Name the streets, choose a legal action and identify the best five cards at showdown. Replay any step you need to look up.',
       },
       {
         q: 'How Many Hours Per Week Should I Dedicate To Study Vs Play On This Roadmap?',
@@ -111,14 +111,14 @@ export const POKER_ROADMAPS = [
   {
     slug: '1-3-regular-to-2-5-and-5-10-pro',
     code: 'Track 02: $1/$3 Reg To $2/$5 & $5/$10 Pro',
-    name: '$1/$3 Regular To $2/$5 & $5/$10 Professional Roadmap',
-    title: '$1/$3 Regular To $2/$5 And $5/$10 Live Poker Pro Roadmap',
-    h1: '$1/$3 Regular To $2/$5 & $5/$10 Professional Cash Game Roadmap',
+    name: 'Moving Up In Live Cash',
+    title: 'Moving Up In Live Cash Study Plan',
+    h1: 'Moving Up In Live Cash',
     duration: '6 Months (500+ Tracked Hours)',
     startingPoint: 'Winning $1/$3 Live Regular (+8 To +12 BB/Hr Over 400+ Hours)',
-    graduationGoal: 'Full-Time $2/$5 & $5/$10 Professional Averaging $65 - $130+ / Hr',
+    graduationGoal: 'Review a move-up decision using your session records and a spending limit.',
     summary:
-      'Transitioning From $1/$3 To $2/$5 And Time-Raked $5/$10+ Requires Shifting From Purely ABC Value Play To Aggressive 3-Bet/4-Bet Range Construction, 200BB+ Deep-Stack Navigation, Capped-Range Exploitation, And Professional Bankroll And Tax Management.',
+      'Study deeper stacks, larger raises and the cost of playing at a new stake.',
     milestones: [
       {
         phase: 'Months 1 - 2: 3-Bet / 4-Bet Architecture & Small Blind Discipline',
@@ -150,7 +150,7 @@ export const POKER_ROADMAPS = [
       },
       {
         phase: 'Months 5 - 6: Controlled Shot-Taking, Game Selection & Pro Operations',
-        objective: 'Establish Permanent Residency At $2/$5 And $5/$10 With Zero Risk Of Ruin.',
+        objective: 'Review the costs and risks of moving to a higher stake.',
         actionItems: [
           'Execute Peak-Traffic Weekend Shot-Taking At $5/$10 With A Strict 4-Buy-In Stop-Loss Rule.',
           'Optimize Regional Venue Selection Across Las Vegas, Los Angeles, Texas, Or Florida Cardrooms.',
@@ -177,14 +177,14 @@ export const POKER_ROADMAPS = [
   {
     slug: 'weekend-mtt-player-to-circuit-grinder',
     code: 'Track 03: Weekend MTT To Circuit Grinder',
-    name: 'Weekend Tournament Player To WSOP & WPT Circuit Grinder',
-    title: 'Weekend Tournament Player To WSOP & WPT Circuit Grinder Roadmap',
-    h1: 'Weekend MTT Player To WSOP & WPT Circuit Grinder Progression Roadmap',
+    name: 'Tournament Play',
+    title: 'Tournament Play Study Plan',
+    h1: 'Tournament Play',
     duration: '120 Days (Tournament Series Cycle)',
     startingPoint: 'Local Daily / Weekend Tournament Player Looking To Stop Bubbling Deep Runs',
-    graduationGoal: '40% - 75% ROI Circuit Grinder Mastering Short-Stack BBA & Final Table ICM',
+    graduationGoal: 'Explain how stack size and the payout structure change a tournament decision.',
     summary:
-      'Turn Occasional Deep Tournament Runs Into Consistent Final Table Trophies And WSOP/WPT Circuit Rings By Mastering Stack-Depth Inflection Points (100BB Early Play, 25BB Re-Steals, 12BB Push-Fold, And Final Table ICM Bubble Leverage).',
+      'Practice decisions as the blinds rise and the remaining prizes change.',
     milestones: [
       {
         phase: 'Phase 1: Big Blind Ante (BBA) Math & Stack-Depth Zones (60BB To 25BB)',
@@ -243,14 +243,14 @@ export const POKER_ROADMAPS = [
   {
     slug: 'nlh-player-to-pot-limit-omaha-specialist',
     code: 'Track 04: Hold\'em To PLO4 & PLO5 Specialist',
-    name: 'Hold\'em Player To Winning PLO4 & PLO5 Specialist',
-    title: 'No-Limit Hold\'em Player To Winning Pot-Limit Omaha (PLO) Roadmap',
-    h1: 'Hold\'em Player To Winning 4-Card & 5-Card Pot-Limit Omaha (PLO) Roadmap',
+    name: 'Learning Pot-Limit Omaha',
+    title: 'Learning Pot-Limit Omaha Study Plan',
+    h1: 'Learning Pot-Limit Omaha',
     duration: '60 Days',
     startingPoint: 'Experienced No-Limit Hold\'em Player Transitioning To 4-Card & 5-Card PLO',
-    graduationGoal: 'Winning Live & Club PLO Specialist (+15 To +25 BB/Hr) With 50-Buy-In Roll',
+    graduationGoal: 'Identify legal hands and calculate a pot-sized raise.',
     summary:
-      'Break The Dangerous Hold\'em Habits That Destroy New Omaha Players (Over-Playing Bare AAxx, Calling With Non-Nut Flushes, And Ignoring Wrap Combinatorics) To Unlock The Highest Hourly Winrates In Modern Poker.',
+      'Practice using exactly two private cards and three shared cards, then work through pot-sized raises and draws.',
     milestones: [
       {
         phase: 'Phase 1: Pot-Limit Betting Mechanics, Double-Suitedness & Connectedness',
@@ -309,14 +309,14 @@ export const POKER_ROADMAPS = [
   {
     slug: 'home-game-host-to-club-commander-director',
     code: 'Track 05: Home Game Host To Club Director',
-    name: 'Home Game Host To Thriving Club Arena & Commander Director',
-    title: 'Home Game Host To Club Arena & Club Commander Director Roadmap',
-    h1: 'Home Game Host To Thriving Club Arena & Poker Room Director Roadmap',
+    name: 'Hosting A Home Game',
+    title: 'Hosting A Home Game Study Plan',
+    h1: 'Hosting A Home Game',
     duration: '30 Days',
     startingPoint: 'Weekly Home Game Organizer Or Aspiring Card Club Operator',
-    graduationGoal: 'Automated Multi-Table Club Using Club Arena & Club Commander Floor Tools',
+    graduationGoal: 'Set up a table and explain its rules to a new player.',
     summary:
-      'Scale A Casual Kitchen-Table Home Game Into A Professional, Dispute-Free Poker Community With Standardized TDA Rules, Optimal Chip Denominations, Automated Blind Clocks, Waitlist SMS Notifications, And Digital Club Arena Tables.',
+      'Plan the seats, chips, blinds and house rules for a game you can explain before the first deal.',
     milestones: [
       {
         phase: 'Week 1: Chip Denominations, Blind Structures & House Rulebook',

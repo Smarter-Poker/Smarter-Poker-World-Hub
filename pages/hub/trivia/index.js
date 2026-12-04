@@ -474,7 +474,7 @@ export default function TriviaHubPage({ modeAvailability }) {
     );
 
     return (
-        <PageTransition>
+        <PageTransition disableInitialAnimation>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
                 description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
@@ -484,6 +484,7 @@ export default function TriviaHubPage({ modeAvailability }) {
             <HubPageSummarySchema page="trivia" />
 
             <div className={`${styles.page} smarterdesign`} style={{ background: 'var(--tc-black, #040d18)' }}>
+                <span className={styles.horizontalClip} hidden />
                 <UniversalHeader
                     pageDepth={1}
                     commandMenuOpen={menuOpen}

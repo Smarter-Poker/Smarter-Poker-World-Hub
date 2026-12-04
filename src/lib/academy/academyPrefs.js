@@ -16,7 +16,7 @@ export const ACADEMY_LAST_VISITED_KEY = 'sp_academy_last_visited_v1';
 export const ACADEMY_PREFS_EVENT = 'sp-academy-prefs-changed';
 
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
-  fourColorDeck: false,
+  fourColorDeck: true,
   fontSize: 'md', // 'sm' | 'md' | 'lg'
   soundMuted: false,
 });

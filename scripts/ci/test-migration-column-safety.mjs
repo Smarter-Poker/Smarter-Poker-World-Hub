@@ -17,6 +17,7 @@ import {
   checkMigrationColumnSafety,
   extractDestructiveColumnOps,
   isNarrowingType,
+  listChangedMigrationFiles,
 } from './check-migration-column-safety.mjs';
 
 const GATE_PATH = path.join(DEFAULT_REPO_ROOT, 'scripts', 'ci', 'check-migration-column-safety.mjs');
@@ -217,5 +218,22 @@ test('build-safety-gate.yml directly executes check-migration-column-safety.mjs 
     wf,
     /node\s+scripts\/ci\/check-migration-column-safety\.mjs/,
     'build-safety-gate.yml must execute scripts/ci/check-migration-column-safety.mjs directly, not only its fixture unit test',
+  );
+});
+
+test('extractDestructiveColumnOps preserves parameterized types with commas and listChangedMigrationFiles fails closed', () => {
+  const ops = extractDestructiveColumnOps(
+    `ALTER TABLE public.orders ALTER COLUMN amount TYPE numeric(10, 2), ALTER COLUMN code TYPE varchar(32);`
+  );
+  assert.equal(ops.length, 2);
+  assert.equal(ops[0].column, 'amount');
+  assert.equal(ops[0].detail, 'ALTER COLUMN amount TYPE numeric(10, 2)');
+  assert.equal(ops[1].column, 'code');
+  assert.equal(ops[1].detail, 'ALTER COLUMN code TYPE varchar(32)');
+
+  const repoRoot = path.resolve(path.dirname(GATE_PATH), '..', '..');
+  assert.throws(
+    () => listChangedMigrationFiles(repoRoot, 'refs/heads/does-not-exist-99999'),
+    /Failed to diff supabase\/migrations against refs\/heads\/does-not-exist-99999/,
   );
 });

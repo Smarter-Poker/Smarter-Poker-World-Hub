@@ -1,5 +1,5 @@
 /**
- * LiveClubsFeedStrip — Real-time horizontal strip of live poker rooms & clubs
+ * LiveClubsFeedStrip - Real-time horizontal strip of live poker rooms & clubs
  * injected into the main Social Media Feed.
  *
  * - Fetches GET /api/social/live-clubs?limit=10 (private, no-store).
@@ -13,11 +13,13 @@ import Link from 'next/link';
 import { Users, Clock, Eye, ListPlus, MapPin, ChevronRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ClubWaitlistModal from './ClubWaitlistModal';
+import LivePromoTickerBar from './LivePromoTickerBar';
 
 export default function LiveClubsFeedStrip() {
   const [clubs, setClubs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalClub, setModalClub] = useState(null);
+  const [showOffline, setShowOffline] = useState(false);
   const mountedRef = useRef(true);
   const debounceRef = useRef(null);
 
@@ -66,6 +68,13 @@ export default function LiveClubsFeedStrip() {
 
   if (loading || clubs.length === 0) return null;
 
+  const activeClubs = clubs.filter((c) => {
+    const ls = c?.live_summary || {};
+    return Number(ls.tables_running || 0) > 0 || Number(ls.total_waiting || 0) > 0 || ls.room_open === true;
+  });
+  const offlineClubs = clubs.filter((c) => !activeClubs.includes(c));
+  const visibleClubs = activeClubs.length > 0 && !showOffline ? activeClubs : clubs;
+
   return (
     <>
       <section
@@ -105,21 +114,41 @@ export default function LiveClubsFeedStrip() {
               Live Rooms &amp; Club Floors
             </span>
           </div>
-          <Link
-            href="/hub/social-pages"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#22D3EE',
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 2,
-            }}
-          >
-            All Clubs
-            <ChevronRight size={14} />
-          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {activeClubs.length > 0 && offlineClubs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowOffline((prev) => !prev)}
+                style={{
+                  padding: '4px 9px',
+                  borderRadius: 999,
+                  border: '1px solid #334155',
+                  background: '#1E293B',
+                  color: '#CBD5E1',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {showOffline ? 'Hide Offline Clubs' : `Show Offline Clubs (${offlineClubs.length})`}
+              </button>
+            )}
+            <Link
+              href="/hub/social-pages"
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#22D3EE',
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 2,
+              }}
+            >
+              All Clubs
+              <ChevronRight size={14} />
+            </Link>
+          </div>
         </div>
 
         {/* Horizontal Cards Rail */}
@@ -132,14 +161,14 @@ export default function LiveClubsFeedStrip() {
             WebkitOverflowScrolling: 'touch',
           }}
         >
-          {clubs.map((club) => {
+          {visibleClubs.map((club) => {
             const live = club.live_summary || {};
             const tablesRunning = Number(live.tables_running || 0);
             const totalSeated = Number(live.total_seated || 0);
             const openSeats = Number(live.open_seats || 0);
             const totalWaiting = Number(live.total_waiting || 0);
             const gamesSummary = Array.isArray(live.games_summary) ? live.games_summary.slice(0, 3) : [];
-            const pageHref = `/hub/social-pages/${club.slug || club.id}`;
+            const pageHref = `/hub/social-pages/${club.slug || club.canonical_slug || club.id}`;
             const liveLookHref = `${pageHref}?tab=games`;
 
             return (
@@ -303,6 +332,11 @@ export default function LiveClubsFeedStrip() {
                       ))}
                     </div>
                   )}
+                  <LivePromoTickerBar
+                    highHandTicker={live.high_hand_ticker || null}
+                    tournaments={live.max_tournament_overlay > 0 ? [{ name: 'Tournament', overlay_amount: live.max_tournament_overlay }] : []}
+                    compact
+                  />
                 </div>
 
                 {/* Actions */}

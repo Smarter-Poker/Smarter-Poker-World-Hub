@@ -100,7 +100,10 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-batch-canonical-replacement',
     'training-blind-grading-boundary',
     'training-bookmark-authority',
+    'training-browser-attempt-resume',
     'training-campaign-batch-game-matrix',
+    'training-catalog-return',
+    'training-chart-table-view',
     'training-client-endpoint-wiring',
     'training-coach-local-practice-authority',
     'training-coaching-summary-authority',
@@ -123,6 +126,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-hub-outage-honesty',
     'training-jarvis-study-plan-authority',
     'training-jarvis-verified-launchers',
+    'training-journey-telemetry',
     'training-leaderboard-page-authority',
     'training-legacy-authority-boundary',
     'training-legacy-consumer-authority',
@@ -187,6 +191,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-mega-upgrade',
     'training-wave7-wave8',
     'training-wave9-wave10',
+    'training-wave11-wave12',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(

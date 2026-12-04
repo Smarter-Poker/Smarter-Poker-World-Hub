@@ -17,10 +17,6 @@ import TRAINING_CONFIG from '../../../src/config/trainingConfig';
 import { getGameConfig } from '../../../src/config/gameConfigs';
 import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
-import { deterministicEngine } from '../../../src/engines/DeterministicGTOEngine';
-import { applyDeterministicEnginePatches } from '../../../src/engines/deterministicEnginePatches';
-// 2026-07-19 engine-audit runtime patches (see that module's header)
-applyDeterministicEnginePatches(deterministicEngine);
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   sanitizeParam,
@@ -30,6 +26,7 @@ import {
 } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
+  distinctMathCurriculumSuffix,
   filterCachedRowsForGame,
   isAuditedTournamentChartScenarioHash,
   isDefaultPlo4Game,
@@ -326,6 +323,86 @@ export function applyHorseBrainEnrichment(questionPayload, gameIdOrOpts = {}, re
   };
 }
 
+// ── Lazy DeterministicGTOEngine loader (off V31 hot path) ───────
+let _deterministicEnginePromise = null;
+async function loadDeterministicGTOEngine() {
+  if (!_deterministicEnginePromise) {
+    _deterministicEnginePromise = (async () => {
+      let engineMod;
+      let patchesMod;
+      if (typeof __webpack_require__ === 'undefined' && typeof require === 'function') {
+        try {
+          const engineSpec = ['..', '..', '..', 'src', 'engines', 'DeterministicGTOEngine'].join('/');
+          const patchesSpec = ['..', '..', '..', 'src', 'engines', 'deterministicEnginePatches'].join('/');
+          const reqFn = require;
+          engineMod = reqFn(engineSpec);
+          patchesMod = reqFn(patchesSpec);
+        } catch {
+          [engineMod, patchesMod] = await Promise.all([
+            import('../../../src/engines/DeterministicGTOEngine'),
+            import('../../../src/engines/deterministicEnginePatches'),
+          ]);
+        }
+      } else {
+        [engineMod, patchesMod] = await Promise.all([
+          import('../../../src/engines/DeterministicGTOEngine'),
+          import('../../../src/engines/deterministicEnginePatches'),
+        ]);
+      }
+      const deterministicEngine = engineMod?.deterministicEngine || engineMod?.default?.deterministicEngine || engineMod?.default;
+      const applyDeterministicEnginePatches = patchesMod?.applyDeterministicEnginePatches || patchesMod?.default?.applyDeterministicEnginePatches;
+      if (deterministicEngine && typeof applyDeterministicEnginePatches === 'function') {
+        applyDeterministicEnginePatches(deterministicEngine);
+      }
+      return deterministicEngine;
+    })().catch((err) => {
+      _deterministicEnginePromise = null;
+      throw err;
+    });
+  }
+  return _deterministicEnginePromise;
+}
+
+const ANTI_CHEAT_SOLVER_ID_KEYS = new Set([
+  'artifactId',
+  'solverArtifactId',
+  'solverScenarioHash',
+]);
+
+function stripPreAnswerSolverIdentifiers(value, { stripScenarioHash = false } = {}) {
+  if (Array.isArray(value)) return value.map((item) => stripPreAnswerSolverIdentifiers(item, { stripScenarioHash }));
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (ANTI_CHEAT_SOLVER_ID_KEYS.has(k) || (stripScenarioHash && k === 'scenarioHash')) continue;
+    out[k] = k === '_gradingContext' ? v : stripPreAnswerSolverIdentifiers(v, { stripScenarioHash });
+  }
+  return out;
+}
+
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
+
 // ── Lazy Supabase getter (SSG-safe) ─────────────────────────────
 let _supabase = null;
 function getSupabase() {
@@ -343,6 +420,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
     withTiming(res);
+    attachServerTiming(res);
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     // BUG #245 FIX: Require JWT auth
@@ -381,7 +459,20 @@ export default async function handler(req, res) {
       pack: rawDrillPack,
       artifactId: rawArtifactId,
       holding: rawRequestedHolding,
+      duelToken: rawDuelToken,
+      matchCode: rawMatchCode,
+      source: rawSource,
+      rated: rawRated,
     } = req.query;
+    const competitiveAntiCheat = Boolean(
+      (typeof rawDuelToken === 'string' && rawDuelToken.trim().length > 0)
+      || (typeof rawMatchCode === 'string' && rawMatchCode.trim().length > 0)
+      || String(rawSource || '').trim().toLowerCase() === 'pvp-blitz'
+      || String(rawSource || '').trim().toLowerCase() === 'daily-challenge'
+      || rawRated === true
+      || String(rawRated || '').trim().toLowerCase() === 'true'
+      || String(rawRated || '').trim() === '1',
+    );
     const rawPackStr = typeof rawDrillPack === 'string' ? rawDrillPack.trim() : '';
     let activeDrillPack = null;
     if (rawPackStr && !rawPackStr.startsWith('sp1.')) {
@@ -581,9 +672,12 @@ export default async function handler(req, res) {
               format: requestedFormat || undefined,
             })
           : recovered.questions[0];
+        const clientRecoveredQuestion = competitiveAntiCheat
+          ? stripPreAnswerSolverIdentifiers(recoveredQuestion)
+          : recoveredQuestion;
         return res.status(200).json({
           success: true,
-          question: recoveredQuestion,
+          question: clientRecoveredQuestion,
           level,
           sessionId: trainingSessionId,
           attemptId: recovered.attemptId,
@@ -699,6 +793,8 @@ export default async function handler(req, res) {
               query = query.eq('source_classification', 'SOLVER_EXACT').like('question_id', 'pio31:%');
             } else if (declaredCacheCfg?.sourceOfTruth === 'ICMIZER') {
               query = query.eq('source_classification', 'CHART_AUDITED').order('generated_at', { ascending: false });
+            } else if (distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
+              query = query.order('generated_at', { ascending: false });
             }
             return query.limit(50);
           },
@@ -890,9 +986,10 @@ export default async function handler(req, res) {
       const scenarioConfig = getGameScenarioConfig(gameId);
 
       if (!question && pioConfig) {
-        // Inject service-role client so engine bypasses RLS
-        deterministicEngine.setSupabaseClient(getSupabase());
         try {
+          const deterministicEngine = await loadDeterministicGTOEngine();
+          // Inject service-role client so engine bypasses RLS
+          deterministicEngine.setSupabaseClient(getSupabase());
           const generated = await deterministicEngine.generateBatch({
             gameId,
             level: parseInt(level, 10),
@@ -1068,9 +1165,13 @@ export default async function handler(req, res) {
         return res.status(503).json(trainingPersistenceUnavailableBody());
       }
 
+      const clientServedQuestion = competitiveAntiCheat
+        ? stripPreAnswerSolverIdentifiers(servedQuestion)
+        : servedQuestion;
+
       return res.status(200).json({
         success: true,
-        question: servedQuestion,
+        question: clientServedQuestion,
         level: parseInt(level, 10),
         sessionId: trainingSessionId,
         attemptId: delivery.attemptId,

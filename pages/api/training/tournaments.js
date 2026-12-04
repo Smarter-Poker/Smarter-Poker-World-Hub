@@ -11,6 +11,13 @@ import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
+const TOURNAMENT_COLUMNS = 'id, name, description, game_id, start_time, end_time, entry_window_minutes, questions_count, time_limit_seconds, entry_fee_diamonds, max_entries, entry_count, prize_1st, prize_2nd, prize_3rd, status, created_at, created_by';
+const TOURNAMENT_ENTRY_COLUMNS = `
+    id, tournament_id, user_id, score, accuracy, time_taken_seconds, questions_answered, questions_correct, status, started_at, completed_at, final_rank, prize_won, created_at,
+    profiles:user_id (username, avatar_url)
+`;
+const PUBLIC_TOURNAMENTS_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -96,15 +103,12 @@ export default async function handler(req, res) {
               const [tournamentResult, entriesResult] = await Promise.all([
                   supabase
                       .from('training_tournaments')
-                      .select('*')
+                      .select(TOURNAMENT_COLUMNS)
                       .eq('id', tournamentId)
                       .maybeSingle(),
                   supabase
                       .from('training_tournament_entries')
-                      .select(`
-                          *,
-                          profiles:user_id (username, avatar_url)
-                      `)
+                      .select(TOURNAMENT_ENTRY_COLUMNS)
                       .eq('tournament_id', tournamentId)
                       .order('score', { ascending: false })
                       .limit(100)
@@ -131,6 +135,7 @@ export default async function handler(req, res) {
               }
 
               if (!userId) {
+                  res.setHeader('Cache-Control', PUBLIC_TOURNAMENTS_CACHE);
                   const publicEntries = (entries || []).map(withoutUserIds);
                   return res.status(200).json({
                       success: true,
@@ -151,16 +156,15 @@ export default async function handler(req, res) {
 
           let query = supabase
               .from('training_tournaments')
-              .select('*, entry_count')
-              .order('start_time', { ascending: true })
-              .limit(100);
+              .select(TOURNAMENT_COLUMNS)
+              .order('start_time', { ascending: true });
 
           if (status === 'live') {
-              query = query.eq('status', 'live').limit(100);
+              query = query.eq('status', 'live');
           } else if (status === 'scheduled') {
-              query = query.eq('status', 'scheduled').limit(100);
+              query = query.eq('status', 'scheduled');
           } else if (status === 'completed') {
-              query = query.eq('status', 'complete').limit(100);
+              query = query.eq('status', 'complete');
           }
 
           const tournamentsResult = await query.limit(20);
@@ -170,6 +174,7 @@ export default async function handler(req, res) {
 
           const tournaments = tournamentsResult.data;
           if (!userId) {
+              res.setHeader('Cache-Control', PUBLIC_TOURNAMENTS_CACHE);
               return res.status(200).json({
                   success: true,
                   tournaments: (tournaments || []).map(withoutUserIds),
@@ -179,7 +184,8 @@ export default async function handler(req, res) {
           const entriesResult = await supabase
               .from('training_tournament_entries')
               .select('tournament_id, status, score, final_rank')
-              .eq('user_id', userId);
+              .eq('user_id', userId)
+              .limit(100);
           if (entriesResult.error) {
               return failTournamentRead(res, 'user-entries', entriesResult.error);
           }

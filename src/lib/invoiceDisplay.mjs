@@ -33,6 +33,15 @@ function pacificDay(time) {
     return { text: `${p.weekday} ${p.month} ${p.day}`, year: p.year };
 }
 
+// Use opaque IDs in links. The signed-in invoice reader supplies the number and week.
+export function invoiceQuestionHref(invoiceId, conversationId = null) {
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(invoiceId || '')) return null;
+    const query = new URLSearchParams({ askInvoice: invoiceId });
+    if (uuid.test(conversationId || '')) query.set('conversation', conversationId);
+    return '/hub/messenger?' + query;
+}
+
 // "Mon Nov 23 To Sun Nov 29, 2026". The end is exclusive, so the last day
 // shown is the instant one millisecond before period_end.
 export function invoiceWeekLabel(periodStart, periodEnd) {
@@ -75,13 +84,28 @@ const named = value => typeof value === 'string' && value.trim() ? value.trim() 
 
 // "PokerMogul Owes KINGS CLUB". Null when either side is unknown, so a
 // fallback card never guesses who owes whom.
+export function invoiceViewerHeadline(row) {
+    const remaining = remainingAmount(row);
+    if (remaining === null || remaining < 0 || row?.status === 'disputed' || row?.status === 'cancelled') return null;
+    if (remaining === 0) return 'Nothing Owed';
+    if (row?.viewer_side === 'payer') return 'You Owe ' + formatInvoiceChips(remaining);
+    if (row?.viewer_side === 'payee') return "You're Owed " + formatInvoiceChips(remaining);
+    return null;
+}
+
 export function invoiceHeadline(row) {
     const payer = named(row?.payer_name);
     const payee = named(row?.payee_name);
     if (!payer || !payee) return null;
-    if (row.nothing_owed === true) return `Nothing Owed Between ${payer} And ${payee}`;
+    if (row.nothing_owed === true) return `${payer} · ${payee}`;
     if (row.status === 'paid') return `${payer} Paid ${payee}`;
     return `${payer} Owes ${payee}`;
+}
+
+// Issued documents keep their face amount in the arithmetic. The headline on
+// new open bills names the balance the payer still owes after receipts.
+export function invoiceHeadlineAmount(row) {
+    return row?.calculation && row.status !== 'paid' && Number.isFinite(row.remaining) ? row.remaining : row?.owed;
 }
 
 export function remainingAmount(row) {
@@ -135,6 +159,41 @@ export function isPayableInvoiceMeta(meta) {
     return !!meta && (meta.invoice_type === 'union_weekly_squareup' || !!meta.source_credit_invoice_id);
 }
 
+// Signed club figures use positive for club debt and negative for union debt.
+// Keep missing components unavailable even when the invoice itself is zero.
+export function weeklyInvoiceCalculation(row) {
+    const snapshot = row?.calculation;
+    if (!snapshot) return null;
+    const line = (label, value) => ({ label, amount: Number.isFinite(value) ? value : null });
+    const signed = (value, positive, negative, unknown) => {
+        if (!Number.isFinite(value)) return line(unknown, null);
+        return line(value < 0 ? negative : positive, Math.abs(value));
+    };
+    const credit = snapshot.weekly_credit_basis;
+    const collection = snapshot.weekly_collection;
+    let lines;
+    if (row.kind === 'credit' && credit?.version === 1) {
+        lines = [
+            line('Credit Line', credit.credit_line),
+            line('Less Agent Wallet Before Rakeback', credit.agent_wallet_before_rakeback),
+            line('Agent Top-Up At Issue', snapshot.issued_amount),
+        ];
+    } else if (row.kind === 'union' && collection?.version === 1) {
+        lines = [
+            signed(collection.player_win_loss, 'Players Won', 'Players Lost', 'Player Result'),
+            line('Club Rakeback Credit', collection.rakeback_credit),
+            signed(collection.net_before_advances, 'Due To Union Before Advances', 'Due To Club Before Advances', 'Due Before Advances'),
+            signed(collection.prior_advance_to_union, 'Advance Paid To Union', 'Advance Paid To Club', 'Advance Payment'),
+            signed(collection.net_after_advances, 'Invoice At Issue To Union', 'Invoice At Issue To Club', 'Invoice At Issue'),
+        ];
+        if (collection.net_after_advances === 0) lines[lines.length - 1] = line('Nothing Owed At Issue', 0);
+        if (Number.isFinite(snapshot.issued_amount) && Number.isFinite(row.owed) && row.owed < snapshot.issued_amount) {
+            lines.push(line('Credits Applied After Issue', Math.round((snapshot.issued_amount - row.owed) * 100) / 100));
+        }
+    } else return null;
+    return lines;
+}
+
 const KNOWN_STATUSES = new Set(['unpaid', 'partial', 'overdue', 'paid', 'cancelled', 'disputed']);
 
 // A display row built only from the delivered message, used while the live
@@ -161,6 +220,9 @@ export function invoiceRowFromMeta(meta) {
         payee_name: payee,
         purpose: null,
         details,
+        ...(lines.weekly_credit_basis?.version === 1 || lines.weekly_collection?.version === 1
+            ? { calculation: { weekly_credit_basis: lines.weekly_credit_basis, weekly_collection: lines.weekly_collection,
+                weekly_player_results: lines.weekly_player_results, issued_amount: owed } } : {}),
         period_start: lines.period_start || meta.period_start || null,
         period_end: lines.period_end || meta.period_end || null,
         due_at: meta.due_at || null,

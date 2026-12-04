@@ -1,0 +1,124 @@
+.page {
+    box-sizing: border-box;
+    min-height: 100svh;
+    padding: clamp(16px, 4vw, 64px);
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at 50% 25%, #15395a, #091625 54%, #030811);
+    color: #f2f7ff;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.ticket {
+    width: min(100%, 890px);
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    background: linear-gradient(#0a1728, #07101b) padding-box,
+        linear-gradient(145deg, #effcff, #608099 17%, #273749 37%, #a8c1cf 62%, #263545 80%, #7693a5) border-box;
+    box-shadow: 0 24px 70px #01050ba8, inset 0 1px #ffffff48;
+}
+.mast, .detailHead, .actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.mast {
+    padding: 16px clamp(20px, 4vw, 48px);
+    border-bottom: 1px solid #566c83;
+    background: linear-gradient(#1b2c3f, #0c1827);
+    color: #a9c8df;
+    font-size: 11px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: .15em;
+}
+.wordmark { color: #edf7ff; font-size: 17px; font-weight: 950; font-style: italic; letter-spacing: -.055em; }
+.hero {
+    display: flex;
+    align-items: center;
+    gap: clamp(24px, 4vw, 52px);
+    padding: clamp(32px, 5vw, 64px) clamp(20px, 4vw, 48px);
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(115deg, #051a2ee8, #06395bd9 42%, #041525bd),
+        url('/images/smarterdesign/headers/poker_cash-scene.webp') center / cover;
+}
+.hero::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #276388 13%, #b9f1ff 36%, #5387ac 60%, transparent);
+    box-shadow: 0 2px 15px #2988c87a;
+}
+.medal {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: clamp(148px, 18vw, 190px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    padding: 6px;
+    background: conic-gradient(from 32deg, #162e41, #bed2df, #25394e, #7798b4, #f6fdff, #283f54, #162e41);
+    box-shadow: 0 9px 0 -3px #05121b, 0 15px 25px #020912b8, 0 0 44px #3ac4ff40;
+}
+.medal img { width: 100%; height: 100%; object-fit: contain; background: #070e17; border: 3px solid #152638; box-sizing: border-box; border-radius: 50%; }
+.identity { min-width: 0; }
+.kicker { font-size: 15px; margin: 0; color: #c9e0f0; }
+.kicker strong { color: #94ddff; }
+.title, .heading { margin: 0; font-weight: 950; font-style: italic; line-height: 1.04; letter-spacing: -.055em; }
+.title {
+    padding: .07em .12em .15em .03em;
+    font-size: clamp(48px, 6.1vw, 86px);
+    color: #edf5ff;
+}
+@supports (background-clip: text) {
+    .title {
+        background: linear-gradient(#fff 15%, #edf8ff 36%, #adbfce 49%, #738ba3 51%, #c3d6e4 68%, #fff 88%);
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 1px 0 #e5f7ff) drop-shadow(0 3px 0 #34475e) drop-shadow(0 5px 2px #020910);
+    }
+}
+.desc { margin: 6px 0 0; max-width: 53ch; color: #e2edf7; font-size: 14px; line-height: 1.55; }
+.panel, .details { padding: 24px clamp(20px, 4vw, 48px); }
+.panel { background: linear-gradient(115deg, #162e46, #0a1728 78%); }
+.heading { font-size: clamp(28px, 4vw, 38px); }
+.sub, .referral { color: #bed0e1; margin: 8px 0 0; font-size: 15px; line-height: 1.5; }
+.actions { justify-content: flex-start; margin-top: 20px; gap: 12px; }
+.primary, .secondary {
+    display: inline-grid; place-items: center; min-height: 48px; box-sizing: border-box;
+    border-radius: 9px; padding: 10px 30px; text-align: center;
+    color: white; font-weight: 800; text-decoration: none;
+}
+.primary {
+    border: 1px solid #8ed6ff; min-width: min(210px, 100%);
+    background: linear-gradient(#287ed7, #1057b3 56%, #0d499d);
+    box-shadow: inset 0 1px #c0eaff, inset 0 -3px #0a3676, 0 4px 9px #030d1b88;
+}
+.secondary { background: linear-gradient(#223a50, #112234); border: 1px solid #627d95; }
+.primary:hover, .secondary:hover { filter: brightness(1.18); }
+.primary:focus-visible, .secondary:focus-visible { outline: 3px solid #c2f3ff; outline-offset: 3px; }
+.referral { font-size: 12px; margin-top: 12px; }
+.details { border-top: 1px solid #354a61; background: #091523; }
+.detailHead { color: #b2c9dc; font-size: 12px; }
+.detailHead h2 { font-size: 13px; letter-spacing: .09em; text-transform: uppercase; color: #e3f2fc; margin: 0; }
+.details ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); list-style: none; gap: 12px; padding: 0; margin: 16px 0 0; }
+.details li { border-left: 2px solid #477599; padding-left: 12px; color: #bdd0e2; font-size: 13px; line-height: 1.55; }
+@media(max-width: 640px) {
+    .page { padding: 12px; }
+    .mast { padding: 13px 18px; font-size: 10px; }
+    .hero { flex-direction: column; text-align: center; padding: 24px 20px; gap: 19px; }
+    .medal { width: clamp(112px, 32vw, 150px); }
+
+    .panel, .details { padding: 20px; }
+    .actions { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+    .primary, .secondary { min-width: 0; padding-inline: 12px; }
+    .details ul { grid-template-columns: 1fr; gap: 8px; }
+}
+@media(forced-colors: active) { .title { color: CanvasText; filter: none; } }
+
+/* The shared phone stylesheet sets heading sizes with !important. */
+@media (max-width: 768px) {
+    .ticket .title { font-size: clamp(42px, 12vw, 66px) !important; }
+    .ticket .heading { font-size: 28px !important; }
+    .ticket .detailHead h2 { font-size: 13px !important; }
+}

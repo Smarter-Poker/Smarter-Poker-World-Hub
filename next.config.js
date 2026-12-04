@@ -899,7 +899,7 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com",
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -908,10 +908,10 @@ const nextConfig = {
       // Composed from src/lib/security/imageHosts.js, which the runtime guard
       // reads too, so the policy and what the components will render cannot drift.
       // Meta Pixel falls back to an image beacon on https://www.facebook.com/tr.
-      `${imgSrcDirective()} https://www.facebook.com`,
+      `${imgSrcDirective()} https://www.facebook.com https://alb.reddit.com`,
       // Connections: API calls to Supabase, OneSignal, Google Maps (geocode), Giphy, LiveKit
       //
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net data:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com data:",
       // Media: self + blob (audio/video playback). data: carries the inline
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
@@ -1099,10 +1099,9 @@ const nextConfig = {
             key: 'X-DNS-Prefetch-Control',
             value: 'on',
           },
-          // [Phase 6.1.14] Expanded Permissions-Policy — explicitly deny features
-          // we never use. Stops ad-tech fingerprinting vectors (browsing-topics,
-          // interest-cohort) and prevents a compromised third-party script from
-          // silently tapping into sensors, USB, serial, Bluetooth, etc.
+          // Permissions-Policy lists only features browsers still recognise.
+          // bluetooth, ambient-light-sensor, browsing-topics and interest-cohort
+          // were removed because current browsers report them as unrecognised.
           {
             key: 'Permissions-Policy',
             value: [
@@ -1113,19 +1112,15 @@ const nextConfig = {
               'payment=()',
               'usb=()',
               'serial=()',
-              'bluetooth=()',
               'midi=()',
               'magnetometer=()',
               'gyroscope=()',
               'accelerometer=()',
-              'ambient-light-sensor=()',
               // YouTube embeds require autoplay, fullscreen, and PiP to function.
               // Without these origin allowances, Reels/Video Library won't play.
               'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
-              'browsing-topics=()',
-              'interest-cohort=()',
             ].join(', '),
           },
           {
@@ -1751,7 +1746,61 @@ const nextConfig = {
   },
 
   async rewrites() {
-    return {
+    /**
+     * Guarantee 100% 1:1 parity and exact precedence between HTTP
+     * `Accept: text/markdown` and `?format=md` beforeFiles rewrites.
+     *
+     * Why this exists (2026-12-03 forensic hardening): hand-maintaining a second
+     * `?format=md` list caused 55 routes to drift out of parity AND placed
+     * `/compare/:slug` ahead of `/compare/decision-matrix`, returning HTTP 404
+     * for `/compare/decision-matrix?format=md`. Generating every `?format=md`
+     * twin directly from the ordered `Accept: text/markdown` rules eliminates
+     * both drift and wildcard shadowing permanently.
+     */
+    const normalizeSourceShape = (src) => String(src || '').replace(/:[^/]+/g, ':*');
+    const isAcceptMarkdownRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'header' &&
+      String(rule.has[0]?.key || '').toLowerCase() === 'accept' &&
+      String(rule.has[0]?.value || '').includes('text/markdown');
+    const isFormatMdQueryRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'query' &&
+      rule.has[0]?.key === 'format' &&
+      rule.has[0]?.value === 'md';
+    const withFormatMdParity = (rules) => {
+      const acceptShapes = new Set(
+        rules.filter(isAcceptMarkdownRule).map((r) => normalizeSourceShape(r.source))
+      );
+      const emittedQueryShapes = new Set();
+      const out = [];
+      for (const rule of rules) {
+        if (isFormatMdQueryRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (acceptShapes.has(shape) || emittedQueryShapes.has(shape)) continue;
+          emittedQueryShapes.add(shape);
+          out.push(rule);
+          continue;
+        }
+        out.push(rule);
+        if (isAcceptMarkdownRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (!emittedQueryShapes.has(shape)) {
+            emittedQueryShapes.add(shape);
+            out.push({
+              source: rule.source,
+              has: [{ type: 'query', key: 'format', value: 'md' }],
+              destination: rule.destination,
+            });
+          }
+        }
+      }
+      return out;
+    };
+
+    const rewritesConfig = {
       // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
       // repo's public/ tree. It is published by its own repo to a static
       // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
@@ -2450,6 +2499,11 @@ const nextConfig = {
           source: '/compare',
           has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/compare-markdown?slug=index',
+        },
+        {
+          source: '/compare/decision-matrix',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
         },
         {
           source: '/compare/:slug',
@@ -3749,6 +3803,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
+    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    return rewritesConfig;
   },
 };
 

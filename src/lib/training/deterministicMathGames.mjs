@@ -127,7 +127,7 @@ export function exactSymmetricLateRegIcmEquity({
   };
 }
 
-const COMBO_DRILL_SPOTS = Object.freeze([
+const COMBO_EXAMPLES = [
   { heroCards: ['Kh', 'Qh'], boardCards: ['As', 'Kd', '7c'], range: ['AA', 'KK', 'AKs', 'AKo'], street: 'flop', heroPosition: 'BTN', villainPosition: 'BB' },
   { heroCards: ['As', 'Jd'], boardCards: ['Ac', 'Kc', '8s', '2d'], range: ['AA', 'KK', '88', 'AKs'], street: 'turn', heroPosition: 'CO', villainPosition: 'BB' },
   { heroCards: ['Qh', 'Jh'], boardCards: ['Ks', 'Qd', '9s', '5c', '2h'], range: ['KK', 'QQ', '99', 'JTs'], street: 'river', heroPosition: 'BTN', villainPosition: 'SB' },
@@ -136,15 +136,35 @@ const COMBO_DRILL_SPOTS = Object.freeze([
   { heroCards: ['8h', '8d'], boardCards: ['As', '8c', '7d', '6s', '2c'], range: ['AA', '77', '66', 'T9s', '54s'], street: 'river', heroPosition: 'BB', villainPosition: 'BTN' },
   { heroCards: ['Ks', 'Js'], boardCards: ['Qc', 'Jh', '5s'], range: ['QQ', 'JJ', '55', 'KQs', 'QJs'], street: 'flop', heroPosition: 'HJ', villainPosition: 'BB' },
   { heroCards: ['Ah', '5h'], boardCards: ['9h', '6h', '2d', 'Kc'], range: ['KK', '99', '66', 'A9s', 'K9s'], street: 'turn', heroPosition: 'BTN', villainPosition: 'BB' },
+  { heroCards: ['Tc', '8h'], boardCards: ['9s', '8d', '6s'], range: ['99', '88', '66', 'T7s', '97s'], street: 'flop', heroPosition: 'BB', villainPosition: 'BTN' },
+  { heroCards: ['Ad', 'Jh'], boardCards: ['Ac', 'Td', '4s', 'Jd'], range: ['AA', 'JJ', 'TT', 'AJs', 'AJo'], street: 'turn', heroPosition: 'CO', villainPosition: 'BTN' },
+];
+const COMBO_DRILL_SPOTS = Object.freeze([
+  ...COMBO_EXAMPLES,
+  ...[
+    ['AA', 'KK', 'AKs', 'AQs'],
+    ['QQ', 'JJ', 'AQo', 'KQs'],
+    ['TT', '99', 'JTs', 'T9s'],
+    ['KK', 'TT', 'KJs', 'KJo'],
+    ['88', '77', 'T9s', '98s', '87s'],
+  ].flatMap((range) => COMBO_EXAMPLES.map((example) => ({ ...example, range }))),
 ]);
 
-const LATE_REG_DRILL_SPOTS = Object.freeze([
+const LATE_REG_EXAMPLES = [
   { heroStack: 10000, opponentCount: 9, opponentStack: 25000, payouts: [500, 300, 200], label: '10-Left Bubble Late Reg' },
   { heroStack: 10000, opponentCount: 11, opponentStack: 22000, payouts: [600, 360, 240, 150], label: '12-Left Shallow Late Reg' },
   { heroStack: 15000, opponentCount: 8, opponentStack: 30000, payouts: [450, 275, 175], label: '9-Left Final-Table Bubble Late Reg' },
   { heroStack: 12000, opponentCount: 14, opponentStack: 28000, payouts: [700, 420, 280, 180, 120], label: '15-Left Mid-Stage Late Reg' },
   { heroStack: 8000, opponentCount: 7, opponentStack: 20000, payouts: [400, 250, 150], label: '8-Left Turbo Late Reg' },
   { heroStack: 10000, opponentCount: 19, opponentStack: 30000, payouts: [800, 500, 320, 220, 160], label: '20-Left Max-Late-Reg Entry' },
+];
+const LATE_REG_DRILL_SPOTS = Object.freeze([
+  ...LATE_REG_EXAMPLES,
+  ...[0.28, 0.36, 0.46, 0.58, 0.69, 0.82, 0.95, 1.12, 1.35].flatMap((stackRatio) =>
+    LATE_REG_EXAMPLES.map((example) => ({
+      ...example,
+      heroStack: Math.round(example.opponentStack * stackRatio / 100) * 100,
+    }))),
 ]);
 
 /**
@@ -199,11 +219,12 @@ export function buildLateRegIcmDrill(index = 0, level = 1) {
   const eq = exactSymmetricLateRegIcmEquity(spot);
   if (!eq) return null;
 
-  const ansPct = Math.round(eq.icmEdgePct);
-  const ansText = `+${eq.icmEdgePct.toFixed(1)}% ICM Edge ($${eq.heroEquity.toFixed(2)} ICM Vs $${eq.chipEv.toFixed(2)} Chip EV)`;
-  const d1 = `+${(eq.icmEdgePct + 4.5).toFixed(1)}% ICM Edge ($${(eq.heroEquity * 1.045).toFixed(2)} ICM Vs $${eq.chipEv.toFixed(2)} Chip EV)`;
-  const d2 = `0.0% ICM Edge ($${eq.chipEv.toFixed(2)} ICM Equals $${eq.chipEv.toFixed(2)} Chip EV)`;
-  const d3 = `-${Math.max(1.5, Math.abs(ansPct) * 0.4).toFixed(1)}% Negative ICM Edge ($${(eq.chipEv * 0.96).toFixed(2)} ICM Vs $${eq.chipEv.toFixed(2)} Chip EV)`;
+  const comparison = (difference, equity) =>
+    `${difference > 0 ? '+' : ''}${difference.toFixed(1)}% ICM Edge ($${equity.toFixed(2)} ICM vs. $${eq.chipEv.toFixed(2)} chip EV)`;
+  const ansText = comparison(eq.icmEdgePct, eq.heroEquity);
+  const d1 = comparison(eq.icmEdgePct + 4.5, eq.heroEquity + eq.chipEv * 0.045);
+  const d2 = comparison(0, eq.chipEv);
+  const d3 = comparison(eq.icmEdgePct - 4.5, eq.heroEquity - eq.chipEv * 0.045);
   const raw = [ansText, d1, d2, d3];
   const shift = (index + level) % raw.length;
   const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
@@ -212,7 +233,7 @@ export function buildLateRegIcmDrill(index = 0, level = 1) {
   const correctIdx = rotated.indexOf(ansText);
 
   return {
-    question: `${spot.label}: You late-register with ${spot.heroStack.toLocaleString()} chips against ${spot.opponentCount} remaining opponents averaging ${spot.opponentStack.toLocaleString()} chips (payouts $${spot.payouts.join(' / $')}). What is your exact Malmuth-Harville ICM registration premium over chip EV?`,
+    question: `${spot.label}: You late-register with ${spot.heroStack.toLocaleString()} chips. Each of the ${spot.opponentCount} remaining opponents has ${spot.opponentStack.toLocaleString()} chips. Payouts: $${spot.payouts.join(' / $')}. How does your Malmuth-Harville ICM prize equity compare with your chip EV?`,
     heroCards: ['As', 'Ks'],
     boardCards: [],
     street: 'preflop',
@@ -221,7 +242,7 @@ export function buildLateRegIcmDrill(index = 0, level = 1) {
     options,
     correctAnswer: labels[correctIdx],
     correctAnswerText: ansText,
-    explanation: `Malmuth-Harville ICM gives $${eq.heroEquity.toFixed(2)} prize equity (${eq.itmProbPct}% ITM probability) versus $${eq.chipEv.toFixed(2)} linear chip EV, producing an exact +${eq.icmEdgePct.toFixed(1)}% immediate late-registration ICM premium.`,
+    explanation: `Malmuth-Harville ICM gives $${eq.heroEquity.toFixed(2)} prize equity and a ${eq.itmProbPct}% chance to cash. Your stack's share of the prize pool is worth $${eq.chipEv.toFixed(2)} in chip EV. Divide the difference by chip EV to compare them: ${eq.icmEdgePct.toFixed(1)}%.`,
     exactMetrics: eq,
   };
 }
@@ -310,13 +331,21 @@ export function buildPreflopBlueprintDrill(index = 0, level = 1) {
 // ---------------------------------------------------------------------------
 // Tournament Clock Management & M-Ratio Exact Math (mtt-022)
 // ---------------------------------------------------------------------------
-const CLOCK_DRILL_SPOTS = Object.freeze([
+const CLOCK_EXAMPLES = [
   { stack: 18000, sb: 500, bb: 1000, ante: 1000, nextBb: 1500, label: 'Level 12 -> 13 Transition' },
   { stack: 30000, sb: 1000, bb: 2000, ante: 2000, nextBb: 3000, label: 'Pre-Bubble Blind Jump' },
   { stack: 45000, sb: 1500, bb: 3000, ante: 3000, nextBb: 4000, label: 'In-The-Money Clock Jump' },
   { stack: 12000, sb: 400, bb: 800, ante: 800, nextBb: 1200, label: 'Turbo Short-Stack Orbit Check' },
   { stack: 60000, sb: 2000, bb: 4000, ante: 4000, nextBb: 6000, label: 'Deep-Run Final-2-Tables Jump' },
   { stack: 24000, sb: 800, bb: 1600, ante: 1600, nextBb: 2400, label: 'Direct Money-Bubble Orbit Clock' },
+];
+const CLOCK_DRILL_SPOTS = Object.freeze([
+  ...CLOCK_EXAMPLES,
+  ...[5.5, 7.25, 9.5, 11.25, 13.5, 17.25, 21.5, 26.75, 34.5].flatMap((stackBb) =>
+    CLOCK_EXAMPLES.map((example) => ({
+      ...example,
+      stack: Math.round(example.bb * stackBb / 25) * 25,
+    }))),
 ]);
 
 export function exactClockMetrics({ stack, sb, bb, ante, nextBb }) {
@@ -331,7 +360,7 @@ export function exactClockMetrics({ stack, sb, bb, ante, nextBb }) {
 export function buildClockManagementDrill(index = 0, level = 1) {
   const spot = CLOCK_DRILL_SPOTS[Math.abs(index) % CLOCK_DRILL_SPOTS.length];
   const m = exactClockMetrics(spot);
-  const ansText = `M = ${m.mRatio.toFixed(1)} Orbits (${m.currentBbs} BB Dropping To ${m.nextBbs} BB Next Level)`;
+  const ansText = `M = ${m.mRatio} orbits (${m.currentBbs} BB now, ${m.nextBbs} BB next level)`;
   const d1 = `M = ${(m.mRatio * 1.4).toFixed(1)} Orbits (${m.currentBbs} BB Dropping To ${(m.nextBbs + 3.5).toFixed(1)} BB Next Level)`;
   const d2 = `M = ${(m.mRatio * 0.65).toFixed(1)} Orbits (${m.currentBbs} BB Dropping To ${Math.max(2, m.nextBbs - 3.5).toFixed(1)} BB Next Level)`;
   const d3 = `M = ${m.currentBbs.toFixed(1)} Orbits (Ante Ignored, Unchanged At ${m.currentBbs} BB)`;
@@ -343,7 +372,7 @@ export function buildClockManagementDrill(index = 0, level = 1) {
   const correctIdx = rotated.indexOf(ansText);
 
   return {
-    question: `${spot.label}: You hold ${spot.stack.toLocaleString()} chips at ${spot.sb}/${spot.bb} (${spot.ante} BBA), with blinds rising to ${spot.nextBb / 2}/${spot.nextBb} in 4 minutes. What is your exact Harrington M-Ratio and effective BB stack after the level jump?`,
+    question: `${spot.label}: You hold ${spot.stack.toLocaleString()} chips at ${spot.sb}/${spot.bb} with a ${spot.ante} big-blind ante. In 4 minutes, blinds rise to ${spot.nextBb / 2}/${spot.nextBb}. What is your current M-ratio, and how many big blinds will your stack have after the increase?`,
     heroCards: ['Ah', 'Qc'],
     boardCards: [],
     street: 'preflop',
@@ -352,7 +381,7 @@ export function buildClockManagementDrill(index = 0, level = 1) {
     options,
     correctAnswer: labels[correctIdx],
     correctAnswerText: ansText,
-    explanation: `One orbit costs ${spot.sb} + ${spot.bb} + ${spot.ante} = ${m.orbitCost.toLocaleString()} chips, so M = ${spot.stack.toLocaleString()} / ${m.orbitCost.toLocaleString()} = ${m.mRatio.toFixed(2)}. Your stack drops from ${m.currentBbs} BB to ${m.nextBbs} BB (-${m.bbDrop} BB) on the next level.`,
+    explanation: `One orbit costs ${spot.sb} + ${spot.bb} + ${spot.ante} = ${m.orbitCost.toLocaleString()} chips. Dividing your stack by that cost gives an M-ratio of ${m.mRatio}. At the new big blind of ${spot.nextBb}, the same stack is worth ${m.nextBbs} BB.`,
     exactMetrics: m,
   };
 }
@@ -360,13 +389,26 @@ export function buildClockManagementDrill(index = 0, level = 1) {
 // ---------------------------------------------------------------------------
 // 3-Way Multi-way Postflop Exact MDF & Pot-Odds Math (cash-016)
 // ---------------------------------------------------------------------------
-const MULTIWAY_DRILL_SPOTS = Object.freeze([
+const MULTIWAY_EXAMPLES = [
   { pot: 12, bet: 4, board: ['Kd', '8s', '3c'], heroCards: ['Qs', 'Js'], label: '3-Way 33% Pot Flop C-Bet' },
   { pot: 12, bet: 6, board: ['Ah', '9d', '4s'], heroCards: ['Kc', '9c'], label: '3-Way 50% Pot Flop C-Bet' },
   { pot: 15, bet: 10, board: ['Jc', 'Td', '6h'], heroCards: ['Qc', 'Tc'], label: '3-Way 67% Pot Flop C-Bet' },
   { pot: 10, bet: 10, board: ['Qs', '7s', '2d'], heroCards: ['As', '7h'], label: '3-Way Pot-Sized Flop Bet' },
   { pot: 18, bet: 9, board: ['9h', '8h', '3d', '2c'], heroCards: ['Ah', '9c'], label: '3-Way Half-Pot Turn Barrel' },
   { pot: 20, bet: 15, board: ['Ks', 'Qd', '7c', '4h'], heroCards: ['Kd', 'Ts'], label: '3-Way 75% Pot Turn Bet' },
+];
+const MULTIWAY_DRILL_SPOTS = Object.freeze([
+  ...MULTIWAY_EXAMPLES,
+  ...[0.25, 0.3, 0.4, 0.45, 0.55, 0.6, 0.8, 0.9, 1.15].flatMap((betFraction) =>
+    MULTIWAY_EXAMPLES.map((example, index) => {
+      const pot = index === 1 ? 13 : example.pot;
+      return {
+        ...example,
+        pot,
+        label: example.board.length === 3 ? '3-Way Flop Bet' : '3-Way Turn Bet',
+        bet: Math.round(2 * pot * betFraction) / 2,
+      };
+    })),
 ]);
 
 export function exactThreeWayMdf({ pot, bet }) {
@@ -383,10 +425,10 @@ export function exactThreeWayMdf({ pot, bet }) {
 export function buildMultiwayPostflopDrill(index = 0, level = 1) {
   const spot = MULTIWAY_DRILL_SPOTS[Math.abs(index) % MULTIWAY_DRILL_SPOTS.length];
   const m = exactThreeWayMdf(spot);
-  const ansText = `${m.perPlayerMdfPct}% Per-Player Defense Share (${m.totalMdfPct}% Combined Across Both Defenders)`;
-  const d1 = `${m.totalMdfPct}% Each Player Must Defend Independently (Heads-Up Formula)`;
-  const d2 = `${(m.totalMdfPct / 2).toFixed(1)}% Per-Player Linear Half Split (Ignores Independent Fold Product)`;
-  const d3 = `${Math.min(95, +(m.totalMdfPct + 12).toFixed(1))}% Expanded Defense Because Pot Is Multi-Way`;
+  const ansText = `${m.perPlayerMdfPct}%`;
+  const d1 = `${m.totalMdfPct}%`;
+  const d2 = `${(m.totalMdfPct / 2).toFixed(1)}%`;
+  const d3 = `${Math.min(95, +(m.totalMdfPct + 12).toFixed(1))}%`;
   const raw = [ansText, d1, d2, d3];
   const shift = (index + level) % raw.length;
   const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
@@ -395,16 +437,19 @@ export function buildMultiwayPostflopDrill(index = 0, level = 1) {
   const correctIdx = rotated.indexOf(ansText);
 
   return {
-    question: `${spot.label} on ${spot.board.join(' ')}: Into a ${spot.pot} BB 3-way pot, Villain bets ${spot.bet} BB with 2 defenders left to act. What is each defender's exact symmetric multi-way MDF burden?`,
+    question: `${spot.label} on ${spot.board.join(' ')}: Villain bets ${spot.bet} BB into a ${spot.pot} BB pot with two defenders left. If they defend independently at the same rate, how often must each defend to make a zero-equity bluff break even?`,
     heroCards: [...spot.heroCards],
     boardCards: [...spot.board],
     street: spot.board.length === 3 ? 'flop' : 'turn',
     heroPosition: 'BB',
     villainPosition: 'CO',
+    pot: spot.pot,
+    toCall: spot.bet,
+    action: `CO bets ${spot.bet} BB`,
     options,
     correctAnswer: labels[correctIdx],
     correctAnswerText: ansText,
-    explanation: `Total MDF is ${spot.pot} / (${spot.pot} + ${spot.bet}) = ${m.totalMdfPct}%, meaning total fold frequency alpha = ${(100 - m.totalMdfPct).toFixed(1)}%. With 2 defenders folding independently (f^2 = alpha), each player defends 1 - sqrt(alpha) = ${m.perPlayerMdfPct}% (much tighter than heads-up).`,
+    explanation: `The bluff breaks even when both defenders fold ${(100 - m.totalMdfPct).toFixed(1)}% of the time together. Because the defenders fold independently at the same rate, take the square root of that fraction to get each player's fold rate. Subtract it from 100% to get a ${m.perPlayerMdfPct}% defense rate per player.`,
     exactMetrics: m,
   };
 }
@@ -412,14 +457,55 @@ export function buildMultiwayPostflopDrill(index = 0, level = 1) {
 // ---------------------------------------------------------------------------
 // PLO4 Pot-Limit Max Raise & Wrap-Out Exact Math (cash-005 & mtt-018)
 // ---------------------------------------------------------------------------
-const PLO4_CASH_SPOTS = Object.freeze([
+const PLO4_CASH_EXAMPLES = [
   { type: 'max_raise', potBefore: 14, villainBet: 10, dead: 0, heroCards: ['As', 'Ks', 'Jd', 'Td'], board: ['Qh', '9s', '4c'], label: 'PLO4 Flop Pot-Sized Check-Raise' },
-  { type: 'max_raise', potBefore: 24, villainBet: 18, dead: 0, heroCards: ['Ah', 'Kh', 'Qd', 'Jd'], board: ['Ts', '8h', '3h'], label: 'PLO4 Turn Pot-Sized Raise' },
+  { type: 'max_raise', potBefore: 24, villainBet: 18, dead: 0, heroCards: ['Ah', 'Kh', 'Qd', 'Jd'], board: ['Ts', '8h', '3h'], label: 'PLO4 Flop Pot-Sized Raise' },
   { type: 'max_raise', potBefore: 6, villainBet: 4, dead: 0, heroCards: ['Ac', 'Ad', 'Kc', 'Kd'], board: ['Js', '7c', '2d'], label: 'PLO4 100 BB Flop Pot Raise' },
-  { type: 'wrap_outs', heroCards: ['Jd', 'Tc', '9h', '8s'], board: ['7d', '6c', '2s'], straightRanks: ['T', '9', '8', '5', '4', '3'], label: 'PLO4 20-Out Super Wrap' },
-  { type: 'wrap_outs', heroCards: ['Ah', 'Kd', 'Qh', 'Ts'], board: ['Jc', '9d', '2h'], straightRanks: ['K', 'Q', 'T', '8'], label: 'PLO4 13-Out Broadway Wrap' },
-  { type: 'wrap_outs', heroCards: ['Qd', 'Js', 'Th', '8c'], board: ['9d', '7c', '2s'], straightRanks: ['J', 'T', '8', '6', '5'], label: 'PLO4 17-Out Middle Wrap' },
+  { type: 'wrap_outs', heroCards: ['Jd', 'Tc', '9h', '8s'], board: ['7d', '6c', '2s'] },
+  { type: 'wrap_outs', heroCards: ['Ah', 'Kd', 'Qh', 'Ts'], board: ['Jc', '9d', '2h'] },
+  { type: 'wrap_outs', heroCards: ['Qd', 'Js', 'Th', '8c'], board: ['9d', '7c', '2s'] },
+];
+
+// Each pattern has four distinct hole ranks and three distinct flop ranks.
+// Moving the ranks up creates new boards without simply recoloring the cards.
+const PLO4_WRAP_PATTERNS = [
+  { hole: [3, 5, 6, 8], flop: [0, 4, 7] },
+  { hole: [2, 3, 4, 6], flop: [0, 1, 5] },
+  { hole: [1, 3, 4, 6], flop: [0, 2, 5] },
+  { hole: [1, 3, 4, 7], flop: [0, 2, 5] },
+  { hole: [1, 2, 4, 6], flop: [0, 3, 5] },
+  { hole: [4, 6, 7, 9], flop: [0, 5, 8] },
+  { hole: [2, 3, 4, 7], flop: [0, 1, 5] },
+  { hole: [1, 3, 4, 5], flop: [0, 2, 6] },
+  { hole: [1, 2, 4, 5], flop: [0, 3, 6] },
+];
+const PLO4_CASH_SPOTS = Object.freeze([
+  ...PLO4_CASH_EXAMPLES,
+  ...[0, 1, 2].flatMap((shift) => PLO4_WRAP_PATTERNS.flatMap(({ hole, flop }, index) => {
+    const potBefore = [5, 8, 10, 12, 14, 16, 19, 22, 26][index];
+    return [
+      {
+        ...PLO4_CASH_EXAMPLES[(index + shift) % 3],
+        label: 'PLO4 Flop Raise',
+        potBefore,
+        villainBet: Math.round(2 * potBefore * [0.35, 0.6, 0.85][shift]) / 2,
+      },
+      {
+        type: 'wrap_outs',
+        heroCards: hole.map((rank, card) => RANKS[rank + shift] + SUITS[(card + index + shift) % 4]),
+        board: flop.map((rank, card) => RANKS[rank + shift] + SUITS[(card + index + shift + 1) % 4]),
+      },
+    ];
+  })),
 ]);
+
+export const DISTINCT_MATH_CURRICULUM_SIZE = Math.min(
+  COMBO_DRILL_SPOTS.length,
+  CLOCK_DRILL_SPOTS.length,
+  LATE_REG_DRILL_SPOTS.length,
+  MULTIWAY_DRILL_SPOTS.length,
+  PLO4_CASH_SPOTS.length,
+);
 
 const PLO4_MTT_SPOTS = Object.freeze([
   { potBefore: 4.5, villainBet: 3.5, dead: 0, stackBb: 28, heroCards: ['As', 'Ad', 'Js', 'Ts'], board: ['Kd', '8s', '3c'], label: 'PLO4 MTT 28 BB 3-Bet Pot Sizing' },
@@ -449,12 +535,31 @@ export function exactPlo4WrapOuts(straightRanks, deadCards) {
   return { outs, unseen, turnHitPct };
 }
 
+const STRAIGHT_RANKS = [
+  ['A', '2', '3', '4', '5'],
+  ...RANKS.slice(0, -4).map((_, index) => RANKS.slice(index, index + 5)),
+];
+
+function omahaFlopStraightRanks(heroCards, flopCards) {
+  const rankPairs = (cards) => cards.flatMap((first, index) =>
+    cards.slice(index + 1).map((second) => [first[0], second[0]]));
+  const holePairs = rankPairs(heroCards);
+  const flopPairs = rankPairs(flopCards);
+  return RANKS.filter((turnRank) => holePairs.some((holePair) =>
+    flopPairs.some((flopPair) => {
+      // A turn straight must use two hole cards, two flop cards, and the turn.
+      const ranks = new Set([...holePair, ...flopPair, turnRank]);
+      return STRAIGHT_RANKS.some((straight) => straight.every((rank) => ranks.has(rank)));
+    })));
+}
+
 export function buildPlo4CashMathDrill(index = 0, level = 1) {
   const spot = PLO4_CASH_SPOTS[Math.abs(index) % PLO4_CASH_SPOTS.length];
   if (spot.type === 'wrap_outs') {
     const dead = [...spot.heroCards, ...spot.board];
-    const w = exactPlo4WrapOuts(spot.straightRanks, dead);
-    const ansText = `${w.outs} Clean Straight Outs (${w.turnHitPct}% Next-Card Hit Rate)`;
+    const straightRanks = omahaFlopStraightRanks(spot.heroCards, spot.board);
+    const w = exactPlo4WrapOuts(straightRanks, dead);
+    const ansText = `${w.outs} Straight Outs (${w.turnHitPct}% Next-Card Hit Rate)`;
     const d1 = `${w.outs + 3} Straight Outs (${(((w.outs + 3) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
     const d2 = `${Math.max(4, w.outs - 3)} Straight Outs (${((Math.max(4, w.outs - 3) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
     const d3 = `${Math.max(4, w.outs - 6)} Straight Outs (${((Math.max(4, w.outs - 6) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
@@ -465,7 +570,7 @@ export function buildPlo4CashMathDrill(index = 0, level = 1) {
     const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
     const correctIdx = rotated.indexOf(ansText);
     return {
-      question: `${spot.label} (PLO4): Holding ${spot.heroCards.join(' ')} on ${spot.board.join(' ')}, how many exact remaining straight outs complete your wrap after removing Hero's 4 cards and the board?`,
+      question: `PLO4: Holding ${spot.heroCards.join(' ')} on ${spot.board.join(' ')}, how many unseen turn cards give you a straight?`,
       heroCards: [...spot.heroCards],
       boardCards: [...spot.board],
       street: 'flop',
@@ -474,15 +579,15 @@ export function buildPlo4CashMathDrill(index = 0, level = 1) {
       options,
       correctAnswer: labels[correctIdx],
       correctAnswerText: ansText,
-      explanation: `Every remaining card of ranks {${spot.straightRanks.join(', ')}} completes a straight using 2 of Hero's 4 cards: ${w.outs} exact outs out of ${w.unseen} unseen cards (${w.turnHitPct}% on the turn).`,
+      explanation: `The remaining ${straightRanks.join(', ')} cards complete a straight using exactly two hole cards and three board cards. That's ${w.outs} of ${w.unseen} unseen cards (${w.turnHitPct}% on the turn).`,
       exactMetrics: w,
     };
   }
   const pl = exactPotLimitMaxRaise(spot);
-  const ansText = `Raise To ${pl.maxRaiseTo} BB (3x Bet + Prior Pot = ${pl.maxRaiseTo} BB)`;
-  const d1 = `Raise To ${+(spot.potBefore + 2 * spot.villainBet).toFixed(1)} BB (Pot After Call Only)`;
-  const d2 = `Raise To ${+(spot.potBefore + spot.villainBet).toFixed(1)} BB (Prior Pot + Villain Bet)`;
-  const d3 = `Raise To ${+(4 * spot.villainBet + spot.potBefore).toFixed(1)} BB (4x Bet + Prior Pot)`;
+  const ansText = `Raise to ${pl.maxRaiseTo} BB`;
+  const d1 = `Raise to ${+(spot.potBefore + 2 * spot.villainBet).toFixed(1)} BB`;
+  const d2 = `Raise to ${+(spot.potBefore + spot.villainBet).toFixed(1)} BB`;
+  const d3 = `Raise to ${+(4 * spot.villainBet + spot.potBefore).toFixed(1)} BB`;
   const raw = [ansText, d1, d2, d3];
   const shift = (index + level) % raw.length;
   const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
