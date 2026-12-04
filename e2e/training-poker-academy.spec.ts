@@ -1358,20 +1358,13 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
     page.waitForURL('**/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1'),
     page.getByRole('link', { name: 'Start My First Lesson' }).click(),
   ]);
-  const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
-  await expect(academyNav.getByRole('link', { name: 'Course Home' })).toBeVisible();
-  await expect(academyNav.getByRole('link', { name: 'Practice Table' })).toBeHidden();
-  await expect(academyNav.getByText('More Academy')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Cards, Chips and the Pot' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toContainText('Learn One Idea, Practice It, Then Check What You Learned');
   await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toContainText('Start Here · Lesson 1 Of 5');
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.setViewportSize({ width: 360, height: 780 });
-  await academyNav.getByText('More Academy').click();
-  await expect(academyNav.getByRole('link', { name: 'Practice Table' })).toHaveAttribute('href', '/hub/training/academy/felt-lab');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await academyNav.locator('details').evaluate((node: HTMLDetailsElement) => { node.open = false; });
   await expect(page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Next Idea', exact: true }).click();

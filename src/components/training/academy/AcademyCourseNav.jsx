@@ -11,6 +11,10 @@ const destinations = [
 ];
 
 export default function AcademyCourseNav({ current, compact = false }) {
+  // Once a learner opens a course, keep the lesson screen focused on the
+  // ordered course path. Cross-product shortcuts belong on the Academy home.
+  if (current === 'course') return <ReportedSpotPreview />;
+
   if (compact) {
     const primaryDestination = current === 'lessons' ? null : destinations[0];
     const moreDestinations = destinations.filter(({ id }) =>
