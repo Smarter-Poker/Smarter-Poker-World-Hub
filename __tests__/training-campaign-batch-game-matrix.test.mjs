@@ -49,8 +49,7 @@ function classify(gameId) {
   return 'unknown';
 }
 
-async function requestCampaignBatch(gameId, level, difficulty = 'grouped') {
-  const db = createInMemorySupabase();
+async function requestCampaignBatch(gameId, level, difficulty = 'grouped', db = createInMemorySupabase()) {
   const result = await invokeBatchPreload({
     db,
     authUserId: USER_ID,
@@ -117,6 +116,32 @@ test('cash-001 Level 1 (the production smoke request) delivers a full honest cam
   // authored-concept fallback the other 78 solver games take.
   const result = await requestCampaignBatch('cash-001', 1);
   assertHonestCuratedBatch(result, 'cash-001', { street: 'preflop' });
+});
+
+test('PLO cash allocation serves revised signed questions and keeps math answer keys server-side', async () => {
+  const gameId = 'cash-005';
+  const initial = await requestCampaignBatch(gameId, 1);
+  assertHonestCuratedBatch(initial, gameId);
+  const currentRows = initial.db.tables.get('training_question_cache');
+  assert.ok(currentRows.some((row) => row.question_data.scenario.exactMathMetrics?.outs > 0));
+  const legacyRows = currentRows.map((row) => {
+    assert.match(row.question_id, /_plo4_cash_math_v2$/);
+    const legacyId = row.question_id.replace(/_plo4_cash_math_v2$/, '');
+    return { ...row, question_id: legacyId, question_data: { ...row.question_data, id: legacyId } };
+  });
+  const db = createInMemorySupabase({ tables: { training_question_cache: legacyRows } });
+  const { response } = await requestCampaignBatch(gameId, 1, 'grouped', db);
+  assert.equal(response.statusCode, 200, JSON.stringify(response.body).slice(0, 300));
+  assert.equal(response.body.questions.length, 20);
+  for (const question of response.body.questions) {
+    assert.match(question.id, /_plo4_cash_math_v2$/);
+    assert.equal(question.scenario.exactMathMetrics, undefined);
+    assert.ok(question._gradingContext?.receipt);
+  }
+  const persistedRows = db.tables.get('training_question_cache');
+  for (const legacy of legacyRows) {
+    assert.deepEqual(persistedRows.find((row) => row.question_id === legacy.question_id), legacy);
+  }
 });
 
 for (const gameId of PREFLOP_LOCAL_RANGE_GAMES) {

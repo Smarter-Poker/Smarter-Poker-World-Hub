@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import deck from '../src/lib/poker-engine/Deck.js';
+import evaluator from '../src/lib/poker-engine/HandEvaluator.js';
 
 import {
   buildPreflopBlueprintDrill,
@@ -16,6 +18,7 @@ import {
   exactPlo4WrapOuts,
 } from '../src/lib/training/deterministicMathGames.mjs';
 import { generateCuratedPokerConceptBatch } from '../src/lib/training/curatedPokerConcepts.js';
+import { filterCachedRowsForGame, PLO4_CASH_MATH_QUESTION_SUFFIX } from '../src/lib/training/cacheContract.mjs';
 import {
   buildGroundedMatrixAnswer,
   computeLeakIndexFromAnswers,
@@ -48,8 +51,8 @@ test('1. Last 5 non-solver/non-chart games all generate exact deterministic math
   const pl = exactPotLimitMaxRaise({ potBefore: 14, villainBet: 10 });
   assert.equal(pl.potAfterCall, 34);
   assert.equal(pl.maxRaiseTo, 44);
-  const wrap = exactPlo4WrapOuts(['T', '9', '8', '5', '4', '3'], ['Jd', 'Tc', '9h', '8s', '7d', '6c', '2s']);
-  assert.equal(wrap.outs, 21); // 6 ranks * 4 = 24 minus 3 held (Tc, 9h, 8s) = 21 exact remaining cards
+  const wrap = exactPlo4WrapOuts(['5', '8', '9', 'T'], ['Jd', 'Tc', '9h', '8s', '7d', '6c', '2s']);
+  assert.equal(wrap.outs, 13);
   assert.ok(buildPlo4CashMathDrill(0, 1)?.correctAnswerText.includes('44'));
   assert.ok(buildPlo4MttMathDrill(0, 1)?.options.length === 4);
 
@@ -64,6 +67,51 @@ test('1. Last 5 non-solver/non-chart games all generate exact deterministic math
     assert.ok(batch[0].scenario.exactMathMetrics, `${gid} must attach exactMathMetrics`);
     assert.ok(batch[0].explanation.includes('curated concept curriculum'), `${gid} must preserve disclosure contract`);
   }
+});
+
+test('PLO4 wrap drills grade every live turn card with the two-hole, three-board rule', () => {
+  const pairs = (cards) => cards.flatMap((first, index) =>
+    cards.slice(index + 1).map((second) => [first, second]));
+  const { STRAIGHT, STRAIGHT_FLUSH } = evaluator.HAND_CATEGORIES;
+
+  for (let index = 3; index <= 5; index += 1) {
+    const drill = buildPlo4CashMathDrill(index, 1);
+    const holeCards = deck.parseCards(drill.heroCards);
+    const boardCards = deck.parseCards(drill.boardCards);
+    const seen = new Set([...holeCards, ...boardCards]);
+    const unseen = Array.from({ length: 52 }, (_, card) => card).filter((card) => !seen.has(card));
+    const outs = unseen.filter((turnCard) => pairs(holeCards).some((holePair) =>
+      pairs(boardCards).some((boardPair) => {
+        const { category } = evaluator.evaluate5([...holePair, ...boardPair, turnCard]);
+        return category === STRAIGHT || category === STRAIGHT_FLUSH;
+      })));
+
+    assert.equal(drill.exactMetrics.outs, outs.length, drill.question);
+    assert.equal(drill.exactMetrics.turnHitPct, Number((100 * outs.length / unseen.length).toFixed(1)));
+    assert.match(drill.options.find(({ id }) => id === drill.correctAnswer).text, new RegExp(`^${outs.length} `));
+    assert.doesNotMatch(drill.question, /\d+-Out/);
+    assert.doesNotMatch(drill.correctAnswerText, /clean/i);
+  }
+});
+
+test('New PLO4 cash allocations accept revised cache rows and leave earlier question identities intact', () => {
+  const gameConfig = { id: 'cash-005', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 };
+  const [currentQuestion] = generateCuratedPokerConceptBatch({
+    gameId: gameConfig.id,
+    gameConfig,
+    level: 1,
+    count: 1,
+  });
+  const current = { engine_type: 'PIO', question_id: currentQuestion.id, question_data: currentQuestion };
+  const legacyId = currentQuestion.id.replace(PLO4_CASH_MATH_QUESTION_SUFFIX, '');
+  const legacy = { ...current, question_id: legacyId, question_data: { ...currentQuestion, id: legacyId } };
+  const concept = { ...legacy, question_data: { ...legacy.question_data, scenario: {
+    ...legacy.question_data.scenario, exactMathMetrics: undefined,
+  } } };
+
+  assert.notEqual(current.question_id, legacy.question_id);
+  assert.deepEqual(filterCachedRowsForGame([legacy, current, concept], gameConfig), [current, concept]);
+  assert.equal(legacy.question_data.id, legacyId);
 });
 
 test('2. custom-solve.js has ZERO horseBrain heuristic evaluation and exposes on-demand M1/M2 queue', () => {
