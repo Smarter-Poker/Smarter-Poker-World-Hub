@@ -101005,8 +101005,24 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "decimalParts",
+          "line": 281,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "roundMeasuredEvLoss",
+          "line": 289,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "gradeCanonicalPolicyDecision",
-          "line": 286,
+          "line": 306,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108107,7 +108123,7 @@
       "functions": [
         {
           "name": "normalizeAuditedChartQuestion",
-          "line": 33,
+          "line": 34,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -108115,7 +108131,7 @@
         },
         {
           "name": "verifiedSolverSource",
-          "line": 61,
+          "line": 62,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108123,7 +108139,7 @@
         },
         {
           "name": "finiteNumber",
-          "line": 69,
+          "line": 70,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -108131,7 +108147,7 @@
         },
         {
           "name": "readFrequency",
-          "line": 75,
+          "line": 76,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -108139,7 +108155,7 @@
         },
         {
           "name": "readActionEV",
-          "line": 85,
+          "line": 86,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -108147,7 +108163,7 @@
         },
         {
           "name": "isVerifiedSolverQuestion",
-          "line": 102,
+          "line": 103,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -108155,7 +108171,7 @@
         },
         {
           "name": "enforceSolverClaimHonesty",
-          "line": 120,
+          "line": 121,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108163,7 +108179,7 @@
         },
         {
           "name": "classifyFrequencyDecision",
-          "line": 157,
+          "line": 158,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -108171,7 +108187,7 @@
         },
         {
           "name": "gradeSolverDecision",
-          "line": 199,
+          "line": 200,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108179,7 +108195,7 @@
         },
         {
           "name": "safeSlug",
-          "line": 257,
+          "line": 258,
           "references": 17,
           "exported": false,
           "defaultExport": false,
@@ -108187,7 +108203,7 @@
         },
         {
           "name": "displayToken",
-          "line": 266,
+          "line": 267,
           "references": 12,
           "exported": false,
           "defaultExport": false,
@@ -108195,7 +108211,7 @@
         },
         {
           "name": "decisionRowIdentityKey",
-          "line": 273,
+          "line": 274,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -108203,7 +108219,7 @@
         },
         {
           "name": "isChartDecisionRow",
-          "line": 291,
+          "line": 292,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -108211,7 +108227,7 @@
         },
         {
           "name": "resolveSolverRecommendedDrill",
-          "line": 312,
+          "line": 313,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -108219,7 +108235,7 @@
         },
         {
           "name": "solverDecisionGroupKey",
-          "line": 391,
+          "line": 392,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -108227,7 +108243,7 @@
         },
         {
           "name": "summarizeSolverDecisionGroups",
-          "line": 402,
+          "line": 403,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -108235,7 +108251,7 @@
         },
         {
           "name": "canResolveSolverLeakScope",
-          "line": 520,
+          "line": 521,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108243,7 +108259,7 @@
         },
         {
           "name": "aggregateSolverLeaks",
-          "line": 547,
+          "line": 548,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -108251,7 +108267,7 @@
         },
         {
           "name": "qualifySolverDecisionSample",
-          "line": 601,
+          "line": 602,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108264,7 +108280,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 201,
+          "line": 202,
           "excerpt": "// the exact-solver fallback), `question.solverPolicy` still holds the raw",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -108273,7 +108289,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 257,
+          "line": 258,
           "excerpt": "function safeSlug(value, fallback) {",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -108281,7 +108297,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 258,
+          "line": 259,
           "excerpt": "const slug = String(value || fallback || 'unknown')",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -108289,7 +108305,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 263,
+          "line": 264,
           "excerpt": "return slug || fallback || 'unknown';",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -108297,7 +108313,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 266,
+          "line": 267,
           "excerpt": "function displayToken(value, fallback) {",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -108305,7 +108321,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 267,
+          "line": 268,
           "excerpt": "const text = String(value || fallback || 'Unknown').replace(/[_-]+/g, ' ').trim();",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -180234,7 +180250,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 201,
+        "line": 202,
         "excerpt": "// the exact-solver fallback), `question.solverPolicy` still holds the raw",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -180244,7 +180260,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 257,
+        "line": 258,
         "excerpt": "function safeSlug(value, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -180253,7 +180269,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 258,
+        "line": 259,
         "excerpt": "const slug = String(value || fallback || 'unknown')",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -180262,7 +180278,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 263,
+        "line": 264,
         "excerpt": "return slug || fallback || 'unknown';",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -180271,7 +180287,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 266,
+        "line": 267,
         "excerpt": "function displayToken(value, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -180280,7 +180296,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 267,
+        "line": 268,
         "excerpt": "const text = String(value || fallback || 'Unknown').replace(/[_-]+/g, ' ').trim();",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -191375,7 +191391,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "name": "normalizeAuditedChartQuestion",
-        "line": 33,
+        "line": 34,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -197258,7 +197274,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 201,
+        "line": 202,
         "excerpt": "// the exact-solver fallback), `question.solverPolicy` still holds the raw",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -197268,7 +197284,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 257,
+        "line": 258,
         "excerpt": "function safeSlug(value, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -197277,7 +197293,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 258,
+        "line": 259,
         "excerpt": "const slug = String(value || fallback || 'unknown')",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -197286,7 +197302,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 263,
+        "line": 264,
         "excerpt": "return slug || fallback || 'unknown';",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -197295,7 +197311,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 266,
+        "line": 267,
         "excerpt": "function displayToken(value, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -197304,7 +197320,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "kind": "FALLBACK",
-        "line": 267,
+        "line": 268,
         "excerpt": "const text = String(value || fallback || 'Unknown').replace(/[_-]+/g, ' ').trim();",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -208399,7 +208415,7 @@
       {
         "file": "src/lib/training/solverDecisionEvidence.js",
         "name": "normalizeAuditedChartQuestion",
-        "line": 33,
+        "line": 34,
         "references": 1,
         "exported": true,
         "defaultExport": false,
