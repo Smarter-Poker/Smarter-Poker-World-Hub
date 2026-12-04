@@ -234,6 +234,7 @@ test('data-dependent city tournament routes use the qualifying live sample', () 
     assert.match(spec, /const CITY_WEEKEND_SOURCE_ROUTE\s*=\s*['"]\/hub\/poker-near-me\/in\/\[state\]\/\[city\]\/this-weekend['"]/);
     assert.match(spec, /async function cityWeekendFooterSample\s*\(/);
     assert.match(spec, /'\/hub\/training\/academy\/\[phaseId\]\/\[courseId\]': '\/hub\/training\/academy\/phase-1\/course-1-1'/);
+    assert.match(spec, /'\/hub\/trivia\/quiz\/\[topic\]': '\/hub\/trivia\/quiz\/icm-bubble-basics'/);
     assert.match(spec, /tournamentIntentInventory\s*\(/);
     assert.match(spec, /CITY_WEEKEND_SOURCE_ROUTE\s*&&\s*cityWeekendSample\.path/);
     assert.match(spec, /without qualifying tournaments/);

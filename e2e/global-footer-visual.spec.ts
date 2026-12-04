@@ -122,6 +122,9 @@ const reachableRouteOverrides: Record<string, string> = {
   // The route inventory stores the Pages Router template, not a public URL.
   // Exercise the first authored course with real ids in this footer matrix.
   '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
+  // The quiz page resolves only authored topic slugs; the generic "sample"
+  // placeholder correctly renders its not-found state without a world footer.
+  '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never
