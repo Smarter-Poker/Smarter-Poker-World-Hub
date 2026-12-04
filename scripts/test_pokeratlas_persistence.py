@@ -122,6 +122,99 @@ class _Manager:
         return self.fetch_results.pop(0)
 
 
+class CollectorWakeTests(unittest.TestCase):
+    def test_newest_cycle_wins_and_receipt_write_failure_invalidates_old_success(self):
+        with TemporaryDirectory() as directory, mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run'):
+            path = Path(directory) / 'heartbeat.json'
+            marker = path.with_name('last-cycle-result.json')
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
+                for status, healthy in [('success', True), ('partial', False), ('valid_empty', True)]:
+                    daemon.record_cycle_result({'run_status': status, 'healthy_progress': healthy})
+                    proof = json.loads(marker.read_text())
+                    self.assertIsInstance(proof.pop('completed_at'), float)
+                    self.assertEqual(proof, {
+                        'daemon': 'pokeratlas', 'runtime_run_id': 'this-run',
+                        'run_status': status if healthy else 'failed'})
+                    daemon.write_heartbeat('running')
+                    self.assertTrue(marker.exists())
+                with mock.patch.object(daemon, '_atomic_json_write', return_value=False):
+                    daemon.record_cycle_result({})
+                self.assertFalse(marker.exists())
+
+    def test_terminal_observation_survives_a_later_ordinary_heartbeat(self):
+        with TemporaryDirectory() as directory, mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run'):
+            path = Path(directory) / 'heartbeat.json'
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
+                daemon.write_heartbeat('hard_kill', {'exit_reason': 'fetch_timeout', 'reason': 'private URL'})
+                daemon.write_heartbeat('running')
+            terminal = json.loads(path.with_name('last-terminal-heartbeat.json').read_text())
+            self.assertEqual(terminal, {'runtime_run_id': 'this-run', 'daemon': 'pokeratlas',
+                                        'status': 'hard_kill', 'exit_reason': 'fetch_timeout'})
+            self.assertEqual(json.loads(path.read_text())['status'], 'running')
+
+    def run_through_wait(self, first_result, wake_jump, recover):
+        now = 0
+        calls = []
+        def sleep(seconds):
+            nonlocal now, wake_jump
+            now += seconds + wake_jump
+            wake_jump = 0
+
+        def cycle(manager):
+            calls.append(manager._session_dead)
+            if len(calls) == 1:
+                return first_result
+            if recover:
+                daemon.running = False
+                return {'records_saved': 1, 'healthy_progress': True}
+            if len(calls) > 2:
+                daemon.running = False
+            manager.empty_cycle_streak = 1  # A short retry cannot hide a reset stale clock.
+            return {'records_saved': 0, 'healthy_progress': False}
+
+        manager = daemon.PokerAtlasSessionManager()
+        manager.empty_cycle_streak = 5  # Configured backoff is one hour.
+        with ExitStack() as stack:
+            stack.enter_context(mock.patch.object(daemon, 'running', True))
+            stack.enter_context(mock.patch.object(daemon, 'time',
+                types.SimpleNamespace(time=lambda: now, sleep=sleep)))
+            stack.enter_context(mock.patch.object(daemon, '_acquire_daemon_lock'))
+            stack.enter_context(mock.patch.object(daemon, '_kill_zombie_browsers'))
+            stack.enter_context(mock.patch.object(daemon, 'PokerAtlasSessionManager', return_value=manager))
+            stack.enter_context(mock.patch.object(daemon, 'run_scrape_cycle', side_effect=cycle))
+            heartbeats = stack.enter_context(mock.patch.object(daemon, 'write_heartbeat'))
+            stack.enter_context(mock.patch.object(daemon, 'log'))
+            try:
+                daemon.main()
+            except SystemExit as error:
+                self.assertEqual(error.code, 1)
+        return calls, [call.args[0] for call in heartbeats.call_args_list]
+
+    def test_healthy_collector_scrapes_after_host_wakes(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 1, 'healthy_progress': True}, wake_jump=3600, recover=True)
+        self.assertEqual(calls, [False, True])
+        self.assertNotIn('watchdog_exit', heartbeats)
+
+    def test_failed_resume_does_not_reset_the_stale_clock(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 1, 'healthy_progress': True}, wake_jump=3600, recover=False)
+        self.assertEqual(calls, [False, True])
+        self.assertIn('watchdog_exit', heartbeats)
+
+    def test_long_configured_backoff_after_confirmed_partial_writes_allows_next_attempt(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 1, 'healthy_progress': False}, wake_jump=0, recover=True)
+        self.assertEqual(calls, [False, False])
+        self.assertNotIn('watchdog_exit', heartbeats)
+
+    def test_failure_before_wait_keeps_existing_watchdog(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 0, 'healthy_progress': False}, wake_jump=3600, recover=False)
+        self.assertEqual(calls, [False])
+        self.assertIn('watchdog_exit', heartbeats)
+
+
 class PokerAtlasPersistenceTests(unittest.TestCase):
     def test_partial_saved_cycle_refreshes_liveness_but_keeps_backoff(self):
         cycle_result = {
@@ -1097,6 +1190,7 @@ class FetchDeadlineTests(unittest.TestCase):
         self.assertEqual(seconds, daemon.FETCH_TIMEOUT_SECONDS)
         self.assertIs(fn, daemon._hard_kill_on_hang)
         self.assertIn("fetch_page() hung", args[0])
+        self.assertEqual(args[1], 'fetch_timeout')
 
     def test_a_closed_driver_connection_marks_the_session_dead(self):
         manager = daemon.PokerAtlasSessionManager()
