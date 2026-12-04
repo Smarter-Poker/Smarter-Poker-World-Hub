@@ -83,7 +83,7 @@ export const TRAINING_LIBRARY = [
     { id: 'mtt-015', name: 'Heads Up Duel', focus: '1v1 tournament finale', category: 'MTT', difficulty: 5, icon: '★', tags: ['gto', 'exploitative'] },
     { id: 'mtt-016', name: 'Chip & Chair', focus: 'Micro-stack comeback', category: 'MTT', difficulty: 3, icon: '●', tags: ['math'] },
     { id: 'mtt-017', name: 'Blind Defense MTT', focus: 'Tournament BB play', category: 'MTT', difficulty: 3, icon: '■', tags: ['gto'] },
-    { id: 'mtt-018', name: 'Button Warfare', focus: 'BTN open/defend ranges', category: 'MTT', difficulty: 3, icon: '●', tags: ['gto'] },
+    { id: 'mtt-018', name: 'Button Warfare', focus: 'Size pot-limit raises and count wrap outs in tournaments', category: 'MTT', difficulty: 3, icon: '●', tags: ['gto'] },
     { id: 'mtt-019', name: 'Stop & Go', focus: 'Delayed shove tactics', category: 'MTT', difficulty: 3, icon: '▲', tags: ['exploitative'] },
     { id: 'mtt-020', name: 'Multi-way Bounty', focus: 'PKO pot odds overlay', category: 'MTT', difficulty: 4, icon: '◆', tags: ['math'] },
     { id: 'mtt-021', name: 'Check-Shove Power', focus: 'Postflop aggression', category: 'MTT', difficulty: 4, icon: '▲', tags: ['gto'] },
@@ -97,11 +97,11 @@ export const TRAINING_LIBRARY = [
     // ═══════════════════════════════════════════════════════════════════════
     // CASH GAMES (25)
     // ═══════════════════════════════════════════════════════════════════════
-    { id: 'cash-001', name: 'Preflop Blueprint', focus: '6-Max RFI ranges', category: 'CASH', difficulty: 2, icon: '♠', tags: ['gto'] },
+    { id: 'cash-001', name: 'Preflop Blueprint', focus: 'Choose which hands to open from each six-max position', category: 'CASH', difficulty: 2, icon: '♠', tags: ['gto'] },
     { id: 'cash-002', name: 'C-Bet Academy', focus: 'Continuation bet sizing', category: 'CASH', difficulty: 2, icon: '▲', tags: ['gto'] },
     { id: 'cash-003', name: 'Defense Matrix', focus: 'Facing aggression', category: 'CASH', difficulty: 3, icon: '■', tags: ['gto'] },
     { id: 'cash-004', name: 'Value Extractor', focus: 'Thin value betting', category: 'CASH', difficulty: 3, icon: '◆', tags: ['gto', 'exploitative'] },
-    { id: 'cash-005', name: 'Bluff Catcher', focus: 'Hero call decisions', category: 'CASH', difficulty: 4, icon: '◇', tags: ['exploitative'] },
+    { id: 'cash-005', name: 'PLO Cash Decisions', focus: 'Size pot-limit raises and count wrap outs', category: 'CASH', difficulty: 4, icon: '◇', tags: ['exploitative'] },
     { id: 'cash-006', name: 'Position Power', focus: 'IP vs OOP dynamics', category: 'CASH', difficulty: 2, icon: '●', tags: ['gto'] },
     { id: 'cash-007', name: '3-Bet Pots', focus: 'Elevated pot strategy', category: 'CASH', difficulty: 3, icon: '▲', tags: ['gto'] },
     { id: 'cash-008', name: '4-Bet Wars', focus: 'Pre-flop escalation', category: 'CASH', difficulty: 4, icon: '»', tags: ['gto', 'math'] },
@@ -158,7 +158,7 @@ export const TRAINING_LIBRARY = [
     { id: 'psy-016', name: 'Variance Zen', focus: 'Accepting swings', category: 'PSYCHOLOGY', difficulty: 4, icon: '◇', tags: ['math'] },
     { id: 'psy-017', name: 'Study Habits', focus: 'Effective learning', category: 'PSYCHOLOGY', difficulty: 2, icon: '□', tags: [] },
     { id: 'psy-018', name: 'Table Image', focus: 'Perception awareness', category: 'PSYCHOLOGY', difficulty: 3, icon: '◇', tags: ['exploitative'] },
-    { id: 'psy-019', name: 'Autopilot Escape', focus: 'Staying present', category: 'PSYCHOLOGY', difficulty: 3, icon: '→', tags: [] },
+    { id: 'psy-019', name: 'Autopilot Escape', focus: 'Catch automatic decisions before you act', category: 'PSYCHOLOGY', difficulty: 3, icon: '→', tags: [] },
     { id: 'psy-020', name: 'Level 10: Mind Master', focus: 'Full mental game', category: 'PSYCHOLOGY', difficulty: 5, icon: '◇', tags: [], vipOnly: true },
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -185,7 +185,7 @@ export const TRAINING_LIBRARY = [
     { id: 'adv-018', name: 'Polarity Index', focus: 'Range splitting', category: 'ADVANCED', difficulty: 5, icon: '◇', tags: ['gto'], vipOnly: true },
     { id: 'adv-019', name: 'Solver Scripts', focus: 'Sim interpretation', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['gto'], vipOnly: true },
     { id: 'hand-lab', name: 'Hand Lab V2', focus: 'Interactive Equity Builder', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['math', 'gto'] },
-    { id: 'bluff-catcher', name: 'Bluff Catcher', focus: 'MDF & Hand Reading', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['math', 'exploitative'] },
+    { id: 'bluff-catcher', name: 'Bluff Catcher', focus: 'Use ranges and defense frequencies to evaluate river calls', category: 'ADVANCED', difficulty: 4, icon: '◇', tags: ['math', 'exploitative'] },
     { id: 'mixed-strategy-lab', name: 'Mixed Strategy Lab', focus: 'Frequency EV Visualizer', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['math', 'gto'] },
     { id: 'study-group', name: 'Study Group', focus: 'Collaborative Hand Review', category: 'ADVANCED', difficulty: 3, icon: '●', tags: ['gto'] },
     { id: 'adv-020', name: 'Level 10: GTO Apex', focus: 'Ultimate theory test', category: 'ADVANCED', difficulty: 5, icon: '★', tags: ['gto', 'math', 'exploitative'], vipOnly: true },

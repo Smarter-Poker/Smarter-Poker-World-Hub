@@ -621,6 +621,7 @@ export default function useGTOTrainer(
   const [gameComplete, setGameComplete] = useState(false);
   const [levelPassed, setLevelPassed] = useState(false);
   const [diamondsEarned, setDiamondsEarned] = useState(0);
+  const [diamondDailyCapReached, setDiamondDailyCapReached] = useState(false);
 
   // GTOW scoring integration
   const gtowScoring = useGTOWScore();
@@ -3156,6 +3157,8 @@ export default function useGTOTrainer(
         setIsMultiStreetActive(false);
         multiStreetHandRef.current = null;
         setDiamondsEarned(Number(completion.diamondsEarned) || 0);
+        setDiamondDailyCapReached(completion.rewardVerdict?.reason === 'daily_cap'
+          && completion.rewardVerdict.success === false);
         setLevelPassed(passed);
         setGameComplete(true);
         if (pvpMatchCode && pvpSettledCodeRef.current !== pvpMatchCode) {
@@ -3345,6 +3348,7 @@ export default function useGTOTrainer(
     setGameComplete(false);
     setLevelPassed(false);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     prefetchTriggeredRef.current = false; // Reset for next level
 
     // Background prefetch already created a distinct server-owned attempt for
@@ -3398,6 +3402,7 @@ export default function useGTOTrainer(
     setGameComplete(false);
     setLevelPassed(false);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setPreloadComplete(false);
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel); // Reset to original count
     // Reset per-session scoring + tracking state
@@ -3470,6 +3475,7 @@ export default function useGTOTrainer(
     setGameComplete(false);
     setLevelPassed(false);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setShowFeedback(false);
     setPreloadedQuestions(shuffled);
     setPreloadComplete(true);
@@ -3509,6 +3515,7 @@ export default function useGTOTrainer(
     setGameComplete(false);
     setLevelPassed(false);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setPreloadComplete(false);
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel); // Reset to original count
     // Reset per-session scoring + tracking state
@@ -3560,6 +3567,7 @@ export default function useGTOTrainer(
     setGameComplete(false);
     setLevelPassed(false);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setMasteryToken(null);
     setMasteryStatus(null);
     setLastMoveClassification(null);
@@ -3759,6 +3767,7 @@ export default function useGTOTrainer(
     gameComplete,
     levelPassed,
     diamondsEarned,
+    diamondDailyCapReached,
 
     // Adaptive difficulty
     adaptiveLevelChange,

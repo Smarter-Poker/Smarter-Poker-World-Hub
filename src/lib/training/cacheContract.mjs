@@ -6,6 +6,7 @@ const normalize = (value) => String(value || '').trim().toUpperCase();
 // Single canonical list of catalog games whose default variant is PLO4.
 // cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
 export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v2';
 
 export function isDefaultPlo4Game(gameId) {
   return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
@@ -156,6 +157,15 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   const stack = Number(scenario.stackDepth ?? question.stackDepth);
   const street = normalize(scenario.street || question.street);
   const source = normalize(question.source);
+
+  // Earlier cash math prompts had incorrect wrap keys. Keep their stored
+  // identities for issued attempts, but select the revised curriculum for
+  // new allocations through either cache-serving endpoint.
+  if (gameConfig?.id === 'cash-005' && source === 'CURATED_SCENARIO'
+    && scenario.variant === 'plo4' && scenario.exactMathMetrics
+    && !String(row?.question_id || question.id || '').endsWith(PLO4_CASH_MATH_QUESTION_SUFFIX)) {
+    return false;
+  }
 
   // The two declared preflop games use the separately audited local range
   // engine and do not have a solved_spots_gold family hash.
