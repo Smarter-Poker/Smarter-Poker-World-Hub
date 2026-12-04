@@ -15,7 +15,7 @@ test('Academy home presents one first lesson and keeps other destinations option
   await expect(fiveSkills).toBeVisible();
   await expect(fiveSkills.getByRole('link', { name: /Start the five skills/i })).toBeHidden();
   await guide.click();
-  await fiveSkills.getByText('Explore the optional five-skill path').click();
+  await fiveSkills.getByText('Explore The Optional Five-Skill Path').click();
   await expect(fiveSkills.getByRole('link', { name: /Start the five skills/i })).toBeVisible();
 
   const navigation = page.getByRole('navigation', { name: 'Poker Academy', exact: true });

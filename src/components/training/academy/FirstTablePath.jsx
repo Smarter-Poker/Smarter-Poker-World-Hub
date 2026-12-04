@@ -8,7 +8,7 @@ export default function FirstTablePath({ confirmedLessons, signedIn }) {
   return (
     <section id="first-table" className={`sd-panel ${styles.firstTable}`} aria-label="Five Skills For Your First Table">
       <details>
-        <summary>Explore the optional five-skill path</summary>
+        <summary>Explore The Optional Five-Skill Path</summary>
         <div className={styles.firstTableDetails}>
           <h2 id="first-table-heading">Five Skills For Your First Table</h2>
           <p data-preserve-case="true">{finished

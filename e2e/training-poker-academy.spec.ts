@@ -1169,7 +1169,7 @@ test.describe('First table touch path', () => {
     await installMockAuthAndAcademyRoutes(page);
     await gotoReady(page, BASE + '/hub/poker-academy');
     const path = page.getByRole('region', { name: /Five skills for your first table/i });
-    await path.getByText('Explore the optional five-skill path').tap();
+    await path.getByText('Explore The Optional Five-Skill Path').tap();
     await expect(path).toContainText(/0 of 5 lessons saved/i);
     await path.getByRole('link', { name: /Start the five skills/i }).tap();
 
@@ -1196,7 +1196,7 @@ test.describe('First table touch path', () => {
       if (index === 1) {
         await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[2].id));
         await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-        await path.getByText('Explore the optional five-skill path').tap();
+        await path.getByText('Explore The Optional Five-Skill Path').tap();
         await expect(path).toContainText(/2 of 5 lessons saved/i);
         await path.getByRole('link', { name: /Continue the five skills/i }).tap();
       }
@@ -1206,7 +1206,7 @@ test.describe('First table touch path', () => {
     await page.getByRole('link', { name: /Back to My Lesson/i }).tap();
     await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[4].id));
     await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-    await path.getByText('Explore the optional five-skill path').tap();
+    await path.getByText('Explore The Optional Five-Skill Path').tap();
     await expect(path).toContainText(/5 of 5 lessons saved/i);
     await expect(path.getByRole('link', { name: /Play a free practice hand/i })).toHaveAttribute('href', /mode=free/);
   });
@@ -1214,7 +1214,7 @@ test.describe('First table touch path', () => {
   test('five-skill guest links preserve the selected lesson through sign-in', async ({ page }) => {
     await gotoReady(page, BASE + '/hub/poker-academy#first-table');
     const path = page.getByRole('region', { name: /Five skills for your first table/i });
-    await path.getByText('Explore the optional five-skill path').tap();
+    await path.getByText('Explore The Optional Five-Skill Path').tap();
     await expect(path.getByRole('link', { name: /Try free play/i })).toHaveAttribute('href', /felt-lab.*mode=free/);
     await path.getByRole('link', { name: /Start the five skills/i }).tap();
     await expect(page.getByRole('link', { name: 'Sign In To Continue' })).toHaveAttribute(
@@ -1235,7 +1235,7 @@ test.describe('First table touch path', () => {
     await expect(page.getByRole('status').filter({hasText: /reconnect and save again/i})).toBeVisible();
     await gotoReady(page, BASE + '/hub/poker-academy#first-table');
     const section = (tab: Page) => tab.getByRole('region', { name: /Five skills for your first table/i });
-    await section(page).getByText('Explore the optional five-skill path').tap();
+    await section(page).getByText('Explore The Optional Five-Skill Path').tap();
     await expect(section(page)).toContainText(/0 of 5 lessons saved/i);
     await section(page).getByRole('link', {name: /Start the five skills/i}).tap();
     await page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Check', exact: true }).tap();
@@ -1243,13 +1243,13 @@ test.describe('First table touch path', () => {
     await save.tap();
     await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[1].id));
     await gotoReady(page, BASE + '/hub/poker-academy#first-table');
-    await section(page).getByText('Explore the optional five-skill path').tap();
+    await section(page).getByText('Explore The Optional Five-Skill Path').tap();
     await expect(section(page)).toContainText(/1 of 5 lessons saved/i);
     const other = await context.newPage();
     await page.close();
     await installMockAuthAndAcademyRoutes(other, '00000000-0000-4000-8000-00000000a002');
     await gotoReady(other, BASE + '/hub/poker-academy#first-table');
-    await section(other).getByText('Explore the optional five-skill path').tap();
+    await section(other).getByText('Explore The Optional Five-Skill Path').tap();
     await expect(section(other)).toContainText(/0 of 5 lessons saved/i);
     await other.close();
   });
