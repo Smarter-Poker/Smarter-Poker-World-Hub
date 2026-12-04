@@ -336,7 +336,8 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'reopening results exceeded the read-only recovery path');
         entry.recoveryVerified = true;
         entry.stage = 'return-to-catalog';
-        await results.getByRole('button', { name: /Back To Training/i }).click({ timeout: ANSWER_TIMEOUT });
+        const back = results.locator('.sp-arena-review__header').getByRole('button', { name: '← Back', exact: true });
+        await back.click({ timeout: ANSWER_TIMEOUT });
         await page.waitForURL(candidate => candidate.origin === origin
           && candidate.pathname === entryUrl.pathname && candidate.searchParams.get('resumeCatalog') === '1',
         { timeout: ANSWER_TIMEOUT });

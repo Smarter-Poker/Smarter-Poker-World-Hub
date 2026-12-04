@@ -255,3 +255,10 @@ test('warmup opens and reopens against the new document’s own progress receipt
   assert.equal((await openWarmupProgress(page, origin, AUDIT_UUID)).summary.dueWarmupCount, 0);
   await assert.rejects(openWarmupProgress(page, origin, 'wrong-account'));
 });
+
+test('Results recovery uses the dedicated header Back action and verifies catalog search', () => {
+  const runner = readFileSync(new URL('../scripts/ci/training-catalog-live.mjs', import.meta.url), 'utf8');
+  assert.match(runner, /\.sp-arena-review__header.*name: '← Back', exact: true/);
+  assert.match(runner, /candidate\.searchParams\.get\('resumeCatalog'\) === '1'/);
+  assert.match(runner, /input\.value === name/);
+});
