@@ -429,7 +429,8 @@ function GodModeArenaInner({
     loading,
     error,
     answerSaveError,
-    answerSaveRetrying,
+    answerSavePending,
+    answerSaveCanRetry,
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
@@ -450,6 +451,7 @@ function GodModeArenaInner({
     gameComplete,
     levelPassed,
     diamondsEarned,
+    diamondDailyCapReached,
     // GTOW scoring
     moveClassification,
     evLoss,
@@ -1025,6 +1027,11 @@ function GodModeArenaInner({
   // Session timer
   const sessionStartRef = useRef(Date.now());
   const [sessionElapsed, setSessionElapsed] = useState(0);
+  const resultsHeadingRef = useRef(null);
+
+  useEffect(() => {
+    if (gameComplete && isFocused) resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [gameComplete, isFocused]);
 
   // Update elapsed time when review screen shows
   useEffect(() => {
@@ -1402,7 +1409,14 @@ function GodModeArenaInner({
           <button type="button" className="sd-button" onClick={onExit} style={styles.reviewBackBtn}>
             ← Back
           </button>
-          <h1 className="sp-arena-review__title sd-section-title" style={{ ...styles.reviewTitle, margin: 0 }}>Session Results</h1>
+          <h1
+            ref={resultsHeadingRef}
+            tabIndex={-1}
+            className="sp-arena-review__title sd-section-title"
+            style={{ ...styles.reviewTitle, margin: 0 }}
+          >
+            Session Results
+          </h1>
           <div
             style={{
               fontSize: 12,
@@ -1679,7 +1693,9 @@ function GodModeArenaInner({
                     ) : null;
                   })()}
                   <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: '.08em' }}>
-                    SERVER SETTLED
+                    {diamondDailyCapReached
+                      ? 'Session saved. Daily Diamond limit reached.'
+                      : 'Session saved'}
                   </div>
                 </div>
               </motion.div>
@@ -3863,6 +3879,9 @@ function GodModeArenaInner({
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
   const hasFullScreenUI = FULL_SCREEN_UI_GAMES.includes(gameId);
+  const answerSaveState = answerSavePending
+    ? (answerSaveRequiresRefresh ? 'loading-hand' : 'saving')
+    : (answerSaveError ? 'error' : 'ready');
   const answerSaveNotice = answerSaveError ? (
     <div
       role="alert"
@@ -3892,13 +3911,13 @@ function GodModeArenaInner({
         <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45 }}>
           {answerSaveRequiresRefresh
             ? 'No Result Was Recorded. Load A Fresh Signed Hand To Continue.'
-            : 'Your Result Is Still Open. Retry The Same Save Before Moving To The Next Question.'}
+            : answerSaveError}
         </div>
       </div>
-      <button
+      {answerSaveCanRetry && <button
         type="button"
         onClick={retryAnswerPersistence}
-        disabled={answerSaveRetrying}
+        disabled={answerSavePending}
         data-testid="training-answer-retry-save"
         style={{
           minWidth: 112,
@@ -3907,14 +3926,14 @@ function GodModeArenaInner({
           background: 'linear-gradient(180deg, #7f2630, #3b1017)',
           color: '#fff',
           fontWeight: 850,
-          cursor: answerSaveRetrying ? 'wait' : 'pointer',
-          opacity: answerSaveRetrying ? .7 : 1,
+          cursor: answerSavePending ? 'wait' : 'pointer',
+          opacity: answerSavePending ? .7 : 1,
         }}
       >
-        {answerSaveRetrying
+        {answerSavePending
           ? (answerSaveRequiresRefresh ? 'Loading…' : 'Saving…')
           : (answerSaveRequiresRefresh ? 'Load Fresh Hand' : 'Retry Save')}
-      </button>
+      </button>}
     </div>
   ) : null;
   const transitionKind = transitionError?.kind || 'next-hand';
@@ -4496,6 +4515,7 @@ function GodModeArenaInner({
                   totalQuestions={totalQuestions}
                   onAnswer={handleSubmitAnswer}
                   showFeedback={showFeedback}
+                  answerSaveState={answerSaveState}
                   feedbackResult={feedbackResult}
                   explanation={explanation}
                   structuredExplanation={structuredExplanation}
@@ -4601,6 +4621,7 @@ function GodModeArenaInner({
             totalQuestions={totalQuestions}
             onAnswer={handleSubmitAnswer}
             showFeedback={showFeedback}
+            answerSaveState={answerSaveState}
             feedbackResult={feedbackResult}
             explanation={explanation}
             moveClassification={moveClassification}

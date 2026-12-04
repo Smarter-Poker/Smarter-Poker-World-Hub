@@ -23,7 +23,10 @@ function compile(path, resolve, jsx = ts.JsxEmit.React) {
         fileName: 'fixture.jsx', compilerOptions: { jsx, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(resolve, module, module.exports);
+    const dependencies = name => name.endsWith('/InvoiceReceiptDetails')
+        ? compile('../src/components/messenger/InvoiceReceiptDetails.jsx', dep => dep.endsWith('/invoiceDisplay.mjs') ? display : resolve(dep))
+        : resolve(name);
+    new Function('require', 'module', 'exports', code)(dependencies, module, module.exports);
     return module.exports;
 }
 

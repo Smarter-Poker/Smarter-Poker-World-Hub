@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows, weeklyInvoiceCalculation,
     INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
+    invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
     isAwaitingConfirmation, isPayableInvoiceMeta } from '../../lib/accountingMessage.mjs';
 
 const periodDay = value => { const time = Date.parse(value); return Number.isFinite(time) ? new Date(time).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' }) : 'Unavailable'; };
@@ -61,8 +61,9 @@ export function InvoiceCalculation({ lines, theme: C, open = false }) {
 // written so the reader sees who owes whom, how much, for which week and by
 // when before anything else. `row` is the live receivables row, or the
 // message-only fallback while the live status loads or is unavailable.
-export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null }) {
+export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null, renderReceipts = null }) {
     if (!row) return null;
+    const viewerHeadline = invoiceViewerHeadline(row);
     const headline = invoiceHeadline(row);
     const week = invoiceWeekLabel(row.period_start, row.period_end);
     const due = invoiceDueLabel(row.due_at);
@@ -82,13 +83,13 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{row.title}</div>
         {headline && <div style={{ fontSize: 14, marginTop: 12, fontWeight: 600 }}>{headline}</div>}
         <div style={{ fontSize: variant === 'compact' ? 24 : 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: headline ? 2 : 12, lineHeight: 1.2 }}>
-            {formatInvoiceAmount(invoiceHeadlineAmount(row))} <span style={{ fontSize: 13, fontWeight: 600, ...quiet }}>Chips</span>
+            {viewerHeadline || <>{formatInvoiceAmount(invoiceHeadlineAmount(row))} <span style={{ fontSize: 13, fontWeight: 600, ...quiet }}>Chips</span></>}
         </div>
         <dl style={{ margin: '12px 0 0' }}>
             <div style={fact}><dt style={quiet}>Week</dt><dd style={{ margin: 0, textAlign: 'right' }}>{week || 'Not Available'}</dd></div>
             <div style={fact}><dt style={quiet}>Due</dt><dd style={{ margin: 0, textAlign: 'right' }}>{due || 'No Due Date'}</dd></div>
-            <div style={{ ...fact, borderBottom: 'none' }}><dt style={quiet}>Status</dt><dd style={{ margin: 0, textAlign: 'right' }}>
-                <InvoiceStatusPill row={row} label={loading && !row.status ? 'Checking Status' : null} /></dd></div>
+            {invoiceStatusDisplay(row).label !== viewerHeadline && <div style={{ ...fact, borderBottom: 'none' }}><dt style={quiet}>Status</dt><dd style={{ margin: 0, textAlign: 'right' }}>
+                <InvoiceStatusPill row={row} label={loading && !row.status ? 'Checking Status' : null} /></dd></div>}
         </dl>
         {notice && <p role="status" style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0 0' }}>Needs Reconciliation · These Posted Amounts Are Not A Certified Settlement.</p>}
         {!calculation && row.purpose && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '10px 0 0', ...quiet }}>{row.purpose}</p>}
@@ -97,7 +98,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
                 <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
                 <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>{content}</div>
             </details> : null}
-        {known && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        {known && !viewerHeadline && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             {[['Paid', row.paid], ['Remaining', row.remaining]].map(([label, value]) => <div key={label} style={{ flex: 1, minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: '6px 10px' }}>
                 <div style={{ fontSize: 11, ...quiet }}>{label}</div>
                 <div style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceAmount(value)}</div>
@@ -107,7 +108,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
             <MarkPaidControl theme={C} block confirmLabel={invoiceConfirmLabel(row)} onConfirm={onMarkPaid} />
         </div>}
         {known && isAwaitingConfirmation(row) && <p style={{ fontSize: 13, margin: '12px 0 0', fontWeight: 600, color: INVOICE_TONES.warning }}>{invoiceAwaitingLabel(row)}</p>}
-        {receipts.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>
+        {renderReceipts ? renderReceipts(row) : receipts.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>
             {receipts.map((receipt, index) => <li key={index} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, padding: '4px 0', ...quiet }}>
                 <span>{invoiceReceiptLine(receipt)}</span><span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceChips(receipt.amount)}</span>
             </li>)}

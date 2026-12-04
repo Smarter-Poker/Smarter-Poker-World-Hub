@@ -1,0 +1,53 @@
+import React, { useEffect, useState } from 'react';
+import { authedFetch } from '../../lib/authUtils';
+import RangeGrid from './RangeGrid';
+import { getAllHands } from '../../utils/trainingApiUtils';
+import { chartHandMix } from '../../lib/training/chartHandMix.mjs';
+
+const presentation = {
+    call: { label: 'Call', short: 'Call', color: '#2978da' },
+    all_in: { label: 'All-In', short: 'All-In', color: '#2978da' },
+    fold: { label: 'Fold', short: 'Fold', color: '#64798a' },
+};
+
+export default function AnsweredChartRange({ scenario, heroHand }) {
+    const identity = scenario.chartScenarioHash;
+    const artifact = scenario.chartArtifactId;
+    const [range, setRange] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const [request, setRequest] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        async function load() {
+            setRange(null);
+            setFailed(false);
+            const [kind, gameType, villainAction, heroPosition, stackDepth] = String(identity).split('|');
+            if (kind !== 'chart' || !artifact || !stackDepth) throw new Error('Missing chart identity');
+            const query = new URLSearchParams({ gameType, villainAction, heroPosition, stackDepth });
+            const response = await authedFetch('/api/training/pushfold-chart-library?' + query, { signal: controller.signal });
+            if (!response.ok) throw new Error('Chart unavailable');
+            const payload = await response.json();
+            const row = payload.authority === 'CHART_AUDITED' && payload.charts?.find(chart =>
+                (chart.chart_id || identity) === artifact && chart.game_type === gameType &&
+                chart.hero_position === heroPosition && chart.villain_action === villainAction &&
+                String(chart.stack_depth) === stackDepth);
+            if (!row?.hand_matrix || !Object.keys(row.hand_matrix).length) throw new Error('Missing chart');
+            const facingJam = scenario.chartNode === 'facing_jam';
+            const action = facingJam ? 'call' : 'all_in';
+            const grid = Object.fromEntries(getAllHands().map(hand => {
+                const mix = chartHandMix(row.hand_matrix[hand], facingJam);
+                return [hand, { [action]: mix.play * 100, fold: mix.fold * 100 }];
+            }));
+            if (!controller.signal.aborted) setRange({ grid, action });
+        }
+        load().catch(() => { if (!controller.signal.aborted) setFailed(true); });
+        return () => controller.abort();
+    }, [identity, artifact, scenario.chartNode, request]);
+
+    if (failed) return <p role="status">The Chart For This Hand Is Unavailable. <button type="button" onClick={() => setRequest(value => value + 1)}>Retry Chart</button></p>;
+    if (!range) return <p role="status">Loading The Chart For This Hand…</p>;
+    return <div data-training-answered-chart={identity}>
+        <RangeGrid gridData={range.grid} actions={[range.action, 'fold']} actionPresentation={presentation}
+            compact cellSize={27} heroHand={heroHand} />
+    </div>;
+}

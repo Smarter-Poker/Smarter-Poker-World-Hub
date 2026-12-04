@@ -69,7 +69,7 @@ async function readHealth() {
   return { ok: response.ok && body?.status === 'ok', sha: normaliseSha(body?.commitSha), deploymentId: String(body?.deploymentId || '') };
 }
 
-async function guardPage(page: Page): Promise<Guard> {
+async function guardPage(page: Page, gradeGate?: Promise<void>): Promise<Guard> {
   const guard: Guard = { pageErrors: [], trainingPlay: [], spend: [], outsideWrites: [], shell: [], telemetry: 0, sessionRefreshes: 0 };
   await installRealtimeSessionGuard(page.context());
   // The page tutorial prompt is a local-only first-visit card; mark it seen so
@@ -80,13 +80,17 @@ async function guardPage(page: Page): Promise<Guard> {
       localStorage.setItem('training_tutorial_seen_v1:prompt', '1');
     } catch {}
   });
-  await page.context().route('**/*', (route) => {
+  await page.context().route('**/*', async (route) => {
     const request = route.request();
     const kind = classifyTrainingRequest(request.method(), request.url(), request.headers());
     if (kind === 'read') return route.continue();
     if (kind === 'session') { guard.sessionRefreshes += 1; return route.continue(); }
     const label = describeRequest(request.method(), request.url());
-    if (kind === 'training-play') { guard.trainingPlay.push(label); return route.continue(); }
+    if (kind === 'training-play') {
+      guard.trainingPlay.push(label);
+      if (gradeGate && new URL(request.url()).pathname === '/api/training/record-question') await gradeGate;
+      return route.continue();
+    }
     if (kind === 'spend') guard.spend.push(label);
     else if (kind === 'outside-write') guard.outsideWrites.push(label);
     else if (kind === 'shell') guard.shell.push(label);
@@ -345,7 +349,9 @@ test('lobby: the push/fold game is labelled Computed Push/Fold and the Question 
 
 for (const game of PUSHFOLD_GAMES) {
   test(`${game.gameId}: the first question is a two-answer push/fold decision and it is graded with an explanation`, async ({ page }, testInfo) => {
-    const guard = await guardPage(page);
+    let releaseGrade = () => {};
+    const gradeGate = game.gameId === 'mtt-001' ? new Promise<void>(resolve => { releaseGrade = resolve; }) : undefined;
+    const guard = await guardPage(page, gradeGate);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -394,16 +400,37 @@ for (const game of PUSHFOLD_GAMES) {
       const fold = answers.nth(foldIndex);
       await expect(fold, `the fold answer is not enabled. Found: ${JSON.stringify(question.actions)}`).toBeEnabled({ timeout: 15_000 });
       if (game.gameId === 'mtt-001') {
-        // Start at the question with Safari-sized browser chrome taking up space.
-        // A locator click or scrollIntoView could reach a button through overflow:hidden.
-        await page.setViewportSize({ width: 375, height: 650 });
         await page.evaluate(() => window.scrollTo(0, 0));
+        for (const answer of await answers.all()) await expect(answer).toBeInViewport({ ratio: 1 });
+        const customize = table.locator('[data-customize-table-toggle]');
+        const units = table.locator('[data-unit-toggle-entry="toolbar"]').first();
+        await expect(customize).toHaveAttribute('aria-expanded', 'false');
+        await expect(units).toBeHidden();
+        await customize.click();
+        await expect(units).toBeVisible();
+        await customize.click();
+        await expect(table.locator('[data-training-seat-folded="true"] [data-seat-stack-display]:visible')).toHaveCount(0);
+        const definition = page.getByRole('button', { name: 'Define BB', exact: true }).last();
+        await definition.click();
+        await expect(page.locator('[data-training-term-definition]')).toContainText('Big blind');
+        await definition.click();
+        // A short viewport forces the document to scroll even with the compact felt.
+        await page.setViewportSize({ width: 375, height: 420 });
+        await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
         await expect(fold).not.toBeInViewport({ ratio: 1 });
         await page.keyboard.press('PageDown');
         await expect(fold).toBeInViewport({ ratio: 1 });
         receipt.scrolledToAnswer = true;
       }
       await fold.click();
+      if (gradeGate) {
+        try {
+          await expect(table.locator('[data-training-answer-status="saving"]')).toBeVisible();
+          for (const answer of await answers.all()) await expect(answer).toBeDisabled();
+        } finally {
+          releaseGrade();
+        }
+      }
 
       const result = page.locator('[data-training-result-popup][data-training-feedback="verdict"]').first();
       const saveError = page.locator('[data-testid="training-answer-save-error"], [data-testid="training-transition-error"]').first();
@@ -430,6 +457,32 @@ for (const game of PUSHFOLD_GAMES) {
       const after = await readQuestion(page);
       expect(after.rangeInputs, 'a slider appeared with the result').toBe(0);
       expect(after.sizingPresets, 'a sizing preset row appeared with the result').toEqual([]);
+
+      if (game.gameId === 'mtt-001') {
+        await expect(page.locator('[data-startup-prompt="install"]')).toHaveCount(0);
+        await expect(result).toBeFocused();
+        await expect(result.locator('[data-training-takeaway]')).toBeVisible();
+        const body = result.locator('[data-training-feedback-body]');
+        await body.focus();
+        await page.keyboard.press('PageDown');
+        await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        await result.getByRole('button', { name: 'View This Chart' }).click();
+        const chart = result.locator('[data-training-answered-chart]');
+        await expect(chart.getByRole('button', { name: 'Inspect Q6s', exact: true })).toBeVisible();
+        await chart.getByRole('button', { name: 'Inspect Q6s', exact: true }).click();
+        await expect(chart.getByRole('region', { name: 'Q6s strategy' })).toContainText('%');
+        await result.locator('[data-training-next-decision]').click();
+        await expect(table).toHaveAttribute('data-training-question-number', '2');
+        const nextQuestion = table.locator('[data-training-question-text]').first();
+        await expect(nextQuestion).toBeFocused();
+        await expect(nextQuestion).toBeInViewport({ ratio: 1 });
+        expect(guard.trainingPlay.filter(label => label.includes('/record-question'))).toHaveLength(1);
+        await expect.poll(() => nextQuestion.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + 2));
+        })).toBe(true);
+        receipt.reachedNextQuestion = true;
+      }
 
       expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
       expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);

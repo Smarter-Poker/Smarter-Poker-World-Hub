@@ -9,8 +9,12 @@ import { TRAINING_SEAT_CONFIGS } from '../src/lib/training/clubArenaTableGeometr
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { runInThisContext } from 'node:vm';
 import {
   CHART_SEAT_ORDER,
+  chartOptionPresentation,
   chartScenarioFields,
   chartTableSize,
   deriveChartTable,
@@ -215,7 +219,97 @@ test('the felt draws a chart question from that table and nothing else changes',
   assert.match(table, /if \(chartTable\) return chartTable\.subtitle;/);
   assert.match(table, /if \(visibleBoard\.length > 0 \|\| chartTable\) \{/);
   // The mode chip follows the seat count, so three seats read 3-Max.
-  assert.match(table, /playerCount === 9 \? '9-Max' : playerCount === 3 \? '3-Max' : playerCount === 2 \? 'Heads-Up' : '6-Max'/);
+  assert.match(table, /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Max`/);
   // Every chart branch is gated on chartTable: a non-chart question takes none.
   assert.equal(deriveChartTable({ street: 'preflop', heroPosition: 'CO', stackDepth: 20, tableSize: 9 }, { optionIds: ['all_in', 'fold'] }), null);
+});
+
+
+test('call labels show only payable chips and keep the signed option ID across unit changes', () => {
+  const option = Object.freeze({ id: 'call', text: 'Yes' });
+  for (const [heroSeat, anteBb, equalStackBb, due] of [
+    ['BB', 1, 10, 8], ['BB', 0, 10, 9], ['SB', 1, 10, 9.5], ['CO', 1, 10, 10],
+  ]) {
+    const table = { chartNode: 'facing_jam', heroSeat, anteBb, equalStackBb };
+    for (const fmt of [v => v + ' BB', v => v * 100 + ' CHIPS', v => '$' + v * 2]) {
+      assert.deepEqual(chartOptionPresentation(table, option, fmt), { id: 'call', text: 'Call ' + fmt(due), chartAmountBb: due });
+      assert.deepEqual(chartOptionPresentation(table, { id: 'fold', text: 'No' }, fmt), { id: 'fold', text: 'Fold' });
+    }
+  }
+  for (const chartNode of ['first_in', 'facing_raise']) {
+    const table = { chartNode, heroSeat: 'SB', anteBb: 1, equalStackBb: 12 };
+    assert.deepEqual(chartOptionPresentation(table, { id: 'all_in', text: 'Push All-In' }, String),
+      { id: 'all_in', text: 'All-in', chartAmountBb: 11.5 });
+  }
+  assert.equal(chartOptionPresentation(null, option, String), option);
+});
+
+test('answered chart retries until it receives the matching audited artifact and exposes sparse folds', async (t) => {
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const component = fileURLToPath(new URL('../src/components/training/AnsweredChartRange.jsx', import.meta.url));
+  const compiled = require('esbuild').buildSync({
+    entryPoints: [component], platform: 'node', format: 'cjs', bundle: true, packages: 'external', external: ['../../lib/authUtils'], write: false,
+  }).outputFiles[0].text;
+  const mod = { exports: {} };
+  const requireComponent = id => id === '../../lib/authUtils' ? { authedFetch: (...args) => fetch(...args) } : require(id);
+  runInThisContext(`(function(require,module,exports){${compiled}\n})`)(requireComponent, mod, mod.exports);
+  const AnsweredChartRange = mod.exports.default;
+  const scenario = {
+    chartScenarioHash: 'chart|Tournament_9max_bba|sb_push|BB|10',
+    chartArtifactId: 'answered-row',
+    chartNode: 'facing_jam',
+  };
+  const row = {
+    chart_id: 'answered-row', game_type: 'Tournament_9max_bba', villain_action: 'sb_push',
+    hero_position: 'BB', stack_depth: 10, hand_matrix: { AA: { call: 1 }, AQs: { fold: 0.25 } },
+  };
+  const responses = [
+    { authority: 'CHART_AUDITED', charts: [{ ...row, chart_id: 'another-row' }] },
+    { authority: 'UNVERIFIED', charts: [row] },
+    { authority: 'CHART_AUDITED', charts: [row] },
+  ];
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    requests.push(new URL(url, 'https://example.test'));
+    assert.equal(signal.aborted, false);
+    return { ok: true, json: async () => responses.shift() };
+  });
+  let tree;
+  await act(async () => {
+    tree = create(React.createElement(AnsweredChartRange, { scenario, heroHand: 'Q6s' }));
+  });
+  t.after(() => act(() => tree.unmount()));
+  for (let i = 0; i < 2; i++) {
+    assert.match(tree.root.findByProps({ role: 'status' }).children[0], /unavailable/i);
+    assert.equal(tree.root.findAllByProps({ 'aria-label': 'Inspect Q6s' }).length, 0);
+    const retry = tree.root.findByType('button');
+    assert.equal(retry.children.join(''), 'Retry Chart');
+    await act(async () => retry.props.onClick());
+  }
+  assert.equal(requests.length, 3);
+  for (const request of requests) {
+    assert.equal(request.pathname, '/api/training/pushfold-chart-library');
+    assert.deepEqual(Object.fromEntries(request.searchParams), {
+      gameType: row.game_type, villainAction: row.villain_action, heroPosition: 'BB', stackDepth: '10',
+    });
+  }
+  const grid = tree.root.find(node => Boolean(node.props.gridData));
+  assert.equal(Object.keys(grid.props.gridData).length, 169);
+  assert.deepEqual(grid.props.gridData.AA, { call: 100, fold: 0 });
+  assert.deepEqual(grid.props.gridData.AQs, { call: 75, fold: 25 });
+  assert.deepEqual(grid.props.gridData.Q6s, { call: 0, fold: 100 });
+  const cell = tree.root.findByProps({ 'aria-label': 'Inspect Q6s' });
+  act(() => cell.props.onClick());
+  assert.ok(tree.root.findByProps({ 'aria-label': 'Q6s strategy' }));
+});
+
+test('Training names card groups and reads card ranks and suits aloud', () => {
+  const table = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(table, /role="group" aria-label="Your hole cards"[\s\S]*?alt=\{cardName\(card\)\}/);
+  assert.match(table, /role="group" aria-label="Community cards"[\s\S]*?alt=\{cardName\(card\)\}/);
+  const arena = read('src/components/training/GodModeArena.jsx');
+  assert.match(arena, /gameComplete && isFocused\) resultsHeadingRef.current\?\.focus/);
+  assert.match(arena, /<h1\s+ref=\{resultsHeadingRef\}\s+tabIndex=\{-1\}[\s\S]*?Session Results/);
 });

@@ -235,7 +235,8 @@ test('completion rewards displayed by the Arena come only from the settled serve
   assert.match(hook, /setGameComplete\(true\)[\s\S]*try \{[\s\S]*trainingSounds\.play[\s\S]*catch \(soundError\)[\s\S]*Completion sound failed \(non-critical\)/);
   assert.match(arena, /diamondReward: diamondsEarned/);
   assert.match(arena, /const totalReward = Number\(diamondsEarned\) \|\| 0/);
-  assert.match(arena, /SERVER SETTLED/);
+  assert.match(hook, /setDiamondDailyCapReached\(completion\.rewardVerdict\?\.reason === 'daily_cap'\s*&& completion\.rewardVerdict\.success === false\)/);
+  assert.match(arena, /diamondDailyCapReached\s*\? 'Session saved\. Daily Diamond limit reached\.'/);
   assert.doesNotMatch(arena, /calculateSessionDiamonds|getDiamondReward|checkSpeedBonus|speedBonusDiamonds/);
 });
 

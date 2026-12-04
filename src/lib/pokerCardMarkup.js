@@ -195,8 +195,10 @@ const CARD_LABEL = /(\s*\|\s*)?\b(Hand|Board)\s+$/;
 // hearts"), and with a maxLength the text is cut between whole cards, never
 // inside one, so a share link can neither leak "[[sp-card:" nor end mid-card.
 export function readablePokerText(text, maxLength = Infinity) {
-  const tokens = tokenizePokerText(typeof text === 'string' ? text : '');
+  const value = typeof text === 'string' ? text : '';
   const limit = Number.isFinite(maxLength) ? Math.max(0, Math.floor(maxLength)) : Infinity;
+  if (!containsPokerCards(value)) return value.slice(0, limit);
+  const tokens = tokenizePokerText(value);
   let result = '';
   let lead = '';
   for (let index = 0; index < tokens.length; index += 1) {

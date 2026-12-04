@@ -91,6 +91,7 @@ export default function GameUIRouter({
     totalQuestions,
     onAnswer,
     showFeedback,
+    answerSaveState,
     feedbackResult,
     explanation,
     structuredExplanation = null,
@@ -189,6 +190,7 @@ export default function GameUIRouter({
             totalQuestions={totalQuestions}
             onAnswer={onAnswer}
             showFeedback={showFeedback}
+            answerSaveState={answerSaveState}
             feedbackResult={feedbackResult}
             explanation={explanation}
             structuredExplanation={structuredExplanation}

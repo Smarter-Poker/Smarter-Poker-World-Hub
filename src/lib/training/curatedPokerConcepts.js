@@ -11,6 +11,7 @@
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
+import { PLO4_CASH_MATH_QUESTION_SUFFIX } from './cacheContract.mjs';
 import {
   buildComboCountingDrill,
   buildLateRegIcmDrill,
@@ -439,7 +440,8 @@ export function generateCuratedPokerConceptBatch({
     const posSuffix = Array.isArray(effectivePositions) && effectivePositions.length === 1
       ? `_${String(heroPosition).toLowerCase()}`
       : '';
-    const id = `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
+    const mathRevision = exactMathDrill && gIdLower === 'cash-005' ? PLO4_CASH_MATH_QUESTION_SUFFIX : '';
+    const id = `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}${mathRevision}`;
     if (excludedIds.has(id)) continue;
     const variantTitle = isFixedLimit
       ? `Fixed-Limit ${effectiveVariant.toUpperCase()} (1 BB / 2 BB Cap 4)`
