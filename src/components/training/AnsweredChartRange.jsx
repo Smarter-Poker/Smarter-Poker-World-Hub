@@ -43,8 +43,8 @@ export default function AnsweredChartRange({ scenario, heroHand }) {
         return () => controller.abort();
     }, [identity, artifact, scenario.chartNode, request]);
 
-    if (failed) return <p role="status">The chart for this hand is unavailable. <button type="button" onClick={() => setRequest(value => value + 1)}>Retry Chart</button></p>;
-    if (!range) return <p role="status">Loading the chart for this hand…</p>;
+    if (failed) return <p role="status">The Chart For This Hand Is Unavailable. <button type="button" onClick={() => setRequest(value => value + 1)}>Retry Chart</button></p>;
+    if (!range) return <p role="status">Loading The Chart For This Hand…</p>;
     return <div data-training-answered-chart={identity}>
         <RangeGrid gridData={range.grid} actions={[range.action, 'fold']} actionPresentation={presentation}
             compact cellSize={27} heroHand={heroHand} />

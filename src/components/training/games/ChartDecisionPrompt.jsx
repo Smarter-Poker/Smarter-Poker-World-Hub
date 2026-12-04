@@ -53,12 +53,12 @@ export default function ChartDecisionPrompt({ table, cards, scenario, history })
                 ))} ({hero}). {decision}
             </h2>
             <div data-training-question-context="true" className={styles.facts}>
-                {table.tableSize}-handed · {table.equalStackBb} {term('BB')} stacks · {table.anteBb ? <>{table.anteBb} BB {term('ante')}</> : 'No ante'}
-                {scenario?.isPKO && <> · +{scenario.bountyBb} BB bounty per knockout</>}
+                {table.tableSize}-Handed · {table.equalStackBb} {term('BB')} Stacks · {table.anteBb ? <>{table.anteBb} BB {term('ante')}</> : 'No ante'}
+                {scenario?.isPKO && <> · +{scenario.bountyBb} BB Bounty Per Knockout</>}
             </div>
             <div className={styles.details}>
                 {behind ? `${behind} ${behind === 1 ? 'player' : 'players'} behind you` : 'You close the action'}
-                <details><summary>Hand history</summary><p>{history}</p></details>
+                <details><summary>Hand History</summary><p>{history}</p></details>
             </div>
             <div id={definitionId} role="status" data-training-term-definition="true">
                 {definition && <p>{definitions[definition]}</p>}
