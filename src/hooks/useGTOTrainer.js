@@ -32,6 +32,7 @@ import {
   rememberTrainingAttempt,
   trainingAttemptBrowserStorage,
   trainingAttemptResumeKey,
+  trainingDailyCapNotice,
   trainingReplayQuestion,
 } from '../lib/training/browserAttemptResume.mjs';
 import {
@@ -1253,6 +1254,8 @@ export default function useGTOTrainer(
               ? Math.max(0, Number(answer.optimalFrequency) - Number(answer.selectedFrequency)) : 0,
             handData: {
               handId: `q_${effectiveLevel}_${answer.handOrdinal}`,
+              handOrdinal: answer.handOrdinal,
+              isCorrect: answer.isCorrect,
               questionId: answer.questionId,
               action: answer.answerId,
               street: answer.street,
@@ -1273,8 +1276,7 @@ export default function useGTOTrainer(
           setRestoredResults(saved.state === 'complete');
           setLevelPassed(Boolean(completion.passed));
           setDiamondsEarned(Number(completion.diamondsEarned) || 0);
-          setDiamondDailyCapReached(completion.rewardVerdict?.reason === 'daily_cap'
-            && completion.rewardVerdict.success === false);
+          setDiamondDailyCapReached(trainingDailyCapNotice(trainingAttemptBrowserStorage(), resumeKey, resume, completion));
           setGameComplete(true);
         } else {
           setPreloadedQuestions([...Array(saved.answeredHands).fill(null), ...saved.questions]);
@@ -2226,6 +2228,8 @@ export default function useGTOTrainer(
           // nextQuestion increments it and advanceToNextStreet deliberately
           // never touches it. Key off that and nothing else.
           handId: `q_${selectedLevel}_${questionNumber}`,
+          handOrdinal: gradingContext.handOrdinal,
+          isCorrect,
           heroCards: currentQuestion.heroCards || scenario.heroHand,
           board: scenario.board,
           heroPosition: scenario.heroPosition || scenario.position,
@@ -3062,6 +3066,8 @@ export default function useGTOTrainer(
     // one database transaction. The analytics projection is a second
     // idempotent server-derived operation over that completed attempt.
     const completion = await postAttempt('/api/training/save-progress', 'Training completion');
+    const dailyCapNotice = trainingDailyCapNotice(trainingAttemptBrowserStorage(), resumeKey,
+      { attemptId, sessionId: requestLease.sessionId }, completion);
     await postAttempt('/api/training/save-session', 'Training analytics');
     if (!isTrainingLeaseActive(requestLease)) {
       throw new Error('The Training session changed while completion was being verified.');
@@ -3094,8 +3100,8 @@ export default function useGTOTrainer(
     } catch (busError) {
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
     }
-    return completion;
-  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, selectedLevel, userId]);
+    return { ...completion, dailyCapNotice };
+  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, resumeKey, selectedLevel, userId]);
   completeResumedAttemptRef.current = saveProgress;
 
   /**
@@ -3255,8 +3261,7 @@ export default function useGTOTrainer(
         setIsMultiStreetActive(false);
         multiStreetHandRef.current = null;
         setDiamondsEarned(Number(completion.diamondsEarned) || 0);
-        setDiamondDailyCapReached(completion.rewardVerdict?.reason === 'daily_cap'
-          && completion.rewardVerdict.success === false);
+        setDiamondDailyCapReached(completion.dailyCapNotice);
         setLevelPassed(passed);
         setGameComplete(true);
         if (pvpMatchCode && pvpSettledCodeRef.current !== pvpMatchCode) {
@@ -3431,6 +3436,9 @@ export default function useGTOTrainer(
 
     if (!isTrainingLeaseActive(operationLease)) return;
 
+    // Capture the next batch above before clearing the previous attempt's
+    // scores, replay candidates, feedback and pending writes.
+    resetAttemptRuntimeRef.current();
     activateFreshTrainingSession('level', nextSessionId);
     loadedSessionConfigContractRef.current = createDeliveryFamilyKey(
       gameId,
@@ -3440,15 +3448,6 @@ export default function useGTOTrainer(
     pendingSessionConfigContractRef.current = null;
     setSelectedLevel(nextLevel);
     setLevel(nextLevel);
-    setQuestionNumber(1);
-    setCorrectCount(0);
-    setStreak(0);
-    setGameComplete(false);
-    setRestoredResults(false);
-    setLevelPassed(false);
-    setDiamondsEarned(0);
-    setDiamondDailyCapReached(false);
-    prefetchTriggeredRef.current = false; // Reset for next level
 
     // Background prefetch already created a distinct server-owned attempt for
     // the next level. Adopt that exact attempt instead of minting a duplicate
@@ -3464,20 +3463,12 @@ export default function useGTOTrainer(
       setPreloadedQuestions(prefetchedQuestions);
       setPreloadComplete(true);
       activateNewTrainingQuestion(prefetchedQuestions[0]);
-      if (prefetchedQuestions.length !== effectiveQuestionsPerLevel) {
-        setEffectiveQuestionsPerLevel(prefetchedQuestions.length);
-      }
+      setEffectiveQuestionsPerLevel(prefetchedQuestions.length);
       setLoading(false);
-    } else {
-      setCurrentQuestion(null);
-      setPreloadComplete(false);
-      setLoading(true);
     }
-    nextLevelCacheRef.current = null;
   }, [
     levelPassed,
     selectedLevel,
-    effectiveQuestionsPerLevel,
     activateFreshTrainingSession,
     gameId,
     trainerConfig,
@@ -3887,6 +3878,7 @@ export default function useGTOTrainer(
     // Completion state
     gameComplete,
     restoredResults,
+    replayableMistakeCount: mistakeQuestionsRef.current.length,
     canReplayMistakes: mistakeQuestionsRef.current.length > 0,
     levelPassed,
     diamondsEarned,

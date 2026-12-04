@@ -262,3 +262,51 @@ test('Results recovery uses the dedicated header Back action and verifies catalo
   assert.match(runner, /candidate\.searchParams\.get\('resumeCatalog'\) === '1'/);
   assert.match(runner, /input\.value === name/);
 });
+
+test('resume selects only complete, requested production results at the requested viewport', async () => {
+  const { planCatalogResume } = await import('../scripts/ci/training-catalog-resume.mjs');
+  const url = base.DEPLOYMENT_URL;
+  const sha = base.EXPECTED_SHA;
+  const target = { expected_sha: sha, deployment_url: url, verification: 'results-mobile',
+    catalog: ['a','b','c','d'].map(id => ({ id })) };
+  const pass = id => ({ gameId: id, status: 'passed', recordedDecisions: 20, diamondsEarned: 0, diamondDailyCapRefused: true });
+  const report = { expectedSha: sha, deployment: { version: sha, commitSha: sha, deploymentId: 'dpl_test', deploymentUrl: url },
+    viewport: 'mobile', requestedGames: ['a','b','c','d'], results: [
+      pass('a'), { ...pass('b'), status: 'failed' }, { ...pass('c'), recordedDecisions: 19 }, { ...pass('d'), diamondsEarned: 2 },
+    ] };
+  const all = { ...report, results: report.requestedGames.map(pass) };
+  const plan = (...reports) => planCatalogResume({ ...target, reports });
+  assert.equal(plan(report, { ...all, viewport: 'desktop' }).workflow_inputs.game_ids, 'b,c,d');
+  assert.equal(plan(report, { ...all, verifyRecovery: true }).tested_on_target, 0);
+  assert.equal(plan(all, { ...report, results: [{ ...pass('a'), status: 'failed' }] }).workflow_inputs.game_ids, 'a');
+  assert.deepEqual(plan(report, all), { games: 4, tested_on_target: 4, reviewed_earlier: 0, remaining: 0, workflow_inputs: null });
+  assert.equal(plan({ ...all, verifyRecovery: true,
+    results: [ { ...pass('a'), recoveryVerified: true, catalogReturnVerified: true } ] }).tested_on_target, 1);
+  assert.throws(() => plan({ ...report, results: [pass('not-requested')] }), /unrequested/);
+  assert.throws(() => plan({ ...report, results: [pass('a'), pass('a')] }), /duplicated/);
+  assert.throws(() => plan({ ...report, deployment: { ...report.deployment, version: 'b'.repeat(40) } }), /disagrees/);
+});
+
+test('resume binds cross-build credit to both deployments, individual games and a distinct runtime review', async () => {
+  const { planCatalogResume } = await import('../scripts/ci/training-catalog-resume.mjs');
+  const target = { sha: base.EXPECTED_SHA, url: base.DEPLOYMENT_URL };
+  const older = { sha: 'b'.repeat(40), url: 'https://hub-vanguard-old-smarter-poker.vercel.app' };
+  const makeReport = (build, status) => ({ expectedSha: build.sha, viewport: 'desktop', requestedGames: ['a','b'],
+    deployment: { commitSha: build.sha, version: build.sha, deploymentId: 'dpl_test', deploymentUrl: build.url },
+    results: ['a','b'].map(gameId => ({ gameId, status, recordedDecisions: 20, diamondsEarned: 5, diamondDailyCapRefused: false })) });
+  const report = makeReport(older, 'passed');
+  const review = { from: older, to: target, game_ids: ['a'],
+    source_evidence: 'https://github.com/Smarter-Poker/Smarter-Poker-World-Hub/compare/' + older.sha + '...' + target.sha,
+    runtime_evidence: 'https://example.org/review/production-configuration-and-content' };
+  const plan = (reports, reviews = []) => planCatalogResume({ expected_sha: target.sha, deployment_url: target.url,
+    verification: 'results-desktop', catalog: [{ id: 'a' }, { id: 'b' }], reports, reviews });
+  assert.equal(plan([report]).workflow_inputs.game_ids, 'a,b');
+  assert.equal(plan([makeReport({ ...target, url: older.url }, 'passed')]).tested_on_target, 0);
+  assert.equal(plan([report], [review]).workflow_inputs.game_ids, 'b');
+  assert.equal(plan([report], [review]).reviewed_earlier, 1);
+  assert.equal(plan([makeReport(target, 'failed'), report], [review]).workflow_inputs.game_ids, 'a,b');
+  assert.equal(plan([makeReport({ ...older, url: target.url }, 'passed')], [review]).reviewed_earlier, 0);
+  assert.throws(() => plan([report], [{ ...review, to: older }]), /target deployment differs/);
+  assert.throws(() => plan([report], [{ ...review, runtime_evidence: review.source_evidence }]), /runtime equivalence/);
+  assert.throws(() => plan([report], [{ ...review, game_ids: ['unknown'] }]), /outside the target catalog/);
+});

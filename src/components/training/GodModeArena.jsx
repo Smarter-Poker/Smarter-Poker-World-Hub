@@ -24,6 +24,7 @@ import { useTrainingAnalytics } from './PerformanceTrends';
 import { getSessionToken } from '../../lib/authUtils';
 import {
   handFieldOf,
+  recordedDecisionTakeaway,
   heroPositionOf,
   streetOf,
   playerActionOf,
@@ -491,6 +492,7 @@ function GodModeArenaInner({
     retryLevel,
     retrainMistakes,
     canReplayMistakes,
+    replayableMistakeCount,
     resetGame,
     reloadQuestions,
     // PvP Blitz Match state
@@ -1447,8 +1449,9 @@ function GodModeArenaInner({
           {/* ESSENTIAL RESULT 1: WHAT WAS PRACTICED */}
           {(() => {
             const practicedPreset = resolvePresetForGame(gameId, trainerConfig || {});
-            const topTakeaway = aiCoaching?.headline
-              || (mistakePatterns && mistakePatterns[0]?.tip)
+            const topTakeaway = recordedDecisionTakeaway(handHistory)
+              || mistakePatterns?.[0]?.tip
+              || aiCoaching?.headline
               || (sessionMistakes === 0
                 ? 'Clean session with zero recorded mistakes. Advance or increase difficulty.'
                 : `Completed ${totalQuestions} hands at ${accuracy}% accuracy (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'}).`);
@@ -1512,8 +1515,8 @@ function GodModeArenaInner({
             const primaryLeakBullet = sessionMistakes > 0
               ? (mistakePatterns && mistakePatterns[0]?.tip)
                 || (weakestPosition
-                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded - drill missed spots below)`
-                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} ready for immediate mistake-replay drilling`)
+                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded)`
+                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} recorded`)
               : 'Zero Mistakes Recorded: Ready to advance level or switch to Expert / Blitz pressure';
             return (
               <div
@@ -1547,7 +1550,7 @@ function GodModeArenaInner({
                     <strong>Actionable Fix:</strong> {primaryLeakBullet}
                   </li>
                 </ul>
-                {sessionMistakes > 0 && (
+                {canReplayMistakes && (
                   <button
                     type="button"
                     data-drill-missed-spots-now="true"
@@ -1567,7 +1570,7 @@ function GodModeArenaInner({
                       cursor: 'pointer',
                     }}
                   >
-                    {`Drill My ${sessionMistakes} Missed Spot${sessionMistakes === 1 ? '' : 's'} Now →`}
+                    {`Drill My ${replayableMistakeCount} Missed Spot${replayableMistakeCount === 1 ? '' : 's'} Now →`}
                   </button>
                 )}
               </div>
@@ -3282,7 +3285,7 @@ function GodModeArenaInner({
                   Review Recorded Mistakes ({sessionMistakes})
                 </motion.a>
 
-                {sessionMistakes > 0 && (
+                {canReplayMistakes && (
                   <motion.button
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}

@@ -333,6 +333,8 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
           { completed: true, diamondsEarned: entry.diamondsEarned });
         await results.getByRole('heading', { name: 'Session Results', exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
         await award.waitFor({ timeout: ANSWER_TIMEOUT });
+        const dailyCapNotice = results.getByText('Session saved. Daily Diamond limit reached.', { exact: true });
+        assert.equal(await dailyCapNotice.isVisible(), entry.diamondDailyCapRefused, 'reopening Results changed the daily cap notice');
         assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'reopening results exceeded the read-only recovery path');
         entry.recoveryVerified = true;
         entry.stage = 'return-to-catalog';

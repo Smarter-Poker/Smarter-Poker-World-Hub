@@ -35,6 +35,32 @@ export function rememberTrainingAttempt(storage, key, familyKey, attempt) {
   }
 }
 
+// The server owns the award. The tab remembers only the displayed notice when
+// an idempotent completion or read-only recovery omits the original reason.
+export function trainingDailyCapNotice(storage, key, identity, completion) {
+  const verdict = completion?.rewardVerdict;
+  const zeroAward = completion?.diamondsEarned === 0;
+  const explicitDailyCap = zeroAward && verdict?.success === false
+    && verdict.reason === 'daily_cap' && verdict.awarded === 0;
+  if (!key || !identity?.attemptId || !identity?.sessionId) return explicitDailyCap;
+
+  try {
+    const entry = JSON.parse(storage.getItem(key));
+    if (!entry || entry.attemptId !== identity.attemptId || entry.sessionId !== identity.sessionId) {
+      return explicitDailyCap;
+    }
+    if (verdict != null || !zeroAward) {
+      if (explicitDailyCap) entry.dailyCapNotice = true;
+      else delete entry.dailyCapNotice;
+      storage.setItem(key, JSON.stringify(entry));
+      return explicitDailyCap;
+    }
+    return entry.dailyCapNotice === true;
+  } catch {
+    return explicitDailyCap;
+  }
+}
+
 export function forgetTrainingAttempt(storage, key) {
   if (!key) return;
   try {

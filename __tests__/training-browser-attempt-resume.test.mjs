@@ -6,6 +6,7 @@ import {
   readTrainingAttemptResume,
   rememberTrainingAttempt,
   trainingAttemptResumeKey,
+  trainingDailyCapNotice,
   trainingReplayQuestion,
 } from '../src/lib/training/browserAttemptResume.mjs';
 
@@ -87,4 +88,34 @@ test('replay projects only immutable selectors for wrong opening decisions', () 
   assert.equal(trainingReplayQuestion({ ...answer, decisionOrdinal: 2 }, identity.attemptId), null);
   assert.equal(trainingReplayQuestion({ ...answer, isCorrect: true }, identity.attemptId), null);
   assert.equal(trainingReplayQuestion(answer, 'unknown-attempt'), null);
+});
+
+test('only the confirmed cap notice follows the same account, attempt and session across reload or retry', () => {
+  const entries = new Map();
+  const storage = {
+    getItem: key => entries.get(key),
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key),
+  };
+  const context = { launchId: identity.sessionId, gameId: identity.gameId, userId: 'one', configType: 'catalog-preset' };
+  const key = trainingAttemptResumeKey(context);
+  const capped = { diamondsEarned: 0, rewardVerdict: { success: false, awarded: 0, reason: 'daily_cap' } };
+  const reopened = { diamondsEarned: 0 };
+  rememberTrainingAttempt(storage, key, 'family', identity);
+  assert.equal(trainingDailyCapNotice(storage, key, identity, reopened), false);
+  assert.equal(trainingDailyCapNotice(storage, key, identity, capped), true);
+  assert.deepEqual(readTrainingAttemptResume(storage, key, 'family'), { attemptId: identity.attemptId, sessionId: identity.sessionId });
+  const afterReload = { ...storage };
+  assert.equal(trainingDailyCapNotice(afterReload, key, identity, reopened), true);
+  assert.equal(trainingDailyCapNotice(afterReload, trainingAttemptResumeKey({ ...context, userId: 'two' }), identity, reopened), false);
+  assert.equal(trainingDailyCapNotice(afterReload, key, { ...identity, attemptId: 'another-attempt' }, reopened), false);
+  assert.equal(trainingDailyCapNotice(afterReload, key, { ...identity, sessionId: 'another-session' }, reopened), false);
+  const otherCeiling = { diamondsEarned: 0, rewardVerdict: { ...capped.rewardVerdict, reason: 'monthly_cap' } };
+  assert.equal(trainingDailyCapNotice(afterReload, key, identity, otherCeiling), false);
+  assert.equal(trainingDailyCapNotice(afterReload, key, identity, reopened), false);
+  assert.equal(trainingDailyCapNotice(afterReload, key, identity, capped), true);
+  assert.equal(trainingDailyCapNotice(afterReload, key, identity, { diamondsEarned: 5 }), false);
+  assert.equal(trainingDailyCapNotice(afterReload, key, identity, reopened), false);
+  assert.equal(trainingDailyCapNotice(null, key, identity, capped), true);
+  assert.equal(trainingDailyCapNotice(null, key, identity, reopened), false);
 });
