@@ -459,6 +459,7 @@ for (const game of PUSHFOLD_GAMES) {
       expect(after.sizingPresets, 'a sizing preset row appeared with the result').toEqual([]);
 
       if (game.gameId === 'mtt-001') {
+        await expect(page.locator('[data-startup-prompt="install"]')).toHaveCount(0);
         await expect(result).toBeFocused();
         await expect(result.locator('[data-training-takeaway]')).toBeVisible();
         const body = result.locator('[data-training-feedback-body]');
