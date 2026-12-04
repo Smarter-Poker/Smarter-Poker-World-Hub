@@ -516,7 +516,7 @@ export default function useGTOTrainer(
   const nextQuestionInFlightRef = useRef(null);
   const submitAnswerInFlightRef = useRef(null);
   const [answerSaveError, setAnswerSaveError] = useState(null);
-  const [answerSaveRetrying, setAnswerSaveRetrying] = useState(false);
+  const [answerSavePending, setAnswerSavePending] = useState(false);
   const [answerSaveRequiresRefresh, setAnswerSaveRequiresRefresh] = useState(false);
   // A persisted verdict and the transition that follows it have different
   // retry semantics. Keep transition failures out of the answer-save channel
@@ -1615,6 +1615,10 @@ export default function useGTOTrainer(
         };
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { ok: false, error: 'Reconnect and retry this answer. Offline hands cannot be graded or credited.' };
+      }
+
       const { questionId, selectedAnswer } = submission;
       const submissionPayload = {
         userId,
@@ -1679,11 +1683,7 @@ export default function useGTOTrainer(
             });
           } catch (networkErr) {
             lastNetworkFailure = true;
-            if (attempt === 2) {
-              const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
-              setOutboxPendingCount(nextOutbox.length);
-              throw networkErr;
-            }
+            if (attempt === 2) throw networkErr;
             await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
             continue;
           }
@@ -1755,11 +1755,13 @@ export default function useGTOTrainer(
     if (entry.result?.ok) return entry.result;
 
     entry.inFlight = true;
-    if (retry) setAnswerSaveRetrying(true);
+    setAnswerSavePending(true);
+    if (retry) setAnswerSaveError(null);
     entry.promise = recordAnswer(entry.submission)
       .then(async (result) => {
         entry.result = result;
         if (!isPendingAnswerEntryActive(entry)) return { ...result, stale: true };
+        setAnswerSavePending(false);
         if (result?.ok) {
           if (!entry.finalized && typeof entry.onPersisted === 'function') {
             entry.onPersisted(result);
@@ -1797,12 +1799,12 @@ export default function useGTOTrainer(
         const result = { ok: false, error: error?.message || 'The saved answer could not be rendered.' };
         entry.result = result;
         if (!isPendingAnswerEntryActive(entry)) return { ...result, stale: true };
+        setAnswerSavePending(false);
         setAnswerSaveError(result.error);
         return result;
       })
       .finally(() => {
         entry.inFlight = false;
-        if (retry && isPendingAnswerEntryActive(entry)) setAnswerSaveRetrying(false);
       });
     return entry.promise;
   }, [gameId, isPendingAnswerEntryActive, offlineCacheContract, recordAnswer, selectedLevel, userId]);
@@ -1812,18 +1814,22 @@ export default function useGTOTrainer(
     if (!entry || !isPendingAnswerEntryActive(entry)) return false;
     if (entry.result?.ok) return true;
     if (entry.result?.refreshRequired) {
-      setAnswerSaveRetrying(true);
+      if (entry.refreshing) return false;
+      entry.refreshing = true;
+      setAnswerSavePending(true);
       try {
         const replacement = await fetchSingleQuestion(selectedLevel, questionNumber, { throwOnError: true });
         if (!replacement || !isPendingAnswerEntryActive(entry)) return false;
         setShowFeedback(false);
         setLastGTOFrequencies(null);
         refreshRequiredQuestionIdsRef.current.delete(String(entry.submission?.questionId || ''));
+        setAnswerSavePending(false);
         pendingAnswerPersistenceRef.current = null;
         setAnswerSaveRequiresRefresh(false);
         setAnswerSaveError(null);
         return true;
       } catch (refreshError) {
+        if (!isPendingAnswerEntryActive(entry)) return false;
         // Keep the expired entry as a recovery token so the same visible
         // button can retry loading a replacement after a transient failure.
         setAnswerSaveRequiresRefresh(true);
@@ -1832,7 +1838,8 @@ export default function useGTOTrainer(
         );
         return false;
       } finally {
-        setAnswerSaveRetrying(false);
+        entry.refreshing = false;
+        if (isPendingAnswerEntryActive(entry)) setAnswerSavePending(false);
       }
     }
     const result = await persistPendingAnswer(entry, { retry: true });
@@ -1880,12 +1887,10 @@ export default function useGTOTrainer(
         return;
       }
 
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setAnswerSaveError(
-          'Reconnect before submitting. Offline hands remain visible, but cannot be graded or credited.'
-        );
-        return;
-      }
+      const retained = pendingAnswerPersistenceRef.current;
+      if (submitAnswerInFlightRef.current || (retained && (
+        !retained.result?.ok || retained.submission.submissionId === publicQuestion._gradingContext?.submissionId
+      ))) return;
       if (!userId) {
         setAnswerSaveError('Sign in again before this answer can be graded and credited.');
         return;
@@ -1953,7 +1958,6 @@ export default function useGTOTrainer(
         setAnswerSaveError('This Training session changed before the answer could be submitted.');
         return;
       }
-      if (submitAnswerInFlightRef.current) return;
 
       const finalizePersistedAnswer = (recorded) => {
         const serverEvidence = recorded?.evidence || null;
@@ -3545,7 +3549,7 @@ export default function useGTOTrainer(
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel);
     setError(null);
     setAnswerSaveError(null);
-    setAnswerSaveRetrying(false);
+    setAnswerSavePending(false);
     setAnswerSaveRequiresRefresh(false);
     setTransitionError(null);
     setTransitionRetrying(false);
@@ -3686,7 +3690,8 @@ export default function useGTOTrainer(
     loading,
     error,
     answerSaveError,
-    answerSaveRetrying,
+    answerSavePending,
+    answerSaveCanRetry: Boolean(pendingAnswerPersistenceRef.current),
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
