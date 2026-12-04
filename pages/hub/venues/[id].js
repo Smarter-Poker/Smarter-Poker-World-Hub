@@ -4274,6 +4274,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         )
                       }
                       style={{
+                        minHeight: 44,
                         padding: '5px 11px',
                         borderRadius: 999,
                         border: active ? '1px solid #22C55E' : '1px solid #334155',
@@ -6359,7 +6360,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .venue-row-report {
           display: inline-flex;
           align-items: center;
-          min-height: 32px;
+          min-height: 44px;
           margin-left: 8px;
           padding: 0 8px;
           background: none;

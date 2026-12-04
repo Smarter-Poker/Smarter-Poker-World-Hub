@@ -5150,6 +5150,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5240,6 +5241,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5328,6 +5330,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5400,6 +5403,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5483,6 +5487,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5573,6 +5578,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5637,6 +5643,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         },
@@ -5707,6 +5714,7 @@
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts",
             "e2e/training-poker-academy.spec.ts"
           ]
         }
@@ -5762,6 +5770,7 @@
         "__tests__/world-hub-connection-hardening.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+        "e2e/global-footer-visual.spec.ts",
         "e2e/training-poker-academy.spec.ts"
       ],
       "uncoveredStates": []
@@ -5942,7 +5951,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "empty": {
@@ -5980,7 +5990,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "error": {
@@ -6020,7 +6031,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "retry": {
@@ -6043,7 +6055,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "success": {
@@ -6085,7 +6098,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "stale": {
@@ -6134,7 +6148,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "offline": {
@@ -6149,7 +6164,8 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "authExpiry": {
@@ -6169,13 +6185,15 @@
           ],
           "tests": [
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/training-wave11-wave12.test.mjs"
+            "__tests__/training-wave11-wave12.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         }
       },
       "existingTests": [
         "__tests__/training-poker-academy.law.test.mjs",
-        "__tests__/training-wave11-wave12.test.mjs"
+        "__tests__/training-wave11-wave12.test.mjs",
+        "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
     },
