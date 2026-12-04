@@ -2776,7 +2776,7 @@ function TrainingResultPopupModal({
                             <div style={{ color: '#9bb8cf', fontSize: 12, fontWeight: 600, textAlign: 'center' }}>
                                 Select Next When You Are Ready.
                             </div>
-                            <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, width: '100%' }}>
                                 {canPracticeAgain && (
                                     <button
                                         type="button"
@@ -2814,7 +2814,7 @@ function TrainingResultPopupModal({
                                     data-next-hand-prefetched={String(nextHandPrefetched)}
                                     onClick={onNextHand}
                                     style={{
-                                        flex: 1,
+                                        flex: '1 1 min-content',
                                         minHeight: 48,
                                         padding: '8px 18px',
                                         borderRadius: 10,
@@ -10519,6 +10519,7 @@ function UniversalDynamicTable({
                                 }[actionType] || 'bet'}
                                 size={sizeKey}
                                 label={text}
+                                data-training-option-id={optionId}
                                 ariaLabel={chartTable ? text.replace(/\bBB\b/g, 'big blinds') : undefined}
                                 onClick={() => handleAnswerWithGrouping(optionId)}
                                 disabled={showFeedback || selectedAnswer != null || answerSaveState !== 'ready'}
