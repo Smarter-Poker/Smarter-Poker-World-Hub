@@ -20,7 +20,7 @@
     "realtimeFiles": 8,
     "tests": 261,
     "markerCandidates": 477,
-    "possibleUnwiredFunctions": 759,
+    "possibleUnwiredFunctions": 760,
     "routeStateCells": 808,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -101788,7 +101788,23 @@
       "functions": [
         {
           "name": "chartHandMix",
-          "line": 3,
+          "line": 24,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "chartFacingJamNode",
+          "line": 13,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "chartJamOpenerSeat",
+          "line": 19,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101796,7 +101812,7 @@
         },
         {
           "name": "number",
-          "line": 4,
+          "line": 25,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -101804,7 +101820,8 @@
         }
       ],
       "possibleUnwiredFunctions": [
-        "chartHandMix"
+        "chartHandMix",
+        "chartJamOpenerSeat"
       ],
       "markers": []
     },
@@ -112096,7 +112113,7 @@
       "functions": [
         {
           "name": "assertValidChartPolicyRow",
-          "line": 347,
+          "line": 327,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -112104,7 +112121,7 @@
         },
         {
           "name": "inferVariant",
-          "line": 424,
+          "line": 404,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112112,7 +112129,7 @@
         },
         {
           "name": "inferTableSize",
-          "line": 435,
+          "line": 415,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112120,7 +112137,7 @@
         },
         {
           "name": "inferTournamentMode",
-          "line": 444,
+          "line": 424,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112128,7 +112145,7 @@
         },
         {
           "name": "cardIndex",
-          "line": 451,
+          "line": 431,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112136,7 +112153,7 @@
         },
         {
           "name": "comboIndex",
-          "line": 459,
+          "line": 439,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -112144,7 +112161,7 @@
         },
         {
           "name": "holdingClass",
-          "line": 467,
+          "line": 447,
           "references": 16,
           "exported": true,
           "defaultExport": false,
@@ -112152,7 +112169,7 @@
         },
         {
           "name": "boardStringVariants",
-          "line": 486,
+          "line": 466,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -112160,7 +112177,7 @@
         },
         {
           "name": "canonicalBoardStringVariants",
-          "line": 498,
+          "line": 478,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112168,7 +112185,7 @@
         },
         {
           "name": "exactScenarioHashesForKey",
-          "line": 506,
+          "line": 486,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112176,7 +112193,7 @@
         },
         {
           "name": "solverIdentityFromHash",
-          "line": 521,
+          "line": 501,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112184,7 +112201,7 @@
         },
         {
           "name": "solverBoardFromHash",
-          "line": 526,
+          "line": 506,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112192,7 +112209,7 @@
         },
         {
           "name": "boardMatchesRecord",
-          "line": 530,
+          "line": 510,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112200,7 +112217,7 @@
         },
         {
           "name": "flopMatchesRecord",
-          "line": 536,
+          "line": 516,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112208,7 +112225,7 @@
         },
         {
           "name": "sourceActionEntries",
-          "line": 542,
+          "line": 522,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112216,7 +112233,7 @@
         },
         {
           "name": "inferNodeSemantics",
-          "line": 556,
+          "line": 536,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112224,7 +112241,7 @@
         },
         {
           "name": "v2ActionTarget",
-          "line": 578,
+          "line": 558,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -112232,7 +112249,7 @@
         },
         {
           "name": "actionFamily",
-          "line": 631,
+          "line": 611,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -112240,7 +112257,7 @@
         },
         {
           "name": "actionSize",
-          "line": 652,
+          "line": 632,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112248,7 +112265,7 @@
         },
         {
           "name": "actionId",
-          "line": 700,
+          "line": 680,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112256,7 +112273,7 @@
         },
         {
           "name": "actionLabel",
-          "line": 710,
+          "line": 690,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112264,7 +112281,7 @@
         },
         {
           "name": "completeProvenance",
-          "line": 724,
+          "line": 704,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112272,7 +112289,7 @@
         },
         {
           "name": "sourceArtifact",
-          "line": 728,
+          "line": 708,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -112280,7 +112297,7 @@
         },
         {
           "name": "actionFrequencyFromV2",
-          "line": 747,
+          "line": 727,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112288,7 +112305,7 @@
         },
         {
           "name": "actionFrequencyFromClass",
-          "line": 754,
+          "line": 734,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -112296,7 +112313,7 @@
         },
         {
           "name": "classEv",
-          "line": 759,
+          "line": 739,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112304,7 +112321,7 @@
         },
         {
           "name": "comboEv",
-          "line": 763,
+          "line": 743,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112312,7 +112329,7 @@
         },
         {
           "name": "actionsForHolding",
-          "line": 768,
+          "line": 748,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112320,7 +112337,7 @@
         },
         {
           "name": "keyFromRow",
-          "line": 858,
+          "line": 838,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112328,7 +112345,7 @@
         },
         {
           "name": "normalizeSolvedPolicyRecord",
-          "line": 897,
+          "line": 877,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -112336,7 +112353,7 @@
         },
         {
           "name": "chartKey",
-          "line": 925,
+          "line": 905,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112344,7 +112361,7 @@
         },
         {
           "name": "chartScenarioHash",
-          "line": 966,
+          "line": 946,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112352,7 +112369,7 @@
         },
         {
           "name": "chartVillainActionForKey",
-          "line": 980,
+          "line": 960,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112360,7 +112377,7 @@
         },
         {
           "name": "chartDepthForKey",
-          "line": 1014,
+          "line": 994,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112368,7 +112385,7 @@
         },
         {
           "name": "chartActions",
-          "line": 1030,
+          "line": 1010,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112376,7 +112393,7 @@
         },
         {
           "name": "normalizeFilters",
-          "line": 1075,
+          "line": 1055,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112384,7 +112401,7 @@
         },
         {
           "name": "sqlLikePattern",
-          "line": 1094,
+          "line": 1074,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -112392,7 +112409,7 @@
         },
         {
           "name": "catalogFamilyStacks",
-          "line": 1099,
+          "line": 1079,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112400,7 +112417,7 @@
         },
         {
           "name": "catalogRowMatchesRead",
-          "line": 1139,
+          "line": 1119,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112408,7 +112425,7 @@
         },
         {
           "name": "catalogRowMatchesLocalFilters",
-          "line": 1152,
+          "line": 1132,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112416,7 +112433,7 @@
         },
         {
           "name": "solverMetadataRow",
-          "line": 1167,
+          "line": 1147,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -112424,31 +112441,15 @@
         },
         {
           "name": "policySurface",
-          "line": 94,
+          "line": 95,
           "references": 20,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
-          "name": "chartFacingJamNode",
-          "line": 285,
-          "references": 2,
-          "exported": true,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "chartJamOpenerSeat",
-          "line": 291,
-          "references": 6,
-          "exported": true,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
           "name": "chartFacingRaiseNode",
-          "line": 300,
+          "line": 280,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -112456,7 +112457,7 @@
         },
         {
           "name": "chartRaiseOpenerSeat",
-          "line": 306,
+          "line": 286,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -112464,7 +112465,7 @@
         },
         {
           "name": "finite",
-          "line": 327,
+          "line": 307,
           "references": 42,
           "exported": false,
           "defaultExport": false,
@@ -112472,7 +112473,7 @@
         },
         {
           "name": "clean",
-          "line": 333,
+          "line": 313,
           "references": 37,
           "exported": false,
           "defaultExport": false,
@@ -112480,15 +112481,15 @@
         },
         {
           "name": "lower",
-          "line": 334,
-          "references": 26,
+          "line": 314,
+          "references": 25,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "upper",
-          "line": 335,
+          "line": 315,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -112496,7 +112497,7 @@
         },
         {
           "name": "plainRecord",
-          "line": 336,
+          "line": 316,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -112507,7 +112508,7 @@
       "markers": [
         {
           "kind": "SIMULATED",
-          "line": 1532,
+          "line": 1512,
           "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -181182,7 +181183,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1532,
+        "line": 1512,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -190356,7 +190357,7 @@
       {
         "file": "src/lib/training/chartHandMix.mjs",
         "name": "chartHandMix",
-        "line": 3,
+        "line": 24,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -190366,6 +190367,23 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "src/components/training/AnsweredChartRange.jsx",
+          "src/services/SolverPolicyService.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/chartHandMix.mjs",
+        "name": "chartJamOpenerSeat",
+        "line": 19,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/AnsweredChartRange.jsx",
+          "src/services/SolverPolicyService.js",
           "src/services/SolverPolicyService.js"
         ]
       },
@@ -198425,7 +198443,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1532,
+        "line": 1512,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -207599,7 +207617,7 @@
       {
         "file": "src/lib/training/chartHandMix.mjs",
         "name": "chartHandMix",
-        "line": 3,
+        "line": 24,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -207609,6 +207627,23 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "src/components/training/AnsweredChartRange.jsx",
+          "src/services/SolverPolicyService.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/chartHandMix.mjs",
+        "name": "chartJamOpenerSeat",
+        "line": 19,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/AnsweredChartRange.jsx",
+          "src/services/SolverPolicyService.js",
           "src/services/SolverPolicyService.js"
         ]
       },

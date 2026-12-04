@@ -259,7 +259,7 @@ test('answered chart retries until it receives the matching audited artifact and
   const scenario = {
     chartScenarioHash: 'chart|Tournament_9max_bba|sb_push|BB|10',
     chartArtifactId: 'answered-row',
-    chartNode: 'facing_jam',
+    // Older saved questions can retain the signed chart identity without the display-only chartNode.
   };
   const row = {
     chart_id: 'answered-row', game_type: 'Tournament_9max_bba', villain_action: 'sb_push',
