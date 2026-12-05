@@ -10,7 +10,7 @@
 .guide button { font:inherit; cursor:pointer; color:#ecf6ff; background:linear-gradient(#243f57,#111f30); border:1px solid #50677e; border-radius:8px; }
 .tabs button,.form button,.modal form button { min-height:42px; font-size:.9rem; font-weight:700; padding:7px 12px; }
 .tabs button[aria-pressed=true],.form button { background:linear-gradient(#275b85,#173956); border-color:#a7ddff; box-shadow:inset 0 1px 0 #bfdff744; }
-.guide :is(a,button,input):focus-visible { outline:3px solid #b6e6ff; outline-offset:3px; }
+.guide :is(a,button,input):focus-visible { outline:3px solid #b6e6ff !important; outline-offset:3px; }
 .surface { margin:12px 0; padding:clamp(14px,3vw,24px); border:1px solid #43576b; border-radius:14px; background:linear-gradient(140deg,#152a3d,#0c1827 75%); box-shadow:inset 0 1px #aac5dc38,0 6px 20px #0004; }
 .surface h2,.modal h2 { font-size:clamp(1.13rem,3vw,1.6rem); color:#eef7ff; margin:0; }
 .form { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-bottom:20px; }
