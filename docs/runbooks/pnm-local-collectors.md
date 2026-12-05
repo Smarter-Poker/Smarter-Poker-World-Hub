@@ -98,6 +98,31 @@ publication, not these registered production roots or their credential store.
   fewer than 300 slugs (a truncated or failed read), rather than shrinking
   coverage. Laws: `pnm-collectors-follow-the-directory.law`,
   `pnm-all-venues-json-is-retired.law`.
+- **The live-games collector also needs the slug in its map.** It fetches a
+  listed room only through that room's entry in `data/pokeratlas-slug-map.json`
+  (installed with each release). A listed slug the map lacks is not read, and
+  the tournament daemon skips `venue_type` `charity`. When a `pnm_` migration
+  gives a room a new slug, change the map entry in the same delivery; the
+  running collector picks it up at its next release install.
+- **A listed room the collector cannot read is counted in every cycle.** When
+  PokerAtlas redirects a listed room's slug to another room's path, the
+  live-games collector records it in `pokeratlas-room-identity-quarantine.json`
+  and skips it for seven days. An entry binds only its exact slug, name and
+  map, so it stops applying, with no cleanup, as soon as the directory carries
+  the corrected slug. Each cycle's `status_reason` (`scraper_metrics`,
+  `heartbeat.json`, the evidence file, the scraper health page) ends with
+  `listed_rooms_in_identity_quarantine:<n>` and
+  `listed_slugs_absent_from_slug_map:<n>` when either is above zero; the
+  heartbeat and evidence name the quarantined slugs. Neither changes
+  `run_status`. To clear one: open the quarantine file, fetch the old and new
+  PokerAtlas pages, and correct the slug (and the address, if the room's own
+  site confirms a move) in a `pnm_` migration. On 2026-12-02
+  `ccg-poker-burr-ridge` and `windy-city-poker-mokena` were quarantined; the
+  first cycle said `partial`, every later one `success`, and the count stayed
+  in one WARNING line of `runtime.log` until 2026-12-05.
+  `test_a_quarantined_listed_room_is_counted_in_every_cycle_record`,
+  `test_a_listed_slug_the_map_does_not_have_is_counted_not_silently_dropped`
+  (`scripts/test_pokeratlas_persistence.py`).
 - **One event is one row.** `venue_daily_tournaments.start_time` is part of
   the upsert key, so a BEFORE trigger (`trg_pnm_vdt_canonical_start_time`)
   writes every time as `H:MMAM`/`H:MMPM`, and the tournament daemon applies the

@@ -792,6 +792,100 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
         self.assertEqual(len(manager.fetch_urls), 1)
         self.assertTrue(manager.fetch_urls[0].endswith("/next-room/cash-games"))
 
+    def test_a_quarantined_listed_room_is_counted_in_every_cycle_record(self):
+        # 2026-12-02..05: two listed rooms sat in the quarantine for three
+        # days while every cycle record said success and nothing else.
+        venues = [
+            {
+                "slug": "ccg-poker-burr-ridge",
+                "name": "Chicago Charitable Games",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+            {
+                "slug": "next-room",
+                "name": "Next Room",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+        ]
+        mismatch = daemon.RoomIdentityQuarantine(
+            "ccg-poker-burr-ridge",
+            "Chicago Charitable Games",
+            "final_room_path_mismatch",
+            "https://www.pokeratlas.com/poker-room/ccg-poker-willowbrook/cash-games",
+        )
+
+        def cycle(base, pages):
+            manager = _Manager(pages)
+            with self._cycle_context(base):
+                with mock.patch.object(daemon, "load_pa_venues", return_value=venues):
+                    with mock.patch.object(daemon, "sb_delete", return_value=True):
+                        with mock.patch.object(daemon, "sb_has_rows", return_value=False):
+                            result = daemon.run_scrape_cycle(manager)
+                metric = daemon.write_scraper_metric.call_args.args[1]
+                heartbeat = daemon.write_heartbeat.call_args.args[1]
+            evidence = json.loads(
+                sorted((base / "data" / "scrape-evidence").glob("*.json"))[-1].read_text()
+            )
+            return manager, result, metric, heartbeat, evidence
+
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            # The cycle that meets the redirect is not a success (nothing else
+            # was saved here, so it is failed), and it says why.
+            _, _, metric, heartbeat, evidence = cycle(base, [mismatch, daemon.NO_CASH_PAGE])
+            self.assertEqual(metric["run_status"], daemon.RUN_FAILED)
+            for record in (metric, heartbeat, evidence):
+                self.assertIn(
+                    "listed_rooms_in_identity_quarantine:1",
+                    record["status_reason"].split(";"),
+                )
+            self.assertEqual(evidence["identity_quarantine_slugs"], ["ccg-poker-burr-ridge"])
+            self.assertEqual(heartbeat["identity_quarantine_slugs"], ["ccg-poker-burr-ridge"])
+
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertTrue(daemon._record_room_identity_quarantine(
+                base / "data" / "pokeratlas-room-identity-quarantine.json",
+                mismatch,
+                "https://www.pokeratlas.com/poker-room/ccg-poker-burr-ridge/cash-games",
+                "00000000-0000-0000-0000-000000000123",
+                daemon._venue_map_fingerprint(venues),
+            ))
+            # Every later cycle skips the room and stays healthy, and still says so.
+            manager, result, metric, heartbeat, evidence = cycle(base, [daemon.NO_CASH_PAGE])
+            self.assertTrue(result["healthy_progress"])
+            self.assertEqual(metric["run_status"], daemon.RUN_VALID_EMPTY)
+            self.assertEqual(len(manager.fetch_urls), 1)
+            for record in (metric, heartbeat, evidence):
+                self.assertIn(
+                    "listed_rooms_in_identity_quarantine:1",
+                    record["status_reason"].split(";"),
+                )
+            self.assertEqual(heartbeat["identity_quarantine_slugs"], ["ccg-poker-burr-ridge"])
+
+            # Once the directory carries the room's new slug the map changes,
+            # the old entry binds nothing and the cycle record is clean again.
+            venues[0] = {**venues[0], "slug": "ccg-poker-willowbrook"}
+            manager, result, metric, heartbeat, evidence = cycle(
+                base, [daemon.NO_CASH_PAGE, daemon.NO_CASH_PAGE],
+            )
+            self.assertTrue(result["healthy_progress"])
+            self.assertTrue(manager.fetch_urls[0].endswith("/ccg-poker-willowbrook/cash-games"))
+            for record in (metric, heartbeat, evidence):
+                self.assertNotIn("identity_quarantine", record["status_reason"])
+            self.assertEqual(heartbeat["identity_quarantine_slugs"], [])
+
+    def test_roster_exclusions_are_cause_count_pairs_and_empty_when_there_are_none(self):
+        self.assertEqual(daemon.roster_exclusion_reason(set(), 0), "")
+        self.assertEqual(
+            daemon.roster_exclusion_reason({"a", "b"}, 0),
+            "listed_rooms_in_identity_quarantine:2",
+        )
+        self.assertEqual(
+            daemon.roster_exclusion_reason(["a", "a"], 3),
+            "listed_rooms_in_identity_quarantine:1;listed_slugs_absent_from_slug_map:3",
+        )
+
     def test_unwritable_identity_quarantine_keeps_cursor_for_retry(self):
         mismatch = daemon.RoomIdentityQuarantine(
             "test-room",
@@ -1195,6 +1289,25 @@ class DirectoryDecidesCollectedRoomsTests(unittest.TestCase):
             venues = daemon.load_pa_venues()
         self.assertTrue(venues)
         self.assertTrue({v['slug'] for v in venues} <= listed)
+
+    def test_a_listed_slug_the_map_does_not_have_is_counted_not_silently_dropped(self):
+        # The live collector fetches a listed room only through its slug-map
+        # entry, so a slug the directory carries and the map lacks is not read.
+        listed = self._map_slugs() | {'a-listed-room-the-map-lacks', 'another-one'}
+        with mock.patch.object(daemon, "_listed_directory_pokeratlas_slugs", return_value=listed):
+            with self.assertLogs(daemon.log, level='WARNING') as logs:
+                slugs = {v['slug'] for v in daemon.load_pa_venues()}
+        self.assertNotIn('a-listed-room-the-map-lacks', slugs)
+        absent = daemon.ROSTER_EXCLUSIONS['listed_slugs_absent_from_slug_map']
+        self.assertGreaterEqual(absent, 2)
+        self.assertTrue(any(f'{absent} listed PokerAtlas slugs have no slug-map entry' in line for line in logs.output))
+        self.assertIn(f'listed_slugs_absent_from_slug_map:{absent}', daemon.roster_exclusion_reason((), absent))
+
+    def test_the_two_rooms_quarantined_on_2026_12_02_are_mapped_under_their_current_slugs(self):
+        # PokerAtlas redirected both old slugs; pages fetched 2026-12-05.
+        slugs = self._map_slugs()
+        self.assertTrue({'ccg-poker-willowbrook', 'windy-city-poker-country-club-hills'} <= slugs)
+        self.assertFalse({'ccg-poker-burr-ridge', 'windy-city-poker-mokena'} & slugs)
 
     def _respond(self, pages):
         calls = iter(pages)

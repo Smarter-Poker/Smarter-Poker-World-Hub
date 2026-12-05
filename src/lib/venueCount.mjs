@@ -68,6 +68,11 @@
  * It was 536 after 20261201130400 listed 17 more PokerAtlas rooms; it is now
  * 534: 20261201153750 retired Harveys Lake Tahoe (2177, now Caesars Tahoe 2057)
  * and Sarasota Kennel Club (2256, the One-Eyed Jacks room 1950) as duplicates.
+ * It was 525 on 2026-12-05 and is lowered to 524 (IL 13 -> 12) ahead of the
+ * pnm_ migration that retires Chicago Charitable Games (2802) into CCG Poker
+ * (3479), the listed row for the same room at 7800 Kingery Hwy, Willowbrook
+ * that already carries its PokerAtlas page: lowered first, as
+ * docs/runbooks/pnm-local-collectors.md orders it.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -79,10 +84,10 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 525;
+export const VERIFIED_LISTED_VENUES = 524;
 
 /** Date (UTC) the snapshot was read. */
-export const VENUE_COUNT_VERIFIED_AT = '2026-12-01';
+export const VENUE_COUNT_VERIFIED_AT = '2026-12-05';
 
 /**
  * The public floor rule: a claim rounds DOWN, so it can never exceed the data.
@@ -129,7 +134,7 @@ export const VERIFIED_VENUE_COUNT = 148;
  * Every listed row has country = 'US'.
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
-  AR: 1, AZ: 7, CA: 66, CO: 7, CT: 2, DE: 3, FL: 31, GA: 1, IA: 5, IL: 13,
+  AR: 1, AZ: 7, CA: 66, CO: 7, CT: 2, DE: 3, FL: 31, GA: 1, IA: 5, IL: 12,
   IN: 8, KS: 2, KY: 7, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
   MS: 8, MT: 26, NC: 5, ND: 4, NE: 1, NH: 11, NJ: 3, NM: 4, NV: 36, NY: 6,
   OH: 15, OK: 10, OR: 22, PA: 11, RI: 1, SD: 6, TX: 92, VA: 5, WA: 39, WI: 5,

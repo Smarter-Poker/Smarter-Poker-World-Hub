@@ -253,6 +253,35 @@ def _atomic_json_write(path, payload):
         return False
 
 
+# What the last roster read left out, for the cycle record. Written by
+# load_pa_venues; a listed room PokerAtlas has no map entry for is never
+# fetched, and until 2026-12-05 nothing counted it.
+ROSTER_EXCLUSIONS = {'listed_slugs_absent_from_slug_map': 0}
+
+
+def roster_exclusion_reason(quarantined_slugs, absent_from_map):
+    """``cause:n`` pairs for listed rooms this cycle did not collect.
+
+    A listed room held in the room identity quarantine is skipped for seven
+    days on a healthy cycle. On 2026-12-02 two listed rooms were quarantined
+    (``ccg-poker-burr-ridge``, ``windy-city-poker-mokena``); every cycle after
+    the first reported ``success`` and ``all_attempted_rows_persisted``, and
+    the count stayed in one WARNING line of ``runtime.log`` for three days.
+    The standing count now travels in ``status_reason`` with every cycle
+    record (``scraper_metrics``, the heartbeat, the evidence file), which the
+    scraper health page shows. It never changes ``run_status``: a redirect
+    is PokerAtlas's doing, and the fix is a ``pnm_`` slug migration.
+    """
+    pairs = []
+    quarantined = len(set(quarantined_slugs or ()))
+    if quarantined:
+        pairs.append(f'listed_rooms_in_identity_quarantine:{quarantined}')
+    absent = max(0, int(absent_from_map or 0))
+    if absent:
+        pairs.append(f'listed_slugs_absent_from_slug_map:{absent}')
+    return ';'.join(pairs)
+
+
 def _venue_map_fingerprint(venues):
     """Bind a numeric sweep cursor to the exact ordered venue registry."""
     identities = [
@@ -701,6 +730,13 @@ def load_pa_venues():
             return []
         clean = [room for room in us_rooms if room['slug'] in listed_slugs]
         unlisted = len(us_rooms) - len(clean)
+        absent = len(listed_slugs - {room['slug'] for room in us_rooms})
+        ROSTER_EXCLUSIONS['listed_slugs_absent_from_slug_map'] = absent
+        if absent:
+            log.warning(
+                f'  Directory filter: {absent} listed PokerAtlas slugs have no '
+                'slug-map entry and are not collected'
+            )
         if unlisted:
             log.warning(
                 f'  Directory filter: {unlisted} PokerAtlas rooms are not listed in '
@@ -1986,6 +2022,9 @@ def run_scrape_cycle(mgr):
     parsed_empty = 0
     identity_quarantined = 0
     identity_tombstoned = 0
+    # Every listed room the quarantine keeps out of this map, whether or not
+    # this cycle's slice of the sweep reached it.
+    quarantined_slugs = set(proven_identity_tombstones)
     first_failed_index = None
 
     consecutive_region_failures = 0
@@ -2073,6 +2112,7 @@ def run_scrape_cycle(mgr):
                 )
                 break
             identity_quarantined += 1
+            quarantined_slugs.add(slug)
             skipped += 1
             consecutive_region_failures = 0
             log.error(
@@ -2527,6 +2567,12 @@ def run_scrape_cycle(mgr):
         maintenance=bool(maintenance_reason),
         status_reason=(valid_empty_reason or progress_reason or maintenance_reason or ''),
     )
+    absent_from_map = ROSTER_EXCLUSIONS.get('listed_slugs_absent_from_slug_map', 0)
+    roster_reason = roster_exclusion_reason(quarantined_slugs, absent_from_map)
+    if roster_reason:
+        outcome['status_reason'] = ';'.join(filter(None, (
+            str(outcome.get('status_reason') or '').strip(), roster_reason,
+        )))
 
     # Save confirmed-output metrics to Supabase for monitoring dashboard.
     try:
@@ -2572,6 +2618,8 @@ def run_scrape_cycle(mgr):
         'parse_alerts': parsed_empty,
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
+        'identity_quarantine_slugs': sorted(quarantined_slugs),
+        'listed_slugs_absent_from_slug_map': absent_from_map,
         'total_records_saved': saved,
         'write_blocked': write_blocked,
         'sweep_state_write_ok': sweep_state_write_ok,
@@ -2649,6 +2697,8 @@ def run_scrape_cycle(mgr):
         'parse_alerts': parsed_empty,
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
+        'identity_quarantine_slugs': sorted(quarantined_slugs),
+        'listed_slugs_absent_from_slug_map': absent_from_map,
         'fetch_ok': fetch_ok,
         'no_page': no_page,
         'catalog_empty': catalog_empty,
