@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAvatar } from "../../../src/contexts/AvatarContext";
 import UniversalHeader from "../../../src/components/ui/UniversalHeader";
 import { requestPassport } from "../../../src/lib/rewards/passportClient";
+import { selectedAlbumCover } from "../../../src/lib/rewards/profileCosmetics.mjs";
 import PassportStudy from "../../../src/components/rewards/PassportStudy";
 import { recognitionDay } from "../../../src/lib/rewards/passportMember.mjs";
 import styles from "../../../src/components/rewards/Passport.module.css";
@@ -190,6 +191,8 @@ export default function DailyPassport() {
       if (activeId.current === idAtClick) {
         sequence.current += 1;
         setRecord({ userId: idAtClick, state });
+        if (action === "equip")
+          window.dispatchEvent(new Event("sp:passport-equipped"));
       }
     } catch (error) {
       if (activeId.current === idAtClick) {
@@ -270,6 +273,16 @@ export default function DailyPassport() {
       if (activeId.current === userId) setBusy(false);
     }
   }
+  const cover = lookup(selectedAlbumCover(account?.equipped));
+  const coverStamp =
+    cover &&
+    owned.find(
+      (item) =>
+        item.kind === "Passport Stamp" &&
+        (cover.id === "cosmetic-replaycover"
+          ? item.firstDay >= 15 && item.firstDay <= 21
+          : item.firstDay >= 22),
+    );
   const currentHonors = (account?.receipt?.items || [])
     .map(lookup)
     .filter((item) => item?.kind === "Engraved Recognition");
@@ -454,6 +467,26 @@ export default function DailyPassport() {
               ))}
               {owned.length > 0 && (
                 <section className={styles.panel}>
+                  {cover && (
+                    <div className={styles.cover}>
+                      <RewardImage item={cover} small />
+                      <div>
+                        <p className={styles.kicker}>Equipped Album Cover</p>
+                        <h3>{cover.label}</h3>
+                        {coverStamp && (
+                          <button
+                            type="button"
+                            className={styles.link}
+                            onClick={() => setDetail({ item: coverStamp })}
+                          >
+                            {cover.id === "cosmetic-replaycover"
+                              ? "Open Final Table Replays"
+                              : "Open Position Lab"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <h2>My Collection</h2>
                   <div
                     className={

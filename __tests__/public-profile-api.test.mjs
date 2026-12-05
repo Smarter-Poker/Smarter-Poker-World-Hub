@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { publicAccents } from '../src/lib/rewards/profileCosmetics.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,9 +37,13 @@ const ROW = {
   diamonds: 999,
 };
 
-function load({ row = ROW, dbError = null, limited = false } = {}) {
+function load({ row = ROW, dbError = null, limited = false, accents = { data: [], error: null } } = {}) {
   const calls = { tables: [], rateLimit: [], reports: [] };
   const supabase = {
+    async rpc(name, params) {
+      calls.rpc = { name, params };
+      return accents;
+    },
     from(table) {
       calls.tables.push(table);
       return {
@@ -64,6 +69,7 @@ function load({ row = ROW, dbError = null, limited = false } = {}) {
   try {
     const { module } = loadSurface(ROUTE, {
       mocks: {
+        'src/lib/rewards/profileCosmetics.mjs': { publicAccents },
         'src/lib/supabaseServerClient.js': { createClient: () => supabase },
         'src/lib/apiRateLimit.js': {
           LIMITS,
@@ -191,4 +197,29 @@ test('the route never falls back to an anon key or returns its raw service row',
   assert.match(CODE, /publicProfileSnapshot\(data\)/);
   assert.doesNotMatch(CODE, /profile:\s*data/);
   assert.doesNotMatch(SOURCE, /[\u2013\u2014]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+});
+
+test('equipped public accents disclose only selected profile slots after eligibility checks', async () => {
+  const allowed = load({ accents: { data: ['cosmetic-crownframe', 'cosmetic-positionpin', 'cosmetic-profilepin', 'mission-diamonds', 'cosmetic-midnightdeck', 'cosmetic-rivercrest'] } });
+  const q = { view: 'reward-cosmetics', username: 'river_player', userId: 'ignore-client-id' };
+  const { req, res } = request(q);
+  await allowed.handler(req, res);
+  assert.deepEqual(allowed.calls.rpc, {name:'sp_daily_public_profile_cosmetics_v1',params:{p_user_id:ROW.id}});
+  assert.deepEqual(res.body, {success:true,cosmetics:['cosmetic-crownframe','cosmetic-positionpin','cosmetic-rivercrest']});
+  const blocked=load({row:{...ROW,status:'disabled'}});
+  const attempt=request(q); await blocked.handler(attempt.req,attempt.res);
+  assert.equal(attempt.res.statusCode,404);
+  assert.equal(blocked.calls.rpc,undefined);
+});
+
+test('profile rendering handles deployment order without hiding an unrelated lookup failure', async()=>{
+  for (const [error,status] of [
+    [{code:'PGRST202',message:'Could not find sp_daily_public_profile_cosmetics_v1'},200],
+    [{code:'42501',message:'denied'},503]
+  ]) {
+    const s=load({accents:{data:null,error}});
+    const {req,res}=request({view:'reward-cosmetics',username:'river_player'});
+    await s.handler(req,res);assert.equal(res.statusCode,status);
+    if(status===200)assert.deepEqual(res.body.cosmetics,[]);
+  }
 });

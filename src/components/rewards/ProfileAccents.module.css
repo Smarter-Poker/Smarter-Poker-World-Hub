@@ -1,0 +1,38 @@
+.accents {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+  z-index: 3;
+}
+.frame,
+.badge,
+.pin {
+  display: block;
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #061321);
+  max-width: none;
+}
+.frame {
+  width: 125%;
+  height: 149%;
+  left: -12.5%;
+  top: -38%;
+}
+.badge,
+.pin {
+  width: 31%;
+  height: 31%;
+  min-width: 25px;
+  min-height: 25px;
+}
+.badge {
+  left: -6%;
+  bottom: 0;
+}
+.pin {
+  right: -7%;
+  top: -4%;
+}

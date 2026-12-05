@@ -4,6 +4,7 @@
  * Route: /hub/user/[username]
  */
 
+import PassportProfileAccents from '../../../src/components/rewards/PassportProfileAccents';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -4226,6 +4227,7 @@ export default function UserProfilePage() {
                   name={displayName}
                   size={120}
                 />
+                <PassportProfileAccents key={profile.id} username={profile.username} />
                 {onlineIds.has(profile.id) && (
                   <span
                     style={{

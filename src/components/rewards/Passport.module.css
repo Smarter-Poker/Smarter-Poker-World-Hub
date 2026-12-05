@@ -352,4 +352,38 @@
   color: #b7d0e4;
 }
 
-.visitNotice :focus-visible{outline:3px solid #a8deff !important;outline-offset:2px}
+.visitNotice :focus-visible {
+  outline: 3px solid #a8deff !important;
+  outline-offset: 2px;
+}
+.cover {
+  display: flex;
+  gap: clamp(10px, 3vw, 24px);
+  align-items: center;
+  padding: 12px clamp(10px, 3vw, 22px);
+  margin-bottom: 20px;
+  border: 1px solid #607f98;
+  border-left: 6px double #8ba4b6;
+  border-radius: 6px;
+  background: linear-gradient(
+    105deg,
+    #152737,
+    #1c3c57 10%,
+    #0b2033 50%,
+    #172c40
+  );
+  box-shadow:
+    inset 0 1px #bfd9ea60,
+    0 4px 9px #020911a3;
+}
+.cover .thumb {
+  width: clamp(60px, 14vw, 98px);
+  height: clamp(60px, 14vw, 98px);
+}
+.cover h3 {
+  margin: 0 0 4px;
+  font-size: clamp(1.05rem, 3vw, 1.5rem);
+}
+.cover .kicker {
+  margin: 0 0 5px;
+}
