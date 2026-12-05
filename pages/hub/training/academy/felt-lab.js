@@ -50,6 +50,11 @@ export default function FeltLabPage() {
   const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
   const freePractice = router.query.mode === 'free';
   const initialTier = freePractice ? 6 : Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
+  // Deep links: ?pack=<nine-max|multiway|plo|bubble> opens a practice pack and
+  // ?spot=<lessonId> opens the pack hand that matches a lesson. The table
+  // validates both and keeps Guided Hands for anything it does not recognize.
+  const packId = typeof router.query.pack === 'string' ? router.query.pack : null;
+  const spotId = typeof router.query.spot === 'string' ? router.query.spot : null;
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const [clearedTiers, setClearedTiers] = useState([]);
@@ -135,7 +140,7 @@ export default function FeltLabPage() {
                   <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
                 </>}
               </div>
-              <LabDispatcher labId="felt-lab" phaseNumber={initialTier} onComplete={loadMastery} />
+              <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} onComplete={loadMastery} />
             </>}
             <style jsx>{`
               .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
