@@ -17,6 +17,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 
 const HAND_RANKING_ROWS = [
   { rank: '1. Royal Flush', example: 'As Ks Qs Js Ts', combos: '4', odds: '0.000154% (649,739 : 1)', note: 'Unbeatable Ace-High Same-Suit Broadway Straight.' },
@@ -401,6 +402,7 @@ export default function PrintablePokerCheatSheetsPage() {
             </table>
           </div>
         </section>
+        <AcademyContextualBridge topic="cheat-sheets" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-cheat-sheets"

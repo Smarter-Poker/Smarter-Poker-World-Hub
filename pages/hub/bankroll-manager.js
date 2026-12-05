@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
  */
 
 import { useRouter } from 'next/router';
+import Link from 'next/link';
 import layout from '../../styles/BankrollManager.module.css';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -1845,6 +1846,74 @@ export default function BankrollManagerPage() {
               <JarvisLeakInsights userId={userId} displayEUR={preferences.currencyEUR} onRefresh={loadData} />
             </div>
           )}
+          {(isDashboard || activeSection === 'rules') && (() => {
+            const hasDownswing = Boolean(
+              (stats && Number(stats.allInNet) < 0) ||
+              (Array.isArray(entries) && entries.length > 0 && Number(entries[0]?.net_result) < 0)
+            );
+            return (
+              <div
+                data-bankroll-academy-reset={hasDownswing ? 'downswing' : 'discipline'}
+                style={{ maxWidth: 1120, margin: '14px auto 0', padding: '0 16px' }}
+              >
+                <Link
+                  href="/hub/training/academy/phase-5/course-5-4"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '13px 16px',
+                    borderRadius: 8,
+                    background: hasDownswing
+                      ? 'linear-gradient(135deg, rgba(248, 113, 113, 0.14) 0%, rgba(11, 18, 32, 0.94) 62%, rgba(0, 212, 255, 0.1) 100%)'
+                      : 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(11, 18, 32, 0.94) 68%, rgba(56, 189, 248, 0.08) 100%)',
+                    border: hasDownswing
+                      ? '1px solid rgba(248, 113, 113, 0.44)'
+                      : '1px solid rgba(56, 189, 248, 0.3)',
+                    color: '#F8FAFC',
+                    textDecoration: 'none',
+                    minHeight: 48,
+                  }}
+                >
+                  <span style={{ display: 'grid', gap: 2, flex: '1 1 260px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        letterSpacing: '0.06em',
+                        color: hasDownswing ? '#FCA5A5' : '#00D4FF',
+                      }}
+                    >
+                      {hasDownswing
+                        ? 'Downswing Check-In \u00B7 Zero-To-Hero Mindset Reset'
+                        : 'Bankroll Discipline Tool \u00B7 Zero-To-Hero Academy'}
+                    </span>
+                    <span style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.35, color: '#F8FAFC' }}>
+                      Downswing Or Tilt? 3-Min Academy Mindset &amp; Stop-Loss Reset {'\u2192'}
+                    </span>
+                  </span>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '6px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0, 212, 255, 0.16)',
+                      border: '1px solid rgba(0, 212, 255, 0.42)',
+                      color: '#BAE6FD',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Open Reset Lesson
+                  </span>
+                </Link>
+              </div>
+            );
+          })()}
           <div style={{ maxWidth: 1120, margin: '24px auto 0', padding: '0 16px 28px' }}>
             <SmarterAccountUnlockGate
               variant="calculator-pro"

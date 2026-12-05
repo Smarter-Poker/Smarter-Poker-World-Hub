@@ -740,6 +740,10 @@ export default function ChallengeFriendDuelCard({
     setShareNotice('');
 
     const cleanCreator = sanitizeChallengerName(challengerName || 'Academy Player');
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://smarter.poker';
     let shareUrl = encodedDuelLink;
 
     try {
@@ -747,6 +751,7 @@ export default function ChallengeFriendDuelCard({
         mintedReceipt &&
         mintedReceipt.persisted !== false &&
         mintedReceipt.duelCode &&
+        SERVER_DUEL_CODE_RE.test(String(mintedReceipt.duelCode)) &&
         mintedReceipt.mode === mode &&
         mintedReceipt.seed === seed &&
         mintedReceipt.score === score &&
@@ -754,7 +759,7 @@ export default function ChallengeFriendDuelCard({
         mintedReceipt.creatorName === cleanCreator;
 
       if (canReuseMinted) {
-        shareUrl = `https://smarter.poker/hub/training/academy?duel=${encodeURIComponent(
+        shareUrl = `${origin}/hub/training/academy/duel/${encodeURIComponent(
           mintedReceipt.duelCode
         )}`;
       } else {
@@ -783,8 +788,8 @@ export default function ChallengeFriendDuelCard({
             verified: Boolean(data.duel.verified),
             persisted,
           });
-          if (persisted) {
-            shareUrl = `https://smarter.poker/hub/training/academy?duel=${encodeURIComponent(
+          if (persisted && SERVER_DUEL_CODE_RE.test(String(data.duel.duelCode))) {
+            shareUrl = `${origin}/hub/training/academy/duel/${encodeURIComponent(
               data.duel.duelCode
             )}`;
           }

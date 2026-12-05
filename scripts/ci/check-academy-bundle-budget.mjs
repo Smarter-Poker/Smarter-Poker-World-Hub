@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+/**
+ * Poker Academy First-Load Page-Entry JS Bundle Budget Ratchet
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Reads `.next/build-manifest.json` produced by `npm run build:vercel` and
+ * enforces page-specific JS chunk ceilings (excluding shared `_app` chunks)
+ * so our dynamic phase/card code splits never silently regress.
+ *
+ * Usage:
+ *   node scripts/ci/check-academy-bundle-budget.mjs
+ *   node scripts/ci/check-academy-bundle-budget.mjs --help
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(
+    [
+      'Usage: node scripts/ci/check-academy-bundle-budget.mjs',
+      '',
+      'Reads .next/build-manifest.json and enforces raw JS bundle ceilings on',
+      'Zero-to-Hero Poker Academy route-specific page chunks (after npm run build:vercel).',
+    ].join('\n')
+  );
+  process.exit(0);
+}
+
+const ROOT = process.cwd();
+const NEXT_DIR = path.join(ROOT, '.next');
+const MANIFEST_PATH = path.join(NEXT_DIR, 'build-manifest.json');
+
+if (!fs.existsSync(MANIFEST_PATH)) {
+  console.error(
+    `[academy-bundle-budget] Missing ${MANIFEST_PATH}. Run "npm run build:vercel" first.`
+  );
+  process.exit(1);
+}
+
+const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+const pages = manifest.pages || {};
+const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
+
+// Protective raw JS byte budgets (page-specific chunks excluding shared /_app)
+const ROUTE_BUDGETS_KB = [
+  { route: '/hub/training/academy', maxPageOnlyKb: 420 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 470 },
+  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 250 },
+  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 345 },
+];
+
+let failed = false;
+console.log('Poker Academy First-Load Page-Specific JS Bundle Budget:');
+
+for (const { route, maxPageOnlyKb } of ROUTE_BUDGETS_KB) {
+  const chunks = Array.isArray(pages[route]) ? pages[route] : null;
+  if (!chunks) {
+    console.error(`  FAIL: Route "${route}" not found in .next/build-manifest.json`);
+    failed = true;
+    continue;
+  }
+
+  const uniquePageOnly = [...new Set(chunks)].filter(
+    (c) => c.endsWith('.js') && !appChunks.has(c)
+  );
+  let totalBytes = 0;
+  for (const relChunk of uniquePageOnly) {
+    const absPath = path.join(NEXT_DIR, relChunk);
+    if (fs.existsSync(absPath)) {
+      totalBytes += fs.statSync(absPath).size;
+    }
+  }
+  const kb = Number((totalBytes / 1024).toFixed(1));
+  const status = kb <= maxPageOnlyKb ? 'PASS' : 'FAIL';
+  console.log(
+    `  ${status}: ${route} -> ${kb} KB raw (${uniquePageOnly.length} page chunks, ceiling ${maxPageOnlyKb} KB)`
+  );
+  if (kb > maxPageOnlyKb) {
+    failed = true;
+  }
+}
+
+if (failed) {
+  console.error('\n[academy-bundle-budget] One or more Academy routes exceeded their JS budget.');
+  process.exit(1);
+}
+
+console.log('\n[academy-bundle-budget] All Academy routes are within First-Load JS budgets!');

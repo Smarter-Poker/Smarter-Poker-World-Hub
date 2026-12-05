@@ -56,6 +56,7 @@ for (const qs of [
   'milestone=phase-1&name=Academy+Player&score=93',
   'milestone=felt-lab-champion&name=Academy+Player',
   'course=course-1-1',
+  'duel=SP-D-SMOKE1&creator=SmokeHero&score=5&total=5&mode=showdown',
 ]) {
   await check(`GET /api/og/academy-certificate?${qs.slice(0, 32)}...`, async () => {
     const res = await fetch(`${BASE}/api/og/academy-certificate?${qs}`);
@@ -114,6 +115,25 @@ for (const [method, path] of [
     if (res.status !== 401) throw new Error(`expected 401, got ${res.status}`);
   });
 }
+
+await check('SSR Duel recovery route: GET /hub/training/academy/duel/SP-D-NONEXISTENT', async () => {
+  const res = await fetch(`${BASE}/hub/training/academy/duel/SP-D-NONEXISTENT`);
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+});
+
+await check('Programmatic /learn/* contextual Academy bridge: GET /learn/hands/aces', async () => {
+  const res = await fetch(`${BASE}/learn/hands/aces`);
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  const html = await res.text();
+  if (!html.includes('Zero-To-Hero') && !html.includes('/hub/training/academy')) {
+    throw new Error('missing Academy bridge on /learn/hands/aces');
+  }
+});
+
+await check('Admin analytics fail-closed guard: GET /api/admin/academy-analytics', async () => {
+  const res = await fetch(`${BASE}/api/admin/academy-analytics`);
+  if (![401, 403, 503].includes(res.status)) throw new Error(`expected 401/403/503, got ${res.status}`);
+});
 
 if (failures.length > 0) {
   console.error(`\nAcademy live smoke failed (${failures.length} failure(s)).`);

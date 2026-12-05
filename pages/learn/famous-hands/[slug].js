@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   FAMOUS_HANDS,
@@ -280,6 +281,7 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
           label={hand.name || hand.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="famous-hands" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-famous-hand-${hand.slug}`}

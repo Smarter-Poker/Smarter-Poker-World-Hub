@@ -1816,3 +1816,112 @@ test('the first seven worked-example clips include synchronized captions, transc
     assert.equal(words.join(' '), clip.transcript.join(' '), clip.slug + ' transcript matches captions');
   }
 });
+
+test('Ultimate Ecosystem Law: Mastery Radar, Study Data Drawer, Admin Analytics, SSR Duel, 37/37 /learn/* Funnels, Bilingual Lingo, Static Hook Contracts & WebKit/Bundle Gates', () => {
+  // 1. Mastery Intelligence, Cache API Offline Manager & Bilingual Lingo
+  const offlineSrc = read('src/lib/academy/offlineCache.js');
+  assert.match(offlineSrc, /sp-academy-offline-v1/);
+  assert.match(offlineSrc, /getOfflineStorageStats/);
+  assert.match(offlineSrc, /clearOfflinePhasePacks/);
+
+  const masterySrc = read('src/lib/academy/masteryIntelligence.js');
+  for (const fn of [
+    'computePillarFreshness',
+    'diagnoseBehavioralLeaks',
+    'buildAcademyStudyDataExport',
+  ]) {
+    assert.match(masterySrc, new RegExp(`export\\s+function\\s+${fn}\\b`), `masteryIntelligence must export ${fn}`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/content/academy/lingoBilingual.js')));
+
+  // 2. The Felt Lab keeps the shared Club Arena table (never a hand-rolled felt)
+  assert.match(read('src/components/training/academy/labs/FeltLabPracticeTable.jsx'), /SandboxPokerTable/);
+
+  // 3. Admin Funnel & Duel Analytics + SSR Duel Page + Duel OG
+  const adminApi = read('pages/api/admin/academy-analytics.js');
+  assert.doesNotMatch(adminApi, /\.single\(\)/, 'academy-analytics API must never call .single()');
+  assert.match(adminApi, /academy_funnel_events/);
+  assert.match(adminApi, /academy_duel_challenges/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'pages/admin/academy-analytics.js')));
+
+  const duelPage = read('pages/hub/training/academy/duel/[code].js');
+  assert.match(duelPage, /getServerSideProps/);
+  assert.doesNotMatch(duelPage, /\.single\(\)/, 'duel/[code].js must never call .single()');
+  assert.match(read('pages/api/og/academy-certificate.js'), /duel/);
+
+  // 4. Command Center Mastery Radar, Study Data Drawer & Ecosystem Bridges
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/AcademyMasteryRadarCard.jsx')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/AcademyStudyDataDrawer.jsx')));
+  assert.match(read('pages/hub/training/academy/index.js'), /AcademyMasteryRadarCard/);
+  assert.match(read('pages/hub/training/academy/index.js'), /AcademyStudyDataDrawer/);
+  assert.match(read('src/components/training/academy/InlineLingoHighlighter.jsx'), /getBilingualLingo/);
+  assert.match(read('pages/hub/training.js'), /AcademyTrainingResumeBanner/);
+  assert.match(read('pages/hub/venues/[id].js'), /walkthrough=1/);
+  assert.match(read('pages/hub/bankroll-manager.js'), /course-5-4/);
+
+  // 5. All 37/37 /learn/* SEO pages wired with Academy micro-tryout / entry bridge
+  const learnFiles = [];
+  const walkLearn = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkLearn(full);
+      else if (ent.name.endsWith('.js')) learnFiles.push(full);
+    }
+  };
+  walkLearn(path.join(ROOT, 'pages/learn'));
+  assert.ok(learnFiles.length >= 37, `Expected >= 37 /learn pages, found ${learnFiles.length}`);
+  const missingBridge = learnFiles
+    .filter((f) => {
+      const s = fs.readFileSync(f, 'utf8');
+      return !s.includes('AcademyContextualBridge') && !s.includes('AcademyPublicEntryBanner');
+    })
+    .map((f) => path.relative(ROOT, f));
+  assert.deepEqual(missingBridge, [], `Unwired /learn pages: ${missingBridge.join(', ')}`);
+
+  // 6. Static Runtime Hook-Contract Scanner Across EVERY Academy File
+  const academyDirs = [
+    path.join(ROOT, 'pages/hub/training/academy'),
+    path.join(ROOT, 'src/components/training/academy'),
+  ];
+  const allAcademyFiles = [];
+  const walkCode = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkCode(full);
+      else if (/\.(js|jsx|ts|tsx)$/.test(ent.name)) allAcademyFiles.push(full);
+    }
+  };
+  academyDirs.forEach(walkCode);
+  for (const abs of allAcademyFiles) {
+    const rel = path.relative(ROOT, abs);
+    const src = fs.readFileSync(abs, 'utf8');
+    assert.doesNotMatch(
+      src,
+      /const\s*\{[^}]*\}\s*=\s*useHaptics\s*\(/,
+      `${rel} must never destructure useHaptics() — it returns a callable function`
+    );
+    assert.doesNotMatch(
+      src,
+      /const\s*\[[^\]]*\]\s*=\s*useClubArenaTableTheme\s*\(/,
+      `${rel} must never array-destructure useClubArenaTableTheme() — it returns an object`
+    );
+    assert.doesNotMatch(
+      src,
+      /const\s*\{[^}]*\}\s*=\s*useAcademyPrefs\s*\(/,
+      `${rel} must never object-destructure useAcademyPrefs() — it returns [prefs, updatePrefs]`
+    );
+  }
+
+  // 7. Cross-Browser Mobile WebKit E2E + First-Load JS Bundle Budget CI Gates
+  const wfPath = path.join(ROOT, '.github/workflows/academy-regression-gate.yml');
+  if (fs.existsSync(wfPath)) {
+    const wf = fs.readFileSync(wfPath, 'utf8');
+    assert.match(wf, /check-academy-bundle-budget\.mjs/);
+    assert.match(wf, /academy-mobile-webkit/);
+  }
+  const budgetScriptPath = path.join(ROOT, 'scripts/ci/check-academy-bundle-budget.mjs');
+  if (fs.existsSync(budgetScriptPath)) {
+    assert.match(fs.readFileSync(budgetScriptPath, 'utf8'), /build-manifest\.json/);
+  }
+});

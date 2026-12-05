@@ -84,6 +84,7 @@ import TrainingLobbyControls from '../../src/components/training/lobby/TrainingL
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
 import AcademyHubBanner from '../../src/components/training/academy/AcademyHubBanner';
+import AcademyTrainingResumeBanner from '../../src/components/training/academy/AcademyTrainingResumeBanner';
 const TrainingFiltersSheet = dynamic(
   () => import('../../src/components/training/lobby/TrainingFiltersSheet'),
   { ssr: false }
@@ -629,6 +630,8 @@ export default function TrainingPage() {
               fiveMinuteLeakFix={fiveMinuteLeakFix}
               onPlayGame={playGame}
             />
+
+            <AcademyTrainingResumeBanner authUser={authUser} />
 
             <AcademyHubBanner authUser={authUser} />
 

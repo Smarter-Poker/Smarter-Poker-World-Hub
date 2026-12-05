@@ -143,6 +143,14 @@ const AcademyPreSessionRitual = dynamic(
   () => import('../../../../src/components/training/academy/AcademyPreSessionRitual'),
   { ssr: false }
 );
+const AcademyMasteryRadarCard = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyMasteryRadarCard'),
+  { ssr: false }
+);
+const AcademyStudyDataDrawer = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyStudyDataDrawer'),
+  { ssr: false }
+);
 
 const CheatSheetDrawer = dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
@@ -530,6 +538,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const [placementOpen, setPlacementOpen] = useState(false);
+  const [studyDataOpen, setStudyDataOpen] = useState(false);
   const [savingTrack, setSavingTrack] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [syncNotice, setSyncNotice] = useState('');
@@ -642,6 +651,16 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
       setDuelOpen(true);
     }
   }, [router.isReady, queryChallenge, queryDuel]);
+
+  useEffect(() => {
+    if (!router.isReady || router.query.walkthrough !== '1') return undefined;
+    setWalkthroughOpen(true);
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById('first-night-walkthrough');
+      el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [router.isReady, router.query.walkthrough]);
 
   const handleCloseDuel = useCallback(() => {
     setDuelOpen(false);
@@ -1422,7 +1441,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
           </AcademyWidgetErrorBoundary>
 
           </StudySection>
-          <StudySection title="Review & Warm Up" anchors="mistake-vault pillars-h">
+          <StudySection title="Review & Warm Up" anchors="mistake-vault pillars-h" reveal={router.query.walkthrough === '1'}>
             <div className={styles.toolRow}>
               <button type="button" className="sd-button" aria-expanded={weakestWarmupOpen} onClick={() => setWeakestWarmupOpen(!weakestWarmupOpen)}>3-Min Weakest-Spot Warmup</button>
               <button type="button" className="sd-button" aria-expanded={smartSessionOpen} onClick={() => setSmartSessionOpen(!smartSessionOpen)}>Start 5-Min Smart Session</button>
@@ -1782,6 +1801,11 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
             </div>
           </section>
 
+          {/* Mastery Freshness, Leak Pattern Diagnosis & Club Arena Handoff */}
+          <AcademyWidgetErrorBoundary label="Mastery Freshness & Decay Radar">
+            <AcademyMasteryRadarCard progress={progress} />
+          </AcademyWidgetErrorBoundary>
+
           {/* Beginner Leak Radar (Top 3 Focus Areas) */}
           <AcademyWidgetErrorBoundary label="Beginner Leak Radar">
             <BeginnerLeakRadarCard leaks={progress?.beginnerLeakRadar || []} />
@@ -1801,11 +1825,13 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
           </AcademyWidgetErrorBoundary>
 
           {/* Interactive 6-Scene First Night At A Casino Walkthrough */}
-          {walkthroughOpen && (
-            <AcademyWidgetErrorBoundary label="First Night Casino Walkthrough">
-              <FirstNightCasinoWalkthrough onClose={() => setWalkthroughOpen(false)} />
-            </AcademyWidgetErrorBoundary>
-          )}
+          <div id="first-night-walkthrough" style={{ scrollMarginTop: 80 }}>
+            {walkthroughOpen && (
+              <AcademyWidgetErrorBoundary label="First Night Casino Walkthrough">
+                <FirstNightCasinoWalkthrough onClose={() => setWalkthroughOpen(false)} />
+              </AcademyWidgetErrorBoundary>
+            )}
+          </div>
 
           {/* 60-Second Pre-Session Mindset & Stop-Loss Ritual */}
           <AcademyWidgetErrorBoundary label="Pre-Session Ritual">
@@ -1833,6 +1859,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <button type="button" className="sd-button" onClick={() => setCheatSheetOpen(true)}>Pocket Cheat Sheet</button>
               <button type="button" className="sd-button" aria-pressed={prefs.fourColorDeck} onClick={handleToggleFourColorDeck}>4-Color Deck</button>
               <button type="button" className="sd-button" onClick={handleDownloadCoachingDossier}>Download Coaching Dossier</button>
+              <button type="button" className="sd-button" onClick={() => setStudyDataOpen(true)}>Study Data &amp; Language</button>
             </div>
             <div className={styles.toolRow} role="group" aria-label="Daily Study Pace">
               <strong>Study Pace</strong>
@@ -2295,7 +2322,15 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
       </HubPageShell>
 
       {cheatSheetOpen && (
-        <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+        <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} progress={progress} />
+      )}
+      {studyDataOpen && (
+        <AcademyStudyDataDrawer
+          isOpen={studyDataOpen}
+          onClose={() => setStudyDataOpen(false)}
+          progress={progress}
+          onPacksChanged={() => setCachedPhases(listOfflineCachedPhases())}
+        />
       )}
       {lingoOpen && (
         <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />

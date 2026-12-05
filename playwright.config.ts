@@ -264,5 +264,17 @@ export default defineConfig({
         storageState: { cookies: [], origins: [] },
       },
     },
+    {
+      // Zero-to-Hero Poker Academy Mobile Safari / WebKit (iPhone 13) smoke suite.
+      name: 'academy-mobile-webkit',
+      testMatch: /training-poker-academy-mobile-webkit\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: {
+        ...devices['iPhone 13'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
   ],
 });

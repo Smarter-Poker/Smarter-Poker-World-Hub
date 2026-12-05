@@ -5,6 +5,7 @@
  * inside instructional paragraphs as accessible inline definition popovers.
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 
 function escapeRegexChars(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -83,6 +84,7 @@ function tokenizeText(text, matcher, maxHighlights) {
 }
 
 export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, renderText, concise = false }) {
+  const [prefs] = useAcademyPrefs();
   const [matcher, setMatcher] = useState(() => cachedMatcher);
   const [activeItem, setActiveItem] = useState(null);
   const popoverId = useId();
@@ -92,6 +94,26 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
     setActiveItem(null);
     trigger.current?.focus();
   }
+
+  const lingoLang = prefs?.lingoLang === 'es' || prefs?.lingoLang === 'pt' ? prefs.lingoLang : 'en';
+
+  // The translation pack loads only for a learner who chose Spanish or
+  // Portuguese, so English lesson pages never download it.
+  const [bilingualPack, setBilingualPack] = useState(null);
+  useEffect(() => {
+    if (lingoLang === 'en' || bilingualPack) return undefined;
+    let active = true;
+    import('../../../content/academy/lingoBilingual')
+      .then((mod) => { if (active) setBilingualPack(mod); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [lingoLang, bilingualPack]);
+
+  const bilingualEntry = useMemo(() => {
+    if (!activeItem?.slug || lingoLang === 'en' || !bilingualPack) return null;
+    const entry = bilingualPack.getBilingualLingo(activeItem.slug, lingoLang);
+    return entry && entry.isTranslated ? entry : null;
+  }, [activeItem?.slug, lingoLang, bilingualPack]);
 
   useEffect(() => {
     let active = true;
@@ -236,6 +258,56 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
           >
             {activeItem.shortDef}
           </span>
+
+          {bilingualEntry && (
+            <span
+              data-lingo-lang={bilingualEntry.lang}
+              style={{
+                display: 'block',
+                marginTop: 8,
+                padding: '8px 10px',
+                backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: 4,
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  marginBottom: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#06101F',
+                    backgroundColor: '#38BDF8',
+                    borderRadius: 3,
+                    padding: '1px 5px',
+                  }}
+                >
+                  {bilingualPack?.ACADEMY_LANG_META?.[bilingualEntry.lang]?.shortLabel || bilingualEntry.lang.toUpperCase()}
+                </span>
+                <strong style={{ fontSize: 13, fontWeight: 800, color: '#E0F2FE' }}>
+                  {bilingualEntry.label}
+                </strong>
+              </span>
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: 12.5,
+                  lineHeight: 1.48,
+                  color: '#CBD5E1',
+                }}
+              >
+                {bilingualEntry.shortDef}
+              </span>
+            </span>
+          )}
 
           {!concise && activeItem.example && (
             <span

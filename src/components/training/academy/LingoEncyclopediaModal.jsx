@@ -14,6 +14,7 @@ import {
   BookOpen,
   CheckCircle2,
   ExternalLink,
+  Globe,
   Layers,
   RotateCcw,
   Search,
@@ -23,7 +24,16 @@ import {
   X,
 } from 'lucide-react';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../content/academy/lingo';
-import { safeGetItem, safeSetItem } from '../../../lib/academy/academyPrefs';
+import {
+  ACADEMY_LANG_META,
+  SUPPORTED_ACADEMY_LANGS,
+  getBilingualLingo,
+} from '../../../content/academy/lingoBilingual';
+import {
+  safeGetItem,
+  safeSetItem,
+  useAcademyPrefs,
+} from '../../../lib/academy/academyPrefs';
 import {
   hydrateAcademyStudyNotes,
   syncAcademyExtendedState,
@@ -95,6 +105,7 @@ function shuffleArray(items) {
 
 export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategory = 'All' }) {
   const haptic = useHaptics();
+  const [prefs, updatePrefs] = useAcademyPrefs();
   const [mode, setMode] = useState('browse'); // 'browse' | 'flashcards'
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
@@ -108,6 +119,20 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
   const [speakingSlug, setSpeakingSlug] = useState(null);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+
+  const lingoLang = SUPPORTED_ACADEMY_LANGS.includes(prefs.lingoLang)
+    ? prefs.lingoLang
+    : 'en';
+
+  function handleSelectLingoLang(code) {
+    if (!SUPPORTED_ACADEMY_LANGS.includes(code)) return;
+    safeTap();
+    const nextPrefs = updatePrefs({ lingoLang: code });
+    syncAcademyExtendedState(
+      { prefs: nextPrefs },
+      { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+    );
+  }
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -187,14 +212,19 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     return ACADEMY_LINGO.filter((item) => {
       if (category !== 'All' && item.category !== category) return false;
       if (!q) return true;
-      return (
+      const baseMatch =
         item.term.toLowerCase().includes(q) ||
         item.shortDef.toLowerCase().includes(q) ||
         (item.example || '').toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+        item.category.toLowerCase().includes(q);
+      if (baseMatch || lingoLang === 'en') return baseMatch;
+      const loc = getBilingualLingo(item.slug, lingoLang);
+      return Boolean(
+        loc?.isTranslated &&
+          (loc.label.toLowerCase().includes(q) || loc.shortDef.toLowerCase().includes(q))
       );
     });
-  }, [category, query]);
+  }, [category, query, lingoLang]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -433,6 +463,55 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            {/* Bilingual Language Toggle Strip (EN / ES / PT) */}
+            <div
+              role="group"
+              aria-label="Lingo Language Toggle"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: 3,
+                borderRadius: 8,
+                background: '#06101F',
+                border: '1px solid rgba(148, 163, 184, 0.24)',
+                gap: 4,
+              }}
+            >
+              <Globe
+                size={13}
+                color="#38BDF8"
+                aria-hidden="true"
+                style={{ marginLeft: 6, marginRight: 2 }}
+              />
+              {SUPPORTED_ACADEMY_LANGS.map((code) => {
+                const meta = ACADEMY_LANG_META[code];
+                const active = lingoLang === code;
+                return (
+                  <button
+                    key={`lingo-lang-${code}`}
+                    type="button"
+                    aria-pressed={active}
+                    title={meta?.label || code.toUpperCase()}
+                    onClick={() => handleSelectLingoLang(code)}
+                    style={{
+                      minHeight: 34,
+                      minWidth: 36,
+                      padding: '0 8px',
+                      borderRadius: 6,
+                      border: active ? '1px solid #4ADE80' : '1px solid transparent',
+                      background: active ? 'rgba(74, 222, 128, 0.16)' : 'transparent',
+                      color: active ? '#86EFAC' : '#CBD5E1',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {meta?.shortLabel || code.toUpperCase()}
+                  </button>
+                );
+              })}
+            </div>
+
             <div
               role="group"
               aria-label="Lingo Vault Mode"
@@ -819,6 +898,17 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     <strong style={{ fontSize: 24, color: '#F8FAFC', lineHeight: 1.25 }}>
                       {activeCard.term}
                     </strong>
+                    {(() => {
+                      const localizedCard =
+                        lingoLang !== 'en' ? getBilingualLingo(activeCard.slug, lingoLang) : null;
+                      if (!localizedCard?.isTranslated) return null;
+                      const langShort = ACADEMY_LANG_META[lingoLang]?.shortLabel || lingoLang.toUpperCase();
+                      return (
+                        <div style={{ fontSize: 14, fontWeight: 800, color: '#86EFAC' }}>
+                          {langShort}: {localizedCard.label}
+                        </div>
+                      );
+                    })()}
 
                     {flipped ? (
                       <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
@@ -830,6 +920,23 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                             {activeCard.shortDef}
                           </p>
                         </div>
+
+                        {(() => {
+                          const localizedCard =
+                            lingoLang !== 'en' ? getBilingualLingo(activeCard.slug, lingoLang) : null;
+                          if (!localizedCard?.isTranslated) return null;
+                          const langLabel = ACADEMY_LANG_META[lingoLang]?.label || lingoLang.toUpperCase();
+                          return (
+                            <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.34)' }}>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase', marginBottom: 4 }}>
+                                {langLabel} Translation · {localizedCard.label}
+                              </div>
+                              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#F1F5F9' }}>
+                                {localizedCard.shortDef}
+                              </p>
+                            </div>
+                          );
+                        })()}
 
                         {activeCard.example && (
                           <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)' }}>
@@ -947,6 +1054,10 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
               filtered.map((entry) => {
                 const isSpeaking = speakingSlug === entry.slug;
                 const isMastered = masteredSlugs.has(entry.slug);
+                const localized =
+                  lingoLang !== 'en' ? getBilingualLingo(entry.slug, lingoLang) : null;
+                const hasLocalized = Boolean(localized?.isTranslated);
+                const langShort = ACADEMY_LANG_META[lingoLang]?.shortLabel || lingoLang.toUpperCase();
                 return (
                   <div
                     key={entry.slug}
@@ -970,6 +1081,21 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                           <strong style={{ fontSize: 14.5, color: isSpeaking ? '#00D4FF' : '#F8FAFC' }}>
                             {entry.term}
                           </strong>
+                          {hasLocalized && (
+                            <span
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 800,
+                                color: '#86EFAC',
+                                background: 'rgba(74, 222, 128, 0.14)',
+                                border: '1px solid rgba(74, 222, 128, 0.32)',
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                              }}
+                            >
+                              {langShort}: {localized.label}
+                            </span>
+                          )}
                           {isMastered && (
                             <span
                               style={{
@@ -1019,6 +1145,21 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                       </button>
                     </div>
                     <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{entry.shortDef}</p>
+                    {hasLocalized && (
+                      <div
+                        style={{
+                          padding: '7px 9px',
+                          borderRadius: 6,
+                          background: 'rgba(74, 222, 128, 0.08)',
+                          border: '1px solid rgba(74, 222, 128, 0.28)',
+                          fontSize: 12.5,
+                          color: '#DCFCE7',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        <strong style={{ color: '#86EFAC' }}>{langShort}:</strong> {localized.shortDef}
+                      </div>
+                    )}
                     {entry.example && (
                       <div style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>{entry.example}</div>
                     )}

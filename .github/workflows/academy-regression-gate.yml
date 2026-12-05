@@ -13,10 +13,14 @@ on:
       - 'src/content/learn/roadmaps.js'
       - 'pages/api/training/academy/**'
       - 'pages/api/og/academy-certificate.js'
+      - 'pages/admin/academy-analytics.js'
+      - 'pages/api/admin/academy-analytics.js'
       - 'src/components/training/academy/**'
+      - 'src/components/seo/AcademyContextualBridge.jsx'
       - 'src/content/academy/**'
       - 'src/lib/academy/**'
       - 'scripts/ci/academy-live-smoke.mjs'
+      - 'scripts/ci/check-academy-bundle-budget.mjs'
       - 'scripts/ci/academy-browser-live.mjs'
       - 'scripts/ci/academy-mobile-lessons.mjs'
       - 'scripts/ci/academy-first-table-live.mjs'
@@ -32,6 +36,7 @@ on:
       - '__tests__/academy-spot-report.test.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
       - 'e2e/training-poker-academy.spec.ts'
+      - 'e2e/training-poker-academy-mobile-webkit.spec.ts'
       - 'e2e/012-academy-home-first-step.spec.ts'
       - 'e2e/033-academy-felt-lab-mobile-first-step.spec.ts'
       - 'playwright.config.ts'
@@ -125,15 +130,15 @@ jobs:
           restore-keys: |
             pw-apt-${{ runner.os }}-
 
-      - name: Install Chromium
+      - name: Install Chromium and WebKit
         run: |
           if [ "${{ runner.environment }}" = "self-hosted" ]; then
-            npx playwright install chromium
+            npx playwright install chromium webkit
           else
             mkdir -p "$HOME/apt-archives/partial"
             sudo rm -f /etc/apt/apt.conf.d/docker-clean
             printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
-            npx playwright install --with-deps chromium
+            npx playwright install --with-deps chromium webkit
             sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
           fi
 
@@ -152,6 +157,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      - name: Enforce Poker Academy First-Load JS Bundle Budget
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/ci/check-academy-bundle-budget.mjs
 
       - name: Reserve this runner's port
         id: port
@@ -191,6 +200,13 @@ jobs:
       - name: Run Poker Academy Live Chromium E2E Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
         run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts --project=academy-chromium --workers=2
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Run Poker Academy Mobile Safari / WebKit Smoke Suite
+        if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy-mobile-webkit.spec.ts --project=academy-mobile-webkit --workers=2
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}

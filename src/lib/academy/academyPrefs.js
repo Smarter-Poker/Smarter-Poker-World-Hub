@@ -15,10 +15,13 @@ export const ACADEMY_GUEST_PROGRESS_KEY = 'sp_academy_guest_progress_v1';
 export const ACADEMY_LAST_VISITED_KEY = 'sp_academy_last_visited_v1';
 export const ACADEMY_PREFS_EVENT = 'sp-academy-prefs-changed';
 
+const VALID_LINGO_LANGS = ['en', 'es', 'pt'];
+
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   fourColorDeck: true,
   fontSize: 'md', // 'sm' | 'md' | 'lg'
   soundMuted: false,
+  lingoLang: 'en', // 'en' | 'es' | 'pt'
 });
 
 export function safeGetItem(key) {
@@ -71,15 +74,20 @@ function readJsonObject(key, fallback) {
 export function loadAcademyPrefs() {
   const raw = readJsonObject(ACADEMY_PREFS_KEY, DEFAULT_ACADEMY_PREFS);
   const fontSize = ['sm', 'md', 'lg'].includes(raw.fontSize) ? raw.fontSize : 'md';
+  const rawLang = typeof raw.lingoLang === 'string' ? raw.lingoLang.trim().toLowerCase() : 'en';
+  const lingoLang = VALID_LINGO_LANGS.includes(rawLang) ? rawLang : 'en';
   return {
     fourColorDeck: Boolean(raw.fourColorDeck),
     fontSize,
     soundMuted: Boolean(raw.soundMuted),
+    lingoLang,
   };
 }
 
 export function saveAcademyPrefs(patch = {}) {
   const current = loadAcademyPrefs();
+  const patchLang =
+    typeof patch.lingoLang === 'string' ? patch.lingoLang.trim().toLowerCase() : null;
   const next = {
     fourColorDeck:
       patch.fourColorDeck !== undefined ? Boolean(patch.fourColorDeck) : current.fourColorDeck,
@@ -89,6 +97,8 @@ export function saveAcademyPrefs(patch = {}) {
         : current.fontSize,
     soundMuted:
       patch.soundMuted !== undefined ? Boolean(patch.soundMuted) : current.soundMuted,
+    lingoLang:
+      patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : current.lingoLang,
   };
   safeSetItem(ACADEMY_PREFS_KEY, JSON.stringify(next));
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {

@@ -15,9 +15,9 @@ test('Phase 2 runtime evidence covers every route and canonical game entry at bo
   const resultKeys = new Set(runtime.results.map((result) => `${result.viewport}:${result.path}`));
 
   assert.equal(manifest.counts.canonicalGames, 107);
-  assert.equal(manifest.counts.trainingRouteTemplates, 101);
+  assert.equal(manifest.counts.trainingRouteTemplates, 102);
   assert.equal(manifest.counts.routeStateUnassignedGaps, 0);
-  assert.equal(expectedPaths.size, 313);
+  assert.equal(expectedPaths.size, 314);
   assert.deepEqual(runtime.scope.viewports, ['desktop', 'mobile']);
   assert.equal(runtime.scope.uniquePaths, expectedPaths.size);
   assert.equal(runtime.scope.jobs, expectedPaths.size * 2);
@@ -30,7 +30,7 @@ test('Phase 2 runtime evidence covers every route and canonical game entry at bo
   }
 
   assert.deepEqual(runtime.summary, {
-    passed: 626,
+    passed: 628,
     failed: 0,
     scanlineElements: 0,
     overflowFailures: 0,

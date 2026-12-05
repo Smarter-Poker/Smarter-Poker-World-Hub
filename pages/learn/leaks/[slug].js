@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_LEAKS,
@@ -194,6 +195,7 @@ export default function PokerLeakDetailPage({ leak, allLeaks = [] }) {
           label={leak.name || leak.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="leaks" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-leak-${leak.slug}`}
