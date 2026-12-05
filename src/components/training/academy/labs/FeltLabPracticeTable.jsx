@@ -4079,7 +4079,7 @@ export default function FeltLabPracticeTable({
                 </div>
                 {isPackMode ? (
                   <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80' }}>
-                    {matchLength} Hands
+                    {countLabel(matchLength, 'Hand')}
                   </div>
                 ) : isOrbitMode ? (
                   <div
