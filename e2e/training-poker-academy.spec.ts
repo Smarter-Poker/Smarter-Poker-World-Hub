@@ -1505,3 +1505,23 @@ test('entering Poker Academy clears the global signup prompt already showing on 
   await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
 });
+
+test('practice pack links open the right table on a phone and an unknown pack stays on guided hands', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await gotoReady(page, BASE + '/hub/training/academy/felt-lab?pack=bubble');
+  await expect(page.getByRole('button', { name: /^Push All-In/ })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('button', { name: /^Raise To/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
+
+  await gotoReady(page, BASE + '/hub/training/academy/felt-lab?spot=lesson-4-2-5');
+  await expect(page.getByText('From Your Lesson')).toBeVisible({ timeout: 20000 });
+
+  await gotoReady(page, BASE + '/hub/training/academy/felt-lab?pack=not-a-pack&spot=lesson-9-9-9');
+  await expect(page.locator('[data-arena-table]').first()).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText('From Your Lesson')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Push All-In/ })).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});

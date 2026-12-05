@@ -54,6 +54,8 @@ export default function LabDispatcher({
   labId,
   labMode,
   phaseNumber,
+  packId = null,
+  spotId = null,
   onComplete,
   soundEnabled = true,
   ...rest
@@ -63,6 +65,8 @@ export default function LabDispatcher({
     return (
       <div data-academy-lab={labId}><FeltLabComponent
         initialTier={phaseNumber || 1}
+        initialPack={packId}
+        initialSpot={spotId}
         onComplete={onComplete}
         soundEnabled={soundEnabled}
         {...rest}

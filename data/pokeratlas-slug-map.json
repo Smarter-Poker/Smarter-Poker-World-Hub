@@ -1885,11 +1885,11 @@
       "http_status": 200
     },
     {
-      "slug": "ccg-poker-burr-ridge",
+      "slug": "ccg-poker-willowbrook",
       "name": "Chicago Charitable Games",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/ccg-poker-burr-ridge/tournaments",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/ccg-poker-willowbrook/tournaments",
       "discovered_from": "https://www.pokeratlas.com/poker-rooms/regions/illinois",
-      "discovered_at": "2026-08-29T19:14:31.702304+00:00",
+      "discovered_at": "2026-12-05T21:01:22+00:00",
       "http_status": 200
     },
     {
@@ -1941,11 +1941,11 @@
       "http_status": 200
     },
     {
-      "slug": "windy-city-poker-mokena",
+      "slug": "windy-city-poker-country-club-hills",
       "name": "Windy City Poker Championship",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/windy-city-poker-mokena/tournaments",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/windy-city-poker-country-club-hills/tournaments",
       "discovered_from": "https://www.pokeratlas.com/poker-rooms/regions/illinois",
-      "discovered_at": "2026-08-29T19:14:31.702304+00:00",
+      "discovered_at": "2026-12-05T21:01:22+00:00",
       "http_status": 200
     },
     {

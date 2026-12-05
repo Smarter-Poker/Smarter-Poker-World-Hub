@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 80,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 605,
-    "componentFiles": 148,
+    "dependencyFiles": 607,
+    "componentFiles": 150,
     "hookFiles": 17,
-    "ctas": 1150,
+    "ctas": 1155,
     "dialogs": 40,
     "persistenceFiles": 139,
     "realtimeFiles": 8,
-    "tests": 267,
+    "tests": 269,
     "markerCandidates": 484,
-    "possibleUnwiredFunctions": 785,
+    "possibleUnwiredFunctions": 796,
     "routeStateCells": 816,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5152,6 +5152,7 @@
             "src/lib/sandbox/handEvaluatorSimple.mjs"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5248,6 +5249,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5341,6 +5343,7 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5418,6 +5421,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5506,6 +5510,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5602,6 +5607,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5671,6 +5677,7 @@
             "src/lib/academy/offlineCache.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5746,6 +5753,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-tool-schemas.test.mjs",
@@ -5805,6 +5813,7 @@
         }
       },
       "existingTests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-spot-report.test.mjs",
         "__tests__/aeo-ai-agent-api.test.mjs",
         "__tests__/aeo-tool-schemas.test.mjs",
@@ -5924,6 +5933,8 @@
         "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
         "src/components/training/academy/labs/VillainStoryLab.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "src/components/training/academy/labs/feltLabSpotLessons.js",
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/components/transitions/PageTransition.js",
         "src/components/ui/ApprovedHeaderSurface.jsx",
@@ -6962,6 +6973,7 @@
         "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
         "src/components/training/academy/labs/VillainStoryLab.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/components/transitions/PageTransition.js",
         "src/components/ui/ApprovedHeaderSurface.jsx",
@@ -7062,6 +7074,7 @@
             "src/lib/sandbox/handEvaluatorSimple.mjs"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7101,6 +7114,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7144,6 +7158,7 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7170,6 +7185,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7213,6 +7229,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7264,6 +7281,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7281,6 +7299,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7306,6 +7325,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7317,6 +7337,7 @@
         }
       },
       "existingTests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-spot-report.test.mjs",
         "__tests__/training-phase6-public-certificate.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
@@ -8605,6 +8626,7 @@
             "src/lib/training/pioV31GameIds.mjs"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8687,6 +8709,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8755,6 +8778,7 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8802,6 +8826,7 @@
             "src/lib/training/trainingJourney.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8849,6 +8874,7 @@
             "src/lib/training/solverMatrixTrust.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8904,6 +8930,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8939,6 +8966,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8978,6 +9006,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -9006,6 +9035,7 @@
         }
       },
       "existingTests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23185,6 +23215,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23230,6 +23261,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23283,6 +23315,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23319,6 +23352,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23365,6 +23399,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23414,6 +23449,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23442,6 +23478,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23477,6 +23514,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23500,6 +23538,7 @@
         }
       },
       "existingTests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -43682,7 +43721,7 @@
         {
           "element": "link",
           "name": "Start Guided Practice",
-          "line": 128,
+          "line": 133,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }",
           "type": null,
@@ -43692,7 +43731,7 @@
         {
           "element": "link",
           "name": "Back To My Lesson",
-          "line": 134,
+          "line": 139,
           "handler": null,
           "destination": "firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')",
           "type": null,
@@ -43702,7 +43741,7 @@
         {
           "element": "link",
           "name": "My First Table Path",
-          "line": 135,
+          "line": 140,
           "handler": null,
           "destination": "FIRST_TABLE_HOME",
           "type": null,
@@ -43712,7 +43751,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 154,
+          "line": 159,
           "handler": "loadMastery",
           "destination": null,
           "type": "button",
@@ -43722,7 +43761,7 @@
         {
           "element": "button",
           "name": "Poker Dictionary",
-          "line": 162,
+          "line": 167,
           "handler": "() => setLingoOpen(true)",
           "destination": null,
           "type": "button",
@@ -43732,7 +43771,7 @@
         {
           "element": "button",
           "name": "Pocket Cheat Sheet",
-          "line": 163,
+          "line": 168,
           "handler": "() => setCheatSheetOpen(true)",
           "destination": null,
           "type": "button",
@@ -69899,6 +69938,7 @@
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
         "src/components/training/academy/AcademyWorkedExample.jsx",
         "src/components/training/academy/InlineLingoHighlighter.jsx",
+        "src/components/training/academy/labs/feltLabSpotLessons.js",
         "src/content/academy/lingo.js",
         "src/hooks/useHaptics.js",
         "src/lib/academy/academyPrefs.js",
@@ -69916,7 +69956,7 @@
         {
           "element": "button",
           "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-          "line": 815,
+          "line": 817,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -69926,7 +69966,7 @@
         {
           "element": "button",
           "name": "opt.ariaLabel",
-          "line": 857,
+          "line": 859,
           "handler": "() => handleSelectFontSize(opt.id)",
           "destination": null,
           "type": "button",
@@ -69936,7 +69976,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 882,
+          "line": 884,
           "handler": "handleToggleReadingComfort",
           "destination": null,
           "type": "button",
@@ -69946,7 +69986,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 907,
+          "line": 909,
           "handler": "handleToggleSpeech",
           "destination": null,
           "type": "button",
@@ -69956,7 +69996,7 @@
         {
           "element": "button",
           "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-          "line": 929,
+          "line": 931,
           "handler": "handleToggleAudioPlaylist",
           "destination": null,
           "type": "button",
@@ -69966,7 +70006,7 @@
         {
           "element": "button",
           "name": "`Set narration playback speed to ${opt.label}`",
-          "line": 964,
+          "line": 966,
           "handler": "() => handleSelectSpeechRate(opt.rate)",
           "destination": null,
           "type": "button",
@@ -69976,7 +70016,7 @@
         {
           "element": "button",
           "name": "name",
-          "line": 995,
+          "line": 997,
           "handler": "() => setStep(index)",
           "destination": null,
           "type": "button",
@@ -69986,7 +70026,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1156,
+          "line": 1158,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,\n            path: 'first-table' } }",
           "type": null,
@@ -69994,9 +70034,19 @@
           "wiring": "destination"
         },
         {
+          "element": "link",
+          "name": "Practice This Spot At The Table",
+          "line": 1165,
+          "handler": null,
+          "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1315,
+          "line": 1323,
           "handler": "() => handleSelectQuick(idx)",
           "destination": null,
           "type": "button",
@@ -70006,7 +70056,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1351,
+          "line": 1359,
           "handler": "completionAction.onSave",
           "destination": null,
           "type": "button",
@@ -70016,7 +70066,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1392,
+          "line": 1400,
           "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
           "destination": null,
           "type": "button",
@@ -70026,7 +70076,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1429,
+          "line": 1437,
           "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
           "destination": null,
           "type": "button",
@@ -70036,7 +70086,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1470,
+          "line": 1478,
           "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
           "destination": null,
           "type": "button",
@@ -70046,7 +70096,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1511,
+          "line": 1519,
           "handler": "() => setActiveLingo(isSelected ? null : item)",
           "destination": null,
           "type": "button",
@@ -70056,7 +70106,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1618,
+          "line": 1626,
           "handler": "handleSaveLessonNote",
           "destination": null,
           "type": "button",
@@ -70066,7 +70116,7 @@
         {
           "element": "button",
           "name": "Delete Note",
-          "line": 1642,
+          "line": 1650,
           "handler": "handleDeleteLessonNote",
           "destination": null,
           "type": "button",
@@ -70076,7 +70126,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1675,
+          "line": 1683,
           "handler": "() => {\n          const sectionCount = (lesson.sections || []).length;\n          if (step === 0 && learnSectionIndex + 1 < sectionCount) {\n            setLearnSectionIndex((index) => index + 1);\n          } else {\n            setStep(step + 1);\n          }\n          stepRef.current?.focus();\n          stepRef.current?.scrollIntoView({ block: 'start' });\n        }",
           "destination": null,
           "type": "button",
@@ -70116,7 +70166,7 @@
       "functions": [
         {
           "name": "renderTextWithCardPills",
-          "line": 151,
+          "line": 153,
           "references": 20,
           "exported": false,
           "defaultExport": false,
@@ -70124,7 +70174,7 @@
         },
         {
           "name": "readBookmarksSafe",
-          "line": 225,
+          "line": 227,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -70132,7 +70182,7 @@
         },
         {
           "name": "writeBookmarksSafe",
-          "line": 237,
+          "line": 239,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70140,7 +70190,7 @@
         },
         {
           "name": "readLessonNotesSafe",
-          "line": 245,
+          "line": 247,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -70148,7 +70198,7 @@
         },
         {
           "name": "writeLessonNotesSafe",
-          "line": 257,
+          "line": 259,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -70156,7 +70206,7 @@
         },
         {
           "name": "CardRow",
-          "line": 265,
+          "line": 267,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -70164,7 +70214,7 @@
         },
         {
           "name": "buildTableHighlightProps",
-          "line": 280,
+          "line": 282,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70172,7 +70222,7 @@
         },
         {
           "name": "LessonCanvas",
-          "line": 314,
+          "line": 316,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -70180,7 +70230,7 @@
         },
         {
           "name": "handleToggleFourColorDeck",
-          "line": 572,
+          "line": 574,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70188,7 +70238,7 @@
         },
         {
           "name": "handleSelectFontSize",
-          "line": 581,
+          "line": 583,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70196,7 +70246,7 @@
         },
         {
           "name": "handleToggleReadingComfort",
-          "line": 590,
+          "line": 592,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70204,7 +70254,7 @@
         },
         {
           "name": "isBookmarked",
-          "line": 602,
+          "line": 604,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -70212,7 +70262,7 @@
         },
         {
           "name": "handleToggleBookmark",
-          "line": 607,
+          "line": 609,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -70220,7 +70270,7 @@
         },
         {
           "name": "buildLessonSpeechText",
-          "line": 638,
+          "line": 640,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70228,7 +70278,7 @@
         },
         {
           "name": "stopSpeech",
-          "line": 653,
+          "line": 655,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -70236,7 +70286,7 @@
         },
         {
           "name": "startSpeechWithRate",
-          "line": 663,
+          "line": 665,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -70244,7 +70294,7 @@
         },
         {
           "name": "handleToggleSpeech",
-          "line": 697,
+          "line": 699,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70252,7 +70302,7 @@
         },
         {
           "name": "handleToggleAudioPlaylist",
-          "line": 706,
+          "line": 708,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70260,7 +70310,7 @@
         },
         {
           "name": "handleSelectSpeechRate",
-          "line": 723,
+          "line": 725,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70268,7 +70318,7 @@
         },
         {
           "name": "handleSaveLessonNote",
-          "line": 732,
+          "line": 734,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70276,7 +70326,7 @@
         },
         {
           "name": "handleDeleteLessonNote",
-          "line": 759,
+          "line": 761,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70284,7 +70334,7 @@
         },
         {
           "name": "handleSelectQuick",
-          "line": 778,
+          "line": 780,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70292,7 +70342,7 @@
         },
         {
           "name": "syncBookmarks",
-          "line": 422,
+          "line": 424,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -70303,7 +70353,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 1600,
+          "line": 1608,
           "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -71735,6 +71785,7 @@
         "src/components/training/academy/labs/FeltLabScoutDrawer.jsx",
         "src/components/training/academy/labs/FeltLabThemePicker.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/academyTelemetry.js",
         "src/lib/academy/feltWagers.mjs",
@@ -71755,8 +71806,28 @@
       "ctas": [
         {
           "element": "button",
+          "name": "Guided Hands",
+          "line": 2245,
+          "handler": "selectGuidedHands",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 2255,
+          "handler": "() => startPack(pack.id)",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
           "name": "Stacks:",
-          "line": 1891,
+          "line": 2336,
           "handler": "toggleStackUnit",
           "destination": null,
           "type": "button",
@@ -71766,7 +71837,7 @@
         {
           "element": "button",
           "name": "prefs.soundMuted ? 'Unmute Felt Lab audio cues' : 'Mute Felt Lab audio cues'",
-          "line": 1913,
+          "line": 2358,
           "handler": "() => updatePrefs({ soundMuted: !prefs.soundMuted })",
           "destination": null,
           "type": "button",
@@ -71776,7 +71847,7 @@
         {
           "element": "button",
           "name": "Toggle Table Look Theme Picker",
-          "line": 1947,
+          "line": 2392,
           "handler": "() => setThemePickerOpen((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -71786,7 +71857,7 @@
         {
           "element": "button",
           "name": "Toggle 4-Color Deck",
-          "line": 1979,
+          "line": 2424,
           "handler": "() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck })",
           "destination": null,
           "type": "button",
@@ -71796,7 +71867,7 @@
         {
           "element": "button",
           "name": "Training Wheels: Pot Odds & Outs Helper ( )",
-          "line": 2012,
+          "line": 2457,
           "handler": "() => setTrainingWheelsHelperOn((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -71806,7 +71877,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2108,
+          "line": 2555,
           "handler": "() => resetTableForTier(pt.tier)",
           "destination": null,
           "type": "button",
@@ -71816,7 +71887,7 @@
         {
           "element": "button",
           "name": "Orbit Mode 6-Hand Rotation",
-          "line": 2156,
+          "line": 2603,
           "handler": "() => startOrbitMode()",
           "destination": null,
           "type": "button",
@@ -71826,7 +71897,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2308,
+          "line": 2755,
           "handler": "() =>\n                    persistEndlessTier6Session(endlessHandsCompleted, decisionLog, heroStack)",
           "destination": null,
           "type": "button",
@@ -71836,7 +71907,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2431,
+          "line": 2878,
           "handler": "() => toggleInspectArchetype(s.aiId)",
           "destination": null,
           "type": "button",
@@ -71846,7 +71917,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2473,
+          "line": 2920,
           "handler": "() => toggleInspectArchetype(pid)",
           "destination": null,
           "type": "button",
@@ -71856,7 +71927,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2550,
+          "line": 2997,
           "handler": "() => {\n                      setCopiedHandLog(false);\n                      setSavedToNotes(false);\n                      handleContinueAfterHand();\n                    }",
           "destination": null,
           "type": "button",
@@ -71866,7 +71937,7 @@
         {
           "element": "button",
           "name": "Betting For Value",
-          "line": 2712,
+          "line": 3162,
           "handler": "() => setBetIntent('value')",
           "destination": null,
           "type": "button",
@@ -71876,7 +71947,7 @@
         {
           "element": "button",
           "name": "Bluff / Semi-Bluff",
-          "line": 2729,
+          "line": 3179,
           "handler": "() => setBetIntent('bluff')",
           "destination": null,
           "type": "button",
@@ -71886,7 +71957,7 @@
         {
           "element": "button",
           "name": "Fold",
-          "line": 2761,
+          "line": 3214,
           "handler": "() => handleHeroAction('fold')",
           "destination": null,
           "type": "button",
@@ -71896,7 +71967,7 @@
         {
           "element": "button",
           "name": "Call",
-          "line": 2784,
+          "line": 3238,
           "handler": "() => handleHeroAction('call')",
           "destination": null,
           "type": "button",
@@ -71906,7 +71977,7 @@
         {
           "element": "button",
           "name": "Check",
-          "line": 2806,
+          "line": 3261,
           "handler": "() => handleHeroAction('check')",
           "destination": null,
           "type": "button",
@@ -71915,8 +71986,8 @@
         },
         {
           "element": "button",
-          "name": "Raise To",
-          "line": 2830,
+          "name": "<dynamic>",
+          "line": 3286,
           "handler": "() => handleHeroAction('raise')",
           "destination": null,
           "type": "button",
@@ -71926,7 +71997,7 @@
         {
           "element": "button",
           "name": "Bet",
-          "line": 2853,
+          "line": 3310,
           "handler": "() => handleHeroAction('bet')",
           "destination": null,
           "type": "button",
@@ -71936,7 +72007,7 @@
         {
           "element": "button",
           "name": "( )",
-          "line": 2907,
+          "line": 3367,
           "handler": "() => setCustomBetAmount(preset.amount)",
           "destination": null,
           "type": "button",
@@ -71946,7 +72017,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3293,
+          "line": 3767,
           "handler": "() => {\n                      setCopiedHandLog(false);\n                      setSavedToNotes(false);\n                      handleContinueAfterHand();\n                    }",
           "destination": null,
           "type": "button",
@@ -71956,7 +72027,7 @@
         {
           "element": "button",
           "name": "Replay This Hand",
-          "line": 3316,
+          "line": 3790,
           "handler": "handleReplayCurrentHand",
           "destination": null,
           "type": "button",
@@ -71966,7 +72037,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3344,
+          "line": 3818,
           "handler": "() => {\n                      const summaryText = buildHandSummaryText();\n                      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {\n                        navigator.clipboard\n                          .writeText(summaryText)\n                          .then(() => setCopiedHandLog(true))\n                          .catch(() => {});\n                      } else {\n                        setCopiedHandLog(true);\n                      }\n                    }",
           "destination": null,
           "type": "button",
@@ -71976,7 +72047,7 @@
         {
           "element": "button",
           "name": "Analyze In Personal Assistant",
-          "line": 3380,
+          "line": 3854,
           "handler": "handleAnalyzeInPersonalAssistant",
           "destination": null,
           "type": "button",
@@ -71986,7 +72057,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3402,
+          "line": 3876,
           "handler": "handleSaveToSessionNotes",
           "destination": null,
           "type": "button",
@@ -71996,7 +72067,7 @@
         {
           "element": "link",
           "name": "View Session Notes",
-          "line": 3430,
+          "line": 3904,
           "handler": null,
           "destination": "/hub/training/session-notes",
           "type": null,
@@ -72006,7 +72077,7 @@
         {
           "element": "link",
           "name": "Open Hand History Analyzer",
-          "line": 3452,
+          "line": 3926,
           "handler": null,
           "destination": "/hub/training/hand-history-upload",
           "type": null,
@@ -72016,7 +72087,7 @@
         {
           "element": "link",
           "name": "Open Club Arena",
-          "line": 3983,
+          "line": 4463,
           "handler": null,
           "destination": "/hub/club-arena",
           "type": null,
@@ -72025,8 +72096,28 @@
         },
         {
           "element": "button",
+          "name": "Play This Pack Again",
+          "line": 4488,
+          "handler": "() => startPack(packId)",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "Back To Guided Hands",
+          "line": 4496,
+          "handler": "selectGuidedHands",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
           "name": "Play Another Orbit",
-          "line": 4008,
+          "line": 4520,
           "handler": "() => startOrbitMode()",
           "destination": null,
           "type": "button",
@@ -72036,7 +72127,7 @@
         {
           "element": "button",
           "name": "Enter Tier 6 Endless Arena",
-          "line": 4016,
+          "line": 4528,
           "handler": "() => resetTableForTier(6)",
           "destination": null,
           "type": "button",
@@ -72046,7 +72137,7 @@
         {
           "element": "button",
           "name": "Replay",
-          "line": 4040,
+          "line": 4552,
           "handler": "() => resetTableForTier(tier)",
           "destination": null,
           "type": "button",
@@ -72056,7 +72147,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4049,
+          "line": 4561,
           "handler": "() => resetTableForTier(tier + 1)",
           "destination": null,
           "type": "button",
@@ -72096,7 +72187,7 @@
       "functions": [
         {
           "name": "compareScoreVectors",
-          "line": 136,
+          "line": 150,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72104,7 +72195,7 @@
         },
         {
           "name": "getStraightHigh",
-          "line": 145,
+          "line": 159,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72112,7 +72203,7 @@
         },
         {
           "name": "evaluateFiveCards",
-          "line": 164,
+          "line": 178,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72120,15 +72211,15 @@
         },
         {
           "name": "evaluateBestHand",
-          "line": 276,
-          "references": 4,
+          "line": 290,
+          "references": 2,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "classifyBoardTexture",
-          "line": 334,
+          "line": 348,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72136,7 +72227,7 @@
         },
         {
           "name": "estimateHeroOuts",
-          "line": 386,
+          "line": 400,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72144,15 +72235,31 @@
         },
         {
           "name": "countLabel",
-          "line": 460,
-          "references": 3,
+          "line": 474,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "openingChips",
+          "line": 492,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "evaluateHandFor",
+          "line": 499,
+          "references": 5,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "DealerButtonPuck",
-          "line": 476,
+          "line": 505,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72160,7 +72267,7 @@
         },
         {
           "name": "FeltLabPracticeTable",
-          "line": 494,
+          "line": 523,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -72168,7 +72275,7 @@
         },
         {
           "name": "trigger",
-          "line": 531,
+          "line": 571,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72176,7 +72283,7 @@
         },
         {
           "name": "toggleInspectArchetype",
-          "line": 616,
+          "line": 679,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72184,7 +72291,7 @@
         },
         {
           "name": "clampSize",
-          "line": 699,
+          "line": 766,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -72192,7 +72299,7 @@
         },
         {
           "name": "loadHandAt",
-          "line": 900,
+          "line": 1053,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72200,7 +72307,7 @@
         },
         {
           "name": "handleReplayCurrentHand",
-          "line": 971,
+          "line": 1135,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72208,7 +72315,7 @@
         },
         {
           "name": "finishHandToShowdown",
-          "line": 992,
+          "line": 1157,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -72216,7 +72323,7 @@
         },
         {
           "name": "handleHeroAction",
-          "line": 1107,
+          "line": 1299,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -72224,7 +72331,7 @@
         },
         {
           "name": "handleContinueAfterHand",
-          "line": 1288,
+          "line": 1516,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -72232,7 +72339,7 @@
         },
         {
           "name": "formatCardListText",
-          "line": 1325,
+          "line": 1558,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -72240,7 +72347,7 @@
         },
         {
           "name": "buildHandSummaryText",
-          "line": 1328,
+          "line": 1564,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72248,7 +72355,7 @@
         },
         {
           "name": "handleAnalyzeInPersonalAssistant",
-          "line": 1339,
+          "line": 1575,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72256,7 +72363,7 @@
         },
         {
           "name": "handleSaveToSessionNotes",
-          "line": 1367,
+          "line": 1604,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72264,7 +72371,7 @@
         },
         {
           "name": "onKeyDown",
-          "line": 1524,
+          "line": 1761,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -72272,23 +72379,31 @@
         },
         {
           "name": "tableAmount",
-          "line": 1610,
-          "references": 6,
+          "line": 1900,
+          "references": 8,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "cardsForArena",
-          "line": 1621,
-          "references": 4,
+          "line": 1903,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "extraIsIn",
+          "line": 1910,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "getArenaButtonStyle",
-          "line": 1633,
+          "line": 1968,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -72301,7 +72416,7 @@
       "markers": [
         {
           "kind": "SIMULATION",
-          "line": 2089,
+          "line": 2536,
           "excerpt": "Authored Teaching Simulation · Play Credits Only",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -75585,6 +75700,325 @@
       "possibleUnwiredFunctions": [
         "nextRand",
         "buildFullOrbitHands"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "isPracticePackId",
+          "line": 88,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "getPracticePack",
+          "line": 92,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cards",
+          "line": 111,
+          "references": 139,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cardCode",
+          "line": 115,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cardName",
+          "line": 119,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "compareScores",
+          "line": 123,
+          "references": 5,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "straightHigh",
+          "line": 132,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "evaluateFive",
+          "line": 140,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "chooseCombos",
+          "line": 193,
+          "references": 6,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "evaluateBestHoldemHand",
+          "line": 204,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "evaluateBestPloHand",
+          "line": 232,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "evaluatePackHand",
+          "line": 254,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "describePloCardsUsed",
+          "line": 261,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "computePloPotLimitMax",
+          "line": 273,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "streetIndex",
+          "line": 283,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        },
+        {
+          "name": "packOthersLiveAt",
+          "line": 289,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "packOthersMatching",
+          "line": 301,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "packOpening",
+          "line": 320,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "packWagerLimits",
+          "line": 339,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "packHandCardCodes",
+          "line": 355,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resolvePackShowdown",
+          "line": 368,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "nineMaxHand",
+          "line": 398,
+          "references": 7,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "multiwayHand",
+          "line": 739,
+          "references": 7,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        },
+        {
+          "name": "ploHand",
+          "line": 1100,
+          "references": 7,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        },
+        {
+          "name": "bubbleHand",
+          "line": 1443,
+          "references": 7,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "getPracticePackHands",
+          "line": 1652,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resolveLessonFeltSpot",
+          "line": 1684,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "isPracticePackId",
+        "getPracticePack",
+        "describePloCardsUsed",
+        "packOthersMatching",
+        "packOpening",
+        "packWagerLimits",
+        "packHandCardCodes",
+        "resolvePackShowdown",
+        "getPracticePackHands",
+        "resolveLessonFeltSpot"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/components/training/academy/labs/feltLabSpotLessons.js",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "lessonHasFeltSpot",
+          "line": 24,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "lessonHasFeltSpot"
       ],
       "markers": []
     },
@@ -113952,7 +114386,7 @@
       "functions": [
         {
           "name": "venueFloor",
-          "line": 91,
+          "line": 96,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -113960,7 +114394,7 @@
         },
         {
           "name": "venueFloorLabel",
-          "line": 97,
+          "line": 102,
           "references": 10,
           "exported": true,
           "defaultExport": false,
@@ -113968,7 +114402,7 @@
         },
         {
           "name": "listedVenueCount",
-          "line": 153,
+          "line": 158,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -113976,7 +114410,7 @@
         },
         {
           "name": "listedVenueLabel",
-          "line": 158,
+          "line": 163,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -113984,7 +114418,7 @@
         },
         {
           "name": "buildVenueStats",
-          "line": 212,
+          "line": 217,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -113992,7 +114426,7 @@
         },
         {
           "name": "snapshotOverClaims",
-          "line": 264,
+          "line": 269,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -114000,7 +114434,7 @@
         },
         {
           "name": "snapshotBehind",
-          "line": 282,
+          "line": 287,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -121696,6 +122130,10 @@
     },
     {
       "from": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+      "to": "src/components/training/academy/labs/feltLabPracticePacks.js"
+    },
+    {
+      "from": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "to": "src/components/training/academy/labs/FeltLabReplayScrubber.jsx"
     },
     {
@@ -122097,6 +122535,10 @@
     {
       "from": "src/components/training/academy/LessonCanvas.jsx",
       "to": "src/components/training/academy/InlineLingoHighlighter.jsx"
+    },
+    {
+      "from": "src/components/training/academy/LessonCanvas.jsx",
+      "to": "src/components/training/academy/labs/feltLabSpotLessons.js"
     },
     {
       "from": "src/components/training/academy/LessonCanvas.jsx",
@@ -124183,6 +124625,8 @@
     "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
     "src/components/training/academy/labs/VillainStoryLab.jsx",
     "src/components/training/academy/labs/feltLabHands.js",
+    "src/components/training/academy/labs/feltLabPracticePacks.js",
+    "src/components/training/academy/labs/feltLabSpotLessons.js",
     "src/components/training/academy/labs/reportAcademyLabRun.js",
     "src/components/training/arena/PostSessionReviewScreen.jsx",
     "src/components/training/console/TrainingConsoleStates.jsx",
@@ -124241,6 +124685,7 @@
     "__tests__/a-bulk-quarantine-never-stalls-the-training-audit.law.test.mjs",
     "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
     "__tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs",
+    "__tests__/academy-felt-lab-practice-packs.test.mjs",
     "__tests__/academy-hand-accuracy.test.mjs",
     "__tests__/academy-spot-report.test.mjs",
     "__tests__/aeo-ai-agent-api.test.mjs",
@@ -124255,6 +124700,7 @@
     "__tests__/business-hub-guide-render.test.mjs",
     "__tests__/business-hub-guide.test.mjs",
     "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
+    "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
     "__tests__/daily-challenges-casino-realism.test.mjs",
     "__tests__/equity-calculator-header-fixes.test.mjs",
     "__tests__/every-glossary-term-has-a-page.law.test.mjs",
@@ -126671,11 +127117,11 @@
       "effectRef": "pages/hub/training/academy/exam/[examId].js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:128:1",
+      "id": "pages/hub/training/academy/felt-lab.js:133:1",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Start Guided Practice",
-      "line": 128,
+      "line": 133,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }",
       "type": null,
@@ -126684,11 +127130,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:134:2",
+      "id": "pages/hub/training/academy/felt-lab.js:139:2",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Back To My Lesson",
-      "line": 134,
+      "line": 139,
       "handler": null,
       "destination": "firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')",
       "type": null,
@@ -126697,11 +127143,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:135:3",
+      "id": "pages/hub/training/academy/felt-lab.js:140:3",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "My First Table Path",
-      "line": 135,
+      "line": 140,
       "handler": null,
       "destination": "FIRST_TABLE_HOME",
       "type": null,
@@ -126710,11 +127156,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:154:4",
+      "id": "pages/hub/training/academy/felt-lab.js:159:4",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "button",
       "name": "Try Again",
-      "line": 154,
+      "line": 159,
       "handler": "loadMastery",
       "destination": null,
       "type": "button",
@@ -126723,11 +127169,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:162:5",
+      "id": "pages/hub/training/academy/felt-lab.js:167:5",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "button",
       "name": "Poker Dictionary",
-      "line": 162,
+      "line": 167,
       "handler": "() => setLingoOpen(true)",
       "destination": null,
       "type": "button",
@@ -126736,11 +127182,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:163:6",
+      "id": "pages/hub/training/academy/felt-lab.js:168:6",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "button",
       "name": "Pocket Cheat Sheet",
-      "line": 163,
+      "line": 168,
       "handler": "() => setCheatSheetOpen(true)",
       "destination": null,
       "type": "button",
@@ -135342,11 +135788,11 @@
       "effectRef": "src/components/training/academy/JarvisBeginnerTutor.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:815:1",
+      "id": "src/components/training/academy/LessonCanvas.jsx:817:1",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-      "line": 815,
+      "line": 817,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -135355,11 +135801,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:857:2",
+      "id": "src/components/training/academy/LessonCanvas.jsx:859:2",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "opt.ariaLabel",
-      "line": 857,
+      "line": 859,
       "handler": "() => handleSelectFontSize(opt.id)",
       "destination": null,
       "type": "button",
@@ -135368,11 +135814,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:882:3",
+      "id": "src/components/training/academy/LessonCanvas.jsx:884:3",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 882,
+      "line": 884,
       "handler": "handleToggleReadingComfort",
       "destination": null,
       "type": "button",
@@ -135381,11 +135827,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:907:4",
+      "id": "src/components/training/academy/LessonCanvas.jsx:909:4",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 907,
+      "line": 909,
       "handler": "handleToggleSpeech",
       "destination": null,
       "type": "button",
@@ -135394,11 +135840,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:929:5",
+      "id": "src/components/training/academy/LessonCanvas.jsx:931:5",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-      "line": 929,
+      "line": 931,
       "handler": "handleToggleAudioPlaylist",
       "destination": null,
       "type": "button",
@@ -135407,11 +135853,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:964:6",
+      "id": "src/components/training/academy/LessonCanvas.jsx:966:6",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "`Set narration playback speed to ${opt.label}`",
-      "line": 964,
+      "line": 966,
       "handler": "() => handleSelectSpeechRate(opt.rate)",
       "destination": null,
       "type": "button",
@@ -135420,11 +135866,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:995:7",
+      "id": "src/components/training/academy/LessonCanvas.jsx:997:7",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "name",
-      "line": 995,
+      "line": 997,
       "handler": "() => setStep(index)",
       "destination": null,
       "type": "button",
@@ -135433,11 +135879,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1156:8",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1158:8",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1156,
+      "line": 1158,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,\n            path: 'first-table' } }",
       "type": null,
@@ -135446,11 +135892,24 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1315:9",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1165:9",
+      "file": "src/components/training/academy/LessonCanvas.jsx",
+      "element": "link",
+      "name": "Practice This Spot At The Table",
+      "line": 1165,
+      "handler": null,
+      "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/LessonCanvas.jsx"
+    },
+    {
+      "id": "src/components/training/academy/LessonCanvas.jsx:1323:10",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1315,
+      "line": 1323,
       "handler": "() => handleSelectQuick(idx)",
       "destination": null,
       "type": "button",
@@ -135459,11 +135918,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1351:10",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1359:11",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1351,
+      "line": 1359,
       "handler": "completionAction.onSave",
       "destination": null,
       "type": "button",
@@ -135472,11 +135931,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1392:11",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1400:12",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1392,
+      "line": 1400,
       "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
       "destination": null,
       "type": "button",
@@ -135485,11 +135944,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1429:12",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1437:13",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1429,
+      "line": 1437,
       "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
       "destination": null,
       "type": "button",
@@ -135498,11 +135957,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1470:13",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1478:14",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1470,
+      "line": 1478,
       "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
       "destination": null,
       "type": "button",
@@ -135511,11 +135970,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1511:14",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1519:15",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1511,
+      "line": 1519,
       "handler": "() => setActiveLingo(isSelected ? null : item)",
       "destination": null,
       "type": "button",
@@ -135524,11 +135983,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1618:15",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1626:16",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1618,
+      "line": 1626,
       "handler": "handleSaveLessonNote",
       "destination": null,
       "type": "button",
@@ -135537,11 +135996,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1642:16",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1650:17",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Delete Note",
-      "line": 1642,
+      "line": 1650,
       "handler": "handleDeleteLessonNote",
       "destination": null,
       "type": "button",
@@ -135550,11 +136009,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1675:17",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1683:18",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1675,
+      "line": 1683,
       "handler": "() => {\n          const sectionCount = (lesson.sections || []).length;\n          if (step === 0 && learnSectionIndex + 1 < sectionCount) {\n            setLearnSectionIndex((index) => index + 1);\n          } else {\n            setStep(step + 1);\n          }\n          stepRef.current?.focus();\n          stepRef.current?.scrollIntoView({ block: 'start' });\n        }",
       "destination": null,
       "type": "button",
@@ -136369,11 +136828,37 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:1891:1",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2245:1",
+      "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+      "element": "button",
+      "name": "Guided Hands",
+      "line": 2245,
+      "handler": "selectGuidedHands",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2255:2",
+      "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 2255,
+      "handler": "() => startPack(pack.id)",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2336:3",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Stacks:",
-      "line": 1891,
+      "line": 2336,
       "handler": "toggleStackUnit",
       "destination": null,
       "type": "button",
@@ -136382,11 +136867,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:1913:2",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2358:4",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "prefs.soundMuted ? 'Unmute Felt Lab audio cues' : 'Mute Felt Lab audio cues'",
-      "line": 1913,
+      "line": 2358,
       "handler": "() => updatePrefs({ soundMuted: !prefs.soundMuted })",
       "destination": null,
       "type": "button",
@@ -136395,11 +136880,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:1947:3",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2392:5",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Toggle Table Look Theme Picker",
-      "line": 1947,
+      "line": 2392,
       "handler": "() => setThemePickerOpen((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -136408,11 +136893,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:1979:4",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2424:6",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Toggle 4-Color Deck",
-      "line": 1979,
+      "line": 2424,
       "handler": "() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck })",
       "destination": null,
       "type": "button",
@@ -136421,11 +136906,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2012:5",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2457:7",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Training Wheels: Pot Odds & Outs Helper ( )",
-      "line": 2012,
+      "line": 2457,
       "handler": "() => setTrainingWheelsHelperOn((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -136434,11 +136919,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2108:6",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2555:8",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2108,
+      "line": 2555,
       "handler": "() => resetTableForTier(pt.tier)",
       "destination": null,
       "type": "button",
@@ -136447,11 +136932,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2156:7",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2603:9",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Orbit Mode 6-Hand Rotation",
-      "line": 2156,
+      "line": 2603,
       "handler": "() => startOrbitMode()",
       "destination": null,
       "type": "button",
@@ -136460,11 +136945,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2308:8",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2755:10",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2308,
+      "line": 2755,
       "handler": "() =>\n                    persistEndlessTier6Session(endlessHandsCompleted, decisionLog, heroStack)",
       "destination": null,
       "type": "button",
@@ -136473,11 +136958,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2431:9",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2878:11",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2431,
+      "line": 2878,
       "handler": "() => toggleInspectArchetype(s.aiId)",
       "destination": null,
       "type": "button",
@@ -136486,11 +136971,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2473:10",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2920:12",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2473,
+      "line": 2920,
       "handler": "() => toggleInspectArchetype(pid)",
       "destination": null,
       "type": "button",
@@ -136499,11 +136984,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2550:11",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2997:13",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2550,
+      "line": 2997,
       "handler": "() => {\n                      setCopiedHandLog(false);\n                      setSavedToNotes(false);\n                      handleContinueAfterHand();\n                    }",
       "destination": null,
       "type": "button",
@@ -136512,11 +136997,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2712:12",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3162:14",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Betting For Value",
-      "line": 2712,
+      "line": 3162,
       "handler": "() => setBetIntent('value')",
       "destination": null,
       "type": "button",
@@ -136525,11 +137010,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2729:13",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3179:15",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Bluff / Semi-Bluff",
-      "line": 2729,
+      "line": 3179,
       "handler": "() => setBetIntent('bluff')",
       "destination": null,
       "type": "button",
@@ -136538,11 +137023,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2761:14",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3214:16",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Fold",
-      "line": 2761,
+      "line": 3214,
       "handler": "() => handleHeroAction('fold')",
       "destination": null,
       "type": "button",
@@ -136551,11 +137036,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2784:15",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3238:17",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Call",
-      "line": 2784,
+      "line": 3238,
       "handler": "() => handleHeroAction('call')",
       "destination": null,
       "type": "button",
@@ -136564,11 +137049,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2806:16",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3261:18",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Check",
-      "line": 2806,
+      "line": 3261,
       "handler": "() => handleHeroAction('check')",
       "destination": null,
       "type": "button",
@@ -136577,11 +137062,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2830:17",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3286:19",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
-      "name": "Raise To",
-      "line": 2830,
+      "name": "<dynamic>",
+      "line": 3286,
       "handler": "() => handleHeroAction('raise')",
       "destination": null,
       "type": "button",
@@ -136590,11 +137075,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2853:18",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3310:20",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Bet",
-      "line": 2853,
+      "line": 3310,
       "handler": "() => handleHeroAction('bet')",
       "destination": null,
       "type": "button",
@@ -136603,11 +137088,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2907:19",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3367:21",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "( )",
-      "line": 2907,
+      "line": 3367,
       "handler": "() => setCustomBetAmount(preset.amount)",
       "destination": null,
       "type": "button",
@@ -136616,11 +137101,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3293:20",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3767:22",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3293,
+      "line": 3767,
       "handler": "() => {\n                      setCopiedHandLog(false);\n                      setSavedToNotes(false);\n                      handleContinueAfterHand();\n                    }",
       "destination": null,
       "type": "button",
@@ -136629,11 +137114,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3316:21",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3790:23",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Replay This Hand",
-      "line": 3316,
+      "line": 3790,
       "handler": "handleReplayCurrentHand",
       "destination": null,
       "type": "button",
@@ -136642,11 +137127,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3344:22",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3818:24",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3344,
+      "line": 3818,
       "handler": "() => {\n                      const summaryText = buildHandSummaryText();\n                      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {\n                        navigator.clipboard\n                          .writeText(summaryText)\n                          .then(() => setCopiedHandLog(true))\n                          .catch(() => {});\n                      } else {\n                        setCopiedHandLog(true);\n                      }\n                    }",
       "destination": null,
       "type": "button",
@@ -136655,11 +137140,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3380:23",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3854:25",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Analyze In Personal Assistant",
-      "line": 3380,
+      "line": 3854,
       "handler": "handleAnalyzeInPersonalAssistant",
       "destination": null,
       "type": "button",
@@ -136668,11 +137153,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3402:24",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3876:26",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3402,
+      "line": 3876,
       "handler": "handleSaveToSessionNotes",
       "destination": null,
       "type": "button",
@@ -136681,11 +137166,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3430:25",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3904:27",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "link",
       "name": "View Session Notes",
-      "line": 3430,
+      "line": 3904,
       "handler": null,
       "destination": "/hub/training/session-notes",
       "type": null,
@@ -136694,11 +137179,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3452:26",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3926:28",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "link",
       "name": "Open Hand History Analyzer",
-      "line": 3452,
+      "line": 3926,
       "handler": null,
       "destination": "/hub/training/hand-history-upload",
       "type": null,
@@ -136707,11 +137192,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3983:27",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4463:29",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "link",
       "name": "Open Club Arena",
-      "line": 3983,
+      "line": 4463,
       "handler": null,
       "destination": "/hub/club-arena",
       "type": null,
@@ -136720,11 +137205,37 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4008:28",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4488:30",
+      "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+      "element": "button",
+      "name": "Play This Pack Again",
+      "line": 4488,
+      "handler": "() => startPack(packId)",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4496:31",
+      "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+      "element": "button",
+      "name": "Back To Guided Hands",
+      "line": 4496,
+      "handler": "selectGuidedHands",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4520:32",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Play Another Orbit",
-      "line": 4008,
+      "line": 4520,
       "handler": "() => startOrbitMode()",
       "destination": null,
       "type": "button",
@@ -136733,11 +137244,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4016:29",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4528:33",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Enter Tier 6 Endless Arena",
-      "line": 4016,
+      "line": 4528,
       "handler": "() => resetTableForTier(6)",
       "destination": null,
       "type": "button",
@@ -136746,11 +137257,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4040:30",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4552:34",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Replay",
-      "line": 4040,
+      "line": 4552,
       "handler": "() => resetTableForTier(tier)",
       "destination": null,
       "type": "button",
@@ -136759,11 +137270,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4049:31",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4561:35",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4049,
+      "line": 4561,
       "handler": "() => resetTableForTier(tier + 1)",
       "destination": null,
       "type": "button",
@@ -141626,6 +142137,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -146843,6 +147355,8 @@
         "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
         "src/components/training/academy/labs/VillainStoryLab.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "src/components/training/academy/labs/feltLabSpotLessons.js",
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/components/transitions/PageTransition.js",
         "src/components/ui/ApprovedHeaderSurface.jsx",
@@ -148253,6 +148767,7 @@
         "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
         "src/components/training/academy/labs/VillainStoryLab.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/components/transitions/PageTransition.js",
         "src/components/ui/ApprovedHeaderSurface.jsx",
@@ -148750,6 +149265,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -150559,6 +151075,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -159237,6 +159754,7 @@
         }
       ],
       "tests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -169555,6 +170073,7 @@
         "src/components/training/academy/AcademyWorkedExample.jsx",
         "src/components/training/academy/InlineLingoHighlighter.jsx",
         "src/components/training/academy/LessonCanvas.jsx",
+        "src/components/training/academy/labs/feltLabSpotLessons.js",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lingo.js",
@@ -169652,6 +170171,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/training-surface-inventory-classifier.test.mjs"
       ]
@@ -170103,6 +170623,7 @@
         "src/components/training/academy/labs/FeltLabScoutDrawer.jsx",
         "src/components/training/academy/labs/FeltLabThemePicker.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
         "src/content/academy/curriculum.js",
         "src/content/academy/lingo.js",
         "src/content/academy/lingoBilingual.js",
@@ -170199,6 +170720,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -170475,6 +170997,7 @@
         "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
         "src/components/training/academy/labs/VillainStoryLab.jsx",
         "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/content/academy/curriculum.js",
         "src/content/academy/lingo.js",
@@ -170651,6 +171174,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -171292,6 +171816,30 @@
       "tests": [
         "__tests__/academy-hand-accuracy.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
+      ]
+    },
+    {
+      "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+      "reachableFiles": [
+        "src/components/training/academy/labs/feltLabPracticePacks.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs"
+      ]
+    },
+    {
+      "file": "src/components/training/academy/labs/feltLabSpotLessons.js",
+      "reachableFiles": [
+        "src/components/training/academy/labs/feltLabSpotLessons.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs"
       ]
     },
     {
@@ -173374,6 +173922,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-phase6-public-certificate.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -173899,6 +174448,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/training-approved-art.test.mjs",
         "__tests__/training-approved-lobby-interactions.test.mjs",
@@ -175633,6 +176183,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -181819,7 +182370,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1600,
+        "line": 1608,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -181847,7 +182398,7 @@
       {
         "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
         "kind": "SIMULATION",
-        "line": 2089,
+        "line": 2536,
         "excerpt": "Authored Teaching Simulation · Play Credits Only",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -188499,7 +189050,7 @@
       {
         "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
         "name": "FeltLabPracticeTable",
-        "line": 494,
+        "line": 523,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -188629,6 +189180,180 @@
         "externalReferenceFiles": [
           "__tests__/training-poker-academy.law.test.mjs",
           "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "isPracticePackId",
+        "line": 88,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "getPracticePack",
+        "line": 92,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "describePloCardsUsed",
+        "line": 261,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packOthersMatching",
+        "line": 301,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packOpening",
+        "line": 320,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packWagerLimits",
+        "line": 339,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packHandCardCodes",
+        "line": 355,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "resolvePackShowdown",
+        "line": 368,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "getPracticePackHands",
+        "line": 1652,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "resolveLessonFeltSpot",
+        "line": 1684,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabSpotLessons.js",
+        "name": "lessonHasFeltSpot",
+        "line": 24,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/academy/LessonCanvas.jsx"
         ]
       },
       {
@@ -189672,6 +190397,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/lesson-complete.js",
           "pages/hub/training/academy/exam/[examId].js",
@@ -190222,6 +190948,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
           "__tests__/training-journey-telemetry.test.mjs",
           "pages/api/games/[slug].js",
           "pages/api/training/get-question.js",
@@ -191322,6 +192049,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/academy-hand-accuracy.test.mjs",
           "src/components/training/academy/CheatSheetDrawer.jsx",
           "src/components/training/academy/CheatSheetEquityTab.jsx",
@@ -197528,7 +198256,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 158,
+        "line": 163,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -197549,7 +198277,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 264,
+        "line": 269,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -197568,7 +198296,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 282,
+        "line": 287,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -199583,7 +200311,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1600,
+        "line": 1608,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -199611,7 +200339,7 @@
       {
         "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
         "kind": "SIMULATION",
-        "line": 2089,
+        "line": 2536,
         "excerpt": "Authored Teaching Simulation · Play Credits Only",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -206263,7 +206991,7 @@
       {
         "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
         "name": "FeltLabPracticeTable",
-        "line": 494,
+        "line": 523,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -206393,6 +207121,180 @@
         "externalReferenceFiles": [
           "__tests__/training-poker-academy.law.test.mjs",
           "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "isPracticePackId",
+        "line": 88,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "getPracticePack",
+        "line": 92,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "describePloCardsUsed",
+        "line": 261,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packOthersMatching",
+        "line": 301,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packOpening",
+        "line": 320,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packWagerLimits",
+        "line": 339,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "packHandCardCodes",
+        "line": 355,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "resolvePackShowdown",
+        "line": 368,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "getPracticePackHands",
+        "line": 1652,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "name": "resolveLessonFeltSpot",
+        "line": 1684,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabSpotLessons.js",
+        "name": "lessonHasFeltSpot",
+        "line": 24,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/academy/LessonCanvas.jsx"
         ]
       },
       {
@@ -207436,6 +208338,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/lesson-complete.js",
           "pages/hub/training/academy/exam/[examId].js",
@@ -207986,6 +208889,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
           "__tests__/training-journey-telemetry.test.mjs",
           "pages/api/games/[slug].js",
           "pages/api/training/get-question.js",
@@ -209086,6 +209990,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/academy-hand-accuracy.test.mjs",
           "src/components/training/academy/CheatSheetDrawer.jsx",
           "src/components/training/academy/CheatSheetEquityTab.jsx",
@@ -215292,7 +216197,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 158,
+        "line": 163,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215313,7 +216218,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 264,
+        "line": 269,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215332,7 +216237,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 282,
+        "line": 287,
         "references": 1,
         "exported": true,
         "defaultExport": false,

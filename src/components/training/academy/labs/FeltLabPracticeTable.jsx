@@ -57,6 +57,20 @@ import {
   generateProceduralTier6Hand,
   buildFullOrbitHands,
 } from './feltLabHands';
+import {
+  PRACTICE_PACKS,
+  getPracticePack,
+  getPracticePackHands,
+  isPracticePackId,
+  resolveLessonFeltSpot,
+  packOpening,
+  packWagerLimits,
+  packOthersLiveAt,
+  packOthersMatching,
+  resolvePackShowdown,
+  evaluateBestPloHand,
+  describePloCardsUsed,
+} from './feltLabPracticePacks';
 
 const FeltLabReplayScrubber = dynamic(() => import('./FeltLabReplayScrubber'), {
   ssr: false,
@@ -472,6 +486,21 @@ const STREET_LABELS = {
 const BIG_BLIND = 2;
 const STARTING_STACK = 200;
 const PA_PREFILL_STORAGE_KEY = 'sp_pa_prefill_hand_v1';
+const SIX_MAX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+
+// Chips already in when a hand starts. Practice pack hands state their own blinds, antes and stacks.
+function openingChips(hand) {
+  if (hand.pack) return packOpening(hand);
+  const bets = preflopContributions(hand);
+  return { ...bets, villainPosted: bets.opponent };
+}
+
+// Omaha hands must use exactly two hole cards, so they need their own evaluator.
+function evaluateHandFor(hand, holeCards, boardCards) {
+  return hand.variant === 'plo'
+    ? evaluateBestPloHand(holeCards, boardCards)
+    : evaluateBestHand(holeCards, boardCards);
+}
 
 function DealerButtonPuck({ dealerButton }) {
   return (
@@ -491,7 +520,13 @@ function DealerButtonPuck({ dealerButton }) {
   );
 }
 
-export default function FeltLabPracticeTable({ initialTier = 1, onComplete, courseContext }) {
+export default function FeltLabPracticeTable({
+  initialTier = 1,
+  initialPack = null,
+  initialSpot = null,
+  onComplete,
+  courseContext,
+}) {
   const router = useRouter();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [prefs, updatePrefs] = useAcademyPrefs();
@@ -499,6 +534,11 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   const clampedInit = Math.min(6, Math.max(1, Number(initialTier) || 1));
   const [tier, setTier] = useState(clampedInit);
   const [isOrbitMode, setIsOrbitMode] = useState(false);
+  const [packId, setPackId] = useState(null);
+  const [packStartHandId, setPackStartHandId] = useState(null);
+  const [packSpotNote, setPackSpotNote] = useState('');
+  const [extraInvested, setExtraInvested] = useState({});
+  const appliedDeepLinkRef = useRef('');
   const [orbitSeedOffset, setOrbitSeedOffset] = useState(0);
   const [orbitAutoRebuyCount, setOrbitAutoRebuyCount] = useState(0);
   const [orbitAutoRebuyNote, setOrbitAutoRebuyNote] = useState(null);
@@ -573,10 +613,25 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   const [championBadgeAwarded, setChampionBadgeAwarded] = useState(null);
 
   const orbitHands = useMemo(() => buildFullOrbitHands(orbitSeedOffset), [orbitSeedOffset]);
-  const isEndlessTier = !isOrbitMode && tier === 6;
-  const matchLength = isOrbitMode ? orbitHands.length : tier === 5 ? 10 : 5;
+  const activePack = getPracticePack(packId);
+  const isPackMode = Boolean(activePack);
+  const packHands = useMemo(
+    () => getPracticePackHands(packId, packStartHandId),
+    [packId, packStartHandId]
+  );
+  const isEndlessTier = !isOrbitMode && !isPackMode && tier === 6;
+  const matchLength = isPackMode
+    ? packHands.length
+    : isOrbitMode
+    ? orbitHands.length
+    : tier === 5
+    ? 10
+    : 5;
 
   const hand = useMemo(() => {
+    if (isPackMode) {
+      return packHands[handIdx % packHands.length];
+    }
     if (isOrbitMode) {
       return orbitHands[handIdx % orbitHands.length];
     }
@@ -584,29 +639,37 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
       return generateProceduralTier6Hand(handIdx + 1, endlessSeedOffset);
     }
     return CURATED_HANDS[handIdx % CURATED_HANDS.length];
-  }, [isOrbitMode, orbitHands, isEndlessTier, handIdx, endlessSeedOffset]);
+  }, [isPackMode, packHands, isOrbitMode, orbitHands, isEndlessTier, handIdx, endlessSeedOffset]);
+
+  const activeBigBlind = hand.bigBlind || BIG_BLIND;
+  const handStartingStack = hand.startingStack || STARTING_STACK;
+  const liveExtras = packOthersLiveAt(hand, street);
+  const isPushOrFold = Boolean(hand.pack && street === 'preflop' && hand.streets.preflop.pushOrFold);
+  const isFacingAllIn = Boolean(isPushOrFold && hand.streets.preflop.facingAllIn);
 
   const activeButtonPos = hand.buttonPos || 'BTN';
 
   const villain = AI_PERSONAS[hand.villainId] || AI_PERSONAS.sam;
   const inspectedPlayer = inspectedArchetype ? AI_PERSONAS[inspectedArchetype] || null : null;
   const streetCfg = street !== 'showdown' ? hand.streets[street] : null;
-  const preflopBets = preflopContributions(hand);
+  const preflopBets = openingChips(hand);
   const posted = street === 'preflop' ? preflopBets.hero : 0;
   const opponentBet = street === 'preflop' ? preflopBets.opponent : liveOpponentBet;
-  const wager = feltWagerLimits({ heroStack, villainStack, posted, opponentBet, preflop: street === 'preflop' });
+  const wager = hand.pack
+    ? packWagerLimits({ hand, heroStack, villainStack, posted, opponentBet, pot, preflop: street === 'preflop' })
+    : feltWagerLimits({ heroStack, villainStack, posted, opponentBet, preflop: street === 'preflop' });
   const arenaControls = arenaTheme?.actionControls || null;
 
   const formatAmount = useCallback(
     (dollars) => {
       const safe = Math.max(0, Number(dollars) || 0);
       if (stackUnit === 'bb') {
-        const bbVal = safe / BIG_BLIND;
+        const bbVal = safe / activeBigBlind;
         return `${Number.isInteger(bbVal) ? bbVal : bbVal.toFixed(1)} BB`;
       }
       return `${safe} ${safe === 1 ? 'chip' : 'chips'}`;
     },
-    [stackUnit]
+    [stackUnit, activeBigBlind]
   );
 
   const toggleStackUnit = useCallback(() => {
@@ -627,15 +690,19 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   }, [hand, street, foldedOnStreet]);
 
   const heroEval = useMemo(
-    () => evaluateBestHand(hand.hero, visibleBoard),
-    [hand.hero, visibleBoard]
+    () => evaluateHandFor(hand, hand.hero, visibleBoard),
+    [hand, visibleBoard]
   );
+  const ploCardsUsedText = hand.variant === 'plo' ? describePloCardsUsed(heroEval) : '';
 
   const boardTexture = useMemo(() => classifyBoardTexture(visibleBoard), [visibleBoard]);
 
   const outsInfo = useMemo(
-    () => estimateHeroOuts(hand.hero, visibleBoard, heroEval),
-    [hand.hero, visibleBoard, heroEval]
+    () =>
+      hand.pack
+        ? { outs: 0, label: 'Practice pack hand' }
+        : estimateHeroOuts(hand.hero, visibleBoard, heroEval),
+    [hand, visibleBoard, heroEval]
   );
 
   const potOddsHud = useMemo(() => {
@@ -659,7 +726,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   }, [streetCfg, street, pot, outsInfo, wager.call]);
 
   const trainingWheelsHelper = useMemo(() => {
-    if (isOrbitMode || tier > 2 || !trainingWheelsHelperOn || !streetCfg || street === 'showdown') {
+    if (isOrbitMode || isPackMode || tier > 2 || !trainingWheelsHelperOn || !streetCfg || street === 'showdown') {
       return null;
     }
     const callAmt = wager.call;
@@ -687,7 +754,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
           ? `Need ${roundedReq}% Equity To Call`
           : 'No Bet To Call - Free Check Available',
     };
-  }, [tier, trainingWheelsHelperOn, streetCfg, street, pot, outsInfo, wager.call]);
+  }, [tier, isPackMode, trainingWheelsHelperOn, streetCfg, street, pot, outsInfo, wager.call]);
 
   const defaultAggroSize = useMemo(() => {
     if (!streetCfg) return 8;
@@ -697,13 +764,16 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   }, [streetCfg]);
 
   const clampSize = (amount) => Math.min(wager.maximum, Math.max(wager.minimum, Math.round(amount)));
-  const activeAggroSize = clampSize(customBetAmount ?? defaultAggroSize);
+  const activeAggroSize = isPushOrFold
+    ? wager.maximum
+    : clampSize(customBetAmount ?? defaultAggroSize);
+  const isPotLimitCapped = wager.potLimitMax != null && wager.maximum === wager.potLimitMax;
   const potFractionPresets = [
     { id: '33', label: '33%', amount: clampSize(pot / 3) },
     { id: '50', label: '50%', amount: clampSize(pot / 2) },
     { id: '75', label: '75%', amount: clampSize(pot * 0.75) },
     { id: 'pot', label: 'Pot', amount: clampSize(pot) },
-    { id: 'allin', label: wager.maximum === heroStack + posted ? 'All-In' : 'Effective Stack', amount: wager.maximum },
+    { id: 'allin', label: isPotLimitCapped ? 'Pot Limit Max' : wager.maximum === heroStack + posted ? 'All-In' : 'Effective Stack', amount: wager.maximum },
   ];
 
   const computeStreakStats = useCallback((logArr) => {
@@ -795,6 +865,10 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
         setEndlessSeedOffset(nextSeed);
       }
       setIsOrbitMode(false);
+      setPackId(null);
+      setPackStartHandId(null);
+      setPackSpotNote('');
+      setExtraInvested({});
       setOrbitAutoRebuyCount(0);
       setOrbitAutoRebuyNote(null);
       setOrbitHandResults([]);
@@ -848,6 +922,10 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
 
       setOrbitSeedOffset(nextSeed);
       setIsOrbitMode(true);
+      setPackId(null);
+      setPackStartHandId(null);
+      setPackSpotNote('');
+      setExtraInvested({});
       setOrbitAutoRebuyCount(0);
       setOrbitAutoRebuyNote(null);
       setOrbitHandResults([]);
@@ -889,6 +967,81 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     [orbitSeedOffset, playCue]
   );
 
+  const startPack = useCallback(
+    (nextPackId, options = {}) => {
+      if (!isPracticePackId(nextPackId)) return;
+      const nextHands = getPracticePackHands(nextPackId, options.startHandId || null);
+      const firstHand = nextHands[0];
+      const opening = packOpening(firstHand);
+      endlessReceipt.current = null;
+      setPackId(nextPackId);
+      setPackStartHandId(options.startHandId || null);
+      setPackSpotNote(options.note || '');
+      setExtraInvested({});
+      setIsOrbitMode(false);
+      setOrbitAutoRebuyCount(0);
+      setOrbitAutoRebuyNote(null);
+      setOrbitHandResults([]);
+      setTrainingWheelsHelperOn(false);
+      setStackUnit(firstHand.tournament ? 'bb' : 'chips');
+      setHandIdx(0);
+      setStreet('preflop');
+      setFoldedOnStreet(null);
+      setPot(opening.pot);
+      setHeroStack(opening.heroStack);
+      setVillainStack(opening.villainStack);
+      setHandStartStacks({
+        hero: opening.heroStack,
+        villain: opening.villainStack,
+        preBlindHero: opening.startingStack,
+      });
+      setScoredEndStacks(null);
+      setIsPracticeReplay(false);
+      setReplayDecisionLog([]);
+      setInspectedArchetype(null);
+      setBetIntent('value');
+      setCustomBetAmount(null);
+      setHeroStreetBet(0);
+      setStreetSnapshots([]);
+      setReplayScrubberOpen(false);
+      setReplayScrubberIdx(0);
+      setLastFeedback(null);
+      setHandOutcome(null);
+      setDecisionLog([]);
+      setSaveNotice('');
+      setMatchFinished(false);
+      setCompletionFired(false);
+      setCopiedHandLog(false);
+      setSavedToNotes(false);
+      setChampionBadgeAwarded(null);
+      setEndlessHandsCompleted(0);
+      setEndlessSavedCount(0);
+      if (!options.silent) {
+        playCue('deal');
+      }
+    },
+    [playCue]
+  );
+
+  const selectGuidedHands = useCallback(() => {
+    setStackUnit('chips');
+    resetTableForTier(tier);
+  }, [resetTableForTier, tier]);
+
+  // Deep links: ?spot=<lessonId> opens the matching pack hand, ?pack=<id> opens a pack.
+  // Unknown values keep Guided Hands.
+  useEffect(() => {
+    const linkKey = `${initialPack || ''}|${initialSpot || ''}`;
+    if (linkKey === appliedDeepLinkRef.current) return;
+    appliedDeepLinkRef.current = linkKey;
+    const spot = initialSpot ? resolveLessonFeltSpot(initialSpot) : null;
+    if (spot) {
+      startPack(spot.packId, { silent: true, startHandId: spot.handId, note: spot.note });
+    } else if (isPracticePackId(initialPack)) {
+      startPack(initialPack, { silent: true });
+    }
+  }, [initialPack, initialSpot, startPack]);
+
   useEffect(() => {
     const next = Math.min(6, Math.max(1, Number(initialTier) || 1));
     if (next !== prevInitialTierRef.current) {
@@ -898,7 +1051,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   }, [initialTier, resetTableForTier]);
 
   const loadHandAt = (nextIdx, nextStacksOverride = null) => {
-    const nextHand = isOrbitMode
+    const nextHand = isPackMode
+      ? packHands[nextIdx % packHands.length]
+      : isOrbitMode
       ? orbitHands[nextIdx % orbitHands.length]
       : isEndlessTier
       ? generateProceduralTier6Hand(nextIdx + 1, endlessSeedOffset)
@@ -908,7 +1063,15 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     let startVillain;
     let preBlindHero;
 
-    if (isOrbitMode) {
+    if (isPackMode) {
+      // Each pack hand is its own scripted spot, so stacks start fresh every hand.
+      const opening = packOpening(nextHand);
+      startHero = opening.heroStack;
+      startVillain = opening.villainStack;
+      preBlindHero = opening.startingStack;
+      setHeroStack(startHero);
+      setVillainStack(startVillain);
+    } else if (isOrbitMode) {
       const carryHero = nextStacksOverride ? nextStacksOverride.hero : heroStack;
       if (carryHero < 10) {
         preBlindHero = STARTING_STACK;
@@ -948,6 +1111,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     }
 
     setHandStartStacks({ hero: startHero, villain: startVillain, preBlindHero });
+    setExtraInvested({});
     setScoredEndStacks(null);
     setIsPracticeReplay(false);
     setReplayDecisionLog([]);
@@ -975,6 +1139,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     setPot(hand.streets.preflop.pot);
     setHeroStack(handStartStacks.hero);
     setVillainStack(handStartStacks.villain);
+    setExtraInvested({});
     setBetIntent('value');
     setCustomBetAmount(null);
     setHeroStreetBet(0);
@@ -1012,24 +1177,40 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
         : foldStreet === 'turn'
         ? hand.board.slice(0, 4)
         : hand.board;
-    const hFinal = evaluateBestHand(hand.hero, dealtBoard);
-    const vFinal = evaluateBestHand(hand.villain, dealtBoard);
+    const hFinal = evaluateHandFor(hand, hand.hero, dealtBoard);
+    const vFinal = evaluateHandFor(hand, hand.villain, dealtBoard);
+    // Extra opponents who stayed to the end show their cards and are evaluated too.
+    const showdownExtras = hand.pack && !winnerOverride ? packOthersLiveAt(hand, 'showdown') : [];
     let winner = winnerOverride;
-    if (!winner) {
+    let splitWinners = ['hero', 'villain'];
+    if (!winner && hand.pack) {
+      const packShowdown = resolvePackShowdown(hand, dealtBoard);
+      winner = packShowdown.winner;
+      splitWinners = packShowdown.winners;
+    } else if (!winner) {
       const cmp = compareScoreVectors(hFinal.score, vFinal.score);
       winner = cmp > 0 ? 'hero' : cmp < 0 ? 'villain' : 'split';
     }
 
+    // When you fold a pack hand, other players may still be in, so nobody is paid the pot yet.
+    const heroFoldedPackHand = Boolean(hand.pack && foldStreet && winner === 'villain');
     let endHero = prePotHeroStack;
     let endVillain = prePotVillainStack;
     if (winner === 'hero') {
       endHero += finalPot;
     } else if (winner === 'villain') {
-      endVillain += finalPot;
-    } else {
-      endHero += Math.floor(finalPot / 2);
-      endVillain += Math.ceil(finalPot / 2);
+      if (!heroFoldedPackHand) endVillain += finalPot;
+    } else if (winner === 'split') {
+      const shareCount = splitWinners.length;
+      if (splitWinners.includes('hero')) endHero += Math.floor(finalPot / shareCount);
+      if (splitWinners.includes('villain')) endVillain += Math.ceil(finalPot / shareCount);
     }
+    const winnerName =
+      winner === 'hero' || winner === 'split'
+        ? null
+        : winner === 'villain'
+        ? villain.name
+        : AI_PERSONAS[winner]?.name || villain.name;
 
     setHeroStack(endHero);
     setVillainStack(endVillain);
@@ -1046,7 +1227,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
           ? 'Hero Wins Pot'
           : winner === 'split'
           ? 'Split Pot'
-          : `${villain.name} Wins`,
+          : heroFoldedPackHand
+          ? 'You Folded'
+          : `${winnerName} Wins`,
       actionAmount: finalPot,
       isCorrect: handWasCorrect,
       coachNote: hand.processOverResultsNote || reason,
@@ -1101,6 +1284,15 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
       villainLabel: vFinal.label,
       processNote: hand.processOverResultsNote,
       isReplay: isPracticeReplay,
+      winnerName,
+      heroFolded: heroFoldedPackHand,
+      extraHands: showdownExtras.map((other) => ({
+        id: other.id,
+        name: AI_PERSONAS[other.id]?.name || other.id,
+        accent: AI_PERSONAS[other.id]?.accent || '#CBD5E1',
+        label: evaluateHandFor(hand, other.cards, dealtBoard).label,
+      })),
+      ploCardsUsed: hand.variant === 'plo' ? describePloCardsUsed(hFinal) : '',
     });
   };
 
@@ -1108,9 +1300,12 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     if (!streetCfg || street === 'showdown') return;
 
     if (['bet', 'raise'].includes(actionType) && !wager.canRaise) return;
+    // Push or fold spots offer two choices only: fold or push, or fold or call when facing an all-in.
+    if (isPushOrFold && (isFacingAllIn ? actionType !== 'fold' && actionType !== 'call' : actionType !== 'fold' && actionType !== 'raise')) return;
     const isGoodAction = streetCfg.goodActions.includes(actionType);
     const intentMismatch =
       !isOrbitMode &&
+      !isPackMode &&
       tier === 4 &&
       (actionType === 'bet' || actionType === 'raise') &&
       streetCfg.goodIntent &&
@@ -1121,7 +1316,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     const handWasCorrect = isCorrect && prevHandDecisions.every((d) => d.isCorrect);
 
     playCue('chipClick');
-    if (tier < 5 || tier === 6 || isOrbitMode || isPracticeReplay) {
+    if (tier < 5 || tier === 6 || isOrbitMode || isPackMode || isPracticeReplay) {
       playCue(isCorrect ? 'correct' : 'incorrect', 85);
     }
 
@@ -1158,7 +1353,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
       setLastFeedback({ isCorrect, text: feedbackText });
     } else {
       setDecisionLog(nextDecisionLog);
-      if (tier !== 5 || isOrbitMode) {
+      if (tier !== 5 || isOrbitMode || isPackMode) {
         setLastFeedback({ isCorrect, text: feedbackText });
       }
     }
@@ -1175,11 +1370,17 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     let nextPot = pot;
     let nextHeroStack = heroStack;
     let nextVillainStack = villainStack;
+    // Chips the main opponent already has in on this street.
+    const villainStreetPosted = street === 'preflop' ? preflopBets.villainPosted : opponentBet;
 
     if (actionType === 'call') {
       const amt = wager.call;
       nextHeroStack = Math.max(0, nextHeroStack - amt);
       nextPot += amt;
+      // A pack opponent who has not matched the bet yet (for example a caller behind you) matches it now.
+      const villainOwes = Math.min(nextVillainStack, Math.max(0, opponentBet - villainStreetPosted));
+      nextVillainStack -= villainOwes;
+      nextPot += villainOwes;
     } else if (actionType === 'bet' || actionType === 'raise') {
       const amt = activeAggroSize - posted;
       nextHeroStack = Math.max(0, nextHeroStack - amt);
@@ -1203,7 +1404,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     setStreetSnapshots(nextSnapshots);
 
     if (actionType === 'fold') {
-      const uncalled = Math.max(0, opponentBet - posted);
+      // In a pack hand other players may still be in, so the chips stay in the pot.
+      const uncalled = hand.pack ? 0 : Math.max(0, opponentBet - posted);
       finishHandToShowdown(
         nextPot - uncalled,
         `You folded on the ${street}.`,
@@ -1238,10 +1440,36 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
 
       const villainCall = Math.min(
         nextVillainStack,
-        Math.max(0, actionAmt - opponentBet)
+        Math.max(0, actionAmt - villainStreetPosted)
       );
       nextVillainStack = Math.max(0, nextVillainStack - villainCall);
       nextPot += villainCall;
+    }
+
+    // Multiway pots: every extra opponent who stays in matches the bet this street closed at.
+    if (hand.others?.length) {
+      const closedAt =
+        actionType === 'bet' || actionType === 'raise'
+          ? actionAmt
+          : actionType === 'call' || street === 'preflop'
+          ? opponentBet
+          : 0;
+      const matched = packOthersMatching(
+        hand,
+        street,
+        closedAt,
+        nextHeroStack === 0 || nextVillainStack === 0
+      );
+      if (matched.total > 0) {
+        nextPot += matched.total;
+        setExtraInvested((prev) => {
+          const next = { ...prev };
+          Object.entries(matched.perId).forEach(([id, chips]) => {
+            next[id] = (next[id] || 0) + chips;
+          });
+          return next;
+        });
+      }
     }
 
     if (nextHeroStack === 0 || nextVillainStack === 0) {
@@ -1253,7 +1481,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
 
     // Advance street
     const curPos = STREET_ORDER.indexOf(street);
-    if (curPos < STREET_ORDER.length - 1) {
+    if (curPos < STREET_ORDER.length - 1 && hand.streets[STREET_ORDER[curPos + 1]]) {
       const nextStreet = STREET_ORDER[curPos + 1];
       const nextStreetCfg = hand.streets[nextStreet];
       const vBet = Math.min(nextHeroStack, nextVillainStack, nextStreetCfg?.facingBet || 0);
@@ -1310,9 +1538,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
             autoRebuyCount: orbitAutoRebuyCount, seatsCompleted: orbitHandResults.map((result) => result.heroPos),
           });
         }
+        if (isPackMode) {
+          Object.assign(metadata, { pack: packId, firstHandId: packHands[0]?.id || null });
+          delete metadata.finalStack;
+        }
         void savePracticeRun({
           labId: isOrbitMode ? 'felt-lab-orbit' : 'felt-lab',
-          mode: isOrbitMode ? 'full_orbit' : `tier_${tier}`, tier: isOrbitMode ? null : tier,
+          mode: isPackMode ? `pack_${packId}` : isOrbitMode ? 'full_orbit' : `tier_${tier}`,
+          tier: isOrbitMode || isPackMode ? null : tier,
           correctCount: decisionsCorrect, totalCount: totalDecisions,
           accuracyPct: pctScore, bestStreak: runBestStreak, metadata,
         }, true);
@@ -1325,10 +1558,13 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   const formatCardListText = (cards) =>
     (cards || []).map((c) => (typeof c === 'string' ? c : `${c.rank}${c.suit}`)).join(' ');
 
+  const runLabel = isPackMode ? `${activePack.title} Pack` : `Tier ${tier} - 1/2-chip 6-Max`;
+  const runShortLabel = isPackMode ? `${activePack.title} Pack` : `Tier ${tier}`;
+
   const buildHandSummaryText = () => {
     if (!handOutcome) return '';
     return [
-      `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${tier} - 1/2-chip 6-Max`,
+      `[Smarter.Poker 15-Sec Hand Log] Felt Lab ${runLabel}`,
       `Seat: Hero (${hand.heroPos || 'BTN'}) vs ${villain.name} (${villain.style})`,
       `Hero Hand: ${formatCardListText(hand.hero)} | Board: ${formatCardListText(visibleBoard) || 'Preflop Fold'}`,
       `Final Pot: ${handOutcome.finalPot} chips | Result: ${handOutcome.heroLabel}`,
@@ -1341,7 +1577,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     const summaryText = buildHandSummaryText();
     const payload = {
       source: 'academy_felt_lab',
-      tier,
+      tier: isPackMode ? null : tier,
+      pack: packId,
       handTitle: hand.title,
       heroPosition: hand.heroPos || 'BTN',
       villainName: villain.name,
@@ -1377,11 +1614,11 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
 
     const wentWell =
       handOutcome.winner === 'hero'
-        ? `Felt Lab Tier ${tier} (${hand.title}): Won a pot of ${handOutcome.finalPot} chips with ${handOutcome.heroLabel} (${heroCardsText}) vs ${villain.name}.`
-        : `Felt Lab Tier ${tier} (${hand.title}): Practiced decision discipline (${heroCardsText}) vs ${villain.name} (${villain.style}).`;
+        ? `Felt Lab ${runShortLabel} (${hand.title}): Won a pot of ${handOutcome.finalPot} chips with ${handOutcome.heroLabel} (${heroCardsText}) vs ${villain.name}.`
+        : `Felt Lab ${runShortLabel} (${hand.title}): Practiced decision discipline (${heroCardsText}) vs ${villain.name} (${villain.style}).`;
     const toImprove = handOutcome.processNote || handOutcome.reason;
     const freeText = [
-      `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${tier} - 1/2-chip 6-Max`,
+      `[Smarter.Poker 15-Sec Hand Log] Felt Lab ${runLabel}`,
       `Seat: Hero (${hand.heroPos || 'BTN'}) vs ${villain.name} (${villain.style})`,
       `Hero Hand: ${heroCardsText} | Board: ${boardCardsText}`,
       `Final Pot: ${handOutcome.finalPot} chips | Best 5: ${handOutcome.heroLabel}`,
@@ -1526,15 +1763,18 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const showPhase1Wheels = !isOrbitMode && tier === 1;
-  const showPhase2Wheels = !isOrbitMode && tier === 2;
-  const showPhase3Wheels = !isOrbitMode && tier === 3;
-  const showPhase4Wheels = !isOrbitMode && tier === 4;
-  const isWheelsOff = !isOrbitMode && tier === 5;
+  const showPhase1Wheels = !isOrbitMode && !isPackMode && tier === 1;
+  const showPhase2Wheels = !isOrbitMode && !isPackMode && tier === 2;
+  const showPhase3Wheels = !isOrbitMode && !isPackMode && tier === 3;
+  const showPhase4Wheels = !isOrbitMode && !isPackMode && tier === 4;
+  const isWheelsOff = !isOrbitMode && !isPackMode && tier === 5;
 
   const seatRing = useMemo(() => {
-    const seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
-    const remainingAiIds = AI_PLAYER_ORDER.filter((id) => id !== villain.id);
+    const seats = hand.seats || SIX_MAX_SEATS;
+    const extras = hand.others || [];
+    const remainingAiIds = AI_PLAYER_ORDER.filter(
+      (id) => id !== villain.id && !extras.some((other) => other.id === id)
+    );
     const otherSeats = seats.filter((s) => s !== hand.heroPos && s !== hand.villainPos);
     const nonBtnOther = otherSeats.filter((s) => s !== activeButtonPos);
     const openSeat = nonBtnOther.find((seat) => seat !== 'SB' && seat !== 'BB') || nonBtnOther[0];
@@ -1567,6 +1807,56 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
           stack: villainStack,
         };
       }
+      const extra = extras.find((other) => other.pos === seat);
+      if (extra) {
+        const persona = AI_PERSONAS[extra.id];
+        return {
+          seat,
+          label: persona.name,
+          initials: persona.initials || 'AI',
+          isHero: false,
+          isVillain: false,
+          isExtra: true,
+          extraId: extra.id,
+          isOpen: false,
+          aiId: extra.id,
+          accent: persona.accent,
+          stack: Math.max(
+            0,
+            (extra.stack || handStartingStack) - (extra.preflopBet || 0) - (extraInvested[extra.id] || 0)
+          ),
+        };
+      }
+      if (hand.pack) {
+        // Pack tables are full: named players first, then seated players shown by their seat name.
+        const aiId = nextAiCursor < remainingAiIds.length ? remainingAiIds[nextAiCursor] : null;
+        nextAiCursor += 1;
+        const ai = aiId ? AI_PERSONAS[aiId] : null;
+        const blindPosted =
+          seat === 'SB'
+            ? hand.blinds?.sb || 0
+            : seat === 'BB'
+            ? hand.blinds?.bb || 0
+            : seat === hand.blinds?.straddle?.seat
+            ? hand.blinds.straddle.amount
+            : 0;
+        const antePaid = seat === 'BB' ? hand.blinds?.ante || 0 : 0;
+        return {
+          seat,
+          label: ai ? ai.name : seat,
+          initials: ai?.initials || seat,
+          isHero: false,
+          isVillain: false,
+          isOpen: false,
+          isBystander: true,
+          // Before the flop, players in later seats have not acted yet, so they still hold cards.
+          actsAfterHero: seats.indexOf(seat) > seats.indexOf(hand.heroPos),
+          blindPosted,
+          aiId,
+          accent: ai?.accent || '#64748B',
+          stack: (hand.stacks?.[seat] ?? handStartingStack) - blindPosted - antePaid,
+        };
+      }
       if (seat === openSeat || nextAiCursor >= remainingAiIds.length) {
         return {
           seat,
@@ -1595,7 +1885,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
         stack: STARTING_STACK,
       };
     });
-  }, [hand.heroPos, hand.villainPos, activeButtonPos, villain, heroStack, villainStack]);
+  }, [hand, handStartingStack, extraInvested, activeButtonPos, villain, heroStack, villainStack]);
 
   // Arrange 5 non-hero seats clockwise around the arena oval for 1:1 6-max visual layout
   const opponentSeatsOrdered = useMemo(() => {
@@ -1607,20 +1897,65 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     return ordered;
   }, [seatRing]);
 
-  const tableAmount = (chips) => stackUnit === 'bb' ? chips / BIG_BLIND : chips;
+  const tableAmount = (chips) => stackUnit === 'bb' ? chips / activeBigBlind : chips;
   const opponentKey = `villain_${opponentSeatsOrdered.findIndex((seat) => seat.isVillain)}`;
   const opponentFolded = Boolean(foldedOnStreet && handOutcome?.winner === 'hero');
+  const cardsForArena = (cards) => cards.map(({ rank, suit }) => rank + suit);
+  // Extra live opponents (multiway pots): who still holds cards right now.
+  const extrasStillIn = opponentFolded
+    ? []
+    : street === 'showdown'
+    ? packOthersLiveAt(hand, foldedOnStreet || 'showdown')
+    : liveExtras;
+  const extraIsIn = (extraId) => extrasStillIn.some((other) => other.id === extraId);
   const arenaSeats = opponentSeatsOrdered.map((seat) => ({
     position: seat.seat,
     displayName: seat.label,
     isOpen: seat.isOpen,
-    folded: !seat.isVillain || opponentFolded,
+    folded: seat.isExtra
+      ? !extraIsIn(seat.extraId)
+      : seat.isBystander
+      ? !(street === 'preflop' && seat.actsAfterHero)
+      : !seat.isVillain || opponentFolded,
     stack: tableAmount(seat.stack),
-    archetype: { name: seat.isVillain ? villain.style : seat.seat },
+    archetype: {
+      name: seat.isVillain
+        ? villain.style
+        : seat.isExtra
+        ? AI_PERSONAS[seat.extraId].style
+        : seat.seat,
+    },
   }));
-  const cardsForArena = (cards) => cards.map(({ rank, suit }) => rank + suit);
+  const arenaShowdownCards = { [opponentKey]: cardsForArena(hand.villain) };
+  const arenaStreetBets = {
+    hero: tableAmount(posted || heroStreetBet),
+    [opponentKey]: tableAmount(
+      streetCfg ? (street === 'preflop' ? preflopBets.villainPosted : opponentBet) : 0
+    ),
+  };
+  opponentSeatsOrdered.forEach((seat, seatIdx) => {
+    if (seat.isBystander && street === 'preflop' && seat.blindPosted > 0) {
+      arenaStreetBets[`villain_${seatIdx}`] = tableAmount(seat.blindPosted);
+    }
+    if (!seat.isExtra || !extraIsIn(seat.extraId)) return;
+    const extra = hand.others.find((other) => other.id === seat.extraId);
+    arenaShowdownCards[`villain_${seatIdx}`] = cardsForArena(extra.cards);
+    arenaStreetBets[`villain_${seatIdx}`] = tableAmount(
+      street === 'preflop' ? extra.preflopBet || 0 : 0
+    );
+  });
+  const tournamentInfo = hand.tournament
+    ? `${hand.tournament.playersLeft} Left, ${hand.tournament.paidPlaces} Paid`
+    : '';
 
-  const activeTierMeta = isOrbitMode
+  const activeTierMeta = isPackMode
+    ? {
+        tier: 'pack',
+        name: activePack.shortLabel,
+        title: activePack.title,
+        summary: activePack.summary,
+      }
+    : isOrbitMode
     ? {
         tier: 'orbit',
         name: 'Orbit Mode',
@@ -1650,7 +1985,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
   };
 
   return (
-    <div className="sp-fl-root" data-academy-hand={`Level ${tier} · ${isOrbitMode ? 'Orbit' : isEndlessTier ? 'Endless' : 'Curated'} · Hand ${hand.id} (#${handIdx + 1}) · ${matchFinished ? 'Scorecard' : street}\nYour cards: ${formatCardListText(hand.hero)} · Shared cards: ${formatCardListText(visibleBoard) || 'none'} · Pot: ${pot} · Stack: ${heroStack} · Facing: ${streetCfg?.facingBet || 0}`}>
+    <div className="sp-fl-root" data-felt-pack={packId || 'guided'} data-academy-hand={`${isPackMode ? `Pack ${packId}` : `Level ${tier}`} · ${isPackMode ? 'Practice Pack' : isOrbitMode ? 'Orbit' : isEndlessTier ? 'Endless' : 'Curated'} · Hand ${hand.id} (#${handIdx + 1}) · ${matchFinished ? 'Scorecard' : street}\nYour cards: ${formatCardListText(hand.hero)} · Shared cards: ${formatCardListText(visibleBoard) || 'none'} · Pot: ${pot} · Stack: ${heroStack} · Facing: ${streetCfg?.facingBet || 0}`}>
       <style
         dangerouslySetInnerHTML={{
           __html: `
@@ -1839,6 +2174,57 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
           gap: 6px;
           white-space: nowrap;
         }
+        .sp-fl-pack-bar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-bottom: 8px;
+        }
+        .sp-fl-pack-btn {
+          flex: 1 1 auto;
+          min-height: 44px;
+          padding: 6px 10px;
+          border-radius: 6px;
+          border: 1px solid rgba(148, 163, 184, 0.3);
+          background: #0B1220;
+          color: #CBD5E1;
+          font-size: 13px;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .sp-fl-pack-btn[aria-pressed="true"] {
+          border-color: #00D4FF;
+          background: rgba(0, 212, 255, 0.16);
+          color: #00D4FF;
+        }
+        .sp-fl-pack-info {
+          display: grid;
+          gap: 6px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          background: #06101F;
+          border: 1px solid rgba(56, 189, 248, 0.32);
+          font-size: 13px;
+          line-height: 1.5;
+          color: #E2E8F0;
+        }
+        .sp-fl-pack-info p, .sp-fl-pack-info dl, .sp-fl-pack-info dd { margin: 0; }
+        .sp-fl-pack-info dt { font-weight: 800; color: #BAE6FD; margin-top: 6px; }
+        .sp-fl-pack-status {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .sp-fl-pack-status span {
+          padding: 3px 8px;
+          border-radius: 4px;
+          background: rgba(0, 212, 255, 0.14);
+          border: 1px solid rgba(0, 212, 255, 0.42);
+          color: #BAE6FD;
+          font-size: 12px;
+          font-weight: 800;
+        }
         .sp-fl-scout-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1854,6 +2240,65 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
       />
 
       <div className="sp-fl-shell sd-panel">
+        {/* Practice Pack Selector: Guided Hands (default) plus four extra packs */}
+        <div className="sp-fl-pack-bar" role="group" aria-label="Practice Pack">
+          <button
+            type="button"
+            className="sp-fl-pack-btn"
+            data-felt-pack-option="guided"
+            aria-pressed={!isPackMode}
+            onClick={selectGuidedHands}
+          >
+            Guided Hands
+          </button>
+          {PRACTICE_PACKS.map((pack) => (
+            <button
+              key={pack.id}
+              type="button"
+              className="sp-fl-pack-btn"
+              data-felt-pack-option={pack.id}
+              aria-pressed={packId === pack.id}
+              onClick={() => startPack(pack.id)}
+            >
+              {pack.shortLabel}
+            </button>
+          ))}
+        </div>
+        {isPackMode && (
+          <div className="sp-fl-pack-info" data-felt-pack-info={packId}>
+            <p>
+              <strong>{activePack.title}</strong> · {activePack.summary}
+            </p>
+            {packSpotNote && (
+              <p>
+                <strong>From Your Lesson</strong> · {packSpotNote}
+              </p>
+            )}
+            {hand.tournament && (
+              <div className="sp-fl-pack-status" data-felt-tournament="true">
+                <span>{tournamentInfo}</span>
+                <span>
+                  Blinds {hand.blinds.sb} And {hand.blinds.bb} Chips
+                </span>
+                <span>Ante {hand.blinds.ante} Chips</span>
+                <span>
+                  Your Stack {Number((handStartingStack / activeBigBlind).toFixed(1))} BB
+                </span>
+              </div>
+            )}
+            <details className="sp-fl-extra">
+              <summary>Words In This Pack</summary>
+              <dl>
+                {activePack.terms.map((entry) => (
+                  <React.Fragment key={entry.term}>
+                    <dt>{entry.term}</dt>
+                    <dd>{entry.meaning}</dd>
+                  </React.Fragment>
+                ))}
+              </dl>
+            </details>
+          </div>
+        )}
         <details className="sp-fl-extra sp-fl-settings">
           <summary>Table Settings And Practice Levels</summary>
         {/* Top Header + Play Credits Compliance Badge */}
@@ -1879,7 +2324,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                   color: '#00D4FF',
                 }}
               >
-                The Felt Lab · 1:1 Club Arena 6-Max Table
+                The Felt Lab · 1:1 Club Arena {isPackMode ? activePack.tableLabel : '6-Max Table'}
               </span>
             </div>
             <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#f8fafc' }}>
@@ -2008,7 +2453,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
               <span>{prefs.fourColorDeck ? '4-Color Deck: ON' : '4-Color Deck'}</span>
             </button>
 
-            {!isOrbitMode && tier <= 2 ? (
+            {!isOrbitMode && !isPackMode && tier <= 2 ? (
               <button
                 type="button"
                 aria-pressed={trainingWheelsHelperOn}
@@ -2066,7 +2511,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                   <EyeOff size={13} aria-hidden="true" />
                 )}
                 <span>
-                  {isOrbitMode
+                  {isPackMode
+                    ? `${activePack.title} Pack`
+                    : isOrbitMode
                     ? '6-Max Rotating Orbit (1/2-chip)'
                     : isEndlessTier
                     ? 'Endless Arena Procedural Deck'
@@ -2102,7 +2549,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
         {/* Phase Tier Selector (Tiers 1-5 + Tier 6 Endless Arena + 6-Hand Orbit Mode) */}
         <div className="sp-fl-tier-bar" role="tablist" aria-label="Training wheels phase tier">
           {FELT_LAB_TIERS.map((pt) => {
-            const active = !isOrbitMode && pt.tier === tier;
+            const active = !isOrbitMode && !isPackMode && pt.tier === tier;
             const isTier6 = pt.tier === 6;
             return (
               <button
@@ -2609,7 +3056,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
             <SandboxPokerTable
               readOnly
               simpleMode
-              variant="nlh"
+              variant={hand.variant === 'plo' ? 'plo' : 'nlh'}
               stakesDisplay={stackUnit}
               deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
               street={foldedOnStreet || street}
@@ -2622,8 +3069,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
               pot={tableAmount(handOutcome?.finalPot ?? pot)}
               activeActorKey={street === 'showdown' ? null : 'hero'}
               foldedSeats={{ hero: Boolean(foldedOnStreet && handOutcome?.winner === 'villain') }}
-              villainHoleCards={street === 'showdown' && !foldedOnStreet ? { [opponentKey]: cardsForArena(hand.villain) } : null}
-              streetBets={{ hero: tableAmount(posted || heroStreetBet), [opponentKey]: tableAmount(streetCfg ? opponentBet : 0) }}
+              villainHoleCards={street === 'showdown' && !foldedOnStreet ? arenaShowdownCards : null}
+              streetBets={arenaStreetBets}
             />
             <div className="sp-fl-decisions">
               <div aria-live="polite">
@@ -2633,6 +3080,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                   {handOutcome?.reason || (street !== 'preflop' && streetCfg?.facingBet > opponentBet ? `${villain.name} bets ${formatAmount(opponentBet)}, the amount still in play.` : streetCfg?.villainActionText)}
                 </motion.p>
                 {showPhase1Wheels && <p><strong>Your Hand</strong> · {heroEval.label}</p>}
+                {isPackMode && <p data-felt-pack-hand="true"><strong>Your Hand</strong> · {heroEval.label}</p>}
+                {isPackMode && ploCardsUsedText && street !== 'showdown' && <p data-felt-plo-cards="true">{ploCardsUsedText}</p>}
+                {isPackMode && tournamentInfo && <p><strong>Tournament</strong> · {tournamentInfo}</p>}
                 {showPhase4Wheels && <p><strong>Board Texture</strong> · {boardTexture.label}</p>}
               </div>
             {/* Phase 3 Wheel: Live Pot Odds & Outs HUD */}
@@ -2757,10 +3207,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                   border: '1px solid rgba(56, 189, 248, 0.28)',
                 }}
               >
-                <div className="sp-fl-actions-row">
+                <div
+                  className="sp-fl-actions-row"
+                  style={isPushOrFold ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : undefined}
+                >
                   <button
                     type="button"
                     className="sp-fl-action-btn"
+                    data-felt-action="fold"
                     onClick={() => handleHeroAction('fold')}
                     style={getArenaButtonStyle('fold')}
                   >
@@ -2780,10 +3234,11 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                     )}
                   </button>
 
-                  {streetCfg.facingBet > 0 ? (
+                  {isPushOrFold && !isFacingAllIn ? null : streetCfg.facingBet > 0 ? (
                     <button
                       type="button"
                       className="sp-fl-action-btn"
+                      data-felt-action="call"
                       onClick={() => handleHeroAction('call')}
                       style={getArenaButtonStyle('call')}
                     >
@@ -2806,6 +3261,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                     <button
                       type="button"
                       className="sp-fl-action-btn"
+                      data-felt-action="check"
                       onClick={() => handleHeroAction('check')}
                       style={getArenaButtonStyle('call')}
                     >
@@ -2826,15 +3282,16 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                     </button>
                   )}
 
-                  {streetCfg.facingBet > 0 ? (
+                  {isFacingAllIn ? null : streetCfg.facingBet > 0 ? (
                     <button
                       type="button"
                       className="sp-fl-action-btn"
+                      data-felt-action="raise"
                       disabled={!wager.canRaise}
                       onClick={() => handleHeroAction('raise')}
                       style={getArenaButtonStyle('raise')}
                     >
-                      <span>Raise To {formatAmount(activeAggroSize)}</span>
+                      <span>{isPushOrFold ? 'Push All-In' : 'Raise To'} {formatAmount(activeAggroSize)}</span>
                       {showPhase1Wheels && (
                         <span
                           style={{
@@ -2853,6 +3310,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                     <button
                       type="button"
                       className="sp-fl-action-btn"
+                      data-felt-action="bet"
                       disabled={!wager.canRaise}
                       onClick={() => handleHeroAction('bet')}
                       style={getArenaButtonStyle('raise')}
@@ -2883,8 +3341,10 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                   {wager.canRaise ? <p>{wager.call ? 'Raise' : 'Bet'} To {activeAggroSize} Chips Adds {activeAggroSize - posted} From Your Stack.
                     {' '}You Can Choose A Total From {wager.minimum} To {wager.maximum} Chips.</p> :
                     <p>No Raise Is Available Because The Effective Stack Is All-In.</p>}
+                  {wager.potLimitMax != null && <p data-felt-pot-limit="true">Pot Limit: The Most You Can {wager.call ? 'Raise To' : 'Bet'} Right Now Is {wager.maximum} Chips.</p>}
+                  {isPushOrFold && <p>With A Short Stack, Push All Your Chips In Or Fold.</p>}
                 </details>
-                {wager.canRaise && <details className="sp-fl-extra">
+                {wager.canRaise && !isPushOrFold && <details className="sp-fl-extra">
                   <summary>Change Bet Size</summary>
                 {/* Club Arena Pot-Fraction Quick-Bet Preset Pills */}
                 <div
@@ -3121,7 +3581,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                         ? `You Win ${formatAmount(handOutcome.finalPot)} Pot!`
                         : handOutcome.winner === 'split'
                         ? `Split Pot (${formatAmount(handOutcome.finalPot)})`
-                        : `${villain.name} Takes ${formatAmount(handOutcome.finalPot)} Pot`}
+                        : handOutcome.heroFolded
+                        ? 'You Folded'
+                        : `${handOutcome.winnerName || villain.name} Takes ${formatAmount(handOutcome.finalPot)} Pot`}
                     </strong>
                     {isPracticeReplay && (
                       <span
@@ -3148,10 +3610,22 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                         <strong style={{ color: villain.accent }}>
                           {handOutcome.villainLabel}
                         </strong>
+                        {(handOutcome.extraHands || []).map((extra) => (
+                          <React.Fragment key={extra.id}>
+                            {' '}
+                            · {extra.name}:{' '}
+                            <strong style={{ color: extra.accent }}>{extra.label}</strong>
+                          </React.Fragment>
+                        ))}
                       </>
                     )}
                   </span>
                 </div>
+                {handOutcome.ploCardsUsed && !foldedOnStreet && (
+                  <p data-felt-plo-cards="true" style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
+                    {handOutcome.ploCardsUsed}
+                  </p>
+                )}
 
                 {/* Jarvis Post-Hand Coaching Feedback */}
                 {currentHandDecisions.length > 0 && (
@@ -3578,7 +4052,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                       textTransform: 'uppercase',
                     }}
                   >
-                    {isOrbitMode
+                    {isPackMode
+                      ? `${activePack.title} Pack Scorecard`
+                      : isOrbitMode
                       ? 'End-Of-Orbit Scorecard · Full 6-Seat Rotation'
                       : 'Jarvis Post-Match Coaching Scorecard'}
                   </span>
@@ -3599,9 +4075,13 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
                 }}
               >
                 <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                  {isOrbitMode ? 'Orbit Net Result ($ / BB)' : 'Final Play Credits'}
+                  {isPackMode ? 'Hands Played' : isOrbitMode ? 'Orbit Net Result ($ / BB)' : 'Final Play Credits'}
                 </div>
-                {isOrbitMode ? (
+                {isPackMode ? (
+                  <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80' }}>
+                    {countLabel(matchLength, 'Hand')}
+                  </div>
+                ) : isOrbitMode ? (
                   <div
                     style={{
                       fontSize: 18,
@@ -4003,7 +4483,39 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {isOrbitMode ? (
+              {isPackMode ? (
+                <>
+                  <button
+                    type="button"
+                    className="sp-fl-primary-btn"
+                    onClick={() => startPack(packId)}
+                  >
+                    <RotateCcw size={16} aria-hidden="true" />
+                    <span>Play This Pack Again</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={selectGuidedHands}
+                    style={{
+                      minHeight: 46,
+                      borderRadius: 8,
+                      border: '1px solid rgba(56, 189, 248, 0.5)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#38BDF8',
+                      fontWeight: 800,
+                      fontSize: 14,
+                      padding: '10px 16px',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <span>Back To Guided Hands</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </>
+              ) : isOrbitMode ? (
                 <>
                   <button
                     type="button"
