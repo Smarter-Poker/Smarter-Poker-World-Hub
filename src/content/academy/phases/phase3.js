@@ -268,7 +268,7 @@ export const PHASE_3_LESSONS = Object.freeze({
       {
         heading: 'Connectivity & Gap Penalties',
         paragraphs: [
-          'Connected cards like 9♠ 8♠ can flop open-ended straight draws on four different board textures (Q-J-T down to 7-6-5), whereas a two-gapper like 9♠ 6♠ makes far fewer open-ended straights and far more fragile gutshots.',
+          'Connected cards like 9♠ 8♠ can flop a made straight on four different rank combinations (Q-J-T down to 7-6-5), whereas a two-gapper like 9♠ 6♠ flops a straight on only two (T-8-7 and 8-7-5) and makes far more fragile gutshots.',
           'Middle suited connectors (T9s, 98s, 87s, 76s) work best in position with deep stacks (80BB+) so you get paid big when you disguise a hidden straight or two pair.',
         ],
         bullets: [
@@ -730,7 +730,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         bullets: [
           'Online / Club Arena 6-Max Standard: 2.5BB from every seat (2.2BB-2.5BB works great; 3BB from the Small Blind to discourage a cheap BB call).',
           'Live 1/2 or 1/3 Casino Cash Standard: 3BB to 4BB (e.g., $10-$12 at 1/3) when folded to you, because live players call much wider than online players.',
-          'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus +1BB extra if you are out of position). Example: at 1/2 with two limpers ($2 each), raise to $12-$14 ($6-$8 base + $4 for two limpers + $2 OOP if needed).',
+          'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus +1BB extra if you are out of position). Example: at 1/2 with two limpers ($2 each), raise to $10-$12 ($6-$8 base + $4 for two limpers), or $12-$14 with the extra $2 when out of position.',
         ],
         mathBox: {
           formula: 'Isolation Raise = Base Open + (1BB × Number of Limpers)',
@@ -1009,7 +1009,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           'Because the caller is capped and the opener is squeezed in the middle, BOTH players fold far more often than in a normal heads-up 3-bet pot.',
-          'Squeeze Sizing Formula: Standard 3-bet size + 1BB to 1.5BB for EACH caller in between. Facing a 2.5BB open + 1 caller, squeeze to about 10BB-11BB IP or about 12BB-13BB OOP.',
+          'Squeeze Sizing Formula: Standard 3-bet size + 2BB to 3BB for EACH caller in between. Facing a 2.5BB open + 1 caller, squeeze to about 10BB-11BB IP or about 12BB-13BB OOP.',
           'Value Squeeze Core: QQ+, AKs, AKo, JJ, AQs (even wider like TT/AJs/KQs from Button against loose openers and callers).',
           'Bluff/Semi-Bluff Squeeze Candidates: Suited Aces (A5s-A2s, AJs/ATs) and suited broadways (KQs, KJs, QJs) that block strong hands and play smoothly if called.',
         ],
@@ -1028,14 +1028,14 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           'Big dead money + capped flat-caller = prime squeeze opportunity.',
-          'Size up cleanly (+1BB-1.5BB per caller) so opponents do not get profitable odds to flat-call your squeeze.',
+          'Size up cleanly (+2BB to 3BB per caller) so opponents do not get profitable odds to flat-call your squeeze.',
         ],
       },
     ],
     keyTakeaways: [
       'A Squeeze is a 3-bet over an open-raise PLUS one or more flat-callers in between.',
       'Callers usually hold capped ranges (no AA/KK/QQ/AK), creating rich dead money and high fold equity.',
-      'Size your squeeze larger than a normal 3-bet (+1BB to +1.5BB per caller) so nobody gets cheap pot odds to call.',
+      'Size your squeeze larger than a normal 3-bet (+2BB to +3BB per caller) so nobody gets cheap pot odds to call.',
     ],
     mythBuster: {
       myth: 'When someone raises and another player calls, you should just call along with JJ or AQs to see a safe flop.',

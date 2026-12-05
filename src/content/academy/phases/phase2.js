@@ -618,7 +618,7 @@ export const PHASE_2_LESSONS = Object.freeze({
         cards: {
           hero: ['7s', '6s'],
           board: ['9d', '8c', '5h', 'Kd', '2s'],
-          caption: 'Cards Speak! Even if a rookie says "just 9-high" when tabling 7♠ 6♠ on 9-8-5-K-2, the dealer spots the 9-high Straight and pushes Hero the pot.',
+          caption: 'Cards Speak! Even if a rookie says "just King-high" when tabling 7♠ 6♠ on 9-8-5-K-2, the dealer spots the 9-high Straight and pushes Hero the pot.',
         },
       },
       {
@@ -682,7 +682,7 @@ export const PHASE_2_LESSONS = Object.freeze({
         heading: 'What "One Player To A Hand" Protects',
         paragraphs: [
           'Poker is an individual game of incomplete information. Suppose you folded A♠ 9♣ preflop, two players are still battling in a huge pot, and the flop lands 9♥ 9♦ 2♠. You blurt out "Ugh, I folded a Nine!!"',
-          'In one careless second, you just ruined the hand for BOTH remaining players! Now both players know for a fact the fourth Nine is dead in the muck, completely distorting bluffing and calling odds. That is why every cardroom enforces **One Player To A Hand** strictly.',
+          'In one careless second, you just ruined the hand for BOTH remaining players! Now both players know for a fact one of the last two Nines is dead in the muck, completely distorting bluffing and calling odds. That is why every cardroom enforces **One Player To A Hand** strictly.',
         ],
         bullets: [
           'NEVER mention cards you folded while a hand is still in progress (even in a multiway pot where you are out).',
@@ -837,7 +837,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       truth: 'Experienced players and dealers respect a calm, polite "Floor!" call - it protects game integrity and resolves gray areas quickly and neutrally.',
     },
     beginnerTrap:
-      'Tossing your two-pair face-down into the muck because an opponent sighed "Nice hand, I only have a straight" - before they ever showed a single card! Wait to SEE the cards every time.',
+      'Tossing your two-pair face-down into the muck because an opponent sighed "Sorry, I have a straight" - before they ever showed a single card! Wait to SEE the cards every time.',
     proTip:
       'Whenever you do not understand an opponent\'s weird chip movement or mumbled words, look straight at the DEALER and ask cleanly: "Dealer, what is the exact action to me?"',
     lingoSlugs: ['angle-shoot', 'calling-floor', 'rake', 'big-chips-in-front', 'cards-speak'],
@@ -1212,7 +1212,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       truth: 'Statistically, Running It Twice produces the EXACT same long-term Expected Value for both players - it strictly cuts down the feast-or-famine swings.',
     },
     beginnerTrap:
-      'Calling off a 100 BB stack with Top Pair in an 8-way Bomb Pot - with 16 hidden hole cards seeing a free flop, someone almost always flopped Two Pair, a Set, or a Straight!',
+      'Calling off a 100 BB stack with Top Pair in an 8-way Bomb Pot - with 14 hidden hole cards against you seeing a free flop, someone almost always flopped Two Pair, a Set, or a Straight!',
     proTip:
       'When you sit at a new live table, ask your neighbor warmly during a quiet moment: "Do folks usually chop the blinds here?" One friendly question avoids every awkward surprise.',
     lingoSlugs: ['straddle', 'chop-the-blinds', 'run-it-twice', 'bomb-pot', 'bad-beat-jackpot'],

@@ -35,6 +35,7 @@ on:
       - '__tests__/academy-hand-accuracy.test.mjs'
       - '__tests__/academy-spot-report.test.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
+      - '__tests__/academy-content-accuracy.test.mjs'
       - 'e2e/training-poker-academy.spec.ts'
       - 'e2e/training-poker-academy-mobile-webkit.spec.ts'
       - 'e2e/012-academy-home-first-step.spec.ts'
@@ -78,7 +79,7 @@ jobs:
           HUSKY: '0'
 
       - name: Run Zero-to-Hero Poker Academy Law Suite
-        run: node --test __tests__/academy-hand-accuracy.test.mjs __tests__/academy-spot-report.test.mjs __tests__/academy-telemetry-queue.test.mjs __tests__/training-poker-academy.law.test.mjs __tests__/academy-mobile-practice-progress.test.mjs __tests__/training-phase6-public-certificate.test.mjs __tests__/training-club-arena-geometry.test.mjs
+        run: node --test __tests__/academy-content-accuracy.test.mjs __tests__/academy-hand-accuracy.test.mjs __tests__/academy-spot-report.test.mjs __tests__/academy-telemetry-queue.test.mjs __tests__/training-poker-academy.law.test.mjs __tests__/academy-mobile-practice-progress.test.mjs __tests__/training-phase6-public-certificate.test.mjs __tests__/training-club-arena-geometry.test.mjs
 
       - name: Run Safe-Area Top Guard
         run: node scripts/check-safe-area-top.mjs

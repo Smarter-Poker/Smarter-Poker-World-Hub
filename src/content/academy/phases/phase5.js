@@ -456,7 +456,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         bullets: [
           'Gear 1 - Deep Stack (60BB+): Plays closely to cash poker! Implied-odds hands (small pairs 22-66, suited connectors 87s/76s) thrive; postflop play across 3 streets dominates; standard 2.2BB-2.5BB opens.',
           'Gear 2 - Mid Stack (25BB-50BB): The classic MTT workhorse zone! Shrink opens to 2.0BB-2.2BB. High-card strength (A-J, K-Q, Q-J) gains huge value while small suited connectors lose implied odds. Look for 25BB-30BB 3-bet-shove ("re-steal") spots over loose openers!',
-          `Gear 3 - Short Stack (10BB-20BB | M-Ratio about ${M_10BB}-${M_15BB}): Speculative suited connectors die - high cards and pocket pairs rule! At 15BB-20BB use small 2BB opens (ready to call or fold vs shoves) and look for 3-bet all-in re-steals. Below 14BB-15BB, transition into pure Push/Fold (open-shoving all-in).`,
+          `Gear 3 - Short Stack (10BB-20BB | M-Ratio about ${M_10BB}-${num(mRatio(20000, 500, 1000, 1000), 1)}): Speculative suited connectors die - high cards and pocket pairs rule! At 15BB-20BB use small 2BB opens (ready to call or fold vs shoves) and look for 3-bet all-in re-steals. Below 14BB-15BB, transition into pure Push/Fold (open-shoving all-in).`,
           'Gear 4 - Danger / Push-Or-Fold Zone (<10BB): Zero room to raise-fold! You MUST shove all-in first in aggressively from late positions to capture blinds and antes before you blind down to 3BB with zero fold equity left.',
         ],
         mathBox: {
@@ -521,7 +521,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           '1. Maximum Fold Equity: Both blinds must risk a massive chunk of their stacks to call you - folding 65%-75% of hands and handing you 2.5BB immediately (+23% instant stack growth with zero showdown risk!).',
-          '2. 100% Equity Realization: Even when called by a better hand (say your K♠ 9♠ gets called by A♦ Q♣), being all-in guarantees you see ALL FIVE board cards - never getting bluffed off your about 35% live equity on the flop!',
+          '2. 100% Equity Realization: Even when called by a better hand (say your K♠ 9♠ gets called by A♦ Q♣), being all-in guarantees you see ALL FIVE board cards - never getting bluffed off your about 40% live equity on the flop!',
           `Math Check: Facing a 12BB Button shove (14.5BB in the middle including SB 0.5BB, BB 1BB, and 1BB Ante), the Big Blind must call 11BB more into 14.5BB - needing ${SHOVE_12BB_POT_CALL_PRICE} equity just on raw Chip EV (and even MORE under ICM)!`,
         ],
         cards: ['Ac', '7d', 'Ks', '9s'],
@@ -655,7 +655,7 @@ export const PHASE_5_LESSONS = Object.freeze({
       {
         heading: 'Navigating Final Table Pay Jumps',
         paragraphs: [
-          'The money bubble is only the FIRST major ICM spike - the Final Table is a staircase of escalating ICM pay jumps! Moving from 9th to 6th might double your payout, and jumping from 4th to 1st often represents over half the entire tournament prize pool.',
+          'The money bubble is only the FIRST major ICM spike - the Final Table is a staircase of escalating ICM pay jumps! Moving from 9th to 6th might double your payout, and jumping from 4th to 1st often more than triples your payout.',
           'Every time a super-short stack (3BB-6BB) sits at the Final Table, medium stacks (15BB-30BB) must avoid colliding with the Chip Leader until that short stack busts and everyone locks up the pay jump.',
         ],
         bullets: [
@@ -938,11 +938,24 @@ export const PHASE_5_LESSONS = Object.freeze({
           'Watch Physical Warning Signs: Faster clicking, muttering at opponents, feeling hot in the chest, or suddenly looking at Q7o thinking "maybe I will call." Those are red sirens to step away immediately!',
         ],
       },
+      {
+        heading: 'When Playing Stops Being Fun',
+        paragraphs: [
+          'Poker for real money is gambling. Only play with money you can afford to lose, and never with money meant for rent, bills, food or savings. A limit only works if you set it before you sit down and keep it when you are losing.',
+          'Some signs that play has become a problem: chasing losses, hiding how much you play or spend, borrowing to play, or feeling unable to stop. If any of these sound familiar, or you are worried about someone close to you, talk to someone. In the United States, the National Problem Gambling Helpline is free and open 24 hours a day: call 1-800-GAMBLER, text 800GAM, or chat at ncpgambling.org/chat. Outside the United States, search for the problem gambling helpline in your country.',
+        ],
+        bullets: [
+          'Set a money limit and a time limit before every session, and stop when you reach either one.',
+          'Most cardrooms and gaming regulators offer self-exclusion. You can ask to be barred from playing for a period you choose.',
+          'Taking a long break, or deciding real-money play is not for you, is always a good decision.',
+        ],
+      },
     ],
     keyTakeaways: [
       'Learn all 4 tilt triggers: Bad-Beat Tilt, Mistake Tilt, Entitlement Tilt, and Winner’s Tilt ("house money" looseness).',
       'Remember there is NO such thing as "house money" - chips you won an hour ago belong to your stack just as much as your starting buy-in.',
       'Enforce a hard pre-set Stop-Loss (e.g., 3 buy-ins or any drop below your B-game) before every session.',
+      'Only play with money you can afford to lose. If play stops being fun or feels hard to control, free help is available at 1-800-GAMBLER.',
     ],
     mythBuster: {
       myth: 'You should stay at the table until you win your lost chips back so you finish the night even.',
@@ -1301,7 +1314,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           '1. Pot-Limit Betting Cap: You cannot shove 100BB over a 1BB blind preflop - to find the maximum, first match the bet. You may then raise by the amount in the pot after your call.',
-          '2. Equities Run Much Closer Preflop: Even A♠ A♥ K♠ K♥ (the best starting hand in PLO) is only around a 65%-70% favorite against a strong connected double-suited hand like J♦ T♦ 9♣ 8♣ - not 82% like AA vs KK in Hold’em!',
+          '2. Equities Run Much Closer Preflop: Even A♠ A♥ K♠ K♥ (the best starting hand in PLO) is only around a 60% favorite against a strong connected double-suited hand like J♦ T♦ 9♣ 8♣ - not 82% like AA vs KK in Hold’em!',
           '3. Play For THE NUTS, Not One Pair: With four hole cards each (6 two-card combos per player!), one pair rarely wins big pots in PLO. Hunt Nut Flushes, Nut Straights, Top Sets, and giant 16-to-20-out wrap straight draws!',
         ],
       },

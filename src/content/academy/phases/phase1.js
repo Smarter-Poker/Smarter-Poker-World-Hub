@@ -1253,7 +1253,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Your Phase 1 Graduation Ready Check',
         paragraphs: [
-          'Congratulations - with this 20th lesson, you now understand the entire engine of Texas Holdem! You know the 52-card deck, equal suits, chip stacks in Big Blinds, all 10 hand rankings, best 5-card selection, kickers, counterfeited two-pair, Odd-Chip Rule, Wheel vs. Broadway, blinds and burn cards, all 5 actions, Side-Pot payout order, min-raise increment math, every seat name, and why position drives hand selection.',
+          'Congratulations - with this 20th lesson, you now understand the entire engine of Texas Holdem! You know the 52-card deck, equal suits, chip stacks in Big Blinds, all 10 hand rankings, best 5-card selection, kickers, Wheel vs. Broadway, blinds and burn cards, all 5 actions, Side-Pot payout order, min-raise increment math, every seat name, and why position drives hand selection.',
           'Take your Phase 1 Boss Exam to unlock your Table Ready badge and earn your Phase 1 Academy Diamonds - then dive into Phase 2 to master every live rule, table lingo term, and casino etiquette law!',
         ],
         bullets: [
@@ -1273,7 +1273,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'A-9 offsuit is a profitable Button open against two blinds, but a losing UTG open because it runs straight into stronger Aces (AK/AQ/AJ/AT) held by players behind you.',
     },
     beginnerTrap:
-      'Peeking at your cards first, falling in love with "Ace-anything" or "King-Ten offsuit", and raising from Under The Gun without realizing seven players still act behind you.',
+      'Peeking at your cards first, falling in love with "Ace-anything" or "King-Ten offsuit", and raising from Under The Gun without realizing up to eight players still act behind you.',
     proTip:
       'Build a lifelong Day-1 habit: every single deal, look at the Dealer Button and whisper your seat name ("I am UTG" or "I am Cutoff") BEFORE lifting your cards.',
     lingoSlugs: ['range', 'rfi', 'under-the-gun', 'dealer-button'],
