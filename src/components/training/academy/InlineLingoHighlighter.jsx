@@ -4,7 +4,7 @@
  * on mount (never statically bundled) and highlights recognized poker terms
  * inside instructional paragraphs as accessible inline definition popovers.
  */
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { ACADEMY_LANG_META, getBilingualLingo } from '../../../content/academy/lingoBilingual';
 
@@ -18,7 +18,7 @@ function buildLingoMatcher(lingoList = []) {
     if (!item?.term || !item?.slug) continue;
     const base = item.term.replace(/\s*\([^)]*\)/g, '').trim();
     const candidates = base.includes('/') || base.includes('&') ? [] : [base];
-    for (const raw of candidates) {
+    for (const raw of [...candidates, ...(item.aliases || [])]) {
       const clean = raw.trim();
       if (clean.length < 4) continue;
       const key = clean.toLowerCase();
@@ -44,7 +44,10 @@ function loadLingoMatcherLazy() {
         cachedMatcher = buildLingoMatcher(mod?.ACADEMY_LINGO || []);
         return cachedMatcher;
       })
-      .catch(() => null);
+      .catch(() => {
+        lingoLoadPromise = null;
+        return null;
+      });
   }
   return lingoLoadPromise;
 }
@@ -81,11 +84,18 @@ function tokenizeText(text, matcher, maxHighlights) {
   return tokens.length > 0 ? tokens : [{ type: 'text', value: text }];
 }
 
-export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 }) {
+export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, renderText, concise = false }) {
   const [prefs] = useAcademyPrefs();
   const [matcher, setMatcher] = useState(() => cachedMatcher);
   const [activeItem, setActiveItem] = useState(null);
   const popoverId = useId();
+  const trigger = useRef(null);
+
+  function closeDefinition() {
+    setActiveItem(null);
+    trigger.current?.focus();
+  }
+
   const lingoLang = prefs?.lingoLang === 'es' || prefs?.lingoLang === 'pt' ? prefs.lingoLang : 'en';
 
   const bilingualEntry = useMemo(() => {
@@ -108,27 +118,21 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
     };
   }, []);
 
-  useEffect(() => {
-    if (!activeItem || typeof window === 'undefined') return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setActiveItem(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeItem]);
-
   const tokens = useMemo(
     () => tokenizeText(text, matcher, maxHighlights),
     [text, matcher, maxHighlights]
   );
 
   return (
-    <span style={{ display: 'inline' }}>
+    <span style={{ display: 'inline' }} onKeyDown={(event) => {
+      if (activeItem && event.key === 'Escape') {
+        event.stopPropagation();
+        closeDefinition();
+      }
+    }}>
       {tokens.map((tok, idx) => {
         if (tok.type !== 'lingo') {
-          return <React.Fragment key={`t-${idx}`}>{tok.value}</React.Fragment>;
+          return <React.Fragment key={`t-${idx}`}>{renderText ? renderText(tok.value) : tok.value}</React.Fragment>;
         }
         const isOpen = activeItem?.slug === tok.item.slug;
         return (
@@ -137,7 +141,10 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
             type="button"
             aria-expanded={isOpen}
             aria-controls={isOpen ? popoverId : undefined}
-            onClick={() => setActiveItem((prev) => (prev?.slug === tok.item.slug ? null : tok.item))}
+            onClick={(event) => {
+              trigger.current = event.currentTarget;
+              setActiveItem((prev) => (prev?.slug === tok.item.slug ? null : tok.item));
+            }}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -194,7 +201,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
               <strong style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>
                 {activeItem.term}
               </strong>
-              {activeItem.category && (
+              {!concise && activeItem.category && (
                 <span
                   style={{
                     fontSize: 12,
@@ -213,9 +220,9 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
 
             <button
               type="button"
-              onClick={() => setActiveItem(null)}
+              onClick={closeDefinition}
               style={{
-                minHeight: 32,
+                minHeight: 44,
                 padding: '4px 10px',
                 backgroundColor: '#0F172A',
                 border: '1px solid rgba(148, 163, 184, 0.4)',
@@ -264,7 +271,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
               >
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     color: '#06101F',
                     backgroundColor: '#38BDF8',
@@ -291,7 +298,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
             </span>
           )}
 
-          {activeItem.example && (
+          {!concise && activeItem.example && (
             <span
               style={{
                 display: 'block',
@@ -303,7 +310,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
                 color: '#94A3B8',
               }}
             >
-              Example: {activeItem.example}
+              Example: {renderText ? renderText(activeItem.example) : activeItem.example}
             </span>
           )}
         </span>

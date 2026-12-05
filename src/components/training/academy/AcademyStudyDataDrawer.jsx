@@ -1,14 +1,12 @@
 /**
  * AcademyStudyDataDrawer.jsx
  * ===========================================================================
- * WCAG 2.1 AA Slide-Over Drawer for Poker Academy Study Data & Accessibility:
+ * WCAG 2.1 AA Slide-Over Drawer for Poker Academy Study Data & Language:
  *   1. Offline Phase Packs & Cache API Storage Manager
  *      (getOfflineStorageStats + clearOfflinePhasePacks)
  *   2. Export Full Academy Study Data (JSON)
  *      (buildAcademyStudyDataExport -> smarter-poker-academy-study-data.json)
- *   3. Accessibility & Language Preferences (useAcademyPrefs)
- *      - Color-Blind High-Contrast Cards & Felt (colorBlindHighContrast)
- *      - Spoken Casino Dealer Calls (spokenDealerCalls)
+ *   3. Language Preferences (useAcademyPrefs)
  *      - Poker Lingo Language Selector (EN / ES / PT)
  * ===========================================================================
  */
@@ -19,14 +17,12 @@ import {
   CheckCircle2,
   Database,
   Download,
-  Eye,
   Globe,
   HardDrive,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  Volume2,
   X,
 } from 'lucide-react';
 import {
@@ -299,10 +295,10 @@ export default function AcademyStudyDataDrawer({
                 id="academy-study-data-title"
                 style={{ margin: 0, fontSize: 16.5, fontWeight: 900, color: '#F8FAFC' }}
               >
-                Study Data &amp; Accessibility
+                Study Data &amp; Language
               </h2>
               <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                Offline Storage, Portable JSON Backup &amp; Table Accessibility
+                Offline Storage, Portable JSON Backup &amp; Lingo Language
               </span>
             </div>
           </div>
@@ -310,7 +306,7 @@ export default function AcademyStudyDataDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Study Data And Accessibility"
+            aria-label="Close Study Data And Language"
             style={{
               minWidth: 44,
               minHeight: 44,
@@ -374,119 +370,10 @@ export default function AcademyStudyDataDrawer({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Eye size={16} color="#00D4FF" aria-hidden="true" />
+              <Globe size={16} color="#00D4FF" aria-hidden="true" />
               <h3 id="study-drawer-a11y-h" style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#F8FAFC' }}>
-                Accessibility &amp; Language Preferences
+                Language Preferences
               </h3>
-            </div>
-
-            {/* Color-Blind High-Contrast Cards & Felt */}
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 6,
-                background: '#0B1220',
-                border: prefs.colorBlindHighContrast
-                  ? '1px solid rgba(253, 224, 71, 0.5)'
-                  : '1px solid rgba(148, 163, 184, 0.2)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'grid', gap: 3 }}>
-                <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>
-                  Color-Blind High-Contrast Cards &amp; Felt
-                </strong>
-                <span style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
-                  Applies Deuteranopia And Protanopia Safe Suit Palette And High-Contrast Table Controls.
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(prefs.colorBlindHighContrast)}
-                aria-label="Color-Blind High-Contrast Cards And Felt"
-                onClick={() =>
-                  handleUpdatePref({ colorBlindHighContrast: !prefs.colorBlindHighContrast })
-                }
-                style={{
-                  minWidth: 68,
-                  minHeight: 38,
-                  padding: '0 12px',
-                  borderRadius: 6,
-                  border: prefs.colorBlindHighContrast
-                    ? '1px solid #FDE047'
-                    : '1px solid rgba(148, 163, 184, 0.34)',
-                  background: prefs.colorBlindHighContrast
-                    ? 'rgba(253, 224, 71, 0.18)'
-                    : 'rgba(255, 255, 255, 0.05)',
-                  color: prefs.colorBlindHighContrast ? '#FEF08A' : '#CBD5E1',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                {prefs.colorBlindHighContrast ? 'On' : 'Off'}
-              </button>
-            </div>
-
-            {/* Spoken Casino Dealer Calls */}
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 6,
-                background: '#0B1220',
-                border: prefs.spokenDealerCalls
-                  ? '1px solid rgba(0, 212, 255, 0.5)'
-                  : '1px solid rgba(148, 163, 184, 0.2)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'grid', gap: 3 }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <Volume2 size={14} color="#38BDF8" aria-hidden="true" />
-                  <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>
-                    Spoken Casino Dealer Calls
-                  </strong>
-                </div>
-                <span style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
-                  Announces Street Transitions, Bets, And Action Prompts Aloud During Felt Lab Practice.
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(prefs.spokenDealerCalls)}
-                aria-label="Spoken Casino Dealer Calls"
-                onClick={() =>
-                  handleUpdatePref({ spokenDealerCalls: !prefs.spokenDealerCalls })
-                }
-                style={{
-                  minWidth: 68,
-                  minHeight: 38,
-                  padding: '0 12px',
-                  borderRadius: 6,
-                  border: prefs.spokenDealerCalls
-                    ? '1px solid #00D4FF'
-                    : '1px solid rgba(148, 163, 184, 0.34)',
-                  background: prefs.spokenDealerCalls
-                    ? 'rgba(0, 212, 255, 0.18)'
-                    : 'rgba(255, 255, 255, 0.05)',
-                  color: prefs.spokenDealerCalls ? '#E0F2FE' : '#CBD5E1',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                {prefs.spokenDealerCalls ? 'On' : 'Off'}
-              </button>
             </div>
 
             {/* Poker Lingo Language Selector (English / Español / Português) */}
@@ -593,25 +480,25 @@ export default function AcademyStudyDataDrawer({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
               <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
-                <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>CACHED PACKS</div>
+                <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>CACHED PACKS</div>
                 <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
                   {countLabel(stats.packCount, 'Phase Pack')}
                 </strong>
               </div>
               <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
-                <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>OFFLINE LESSONS</div>
+                <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>OFFLINE LESSONS</div>
                 <strong style={{ fontSize: 15, color: '#4ADE80' }}>
                   {countLabel(stats.lessonCount, 'Cached Lesson')}
                 </strong>
               </div>
               <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
-                <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>LOCAL STORAGE</div>
+                <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>LOCAL STORAGE</div>
                 <strong style={{ fontSize: 15, color: '#00D4FF' }}>
                   {formatStorageKb(stats.approxBytes)}
                 </strong>
               </div>
               <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
-                <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>CACHE API ASSETS</div>
+                <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>CACHE API ASSETS</div>
                 <strong style={{ fontSize: 15, color: '#BAE6FD' }}>
                   {countLabel(stats.cacheApiEntries, 'Cache Entry', 'Cache Entries')}
                 </strong>

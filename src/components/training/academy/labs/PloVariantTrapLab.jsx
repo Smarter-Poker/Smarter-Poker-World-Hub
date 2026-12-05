@@ -32,8 +32,8 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import Card from '../../Card';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import AcademyHandDiagram from '../AcademyHandDiagram';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -380,6 +380,7 @@ function normalizePloTab(rawMode) {
 export default function PloVariantTrapLab({
   initialMode = 'plo',
   onComplete,
+  courseContext,
   soundEnabled = true,
 }) {
   const arenaTheme = useClubArenaTableTheme('PLO');
@@ -436,42 +437,27 @@ export default function PloVariantTrapLab({
       const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
       const durationSec = Math.max(1, Math.round((Date.now() - runStartRef.current) / 1000));
 
-      recordAcademyFunnelEvent({
-        eventType: 'lab_complete',
-        labId: 'plo-variant-trap',
-        result: `${modeName}_${accuracyPct}pct`,
-        durationSec,
-      });
-
-      try {
-        if (getAccessToken()) {
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'plo-variant-trap',
-              mode: modeName,
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-              durationSec,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({
+      if (!courseContext) {
+        recordAcademyFunnelEvent({
+          eventType: 'lab_complete',
           labId: 'plo-variant-trap',
-          mode: modeName,
-          correctCount,
-          totalCount,
-          accuracyPct,
+          result: `${modeName}_${accuracyPct}pct`,
+          durationSec,
         });
       }
+
+      return reportAcademyLabRun(onComplete, {
+        labId: 'plo-variant-trap',
+        mode: modeName,
+        correctCount,
+        totalCount,
+        accuracyPct,
+        bestStreak: bestStreakVal,
+        durationSec,
+        completed: true,
+      });
     },
-    [onComplete]
+    [courseContext, onComplete]
   );
 
   const ploSpot = PLO_TRAP_SPOTS[ploIdx];
@@ -835,143 +821,9 @@ export default function PloVariantTrapLab({
               </span>
             </div>
 
-            {/* Club Arena Felt Stage */}
-            <div
-              style={{
-                padding: '18px 14px',
-                borderRadius: 8,
-                border: '2px solid #283654',
-                background:
-                  arenaTheme?.feltLayers ||
-                  'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
-                display: 'grid',
-                gap: 16,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 800,
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                    background: 'rgba(6, 16, 31, 0.84)',
-                    border: '1px solid rgba(0, 212, 255, 0.45)',
-                    color: '#00D4FF',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {ploSpot.tag}
-                </span>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                    background: 'rgba(6, 16, 31, 0.84)',
-                    border: '1px solid rgba(148, 163, 184, 0.32)',
-                    color: '#E2E8F0',
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: 20,
-                      height: 20,
-                      borderRadius: 6,
-                      fontSize: 12,
-                      fontWeight: 900,
-                      background: arenaTheme?.dealerButton?.bg || '#38BDF8',
-                      color: arenaTheme?.dealerButton?.color || '#0B1220',
-                    }}
-                  >
-                    D
-                  </span>
-                  <span>4-Card Pot-Limit Omaha</span>
-                </span>
-              </div>
-
-              {/* 5-Card Board */}
-              <div style={{ textAlign: 'center' }}>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 800,
-                    color: '#E2E8F0',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    marginBottom: 8,
-                  }}
-                >
-                  Community Board (Use Exactly 3)
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
-                  {ploSpot.board.map((c) => (
-                    <Card
-                      key={`${ploSpot.id}-b-${c.rank}${c.suit}`}
-                      rank={c.rank}
-                      suit={c.suit}
-                      size="small"
-                      animate="none"
-                      fourColorDeck={prefs.fourColorDeck}
-                      cardBackUrl={arenaTheme?.cardBackUrl}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* 4-Card Hero Hand */}
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '12px 10px',
-                  borderRadius: 8,
-                  background: 'rgba(6, 16, 31, 0.78)',
-                  border: '1px solid rgba(56, 189, 248, 0.32)',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 800,
-                    color: '#00D4FF',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    marginBottom: 8,
-                  }}
-                >
-                  Your 4 PLO Hole Cards (Use Exactly 2)
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-                  {ploSpot.hero.map((c) => (
-                    <Card
-                      key={`${ploSpot.id}-h-${c.rank}${c.suit}`}
-                      rank={c.rank}
-                      suit={c.suit}
-                      size="medium"
-                      animate="none"
-                      fourColorDeck={prefs.fourColorDeck}
-                      cardBackUrl={arenaTheme?.cardBackUrl}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
+            <p>Use Exactly Two Private Cards And Three Shared Cards.</p>
+            <AcademyHandDiagram hero={ploSpot.hero} board={ploSpot.board} variant="plo"
+              fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
 
             <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
               {ploSpot.title}: What Is Your Exact Best Legal 5-Card PLO Hand?

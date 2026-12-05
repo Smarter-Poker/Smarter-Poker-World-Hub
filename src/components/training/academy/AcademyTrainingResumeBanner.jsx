@@ -7,7 +7,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { GraduationCap, ArrowRight, Play, X } from 'lucide-react';
+import { ArrowRight, Play, X } from 'lucide-react';
 import { loadAcademyProgressCache } from '../../../lib/academy/offlineCache';
 import { getAuthUser } from '../../../lib/authUtils';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
@@ -66,6 +66,9 @@ export default function AcademyTrainingResumeBanner({ authUser = null }) {
   if (isGraduated) return null;
 
   const isInProgress = completedLessonsCount > 0 && completedLessonsCount < 100;
+  // The Training page already carries one Academy entry (AcademyHubBanner).
+  // This pill is only the one-tap way back for a learner who has started.
+  if (!isInProgress) return null;
   const resumeHref =
     isInProgress && nextLesson?.phaseId && nextLesson?.courseId
       ? `/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${encodeURIComponent(nextLesson.id)}`
@@ -128,39 +131,28 @@ export default function AcademyTrainingResumeBanner({ authUser = null }) {
             flexShrink: 0,
           }}
         >
-          {isInProgress ? (
-            <Play size={14} color="#00D4FF" aria-hidden="true" />
-          ) : (
-            <GraduationCap size={15} color="#38BDF8" aria-hidden="true" />
-          )}
+          <Play size={14} color="#00D4FF" aria-hidden="true" />
         </span>
 
-        {isInProgress ? (
-          <>
-            <span>
-              Resume Zero-To-Hero Academy: Day {currentDay} {'\u00B7'} {nextLessonLabel}
-            </span>
-            <span
-              style={{
-                padding: '2px 8px',
-                borderRadius: 999,
-                background: 'rgba(74, 222, 128, 0.14)',
-                border: '1px solid rgba(74, 222, 128, 0.36)',
-                color: '#86EFAC',
-                fontSize: 11.5,
-                fontWeight: 700,
-              }}
-            >
-              {countLabel(completedLessonsCount, 'Lesson')} Done
-            </span>
-            <ArrowRight size={15} color="#00D4FF" aria-hidden="true" />
-          </>
-        ) : (
-          <>
-            <span>New To Poker? Start Zero-To-Hero Academy Free</span>
-            <ArrowRight size={15} color="#38BDF8" aria-hidden="true" />
-          </>
-        )}
+        <>
+          <span>
+            Resume Zero-To-Hero Academy: Day {currentDay} {'\u00B7'} {nextLessonLabel}
+          </span>
+          <span
+            style={{
+              padding: '2px 8px',
+              borderRadius: 6,
+              background: 'rgba(74, 222, 128, 0.14)',
+              border: '1px solid rgba(74, 222, 128, 0.36)',
+              color: '#86EFAC',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            {countLabel(completedLessonsCount, 'Lesson')} Done
+          </span>
+          <ArrowRight size={15} color="#00D4FF" aria-hidden="true" />
+        </>
       </Link>
 
       <button

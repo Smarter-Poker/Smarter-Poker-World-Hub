@@ -213,3 +213,8 @@ test('shallow navigation does not advance the generation on its own', () => {
     assert.equal(scrollLockCount(), 0);
     assert.equal(rootStyle.overflow, '');
 });
+
+test('the in-page training arena leaves the document available for scrolling to answers', () => {
+    const arena = fs.readFileSync(path.join(HERE, '..', 'src/components/training/GodModeArena.jsx'), 'utf8');
+    assert.equal(arena.includes("acquireScrollLock('GodModeArena')"), false);
+});

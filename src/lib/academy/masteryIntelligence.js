@@ -4,7 +4,6 @@
  * Client- and SSR-safe analytics helpers:
  *   - computePillarFreshness: 5-pillar decay & refresher triggers (14+ days / due cards)
  *   - diagnoseBehavioralLeaks: Top 3 plain-English habit diagnoses from real evidence
- *   - resolveLessonAudioUrl: Optional studio narration URL (null by default -> Web Speech)
  *   - buildAcademyStudyDataExport: Zero-PII downloadable JSON study snapshot
  * ===========================================================================
  */
@@ -395,29 +394,6 @@ export function diagnoseBehavioralLeaks(progress) {
     .sort((a, b) => b._weight - a._weight)
     .slice(0, 3)
     .map(({ _weight, key, ...rest }) => rest);
-}
-
-/**
- * Resolve optional CDN / Supabase Storage studio narration audio URL for a lesson.
- * Returns null by default unless NEXT_PUBLIC_ACADEMY_AUDIO_BASE_URL is explicitly configured
- * so LessonCanvas falls back cleanly to Web Speech with zero 404 requests.
- */
-export function resolveLessonAudioUrl(lessonId) {
-  if (typeof lessonId !== 'string') return null;
-  const cleanId = lessonId.trim();
-  if (!LESSON_ID_PATTERN.test(cleanId)) return null;
-
-  const baseUrl =
-    typeof process !== 'undefined' &&
-    process.env &&
-    typeof process.env.NEXT_PUBLIC_ACADEMY_AUDIO_BASE_URL === 'string'
-      ? process.env.NEXT_PUBLIC_ACADEMY_AUDIO_BASE_URL.trim()
-      : '';
-
-  if (!baseUrl) return null;
-  if (!/^https?:\/\//i.test(baseUrl) && !baseUrl.startsWith('/')) return null;
-
-  return `${baseUrl.replace(/\/+$/, '')}/${cleanId}.mp3`;
 }
 
 /**

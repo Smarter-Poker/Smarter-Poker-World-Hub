@@ -18,11 +18,9 @@ export const ACADEMY_PREFS_EVENT = 'sp-academy-prefs-changed';
 const VALID_LINGO_LANGS = ['en', 'es', 'pt'];
 
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
-  fourColorDeck: false,
+  fourColorDeck: true,
   fontSize: 'md', // 'sm' | 'md' | 'lg'
   soundMuted: false,
-  colorBlindHighContrast: false,
-  spokenDealerCalls: false,
   lingoLang: 'en', // 'en' | 'es' | 'pt'
 });
 
@@ -82,8 +80,6 @@ export function loadAcademyPrefs() {
     fourColorDeck: Boolean(raw.fourColorDeck),
     fontSize,
     soundMuted: Boolean(raw.soundMuted),
-    colorBlindHighContrast: Boolean(raw.colorBlindHighContrast),
-    spokenDealerCalls: Boolean(raw.spokenDealerCalls),
     lingoLang,
   };
 }
@@ -101,14 +97,6 @@ export function saveAcademyPrefs(patch = {}) {
         : current.fontSize,
     soundMuted:
       patch.soundMuted !== undefined ? Boolean(patch.soundMuted) : current.soundMuted,
-    colorBlindHighContrast:
-      patch.colorBlindHighContrast !== undefined
-        ? Boolean(patch.colorBlindHighContrast)
-        : current.colorBlindHighContrast,
-    spokenDealerCalls:
-      patch.spokenDealerCalls !== undefined
-        ? Boolean(patch.spokenDealerCalls)
-        : current.spokenDealerCalls,
     lingoLang:
       patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : current.lingoLang,
   };

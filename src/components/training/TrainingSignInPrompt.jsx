@@ -12,14 +12,9 @@
 import React from 'react';
 import Link from 'next/link';
 
-export function trainingSignInHref(returnPath) {
-  const path = typeof returnPath === 'string'
-    && returnPath.startsWith('/')
-    && !returnPath.startsWith('//')
-    ? returnPath
-    : '/hub/training';
-  return `/auth/login?redirect=${encodeURIComponent(path)}`;
-}
+import { trainingSignInHref } from '../../lib/training/trainingCatalogReturn.mjs';
+
+export { trainingSignInHref };
 
 export default function TrainingSignInPrompt({ returnPath, message, style }) {
   return (

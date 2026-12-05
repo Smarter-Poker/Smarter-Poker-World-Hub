@@ -6,6 +6,7 @@
  * ===========================================================================
  */
 
+import styles from './AcademyCourse.module.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -405,10 +406,6 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
   const modalNode = (
     <div
       role="presentation"
-      onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose?.();
-      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -422,13 +419,21 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
         boxSizing: 'border-box',
       }}
     >
+      <button
+        type="button"
+        className={styles.backdropDismiss}
+        aria-hidden="true"
+        tabIndex={-1}
+        aria-label="Close Poker Dictionary"
+        onClick={onClose}
+      />
       <div
+        className={`smarterdesign sd-panel ${styles.dialog}`}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="lingo-vault-modal-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(920px, 100%)',
           maxHeight: '90vh',
@@ -449,10 +454,10 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
             <BookOpen size={20} color="#00D4FF" aria-hidden="true" />
             <div>
               <h2 id="lingo-vault-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-                120-Term Poker Lingo &amp; Etiquette Vault
+                Poker Glossary
               </h2>
               <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                Plain-English Table Talk, Hand Shorthand &amp; Official Live Rules
+                Look Up A Poker Word Or Practice With Flashcards.
               </span>
             </div>
           </div>
@@ -524,7 +529,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 aria-pressed={mode === 'browse'}
                 onClick={() => setMode('browse')}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: mode === 'browse' ? '1px solid #00D4FF' : '1px solid transparent',
@@ -539,7 +544,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 }}
               >
                 <Layers size={14} aria-hidden="true" />
-                <span>Browse All (120+)</span>
+                <span>Browse Terms</span>
               </button>
 
               <button
@@ -550,7 +555,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                   setFlipped(false);
                 }}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: mode === 'flashcards' ? '1px solid #4ADE80' : '1px solid transparent',
@@ -572,7 +577,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Lingo Vault"
+              className={styles.dialogClose}
+              aria-label="Close Poker Glossary"
               style={{
                 minWidth: 44,
                 minHeight: 44,
@@ -602,7 +608,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 setQuery(e.target.value);
                 setFlipped(false);
               }}
-              placeholder="Search Lingo (e.g., String Bet, 3-Bet, Kicker, Nuts)..."
+              placeholder="Search a term, such as “flop” or “call”"
               aria-label="Search poker lingo terms"
               style={{
                 width: '100%',
@@ -635,7 +641,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                   setFlipped(false);
                 }}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: active ? '1px solid #38BDF8' : '1px solid rgba(148,163,184,0.2)',
@@ -676,7 +682,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     onClick={handleShuffleDeck}
                     disabled={filtered.length === 0}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -697,7 +703,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     type="button"
                     onClick={handleResetMastery}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -825,7 +831,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     title={speechSupported ? 'Hear It Spoken' : 'Speech Synthesis Unavailable'}
                     style={{
                       minWidth: 44,
-                      minHeight: 40,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border:

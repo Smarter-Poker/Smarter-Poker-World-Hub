@@ -54,8 +54,8 @@ function getSeverityStyle(severity) {
   if (severity === 'medium') {
     return {
       label: 'Medium Priority',
-      bg: 'rgba(251, 191, 36, 0.14)',
-      border: 'rgba(251, 191, 36, 0.42)',
+      bg: 'rgba(56, 189, 248, 0.14)',
+      border: 'rgba(56, 189, 248, 0.42)',
       text: '#FDE68A',
     };
   }
@@ -158,11 +158,11 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
             borderRadius: 6,
             background:
               refresherCount > 0
-                ? 'rgba(251, 191, 36, 0.14)'
+                ? 'rgba(56, 189, 248, 0.14)'
                 : 'rgba(74, 222, 128, 0.14)',
             border:
               refresherCount > 0
-                ? '1px solid rgba(251, 191, 36, 0.42)'
+                ? '1px solid rgba(56, 189, 248, 0.42)'
                 : '1px solid rgba(74, 222, 128, 0.4)',
             color: refresherCount > 0 ? '#FDE68A' : '#86EFAC',
             fontSize: 12,
@@ -200,7 +200,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
           const barColor = !hasStarted
             ? 'rgba(148, 163, 184, 0.35)'
             : isDecayed
-              ? '#FBBF24'
+              ? '#38BDF8'
               : '#4ADE80';
 
           return (
@@ -210,10 +210,10 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                 padding: 12,
                 borderRadius: 8,
                 background: isDecayed
-                  ? 'rgba(251, 191, 36, 0.07)'
+                  ? 'rgba(56, 189, 248, 0.07)'
                   : 'rgba(6, 12, 24, 0.78)',
                 border: isDecayed
-                  ? '1px solid rgba(251, 191, 36, 0.45)'
+                  ? '1px solid rgba(56, 189, 248, 0.45)'
                   : '1px solid rgba(148, 163, 184, 0.18)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -303,8 +303,8 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                     minHeight: 36,
                     padding: '0 10px',
                     borderRadius: 6,
-                    background: 'rgba(251, 191, 36, 0.16)',
-                    border: '1px solid rgba(251, 191, 36, 0.45)',
+                    background: 'rgba(56, 189, 248, 0.16)',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
                     color: '#FDE68A',
                     fontSize: 12,
                     fontWeight: 800,
@@ -423,13 +423,13 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                           background: sev.bg,
                           border: `1px solid ${sev.border}`,
                           color: sev.text,
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: 800,
                         }}
                       >
                         {sev.label}
                       </span>
-                      <span style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+                      <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
                         {leak.source === 'lab'
                           ? 'Lab Drill'
                           : leak.source === 'assessment'

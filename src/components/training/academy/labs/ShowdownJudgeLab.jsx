@@ -17,11 +17,12 @@ import {
     Share2,
     Check,
 } from 'lucide-react';
-import Card from '../../Card';
+import AcademyHandDiagram from '../AcademyHandDiagram';
+import Card from '../AcademyLessonCard';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
@@ -167,7 +168,7 @@ const PUZZLES = [
         buttonPlayer: 'B',
         playerA: { label: 'Player A', seat: 'CO', cards: ['Ac', 'Th'], handName: 'Ace-High "Broadway" Straight' },
         playerB: { label: 'Player B', seat: 'BTN', cards: ['As', 'Ah'], handName: 'Three of a Kind (Aces)' },
-        board: ['Kd', 'Qc', 'Js', '8h', '2d'],
+        board: ['Kd', 'Qc', 'Js', '8h', 'Ad'],
         winner: 'A',
         winningCards: ['Ac', 'Kd', 'Qc', 'Js', 'Th'],
         explanation:
@@ -772,56 +773,18 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
         }
     }, []);
 
-    const persistCuratedRunAndComplete = useCallback(
-        async (correctCount, totalCount, runBestStreak) => {
-            try {
-                if (getAccessToken()) {
-                    const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-                    await authedFetch('/api/training/academy/lab-run', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            labId: 'showdown-judge',
-                            mode: 'curated',
-                            correctCount,
-                            totalCount,
-                            accuracyPct,
-                            bestStreak: runBestStreak,
-                        }),
-                    });
-                }
-            } catch {
-                // Preserve completion callback even on network errors
-            } finally {
-                onComplete?.({ score: correctCount, total: totalCount });
-            }
-        },
-        [onComplete]
-    );
+    const persistCuratedRunAndComplete = useCallback((correctCount, totalCount, bestStreak) =>
+      reportAcademyLabRun(onComplete, {
+        labId: 'showdown-judge', mode: 'curated', correctCount, totalCount, bestStreak, completed: true,
+      }), [onComplete]);
 
-    const persistEndlessRun = useCallback(async (correctCount, totalCount, runBestStreak) => {
-        if (totalCount < 5 || totalCount === lastPersistedEndlessRef.current) return;
-        if (!getAccessToken()) return;
-        lastPersistedEndlessRef.current = totalCount;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-        try {
-            await authedFetch('/api/training/academy/lab-run', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    labId: 'showdown-judge',
-                    mode: 'endless_live_deck',
-                    correctCount,
-                    totalCount,
-                    accuracyPct,
-                    bestStreak: runBestStreak,
-                    metadata: { duelSeed },
-                }),
-            });
-        } catch {
-            // Ignore network errors
-        }
-    }, [duelSeed]);
+    const persistEndlessRun = useCallback((correctCount, totalCount, bestStreak, completed = false) => {
+      if (totalCount < 5 || totalCount === lastPersistedEndlessRef.current) return;
+      lastPersistedEndlessRef.current = totalCount;
+      return reportAcademyLabRun(onComplete, {
+        labId: 'showdown-judge', mode: 'endless_live_deck', correctCount, totalCount, bestStreak, metadata: { duelSeed }, completed,
+      });
+    }, [onComplete, duelSeed]);
 
     const filteredPuzzles = useMemo(() => {
         if (filter === 'all') return PUZZLES;
@@ -892,13 +855,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 completedRef.current = true;
                 setRoundCompleteBanner(true);
                 playSfx('mastery');
-                (async () => {
-                    try {
-                        await persistEndlessRun(nextScore, nextAnswered, nextBest);
-                    } finally {
-                        onComplete?.({ score: nextScore, total: nextAnswered });
-                    }
-                })();
+                persistEndlessRun(nextScore, nextAnswered, nextBest, true);
             } else if (nextAnswered >= ROUND_TARGET && nextAnswered % 5 === 0) {
                 persistEndlessRun(nextScore, nextAnswered, nextBest);
             }
@@ -1655,8 +1612,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 className="sj-felt"
                 style={{
                     background:
-                        arenaTheme?.feltLayers ||
-                        'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
+                        '#081829',
                 }}
             >
                 <div className="sj-felt-top">
@@ -1667,6 +1623,12 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     <span className="sj-pot-badge">Pot: ${puzzle.pot}</span>
                 </div>
 
+                <AcademyHandDiagram hero={puzzle.playerA.cards} board={puzzle.board} opponentCards={puzzle.playerB.cards}
+                    heroPosition={puzzle.playerA.seat} opponents={[puzzle.playerB.seat]}
+                    fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
+                <p>{puzzle.playerA.label} Is At The Bottom. {puzzle.playerB.label} Is Opposite.</p>
+                {isRevealed && <details open>
+                    <summary>Compare The Winning Five Cards</summary>
                 <div className="sj-board-section">
                     <div className="sj-section-label">Community Board (5 Cards)</div>
                     <div className="sj-cards-row">
@@ -1747,6 +1709,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         );
                     })}
                 </div>
+                </details>}
             </div>
 
             <div className="sj-actions" role="group" aria-label="Choose showdown winner">

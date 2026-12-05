@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pioSeatRing, positionSeatIndex, TRAINING_SEAT_CONFIGS } from '../src/lib/training/clubArenaTableGeometry.mjs';
+import { solverFeltAmounts } from '../src/components/training/games/potMath.js';
 
 import {
   PIO_V31_ARTIFACT_SCHEMA,
@@ -176,6 +178,33 @@ test('the preflop line of a single-raised pot is proved from the row', () => {
   assert.equal(hu.ok, true);
   assert.equal(hu.openerSeat, 'SB', 'heads-up the small blind is the button and opens');
   assert.equal(hu.raiseBb, 2.75);
+});
+
+test('five- and seven-handed solver positions keep their own chair and betting lane', () => {
+  for (const [size, name, ordinary, index] of [[5, 'HJ', 'UTG', 3], [7, 'MP', 'UTG+1', 4]]) {
+    const ring = pioSeatRing(size);
+    assert.equal(positionSeatIndex(name, size, ring), index);
+    assert.equal(ring[index].name, name);
+    assert.deepEqual({ ...ring[index], name: ordinary }, TRAINING_SEAT_CONFIGS[size][index]);
+    assert.equal(positionSeatIndex(ordinary, size), index);
+  }
+});
+
+test('solver felt separates the center pot, live commitments and remaining stacks', () => {
+  const built = buildPioV31Question(turnFacingBetRow(), HERO, { gameId: 'cash-001' });
+  assert.equal(built.ok, true, built.reason);
+  assert.deepEqual(solverFeltAmounts(built.question.scenario), {
+    centerPot: 6.8, livePot: 10.2, heroBehind: 80, villainBehind: 76.6, toCall: 3.4,
+  });
+  const bubble = {
+    solverTableExplicit: true, tableSize: 5, ante: 0, pot: 5,
+    heroStack: 20, villainStack: 20, heroCommittedTotal: 7.5, villainCommittedTotal: 15, toCall: 7.5,
+  };
+  assert.deepEqual(solverFeltAmounts(bubble), {
+    centerPot: 5, livePot: 27.5, heroBehind: 12.5, villainBehind: 5, toCall: 7.5,
+  });
+  assert.equal(solverFeltAmounts({ ...bubble, heroCommittedTotal: null }), null);
+  assert.equal(solverFeltAmounts({ ...bubble, solverTableExplicit: false }), null);
 });
 
 test('a line the row cannot prove is refused', () => {

@@ -31,6 +31,7 @@ import {
 import { formatTrainingQuestionPrompt } from '../../../lib/training/formatQuestionPrompt.mjs';
 import { CheckCircle2, XCircle, Eye, ArrowRight, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import AnsweredChartRange from '../AnsweredChartRange';
 import RangeGrid from '../RangeGrid';
 import {
     MOVE_CLASSIFICATIONS,
@@ -55,6 +56,7 @@ import { aggregateByHandClass, buildClassificationData } from '../../../lib/trai
 import {
     committedFor,
     computeDisplayPot,
+    solverFeltAmounts,
     computeTableSeatStacks,
     isTournamentPotContext,
     resolveTournamentAnte,
@@ -67,7 +69,10 @@ import { measuredActionFrequencies } from '../../../lib/training/decisionCoachin
 import { trainingSourcePresentation } from '../../../lib/training/cacheTruthContract.mjs';
 import {
     CLUB_ARENA_GEOMETRY_SOURCE,
-    CLUB_ARENA_SEAT_LAYOUTS,
+    TRAINING_SEAT_CONFIGS as SEAT_CONFIGS,
+    getHeroSeatIndex,
+    pioSeatRing,
+    positionSeatIndex,
     clubArenaSeatPortrait,
     clubArenaHeroClearPx,
     clubArenaChipPosition,
@@ -93,6 +98,7 @@ import {
     computeKillPotEscalation,
     evaluateHeroActedFence,
     shouldInterceptFreeCheckFold,
+    getExplicitPassiveTrainingAction,
     computePracticeStackReload,
 } from '../../../lib/training/clubArenaTableParity';
 import {
@@ -115,7 +121,8 @@ import {
     evaluateTiltAndDecisionPacingGuard,
 } from '../../../lib/training/trainingPresets.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
-import { deriveChartTable } from '../../../lib/training/chartTableView.mjs';
+import ChartDecisionPrompt, { cardName, chartPositionName } from './ChartDecisionPrompt';
+import { chartOptionPresentation, deriveChartTable } from '../../../lib/training/chartTableView.mjs';
 import { getPlayerCount } from '../../../data/PLAYER_COUNT_MAP';
 
 const soundManager = typeof window !== 'undefined'
@@ -698,25 +705,6 @@ function StreakToast({ message }) {
 // SEAT POSITIONS — 9-Max Layout (portrait orientation)
 // ═══════════════════════════════════════════════════════════════════════════
 
-// Entry 0 is ALWAYS hero and the rest run clockwise from him. Coordinates are
-// the current Club Arena rings, while names remain Training's position labels.
-const SEAT_NAMES = {
-    9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO'],
-    6: ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'],
-    3: ['BTN', 'SB', 'BB'],
-    2: ['BTN/SB', 'BB'],
-};
-const SEAT_CONFIGS = Object.fromEntries(
-    Object.entries(CLUB_ARENA_SEAT_LAYOUTS).map(([count, ring]) => [
-        count,
-        ring.map((position, index) => ({
-            id: index,
-            name: SEAT_NAMES[count][index],
-            ...position,
-        })),
-    ]),
-);
-
 // Height of the strip reserved under the felt on a phone for the countdown and
 // the question pill. Every pixel here comes straight off the felt, so it is
 // exactly the compact 42px countdown plate plus a hairline.
@@ -998,89 +986,6 @@ function buildCandidateRunoutCards(heroCards = [], boardCards = []) {
         { key: 'board_pairer', label: 'Board Pairer', card: boardPairer },
         { key: 'low_brick', label: 'Low Brick', card: lowBrick },
     ];
-}
-
-// Render miniature inline card images for question text
-// Parse hero position from string to seat index
-// Account for different table sizes having different position mappings
-function getHeroSeatIndex(heroPosition, playerCount) {
-    const normalized = (heroPosition || 'BTN').toUpperCase().trim();
-
-    // Position mappings for different table sizes
-    const positionMaps = {
-        9: {
-            'BTN': 0, 'BUTTON': 0,
-            'SB': 1, 'SMALL BLIND': 1,
-            'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3,
-            'UTG+1': 4,
-            'MP': 5, 'MIDDLE': 5, 'UTG+2': 5,
-            'MP+1': 6, 'LJ': 6, 'LOJACK': 6,
-            'HJ': 7, 'HIJACK': 7,
-            'CO': 8, 'CUTOFF': 8,
-        },
-        6: {
-            'BTN': 0, 'BUTTON': 0,
-            'SB': 1, 'SMALL BLIND': 1,
-            'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3, 'LJ': 3, 'LOJACK': 3,
-            'HJ': 4, 'HIJACK': 4, 'MP': 4, 'MIDDLE': 4,
-            'CO': 5, 'CUTOFF': 5,
-        },
-        3: {
-            'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0,
-            'SB': 1, 'SMALL BLIND': 1,
-            'BB': 2, 'BIG BLIND': 2,
-        },
-        2: {
-            'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0,
-            'SB': 0, 'SMALL BLIND': 0,
-            'BB': 1, 'BIG BLIND': 1,
-        }
-    };
-
-    const map = positionMaps[playerCount] || positionMaps[6];
-    return map[normalized] ?? 0;
-}
-
-/**
- * Seat index for ANY position name, or null when the ring has no seat for it.
- *
- * getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit
- * somewhere, and bottom-centre is the least-wrong somewhere -- and wrong for
- * everyone else: mapping an unknown villain onto the BTN seat is how a
- * mislabeled position ends up drawn on top of the button. Villain and
- * action-history matching need the honest answer instead.
- *
- * Why matching needs this at all: the seat filter and villainFolded compare
- * `a.position === seat.name` as raw strings, but the position maps above are
- * ALIAS tables -- on the 6-max ring, MP and HJ are the same seat 4 and the
- * ring has no seat literally named 'MP'. String matching therefore dropped
- * every MP entry on every 6-max game: the #18 derived history marks MP folded,
- * the plate never draws, and the player counts three folds in the question
- * text but sees two on the felt. Matching by RESOLVED INDEX makes the ring's
- * own alias table the single authority on which name lands on which seat.
- */
-function positionSeatIndex(position, playerCount) {
-    if (!position) return null;
-    const normalized = String(position).toUpperCase().trim();
-    const maps = {
-        9: {
-            'BTN': 0, 'BUTTON': 0, 'SB': 1, 'SMALL BLIND': 1, 'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3, 'UTG+1': 4, 'MP': 5, 'MIDDLE': 5, 'UTG+2': 5,
-            'MP+1': 6, 'LJ': 6, 'LOJACK': 6, 'HJ': 7, 'HIJACK': 7, 'CO': 8, 'CUTOFF': 8,
-        },
-        6: {
-            'BTN': 0, 'BUTTON': 0, 'SB': 1, 'SMALL BLIND': 1, 'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3, 'LJ': 3, 'LOJACK': 3, 'HJ': 4, 'HIJACK': 4, 'MP': 4, 'MIDDLE': 4,
-            'CO': 5, 'CUTOFF': 5,
-        },
-        3: { 'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0, 'SB': 1, 'SMALL BLIND': 1, 'BB': 2, 'BIG BLIND': 2 },
-        2: { 'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0, 'SB': 0, 'SMALL BLIND': 0, 'BB': 1, 'BIG BLIND': 1 },
-    };
-    const map = maps[playerCount] || maps[6];
-    const idx = map[normalized];
-    return idx === undefined ? null : idx;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1481,6 +1386,7 @@ function TrainingResultPopupModal({
     selectedText,
     correctText,
     coachingText,
+    answeredChart,
     evLoss,
     evLossMeasured = false,
     heroCards = [],
@@ -1535,6 +1441,24 @@ function TrainingResultPopupModal({
     const hasMeasuredEV = evLossMeasured === true && typeof evLoss === 'number' && Number.isFinite(evLoss);
     const showMeasuredEv = hasMeasuredEV && Math.abs(evLoss) >= 0.01;
     const actionPresentation = rangeModeGrid?.actionPresentation || null;
+
+    const verdictRef = React.useRef(null);
+    const feedbackBody = React.useRef(null);
+    const explanationId = React.useId();
+    React.useEffect(() => {
+        if (answeredChart && isFocused && !peekTable) verdictRef.current?.focus({ preventScroll: true });
+    }, [answeredChart?.chartScenarioHash, isFocused, peekTable, questionNumber]);
+    React.useEffect(() => {
+        if (feedbackBody.current) feedbackBody.current.scrollTop = 0;
+    }, [popupTab]);
+    const answeredTable = answeredChart && deriveChartTable(answeredChart);
+    const takeaway = answeredTable && (answeredTable.chartNode === 'facing_raise'
+        ? `A raise from ${answeredTable.openerSeat} leaves room to fold to your shove. Consider that fold equity along with your hand’s strength when called.`
+        : answeredTable.openerSeat
+        ? answeredTable.seatsBehind.length
+            ? `After ${answeredTable.openerSeat} opens, ${answeredTable.seatsBehind.join(', ')} can still act behind you. Account for those players when choosing your range.`
+            : `You close the action against ${answeredTable.openerSeat}. Compare the extra chips you must call with the pot you can win.`
+        : `When you open from ${answeredTable.heroSeat}, your shove can win the posted chips immediately if every player behind you folds.`);
 
     const [nodeInsights, setNodeInsights] = React.useState(null);
     const [loadingMatrix, setLoadingMatrix] = React.useState(false);
@@ -1950,6 +1874,9 @@ function TrainingResultPopupModal({
         >
             <motion.div
                 role="dialog"
+                ref={verdictRef}
+                tabIndex={-1}
+                aria-describedby={answeredChart && popupTab === 'result' ? explanationId : undefined}
                 aria-modal="true"
                 aria-label={verdictCorrect ? 'Correct Answer Result' : 'Incorrect Answer Result'}
                 className="sp-training-feedback sp-training-result-modal"
@@ -2092,12 +2019,17 @@ function TrainingResultPopupModal({
                     })}
                 </div>
 
-                {/* 3. POPUP BODY (CLEAN, CONCISE, ZERO SCROLL NEEDED FOR RESULT) */}
                 <div
+                    ref={feedbackBody}
+                    data-training-feedback-body="true"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Answer Details"
                     style={{
                         flex: '1 1 auto',
                         minHeight: 0,
                         overflowY: 'auto',
+                        overscrollBehaviorY: 'contain',
                         padding: '14px 16px',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2194,6 +2126,7 @@ function TrainingResultPopupModal({
                                 }}
                             >
                                 <div
+                                    id={explanationId}
                                     data-training-attempt-coaching="true"
                                     data-training-feedback="explanation"
                                     style={{
@@ -2203,8 +2136,13 @@ function TrainingResultPopupModal({
                                         lineHeight: 1.48,
                                     }}
                                 >
+                                    {takeaway && <p data-training-takeaway="true" style={{ margin: '0 0 8px' }}>{takeaway}</p>}
                                     {coachingText}
                                 </div>
+                                {answeredChart && <button type="button" onClick={() => {
+                                    onChangeTab?.('range');
+                                    verdictRef.current?.querySelector('[data-result-popup-tab="range"]')?.focus();
+                                }}>View This Chart</button>}
                             </div>
 
                             {/* Deterministic Solver WHY Breakdown + Direct 13x13 Range Matrix Shortcut */}
@@ -2544,7 +2482,9 @@ function TrainingResultPopupModal({
                                     </button>
                                 )}
                             </div>
-                            {nodeInsights?.matrix?.grid ? (() => {
+                            {answeredChart ? (
+                                <AnsweredChartRange key={answeredChart.chartScenarioHash} scenario={answeredChart} heroHand={heroHandNotation} />
+                            ) : nodeInsights?.matrix?.grid ? (() => {
                                 const m = nodeInsights.matrix;
                                 const ra = nodeInsights.why?.rangeAdvantage || null;
                                 const RANKS_DESC = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
@@ -2836,7 +2776,7 @@ function TrainingResultPopupModal({
                             <div style={{ color: '#9bb8cf', fontSize: 12, fontWeight: 600, textAlign: 'center' }}>
                                 Select Next When You Are Ready.
                             </div>
-                            <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, width: '100%' }}>
                                 {canPracticeAgain && (
                                     <button
                                         type="button"
@@ -2874,7 +2814,7 @@ function TrainingResultPopupModal({
                                     data-next-hand-prefetched={String(nextHandPrefetched)}
                                     onClick={onNextHand}
                                     style={{
-                                        flex: 1,
+                                        flex: '1 1 min-content',
                                         minHeight: 48,
                                         padding: '8px 18px',
                                         borderRadius: 10,
@@ -2919,6 +2859,7 @@ function UniversalDynamicTable({
     totalQuestions,
     onAnswer,
     showFeedback,
+    answerSaveState = 'ready',
     feedbackResult,
     explanation,
     structuredExplanation = null,
@@ -3406,9 +3347,10 @@ function UniversalDynamicTable({
             const chips = Math.round(rawChips);
             return unit ? `${chips.toLocaleString()} CHIPS` : chips.toLocaleString();
         }
-        const formatted = Number.isInteger(num) ? String(num) : num.toFixed(1).replace(/\.0$/, '');
+        const decimals = question?.scenario?.solverTableExplicit ? 2 : 1;
+        const formatted = String(Number(num.toFixed(decimals)));
         return unit ? `${formatted} BB` : formatted;
-    }, [displayMode, activeStakesInfo]);
+    }, [displayMode, activeStakesInfo, question?.scenario?.solverTableExplicit]);
 
     // H2: Memoize mode bar tabs — NEVER expose Settings after an answer
     const MODE_TABS = useMemo(() => [
@@ -3451,6 +3393,7 @@ function UniversalDynamicTable({
 
     // ═══ CARD PARSING & PHASE 10 LIVE-PLAY PARITY STATES ═══
     const scenario = question?.scenario || {};
+    const solverFelt = useMemo(() => solverFeltAmounts(question?.scenario), [question?.scenario]);
     const board = question?.boardCards || scenario.boardCards || scenario.board || '';
     const rawHeroCards = question?.heroCards || scenario.heroHand || scenario.heroCards || 'AsKs';
 
@@ -3626,6 +3569,15 @@ function UniversalDynamicTable({
         optionIds: (Array.isArray(question?.options) ? question.options : []).map((option) => option?.id),
         fallbackTableSize: getPlayerCount(gameId),
     }), [question?.scenario, question?.options, gameId]);
+    const focusedChartQuestion = useRef(null);
+    useEffect(() => {
+        if (!chartTable || !isFocused || showFeedback || questionNumber <= 1 || focusedChartQuestion.current === questionNumber) return;
+        const heading = containerRef.current?.querySelector('[data-training-question-text]');
+        if (!heading) return;
+        focusedChartQuestion.current = questionNumber;
+        heading.focus({ preventScroll: true });
+        containerRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }, [chartTable, questionNumber, isFocused, showFeedback]);
     // The felt's two-seat ring names the small blind's seat by its button.
     const chartFeltPosition = (seat) => (chartTable?.tableSize === 2 && seat === 'SB' ? 'BTN' : seat);
 
@@ -3634,6 +3586,7 @@ function UniversalDynamicTable({
     const rawScenarioVillainPos = String(scenario.villainPosition || 'BB').toUpperCase().trim();
     const heroPosition = chartTable
         ? chartFeltPosition(chartTable.heroSeat)
+        : solverFelt ? rawScenarioHeroPos
         : activeGameFormat === 'hu'
         ? (rawScenarioHeroPos === 'BB' ? 'BB' : 'BTN')
         : activeGameFormat === 'spins'
@@ -3648,11 +3601,13 @@ function UniversalDynamicTable({
         : null;
     const heroStack = chartTable
         ? chartTable.equalStackBb
+        : solverFelt ? scenario.heroStack
         : activeGameFormat === 'spins'
         ? (chartStackBb ?? 20)
         : (scenario.heroStack || scenario.stackDepth || 100);
     const villainStack = chartTable
         ? chartTable.equalStackBb
+        : solverFelt ? scenario.villainStack
         : activeGameFormat === 'spins'
         ? (chartStackBb ?? 20)
         : (scenario.villainStack || heroStack);
@@ -3661,6 +3616,7 @@ function UniversalDynamicTable({
     // blind in a blind-versus-blind chart, never "the button").
     const villainPosition = chartTable
         ? (chartTable.openerSeat ? chartFeltPosition(chartTable.openerSeat) : 'BB')
+        : solverFelt ? rawScenarioVillainPos
         : activeGameFormat === 'hu'
         ? (heroPosition === 'BB' ? 'BTN' : 'BB')
         : activeGameFormat === 'spins'
@@ -4434,18 +4390,19 @@ function UniversalDynamicTable({
                 })(),
             ) || 0,
         );
-        const potBb = Math.max(0.5, Number(pot) || 1.5);
+        const potBb = solverFelt?.livePot ?? Math.max(0.5, Number(pot) || 1.5);
         const effectiveStackBb = Math.max(1, Math.min(Number(heroStack) || 100, Number(villainStack || heroStack) || 100));
         const computedPotOddsPct = Math.round((facingBetBb / Math.max(0.5, potBb + facingBetBb)) * 1000) / 10;
-        const computedMdfPct = Math.round((1 - (facingBetBb / Math.max(0.5, potBb + facingBetBb))) * 1000) / 10;
-        const computedSprValue = Math.round((effectiveStackBb / Math.max(0.5, potBb)) * 100) / 100;
+        // The call price alone does not establish the bettor’s risk on a re-raise.
+        const computedMdfPct = solverFelt ? null : Math.round((1 - (facingBetBb / Math.max(0.5, potBb + facingBetBb))) * 1000) / 10;
+        const computedSprValue = Math.round((effectiveStackBb / (solverFelt?.centerPot ?? Math.max(0.5, potBb))) * 100) / 100;
         return {
             studyHudSeq: studyHudSeqRef.current,
             potOddsPct: computedPotOddsPct,
             mdfPct: computedMdfPct,
             sprValue: computedSprValue,
         };
-    }, [heroCards, visibleBoard, pot, scenario?.villainBet, scenario?.toCall, options, heroStack, villainStack]);
+    }, [heroCards, visibleBoard, pot, scenario?.villainBet, scenario?.toCall, options, heroStack, villainStack, solverFelt]);
 
     const [shotClockEnabled, setShotClockEnabled] = useState(false);
     const [shotClockRemaining, setShotClockRemaining] = useState(15);
@@ -5750,7 +5707,8 @@ function UniversalDynamicTable({
     }, [activeGameFormat, gameType, chartTable, question?.scenario?.tableSize, question?.scenario?.solverTableExplicit]);
 
     // Get seat configuration
-    const seats = SEAT_CONFIGS[playerCount] || SEAT_CONFIGS[9];
+    const seats = useMemo(() => solverFelt ? pioSeatRing(playerCount)
+        : (SEAT_CONFIGS[playerCount] || SEAT_CONFIGS[9]), [solverFelt, playerCount]);
     const clubTableBox = useMemo(() => resolveClubArenaTableBox({
         areaWidth: areaBox.w,
         areaHeight: areaBox.h,
@@ -5759,7 +5717,7 @@ function UniversalDynamicTable({
     }), [areaBox.w, areaBox.h, playerCount, isMobile]);
 
     // Find hero seat index based on position
-    const heroSeatIndex = getHeroSeatIndex(heroPosition, playerCount);
+    const heroSeatIndex = getHeroSeatIndex(heroPosition, playerCount, seats);
 
     // PORTRAITS FOR THIS HAND, hero-relative (entry 0 is hero). Seeded off the
     // question's stable identity -- the same key the board uses for its deal
@@ -5774,7 +5732,7 @@ function UniversalDynamicTable({
 
     // Resolve the named villain through the SAME alias-aware mapping as hero
     // so alias positions (MP on 6-max, SB heads-up, LJ, etc.) keep their seat.
-    const villainSeatIndex = villainPosition ? getHeroSeatIndex(villainPosition, playerCount) : -1;
+    const villainSeatIndex = villainPosition ? getHeroSeatIndex(villainPosition, playerCount, seats) : -1;
 
     // Button is always at seat 0
     const getButtonSeatIndex = 0;
@@ -6036,10 +5994,10 @@ function UniversalDynamicTable({
     const difficultyAlreadyApplied = Boolean(
         question?._gradingContext?.difficultyMode || question?._difficultyApplied
     );
-    const groupingMode = difficultyAlreadyApplied
+    const groupingMode = chartTable || difficultyAlreadyApplied
         ? DIFFICULTY_MODES.STANDARD
         : activeDifficultyMode;
-    const { groupedOptions: displayOptions, frequencyMap: displayFrequencies, actionMapping: difficultyActionMapping } = useMemo(() => {
+    const { groupedOptions: groupedDisplayOptions, frequencyMap: displayFrequencies, actionMapping: difficultyActionMapping } = useMemo(() => {
         // BUG FIX (TRAIN-ACTIONS-COUNT-1): the source-of-truth `options` array
         // sometimes arrives with only 2 entries (e.g. ["BET 16%", "CHECK"]) on
         // a postflop spot where ≥4 actions should be available. That happens
@@ -6055,7 +6013,7 @@ function UniversalDynamicTable({
             groupingMode,
             Number(question?.scenario?.pot) || null
         );
-        if (groupingMode !== 'standard') return grouped;
+        if (chartTable || groupingMode !== 'standard') return grouped;
         // The top-up below exists to reach four EXACT-sizing buttons. A
         // question the hook already collapsed has the button count its mode
         // asks for; padding it back to four would re-introduce the sizings the
@@ -6126,7 +6084,11 @@ function UniversalDynamicTable({
         }
 
         return { groupedOptions: padded, frequencyMap: freqMap, actionMapping: mapping };
-    }, [options, computedFrequencies, gtoFrequencies, groupingMode, difficultyAlreadyApplied, question]);
+    }, [options, computedFrequencies, gtoFrequencies, groupingMode, difficultyAlreadyApplied, question, chartTable]);
+
+    const displayOptions = useMemo(() => chartTable
+        ? groupedDisplayOptions.map(option => chartOptionPresentation(chartTable, option, formatTableAmount))
+        : groupedDisplayOptions, [groupedDisplayOptions, chartTable, formatTableAmount]);
 
     // Fix 16: single source of truth for RNG cumulative frequency ranges —
     // built from displayOptions order so the pre-answer chips and the
@@ -6189,25 +6151,18 @@ function UniversalDynamicTable({
         if (answerSubmittedRef.current) return;
         if (showFeedback || selectedAnswer) return;
 
-        // Resolve matched option metadata up front for fold-protection & sound cues
+        // Resolve the displayed control before applying fold protection.
         const preMatchedOpt = (displayOptions || []).find(o => (o.id || o) === answerId)
             || (options || []).find(o => (o.id || o) === answerId);
-        const preOptLabel = typeof preMatchedOpt === 'string'
-            ? preMatchedOpt
-            : (preMatchedOpt?.text || preMatchedOpt?.label || String(answerId || ''));
-        const preActKind = detectActionType(preOptLabel);
 
         // Fold Protection: strictly require an actual free Check option on the active action bar
         // so legitimate Fold clicks in Push/Fold ([All-In, Fold]), unopened preflop ([Raise, Fold]),
         // and facing-bet spots always submit on the first click.
-        if (!extraMeta?.timedOut && foldProtectionEnabled && preActKind === 'fold') {
+        if (!extraMeta?.timedOut && foldProtectionEnabled && getExplicitPassiveTrainingAction(preMatchedOpt) === 'fold') {
             const activeActionList = (displayOptions && displayOptions.length > 0 ? displayOptions : options) || [];
-            const hasFreeCheckOption = activeActionList.some((opt) => {
-                const optLabel = typeof opt === 'string'
-                    ? opt
-                    : (opt?.text || opt?.label || String(opt?.id || ''));
-                return detectActionType(optLabel) === 'check';
-            });
+            const hasFreeCheckOption = activeActionList.some(
+                option => getExplicitPassiveTrainingAction(option) === 'check',
+            );
             const shouldProtectFold = hasFreeCheckOption && Boolean(foldProtectionCheck?.shouldIntercept);
             if (shouldProtectFold && foldProtectionPendingOptionId !== answerId) {
                 setFoldProtectionPendingOptionId(answerId);
@@ -6260,9 +6215,9 @@ function UniversalDynamicTable({
             }
             if (soundKey === 'call' || soundKey === 'bet' || soundKey === 'raise' || soundKey === 'allin') {
                 const sizeMatch = optLabel.match(/(\d+(?:\.\d+)?)\s*(?:bb|%|x)/i);
-                const chipAmount = sizeMatch
+                const chipAmount = matchedOpt?.chartAmountBb ?? (sizeMatch
                     ? parseFloat(sizeMatch[1])
-                    : (soundKey === 'allin' ? (heroStack || 100) : Math.max(2, Math.round((pot || 6) * 0.5)));
+                    : (soundKey === 'allin' ? (heroStack || 100) : Math.max(2, Math.round((pot || 6) * 0.5))));
                 setHeroActionFlight({
                     key: `${questionNumber}-${Date.now()}`,
                     amount: chipAmount,
@@ -6292,6 +6247,7 @@ function UniversalDynamicTable({
             if (!isFocused) return;
             // Don't intercept if user is typing in an input/select/contentEditable
             const tag = String(e.target?.tagName || '').toUpperCase();
+            if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('button, summary, [role="button"], [role="tab"]')) return;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
 
             const key = e.key;
@@ -6443,6 +6399,7 @@ function UniversalDynamicTable({
         setSelectedAnswer(null);
         setFeedbackCollapsed(false);
         setDeepAnalysisOpen(false);
+        setFoldProtectionPendingOptionId(null);
         answerSubmittedRef.current = false;
         setTimeExpired(null);
         setHeroActionFlight(null);
@@ -6599,14 +6556,14 @@ function UniversalDynamicTable({
     // stacks below (see potMath.js): includes the 1 BB Big Blind Ante on 100%
     // of tournament hands and feeds SPR and pot-odds math directly.
     const displayPot = useMemo(() => (chartTable ? chartTable.potBb : computeDisplayPot({
-        scenarioPot: pot,
+        scenarioPot: solverFelt?.centerPot ?? pot,
         streetLabel,
         seats,
         actionHistory,
         isTournament: isTournamentHand,
         bbAnte: tournamentAnteBb,
-        anteIncluded: (Number(baseScenarioPot) || 0) > 0 && (scenarioHasAnteIncluded || tournamentAnteBb > 0),
-    })), [chartTable, pot, streetLabel, seats, actionHistory, isTournamentHand, tournamentAnteBb, baseScenarioPot, scenarioHasAnteIncluded]);
+        anteIncluded: Boolean(solverFelt) || (Number(baseScenarioPot) || 0) > 0 && (scenarioHasAnteIncluded || tournamentAnteBb > 0),
+    })), [chartTable, solverFelt, pot, streetLabel, seats, actionHistory, isTournamentHand, tournamentAnteBb, baseScenarioPot, scenarioHasAnteIncluded]);
 
     // GAP-2: SPR calculation — uses ante-inclusive displayPot so tournament
     // SPR reflects the 1 BB ante (e.g. 6 BB / 2.5 BB = 2.4, never 4.0).
@@ -6620,6 +6577,8 @@ function UniversalDynamicTable({
     // GAP-2: Pot odds calculation — uses ante-inclusive displayPot.
     const potOdds = useMemo(() => {
         if (displayPot <= 0) return null;
+        if (solverFelt) return solverFelt.toCall > 0
+            ? Math.round(100 * solverFelt.toCall / (solverFelt.livePot + solverFelt.toCall)) : null;
         const callOpt = options.find(o => /call/i.test(o.text || ''));
         if (!callOpt) return null;
         const callMatch = (callOpt.text || '').match(/(\d+\.?\d*)/);
@@ -6627,16 +6586,20 @@ function UniversalDynamicTable({
         const callSize = parseFloat(callMatch[1]);
         if (callSize <= 0) return null;
         return Math.round((callSize / (displayPot + callSize)) * 100);
-    }, [displayPot, options]);
+    }, [displayPot, options, solverFelt]);
 
     // Realistic varied avatar-to-avatar seat stacks while strictly preserving
     // Hero's stack and the scenario's effective stack / SPR math.
     const tableSeatStacks = useMemo(() => {
+        if (solverFelt) {
+            return seats.map((_, index) => index === heroSeatIndex ? solverFelt.heroBehind
+                : index === villainSeatIndex ? solverFelt.villainBehind : null);
+        }
         const foldedIndices = new Set();
         seats.forEach((_, idx) => {
             if (idx === heroSeatIndex) return;
             const folded = actionHistory.some(
-                (a) => positionSeatIndex(a?.position, playerCount) === idx && /fold/i.test(a.action),
+                (a) => positionSeatIndex(a?.position, playerCount, seats) === idx && /fold/i.test(a.action),
             );
             if (folded) foldedIndices.add(idx);
         });
@@ -6656,7 +6619,7 @@ function UniversalDynamicTable({
             seed: `${gameId || 'gto'}:${question?.id || question?.scenario?.id || questionNumber || 1}`,
             isTournament: isTournamentHand,
         });
-    }, [seats, heroSeatIndex, villainSeatIndex, heroStack, villainStack, scenario?.villainStack, actionHistory, playerCount, gameId, question?.id, question?.scenario?.id, questionNumber, isTournamentHand, chartTable]);
+    }, [seats, heroSeatIndex, villainSeatIndex, heroStack, villainStack, scenario?.villainStack, actionHistory, playerCount, gameId, question?.id, question?.scenario?.id, questionNumber, isTournamentHand, chartTable, solverFelt]);
 
     // Build context string (e.g., "BTN vs BB • 3-Bet Pot • Flop")
     const contextString = useMemo(() => {
@@ -6744,6 +6707,8 @@ function UniversalDynamicTable({
             data-table-focused={isFocused ? 'true' : 'false'}
             data-training-variant={activeNormalizedVariant}
             data-training-hole-card-count={heroCards?.length || 2}
+            data-training-question-number={questionNumber}
+            data-training-question-id={question?.id}
             data-training-visual-state={showFeedback ? 'verdict' : 'action'}
             data-training-selected-action={selectedAnswer || ''}
             data-training-street={streetLabel.toLowerCase()}
@@ -7047,6 +7012,60 @@ function UniversalDynamicTable({
                         flex: 1 0 380px !important;
                         min-height: 380px !important;
                     }
+                    /* The prompt, settings and actions take their natural heights.
+                       Give the chart the remaining space, then let the document
+                       grow when large text or an open disclosure needs more room. */
+                    .gto-trainer-container[data-training-chart-node] {
+                        scroll-margin-block-start: calc(var(--sp-header-height, 59px) + 4px);
+                    }
+                    .gto-trainer-container[data-training-chart-node] .sp-club-gto-table-area {
+                        box-sizing: border-box;
+                        flex: 1 0 18rem !important;
+                        min-height: 18rem !important;
+                    }
+                    .gto-trainer-container[data-training-chart-node] .sp-club-gto-nameplate {
+                        min-width: 0 !important;
+                        max-width: min(7.5rem, 27vw) !important;
+                        padding-inline: 0.35rem !important;
+                    }
+                    .gto-trainer-container[data-training-chart-node] [data-training-seat-folded='true'] {
+                        opacity: 0.78 !important;
+                    }
+                    .gto-trainer-container[data-training-chart-node] [data-training-seat-folded='true'] .sp-club-gto-avatar-frame {
+                        max-width: 1.75rem;
+                        max-height: 1.75rem;
+                    }
+                    .gto-trainer-container[data-training-chart-node] [data-training-seat-folded='true'] [data-seat-stack-display] {
+                        display: none;
+                    }
+                    .gto-trainer-container[data-training-chart-node] [data-training-seat-folded='true'] .sp-club-gto-card-backs {
+                        scale: 0.6;
+                        transform-origin: left top;
+                    }
+                    .sp-chart-settings {
+                        width: 100%;
+                        min-width: 0;
+                        flex-wrap: wrap !important;
+                        overflow: visible !important;
+                    }
+                    .sp-chart-settings[data-expanded='false'] > :not([data-preset-active-summary], [data-customize-table-toggle]) {
+                        display: none !important;
+                    }
+                    .sp-chart-settings [data-preset-active-summary] {
+                        order: -2;
+                        flex: 1 1 auto !important;
+                        min-width: 0;
+                        white-space: normal !important;
+                        overflow-wrap: anywhere;
+                    }
+                    .sp-chart-settings [data-customize-table-toggle] {
+                        order: -1;
+                        min-height: 44px;
+                    }
+                    .sp-chart-settings[data-expanded='true'] > [role='group'] {
+                        max-width: 100%;
+                        flex-wrap: wrap;
+                    }
                     .sp-club-gto-question {
                         margin: 4px 6px 3px !important;
                         padding: 7px 9px !important;
@@ -7095,12 +7114,16 @@ function UniversalDynamicTable({
                 spelled-out positions, high-contrast centered text. */}
             {(contextString || (questionText && questionText !== 'Loading question...')) && (
                 <div className="sp-club-gto-question" style={{ ...styles.questionPanel, ...m.questionPanel }}>
-                    {questionText && questionText !== 'Loading question...' && (
+                    {chartTable ? (
+                        <ChartDecisionPrompt key={questionNumber + ':' + (question?.id || questionText)}
+                            table={chartTable} scenario={question?.scenario} cards={rawParsedHeroCards.slice(0, 2)}
+                            history={rawQuestionText} />
+                    ) : <>{questionText && questionText !== 'Loading question...' && (
                         <div data-training-question-text="true" style={styles.questionPanelText}>{questionText}</div>
                     )}
                     {contextString && (
                         <div data-training-question-context="true" style={styles.questionPanelContext}>{formatTrainingQuestionPrompt(contextString)}</div>
-                    )}
+                    )}</>}
                 </div>
             )}
 
@@ -7235,12 +7258,14 @@ function UniversalDynamicTable({
                     >
                         {/* Variant Selector: Hold'em, PLO4, PLO5, PLO6, PLO8 */}
                         <div
+                            className={chartTable && presetOnlyProp ? 'sp-chart-settings' : undefined}
+                            data-expanded={customizeOpen}
                             data-training-variant-selector="true"
                             data-table-variant-switcher="true"
                             data-variant-prefetch-cache="true"
                             data-prefetched-variants={prefetchedVariantsSummary}
                             role="group"
-                            aria-label="Poker Variant Selector"
+                            aria-label={chartTable && presetOnlyProp ? 'Drill settings' : 'Poker Variant Selector'}
                             style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: isMobile ? 'nowrap' : 'wrap', overflowX: isMobile ? 'auto' : 'visible', maxWidth: '100%' }}
                         >
                             <span
@@ -7281,7 +7306,7 @@ function UniversalDynamicTable({
                                     {customizeOpen ? 'Done' : 'Customize'}
                                 </button>
                             )}
-                            {(!showTableCustomControls) ? (
+                            {(!showTableCustomControls || (chartTable && presetOnlyProp && viewportWidth <= 768)) && (
                                 <span
                                     data-preset-active-summary="true"
                                     style={{
@@ -7296,9 +7321,10 @@ function UniversalDynamicTable({
                                         background: 'rgba(10, 24, 41, 0.65)',
                                     }}
                                 >
-                                    {`${currentVariant.toUpperCase()} · ${playerCount === 9 ? '9-Max' : playerCount === 3 ? '3-Max' : playerCount === 2 ? 'Heads-Up' : '6-Max'} · ${heroStack} BB`}
+                                    {`${currentVariant.toUpperCase()} · ${playerCount === 2 ? 'Heads-Up' : `${playerCount}-Max`} · ${solverFelt ? scenario.stackDepth : heroStack} BB`}
                                 </span>
-                            ) : [
+                            )}
+                            {showTableCustomControls && [
                                 { id: 'nlh', label: "Hold'em" },
                                 { id: 'plo4', label: 'PLO4' },
                                 { id: 'plo5', label: 'PLO5' },
@@ -7990,7 +8016,7 @@ function UniversalDynamicTable({
                                 data-study-hud-overlay="true"
                             data-study-hud-seq={String(studyHudSeq)}
                             data-study-pot-odds-pct={String(potOddsPct)}
-                            data-study-mdf-pct={String(mdfPct)}
+                            data-study-mdf-pct={mdfPct === null ? undefined : String(mdfPct)}
                             data-study-spr={String(sprValue)}
                             style={{
                                 display: 'inline-flex',
@@ -8007,7 +8033,7 @@ function UniversalDynamicTable({
                         >
                             <span>{`Study HUD #${studyHudSeq}`}</span>
                             <span>{`Pot Odds: ${potOddsPct}%`}</span>
-                            <span>{`MDF: ${mdfPct}%`}</span>
+                            {mdfPct !== null && <span>{`MDF: ${mdfPct}%`}</span>}
                             <span>{`SPR: ${sprValue}`}</span>
                         </div>
 
@@ -9241,7 +9267,7 @@ function UniversalDynamicTable({
                     {seats.map((seat, index) => {
                         const isHero = index === heroSeatIndex;
                         const isButton = index === getButtonSeatIndex;
-                        const stackSize = tableSeatStacks[index] ?? (isHero ? heroStack : tableStackDepth);
+                        const stackSize = solverFelt ? tableSeatStacks[index] : tableSeatStacks[index] ?? (isHero ? heroStack : tableStackDepth);
                         // Determine if this villain has folded
                         // HERO-RELATIVE ring index for this ABSOLUTE seat index.
                         // Entry 0 is hero, 1 is the seat to his left, clockwise.
@@ -9253,8 +9279,8 @@ function UniversalDynamicTable({
                         // drew on 6-max games. The entry matches this seat when
                         // the ring's own alias table resolves it HERE.
                         const entryMatchesSeat = (a) =>
-                            positionSeatIndex(a?.position, playerCount) === index;
-                        const villainFolded = !isHero && actionHistory.some(
+                            positionSeatIndex(a?.position, playerCount, seats) === index;
+                        const villainFolded = solverFelt ? !isHero && index !== villainSeatIndex : !isHero && actionHistory.some(
                             a => entryMatchesSeat(a) && /fold/i.test(a.action)
                         );
                         // Determine if this villain has a speech bubble action
@@ -9262,7 +9288,9 @@ function UniversalDynamicTable({
                         // each given a FOLD bubble: seven bubbles on a
                         // nine-handed phone felt cover the plates beside them.
                         // Only the all-in seat speaks.
-                        const villainSeatAction = chartTable
+                        const villainSeatAction = solverFelt
+                            ? (!isHero && index === villainSeatIndex ? actionHistory.findLast(entryMatchesSeat) : null)
+                            : chartTable
                             ? (!isHero && !villainFolded ? (actionHistory.find(entryMatchesSeat) || null) : null)
                             : !isHero ? (
                             actionHistory.find(entryMatchesSeat)
@@ -9314,6 +9342,8 @@ function UniversalDynamicTable({
                             <motion.div
                                 className={`sp-club-gto-seat ${isHero ? 'is-hero' : 'is-villain'}`}
                                 data-training-seat={isHero ? 'hero' : 'villain'}
+                                role={chartTable ? 'group' : undefined}
+                                aria-label={chartTable ? `${isHero ? 'Your seat' : 'Opponent'}, ${chartPositionName(seat.name)}${villainFolded ? ', folded' : villainSeatAction ? ', ' + villainSeatAction.action : ''}` : undefined}
                                 data-training-seat-index={index}
                                 data-training-seat-position={seat.name}
                                 data-training-seat-folded={villainFolded ? 'true' : 'false'}
@@ -9397,6 +9427,7 @@ function UniversalDynamicTable({
                                     Anchor for hero's hole cards, which hang off
                                     its right edge and overlap it slightly. */}
                                 <motion.div
+                                    className="sp-club-gto-nameplate"
                                     initial={reduceMotion ? false : { y: 8, opacity: 0 }}
                                     animate={{ y: 0, opacity: 1 }}
                                     transition={{ duration: 0.26, delay: reduceMotion ? 0 : 0.12 }}
@@ -9434,7 +9465,7 @@ function UniversalDynamicTable({
                                     >
                                         {seatLabel}
                                     </div>
-                                    <div
+                                    {stackSize === null ? <span>Folded</span> : <div
                                         data-seat-stack-display="true"
                                         data-training-raw-control="true"
                                         data-allow-small="true"
@@ -9466,7 +9497,7 @@ function UniversalDynamicTable({
                                         }}
                                     >
                                         {formatTableAmount(stackSize)}
-                                    </div>
+                                    </div>}
                                     {/* PKO Bounty & Exploitative Villain Read Badge */}
                                     {!isHero && index === villainSeatIndex && (() => {
                                         const gId = String(gameId || '').toLowerCase();
@@ -9540,7 +9571,7 @@ function UniversalDynamicTable({
                                         narrower nameplate. This keeps 2–6 cards
                                         beside the avatar at every table size. */}
                                     {isHero && heroCards.length > 0 && (
-                                        <div style={{
+                                        <div role="group" aria-label="Your hole cards" style={{
                                             position: 'absolute',
                                             left: 'calc(100% + 1px)',
                                             top: 0,
@@ -9560,7 +9591,7 @@ function UniversalDynamicTable({
                                                         className="sp-club-gto-hero-card"
                                                         key={`hero-seat-${cardIndex}-${questionNumber}-${card}`}
                                                         src={getCardPath(card)}
-                                                        alt={card}
+                                                        alt={cardName(card)}
                                                         initial={reduceMotion ? false : {
                                                             x: -ui(34),
                                                             y: -ui(26),
@@ -9613,7 +9644,7 @@ function UniversalDynamicTable({
                                         pulse a golden halo; folded hands stay
                                         visible but grey out. */}
                                     {!isHero && (
-                                        <div style={{
+                                        <div className="sp-club-gto-card-backs" style={{
                                             position: 'absolute',
                                             left: '50%',
                                             top: ui(5),
@@ -9752,7 +9783,9 @@ function UniversalDynamicTable({
                     // (potMath.js). The chips in front of the seats and the number
                     // in the middle are one calculation, so they cannot disagree.
                     return seats.map((seat, index) => {
-                        const amount = committedFor(seat, actionHistory, isPreflopStreet);
+                        const amount = solverFelt
+                            ? (index === heroSeatIndex ? scenario.heroCommittedTotal : index === villainSeatIndex ? scenario.villainCommittedTotal : 0)
+                            : committedFor(seat, actionHistory, isPreflopStreet);
                         if (!amount || amount <= 0) return null;
                         // Only seats actually shown on the felt get chips.
                         const isHeroSeat = index === heroSeatIndex;
@@ -9763,7 +9796,7 @@ function UniversalDynamicTable({
                             || index === villainSeatIndex
                             || isPreflopBlindSeat
                             || actionHistory.some(
-                                (a) => positionSeatIndex(a?.position, playerCount) === index
+                                (a) => positionSeatIndex(a?.position, playerCount, seats) === index
                             );
                         if (!shown) return null;
                         // Same absolute-vs-hero-relative mismatch as the dealer
@@ -9827,7 +9860,7 @@ function UniversalDynamicTable({
 
                 {/* BOARD CARDS — Multi-street-aware dealing animation */}
                 {visibleBoard.length > 0 && (
-                    <div className="sp-club-gto-board" style={{...styles.boardCards, ...m.boardCards}}>
+                    <div className="sp-club-gto-board" role="group" aria-label="Community cards" style={{...styles.boardCards, ...m.boardCards}}>
                         {(() => {
                             // Stable per-hand key: multi-street streets share the same
                             // questionNumber (see the reset effect), so existing street
@@ -9869,7 +9902,7 @@ function UniversalDynamicTable({
                                     <img
                                         className="sp-club-gto-board-card"
                                         src={getCardPath(card)}
-                                        alt={card}
+                                        alt={cardName(card)}
                                         style={{
                                             ...styles.boardCard,
                                             ...m.boardCard,
@@ -9972,6 +10005,7 @@ function UniversalDynamicTable({
                     <motion.div
                         className="sp-club-gto-pot"
                         data-training-pot={displayPot}
+                        data-training-live-pot={solverFelt?.livePot}
                         data-club-arena-pot-pill="true"
                         data-training-raw-control="true"
                         data-allow-small="true"
@@ -10057,7 +10091,7 @@ function UniversalDynamicTable({
                             {potOdds && <span style={styles.potOverlayBadge}>Odds: {potOdds}%</span>}
                             {Number(scenario?.villainBet) > 0 && (
                                 <span style={{ ...styles.potOverlayBadge, color: '#38bdf8', borderColor: 'rgba(56,189,248,0.4)' }}>
-                                    Bet: {formatTableAmount(scenario.villainBet)}
+                                    {solverFelt ? 'To call' : 'Bet'}: {formatTableAmount(scenario.villainBet)}
                                 </span>
                             )}
                             {(() => {
@@ -10304,6 +10338,11 @@ function UniversalDynamicTable({
                 {/* YOUR ACTION turn indicator */}
                 {!showFeedback && (
                     <motion.div
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                        data-training-answer-status={answerSaveState}
+                        data-training-fold-confirmation={String(Boolean(foldProtectionPendingOptionId))}
                         animate={{ opacity: [0.5, 1, 0.5] }}
                         transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
                         style={{
@@ -10317,7 +10356,10 @@ function UniversalDynamicTable({
                             whiteSpace: 'nowrap', zIndex: 5,
                         }}
                     >
-                        {foldProtectionPendingOptionId ? 'TAP FOLD AGAIN TO CONFIRM' : 'YOUR ACTION'}
+                        {answerSaveState === 'saving' ? 'Grading Your Answer…'
+                          : answerSaveState === 'loading-hand' ? 'Loading Fresh Hand…'
+                          : answerSaveState === 'error' ? 'Answer Awaiting Recovery'
+                          : foldProtectionPendingOptionId ? 'TAP FOLD AGAIN TO CONFIRM' : 'YOUR ACTION'}
                     </motion.div>
                 )}
                 {/* RNG MODE: Prominent dice roll display (GTO Wizard style) */}
@@ -10409,7 +10451,7 @@ function UniversalDynamicTable({
                     const isVeryCompact = optionCount > 6;
 
                     // TRAIN-WIRE-UDT-ACTIONBTN-1: precomputed slots fed into shared ActionButton
-                    const betMatch = text.match(/(\d+\.?\d*)\s*(bb|BB)/i);
+                    const betMatch = option.chartAmountBb != null ? null : text.match(/(\d+\.?\d*)\s*(bb|BB)/i);
                     const betSizeNum = betMatch ? parseFloat(betMatch[1]) : null;
                     const evRaw = (showFeedback && fq?.evData?.actionEVs)
                         ? (fq.evData.actionEVs[optionId] ?? fq.evData.actionEVs[optionId?.toLowerCase()])
@@ -10477,8 +10519,10 @@ function UniversalDynamicTable({
                                 }[actionType] || 'bet'}
                                 size={sizeKey}
                                 label={text}
+                                data-training-option-id={optionId}
+                                ariaLabel={chartTable ? text.replace(/\bBB\b/g, 'big blinds') : undefined}
                                 onClick={() => handleAnswerWithGrouping(optionId)}
-                                disabled={showFeedback}
+                                disabled={showFeedback || selectedAnswer != null || answerSaveState !== 'ready'}
                                 fullWidth
                                 topLeftSlot={shortcutChip}
                                 topRightSlot={evChip}
@@ -10558,8 +10602,15 @@ function UniversalDynamicTable({
             {/* PHASE 8: Centered #SMARTERDESIGN Result Popup Modal (over full-size unshrunk table) */}
             {showFeedback && (() => {
                 const verdictCorrect = computedClassification === 'best' || computedClassification === 'correct';
-                const selectedText = options.find(o => o.id === selectedAnswer)?.text || selectedAnswer || 'No Answer';
-                const correctText = options.find(o => o.id === effectiveCorrectAnswer)?.text || effectiveCorrectAnswer || 'Not Available';
+                const answeredOptions = fq?.options || options;
+                const answeredTable = fq === question ? chartTable : deriveChartTable(fScenario, {
+                    optionIds: answeredOptions.map(option => option?.id),
+                    fallbackTableSize: getPlayerCount(gameId),
+                });
+                const answerLabel = id => chartOptionPresentation(answeredTable,
+                    answeredOptions.find(option => option.id === id), formatTableAmount)?.text || id;
+                const selectedText = answerLabel(selectedAnswer) || 'No Answer';
+                const correctText = answerLabel(effectiveCorrectAnswer) || 'Not Available';
                 const brainMeta = fq?.brainEvaluation || fq?.scenario?.brainEvaluation || question?.scenario?.brainEvaluation || null;
                 const rawCoachingCandidate = fq?.explanation || explanation || '';
                 const safeCoachingText = rawCoachingCandidate && explanationMatchesScenario(rawCoachingCandidate, fScenario)
@@ -11434,6 +11485,7 @@ function UniversalDynamicTable({
                         selectedText={selectedText}
                         correctText={correctText}
                         coachingText={coachingText}
+                        answeredChart={fScenario.chartGameType ? fScenario : null}
                         evLoss={evLoss}
                         evLossMeasured={evLossMeasured}
                         heroCards={heroCards}

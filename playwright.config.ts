@@ -255,7 +255,7 @@ export default defineConfig({
     {
       // Zero-to-Hero Poker Academy public + mocked-auth Chromium E2E suite.
       name: 'academy-chromium',
-      testMatch: /training-poker-academy\.spec\.ts$/,
+      testMatch: /(?:training-poker-academy|012-academy-home-first-step|033-academy-felt-lab-mobile-first-step)\.spec\.ts$/,
       fullyParallel: true,
       retries: 1,
       use: {

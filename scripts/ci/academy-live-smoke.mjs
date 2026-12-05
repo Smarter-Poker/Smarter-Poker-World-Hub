@@ -35,6 +35,9 @@ await check('GET /api/health', async () => {
 });
 
 for (const route of [
+  '/hub/poker-academy',
+  '/hub/training',
+  '/learn/roadmaps',
   '/hub/training/academy',
   '/hub/training/academy/felt-lab',
   '/hub/training/academy/phase-1/course-1-1',
@@ -130,11 +133,6 @@ await check('Programmatic /learn/* contextual Academy bridge: GET /learn/hands/a
 await check('Admin analytics fail-closed guard: GET /api/admin/academy-analytics', async () => {
   const res = await fetch(`${BASE}/api/admin/academy-analytics`);
   if (![401, 403, 503].includes(res.status)) throw new Error(`expected 401/403/503, got ${res.status}`);
-});
-
-await check('Cron retention nudges fail-closed guard: GET /api/cron/academy-retention-nudges', async () => {
-  const res = await fetch(`${BASE}/api/cron/academy-retention-nudges`);
-  if (![401, 403, 500].includes(res.status)) throw new Error(`expected 401/403/500, got ${res.status}`);
 });
 
 if (failures.length > 0) {

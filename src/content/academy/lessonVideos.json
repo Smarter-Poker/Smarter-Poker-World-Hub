@@ -1,0 +1,131 @@
+[
+  {
+    "slug": "deal-to-pot",
+    "title": "One hand from deal to pot",
+    "lessons": [
+      "lesson-1-1-2",
+      "lesson-1-3-1",
+      "lesson-1-3-2"
+    ],
+    "seconds": 46,
+    "transcript": [
+      "At a three-player table, find the dealer button. The next two seats post the small blind of one and the big blind of two.",
+      "You have ace of spades and king of hearts. You call two, the small blind adds one, and the big blind checks. Six chips are in the pot.",
+      "The flop brings three shared cards. One ace on the board pairs with your ace. All three players check.",
+      "On the turn, the four of hearts joins the board. Everyone checks again.",
+      "The river is the nine of clubs. All three players check. There are no more cards to come.",
+      "At showdown, your pair of aces beats the pair of sevens and the unpaired hand. You win six chips.",
+      "Replay the flop. If you bet four and both opponents fold, your bet comes back and you win the six already in the pot. No showdown is needed."
+    ]
+  },
+  {
+    "slug": "your-turn",
+    "title": "Your turn and your price",
+    "lessons": [
+      "lesson-1-3-3",
+      "lesson-1-3-5",
+      "lesson-1-4-2",
+      "lesson-3-3-3"
+    ],
+    "seconds": 39,
+    "transcript": [
+      "You are the big blind in a three-player game. Both opponents match your two chips. The pot has six.",
+      "You already matched the full bet, so you can check for free. With no raise, the flop is next.",
+      "Now replay it. The button raises to six and the small blind folds. There are nine in the pot. What do you owe to call?",
+      "Folding adds zero and gives up your hand. Calling adds four, bringing the pot to thirteen.",
+      "The last increase was four. A minimum full raise is to ten. With two already posted, you add eight. Now the button decides.",
+      "Heads-up, the button is the small blind and acts first before the flop. The big blind acts first after the flop."
+    ]
+  },
+  {
+    "slug": "best-five",
+    "title": "Which five cards win?",
+    "lessons": [
+      "lesson-1-2-3",
+      "lesson-1-2-4"
+    ],
+    "seconds": 36,
+    "transcript": [
+      "At hold’em showdown, compare each player’s best five cards. The board has two kings, a seven, a five, and a two.",
+      "With ace and queen, you keep both kings, the ace, the queen, and the seven. The five and two drop out.",
+      "Your opponent has ace and jack. Both pairs match, and both first kickers are aces. Your queen beats the jack, so you win.",
+      "Try a different board: ace, king, queen, jack, ten, with mixed suits. Neither player can improve the ace-high straight.",
+      "Both players use all five shared cards and play the same straight. Split the twenty-chip pot: ten chips each."
+    ]
+  },
+  {
+    "slug": "chips-and-side-pots",
+    "title": "Count chips and build a side pot",
+    "lessons": [
+      "lesson-1-1-3",
+      "lesson-1-3-4"
+    ],
+    "seconds": 41,
+    "transcript": [
+      "Three chips worth five and two worth one total seventeen. Read the denomination before counting the stack.",
+      "Start a new example, with no other money in the pot. A puts in ten, B puts in thirty, and C pushes fifty.",
+      "Take ten from each player. That makes a main pot of thirty. All three players are eligible for it.",
+      "B and C each matched twenty more. Those forty form a separate side pot. A cannot win it.",
+      "The last twenty from C had no caller. Return those twenty to C. The two pots hold seventy chips in total.",
+      "In a different hand, you bet eight into twenty on the river. The last opponent folds. You get the eight back and win the original twenty."
+    ]
+  },
+  {
+    "slug": "price-a-draw",
+    "title": "Price a draw on the turn",
+    "lessons": [
+      "lesson-3-1-5",
+      "lesson-3-4-1",
+      "lesson-3-4-2",
+      "lesson-3-4-3",
+      "lesson-3-4-4"
+    ],
+    "seconds": 40,
+    "transcript": [
+      "You hold ace and five of hearts. There are two hearts on the board, and one card remains. Your opponent is all-in.",
+      "Nine of the forty-six unseen cards are hearts, about twenty percent. A four also gives you a straight. Count the four of hearts only once.",
+      "The pot was twenty. Your opponent bets twenty. Calling twenty would make the final pot sixty. You need about one third of the pot in equity.",
+      "For this exercise, assume only hearts and fours win, with no ties. That is twelve winning rivers, about twenty-six percent.",
+      "Twenty-six percent is below the price you need. Fold in this example. In a real hand, check whether your outs actually win against the possible hands."
+    ]
+  },
+  {
+    "slug": "first-live-table",
+    "title": "Your first live table",
+    "lessons": [
+      "lesson-2-2-1",
+      "lesson-2-2-2",
+      "lesson-2-2-3",
+      "lesson-2-2-4",
+      "lesson-2-2-5",
+      "lesson-2-3-2",
+      "lesson-2-4-1",
+      "lesson-2-4-2",
+      "lesson-2-4-5"
+    ],
+    "seconds": 46,
+    "transcript": [
+      "At the desk, name the game and ask about the buy-in range. Join the waiting list and wait for your seat to be called.",
+      "Buy chips where the room directs. Confirm your seat and ask when you can play. Keep large chips visible.",
+      "Facing a bet of five, a single silent chip worth twenty-five commonly counts as a call. Ask the house rule. To raise, first say your full total.",
+      "Say “raise to fifteen” before moving chips. Place them together in one motion. Reaching back for more without a declaration can be ruled a string bet.",
+      "Shield the corners while you peek. Keep the cards on the table, visible to the dealer. Wait until it is your turn.",
+      "To fold, release both cards face down toward the dealer. To claim a pot at showdown, turn both face up and wait for the dealer."
+    ]
+  },
+  {
+    "slug": "omaha-two-cards",
+    "title": "Omaha’s two-card rule",
+    "lessons": [
+      "lesson-5-4-5"
+    ],
+    "seconds": 40,
+    "transcript": [
+      "You hold ace of spades, king of diamonds, eight of clubs, and seven of hearts. Four spades are on the board. Do you have a flush?",
+      "In Omaha, use exactly two private cards and exactly three board cards. You have only one private spade, so you cannot make a flush.",
+      "Here the best legal five are ace, king, queen, jack, nine. That is ace high. The missing ten keeps it from being a straight.",
+      "Change your king of diamonds to the king of spades. The board stays the same. Which five cards can you use now?",
+      "Use your ace and king of spades with the queen, jack, and nine of spades from the board. Two private plus three shared makes a legal ace-high flush."
+    ]
+  }
+]

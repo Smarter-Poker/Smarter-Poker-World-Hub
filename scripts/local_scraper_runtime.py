@@ -243,6 +243,24 @@ def inspect_release(root):
     return release, manifest, config
 
 
+def verify_installed_source(root, release, manifest, repository):
+    """Verify the outer supervisor and selected payload against their Git source."""
+    runner = root / 'runner.py'
+    if runner.is_symlink() or not runner.is_file():
+        raise RuntimeFault('installed_source_mismatch')
+    installed_hashes = dict(manifest['files'])
+    installed_hashes['scripts/local_scraper_runtime.py'] = hashlib.sha256(runner.read_bytes()).hexdigest()
+    for path, installed_hash in installed_hashes.items():
+        expected = subprocess.check_output(
+            ['git', '-C', str(repository), 'cat-file', 'blob', manifest['revision'] + ':' + path],
+            stderr=subprocess.DEVNULL,
+        )
+        if hashlib.sha256(expected).hexdigest() != installed_hash:
+            raise RuntimeFault('installed_source_mismatch')
+    if (root / 'current').resolve() != release:
+        raise RuntimeFault('release_changed_during_check')
+
+
 def current_episode(root):
     """Episode 0 is every fault queued before resolution existed."""
     path = root / 'episode'
@@ -262,14 +280,59 @@ def fault_key(revision, code, episode=0):
     return hashlib.sha256(identity.encode()).hexdigest()
 
 
-def queue_fault(root, code, revision='unknown', component='pokeratlas'):
+def pokeratlas_run_marker(state, run_id, filename):
+    path = Path(state) / 'pokeratlas-logs' / filename
+    try:
+        with path.open('rb') as stream:
+            raw = stream.read(4097)
+        if len(raw) > 4096:
+            return None
+        heartbeat = json.loads(raw)
+    except (OSError, ValueError, RecursionError):
+        return None
+    if (not isinstance(heartbeat, dict) or heartbeat.get('daemon') != 'pokeratlas'
+            or heartbeat.get('runtime_run_id') != run_id):
+        return None
+    return heartbeat
+
+
+def pokeratlas_exit_observation(state, run_id):
+    """Only forward a terminal heartbeat from this invocation; logs and URLs stay local."""
+    heartbeat = pokeratlas_run_marker(state, run_id, 'last-terminal-heartbeat.json')
+    if not heartbeat:
+        return None
+    status = heartbeat.get('status')
+    if status == 'watchdog_exit':
+        return 'stale_data_watchdog'
+    reason = heartbeat.get('exit_reason')
+    if status == 'hard_kill' and reason in ('connect_timeout', 'fetch_timeout'):
+        return reason
+    return None
+
+
+def queue_fault(root, code, revision='unknown', component='pokeratlas', exit_observation=None):
     # The same failed release/startup condition is one incident across the
     # retries of one episode. A resolved episode never swallows a new failure.
     key = fault_key(revision, code, current_episode(root))
+    detected_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    payload = {'failure_code': code, 'release_revision': revision, 'detected_at': detected_at}
+    description = 'Local scraper'
+    if revision != 'unknown':
+        description = component + ' scraper'
+        payload.update(scope_id=component, labels={'component': component})
+        if component == 'pokeratlas':
+            payload['labels']['job'] = 'pokeratlas-collector'
+    if exit_observation is not None:
+        payload['terminal_observation'] = exit_observation
+    summary = f'{description}: {code}'
+    if exit_observation:
+        summary += f' ({exit_observation.replace("_", " ")})'
+    summary += f' at {detected_at}. Release {revision[:8]}.'
+    payload['alert'] = {'annotations': {'summary': summary}}
     event = {'p_source': 'local.' + component + '-runtime', 'p_event_key': key,
              'p_alertname': 'LocalScraperRuntimeFailure', 'p_status': 'firing',
              'p_severity': 'critical',
-             'p_payload': addressed({'failure_code': code, 'release_revision': revision})}
+             'p_payload': addressed(payload)}
     path = root / 'outbox' / (key + '.json')
     # A receipt acknowledges delivery, not remediation. Repeated launchd
     # attempts must not create new episodes or erase a pending observation.
@@ -278,7 +341,11 @@ def queue_fault(root, code, revision='unknown', component='pokeratlas'):
     return path
 
 
-def resolve_faults(root):
+UPTIME_EVIDENCE = f'Collector process ran for at least {HEALTHY_SECONDS // 60} minutes after restart.'
+ONESHOT_EVIDENCE = 'One-shot collector exited successfully.'
+
+
+def resolve_faults(root, evidence=UPTIME_EVIDENCE):
     """Queue the resolved twin of every open fault and start a new episode.
 
     The twin's key is the fault's key plus ':resolved' and its payload names
@@ -300,6 +367,9 @@ def resolve_faults(root):
         if twin.exists():
             continue
         fault = event.get('p_payload') if isinstance(event.get('p_payload'), dict) else {}
+        # Preserve the firing fingerprint, including an old runner's lack of
+        # scope. Adding scope to a legacy twin would leave the original open.
+        scope = {key: fault[key] for key in ('scope_id', 'labels') if key in fault}
         resolved = {
             'p_source': event.get('p_source'), 'p_event_key': event['p_event_key'] + ':resolved',
             'p_alertname': event.get('p_alertname'), 'p_status': 'resolved',
@@ -309,7 +379,7 @@ def resolve_faults(root):
                 'failure_code': fault.get('failure_code'),
                 'release_revision': fault.get('release_revision'),
                 'resolved_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-                'evidence': 'collector healthy after restart'})}
+                **scope, 'evidence': evidence, 'alert': {'annotations': {'summary': evidence}}})}
         atomic_write(twin, json_bytes(resolved))
         queued += 1
     if queued:
@@ -657,15 +727,35 @@ def run(root):
         return 1
 
 
-def deliver_resolution(root):
+def deliver_resolution(root, evidence=UPTIME_EVIDENCE):
     """Resolve open faults; report whether every twin has been delivered."""
-    resolve_faults(root)
+    resolve_faults(root, evidence)
     try:
         flush_outbox(root)
     except RuntimeFault as error:
         report(str(error))
         return False
     return True
+
+
+def deliver_collector_recovery(root, component, state, run_id):
+    if component != 'pokeratlas':
+        return deliver_resolution(root)
+    proof = pokeratlas_run_marker(state, run_id, 'last-cycle-result.json')
+    completed = proof.get('completed_at') if proof else None
+    # A delayed callback after a sleeping or stalled host needs current proof.
+    # Use the same 30-minute freshness limit as the PokerAtlas writer.
+    recent = type(completed) in (float, int) and time.time() - 30 * 60 <= completed <= time.time()
+    if recent and proof.get('run_status') in ('success', 'progress', 'maintenance', 'valid_empty'):
+        status = proof['run_status']
+        return deliver_resolution(root, f'{UPTIME_EVIDENCE} Confirmed scraper metric: {status}.')
+    # A missing proof must not prevent a previously undelivered firing from
+    # reaching the inbox while we wait for the next completed cycle.
+    try:
+        flush_outbox(root)
+    except RuntimeFault as error:
+        report(str(error))
+    return False
 
 
 def run_logged(root, log_maintenance=None):
@@ -677,6 +767,7 @@ def run_logged(root, log_maintenance=None):
             return 0
         revision = 'unknown'
         component = 'pokeratlas'
+        exit_observation = None
         try:
             release, manifest, config = inspect_release(root)
             revision = manifest['revision']
@@ -697,7 +788,8 @@ def run_logged(root, log_maintenance=None):
                         'SUPABASE_SERVICE_ROLE_KEY': auth['key'], 'PYTHONUNBUFFERED': '1',
                         # The collector stops itself if this runner dies without
                         # forwarding a signal (scripts/supervised_runtime.py).
-                        'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid())})
+                        'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid()),
+                        'SMARTER_RUNTIME_RUN_ID': uuid.uuid4().hex})
             try:
                 flush_outbox(root)
             except RuntimeFault as error:
@@ -708,19 +800,22 @@ def run_logged(root, log_maintenance=None):
                 argv.append('--daemon')
             code, terminating = supervise(
                 argv, release, env, log_maintenance=log_maintenance,
-                on_healthy=lambda: deliver_resolution(root),
+                on_healthy=lambda: deliver_collector_recovery(
+                    root, component, config['state_dir'], env['SMARTER_RUNTIME_RUN_ID']),
             )
             if terminating:
                 return 0
             if component == 'tours' and code == 0:
-                deliver_resolution(root)
+                deliver_resolution(root, ONESHOT_EVIDENCE)
                 return 0
+            if component == 'pokeratlas' and code == 1:
+                exit_observation = pokeratlas_exit_observation(config['state_dir'], env['SMARTER_RUNTIME_RUN_ID'])
             raise RuntimeFault('daemon_exited_' + str(code))
         except (OSError, ValueError, TypeError, KeyError):
             code = 'runtime_io_or_configuration_failure'
         except RuntimeFault as error:
             code = str(error)
-        queue_fault(root, code, revision, component)
+        queue_fault(root, code, revision, component, exit_observation)
         try:
             flush_outbox(root)
         except RuntimeFault as error:
@@ -754,7 +849,7 @@ def main():
             print(json.dumps({'installed_revision': result['revision'], 'files': len(result['files'])}))
         elif args.action == 'check':
             resolved_root = args.root.resolve()
-            _, manifest, _ = inspect_release(resolved_root)
+            release, manifest, _ = inspect_release(resolved_root)
             credentials(credential_root(resolved_root))
             payload = {
                 'revision': manifest['revision'],
@@ -763,6 +858,8 @@ def main():
                 'storage_headroom': check_storage_headroom(resolved_root),
             }
             if args.repository:
+                verify_installed_source(resolved_root, release, manifest, args.repository)
+                payload['release_bytes_verified'] = True
                 payload['runtime_drift'] = check_runtime_drift(manifest, args.repository)
             print(json.dumps(payload))
         elif args.action == 'flush':

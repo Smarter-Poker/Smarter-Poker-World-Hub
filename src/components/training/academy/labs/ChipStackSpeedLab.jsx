@@ -31,7 +31,7 @@ import Chip from '../../Chip';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
@@ -554,57 +554,18 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
     }
   }, [initialMode]);
 
-  const persistCuratedChipRun = useCallback(async (correctCount, totalCount, bestStreakVal, duration) => {
-    try {
-      if (getAccessToken()) {
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-        await authedFetch('/api/training/academy/lab-run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            labId: 'chip-stack-speed',
-            mode: 'curated',
-            correctCount,
-            totalCount,
-            accuracyPct,
-            bestStreak: bestStreakVal,
-            durationSec: duration,
-          }),
-        });
-      }
-    } catch {
-      // Preserve completion callback even if network fails
-    } finally {
-      onComplete?.({ labId: 'chip-stack-speed', answered: totalCount });
-    }
-  }, [onComplete]);
+  const persistCuratedChipRun = useCallback((correctCount, totalCount, bestStreak, durationSec) =>
+    reportAcademyLabRun(onComplete, {
+      labId: 'chip-stack-speed', mode: 'curated', correctCount, totalCount, bestStreak, durationSec, completed: true,
+    }), [onComplete]);
 
-  const persistEndlessChipRun = useCallback(
-    async (correctCount, totalCount, bestStreakVal, duration) => {
-      if (totalCount < 5 || totalCount === lastPersistedRushRef.current) return;
-      if (!getAccessToken()) return;
-      lastPersistedRushRef.current = totalCount;
-      const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-      try {
-        await authedFetch('/api/training/academy/lab-run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            labId: 'chip-stack-speed',
-            mode: 'endless_chip_rush',
-            correctCount,
-            totalCount,
-            accuracyPct,
-            bestStreak: bestStreakVal,
-            durationSec: duration,
-          }),
-        });
-      } catch {
-        // Ignore network errors
-      }
-    },
-    []
-  );
+  const persistEndlessChipRun = useCallback((correctCount, totalCount, bestStreak, durationSec, completed = false) => {
+    if (totalCount < 5 || totalCount === lastPersistedRushRef.current) return;
+    lastPersistedRushRef.current = totalCount;
+    return reportAcademyLabRun(onComplete, {
+      labId: 'chip-stack-speed', mode: 'endless_chip_rush', correctCount, totalCount, bestStreak, durationSec, completed,
+    });
+  }, [onComplete]);
 
   const filteredDrills = useMemo(
     () => (mode === 'all' ? DRILLS : DRILLS.filter((d) => d.mode === mode)),
@@ -661,13 +622,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         }
         if (nextAnswered >= ROUND_TARGET && !completedSent) {
           setCompletedSent(true);
-          (async () => {
-            try {
-              await persistEndlessChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec);
-            } finally {
-              onComplete?.({ labId: 'chip-stack-speed', answered: nextAnswered });
-            }
-          })();
+          persistEndlessChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec, true);
         } else if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
           persistEndlessChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec);
         }

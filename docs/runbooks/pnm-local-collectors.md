@@ -108,6 +108,25 @@ publication, not these registered production roots or their credential store.
 
 ## Process lifecycle
 
+- If the previous PokerAtlas cycle confirmed writes or healthy progress, the
+  next cycle gets one attempt even when host sleep or the configured backoff
+  spans the 30-minute stale threshold. A failed attempt leaves the original
+  stale clock in place. On release `ba279fe1`, the watchdog ran immediately
+  after detecting a long sleep and exited before the requested reconnect.
+  This was reproduced while investigating December 4 incident
+  `6047448f-f458-4bc3-8ea9-96db60e7c4fe`. The incident payload contains
+  only `daemon_exited_1`; that code also covers browser deadlines.
+- For a new fault, use the inbox payload's `detected_at` to locate the exit in
+  the Mac's `runtime.log`. The inbox receipt can arrive after recovery. For a
+  deliberate PokerAtlas watchdog exit, `terminal_observation` distinguishes
+  stale data, a connect timeout and a fetch timeout. Missing evidence leaves
+  the cause unknown. Outstanding alerts from older runners keep their event
+  keys and continue to resolve through the existing outbox.
+- A PokerAtlas recovery now requires 15 minutes of process uptime and a
+  confirmed cycle metric from that same invocation within the past 30 minutes.
+  A verified empty sweep, checkpoint advance or maintenance cycle qualifies.
+  Failed and partial cycles leave the alert open. Delivery retries continue
+  while the runner waits for proof.
 - **A collector stops when its runner is gone.** The runner exports
   `SMARTER_RUNTIME_SUPERVISOR_PID`; `scripts/supervised_runtime.py` makes the
   collector exit once its parent changes, so a killed runner cannot leave an

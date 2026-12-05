@@ -4,6 +4,7 @@ import { Play, X } from 'lucide-react';
 import TrainingLobbyDialog from './TrainingLobbyDialog';
 import styles from './TrainingLobby.module.css';
 import { SD_HEADER_HELP_ICON } from '../../smarterdesign/headerHelp';
+import { trainingLobbyReplayFocus } from '../../../lib/training/trainingPresets.mjs';
 
 export default function TrainingLobbyHeader({
   heroGame,
@@ -38,7 +39,7 @@ export default function TrainingLobbyHeader({
           data-continue-training-cta={continueTarget?.game ? 'true' : undefined}
           disabled={!primaryGame}
           title={primaryGame?.name}
-          onClick={() => onPlayGame(primaryGame, continueTarget?.preset)}
+          onClick={() => onPlayGame(primaryGame, trainingLobbyReplayFocus(continueTarget))}
         >
           <Play aria-hidden="true" /><span>{actionLabel}</span>
         </button>
@@ -64,8 +65,8 @@ export default function TrainingLobbyHeader({
         <div className={`${styles.dialogBody} ${styles.helpContent}`}>
           <h3>Find Your Game</h3>
           <p>Choose Cash Games, Tournaments, Strategy, Mental Games, Or Spins. Search By A Game Name Or Poker Topic, Then Use Filters To Choose A Variant, Level, Or Training Style.</p>
-          <h3>Play Or Configure</h3>
-          <p>Tap Play To Start A Game With Its Preset. Configure Opens The Available Poker Variant And Street Focus Before You Begin. The Star Saves A Game To Favorites.</p>
+          <h3>Start A Game</h3>
+          <p>Choose Play To Start. Use The Star To Save A Game To Favorites.</p>
           <h3>Explore The Shelves</h3>
           <p>Swipe A Shelf Or Use Its Arrows To Browse More Games. View All Opens That Collection. The Grid And List Buttons Change How Matching Games Are Displayed.</p>
           <h3>Practice And Review</h3>

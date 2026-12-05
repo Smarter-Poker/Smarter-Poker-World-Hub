@@ -420,7 +420,6 @@ const S = {
     color: '#BAE6FD',
     fontSize: 12,
     fontWeight: 800,
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
     letterSpacing: '0.06em',
   },
   heroCard: {
@@ -500,7 +499,6 @@ const S = {
   },
   seedInline: {
     color: '#00D4FF',
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
   },
   metricsGrid: {
     display: 'grid',
@@ -516,7 +514,7 @@ const S = {
     gap: 4,
   },
   metricLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
@@ -537,7 +535,6 @@ const S = {
     fontSize: 18,
     fontWeight: 800,
     color: '#F8FAFC',
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
   },
   metricSub: {
     fontSize: 12,
@@ -572,7 +569,7 @@ const S = {
     gap: 3,
   },
   lbLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     letterSpacing: '0.06em',
     textTransform: 'uppercase',

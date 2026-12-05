@@ -265,6 +265,12 @@ const NewsletterCaptureBar = dynamic(
 const OperatorConsoleShell = dynamic(() => import('../src/components/admin/OperatorConsoleShell'));
 
 const TRAINING_ROUTES_WITH_HEADER = new Set([
+  '/hub/poker-academy',
+  '/hub/training/academy',
+  '/hub/training/academy/felt-lab',
+  '/hub/training/academy/[phaseId]/[courseId]',
+  '/hub/training/academy/exam/[examId]',
+  '/hub/training/academy/verify/[code]',
   '/hub/training',
   '/hub/training/achievements',
   '/hub/training/blind-defense',
@@ -983,7 +989,7 @@ export default function App({ Component, pageProps }) {
   // Determine if this route requires global capitalization per User specification
   const path = router.asPath.split(/[?#]/, 1)[0];
   const automaticPlayerWrites = path !== '/horses' && !path.startsWith('/horses/');
-  const isTrainingRoute = path === '/hub/training' || path.startsWith('/hub/training/');
+  const isTrainingRoute = path === '/hub/poker-academy' || path === '/hub/training' || path.startsWith('/hub/training/');
   const trainingPathLeaf = path.split('/').filter(Boolean).at(-1);
   const candidateTrainingArtId =
     typeof router.query.gameId === 'string'
@@ -1034,8 +1040,9 @@ export default function App({ Component, pageProps }) {
   // Remounting either would close the sheet or reset the player's active filters.
   // Bankroll Manager switches every section with ?view= / ?type=: a remount per
   // tap re-read the whole ledger and reset its location and game-type filters.
+  // Academy course tabs and lessons use shallow query navigation within a course.
   // Other routes retain the historical full-URL error-boundary reset behavior.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review'
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
@@ -1102,12 +1109,22 @@ export default function App({ Component, pageProps }) {
         m.trackMetaPageView();
       })
       .catch(() => {});
+    // Reddit Pixel PageVisit (off until NEXT_PUBLIC_REDDIT_PIXEL_ID is set).
+    import('../src/lib/reddit/pixel')
+      .then((m) => {
+        m.bootRedditPixel();
+        m.trackRedditPageVisit();
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     const onRoute = () => {
       import('../src/lib/meta/pixel')
         .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+      import('../src/lib/reddit/pixel')
+        .then((m) => m.trackRedditPageVisit())
         .catch(() => {});
     };
     router.events.on('routeChangeComplete', onRoute);
@@ -1128,6 +1145,7 @@ export default function App({ Component, pageProps }) {
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
   const isPokerTool =
+    path === '/hub/poker-academy' ||
     path.includes('/training') ||
     path.includes('/gto') ||
     path.includes('/solver') ||

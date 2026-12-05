@@ -43,6 +43,10 @@ on:
         type: choice
         options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live]
         default: full
+      training_scroll_webkit:
+        description: Limit training-pushfold-live to the iPhone scrolling regression
+        type: boolean
+        default: false
       reels_qa_setup_run:
         description: Exact private Reels QA setup run (successful for live checks, retained partial receipt for setup recovery)
         type: string
@@ -1604,6 +1608,8 @@ jobs:
   training-pushfold-live:
     name: Published Push/Fold Training Signed-In Verification
     if: ${{ inputs.suite == 'training-pushfold-live' }}
+    env:
+      TRAINING_SCROLL_WEBKIT: ${{ inputs.training_scroll_webkit && '1' || '0' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     concurrency:
@@ -1635,7 +1641,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install verification browser
         run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
+          browsers=(chromium)
+          if [ "$TRAINING_SCROLL_WEBKIT" = 1 ]; then browsers+=(webkit); fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install "${browsers[@]}"; else npx playwright install --with-deps "${browsers[@]}"; fi
       - name: Check the published push/fold training games with the designated test account
         run: npx playwright test --config=playwright.training-pushfold-live.config.ts --project=training-pushfold-live-mobile-375 --workers=1
         env:
