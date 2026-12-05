@@ -330,6 +330,11 @@ function MessengerPage() {
     const { ownedPages, switchToPersonal, switchToClub } = useActiveIdentity();
     const [clubAccess, setClubAccess] = useState({ userId: null, clubs: [] });
     const [workspaceSelection, setWorkspaceSelection] = useState({ clubId: null, folder: 'messages' });
+    // The combined inbox folds an issuer's per-club invoice threads into one
+    // row; a read from it reads them all (see /api/messenger/mark-read).
+    const combinedInboxRef = useRef(true);
+    combinedInboxRef.current = !workspaceSelection.clubId;
+    const [markingAllRead, setMarkingAllRead] = useState(false);
     const [inboxError, setInboxError] = useState(null);
     const [pendingConversationId, setPendingConversationId] = useState(null);
     const clubDrawerOpen = !!workspaceSelection.clubId;
@@ -1615,7 +1620,9 @@ function MessengerPage() {
                 const readResponse = await authedFetch('/api/messenger/mark-read', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
-                    body: JSON.stringify({ conversationId, throughMessageId }),
+                    // The combined inbox shows one row per invoice issuer; reading
+                    // it reads that issuer's other per-club threads too.
+                    body: JSON.stringify({ conversationId, throughMessageId, ...(combinedInboxRef.current ? { includeIssuerThreads: true } : {}) }),
                 });
                 let receipt = null;
                 try { receipt = await readResponse.json(); } catch { /* unreadable body is a failed receipt */ }
@@ -2974,6 +2981,30 @@ function MessengerPage() {
         );
     }
 
+    // MARK ALL READ (owner, 2026-12-05). Clears every thread the Messages badge
+    // counts, invoice threads included, in one acknowledged request.
+    const markAllConversationsRead = async () => {
+        if (markingAllRead || !user?.id) return;
+        setMarkingAllRead(true);
+        try {
+            const response = await authedFetch('/api/messenger/mark-all-read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
+                body: '{}',
+            });
+            let receipt = null;
+            try { receipt = await response.json(); } catch { /* unreadable body is a failed receipt */ }
+            if (!response.ok || receipt?.success !== true) throw new Error(receipt?.error || 'Read Status Could Not Be Saved');
+            loadConversationsRef.current?.(user.id, { invalidate: true });
+            if (refreshUnread) refreshUnread();
+            broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+        } catch (error) {
+            setToast({ type: 'error', message: readFailureMessage(error) });
+        } finally {
+            setMarkingAllRead(false);
+        }
+    };
+
     const continuityButtonStyle = { minHeight: 44, border: `1px solid ${C.border}`, borderRadius: 8, background: C.card, color: C.blue, padding: '8px 12px', cursor: 'pointer', fontSize: 13, fontWeight: 600 };
     const otherUser = activeConversation?.otherUser;
 
@@ -3176,6 +3207,12 @@ function MessengerPage() {
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                     fontSize: 12, fontWeight: 700, padding: '0 6px',
                                 }}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</div>
+                            )}
+                            {totalUnreadCount > 0 && (
+                                <button type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
+                                    aria-label="Mark All Messages As Read" style={{ ...continuityButtonStyle, opacity: markingAllRead ? 0.6 : 1 }}>
+                                    {markingAllRead ? 'Marking...' : 'Mark All Read'}
+                                </button>
                             )}
                         </div>
                         <button
