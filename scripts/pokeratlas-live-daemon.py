@@ -386,15 +386,44 @@ logging.basicConfig(
 )
 log = logging.getLogger('pokeratlas-daemon')
 
-# Suppress Scrapling's noisy 'No Cloudflare challenge found' ERROR spam
-# Scrapling uses a LoggerProxy that bypasses standard logger hierarchy,
-# so we must filter at the root handler level instead of setLevel
-class _CloudflareNoiseFilter(logging.Filter):
-    def filter(self, record):
-        return 'No Cloudflare challenge found' not in str(record.getMessage())
+# A PAGE WITHOUT A CHALLENGE IS THE NORMAL CASE, NOT AN ERROR (2026-12-05).
+# The session is opened with solve_cloudflare=True, so Scrapling looks for a
+# challenge on every page and logs `ERROR: No Cloudflare challenge found.`
+# each time there is none (scrapling/engines/_browsers/_stealth.py,
+# _cloudflare_solver; 0.4.7 has no setting for it). On 2026-12-05 runtime.log
+# held 9,057 of those lines, hundreds per cycle beside "Errors: 0". The filter
+# this replaces sat on the root handlers, but the line is written by the
+# handler Scrapling attaches to its own "scrapling" logger, so it was never
+# applied. Filtering that logger drops exactly this one record before any
+# handler sees it; every other Scrapling record, at every level, is kept.
+class _NoChallengeIsNotAnError(logging.Filter):
+    EXPECTED = 'No Cloudflare challenge found.'
 
-for handler in logging.getLogger().handlers:
-    handler.addFilter(_CloudflareNoiseFilter())
+    def filter(self, record):
+        return not (record.levelno == logging.ERROR and record.getMessage() == self.EXPECTED)
+
+
+logging.getLogger('scrapling').addFilter(_NoChallengeIsNotAnError())
+
+
+def _loaded_release_revision(path=None):
+    """The release this file was loaded from: releases/<full sha>/scripts/."""
+    name = Path(path or __file__).resolve().parent.parent.name
+    return name if re.fullmatch('[0-9a-f]{40}', name) else None
+
+
+LOADED_RELEASE_REVISION = _loaded_release_revision()
+
+
+def _runtime_identity():
+    """The release, supervisor and run this process is, for every record it
+    writes. `runner.py check` compares the heartbeat's copy with the installed
+    release, and a cycle record keeps the code that produced it."""
+    return {
+        'runtime_run_id': os.environ.get('SMARTER_RUNTIME_RUN_ID') or None,
+        'release_revision': LOADED_RELEASE_REVISION,
+        'supervisor_sha256': os.environ.get('SMARTER_RUNTIME_SUPERVISOR_SHA256') or None,
+    }
 
 # ============================================================
 # ERROR CODES
@@ -974,16 +1003,23 @@ def write_heartbeat(status, extra=None):
             'timestamp': datetime.now(timezone.utc).isoformat(),
             'pid': os.getpid(),
         }
+        hb.update(_runtime_identity())
         if extra:
             hb.update(extra)
         run_id = os.environ.get('SMARTER_RUNTIME_RUN_ID')
         if run_id and status in ('hard_kill', 'watchdog_exit'):
             # A normal heartbeat can race a timer's shutdown. Keep the last
             # terminal observation independently until the runner reads it.
-            _atomic_json_write(HEARTBEAT_FILE.with_name('last-terminal-heartbeat.json'), {
+            terminal = {
                 'runtime_run_id': run_id, 'daemon': 'pokeratlas', 'status': status,
                 'exit_reason': hb.get('exit_reason'),
-            })
+            }
+            if status == 'watchdog_exit':
+                # What the watchdog measured when it gave up; the runner puts
+                # these in the alert for this run and no other.
+                terminal.update({key: hb.get(key) for key in (
+                    'stale_minutes', 'uptime_minutes', 'consecutive_failures')})
+            _atomic_json_write(HEARTBEAT_FILE.with_name('last-terminal-heartbeat.json'), terminal)
         tmp_hb = f"{HEARTBEAT_FILE}.{os.getpid()}.tmp"
         with open(tmp_hb, 'w') as f:
             json.dump(hb, f, indent=2)
@@ -2817,6 +2853,7 @@ def record_cycle_result(outcome):
     # last result. A later run has a fresh ID and cannot use an old receipt.
     status = outcome.get('run_status') if outcome.get('healthy_progress') is True else RUN_FAILED
     if not _atomic_json_write(path, {
+        **_runtime_identity(), 'pid': os.getpid(),
         'daemon': 'pokeratlas', 'runtime_run_id': run_id, 'run_status': status,
         'completed_at': time.time(),
     }):

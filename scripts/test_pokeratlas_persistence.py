@@ -124,7 +124,9 @@ class _Manager:
 
 class CollectorWakeTests(unittest.TestCase):
     def test_newest_cycle_wins_and_receipt_write_failure_invalidates_old_success(self):
-        with TemporaryDirectory() as directory, mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run'):
+        with TemporaryDirectory() as directory, mock.patch.dict(
+                os.environ, SMARTER_RUNTIME_RUN_ID='this-run', SMARTER_RUNTIME_SUPERVISOR_SHA256='5' * 64), \
+                mock.patch.object(daemon, 'LOADED_RELEASE_REVISION', 'a' * 40):
             path = Path(directory) / 'heartbeat.json'
             marker = path.with_name('last-cycle-result.json')
             with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
@@ -132,8 +134,10 @@ class CollectorWakeTests(unittest.TestCase):
                     daemon.record_cycle_result({'run_status': status, 'healthy_progress': healthy})
                     proof = json.loads(marker.read_text())
                     self.assertIsInstance(proof.pop('completed_at'), float)
+                    # Every cycle record names the release, supervisor and process that made it.
                     self.assertEqual(proof, {
                         'daemon': 'pokeratlas', 'runtime_run_id': 'this-run',
+                        'release_revision': 'a' * 40, 'supervisor_sha256': '5' * 64, 'pid': os.getpid(),
                         'run_status': status if healthy else 'failed'})
                     daemon.write_heartbeat('running')
                     self.assertTrue(marker.exists())
@@ -151,6 +155,50 @@ class CollectorWakeTests(unittest.TestCase):
             self.assertEqual(terminal, {'runtime_run_id': 'this-run', 'daemon': 'pokeratlas',
                                         'status': 'hard_kill', 'exit_reason': 'fetch_timeout'})
             self.assertEqual(json.loads(path.read_text())['status'], 'running')
+
+    # Fails on release 49c2f0c3: the watchdog measured these and only the
+    # heartbeat that the next process overwrites kept them.
+    def test_watchdog_exit_leaves_its_measurements_for_this_runs_supervisor(self):
+        with TemporaryDirectory() as directory, mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run'):
+            path = Path(directory) / 'heartbeat.json'
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
+                daemon.write_heartbeat('watchdog_exit', {
+                    'stale_minutes': 31, 'uptime_minutes': 540, 'consecutive_failures': 2})
+                daemon.write_heartbeat('starting')
+            self.assertEqual(json.loads(path.with_name('last-terminal-heartbeat.json').read_text()), {
+                'runtime_run_id': 'this-run', 'daemon': 'pokeratlas', 'status': 'watchdog_exit',
+                'exit_reason': None, 'stale_minutes': 31, 'uptime_minutes': 540, 'consecutive_failures': 2})
+
+    def test_the_heartbeat_states_the_release_supervisor_and_run_that_wrote_it(self):
+        release = 'b' * 40
+        self.assertEqual(daemon._loaded_release_revision(
+            f'/runtime/releases/{release}/scripts/pokeratlas-live-daemon.py'), release)
+        # A checkout or any other location is not a release and claims none.
+        self.assertIsNone(daemon._loaded_release_revision('/repo/scripts/pokeratlas-live-daemon.py'))
+        self.assertIsNone(daemon._loaded_release_revision(f'/runtime/releases/{release[:12]}/scripts/x.py'))
+        self.assertIsNone(daemon.LOADED_RELEASE_REVISION)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'heartbeat.json'
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path), \
+                    mock.patch.object(daemon, 'LOADED_RELEASE_REVISION', release):
+                with mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run',
+                                     SMARTER_RUNTIME_SUPERVISOR_SHA256='5' * 64):
+                    daemon.write_heartbeat('ok', {'cycle': 3})
+                    stated = json.loads(path.read_text())
+                    self.assertEqual(
+                        {key: stated[key] for key in ('runtime_run_id', 'release_revision',
+                                                      'supervisor_sha256', 'pid', 'cycle')},
+                        {'runtime_run_id': 'this-run', 'release_revision': release,
+                         'supervisor_sha256': '5' * 64, 'pid': os.getpid(), 'cycle': 3})
+                    # The supervisor's reader must be able to take it whole.
+                    self.assertLess(path.stat().st_size, 4096)
+                with mock.patch.dict(os.environ):
+                    os.environ.pop('SMARTER_RUNTIME_RUN_ID', None)
+                    os.environ.pop('SMARTER_RUNTIME_SUPERVISOR_SHA256', None)
+                    daemon.write_heartbeat('ok')
+                    unsupervised = json.loads(path.read_text())
+                    self.assertIsNone(unsupervised['runtime_run_id'])
+                    self.assertIsNone(unsupervised['supervisor_sha256'])
 
     def run_through_wait(self, first_result, wake_jump, recover):
         now = 0
@@ -213,6 +261,58 @@ class CollectorWakeTests(unittest.TestCase):
             {'records_saved': 0, 'healthy_progress': False}, wake_jump=3600, recover=False)
         self.assertEqual(calls, [False])
         self.assertIn('watchdog_exit', heartbeats)
+
+
+class ExpectedFetchConditionsAreNotErrorsTests(unittest.TestCase):
+    """2026-12-05: 9,057 `ERROR: No Cloudflare challenge found.` lines in one
+    runtime.log, written by Scrapling's own handler on every ordinary page."""
+
+    def emitted(self, emit):
+        scrapling_log = logging.getLogger('scrapling')
+        stream = io.StringIO()
+        # Stands where Scrapling's own console handler stands in production.
+        handler = logging.StreamHandler(stream)
+        handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
+        level = scrapling_log.level
+        scrapling_log.addHandler(handler)
+        scrapling_log.setLevel(logging.INFO)
+        try:
+            emit(scrapling_log)
+        finally:
+            scrapling_log.removeHandler(handler)
+            scrapling_log.setLevel(level)
+        return stream.getvalue().splitlines()
+
+    def test_a_page_without_a_challenge_is_not_logged_as_an_error(self):
+        self.assertEqual(self.emitted(lambda log: [
+            log.error('No Cloudflare challenge found.') for _ in range(300)]), [])
+
+    def test_every_other_scrapling_record_is_still_written(self):
+        def emit(log):
+            log.error('No Cloudflare challenge found.')
+            log.error('No Cloudflare challenge found. Page.goto: net::ERR_CONNECTION_RESET')
+            log.error('Failed to solve the Cloudflare challenge: Timeout 30000ms exceeded')
+            log.warning('No Cloudflare challenge found.')
+            log.info('The turnstile version discovered is "managed"')
+            log.error('Browser closed unexpectedly')
+        self.assertEqual(self.emitted(emit), [
+            'ERROR: No Cloudflare challenge found. Page.goto: net::ERR_CONNECTION_RESET',
+            'ERROR: Failed to solve the Cloudflare challenge: Timeout 30000ms exceeded',
+            'WARNING: No Cloudflare challenge found.',
+            'INFO: The turnstile version discovered is "managed"',
+            'ERROR: Browser closed unexpectedly'])
+
+    def test_the_filter_sits_on_the_logger_scrapling_actually_writes_to(self):
+        filters = [f for f in logging.getLogger('scrapling').filters
+                   if isinstance(f, daemon._NoChallengeIsNotAnError)]
+        self.assertEqual(len(filters), 1)
+        spec = importlib.util.find_spec('scrapling')
+        if spec is None:
+            return  # CI's contract environment has no browser stack; the Mac's venv does.
+        package = Path(spec.origin).parent
+        self.assertIn('logging.getLogger("scrapling")', (package / 'core/utils/_utils.py').read_text())
+        self.assertIn('log.error("' + filters[0].EXPECTED + '")',
+                      (package / 'engines/_browsers/_stealth.py').read_text())
 
 
 class PokerAtlasPersistenceTests(unittest.TestCase):

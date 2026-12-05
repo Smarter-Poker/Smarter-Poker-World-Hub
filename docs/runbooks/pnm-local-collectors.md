@@ -139,6 +139,138 @@ publication, not these registered production roots or their credential store.
   `launchctl kickstart -k gui/$(id -u)/com.smarter-poker.<job>`; never kill by
   name pattern.
 
+## PokerAtlas supervisor: where it runs, check, restart and rollback (2026-12-05)
+
+The "Ops Mac" in these notes is the owner's Mac Studio. The PokerAtlas runtime
+root is `/Users/smarter.poker/.local/share/smarter-poker-runtimes/pokeratlas`
+(`R` below): `current` → `releases/<full sha>`, `runner.py` (the installed copy
+of `scripts/local_scraper_runtime.py`), `episode`, `outbox/`, `receipts/`,
+`outbox-damaged/`, `supervisor-state.json`, `runtime.log` and
+`pokeratlas-logs/` (`heartbeat.json`, `last-cycle-result.json`). Its LaunchAgent
+is `com.smarter-poker.pokeratlas-daemon`. The root also holds the credential
+files: list it with `ls`, and never print a `*.json` file from it.
+
+**Installed is not running.** `install` and `rollback` change the files and stop.
+The supervisor launchd already started keeps the code it loaded until it is
+restarted. `check` therefore reports, under `running`, the release revision and
+`runner.py` digest the live supervisor loaded and the revision its collector
+loaded, and exits 1 with `installed_release_not_running` while a supervisor is
+alive and either differs from `current`, or states nothing (every runner before
+this one). A stopped job is reported as `supervisor_running: false` and is not
+this fault. The comparison is printed before the failure.
+
+Install procedure, as measured on the Mac Studio on 2026-12-05 (`W` is the
+shared clone, `REV` the full protected sha):
+
+1. `git -C $W fetch origin main`; record `readlink $R/current`,
+   `pgrep -fl smarter-poker-runtimes/pokeratlas` (two PIDs: runner, collector)
+   and `/opt/homebrew/bin/python3.13 $R/runner.py check --root $R --repository $W`.
+2. Install with the new revision's own installer:
+   `git -C $W show $REV:scripts/local_scraper_runtime.py > /tmp/lsr-$REV.py`, then
+   `/opt/homebrew/bin/python3.13 /tmp/lsr-$REV.py install --component pokeratlas --repository $W --revision $REV --root $R --state $R --inputs $W/data --python /Users/smarter.poker/.local/share/smarter-poker-venv/bin/python3`
+   (no `--credential-store`), and remove the temporary file. It prints
+   `restart_required`. `check` now fails with `installed_release_not_running`:
+   that is the expected state between install and restart.
+3. Wait for an idle moment: `=== CYCLE #n COMPLETE` followed by
+   `Next scrape in 15 minutes` at the end of `$R/runtime.log` (a cycle takes
+   about ten minutes). Then
+   `launchctl kickstart -k gui/$(id -u)/com.smarter-poker.pokeratlas-daemon`.
+   Never kill by name. `install` does not do this itself, because only a
+   person or agent reading the log can pick the idle moment.
+4. Verify: the old collector PID is gone; the new runner and collector run from
+   `releases/$REV`; `launchctl print` shows `exit timeout = 30`; `check` passes
+   with `running.matches_installed: true`; the first full cycle of the new
+   process ends with `Errors: 0` and saved rows; `$R/outbox` gains no file and
+   `operational_alert_events` no `local.pokeratlas-runtime` row for 30 minutes.
+
+**Rollback.** `runner.py rollback --root $R --repository $W --revision <full sha>`
+repoints `current` at a release directory that is already installed and
+restores that revision's `runner.py` from the repository. It refuses a revision
+that is not a full sha (`revision_must_be_full_sha`), is not present as a real
+directory under `releases/` (`rollback_release_not_installed`), has any file
+that no longer matches its manifest (`release_file_changed`,
+`release_file_missing`) or the repository at that revision
+(`installed_source_mismatch`), or is not on protected main
+(`release_not_complete_on_protected_main`); a refusal changes nothing. Then
+restart as in step 3 and verify as in step 4. The catalog input in the state
+directory is data and stays as the newest install wrote it. A runner older
+than this section has no `rollback` and no running-release check of its own.
+
+Why each of these exists (the defects were reproduced against release
+`49c2f0c3` before they were fixed; the tests named are in
+`scripts/test_local_scraper_runtime.py` unless marked, and CI runs both files in
+`build-safety-gate.yml`):
+
+- **A recovery and its episode advance are one step.** The recovery record and
+  the `episode` number that keys the next failure were two separate writes.
+  Stopped between them, the restarted runner reused the old key, found the
+  outbox file already there and never queued the next failure; and because the
+  recovery record existed, nothing advanced the episode afterwards. The whole
+  recovery is now written first as one journal (`recovery.json`) and applied
+  from it; every path that reads the episode or the queue finishes an
+  unfinished journal first.
+  `test_a_recovery_interrupted_at_any_write_still_separates_the_next_failure`
+  stops the runner before each write and requires first firing, first
+  recovery, second distinct firing, with no duplicate.
+- **One damaged record never stops the queue.** Delivery and recovery read the
+  outbox in name order and raised on the first unreadable record, on every
+  retry, so everything sorted after it stayed undelivered. A damaged record is
+  moved unchanged to `outbox-damaged/`, written to `runtime.log`, and raised as
+  its own `outbox_record_damaged` alert naming the file; the other records are
+  delivered one by one. A recovery is sent only after its own firing has a
+  receipt, and a recovery whose firing was never delivered is set aside with
+  it. Only an unreachable inbox ends a delivery pass early. Inspect the
+  preserved file, then leave it or remove it; nothing reads that folder.
+  `test_a_damaged_queue_record_is_preserved_and_never_blocks_other_alerts`,
+  `test_a_recovery_is_never_delivered_ahead_of_its_own_firing`.
+- **Delayed delivery tells the true outage.** On 2026-12-04 a firing queued at
+  04:28 Chicago could not be delivered while the host was offline and arrived
+  with its recovery at 10:43:04 UTC, 363 ms apart. A recovery now carries
+  `detected_at` (copied from its firing), `recovery_verified_at` and
+  `outage_seconds`, all from the Mac's clock at the moment they happened. The
+  inbox's `received_at` is the delivery time and the runner adds no delivery
+  time of its own. For a firing that recorded no `detected_at`,
+  `outage_seconds` is null and the summary says the duration is unknown.
+  `test_a_recovery_delivered_late_still_states_the_outage_it_measured`.
+- **The watchdog's measurements travel with its alert.** When the stale-data
+  watchdog exits, the collector now leaves minutes since the last successful
+  save, process uptime and consecutive failures in its terminal marker, and the
+  alert carries them as `watchdog_evidence` and in its summary. They are taken
+  only from the marker carrying the exited process's run id and only as
+  bounded whole numbers; a marker left by an earlier process contributes
+  nothing. `test_watchdog_measurements_reach_the_alert_only_from_the_process_that_exited`;
+  `test_watchdog_exit_leaves_its_measurements_for_this_runs_supervisor`
+  (`scripts/test_pokeratlas_persistence.py`).
+- **Installed is not running.** Release `bc591b8c` was installed on 2026-12-03
+  at 03:12 Chicago, and the supervisor that failed at 04:28 the next day was
+  still release `ba279fe1` (the incident payload names it); `check` compared
+  files on disk only and passed. The supervisor now writes `supervisor-state.json` (pid,
+  the digest of the `runner.py` it loaded, release revision, run id) at each
+  start, and the collector writes its release revision, that digest and the run
+  id into `heartbeat.json` and every `last-cycle-result.json`, so each cycle
+  record names the code that made it. Whether a supervisor is alive is read
+  from `run.lock`, which it holds for life; `run` waits one second for that
+  lock so the probe cannot make a starting supervisor give up.
+  `test_check_fails_until_the_running_supervisor_is_the_installed_release`,
+  `test_check_refuses_a_live_supervisor_that_states_nothing_or_a_collector_on_other_code`,
+  `test_the_check_probe_never_makes_a_starting_supervisor_give_up`,
+  `test_the_supervisor_gives_its_collector_the_release_identity`;
+  `test_the_heartbeat_states_the_release_supervisor_and_run_that_wrote_it`
+  (`scripts/test_pokeratlas_persistence.py`).
+- **A rollback is rehearsed.**
+  `test_rollback_restores_an_intact_installed_release_and_its_own_supervisor`
+  rolls back, runs the restored release, refuses each damaged or unknown
+  target, and rolls forward again.
+- **A page without a challenge is not an error.** Scrapling 0.4.7 logs
+  `ERROR: No Cloudflare challenge found.` for every page that has no challenge
+  when the session is opened with `solve_cloudflare=True`, and has no setting
+  for it; `runtime.log` held 9,057 such lines on 2026-12-05 beside cycles
+  reporting `Errors: 0`. The collector's earlier filter sat on the root
+  handlers, but the line is written by Scrapling's own handler. The filter now
+  sits on the `scrapling` logger and drops only an ERROR record whose whole
+  message is that sentence. `ExpectedFetchConditionsAreNotErrorsTests`
+  (`scripts/test_pokeratlas_persistence.py`).
+
 ## When the drives drop (2026-12-01, 09:25-09:30 Chicago)
 
 SSD1 disconnected, so SSD2-Archives (nested inside SmarterArchives) could not
