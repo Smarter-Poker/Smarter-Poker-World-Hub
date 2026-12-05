@@ -52,6 +52,7 @@ export function VipMasthead({
   heading: Heading = 'h1',
   helpHref,
   helpLabel,
+  onHelp,
   className = '',
 }) {
   return (
@@ -62,7 +63,13 @@ export function VipMasthead({
         {parent && <p className={styles.parent}>{parent}</p>}
         <Heading id={titleId} className={styles.title}>{title}</Heading>
       </div>
-      {helpHref && (
+      {/* onHelp opens the page's own help panel in place (owner, 2026-12-05:
+          the fine print belongs inside the "?"); helpHref is the older jump. */}
+      {onHelp ? (
+        <button type="button" className="sd-header-help" data-focus-custom="" onClick={onHelp} aria-haspopup="dialog" aria-label={helpLabel || `${title} Help And Frequently Asked Questions`}>
+          <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
+        </button>
+      ) : helpHref && (
         <a className="sd-header-help" data-focus-custom="" href={helpHref} aria-label={helpLabel || `${title} Help And Frequently Asked Questions`}>
           <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
         </a>

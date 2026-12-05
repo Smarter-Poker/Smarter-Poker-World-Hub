@@ -31,7 +31,7 @@
 .content p { color: var(--vip-muted); line-height: 1.55; }
 
 /* One steel rim per surface. */
-.purchase, .benefitGroup, .faq, .productGuide, .memberStatus, .gifts {
+.purchase, .benefitGroup, .faq, .productGuide, .memberStatus, .gifts, .introOffer {
   border: 5px solid transparent;
   border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
   border-radius: 0;
@@ -98,6 +98,31 @@
 .memberStatus p { margin-top: 6px; font-size: 13px; }
 .memberStatus .action { flex-shrink: 0; }
 
+/* ── The $1 first month, front and center (owner, 2026-12-05) ── */
+.introOffer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  margin-top: 16px;
+  padding: 14px clamp(12px, 2.4vw, 22px);
+}
+.introOfferCopy { min-width: 0; }
+.introOfferCopy h2 {
+  color: #f2f7ff;
+  font: 750 clamp(21px, 3vw, 28px) / 1.12 var(--vip-type);
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 #243951, 0 3px 6px #020914;
+  text-wrap: balance;
+}
+.introOfferCopy p { margin-top: 6px; font-size: 14px; }
+
+/* ── The "?" panel: the pitch and plan fine print moved off the page ── */
+.helpPanel { display: grid; gap: 10px; }
+.helpPanel p { font-size: 14px; line-height: 1.5; }
+.helpPanel ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--vip-muted); }
+.helpPanel .tools { margin-top: 4px; }
+
 /* ── Plans and checkout: one surface ── */
 .purchase { margin-top: 16px; padding: 16px clamp(10px, 2.4vw, 24px) 18px; scroll-margin-top: 120px; }
 .sectionHeading { margin-bottom: 14px; }
@@ -110,17 +135,6 @@
 }
 .sectionHeading p { margin-top: 6px; font-size: 14px; }
 .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.termsNote {
-  margin-top: 14px !important;
-  padding-top: 12px;
-  border-top: 1px solid var(--vip-line);
-  color: var(--vip-muted) !important;
-  font-size: 12px;
-  line-height: 1.5 !important;
-}
-.termsNote span { display: block; }
-.termsNote span + span { margin-top: 4px; }
-.termsNote b { color: #f2f7ff; font-weight: 700; }
 .checkout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
@@ -211,6 +225,7 @@
 
 @media (max-width: 640px) {
   .memberStatus { align-items: stretch; flex-direction: column; gap: 12px; }
+  .introOffer { grid-template-columns: 1fr; gap: 12px; }
   .plans { grid-template-columns: 1fr; gap: 12px; }
   .checkout { grid-template-columns: 1fr; gap: 14px; }
   .jumpNav { grid-template-columns: 1fr; gap: 10px; }
