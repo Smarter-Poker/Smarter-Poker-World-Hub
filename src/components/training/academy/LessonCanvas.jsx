@@ -117,6 +117,8 @@ const InlineDeckAndChipsExplorer = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
+import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
+
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
   ssr: false,
   loading: () => <p role="status" style={{ margin: 0, color: '#bdd0e2' }}>Preparing Your Practice…</p>,
@@ -1157,6 +1159,12 @@ export default function LessonCanvas({
           query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
             path: 'first-table' } }}>
           {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice the Big Blind Option'}
+        </Link>
+      )}
+      {lessonHasFeltSpot(lessonId) && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { spot: lessonId } }}>
+          Practice This Spot At The Table
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
