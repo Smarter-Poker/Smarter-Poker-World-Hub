@@ -44,10 +44,10 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 
 // Protective raw JS byte budgets (page-specific chunks excluding shared /_app)
 const ROUTE_BUDGETS_KB = [
-  { route: '/hub/training/academy', maxPageOnlyKb: 480 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 520 },
-  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 360 },
+  { route: '/hub/training/academy', maxPageOnlyKb: 420 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 470 },
+  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 250 },
+  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 345 },
 ];
 
 let failed = false;

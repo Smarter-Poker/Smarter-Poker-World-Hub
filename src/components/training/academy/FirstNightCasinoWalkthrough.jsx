@@ -1033,7 +1033,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   <span>Replay Spoken Shot-Clock</span>
                 </button>
                 <Link
-                  href="/hub/poker-near-me/lobby?stakes=1-2"
+                  href="/hub/poker-near-me/lobby"
                   style={{
                     minHeight: 42,
                     padding: '0 14px',
@@ -1050,7 +1050,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   }}
                 >
                   <MapPin size={14} aria-hidden="true" />
-                  <span>Find A Beginner-Friendly $1/$2 Room Near You</span>
+                  <span>Browse Listed Cardrooms</span>
                 </Link>
               </div>
             </div>
@@ -1384,7 +1384,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link
-              href="/hub/poker-near-me/lobby?stakes=1-2"
+              href="/hub/poker-near-me/lobby"
               style={{
                 minHeight: 44,
                 padding: '0 16px',
@@ -1400,7 +1400,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
               }}
             >
               <MapPin size={16} aria-hidden="true" />
-              <span>Find A Beginner-Friendly $1/$2 Room Near You</span>
+              <span>Find A Beginner-Friendly Poker Room Near You</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
 
@@ -1569,48 +1569,6 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
         </div>
       )}
       </>
-      )}
-
-      {!(activeTab === 'walkthrough' && showComplete) && (
-        <div
-          style={{
-            marginTop: 4,
-            padding: '12px 14px',
-            borderRadius: 6,
-            background: 'rgba(0, 212, 255, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.28)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
-        >
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#CBD5E1' }}>
-            Ready For Your First Live Cash Session?
-          </span>
-          <Link
-            href="/hub/poker-near-me/lobby?stakes=1-2"
-            style={{
-              minHeight: 40,
-              padding: '0 14px',
-              borderRadius: 6,
-              background: '#00D4FF',
-              color: '#06101F',
-              fontWeight: 800,
-              fontSize: 13,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <MapPin size={14} aria-hidden="true" />
-            <span>Find A Beginner-Friendly $1/$2 Room Near You</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
       )}
     </section>
   );

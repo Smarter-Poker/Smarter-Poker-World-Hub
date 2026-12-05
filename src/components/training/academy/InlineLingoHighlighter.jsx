@@ -6,7 +6,6 @@
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
-import { ACADEMY_LANG_META, getBilingualLingo } from '../../../content/academy/lingoBilingual';
 
 function escapeRegexChars(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -98,11 +97,23 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
 
   const lingoLang = prefs?.lingoLang === 'es' || prefs?.lingoLang === 'pt' ? prefs.lingoLang : 'en';
 
+  // The translation pack loads only for a learner who chose Spanish or
+  // Portuguese, so English lesson pages never download it.
+  const [bilingualPack, setBilingualPack] = useState(null);
+  useEffect(() => {
+    if (lingoLang === 'en' || bilingualPack) return undefined;
+    let active = true;
+    import('../../../content/academy/lingoBilingual')
+      .then((mod) => { if (active) setBilingualPack(mod); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [lingoLang, bilingualPack]);
+
   const bilingualEntry = useMemo(() => {
-    if (!activeItem?.slug || lingoLang === 'en') return null;
-    const entry = getBilingualLingo(activeItem.slug, lingoLang);
+    if (!activeItem?.slug || lingoLang === 'en' || !bilingualPack) return null;
+    const entry = bilingualPack.getBilingualLingo(activeItem.slug, lingoLang);
     return entry && entry.isTranslated ? entry : null;
-  }, [activeItem?.slug, lingoLang]);
+  }, [activeItem?.slug, lingoLang, bilingualPack]);
 
   useEffect(() => {
     let active = true;
@@ -173,7 +184,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
         <span
           id={popoverId}
           role="region"
-          aria-label={`Poker Lingo Definition: ${activeItem.term}`}
+          aria-label={`Poker lingo definition for ${activeItem.term}`}
           style={{
             display: 'block',
             marginTop: 10,
@@ -279,7 +290,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
                     padding: '1px 5px',
                   }}
                 >
-                  {ACADEMY_LANG_META[bilingualEntry.lang]?.shortLabel || bilingualEntry.lang.toUpperCase()}
+                  {bilingualPack?.ACADEMY_LANG_META?.[bilingualEntry.lang]?.shortLabel || bilingualEntry.lang.toUpperCase()}
                 </span>
                 <strong style={{ fontSize: 13, fontWeight: 800, color: '#E0F2FE' }}>
                   {bilingualEntry.label}

@@ -56,7 +56,7 @@ function getSeverityStyle(severity) {
       label: 'Medium Priority',
       bg: 'rgba(56, 189, 248, 0.14)',
       border: 'rgba(56, 189, 248, 0.42)',
-      text: '#FDE68A',
+      text: '#BAE6FD',
     };
   }
   return {
@@ -164,7 +164,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
               refresherCount > 0
                 ? '1px solid rgba(56, 189, 248, 0.42)'
                 : '1px solid rgba(74, 222, 128, 0.4)',
-            color: refresherCount > 0 ? '#FDE68A' : '#86EFAC',
+            color: refresherCount > 0 ? '#BAE6FD' : '#86EFAC',
             fontSize: 12,
             fontWeight: 800,
             display: 'inline-flex',
@@ -238,7 +238,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                       color: !hasStarted
                         ? '#94A3B8'
                         : isDecayed
-                          ? '#FDE68A'
+                          ? '#BAE6FD'
                           : '#86EFAC',
                     }}
                   >
@@ -289,7 +289,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                     </span>
                   )}
                   {pillar.dueReviewCount > 0 && (
-                    <span style={{ color: '#FDE68A', fontWeight: 700 }}>
+                    <span style={{ color: '#BAE6FD', fontWeight: 700 }}>
                       · {countLabel(pillar.dueReviewCount, 'Due Card')}
                     </span>
                   )}
@@ -305,7 +305,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                     borderRadius: 6,
                     background: 'rgba(56, 189, 248, 0.16)',
                     border: '1px solid rgba(56, 189, 248, 0.45)',
-                    color: '#FDE68A',
+                    color: '#BAE6FD',
                     fontSize: 12,
                     fontWeight: 800,
                     textDecoration: 'none',
