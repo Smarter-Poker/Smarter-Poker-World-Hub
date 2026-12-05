@@ -27,6 +27,42 @@ export async function readVipIntroEligibility(supabase, userId) {
 }
 
 /**
+ * OWNER RULE, 2026-12-05: the $1 first month is for every account that has
+ * never "paid for a membership" and has not used the free first month it got
+ * for verifying its phone. readVipIntroEligibility answers the Card half; this
+ * answers the rest: a VIP term bought with Diamonds (a `diamond_` reference in
+ * `vip_subscriptions`) or the phone verification month (its ledger note in
+ * `diamond_transactions`, metadata.source 'phone_verification_vip', written by
+ * pages/api/sms/verify-otp.js).
+ *
+ *   'paid_with_diamonds' | 'used_free_month' | 'none'   or null (unknown)
+ */
+export async function readVipIntroPriorMembership(supabase, userId) {
+  if (!supabase || typeof userId !== 'string' || !userId) return null;
+  const [terms, freeMonth] = await Promise.all([
+    supabase
+      .from('vip_subscriptions')
+      .select('stripe_subscription_id')
+      .eq('user_id', userId)
+      .not('stripe_subscription_id', 'is', null)
+      .limit(50),
+    supabase
+      .from('diamond_transactions')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('metadata->>source', 'phone_verification_vip')
+      .limit(1),
+  ]);
+  if (terms?.error || !Array.isArray(terms?.data)) return null;
+  if (freeMonth?.error || !Array.isArray(freeMonth?.data)) return null;
+  if (terms.data.some((row) => String(row?.stripe_subscription_id || '').startsWith('diamond_'))) {
+    return 'paid_with_diamonds';
+  }
+  if (freeMonth.data.length > 0) return 'used_free_month';
+  return 'none';
+}
+
+/**
  * Does this account have a contact the platform has verified? For the $1
  * first month that is a CONFIRMED EMAIL ADDRESS (auth `email_confirmed_at`),
  * the same fact Card checkout already requires of every purchase
@@ -57,7 +93,7 @@ export async function readVipIntroContactVerified(supabase, user) {
  * this account right now?
  *
  *   { eligible: true,  reason: null }
- *   { eligible: false, reason: 'offer_off' | 'already_subscribed' | 'verify_contact' }
+ *   { eligible: false, reason: 'offer_off' | 'already_subscribed' | 'used_free_month' | 'verify_contact' }
  *   { eligible: null,  reason: 'eligibility_unknown' | 'contact_unknown' | 'switch_unknown' }
  *
  * Checkout charges from it and the membership status route displays from it,
@@ -71,6 +107,11 @@ export async function resolveVipIntroOffer(supabase, user, { env = process.env }
   const firstSubscription = await readVipIntroEligibility(supabase, user?.id);
   if (firstSubscription === null) return { eligible: null, reason: 'eligibility_unknown' };
   if (firstSubscription === false) return { eligible: false, reason: 'already_subscribed' };
+
+  const prior = await readVipIntroPriorMembership(supabase, user?.id);
+  if (prior === null) return { eligible: null, reason: 'eligibility_unknown' };
+  if (prior === 'paid_with_diamonds') return { eligible: false, reason: 'already_subscribed' };
+  if (prior === 'used_free_month') return { eligible: false, reason: 'used_free_month' };
 
   const contactVerified = await readVipIntroContactVerified(supabase, user);
   if (contactVerified === false) return { eligible: false, reason: 'verify_contact' };

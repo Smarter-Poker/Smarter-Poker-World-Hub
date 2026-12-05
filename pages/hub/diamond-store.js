@@ -114,7 +114,7 @@ const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalH
 const StoreToast = dynamic(() => import('../../src/components/store/StoreToast'), { ssr: false });
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { VIPCard } from '../../src/components/store/StoreCards';
-import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipSeal } from '../../src/components/vip/VipKit';
+import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipSeal, VipDialog, VipCta } from '../../src/components/vip/VipKit';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
 import SmarterStoreShowcase, { SECTION_HEADERS } from '../../src/components/diamond-store/SmarterStoreShowcase';
 import { hasPhoneHeaderScene } from '../../src/components/diamond-store/StoreImageHeader';
@@ -910,6 +910,7 @@ export default function DiamondStorePage({
     ? contextUser?.id || (authInitializing ? user?.id || getAuthUser()?.id || null : null)
     : null;
   const vipIntro = useVipIntroOffer(committedStoreAccountId);
+  const [vipHelpOpen, setVipHelpOpen] = useState(false);
   const clubShopAuthPending = !storeClientReady || authInitializing;
 
   useEffect(() => {
@@ -3772,11 +3773,14 @@ export default function DiamondStorePage({
                       title={vipProductCopy ? vipProductCopy.heading : 'VIP Membership'}
                       titleId="vip-page-title"
                       helpHref="#vip-faq"
+                      onHelp={vipProductCopy ? undefined : () => setVipHelpOpen(true)}
                       helpLabel="VIP Membership Help And Frequently Asked Questions"
                     />
                     <div className={vipStyles.heroCopy}>
-                      {!vipProductCopy && <p className={vipStyles.heroLead}>Your Edge, Compounded.</p>}
-                      <p className={vipStyles.heroText}>{vipProductCopy ? vipProductCopy.intro : 'Premium Training. More Table Features. One Membership Across Smarter.Poker And Club Arena.'}</p>
+                      {/* Owner, 2026-12-05: the general pitch and the plan fine
+                          print live inside the "?" (the VIP Membership Help
+                          panel below); a product page keeps its own intro. */}
+                      {vipProductCopy && <p className={vipStyles.heroText}>{vipProductCopy.intro}</p>}
                       {vipProduct ? <>
                         <a href={vipProduct.gift ? '#gifts' : '#vip-plans'} className={vipStyles.heroAction}>{vipProduct.gift ? 'Send This VIP Gift' : 'Get This Membership'}</a>
                         <Link href="/hub/vip-membership" className={vipStyles.heroAction}>All VIP Options</Link>
@@ -3801,6 +3805,30 @@ export default function DiamondStorePage({
                     </section>
                   )}
 
+                  {/* THE $1 FIRST MONTH, FRONT AND CENTER (owner, 2026-12-05): every
+                      account that has never paid for a membership and has not
+                      used its phone verification free month sees the offer at
+                      the top. `display` is the server's answer for a signed-in
+                      account (resolveVipIntroOffer) and the published offer for
+                      a visitor; checkout decides the price again. */}
+                  {!vipProduct && !isVip && vipIntro.display && (
+                    <section className={vipStyles.introOffer} aria-labelledby="vip-intro-offer-title">
+                      <div className={vipStyles.introOfferCopy}>
+                        <h2 id="vip-intro-offer-title">Your First Month Of VIP For $1</h2>
+                        <p>Every VIP Benefit, Smarter.Poker And Club Arena, For 30 Days.</p>
+                      </div>
+                      <VipPricePlate {...vipIntroPlateProps('intro')} state="intro" />
+                      <VipCta
+                        onClick={() => {
+                          setSelectedVIP('vip-monthly');
+                          window.requestAnimationFrame(() => document.getElementById('vip-checkout')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+                        }}
+                      >
+                        Start My $1 Month
+                      </VipCta>
+                    </section>
+                  )}
+
                   {/* Phone verification reward first (Dan, 2026-11-27): an account
                       that has not claimed its free VIP month and welcome
                       diamonds sees that offer above the plans. Skip hides it;
@@ -3812,7 +3840,7 @@ export default function DiamondStorePage({
                   {!vipProduct?.gift && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <div className={vipStyles.sectionHeading}>
                       <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your VIP Membership'}</h2>
-                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Monthly Flexibility, A Year Of Access, Or Lifetime Membership.'}</p>
+                      {vipProduct && <p>{vipMembershipTerms(vipProduct.plan)}</p>}
                     </div>
                     {!vipProduct && <>
                     <div className={vipStyles.plans} role="region" aria-label="VIP Membership Plans">
@@ -3820,12 +3848,8 @@ export default function DiamondStorePage({
                       <VIPCard plan={VIP_MEMBERSHIP.yearly} isSelected={selectedVIP === 'vip-yearly'} onSelect={setSelectedVIP} />
                       <VIPCard plan={VIP_MEMBERSHIP.lifetime} isSelected={selectedVIP === 'vip-lifetime'} onSelect={setSelectedVIP} />
                     </div>
-                    <p className={vipStyles.termsNote}><span>{vipMembershipTerms('monthly')}</span> <span>{vipMembershipTerms('yearly')}</span> <span>{vipMembershipTerms('lifetime')}</span></p>
-                    <nav className={vipStyles.tools} aria-label="Individual VIP Membership Pages">
-                      {Object.entries(VIP_TERMS).map(([plan, term]) => <Link key={plan} href={vipProductPath(plan)} className={vipStyles.action}>{term.label} VIP Details</Link>)}
-                    </nav>
                     </>}
-                    <div className={vipStyles.checkout}>
+                    <div id="vip-checkout" className={vipStyles.checkout}>
                       <div className={vipStyles.selectedTerm} aria-live="polite" aria-atomic="true">
                         <strong>Your Plan: {marketplaceCopy(selectedVIPPlan.name)}</strong>
                         {/* The price this account pays for the selected plan, as one readout,
@@ -4051,6 +4075,22 @@ export default function DiamondStorePage({
                       );
                     })}
                   </section>
+                  <VipDialog open={vipHelpOpen} onClose={() => setVipHelpOpen(false)} parent="Smarter.Poker VIP" title="VIP Membership Help">
+                    <div className={vipStyles.helpPanel}>
+                      <p className={vipStyles.heroLead}>Your Edge, Compounded.</p>
+                      <p>Premium Training. More Table Features. One Membership Across Smarter.Poker And Club Arena.</p>
+                      <p>Monthly Flexibility, A Year Of Access, Or Lifetime Membership.</p>
+                      <ul>
+                        <li>{vipMembershipTerms('monthly')}</li>
+                        <li>{vipMembershipTerms('yearly')}</li>
+                        <li>{vipMembershipTerms('lifetime')}</li>
+                      </ul>
+                      <nav className={vipStyles.tools} aria-label="Individual VIP Membership Pages">
+                        {Object.entries(VIP_TERMS).map(([plan, term]) => <Link key={plan} href={vipProductPath(plan)} className={vipStyles.action}>{term.label} VIP Details</Link>)}
+                        <a className={vipStyles.action} href="#vip-faq" onClick={() => setVipHelpOpen(false)}>Frequently Asked Questions</a>
+                      </nav>
+                    </div>
+                  </VipDialog>
                   <section id="vip-faq" className={vipStyles.faq} aria-labelledby="vip-faq-title">
                     <h2 id="vip-faq-title">Frequently Asked Questions</h2>
                     {(vipProductCopy ? vipProductCopy.faqs : VIP_FAQ).map((faq) => (
