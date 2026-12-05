@@ -549,3 +549,78 @@ test('resume requires curriculum evidence before crediting a finite game on eith
     assert.equal(plan([{ ...rows[0], mathCurriculum: proof }, rows[1]]).tested_on_target, 2);
   }
 });
+
+test('browser timing starts on trusted pointer or keyboard activation, survives a hand reload and includes saving', async t => {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  if (!existsSync(chromium.executablePath())) return t.skip('requires the catalog certificate Chromium installation');
+  const { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } = await import('../scripts/ci/training-catalog-timing.mjs');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const origin = 'http://timing.test';
+  const options = { origin, gameId: 'fixture', decisionSelector: 'button[data-training-answer-option]' };
+  const samples = [];
+  for (const keyboardPlay of [true, false]) {
+    const page = await browser.newPage();
+    try {
+      await page.addInitScript(installCatalogTiming, options);
+      await page.route(origin + '/**', route => route.fulfill({
+        contentType: 'text/html',
+        body: new URL(route.request().url()).pathname === '/' ? `
+          <button data-training-play-game="fixture" onclick="if (event.isTrusted) location.href='/arena'">Play</button>` : `
+          <main data-training-game-id="fixture">
+            <button hidden data-training-answer-option>Answer</button>
+          </main>
+          <section hidden data-training-visual-state="completion"><h1>Session Results</h1></section>
+          <script>
+            const answer = document.querySelector('main button');
+            setTimeout(() => answer.hidden = false, 60);
+            answer.onclick = event => {
+              if (!event.isTrusted) return;
+              if (!sessionStorage.getItem('fixture-prior-hand')) {
+                sessionStorage.setItem('fixture-prior-hand', 'saved');
+                return;
+              }
+              window.finalActivation = performance.timeOrigin + event.timeStamp;
+              answer.disabled = true;
+              setTimeout(() => {
+                window.saved = performance.timeOrigin + performance.now();
+                setTimeout(() => document.querySelector('section').hidden = false, 55);
+              }, 100);
+            };
+          </script>`,
+      }));
+      await page.goto(origin);
+      const play = page.getByRole('button', { name: 'Play' });
+      await play.evaluate(button => button.click());
+      assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+      if (keyboardPlay) await play.press('Enter'); else await play.click();
+      const decision = page.getByRole('button', { name: 'Answer' });
+      await decision.waitFor();
+      await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('training-certificate-timing-v1'))?.decisionAt);
+      await decision.click();
+      await page.reload();
+      await decision.waitFor();
+      if (keyboardPlay) await decision.click(); else await decision.press('Enter');
+      const sample = await readCatalogTiming(page, 5000);
+      const observed = await page.evaluate(() => {
+        const clock = JSON.parse(sessionStorage.getItem('training-certificate-timing-v1'));
+        return {
+          finalActivation: window.finalActivation, saved: window.saved,
+          rendered: clock.resultsAt, firstVisible: clock.decisionAt, play: clock.playAt,
+        };
+      });
+      assert.equal(sample.playToFirstVisibleDecisionMs, Math.round(observed.firstVisible - observed.play));
+      assert.equal(sample.finalActivationToVisibleResultsMs, Math.round(observed.rendered - observed.finalActivation));
+      assert.ok(observed.saved - observed.finalActivation >= 90, 'the simulated save completed after the final activation');
+      assert.ok(observed.rendered - observed.saved >= 45, 'hidden Results were excluded');
+      samples.push(sample);
+    } finally {
+      await page.close();
+    }
+  }
+  const summary = summarizeCatalogTiming(samples);
+  assert.deepEqual(Object.keys(summary), ['sampleCount', 'playToFirstVisibleDecisionMs', 'finalActivationToVisibleResultsMs']);
+  assert.equal(summary.sampleCount, 2);
+  for (const field of Object.keys(samples[0])) assert.equal(Object.values(summary[field]).reduce((a, b) => a + b, 0), 2);
+});

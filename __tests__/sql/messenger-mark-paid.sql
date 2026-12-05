@@ -44,23 +44,24 @@ INSERT INTO club_members VALUES('00000000-0000-4000-8000-000000000010','00000000
 INSERT INTO agents VALUES
  ('00000000-0000-4000-8000-000000000020','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-000000000021','active','agent',1000,500),
  ('00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000010',null,'active','super_agent',2000,100);
+-- Keep the open squareups unpaid and the collectible credit bill overdue on any run date.
 INSERT INTO credit_invoices(id,agent_id,period_start,period_end,debt_owed,amount_paid,amount_remaining,status,due_date) VALUES
- ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000020','2026-11-23T08:00Z','2026-11-30T08:00Z',2500,0,2500,'pending','2026-12-02T08:00Z'),
+ ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000020','2026-11-23T08:00Z','2026-11-30T08:00Z',2500,0,2500,'pending',now() - interval '1 day'),
  ('00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000020','2026-11-16T08:00Z','2026-11-23T08:00Z',300,0,300,'void','2026-11-25T08:00Z');
 INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,due_at,breakdown,source_credit_invoice_id,adjusts_invoice_id) VALUES
  -- Club A owes the union, with ECO components and a credit note of 30.
- ('00000000-0000-4000-8000-000000000040','00000000-0000-4000-8000-000000000010','MIDWAY-56','union_weekly_squareup',2230.60,'generated','2026-12-05T01:25Z',
+ ('00000000-0000-4000-8000-000000000040','00000000-0000-4000-8000-000000000010','MIDWAY-56','union_weekly_squareup',2230.60,'generated',now() + interval '1 day',
   '{"union_id":"00000000-0000-4000-8000-000000000099","union_name":"Midway Union","club_name":"Kings Club","direction":"club owes union","period_start":"2026-11-23T08:00:00Z","period_end":"2026-11-30T08:00:00Z","presettled":0,
     "eco_components":[{"base":18000,"rate":0.10,"amount":-1800,"activity":"cash"},{"base":4306,"rate":0.10,"amount":-430.60,"activity":"tournament"},{"base":0,"rate":0.10,"amount":0,"activity":"spin"}]}',null,null),
  ('00000000-0000-4000-8000-000000000045','00000000-0000-4000-8000-000000000010','MIDWAY-56-CN','union_weekly_credit_note',30,'generated',null,'{}',null,'00000000-0000-4000-8000-000000000040'),
  -- The union owes club B.
- ('00000000-0000-4000-8000-000000000041','00000000-0000-4000-8000-000000000011','MIDWAY-54','union_weekly_squareup',-500,'generated','2026-12-05T01:25Z',
+ ('00000000-0000-4000-8000-000000000041','00000000-0000-4000-8000-000000000011','MIDWAY-54','union_weekly_squareup',-500,'generated',now() + interval '1 day',
   '{"union_id":"00000000-0000-4000-8000-000000000099","union_name":"Midway Union","club_name":"Club Savage","direction":"union owes club","period_start":"2026-11-23T08:00:00Z","period_end":"2026-11-30T08:00:00Z"}',null,null),
  -- Square: nothing owed.
  ('00000000-0000-4000-8000-000000000042','00000000-0000-4000-8000-000000000011','MIDWAY-53','union_weekly_squareup',0,'generated','2026-11-28T01:25Z',
   '{"union_id":"00000000-0000-4000-8000-000000000099","direction":"square","period_start":"2026-11-16T08:00:00Z","period_end":"2026-11-23T08:00:00Z"}',null,null),
  -- Agent wallet top-up bill, and a voided one.
- ('00000000-0000-4000-8000-000000000043','00000000-0000-4000-8000-000000000010','CA-58','transaction_receipt',2500,'generated','2026-12-02T08:00Z','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000030',null),
+ ('00000000-0000-4000-8000-000000000043','00000000-0000-4000-8000-000000000010','CA-58','transaction_receipt',2500,'generated',now() - interval '1 day','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000030',null),
  ('00000000-0000-4000-8000-000000000044','00000000-0000-4000-8000-000000000010','CA-40','transaction_receipt',300,'generated','2026-11-25T08:00Z','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000031',null);
 SELECT set_config('test.service','true',false);
 

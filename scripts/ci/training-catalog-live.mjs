@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
 
+import { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } from './training-catalog-timing.mjs';
 import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from './training-catalog-math-proof.mjs';
 
 export const CATALOG_ORIGIN = 'https://smarter.poker';
@@ -283,6 +284,7 @@ export function assertPracticeCompletion(completion, hands) {
 }
 
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery, verifyReplay) {
+  if (throughResults) await page.addInitScript(installCatalogTiming, { origin, gameId: game.id, decisionSelector: DECISION_SELECTOR });
   entry.stage = 'open';
   const url = new URL('/hub/training/arena/' + encodeURIComponent(game.id), origin);
   url.searchParams.set('start', '1');
@@ -323,6 +325,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       completionResponses.push(response);
     }
   });
+  let campaignTiming;
   let attemptId;
   let sessionId;
   let resumedAfterDecision19 = false;
@@ -394,8 +397,9 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'reopening practice Results allocated or wrote an attempt');
         entry.practiceReplay = { recordedDecisions: seen.size, passed: true, diamondsEarned: 0,
           nextLevelOffered: false, inProgressRecoveryVerified: true, resultsRecoveryVerified: true };
-        return;
+        return campaignTiming;
       }
+      campaignTiming = await readCatalogTiming(page, ANSWER_TIMEOUT);
       if (entry.diamondDailyCapRefused) {
         await results.getByText('Session saved. Daily Diamond limit reached.', { exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
       }
@@ -454,7 +458,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
           .some(input => input.value === name), game.name, { timeout: ANSWER_TIMEOUT });
         entry.catalogReturnVerified = true;
       }
-      return;
+      return campaignTiming;
     }
 
     // Capture the visible prompt before clicking. The later grading receipt
@@ -588,10 +592,12 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const results = [];
+  const timingSamples = [];
   const saveEvidence = () => writeFile(output, JSON.stringify({
     expectedSha,
     deployment: identity,
     viewport: resultsViewport,
+    ...(resultsViewport ? { browserTiming: summarizeCatalogTiming(timingSamples) } : {}),
     ...(verifyRecovery ? { verifyRecovery } : {}),
     ...(verifyReplay ? { verifyReplay } : {}),
     requestedGames: games.map(game => game.id),
@@ -609,8 +615,9 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
       const page = await context.newPage();
       const entry = { gameId: game.id, status: 'failed' };
       const trace = traceArenaRequests(page);
+      let timing;
       try {
-        await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery, verifyReplay);
+        timing = await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery, verifyReplay);
         entry.status = 'passed';
         delete entry.stage;
       } catch (error) {
@@ -635,6 +642,7 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
         const serving = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
         assert.deepEqual(serving, identity, 'serving deployment changed during the game');
       }
+      if (entry.status === 'passed' && timing) timingSamples.push(timing);
       results.push(entry);
       console.log(JSON.stringify(entry));
       if (recordPacer) await saveEvidence();
