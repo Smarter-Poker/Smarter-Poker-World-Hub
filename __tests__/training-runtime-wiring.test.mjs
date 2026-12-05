@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
-import { distinctMathCurriculumSuffix } from '../src/lib/training/cacheContract.mjs';
+import { DISTINCT_MATH_CURRICULUM_SIZE, distinctMathCurriculumSuffix, fixedMathSeatError } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -129,7 +129,9 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/training/cacheContract.mjs': {
+      DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
+      fixedMathSeatError,
       filterCachedRowsForGame: (rows) => rows,
       hydrateMissingPIOScenarioContract: (question) => question,
       isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
@@ -484,7 +486,7 @@ test('both cache readers select engine_type and apply the exact cache contract',
   assert.match(batch, /\.in\('quality_status', \['active', 'active_fallback'\]\)/);
   assert.match(batch, /filterCachedRowsForGame/);
   assert.doesNotMatch(single, /\.not\('question_id', 'in'/);
-  assert.match(single, /filter\(\(row\) => cacheRowIsServingEligible\(row\) && !seenQuestionIds\.includes\(row\.question_id\)\)/);
+  assert.match(single, /filter\(\(row\) => cacheRowIsServingEligible\(row\)\s+&& !seenQuestionIds\.includes\(row\.question_id\) && !allocatedQuestionIds\.has\(row\.question_id\)\)/);
 });
 
 test('single-question canonicalization preserves mastery levels eleven and twelve', () => {

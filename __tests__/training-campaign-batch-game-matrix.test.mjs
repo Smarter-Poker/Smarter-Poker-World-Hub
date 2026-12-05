@@ -25,6 +25,7 @@ import test from 'node:test';
 import {
   createInMemorySupabase,
   invokeBatchPreload,
+  invokeGetQuestion,
   load,
 } from '../tests/helpers/trainingBatchPreloadHarness.mjs';
 
@@ -32,7 +33,10 @@ const { TRAINING_LIBRARY } = await load('src/data/TRAINING_LIBRARY.js');
 const { pioQueryService } = await load('src/services/PIOQueryService.js');
 const { getGameConfig } = await load('src/config/gameConfigs.js');
 const gradingReceipt = await load('src/lib/training/gradingReceipt.mjs');
-const { distinctMathCurriculumSuffix } = await load('src/lib/training/cacheContract.mjs');
+const { distinctMathCurriculumSuffix, distinctMathQuestionId, filterCachedRowsForGame } =
+  await load('src/lib/training/cacheContract.mjs');
+const { trainingMasteryMinimum } = await load('src/lib/training/sessionAttemptContract.mjs');
+const { buildTrainingQuestionSnapshot } = await load('src/lib/training/trainingAttemptDelivery.mjs');
 
 const USER_ID = '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e';
 const GAME_IDS = TRAINING_LIBRARY.map((game) => game.id);
@@ -153,7 +157,7 @@ test('Distinct math allocations replace serving eligibility, preserve predecesso
     }
 
     const seenAll = Array.from({ length: 60 }, (_, index) => ({
-      user_id: USER_ID, game_id: gameId, question_id: `curated_${gameId}_L1_math_${index}${suffix}`,
+      user_id: USER_ID, game_id: gameId, question_id: distinctMathQuestionId(gameId, 1, index, suffix),
     }));
     const older = Array.from({ length: 130 }, (_, index) => {
       const row = legacyRows[index % legacyRows.length];
@@ -173,6 +177,135 @@ test('Distinct math allocations replace serving eligibility, preserve predecesso
     assert.equal(mastery.response.body.questions.length, 30);
     assert.equal(new Set(mastery.response.body.questions.map(({ question }) => question)).size, 30, gameId);
   }
+});
+
+for (const [gameId, variant] of [
+  ['mtt-023', 'nlh'], ['cash-016', 'nlh'], ['mtt-022', 'nlh'],
+  ['adv-013', 'nlh'], ['cash-005', 'plo4'],
+]) {
+  test(`${gameId} deals 20 distinct signed problems after the player's finite math curriculum runs out`, async (t) => {
+    const suffix = distinctMathCurriculumSuffix(gameId, variant);
+    const curriculumIds = Array.from({ length: 60 }, (_, i) => distinctMathQuestionId(gameId, 1, i, suffix));
+    for (const seenCount of [60, 59]) {
+      await t.test(`${seenCount} of 60 prior problems and a cold cache`, async () => {
+        // The seen-history PostgREST cap is 2,000; older curricula must not crowd out this level.
+        const unrelatedIds = gameId === 'mtt-023'
+          ? Array.from({ length: 2001 }, (_, i) => `legacy_${gameId}_${i}`) : [];
+        const history = [...unrelatedIds, ...curriculumIds.slice(0, seenCount)].map((questionId) => ({
+          user_id: USER_ID, game_id: gameId, question_id: questionId,
+        }));
+        const db = createInMemorySupabase({ tables: { user_seen_questions: history } });
+        const delivered = await requestCampaignBatch(gameId, 1, 'grouped', db);
+        assertHonestCuratedBatch(delivered, gameId);
+        const questions = delivered.response.body.questions;
+        const issued = new Set(questions.map((question) => question.id));
+        assert.equal(issued.size, 20);
+        assert.equal(new Set(questions.map((question) => question.question)).size, 20);
+        for (const id of issued) assert.ok(curriculumIds.includes(id), id);
+        if (seenCount === 59) assert.equal(questions[0].id, curriculumIds[59], 'the last unseen problem comes first');
+      });
+    }
+  });
+}
+
+for (const [gameId, authoredSeat, wrongSeat] of [['mtt-023', 'BTN', 'BB'], ['cash-016', 'BB', 'BTN']]) {
+  test(`${gameId} single-question fallback binds distinct ordinals and recovers the issued problem`, async (t) => {
+    // Use the same rotation on every request to make an accidental duplicate deterministic.
+    t.mock.method(Math, 'random', () => 0);
+    const suffix = distinctMathCurriculumSuffix(gameId, 'nlh');
+    const history = Array.from({ length: 60 }, (_, index) => ({
+      user_id: USER_ID, game_id: gameId, question_id: distinctMathQuestionId(gameId, 1, index, suffix),
+    }));
+    const db = createInMemorySupabase({ tables: { user_seen_questions: history } });
+    const sessionId = randomUUID();
+    const single = async (ordinal) => {
+      const { response } = await invokeGetQuestion({
+        db, authUserId: USER_ID, query: {
+          gameId, level: '1', variant: 'nlh', targetPositions: authoredSeat,
+          difficulty: 'grouped', sessionId, handOrdinal: String(ordinal),
+        },
+      });
+      assert.equal(response.statusCode, 200, JSON.stringify(response.body).slice(0, 300));
+      const question = response.body.question;
+      assert.ok(question.id.endsWith(suffix));
+      assert.equal(question.scenario.heroPosition, authoredSeat);
+      assert.equal(question._gradingContext.handOrdinal, ordinal);
+      assert.ok(question._gradingContext.receipt);
+      return question;
+    };
+    const first = await single(1);
+    const second = await single(2);
+    assert.notEqual(first.id, second.id);
+    assert.notEqual(first.question, second.question);
+    assert.equal((await single(1)).id, first.id);
+    assert.equal((await single(2)).id, second.id);
+    assert.equal(db.tables.get('training_attempt_hands').length, 2);
+  });
+
+  test(`${gameId} refuses the wrong explicit seat on both serving routes with cold and populated caches`, async () => {
+    const seed = await requestCampaignBatch(gameId, 1);
+    const rows = seed.db.tables.get('training_question_cache');
+    assert.ok(rows.length && rows.every((row) => row.question_data.scenario.heroPosition === authoredSeat));
+    for (const cache of [[], rows]) {
+      for (const invoke of [invokeBatchPreload, invokeGetQuestion]) {
+        const db = createInMemorySupabase({ tables: { training_question_cache: cache } });
+        const { response } = await invoke({
+          db, authUserId: USER_ID, query: {
+            gameId, level: '1', variant: 'nlh', targetPositions: wrongSeat,
+            difficulty: 'grouped', sessionId: randomUUID(), count: '20',
+          },
+        });
+        assert.equal(response.statusCode, 422);
+        assert.equal(response.body.code, 'TRAINING_ATTEMPT_SELECTION_INVALID');
+        assert.match(response.body.error, new RegExp(`\\b${authoredSeat}\\b`));
+        assert.equal((db.tables.get('training_attempt_hands') || []).length, 0);
+      }
+    }
+  });
+}
+
+test('all 60 authored PLO cash problems remain campaign-eligible at every level', async () => {
+  const gameId = 'cash-005';
+  const suffix = distinctMathCurriculumSuffix(gameId, 'plo4');
+  for (let level = 1; level <= 12; level += 1) {
+    const seen = Array.from({ length: 60 }, (_, slot) => ({
+      user_id: USER_ID, game_id: gameId, question_id: distinctMathQuestionId(gameId, level, slot, suffix),
+    }));
+    const db = createInMemorySupabase({ tables: { user_seen_questions: seen } });
+    const { response, refusalLine } = await requestCampaignBatch(gameId, level, 'grouped', db);
+    assert.equal(response.statusCode, 200, `Level ${level}: ${JSON.stringify(response.body).slice(0, 200)}`);
+    assert.equal(refusalLine, null, `Level ${level}: ${refusalLine}`);
+    assert.equal(new Set(response.body.questions.map((question) => question.id)).size, trainingMasteryMinimum(level));
+  }
+});
+
+test('PLO cash slot 58 replaces only its old cache identity and leaves its historical snapshot intact', async () => {
+  const gameId = 'cash-005';
+  const suffix = distinctMathCurriculumSuffix(gameId, 'plo4');
+  const oldId = `curated_${gameId}_L1_math_58${suffix}`;
+  const correctedId = distinctMathQuestionId(gameId, 1, 58, suffix);
+  const seen = Array.from({ length: 60 }, (_, slot) => ({
+    user_id: USER_ID, game_id: gameId, question_id: `curated_${gameId}_L1_math_${slot}${suffix}`,
+  }));
+  const seed = createInMemorySupabase({ tables: { user_seen_questions: seen } });
+  await requestCampaignBatch(gameId, 1, 'grouped', seed);
+  const corrected = seed.tables.get('training_question_cache').find((row) => row.question_id === correctedId);
+  assert.ok(corrected && correctedId !== oldId, 'the corrected slot should be the only unseen problem');
+  const oldQuestion = { ...corrected.question_data, id: oldId };
+  const oldRow = { ...corrected, question_id: oldId, question_data: oldQuestion };
+  const oldSnapshot = buildTrainingQuestionSnapshot({ canonicalQuestion: oldQuestion, gameId, level: 1 });
+  const config = pioQueryService.getGameConfig(gameId);
+  assert.deepEqual(filterCachedRowsForGame([oldRow, corrected], config), [corrected]);
+  const db = createInMemorySupabase({ tables: {
+    training_question_cache: [oldRow], training_question_snapshots: [oldSnapshot], user_seen_questions: seen,
+  } });
+  const { response } = await requestCampaignBatch(gameId, 1, 'grouped', db);
+  assert.equal(response.statusCode, 200);
+  const ids = response.body.questions.map((question) => question.id);
+  assert.ok(ids.includes(correctedId));
+  assert.ok(!ids.includes(oldId));
+  assert.deepEqual(db.tables.get('training_question_cache').find((row) => row.question_id === oldId), oldRow);
+  assert.deepEqual(db.tables.get('training_question_snapshots').find((row) => row.snapshot_key === oldSnapshot.snapshot_key), oldSnapshot);
 });
 
 for (const gameId of PREFLOP_LOCAL_RANGE_GAMES) {

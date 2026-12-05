@@ -4,6 +4,7 @@ import { Play, X } from 'lucide-react';
 import TrainingLobbyDialog from './TrainingLobbyDialog';
 import styles from './TrainingLobby.module.css';
 import { SD_HEADER_HELP_ICON } from '../../smarterdesign/headerHelp';
+import { trainingLobbyReplayFocus } from '../../../lib/training/trainingPresets.mjs';
 
 export default function TrainingLobbyHeader({
   heroGame,
@@ -38,7 +39,7 @@ export default function TrainingLobbyHeader({
           data-continue-training-cta={continueTarget?.game ? 'true' : undefined}
           disabled={!primaryGame}
           title={primaryGame?.name}
-          onClick={() => onPlayGame(primaryGame, continueTarget?.preset)}
+          onClick={() => onPlayGame(primaryGame, trainingLobbyReplayFocus(continueTarget))}
         >
           <Play aria-hidden="true" /><span>{actionLabel}</span>
         </button>

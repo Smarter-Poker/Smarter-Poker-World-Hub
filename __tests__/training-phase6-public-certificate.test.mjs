@@ -9,6 +9,11 @@ import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
 import { readDeploymentIdentity } from '../scripts/training-phase6-production-delivery-attestation.mjs';
+import { planCatalogResume } from '../scripts/ci/training-catalog-resume.mjs';
+import {
+  buildTrainingReleaseJobs, resolveTrainingReleasePlan, validateTrainingReleaseRequest,
+  writeTrainingReleaseOutputs,
+} from '../scripts/ci/training-catalog-release-plan.mjs';
 const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), TEST_USER_EMAIL: 'configured', TEST_USER_PASSWORD: 'fixture', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app' };
 test('fixed designated audit identity and refusal boundaries', () => {
   assert.equal(validateConfig(base).expectedSha, base.EXPECTED_SHA);
@@ -39,7 +44,16 @@ test('workflow connects maintained public collector without exporting session or
   assert.match(workflow, /node scripts\/ci\/training-phase6-public-certificate.mjs/);
   assert.match(workflow, /vars.TEST_USER_EMAIL \|\| secrets.TEST_USER_EMAIL/);
   assert.match(workflow, /verify_recovery:[\s\S]*?type: boolean/);
-  assert.match(workflow, /TRAINING_VERIFY_RECOVERY: \$\{\{ inputs.verify_recovery \}\}/);
+  assert.match(workflow, /REQUESTED_VERIFY_RECOVERY: \$\{\{ inputs.verify_recovery \}\}/);
+  assert.match(workflow, /TRAINING_VERIFY_RECOVERY: \$\{\{ matrix.verify_recovery \}\}/);
+  assert.match(workflow, /push:\s+branches: \[main\]\s+paths: \['\.github\/training-release-verification\.json'\]/);
+  assert.match(workflow, /test "\$GITHUB_REF_PROTECTED" = true/);
+  assert.match(workflow, /request_file=\.github\/training-release-verification\.json/);
+  assert.match(workflow, /git diff --name-only HEAD\^1 HEAD -- "\$request_file"/);
+  assert.match(workflow, /\[ "\$previous" = "\$requested" \]/);
+  assert.match(workflow, /group: training-phase6-public-certificate\s+cancel-in-progress: false/);
+  assert.match(workflow, /fail-fast: false\s+max-parallel: 1/);
+  assert.match(workflow, /name: training-phase6-public-\$\{\{ github.run_id \}\}-\$\{\{ github.run_attempt \}\}\$\{\{ matrix.artifact_suffix \}\}/);
   assert.match(source, /auth.getUser/);
   assert.match(source, /mode: 0o600/);
   assert.match(source, /runProductionDeliveryAttestation/);
@@ -266,7 +280,6 @@ test('Results recovery uses the dedicated header Back action and verifies catalo
 });
 
 test('resume selects only complete, requested production results at the requested viewport', async () => {
-  const { planCatalogResume } = await import('../scripts/ci/training-catalog-resume.mjs');
   const url = base.DEPLOYMENT_URL;
   const sha = base.EXPECTED_SHA;
   const target = { expected_sha: sha, deployment_url: url, verification: 'results-mobile',
@@ -296,7 +309,6 @@ test('resume selects only complete, requested production results at the requeste
 });
 
 test('resume binds cross-build credit to both deployments, individual games and a distinct runtime review', async () => {
-  const { planCatalogResume } = await import('../scripts/ci/training-catalog-resume.mjs');
   const target = { sha: base.EXPECTED_SHA, url: base.DEPLOYMENT_URL };
   const older = { sha: 'b'.repeat(40), url: 'https://hub-vanguard-old-smarter-poker.vercel.app' };
   const makeReport = (build, status) => ({ expectedSha: build.sha, viewport: 'desktop', requestedGames: ['a','b'],
@@ -368,4 +380,114 @@ test('practice recovery accepts a one-hand replay or a partially played replay, 
   assert.doesNotThrow(() => assertCatalogRecovery(result, id, expected));
   assert.throws(() => assertCatalogRecovery({ ...result, completion: { ...result.completion, practiceOnly: false } }, id, expected));
   assert.throws(() => assertCatalogRecovery({ ...result, completion: { ...result.completion, passed: false } }, id, expected));
+});
+
+test('a release covers every game exactly once per width with the targeted recovery and practice proofs', () => {
+  const ids = planCatalogResume({ verification: 'results-mobile', expected_sha: base.EXPECTED_SHA,
+    deployment_url: base.DEPLOYMENT_URL, reports: [] }).workflow_inputs.game_ids.split(',');
+  const jobs = buildTrainingReleaseJobs(ids);
+  assert.equal(ids.length, 107);
+  assert.equal(jobs.length, 10);
+  assert.equal(new Set(jobs.map(job => job.artifact_suffix)).size, jobs.length);
+  assert.ok(jobs.every(job => /^-[a-z0-9-]+$/.test(job.artifact_suffix)));
+  for (const width of ['mobile', 'desktop']) {
+    const results = jobs.filter(job => job.verification === 'results-' + width);
+    const all = results.flatMap(job => job.game_ids.split(','));
+    assert.deepEqual(all.toSorted(), ids.toSorted());
+    const recovery = results.filter(job => job.verify_recovery);
+    assert.equal(recovery.length, 1);
+    assert.deepEqual(recovery[0].game_ids.split(',').sort(), ['cash-001', 'mtt-013']);
+    assert.deepEqual(results.filter(job => !job.verify_recovery).map(job => job.game_ids.split(',').length), [35, 35, 35]);
+    const practice = jobs.filter(job => job.verification === 'replay-' + width);
+    assert.equal(practice.length, 1);
+    assert.equal(practice[0].game_ids, '');
+    assert.equal(practice[0].verify_recovery, false);
+  }
+  assert.throws(() => buildTrainingReleaseJobs([...ids, ids[0]]));
+  assert.throws(() => buildTrainingReleaseJobs(ids.filter(id => id !== 'cash-001')));
+});
+
+test('a release request accepts only the reviewed suite and request identifier', () => {
+  const declaration = JSON.parse(readFileSync(new URL('../.github/training-release-verification.json', import.meta.url)));
+  assert.doesNotThrow(() => validateTrainingReleaseRequest(declaration));
+  for (const invalid of [
+    {}, { ...declaration, suite: 'all-actions' }, { ...declaration, request: 'bad\nname' },
+    { ...declaration, deployment_url: 'https://example.org' },
+  ]) assert.throws(() => validateTrainingReleaseRequest(invalid));
+});
+
+test('a protected release waits for promotion and requires two healthy observations of the identical deployment', async () => {
+  const env = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_REF_PROTECTED: 'true', GITHUB_SHA: base.EXPECTED_SHA };
+  const current = {
+    status: 'ok', version: env.GITHUB_SHA, commitSha: env.GITHUB_SHA,
+    deploymentUrl: new URL(base.DEPLOYMENT_URL).hostname, deploymentId: 'dpl_abc123',
+    checks: { db: { status: 'ok' }, trainingGradingReceipt: { status: 'ok' } },
+  };
+  const old = { ...current, commitSha: 'b'.repeat(40) };
+  const changingId = { ...current, deploymentId: 'dpl_changing' };
+  const observations = [old, current, changingId, current, current];
+  let time = 0;
+  const dependencies = {
+    readRequest: async () => ({ request: 'release-test', suite: 'full-catalog' }),
+    now: () => time, sleep: async milliseconds => { time += milliseconds; },
+    fetchFn: async (address, options) => {
+      assert.equal(new URL(address).origin, 'https://smarter.poker');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.cache, 'no-store');
+      const health = observations.shift();
+      assert.ok(health, 'unexpected extra health lookup');
+      return { status: 200, json: async () => health };
+    },
+  };
+  const plan = await resolveTrainingReleasePlan(env, dependencies);
+  assert.deepEqual(observations, []);
+  assert.equal(plan.expected_sha, env.GITHUB_SHA);
+  assert.equal(plan.deployment_url, base.DEPLOYMENT_URL);
+  assert.equal(plan.matrix.include.length, 10);
+  for (const width of ['mobile', 'desktop']) {
+    const verification = 'results-' + width;
+    const expected = planCatalogResume({ verification, expected_sha: env.GITHUB_SHA, deployment_url: plan.deployment_url, reports: [] });
+    const assigned = plan.matrix.include.filter(job => job.verification === verification).flatMap(job => job.game_ids.split(','));
+    assert.deepEqual(assigned.toSorted(), expected.workflow_inputs.game_ids.split(',').sort());
+  }
+  const untrustedOrigin = { ...current, deploymentUrl: 'https://example.org' };
+  await assert.rejects(() => resolveTrainingReleasePlan(env, {
+    ...dependencies, fetchFn: async () => ({ status: 200, json: async () => untrustedOrigin }),
+  }));
+  await assert.rejects(() => resolveTrainingReleasePlan(env, {
+    ...dependencies, fetchFn: async () => ({ status: 200, json: async () => old }),
+  }), /deadline/);
+});
+
+test('manual certificate inputs keep their public artifact name and stay pinned to protected main', async () => {
+  const env = {
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main',
+    GITHUB_REF_PROTECTED: 'true', GITHUB_SHA: base.EXPECTED_SHA,
+    REQUESTED_EXPECTED_SHA: base.EXPECTED_SHA, REQUESTED_DEPLOYMENT_URL: base.DEPLOYMENT_URL,
+    REQUESTED_VERIFICATION: 'results-mobile', REQUESTED_GAME_IDS: 'cash-001,mtt-013',
+    REQUESTED_VERIFY_RECOVERY: 'true',
+  };
+  const plan = await resolveTrainingReleasePlan(env);
+  assert.deepEqual(plan.matrix.include, [{
+    verification: 'results-mobile', game_ids: 'cash-001,mtt-013',
+    verify_recovery: true, artifact_suffix: '',
+  }]);
+  assert.equal(plan.expected_sha, base.EXPECTED_SHA);
+  assert.equal(plan.deployment_url, base.DEPLOYMENT_URL);
+  const dir = await mkdtemp(join(process.cwd(), '.catalog-certificate-test-'));
+  try {
+    const file = join(dir, 'outputs');
+    await writeTrainingReleaseOutputs(file, plan);
+    const lines = readFileSync(file, 'utf8').trimEnd().split('\n');
+    assert.equal(lines.length, 3);
+    assert.ok(lines.includes('expected_sha=' + base.EXPECTED_SHA));
+    assert.ok(lines.includes('deployment_url=' + base.DEPLOYMENT_URL));
+    assert.deepEqual(JSON.parse(lines.find(line => line.startsWith('matrix=')).slice(7)), plan.matrix);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+  for (const overrides of [
+    { GITHUB_REF: 'refs/heads/topic' }, { GITHUB_REF_PROTECTED: 'false' },
+    { GITHUB_EVENT_NAME: 'pull_request' }, { REQUESTED_EXPECTED_SHA: 'b'.repeat(40) },
+    { REQUESTED_DEPLOYMENT_URL: 'https://example.org' },
+    { REQUESTED_VERIFICATION: 'results-mobile\ninjected=true' },
+  ]) await assert.rejects(() => resolveTrainingReleasePlan({ ...env, ...overrides }));
 });

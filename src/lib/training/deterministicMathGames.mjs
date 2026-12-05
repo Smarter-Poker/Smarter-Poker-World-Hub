@@ -587,7 +587,9 @@ export function buildPlo4CashMathDrill(index = 0, level = 1) {
   const ansText = `Raise to ${pl.maxRaiseTo} BB`;
   const d1 = `Raise to ${+(spot.potBefore + 2 * spot.villainBet).toFixed(1)} BB`;
   const d2 = `Raise to ${+(spot.potBefore + spot.villainBet).toFixed(1)} BB`;
-  const d3 = `Raise to ${+(4 * spot.villainBet + spot.potBefore).toFixed(1)} BB`;
+  const overPotRaise = pl.maxRaiseTo + spot.villainBet;
+  const alternativeRaise = overPotRaise > 100 ? pl.maxRaiseTo - spot.villainBet / 2 : overPotRaise;
+  const d3 = `Raise to ${+alternativeRaise.toFixed(1)} BB`;
   const raw = [ansText, d1, d2, d3];
   const shift = (index + level) % raw.length;
   const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];

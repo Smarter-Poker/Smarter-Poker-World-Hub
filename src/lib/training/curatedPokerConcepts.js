@@ -11,7 +11,7 @@
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
-import { distinctMathCurriculumSuffix } from './cacheContract.mjs';
+import { distinctMathCurriculumSuffix, distinctMathQuestionId } from './cacheContract.mjs';
 import {
   DISTINCT_MATH_CURRICULUM_SIZE,
   buildComboCountingDrill,
@@ -445,7 +445,7 @@ export function generateCuratedPokerConceptBatch({
       ? `_${String(heroPosition).toLowerCase()}`
       : '';
     const id = mathRevision
-      ? `curated_${gameId}_L${level}_math_${index}${mathRevision}`
+      ? distinctMathQuestionId(gameId, level, index, mathRevision)
       : `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
     if (excludedIds.has(id)) continue;
     const variantTitle = isFixedLimit
