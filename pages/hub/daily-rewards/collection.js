@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { useRef, useState } from 'react';
 import catalog from '../../../public/rewards/daily-v2/catalog.json';
 import styles from './collection.module.css';
@@ -67,7 +68,7 @@ export default function DailyRewardCollection() {
       <span>{item.label}</span>
     </button>;
   }
-  return <main className={styles.guide}>
+  return <><UniversalHeader pageDepth={2} /><main className={styles.guide}>
     <Head><title>Daily Reward Collection | Smarter.Poker</title></Head>
     <div className={styles.wrapper}>
       <a className={styles.back} href="/hub">‹ World Hub</a>
@@ -106,5 +107,5 @@ export default function DailyRewardCollection() {
         <img src={asset(selected.art)} alt="" width="220" height="156" />
         <h2 id="daily-collection-item">{selected.label}</h2><p>{selected.kind}</p><p>{selected.desc}</p></>}
     </dialog>
-  </main>;
+  </main></>;
 }
