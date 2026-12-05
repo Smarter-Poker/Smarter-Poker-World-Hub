@@ -8626,6 +8626,7 @@
             "src/lib/training/pioV31GameIds.mjs"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8708,6 +8709,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8776,6 +8778,7 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8823,6 +8826,7 @@
             "src/lib/training/trainingJourney.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8870,6 +8874,7 @@
             "src/lib/training/solverMatrixTrust.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8925,6 +8930,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8960,6 +8966,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -8999,6 +9006,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -9027,6 +9035,7 @@
         }
       },
       "existingTests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23206,6 +23215,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23251,6 +23261,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23304,6 +23315,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23340,6 +23352,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23386,6 +23399,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23435,6 +23449,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23463,6 +23478,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23498,6 +23514,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -23521,6 +23538,7 @@
         }
       },
       "existingTests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -124682,6 +124700,7 @@
     "__tests__/business-hub-guide-render.test.mjs",
     "__tests__/business-hub-guide.test.mjs",
     "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
+    "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
     "__tests__/daily-challenges-casino-realism.test.mjs",
     "__tests__/equity-calculator-header-fixes.test.mjs",
     "__tests__/every-glossary-term-has-a-page.law.test.mjs",
@@ -151056,6 +151075,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -159734,6 +159754,7 @@
         }
       ],
       "tests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/newsletter-v6-forensic-hardening.law.test.mjs",
@@ -174427,6 +174448,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/training-approved-art.test.mjs",
         "__tests__/training-approved-lobby-interactions.test.mjs",
@@ -190926,6 +190948,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
           "__tests__/training-journey-telemetry.test.mjs",
           "pages/api/games/[slug].js",
           "pages/api/training/get-question.js",
@@ -208866,6 +208889,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
           "__tests__/training-journey-telemetry.test.mjs",
           "pages/api/games/[slug].js",
           "pages/api/training/get-question.js",
