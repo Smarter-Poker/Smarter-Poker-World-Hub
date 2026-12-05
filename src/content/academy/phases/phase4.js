@@ -155,7 +155,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Wet / Dynamic Boards: Stormy Waters Full Of Draws',
         paragraphs: [
           'Now compare J♥ T♥ 8♠ (two-tone - two hearts, tightly connected middle cards). Here, dozens of hands already have two pair, sets, or straights (Q9, 97), AND dozens more have 8-out open-ended straight draws, 9-out flush draws, or 15-out combo draws!',
-          'That makes J♥ T♥ 8♠ a Wet, Dynamic board. Almost half the deck (any heart, A, K, Q, 9, 7, 6) dramatically shifts who holds the best hand on the turn.',
+          'That makes J♥ T♥ 8♠ a Wet, Dynamic board. More than half the deck (any heart, A, K, Q, 9, 7, 6) dramatically shifts who holds the best hand on the turn.',
         ],
         bullets: [
           'Wet/Dynamic hallmarks: Two-tone (2 of same suit) or monotone (3 of same suit), connected middle cards (J-T-8, T-9-7, 9-8-6), where callers smash straight/flush/two-pair combos.',
@@ -285,7 +285,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Nut Advantage: Who Holds More Unbeatable Monsters?',
         paragraphs: [
           'Nut Advantage asks a different question: who holds a higher share of the ABSOLUTE STRONGEST hands (sets, two pairs, straights, flushes) at the very top of their range?',
-          'Now flip the flop to 7♥ 6♣ 5♦ after UTG opens and BB calls! UTG still holds overpairs (AA, KK, QQ), so overall equity is close - YET the Big Blind holds ALL the 98s, 84s, 76s, 65s, 75s, and 55/66/77 combos! The Big Blind owns a huge NUT ADVANTAGE on 7-6-5.',
+          'Now flip the flop to 7♥ 6♣ 5♦ after UTG opens and BB calls! UTG still holds overpairs (AA, KK, QQ), so overall equity is close - YET the Big Blind holds ALL the 98s, 84s, 76s, 65s, 75s, and 55 combos! The Big Blind owns a huge NUT ADVANTAGE on 7-6-5.',
         ],
         bullets: [
           'High Nut Advantage → Unlock BIGGER bets (75%-150% overbets) because your top-end monsters cannot be beaten by villain’s capped range.',
@@ -478,7 +478,7 @@ export const PHASE_4_LESSONS = Object.freeze({
           `Keeps Worse Hands Calling Your Value: When you DO hold KQ or AA on K-8-3, a 75% pot bet scares away 8x, 3x, and 66. A 33% pot bet charges only ${REQ_EQ_THIRD} equity, coaxing stubborn calls from weaker pairs and backdoor floats.`,
           `Forces Villain To Defend ${MDF_THIRD} Of Their Range: Against a 1/3 pot bet, Minimum Defense Frequency is ${MDF_THIRD} - most low-stakes players over-fold on dry high boards, making small C-bets auto-profit.`,
         ],
-        cards: ['Ah', '7d', '2c', 'Ks', '8c', '3d'],
+        cards: ['As', '7d', '2c', 'Kh', '8c', '3d'],
         mathBox: {
           formula: '1/3 Pot C-Bet Economics: Bluff Break-Even vs Defender MDF',
           inputs: 'Bet 1/3 pot on dry high board (e.g., 2BB into 6BB pot)',
@@ -792,7 +792,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         mathBox: {
           formula: '3-Street Pot Escalation (Fast-Play vs Slow-Play)',
           inputs: '6BB flop pot: Betting about 70% on Flop + Turn + River vs Checking Flop then betting Turn + River',
-          result: 'Fast-play builds a about 100BB river pot | Checking flop caps the final pot around about 30BB-40BB (60%+ value lost!)',
+          result: 'Fast-play builds about an 83BB river pot | Checking flop caps the final pot around 35BB (more than half the value lost!)',
         },
       },
       {
@@ -859,7 +859,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         mathBox: {
           formula: 'Thin Value River Threshold (Value Bet + Fold To Raise)',
           inputs: 'Bet 50% pot on river: if villain calls and you win 60% of called showdowns',
-          result: 'Win 60% × (+0.5 pot) − Lose 40% × (−0.5 pot) = +0.10 pot pure extra EV vs checking!',
+          result: 'Win 60% × (+0.5 pot) − Lose 40% × (0.5 pot) = +0.10 pot pure extra EV vs checking!',
         },
       },
       {
@@ -1062,7 +1062,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         ],
         bullets: [
           'Prime Flop Semi-Bluffs: Flush draws (especially Nut Flush Draws like A♠ 5♠), Open-Ended Straight Draws (J-T on Q-9-3), and Combo Draws (8♠ 7♠ on 9♠ 6♠ 2♦).',
-          'Prefer Calling Over Raising: Medium pair + weak draw (e.g., 8♠ 7♠ on 8♥ 6♠ 2♣) - you already have showdown value, so avoid getting blown off your equity by a 3-bet.',
+          'Prefer Calling Over Raising: Medium pair + weak draw (e.g., 8♠ 7♠ on T♥ 8♣ 6♠) - you already have showdown value, so avoid getting blown off your equity by a 3-bet.',
         ],
       },
     ],
