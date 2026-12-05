@@ -111,6 +111,8 @@ export default function DailyPassport() {
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
   const [older, setOlder] = useState([]);
+  const [legacyRows, setLegacyRows] = useState(null);
+  const [legacyEnd, setLegacyEnd] = useState(false);
   const [historyEnd, setHistoryEnd] = useState(false);
   const sequence = useRef(0);
   const activeId = useRef(userId);
@@ -155,6 +157,8 @@ export default function DailyPassport() {
     activeId.current = userId;
     setRecord(null);
     setOlder([]);
+    setLegacyRows(null);
+    setLegacyEnd(false);
     setHistoryEnd(false);
     setIssue("");
     setBusy(false);
@@ -188,7 +192,13 @@ export default function DailyPassport() {
         setRecord({ userId: idAtClick, state });
       }
     } catch (error) {
-      if (activeId.current === idAtClick) setIssue(error.message);
+      if (activeId.current === idAtClick) {
+        if (error.rewardState) {
+          sequence.current += 1;
+          setRecord({ userId: idAtClick, state: error.rewardState });
+        }
+        setIssue(error.message);
+      }
     } finally {
       if (activeId.current === idAtClick) setBusy(false);
     }
@@ -238,7 +248,28 @@ export default function DailyPassport() {
           },
         ]
       : []);
-  const owned = [...new Set(account?.owned || [])].map(lookup).filter(Boolean);
+  const owned = [...new Set(account?.owned || [])]
+    .map(lookup)
+    .filter((item) => item?.group === "hub");
+  async function readLegacy() {
+    if (busy || !userId) return;
+    setBusy(true);
+    setIssue("");
+    try {
+      const page = await requestPassport("legacy", {
+        date: legacyRows?.at(-1)?.date,
+      });
+      if (activeId.current === userId) {
+        const rows = page.legacyHistory || [];
+        setLegacyRows((previous) => [...(previous || []), ...rows]);
+        setLegacyEnd(new Set(rows.map((r) => r.date)).size < 28);
+      }
+    } catch (error) {
+      if (activeId.current === userId) setIssue(error.message);
+    } finally {
+      if (activeId.current === userId) setBusy(false);
+    }
+  }
   const currentHonors = (account?.receipt?.items || [])
     .map(lookup)
     .filter((item) => item?.kind === "Engraved Recognition");
@@ -480,6 +511,37 @@ export default function DailyPassport() {
                       </li>
                     ))}
                   </ol>
+                )}
+                {legacyRows && (
+                  <section>
+                    <h3>Saved Login Rewards</h3>
+                    {legacyRows.length === 0 ? (
+                      <p>No Earlier Login Credits Were Found.</p>
+                    ) : (
+                      <ol className={styles.history}>
+                        {legacyRows.map((r) => (
+                          <li key={r.reference || r.claimedAt}>
+                            <div>
+                              <b>{r.diamonds} Diamonds</b>
+                              <span>{r.date}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                )}
+                {!legacyEnd && (
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    disabled={busy}
+                    onClick={readLegacy}
+                  >
+                    {legacyRows
+                      ? "Earlier Login Credits"
+                      : "Saved Login Rewards"}
+                  </button>
                 )}
                 {!historyEnd && newest.length >= 28 && (
                   <button

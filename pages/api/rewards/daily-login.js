@@ -214,7 +214,8 @@ export default async function handler(req, res) {
     if (before != null && (typeof before !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(before))) {
         return res.status(400).json({ success: false, error: 'Invalid History Date' });
     }
-    const action = before ? 'history' : passportAction(req.method, req.body);
+    const legacyHistory = req.method === 'GET' && req.query?.legacy === '1';
+    const action = legacyHistory ? 'legacy' : (before ? 'history' : passportAction(req.method, req.body));
     if (!action) return res.status(400).json({ success: false, error: 'Unknown Passport Action' });
     const item = req.body?.item;
     const rewardDate = req.body?.date;
@@ -244,14 +245,15 @@ export default async function handler(req, res) {
     const { data: passport, error: passportError } = await member.rpc('sp_daily_rewards_v1', {
         p_lane: 'hub', p_action: action,
         ...(action === 'claim' ? { p_day: rewardDate, p_item: item } : {}),
-        ...(action === 'history' ? { p_day: before } : {}),
+        ...((action === 'history' || legacyHistory) && before ? { p_day: before } : {}),
         ...(action === 'equip' ? { p_item: item } : {})
     });
     if (passportError && hasPassportMigration(passportError)) {
         return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
     }
     if (!passportError && passport?.program === 'daily_v1') {
-        return res.status(200).json({ ...passport, success: true, awarded: 0, diamondsAwarded: 0 });
+        const success = passport.ok !== false;
+        return res.status(success ? 200 : 409).json({ ...passport, success, awarded: 0, diamondsAwarded: 0 });
     }
     if (!passportError && passport?.program !== 'legacy') {
         return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
