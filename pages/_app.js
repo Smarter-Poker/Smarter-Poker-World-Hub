@@ -145,7 +145,6 @@ import { UnreadProvider } from '../src/hooks/useUnreadCount';
 import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
-import PassportVisit from '../src/components/rewards/PassportVisit';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
 import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkModal';
 import { PushProvider } from '../src/contexts/PushContext';
@@ -234,6 +233,7 @@ const GlobalNotificationPrompt = dynamic(
   () => import('../src/components/ui/GlobalNotificationPrompt'),
   { ssr: false, loading: () => null }
 );
+const PassportVisit = dynamic(() => import('../src/components/rewards/PassportVisit'), { ssr: false, loading: () => null });
 const WorldHubVisitTracker = dynamic(() => import('../src/world/WorldHubVisitTracker'), {
   ssr: false,
   loading: () => null,

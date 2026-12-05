@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   passportAction,
+  recognitionDay,
   isPassportVisit,
   chicagoRewardDate,
   hasPassportMigration,
@@ -63,4 +64,17 @@ test("only the specific not-yet-installed public RPC allows legacy routing", () 
     { code: "42501" },
   ])
     assert.ok(hasPassportMigration(e));
+});
+
+test("recognition inscriptions follow the actual receipt and every later earned anniversary", () => {
+  const repeat = { kind: "Engraved Recognition", firstDay: 730 };
+  assert.equal(recognitionDay(repeat, 1094), 730);
+  assert.equal(recognitionDay(repeat, 1095), 1095);
+  assert.equal(recognitionDay(repeat, 1095, 730), 730);
+  assert.equal(recognitionDay(repeat, 729), undefined);
+  assert.equal(
+    recognitionDay({ kind: "Engraved Recognition", firstDay: 60 }, 1095),
+    60,
+  );
+  assert.equal(recognitionDay({ kind: "Passport Stamp" }, 1095), undefined);
 });

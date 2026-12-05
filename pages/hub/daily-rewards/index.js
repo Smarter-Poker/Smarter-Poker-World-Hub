@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAvatar } from "../../../src/contexts/AvatarContext";
 import UniversalHeader from "../../../src/components/ui/UniversalHeader";
 import { requestPassport } from "../../../src/lib/rewards/passportClient";
+import PassportStudy from "../../../src/components/rewards/PassportStudy";
+import { recognitionDay } from "../../../src/lib/rewards/passportMember.mjs";
 import styles from "../../../src/components/rewards/Passport.module.css";
 
 const images = "/rewards/daily-v2/";
@@ -23,7 +25,16 @@ function RewardImage({ item, small = false }) {
   );
 }
 
-function InfoDialog({ item, day, onClose }) {
+function InfoDialog({
+  item,
+  day,
+  upcoming,
+  owned,
+  equipped,
+  busy,
+  onEquip,
+  onClose,
+}) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -52,13 +63,36 @@ function InfoDialog({ item, day, onClose }) {
         ×
       </button>
       <RewardImage item={item} />
+      {item.kind === "Engraved Recognition" && day && (
+        <span className={styles.engraving}>
+          World Hub · {day.toLocaleString("en-US")} Visits
+          {day % 365 === 0 ? " · Year " + day / 365 : ""}
+        </span>
+      )}
       <h2 id="passport-art-title">{item.label}</h2>
       {day && (
         <p className={styles.kicker}>
-          World Hub · Visit {day.toLocaleString("en-US")}
+          World Hub · {upcoming ? "Upcoming Visit " : "Visit "}
+          {day.toLocaleString("en-US")}
         </p>
       )}
       <p>{item.desc}</p>
+      {owned && item.kind === "Passport Stamp" && (
+        <PassportStudy key={item.id} slot={item.firstDay} />
+      )}
+      {owned &&
+        ["Cabinet Display", "Permanent Cosmetic"].includes(item.kind) && (
+          <p>
+            <button
+              type="button"
+              disabled={busy || equipped}
+              className={styles.primary}
+              onClick={() => onEquip(item.id)}
+            >
+              {equipped ? "Currently Equipped" : "Equip This Item"}
+            </button>
+          </p>
+        )}
       <Link href={guide} className={styles.link}>
         Explore The Reward Collection
       </Link>
@@ -76,6 +110,8 @@ export default function DailyPassport() {
   const [issue, setIssue] = useState("");
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [older, setOlder] = useState([]);
+  const [historyEnd, setHistoryEnd] = useState(false);
   const sequence = useRef(0);
   const activeId = useRef(userId);
   const account = record && record.userId === userId ? record.state : null;
@@ -118,6 +154,8 @@ export default function DailyPassport() {
   useEffect(() => {
     activeId.current = userId;
     setRecord(null);
+    setOlder([]);
+    setHistoryEnd(false);
     setIssue("");
     setBusy(false);
     setDetail(null);
@@ -137,13 +175,14 @@ export default function DailyPassport() {
     };
   }, [userId, refresh]);
 
-  async function claim(date, id) {
-    if (busy || !userId || !canonicalDate.test(date)) return;
+  async function grant(action, date, id) {
+    if (busy || !userId || (action === "claim" && !canonicalDate.test(date)))
+      return;
     setBusy(true);
     setIssue("");
     const idAtClick = userId;
     try {
-      const state = await requestPassport("claim", { date, item: id });
+      const state = await requestPassport(action, { date, item: id });
       if (activeId.current === idAtClick) {
         sequence.current += 1;
         setRecord({ userId: idAtClick, state });
@@ -159,7 +198,35 @@ export default function DailyPassport() {
   const day = Math.max(0, Number(account?.day) || 0);
   const slot = Math.max(1, Number(account?.slot) || ((day - 1 + 28) % 28) + 1);
   const hero = (enrolled && lookup("stamp-" + slot)) || defaultStamp;
-  const receipts = Array.isArray(account?.history) ? account.history : [];
+  const newest = Array.isArray(account?.history) ? account.history : [];
+  const receipts = [
+    ...new Map([...older, ...newest].map((r) => [r.date, r])).values(),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const earned = Math.max(
+    0,
+    ...newest.map((r) => Number(r.day) || 0),
+    day - (account?.claimed ? 0 : 1),
+  );
+  const worn = new Set((account?.equipped || []).map((entry) => entry.item));
+  const firstSlot = 1 + 7 * Math.floor((slot - 1) / 7);
+  async function earlier() {
+    if (busy || !userId || !receipts.length) return;
+    const before = receipts[receipts.length - 1].date;
+    setBusy(true);
+    setIssue("");
+    try {
+      const response = await requestPassport("history", { date: before });
+      if (activeId.current === userId) {
+        const rows = (response.history || []).filter((r) => r.date < before);
+        setOlder((old) => [...old, ...rows]);
+        setHistoryEnd(rows.length < 28);
+      }
+    } catch (error) {
+      if (activeId.current === userId) setIssue(error.message);
+    } finally {
+      if (activeId.current === userId) setBusy(false);
+    }
+  }
   const pending =
     account?.pendingChoices ||
     (account?.choicePending
@@ -172,6 +239,9 @@ export default function DailyPassport() {
         ]
       : []);
   const owned = [...new Set(account?.owned || [])].map(lookup).filter(Boolean);
+  const currentHonors = (account?.receipt?.items || [])
+    .map(lookup)
+    .filter((item) => item?.kind === "Engraved Recognition");
   const retry = () => {
     setRevision((n) => n + 1);
     refresh();
@@ -202,7 +272,7 @@ export default function DailyPassport() {
                 {enrolled && day
                   ? "Chapter " +
                     account.chapter +
-                    " · Visit " +
+                    (account.claimed ? " · Visit " : " · Upcoming Visit ") +
                     day.toLocaleString("en-US")
                   : "Passport Collection"}
               </p>
@@ -220,6 +290,7 @@ export default function DailyPassport() {
                 setDetail({
                   item: lookup(hero.id) || hero,
                   day: enrolled && day,
+                  upcoming: enrolled && !account.claimed,
                 })
               }
               aria-label={"Inspect " + hero.label}
@@ -266,6 +337,65 @@ export default function DailyPassport() {
           )}
           {enrolled && (
             <>
+              {currentHonors.length > 0 && (
+                <section className={styles.panel}>
+                  <p className={styles.kicker}>World Hub Recognition</p>
+                  {currentHonors.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={styles.tile}
+                      onClick={() =>
+                        setDetail({ item, day: account.receipt.day })
+                      }
+                    >
+                      <RewardImage item={item} small />
+                      <strong>{item.label}</strong>
+                      <span>
+                        {account.receipt.day.toLocaleString("en-US")} Visits
+                      </span>
+                    </button>
+                  ))}
+                </section>
+              )}
+              <section className={styles.panel}>
+                <p className={styles.kicker}>Visit Passport</p>
+                <h2>Chapter {account.chapter}</h2>
+                <div className={styles.strip}>
+                  {Array.from({ length: 7 }, (_, i) => firstSlot + i).map(
+                    (s) => {
+                      const item = lookup("stamp-" + s),
+                        ordinal = day + s - slot;
+                      return item ? (
+                        <button
+                          key={s}
+                          type="button"
+                          aria-current={s === slot ? "true" : undefined}
+                          aria-label={"Visit " + ordinal + " · " + item.label}
+                          onClick={() =>
+                            setDetail({
+                              item,
+                              day: ordinal,
+                              upcoming: ordinal > earned,
+                            })
+                          }
+                        >
+                          <img
+                            src={images + item.art + ".webp"}
+                            alt=""
+                            width="50"
+                            height="50"
+                          />
+                          {ordinal.toLocaleString("en-US")}
+                        </button>
+                      ) : null;
+                    },
+                  )}
+                </div>
+                <p className={styles.stripCaption}>
+                  {earned.toLocaleString("en-US")} Qualifying Visits
+                </p>
+              </section>
               {pending.map((offer) => (
                 <section className={styles.panel} key={offer.date}>
                   <p className={styles.kicker}>
@@ -281,7 +411,7 @@ export default function DailyPassport() {
                           type="button"
                           disabled={busy}
                           className={styles.tile}
-                          onClick={() => claim(offer.date, id)}
+                          onClick={() => grant("claim", offer.date, id)}
                         >
                           <RewardImage item={item} small />
                           <span>{item.label}</span>
@@ -294,13 +424,22 @@ export default function DailyPassport() {
               {owned.length > 0 && (
                 <section className={styles.panel}>
                   <h2>My Collection</h2>
-                  <div className={styles.grid}>
+                  <div
+                    className={
+                      styles.grid +
+                      (worn.has("shelf-shelfgallery")
+                        ? " " + styles.gallery
+                        : "")
+                    }
+                  >
                     {owned.map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         className={styles.tile}
-                        onClick={() => setDetail({ item })}
+                        onClick={() =>
+                          setDetail({ item, day: recognitionDay(item, earned) })
+                        }
                       >
                         <RewardImage item={item} small />
                         <span>{item.label}</span>
@@ -342,6 +481,16 @@ export default function DailyPassport() {
                     ))}
                   </ol>
                 )}
+                {!historyEnd && newest.length >= 28 && (
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    disabled={busy}
+                    onClick={earlier}
+                  >
+                    Earlier Receipts
+                  </button>
+                )}
               </section>
             </>
           )}
@@ -354,7 +503,18 @@ export default function DailyPassport() {
             </Link>
           </nav>
         </div>
-        {detail && <InfoDialog {...detail} onClose={() => setDetail(null)} />}
+        {detail && (
+          <InfoDialog
+            {...detail}
+            owned={
+              !detail.upcoming && owned.some((x) => x.id === detail.item.id)
+            }
+            equipped={worn.has(detail.item.id)}
+            busy={busy}
+            onEquip={(id) => grant("equip", null, id)}
+            onClose={() => setDetail(null)}
+          />
+        )}
       </main>
     </>
   );

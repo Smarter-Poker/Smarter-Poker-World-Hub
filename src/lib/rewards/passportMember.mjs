@@ -20,7 +20,7 @@ export function passportAction(method, body = {}) {
   if (method !== "POST") return null;
   // Pre-passport wallet clients POST without an explicit action. Never generate attendance.
   if (body?.action === undefined) return "status";
-  return ["status", "visit", "claim"].includes(body.action)
+  return ["status", "visit", "claim", "equip"].includes(body.action)
     ? body.action
     : null;
 }
@@ -30,4 +30,12 @@ export function hasPassportMigration(error) {
     error?.code === "PGRST202" &&
     /(?:public\.)?sp_daily_rewards_v1\b/.test(error.message || "")
   );
+}
+
+export function recognitionDay(item, earned, historicalDay) {
+  if (item?.kind !== "Engraved Recognition") return undefined;
+  if (Number.isInteger(historicalDay) && historicalDay > 0)
+    return historicalDay;
+  if (item.firstDay > earned) return undefined;
+  return item.firstDay === 730 ? Math.floor(earned / 365) * 365 : item.firstDay;
 }

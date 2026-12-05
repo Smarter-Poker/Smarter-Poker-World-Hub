@@ -210,11 +210,16 @@ export default async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     }
-    const action = passportAction(req.method, req.body);
+    const before = req.method === 'GET' ? req.query?.before : null;
+    if (before != null && (typeof before !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(before))) {
+        return res.status(400).json({ success: false, error: 'Invalid History Date' });
+    }
+    const action = before ? 'history' : passportAction(req.method, req.body);
     if (!action) return res.status(400).json({ success: false, error: 'Unknown Passport Action' });
     const item = req.body?.item;
     const rewardDate = req.body?.date;
-    if (action === 'claim' && (typeof item !== 'string' || !/^(?:cosmetic|shelf)-[a-z0-9-]{1,65}$/.test(item) || typeof rewardDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rewardDate))) {
+    const validItem = typeof item === 'string' && /^(?:cosmetic|shelf)-[a-z0-9-]{1,65}$/.test(item);
+    if ((action === 'equip' && !validItem) || (action === 'claim' && (!validItem || typeof rewardDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rewardDate)))) {
         return res.status(400).json({ success: false, error: 'Choose An Available Item And Reward Date' });
     }
 
@@ -238,7 +243,9 @@ export default async function handler(req, res) {
     });
     const { data: passport, error: passportError } = await member.rpc('sp_daily_rewards_v1', {
         p_lane: 'hub', p_action: action,
-        ...(action === 'claim' ? { p_day: rewardDate, p_item: item } : {})
+        ...(action === 'claim' ? { p_day: rewardDate, p_item: item } : {}),
+        ...(action === 'history' ? { p_day: before } : {}),
+        ...(action === 'equip' ? { p_item: item } : {})
     });
     if (passportError && hasPassportMigration(passportError)) {
         return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
