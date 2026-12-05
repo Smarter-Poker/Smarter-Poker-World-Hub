@@ -342,6 +342,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Home Games', '/hub/home-games'),
             createMenuItem.navigation('Session History', '/hub/session-history'),
             createMenuItem.navigation('Odds Calculator', '/hub/poker-tools'),
+            createMenuItem.navigation('World Hub Passport', '/hub/daily-rewards', MenuIcons.award),
             createMenuItem.navigation('Daily Freerolls', '/freerolls'),
             createMenuItem.navigation('Software Comparisons', '/compare'),
             createMenuItem.divider(),

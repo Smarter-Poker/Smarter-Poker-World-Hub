@@ -145,6 +145,7 @@ import { UnreadProvider } from '../src/hooks/useUnreadCount';
 import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
+import PassportVisit from '../src/components/rewards/PassportVisit';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
 import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkModal';
 import { PushProvider } from '../src/contexts/PushContext';
@@ -1465,6 +1466,7 @@ export default function App({ Component, pageProps }) {
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat />}
+                                  {automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>

@@ -1865,6 +1865,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
               {vipCaption}
             </div>
           </div>
+          <a className={styles.passportEntry} href="/hub/daily-rewards?from=wallet">World Hub Passport <span aria-hidden="true">›</span></a>
 
           {/* ENH-2: Search Bar */}
           <div className={styles.searchWrap}>
