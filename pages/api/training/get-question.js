@@ -26,7 +26,9 @@ import {
 } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
+  DISTINCT_MATH_CURRICULUM_SIZE,
   distinctMathCurriculumSuffix,
+  fixedMathSeatError,
   filterCachedRowsForGame,
   isAuditedTournamentChartScenarioHash,
   isDefaultPlo4Game,
@@ -559,6 +561,9 @@ export default async function handler(req, res) {
       ...(requestedBettingStructure ? { bettingStructure: requestedBettingStructure } : {}),
       ...(requestedFormat ? { format: requestedFormat } : {}),
     };
+    const mathRevision = distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'), {
+      targetStreet, bettingStructure: requestedBettingStructure,
+    });
     const handOrdinal = Math.min(
       trainingMasteryMinimum(level),
       Math.max(1, Number.parseInt(rawHandOrdinal, 10) || 1),
@@ -618,6 +623,7 @@ export default async function handler(req, res) {
         handOrdinal,
         config,
         questionSelection: attemptSelection,
+        includeAllocatedQuestionIds: Boolean(mathRevision),
       });
       if (hasExplicitSessionId) {
         try {
@@ -700,6 +706,11 @@ export default async function handler(req, res) {
       // and pre-validated (Phase 82 integrity audit: 0 issues across 27,413 rows).
       // Fresh-from-solver regeneration loses all of that pedagogical work, so
       // we try cache FIRST and fall back to engines only on cache miss.
+      const seatError = !requestedArtifactId && fixedMathSeatError(mathRevision, targetPositions);
+      if (seatError) {
+        return res.status(422).json({ success: false, code: 'TRAINING_ATTEMPT_SELECTION_INVALID', error: seatError });
+      }
+      const allocatedQuestionIds = new Set(recovered?.allocatedQuestionIds || []);
       let seenQuestionIds = [];
       let question = null;
       let canonicalPayload = null;
@@ -762,12 +773,14 @@ export default async function handler(req, res) {
       if (!question) {
         const seenPromise = userId
           ? runTrainingPersistenceQuery(
-              () => getSupabase()
-                .from('user_seen_questions')
-                .select('question_id')
-                .eq('user_id', userId)
-                .eq('game_id', gameId)
-                .limit(100),
+              () => {
+                  let query = getSupabase().from('user_seen_questions')
+                      .select('question_id').eq('user_id', userId).eq('game_id', gameId);
+                  // Older levels and retired revisions must not crowd a returning player's
+                  // current authored problems out of the bounded history read.
+                  if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${level}_math_%${mathRevision}`);
+                  return query.limit(100);
+              },
               { label: 'GetQuestion:seen-read' },
             ).catch((seenError) => {
               // Seen history is an optimization, not grading truth. Bound the wait
@@ -834,7 +847,8 @@ export default async function handler(req, res) {
         const eligibleCached = filterCachedRowsForGame(
           (cachedQuestions || [])
             .map((row) => ({ ...row, question_data: cacheQuestionFromRow(row) }))
-            .filter((row) => cacheRowIsServingEligible(row) && !seenQuestionIds.includes(row.question_id)),
+            .filter((row) => cacheRowIsServingEligible(row)
+              && !seenQuestionIds.includes(row.question_id) && !allocatedQuestionIds.has(row.question_id)),
           pioQueryService.getGameConfig(gameId),
         ).map((row) => ({
           ...row,
@@ -993,10 +1007,14 @@ export default async function handler(req, res) {
           const generated = await deterministicEngine.generateBatch({
             gameId,
             level: parseInt(level, 10),
-            count: gameMode === 'street' || handSelection !== 'all'
+            count: mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE
+              : gameMode === 'street' || handSelection !== 'all'
               ? Math.min(50, trainingMasteryMinimum(level) * 2)
               : 1,
-            seenIds: seenQuestionIds,
+            seenIds: [
+              ...seenQuestionIds.filter((id) => !mathRevision || !String(id).endsWith(mathRevision)),
+              ...allocatedQuestionIds,
+            ],
             gameConfig: pioConfig,
             targetStreet: targetStreet || undefined,
             targetPositions: (targetPositions && targetPositions.length > 0 ? targetPositions : scenarioConfig?.positions) || undefined,
@@ -1010,6 +1028,13 @@ export default async function handler(req, res) {
           const generatedCandidates = (generated || [])
             .map((candidate) => normalizeCampaignQuestionWithoutFabrication(candidate))
             .filter((candidate) => candidate && trainingQuestionMatchesSelection(candidate, attemptSelection));
+          if (mathRevision && generatedCandidates.length > 1) {
+            // Rotate through the finite pool, giving unseen eligible slots priority.
+            const offset = Math.floor(Math.random() * generatedCandidates.length);
+            generatedCandidates.push(...generatedCandidates.splice(0, offset));
+            const history = new Set(seenQuestionIds);
+            generatedCandidates.sort((a, b) => Number(history.has(a.id)) - Number(history.has(b.id)));
+          }
           for (const candidate of generatedCandidates) {
             try {
               const candidatePayload = buildCanonicalCandidate(candidate);

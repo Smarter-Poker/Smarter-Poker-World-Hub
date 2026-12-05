@@ -855,6 +855,7 @@ export async function recoverTrainingAttemptHand({
   parentAttemptId = null,
   config = {},
   questionSelection = null,
+  includeAllocatedQuestionIds = false,
 }) {
   if (!supabase || !userId || !clientSessionId || !gameId) {
     throw new TrainingAttemptDeliveryError('Training attempt recovery input is incomplete.', undefined, 500);
@@ -891,7 +892,26 @@ export async function recoverTrainingAttemptHand({
     { label: 'TrainingAttempt:recovery-hand-read' },
   );
   const hand = handResult.data || null;
-  if (!hand?.snapshot_key) return null;
+  if (!hand?.snapshot_key) {
+    if (!includeAllocatedQuestionIds) return null;
+    // History from older attempts can be reviewed. Questions already bound
+    // to another slot in this same attempt cannot be used for its next slot.
+    const allocated = await runTrainingPersistenceQuery(
+      () => supabase.from('training_attempt_hands')
+        .select('snapshot_key')
+        .eq('attempt_id', attemptId),
+      { label: 'TrainingAttempt:allocated-hands' },
+    );
+    const keys = (allocated.data || []).map((row) => row.snapshot_key);
+    if (!keys.length) return { allocatedQuestionIds: [] };
+    const snapshots = await runTrainingPersistenceQuery(
+      () => supabase.from('training_question_snapshots')
+        .select('source_question_id')
+        .in('snapshot_key', keys),
+      { label: 'TrainingAttempt:allocated-questions' },
+    );
+    return { allocatedQuestionIds: snapshots.data.map((row) => row.source_question_id) };
+  }
   if (hand.status !== 'allocated') {
     throw new TrainingAttemptDeliveryError(
       'This Training hand was already answered and cannot receive a new decision receipt.',

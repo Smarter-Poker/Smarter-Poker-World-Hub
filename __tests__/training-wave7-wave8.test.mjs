@@ -87,6 +87,10 @@ test('PLO4 wrap drills grade every live turn card with the two-hole, three-board
       const potAfterCall = Number(pot) + 2 * toCall;
       assert.equal(drill.exactMetrics.maxRaiseTo, potAfterCall + toCall);
       assert.ok(drill.exactMetrics.maxRaiseTo <= 100, 'sizing must fit the standard 100 BB stack');
+      for (const { text } of drill.options) {
+        const [, amount] = text.match(/^Raise to ([\d.]+) BB$/);
+        assert.ok(Number(amount) >= 2 * toCall && Number(amount) <= 100, `Invalid cash raise in slot ${index}: ${text}`);
+      }
       continue;
     }
     const holeCards = deck.parseCards(drill.heroCards);

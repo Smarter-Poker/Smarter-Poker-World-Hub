@@ -8,13 +8,37 @@ const normalize = (value) => String(value || '').trim().toUpperCase();
 export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
 export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
 
-export function distinctMathCurriculumSuffix(gameId, variant) {
+export { DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
+
+export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, bettingStructure } = {}) {
+  if (targetStreet || bettingStructure === 'fixed_limit') return '';
   if (gameId === 'cash-005' && variant === 'plo4') return PLO4_CASH_MATH_QUESTION_SUFFIX;
   if (variant !== 'nlh') return '';
   if (gameId === 'adv-013') return '_combo_math_v2';
   if (gameId === 'cash-016') return '_multiway_math_v2';
   if (gameId === 'mtt-022') return '_clock_math_v2';
   if (gameId === 'mtt-023') return '_registration_math_v2';
+  return '';
+}
+
+export function distinctMathQuestionId(gameId, level, slot, revision) {
+  // Only this PLO problem changed its choices. Preserve the other 59 ids
+  // so existing seen history still describes exactly the same questions.
+  const optionRevision = gameId === 'cash-005' && slot === 58 && revision === PLO4_CASH_MATH_QUESTION_SUFFIX
+    ? '_stack_options_v2' : '';
+  return `curated_${gameId}_L${level}_math_${slot}${optionRevision}${revision}`;
+}
+
+// Each of these curricula always deals the same seat. Explain an incompatible
+// new selection before spending a request rebuilding the same unusable pool.
+export function fixedMathSeatError(revision, targetPositions) {
+  if (!targetPositions?.length) return '';
+  if (revision === '_registration_math_v2' && !targetPositions.includes('BTN')) {
+    return 'Registration Edge is played from the button. Select BTN to start this drill.';
+  }
+  if (revision === '_multiway_math_v2' && !targetPositions.includes('BB')) {
+    return 'Multi-way Pot Defense is played from the big blind. Select BB to start this drill.';
+  }
   return '';
 }
 
@@ -171,9 +195,10 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   // Keep old identities for issued attempts. New allocations for these exact
   // math curricula use stable slots with a distinct player-visible problem.
   const mathRevision = distinctMathCurriculumSuffix(gameConfig?.id, scenario.variant);
-  if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics
-    && !String(row?.question_id || question.id || '').endsWith(mathRevision)) {
-    return false;
+  if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics) {
+    const id = String(row?.question_id || question.id || '');
+    if (!id.endsWith(mathRevision)) return false;
+    if (/^curated_cash-005_L\d+_math_58_plo4_cash_math_v3$/.test(id)) return false;
   }
 
   // The two declared preflop games use the separately audited local range

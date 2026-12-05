@@ -599,6 +599,10 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
     };
   } else if (gameId === 'cash-005') {
     basePreset = TRAINING_PRESETS.plo4_pot_limit_cash;
+  } else if (gameId === 'mtt-023') {
+    basePreset = { ...TRAINING_PRESETS.mtt_nlh_icm, title: 'Late-Registration ICM', heroPosition: 'BTN' };
+  } else if (gameId === 'cash-016') {
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, title: 'Multi-way Pot Defense', heroPosition: 'BB', villainPosition: 'CO' };
   } else if (['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016'].includes(gameId)) {
     basePreset = TRAINING_PRESETS.mtt_short_push_fold;
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
@@ -624,6 +628,7 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
 
 const PREFS_KEY_PREFIX = 'sp-train-prefs-';
 const RESUME_KEY = 'sp-train-last-resumable-session';
+const PREVIOUS_MATH_PRESET_SEATS = Object.freeze({ 'mtt-023': 'CO', 'cash-016': 'BTN' });
 
 export function loadTrainingPreferences(gameId, userId = null) {
   const defaultPreset = resolvePresetForGame(gameId);
@@ -702,6 +707,12 @@ export function saveResumableTrainingSession(sessionInfo = {}, userId = null) {
       summary: preset.summary,
       updatedAt: new Date().toISOString(),
     };
+    if (Object.hasOwn(PREVIOUS_MATH_PRESET_SEATS, sessionInfo.gameId)) {
+      const requested = sessionInfo.targetPositions || sessionInfo.position;
+      const seats = String(requested || '').toUpperCase().split(',').map(seat => seat.trim())
+        .filter(seat => FORMAT_METADATA[preset.format].positions.includes(seat));
+      if (seats.length) record.targetPositions = [...new Set(seats)].join(',');
+    }
     const key = userId ? `${RESUME_KEY}-${userId}` : RESUME_KEY;
     window.localStorage.setItem(key, JSON.stringify(record));
     window.localStorage.setItem(RESUME_KEY, JSON.stringify(record));
@@ -732,6 +743,27 @@ export function loadResumableTrainingSession(userId = null) {
   } catch (_) {
     return null;
   }
+}
+
+export function trainingLobbyReplayFocus(lastSession) {
+  const preset = lastSession?.preset;
+  const gameId = lastSession?.gameId;
+  if (!preset || !Object.hasOwn(PREVIOUS_MATH_PRESET_SEATS, gameId)
+    || preset.variant !== 'nlh' || preset.bettingStructure === 'fixed_limit') return preset;
+
+  const focus = { ...preset };
+  if (lastSession.targetPositions) focus.position = lastSession.targetPositions;
+  if (preset.scope !== 'street') {
+    // The preset keeps a street for the setup controls. Sending it as a URL
+    // parameter would convert the next full round into a single-street drill.
+    delete focus.targetStreet;
+    if (!lastSession.targetPositions && preset.heroPosition === PREVIOUS_MATH_PRESET_SEATS[gameId]) {
+      // Older lobby records saved the generic seat even when the player's
+      // actual math hands were all dealt from the game's authored seat.
+      focus.heroPosition = resolvePresetForGame(gameId).heroPosition;
+    }
+  }
+  return focus;
 }
 
 function computeSharedPackChecksum(str = '') {
