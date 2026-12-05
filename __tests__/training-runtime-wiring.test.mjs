@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
-import { DISTINCT_MATH_CURRICULUM_SIZE, distinctMathCurriculumSuffix, fixedMathSeatError } from '../src/lib/training/cacheContract.mjs';
+import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -132,6 +132,8 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
       fixedMathSeatError,
+      conceptFitsPokerRules,
+      matchesFiniteMathCampaign,
       filterCachedRowsForGame: (rows) => rows,
       hydrateMissingPIOScenarioContract: (question) => question,
       isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',

@@ -8,7 +8,8 @@ const normalize = (value) => String(value || '').trim().toUpperCase();
 export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
 export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
 
-export { DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
+import { buildFiniteMathDrill, DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
+export { DISTINCT_MATH_CURRICULUM_SIZE };
 
 export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, bettingStructure } = {}) {
   if (targetStreet || bettingStructure === 'fixed_limit') return '';
@@ -27,6 +28,34 @@ export function distinctMathQuestionId(gameId, level, slot, revision) {
   const optionRevision = gameId === 'cash-005' && slot === 58 && revision === PLO4_CASH_MATH_QUESTION_SUFFIX
     ? '_stack_options_v2' : '';
   return `curated_${gameId}_L${level}_math_${slot}${optionRevision}${revision}`;
+}
+
+// Validate a new full-curriculum allocation against the authored problem,
+// including its grading key. History, a cache timestamp or a matching suffix
+// alone cannot establish that a question actually teaches this game.
+export function matchesFiniteMathCampaign(question, gameId, level, revision) {
+  if (!revision) return true;
+  const id = String(question?.id || '');
+  const match = /_math_(\d+)_/.exec(id);
+  const slot = match ? Number(match[1]) : -1;
+  if (slot < 0 || slot >= DISTINCT_MATH_CURRICULUM_SIZE ||
+      id !== distinctMathQuestionId(gameId, level, slot, revision) ||
+      !question.scenario?.exactMathMetrics) return false;
+  const authored = buildFiniteMathDrill(gameId, slot, Number(level));
+  if (!authored || question.question !== authored.question ||
+      question.scenario.heroPosition !== authored.heroPosition ||
+      question.scenario.street !== authored.street) return false;
+  const options = question.options || [];
+  return options.length === authored.options.length &&
+    options.every((option, index) => option.id === authored.options[index].id &&
+      option.text === authored.options[index].text) &&
+    question.correctAnswer === authored.correctAnswer;
+}
+
+export function conceptFitsPokerRules(topic, variant, bettingStructure) {
+  if (topic === 'plo8_scoop' || topic === 'plo8_hilo') return variant === 'plo8';
+  if (topic === 'fixed_limit_cap' || topic === 'fixed_limit') return bettingStructure === 'fixed_limit';
+  return true;
 }
 
 // Each of these curricula always deals the same seat. Explain an incompatible
@@ -191,6 +220,9 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   const stack = Number(scenario.stackDepth ?? question.stackDepth);
   const street = normalize(scenario.street || question.street);
   const source = normalize(question.source);
+
+  if (source === 'CURATED_SCENARIO' && !scenario.exactMathMetrics &&
+      !conceptFitsPokerRules(scenario.spotType, scenario.variant, scenario.bettingStructure)) return false;
 
   // Keep old identities for issued attempts. New allocations for these exact
   // math curricula use stable slots with a distinct player-visible problem.

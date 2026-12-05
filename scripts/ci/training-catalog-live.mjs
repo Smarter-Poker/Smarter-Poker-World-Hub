@@ -3,6 +3,8 @@ import { writeFile } from 'node:fs/promises';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
 
+import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from './training-catalog-math-proof.mjs';
+
 export const CATALOG_ORIGIN = 'https://smarter.poker';
 const ANSWER_TIMEOUT = 20_000;
 const DECISION_SELECTOR = '.sp-club-gto-actions button[data-action], button[data-training-answer-option]';
@@ -327,6 +329,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   const seen = new Set();
   let lastHand = 0;
   let lastDecision = 0;
+  const mathHands = throughResults && !verifyReplay && requiresCatalogMathProof(game.id) ? [] : null;
   const missedAnswers = new Map();
   let practiceAnswers;
   let practiceResumed = false;
@@ -398,6 +401,11 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       }
       assert.ok(await results.getByRole('button', { name: 'Play Again', exact: true }).isEnabled());
       entry.recordedDecisions = seen.size;
+      if (mathHands) {
+        entry.stage = 'curriculum-fidelity';
+        entry.mathCurriculum = catalogMathProof(game.id, mathHands);
+        assert.ok(completeCatalogMathProof(entry.mathCurriculum), 'incomplete exact curriculum proof');
+      }
       if (verifyReplay) {
         entry.stage = 'start-practice-replay';
         assert.equal(seen.size, RECOVERY_HANDS, 'expected a complete 20-hand source campaign');
@@ -449,6 +457,17 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       return;
     }
 
+    // Capture the visible prompt before clicking. The later grading receipt
+    // independently binds this observation to the question actually answered.
+    let displayedMath;
+    if (mathHands) {
+      entry.stage = 'curriculum-prompt';
+      const prompt = surface.locator('[data-training-question-text]:visible');
+      displayedMath = await prompt.evaluate(node => ({
+        displayedId: node.closest('[data-training-question-id]')?.getAttribute('data-training-question-id'),
+        text: node.innerText,
+      }), undefined, { timeout: ANSWER_TIMEOUT });
+    }
     entry.stage = 'answer-action';
     let choice = decision;
     if (practiceAnswers) {
@@ -501,6 +520,9 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     } else {
       assert.equal(receipt.handOrdinal, lastHand + 1, 'session skipped or repeated a hand');
       assert.equal(receipt.decisionOrdinal, 1, 'hand did not start at its opening decision');
+    }
+    if (mathHands && receipt.decisionOrdinal === 1) {
+      mathHands.push({ ...displayedMath, gradedId: request.questionId });
     }
     lastHand = receipt.handOrdinal;
     lastDecision = receipt.decisionOrdinal;

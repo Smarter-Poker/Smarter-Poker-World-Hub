@@ -29,6 +29,8 @@ import {
   DISTINCT_MATH_CURRICULUM_SIZE,
   distinctMathCurriculumSuffix,
   fixedMathSeatError,
+  conceptFitsPokerRules,
+  matchesFiniteMathCampaign,
   filterCachedRowsForGame,
   isAuditedTournamentChartScenarioHash,
   isDefaultPlo4Game,
@@ -855,8 +857,11 @@ export default async function handler(req, res) {
           question_data: normalizeCampaignQuestionWithoutFabrication(row?.question_data),
         })).filter((row) => {
           const q = row.question_data;
-          if (!q || !trainingQuestionMatchesSelection(q, attemptSelection)) return false;
           const declaredForRow = pioQueryService.getGameConfig(gameId);
+          if (!q || !matchesFiniteMathCampaign(q, gameId, level, mathRevision) || !trainingQuestionMatchesSelection(q, attemptSelection)) return false;
+          if (!conceptFitsPokerRules(q.scenario?.spotType,
+            requestedVariant || q.scenario?.variant,
+            requestedBettingStructure || declaredForRow?.bettingStructure)) return false;
           if (declaredForRow?.sourceOfTruth === 'ICMIZER'
             && /^(mtt|sng|spins?)-/i.test(String(gameId))
             && String(q.type || '').toUpperCase() === 'CHART'
@@ -994,9 +999,11 @@ export default async function handler(req, res) {
       // STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)
       // ═══════════════════════════════════════════════════════════════════
       const basePioConfig = pioQueryService.getGameConfig(gameId);
-      const pioConfig = requestedVariant && basePioConfig
-        ? { ...basePioConfig, variant: requestedVariant }
-        : basePioConfig;
+      const pioConfig = basePioConfig ? {
+        ...basePioConfig,
+        ...(requestedVariant ? { variant: requestedVariant } : {}),
+        ...(requestedBettingStructure ? { bettingStructure: requestedBettingStructure } : {}),
+      } : basePioConfig;
       const scenarioConfig = getGameScenarioConfig(gameId);
 
       if (!question && pioConfig) {
@@ -1027,7 +1034,8 @@ export default async function handler(req, res) {
           });
           const generatedCandidates = (generated || [])
             .map((candidate) => normalizeCampaignQuestionWithoutFabrication(candidate))
-            .filter((candidate) => candidate && trainingQuestionMatchesSelection(candidate, attemptSelection));
+            .filter((candidate) => candidate && matchesFiniteMathCampaign(candidate, gameId, level, mathRevision)
+              && trainingQuestionMatchesSelection(candidate, attemptSelection));
           if (mathRevision && generatedCandidates.length > 1) {
             // Rotate through the finite pool, giving unseen eligible slots priority.
             const offset = Math.floor(Math.random() * generatedCandidates.length);
