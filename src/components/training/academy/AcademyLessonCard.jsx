@@ -1,4 +1,4 @@
-import { TableCard } from '../../sandbox/SandboxPokerTable';
+import { TableCard } from '../../sandbox/TableCard';
 
 const ranks = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };

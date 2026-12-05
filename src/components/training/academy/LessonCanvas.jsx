@@ -42,7 +42,6 @@ import AcademyWorkedExample from './AcademyWorkedExample';
 import AcademyFirstHand from './AcademyFirstHand';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
-import Chip from '../Chip';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
 import {
   getLessonFontScale,
@@ -56,6 +55,12 @@ import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const AcademyTransferCheck = dynamic(() => import('./AcademyTransferCheck'));
+
+// Chip.tsx draws with framer-motion, and only the few lessons that show chip
+// values render it. Server rendering stays on, so those lessons keep their
+// chips in the lesson HTML; every other lesson no longer downloads the
+// animation library to read text.
+const Chip = dynamic(() => import('../Chip'));
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
