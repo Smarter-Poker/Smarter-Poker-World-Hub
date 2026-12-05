@@ -959,6 +959,7 @@ import './messenger-calls-live-safety.test.mjs';
 import './messenger-one-row-per-issuer.law.test.mjs';
 import './messenger-calls-device-safety.test.mjs';
 import './messenger-typed-text-is-white.law.test.mjs';
+import './messenger-issuer-row-reads-every-thread.test.mjs';
 import './digest-figures-carry-separators.test.mjs';
 // 2026-11-28: the Poker News header has no seal and sets its title first.
 import './news-header-title-first.test.mjs';
