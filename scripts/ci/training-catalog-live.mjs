@@ -3,6 +3,9 @@ import { writeFile } from 'node:fs/promises';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
 
+import { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } from './training-catalog-timing.mjs';
+import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from './training-catalog-math-proof.mjs';
+
 export const CATALOG_ORIGIN = 'https://smarter.poker';
 const ANSWER_TIMEOUT = 20_000;
 const DECISION_SELECTOR = '.sp-club-gto-actions button[data-action], button[data-training-answer-option]';
@@ -281,6 +284,7 @@ export function assertPracticeCompletion(completion, hands) {
 }
 
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery, verifyReplay) {
+  if (throughResults) await page.addInitScript(installCatalogTiming, { origin, gameId: game.id, decisionSelector: DECISION_SELECTOR });
   entry.stage = 'open';
   const url = new URL('/hub/training/arena/' + encodeURIComponent(game.id), origin);
   url.searchParams.set('start', '1');
@@ -321,12 +325,14 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       completionResponses.push(response);
     }
   });
+  let campaignTiming;
   let attemptId;
   let sessionId;
   let resumedAfterDecision19 = false;
   const seen = new Set();
   let lastHand = 0;
   let lastDecision = 0;
+  const mathHands = throughResults && !verifyReplay && requiresCatalogMathProof(game.id) ? [] : null;
   const missedAnswers = new Map();
   let practiceAnswers;
   let practiceResumed = false;
@@ -391,13 +397,19 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         assert.deepEqual(requests.slice(beforeReload), [RESUME_PATH], 'reopening practice Results allocated or wrote an attempt');
         entry.practiceReplay = { recordedDecisions: seen.size, passed: true, diamondsEarned: 0,
           nextLevelOffered: false, inProgressRecoveryVerified: true, resultsRecoveryVerified: true };
-        return;
+        return campaignTiming;
       }
+      campaignTiming = await readCatalogTiming(page, ANSWER_TIMEOUT);
       if (entry.diamondDailyCapRefused) {
         await results.getByText('Session saved. Daily Diamond limit reached.', { exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
       }
       assert.ok(await results.getByRole('button', { name: 'Play Again', exact: true }).isEnabled());
       entry.recordedDecisions = seen.size;
+      if (mathHands) {
+        entry.stage = 'curriculum-fidelity';
+        entry.mathCurriculum = catalogMathProof(game.id, mathHands);
+        assert.ok(completeCatalogMathProof(entry.mathCurriculum), 'incomplete exact curriculum proof');
+      }
       if (verifyReplay) {
         entry.stage = 'start-practice-replay';
         assert.equal(seen.size, RECOVERY_HANDS, 'expected a complete 20-hand source campaign');
@@ -446,9 +458,20 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
           .some(input => input.value === name), game.name, { timeout: ANSWER_TIMEOUT });
         entry.catalogReturnVerified = true;
       }
-      return;
+      return campaignTiming;
     }
 
+    // Capture the visible prompt before clicking. The later grading receipt
+    // independently binds this observation to the question actually answered.
+    let displayedMath;
+    if (mathHands) {
+      entry.stage = 'curriculum-prompt';
+      const prompt = surface.locator('[data-training-question-text]:visible');
+      displayedMath = await prompt.evaluate(node => ({
+        displayedId: node.closest('[data-training-question-id]')?.getAttribute('data-training-question-id'),
+        text: node.innerText,
+      }), undefined, { timeout: ANSWER_TIMEOUT });
+    }
     entry.stage = 'answer-action';
     let choice = decision;
     if (practiceAnswers) {
@@ -501,6 +524,9 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     } else {
       assert.equal(receipt.handOrdinal, lastHand + 1, 'session skipped or repeated a hand');
       assert.equal(receipt.decisionOrdinal, 1, 'hand did not start at its opening decision');
+    }
+    if (mathHands && receipt.decisionOrdinal === 1) {
+      mathHands.push({ ...displayedMath, gradedId: request.questionId });
     }
     lastHand = receipt.handOrdinal;
     lastDecision = receipt.decisionOrdinal;
@@ -566,10 +592,12 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const results = [];
+  const timingSamples = [];
   const saveEvidence = () => writeFile(output, JSON.stringify({
     expectedSha,
     deployment: identity,
     viewport: resultsViewport,
+    ...(resultsViewport ? { browserTiming: summarizeCatalogTiming(timingSamples) } : {}),
     ...(verifyRecovery ? { verifyRecovery } : {}),
     ...(verifyReplay ? { verifyReplay } : {}),
     requestedGames: games.map(game => game.id),
@@ -587,8 +615,9 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
       const page = await context.newPage();
       const entry = { gameId: game.id, status: 'failed' };
       const trace = traceArenaRequests(page);
+      let timing;
       try {
-        await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery, verifyReplay);
+        timing = await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery, verifyReplay);
         entry.status = 'passed';
         delete entry.stage;
       } catch (error) {
@@ -613,6 +642,7 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
         const serving = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
         assert.deepEqual(serving, identity, 'serving deployment changed during the game');
       }
+      if (entry.status === 'passed' && timing) timingSamples.push(timing);
       results.push(entry);
       console.log(JSON.stringify(entry));
       if (recordPacer) await saveEvidence();

@@ -14,6 +14,12 @@ import {
   buildTrainingReleaseJobs, resolveTrainingReleasePlan, validateTrainingReleaseRequest,
   writeTrainingReleaseOutputs,
 } from '../scripts/ci/training-catalog-release-plan.mjs';
+import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from '../scripts/ci/training-catalog-math-proof.mjs';
+import {
+  buildClockManagementDrill, buildComboCountingDrill, buildLateRegIcmDrill,
+  buildMultiwayPostflopDrill, buildPlo4CashMathDrill,
+} from '../src/lib/training/deterministicMathGames.mjs';
+import { formatTrainingQuestionPrompt } from '../src/lib/training/formatQuestionPrompt.mjs';
 const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), TEST_USER_EMAIL: 'configured', TEST_USER_PASSWORD: 'fixture', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app' };
 test('fixed designated audit identity and refusal boundaries', () => {
   assert.equal(validateConfig(base).expectedSha, base.EXPECTED_SHA);
@@ -490,4 +496,131 @@ test('manual certificate inputs keep their public artifact name and stay pinned 
     { REQUESTED_DEPLOYMENT_URL: 'https://example.org' },
     { REQUESTED_VERIFICATION: 'results-mobile\ninjected=true' },
   ]) await assert.rejects(() => resolveTrainingReleasePlan({ ...env, ...overrides }));
+});
+
+test('full-default curriculum receipts bind the visible problem to the graded authored slot', () => {
+  const families = [
+    ['adv-013', '_combo_math_v2', buildComboCountingDrill],
+    ['cash-005', '_plo4_cash_math_v3', buildPlo4CashMathDrill],
+    ['cash-016', '_multiway_math_v2', buildMultiwayPostflopDrill],
+    ['mtt-022', '_clock_math_v2', buildClockManagementDrill],
+    ['mtt-023', '_registration_math_v2', buildLateRegIcmDrill],
+  ];
+  assert.equal(requiresCatalogMathProof('cash-001'), false);
+  assert.equal(requiresCatalogMathProof('mtt-018'), false);
+  const complete = { openingHands: 20, canonicalHands: 20, distinctSlots: 20, matchingPrompts: 20, distinctPrompts: 20 };
+  for (const [gameId, suffix, build] of families) {
+    assert.equal(requiresCatalogMathProof(gameId), true);
+    const hands = Array.from({ length: 20 }, (_, n) => {
+      const slot = n === 19 ? 58 : n;
+      const revision = gameId === 'cash-005' && slot === 58 ? '_stack_options_v2' : '';
+      const id = 'curated_' + gameId + '_L1_math_' + slot + revision + suffix;
+      return { displayedId: id, gradedId: id, text: formatTrainingQuestionPrompt(build(slot, 1).question) };
+    });
+    const proof = edited => catalogMathProof(gameId, edited);
+    assert.deepEqual(proof(hands), complete);
+    assert.equal(completeCatalogMathProof(proof(hands)), true);
+    const replaceLast = change => [...hands.slice(0, -1), { ...hands[19], ...change }];
+    const stale = gameId === 'cash-005' ? hands[19].gradedId.replace('_stack_options_v2', '') : 'curated_legacy';
+    for (const edits of [
+      { gradedId: stale, displayedId: stale },
+      { gradedId: hands[19].gradedId.replace('_L1_', '_L2_'), displayedId: hands[19].gradedId.replace('_L1_', '_L2_') },
+      { displayedId: hands[0].gradedId },
+      { text: 'An unrelated but unique question' },
+      { text: hands[0].text.replace(/ /g, '   ') },
+      hands[0],
+    ]) assert.equal(completeCatalogMathProof(proof(replaceLast(edits))), false, gameId);
+    assert.equal(completeCatalogMathProof(proof(hands.slice(1))), false);
+  }
+});
+
+test('resume requires curriculum evidence before crediting a finite game on either width', () => {
+  const games = ['mtt-023', 'cash-001'];
+  const rows = games.map(gameId => ({ gameId, status: 'passed', recordedHands: 20,
+    recordedDecisions: 20, diamondsEarned: 0, diamondDailyCapRefused: true }));
+  for (const viewport of ['mobile', 'desktop']) {
+    const report = { expectedSha: base.EXPECTED_SHA, viewport, requestedGames: games, results: rows,
+      deployment: { commitSha: base.EXPECTED_SHA, version: base.EXPECTED_SHA, deploymentId: 'dpl_test', deploymentUrl: base.DEPLOYMENT_URL } };
+    const plan = results => planCatalogResume({ expected_sha: base.EXPECTED_SHA, deployment_url: base.DEPLOYMENT_URL,
+      verification: 'results-' + viewport, catalog: games.map(id => ({ id })), reports: [{ ...report, results }] });
+    assert.equal(plan(rows).workflow_inputs.game_ids, 'mtt-023');
+    const proof = { openingHands: 20, canonicalHands: 20, distinctSlots: 20, matchingPrompts: 20, distinctPrompts: 20 };
+    assert.equal(plan([{ ...rows[0], mathCurriculum: { ...proof, distinctPrompts: 17 } }, rows[1]]).tested_on_target, 1);
+    assert.equal(plan([{ ...rows[0], mathCurriculum: proof }, rows[1]]).tested_on_target, 2);
+  }
+});
+
+test('browser timing starts on trusted pointer or keyboard activation, survives a hand reload and includes saving', async t => {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  if (!existsSync(chromium.executablePath())) return t.skip('requires the catalog certificate Chromium installation');
+  const { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } = await import('../scripts/ci/training-catalog-timing.mjs');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const origin = 'http://timing.test';
+  const options = { origin, gameId: 'fixture', decisionSelector: 'button[data-training-answer-option]' };
+  const samples = [];
+  for (const keyboardPlay of [true, false]) {
+    const page = await browser.newPage();
+    try {
+      await page.addInitScript(installCatalogTiming, options);
+      await page.route(origin + '/**', route => route.fulfill({
+        contentType: 'text/html',
+        body: new URL(route.request().url()).pathname === '/' ? `
+          <button data-training-play-game="fixture" onclick="if (event.isTrusted) location.href='/arena'">Play</button>` : `
+          <main data-training-game-id="fixture">
+            <button hidden data-training-answer-option>Answer</button>
+          </main>
+          <section hidden data-training-visual-state="completion"><h1>Session Results</h1></section>
+          <script>
+            const answer = document.querySelector('main button');
+            setTimeout(() => answer.hidden = false, 60);
+            answer.onclick = event => {
+              if (!event.isTrusted) return;
+              if (!sessionStorage.getItem('fixture-prior-hand')) {
+                sessionStorage.setItem('fixture-prior-hand', 'saved');
+                return;
+              }
+              window.finalActivation = performance.timeOrigin + event.timeStamp;
+              answer.disabled = true;
+              setTimeout(() => {
+                window.saved = performance.timeOrigin + performance.now();
+                setTimeout(() => document.querySelector('section').hidden = false, 55);
+              }, 100);
+            };
+          </script>`,
+      }));
+      await page.goto(origin);
+      const play = page.getByRole('button', { name: 'Play' });
+      await play.evaluate(button => button.click());
+      assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+      if (keyboardPlay) await play.press('Enter'); else await play.click();
+      const decision = page.getByRole('button', { name: 'Answer' });
+      await decision.waitFor();
+      await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('training-certificate-timing-v1'))?.decisionAt);
+      await decision.click();
+      await page.reload();
+      await decision.waitFor();
+      if (keyboardPlay) await decision.click(); else await decision.press('Enter');
+      const sample = await readCatalogTiming(page, 5000);
+      const observed = await page.evaluate(() => {
+        const clock = JSON.parse(sessionStorage.getItem('training-certificate-timing-v1'));
+        return {
+          finalActivation: window.finalActivation, saved: window.saved,
+          rendered: clock.resultsAt, firstVisible: clock.decisionAt, play: clock.playAt,
+        };
+      });
+      assert.equal(sample.playToFirstVisibleDecisionMs, Math.round(observed.firstVisible - observed.play));
+      assert.equal(sample.finalActivationToVisibleResultsMs, Math.round(observed.rendered - observed.finalActivation));
+      assert.ok(observed.saved - observed.finalActivation >= 90, 'the simulated save completed after the final activation');
+      assert.ok(observed.rendered - observed.saved >= 45, 'hidden Results were excluded');
+      samples.push(sample);
+    } finally {
+      await page.close();
+    }
+  }
+  const summary = summarizeCatalogTiming(samples);
+  assert.deepEqual(Object.keys(summary), ['sampleCount', 'playToFirstVisibleDecisionMs', 'finalActivationToVisibleResultsMs']);
+  assert.equal(summary.sampleCount, 2);
+  for (const field of Object.keys(samples[0])) assert.equal(Object.values(summary[field]).reduce((a, b) => a + b, 0), 2);
 });

@@ -653,3 +653,17 @@ export function buildPlo4MttMathDrill(index = 0, level = 1) {
     exactMetrics: { ...pl, stackBb: spot.stackBb, capped, sprAfter },
   };
 }
+
+// The same authored problem supplies the generator, cache admission and the
+// signed-in release check. Older snapshots remain independently recoverable.
+const FINITE_MATH_DRILLS = Object.freeze({
+  'adv-013': buildComboCountingDrill,
+  'cash-005': buildPlo4CashMathDrill,
+  'cash-016': buildMultiwayPostflopDrill,
+  'mtt-022': buildClockManagementDrill,
+  'mtt-023': buildLateRegIcmDrill,
+});
+
+export function buildFiniteMathDrill(gameId, slot, level) {
+  return FINITE_MATH_DRILLS[gameId]?.(slot, level) || null;
+}

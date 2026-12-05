@@ -20,7 +20,7 @@
     "realtimeFiles": 8,
     "tests": 266,
     "markerCandidates": 475,
-    "possibleUnwiredFunctions": 786,
+    "possibleUnwiredFunctions": 782,
     "routeStateCells": 808,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -36295,7 +36295,7 @@
       "functions": [
         {
           "name": "loadDeterministicGTOEngine",
-          "line": 75,
+          "line": 77,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -36303,7 +36303,7 @@
         },
         {
           "name": "stripPreAnswerSolverIdentifiers",
-          "line": 119,
+          "line": 121,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -36311,7 +36311,7 @@
         },
         {
           "name": "attachServerTiming",
-          "line": 130,
+          "line": 132,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -36319,7 +36319,7 @@
         },
         {
           "name": "getSupabase",
-          "line": 155,
+          "line": 157,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -36327,7 +36327,7 @@
         },
         {
           "name": "buildWarmCacheKey",
-          "line": 169,
+          "line": 171,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -36335,7 +36335,7 @@
         },
         {
           "name": "dealNonCollidingHoleCards",
-          "line": 240,
+          "line": 242,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -36343,7 +36343,7 @@
         },
         {
           "name": "adaptQuestionToVariant",
-          "line": 268,
+          "line": 270,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -36351,7 +36351,7 @@
         },
         {
           "name": "getWarmCachedQuestions",
-          "line": 412,
+          "line": 414,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -36359,7 +36359,7 @@
         },
         {
           "name": "setWarmCachedQuestions",
-          "line": 425,
+          "line": 427,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -36367,7 +36367,7 @@
         },
         {
           "name": "normalizeCampaignQuestionWithoutFabrication",
-          "line": 452,
+          "line": 454,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -36375,7 +36375,7 @@
         },
         {
           "name": "reportRejectedEngineCandidates",
-          "line": 491,
+          "line": 493,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -36383,7 +36383,7 @@
         },
         {
           "name": "handler",
-          "line": 499,
+          "line": 501,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -36391,7 +36391,7 @@
         },
         {
           "name": "apply",
-          "line": 132,
+          "line": 134,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -36399,7 +36399,7 @@
         },
         {
           "name": "reject",
-          "line": 453,
+          "line": 455,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -36407,7 +36407,7 @@
         },
         {
           "name": "refuseUnavailableAttestationContinuationCohort",
-          "line": 693,
+          "line": 695,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -36415,7 +36415,7 @@
         },
         {
           "name": "cachedQuestions",
-          "line": 1086,
+          "line": 1091,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -36423,7 +36423,7 @@
         },
         {
           "name": "isAggressiveAnswer",
-          "line": 1091,
+          "line": 1096,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -36434,7 +36434,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 934,
+          "line": 936,
           "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -36443,7 +36443,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1189,
+          "line": 1196,
           "excerpt": "// honest fallback instead of rows this route",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -36451,7 +36451,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1222,
+          "line": 1229,
           "excerpt": "// No AI fallback — engines handle all question generation",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -36459,7 +36459,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1275,
+          "line": 1282,
           "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -36467,7 +36467,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1393,
+          "line": 1400,
           "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -36475,7 +36475,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1405,
+          "line": 1412,
           "excerpt": "* \"fallback\" called this same route (see the note in",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -37789,7 +37789,7 @@
       "functions": [
         {
           "name": "dealNonCollidingHoleCards",
-          "line": 121,
+          "line": 123,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37797,7 +37797,7 @@
         },
         {
           "name": "applyHorseBrainEnrichment",
-          "line": 149,
+          "line": 151,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -37805,7 +37805,7 @@
         },
         {
           "name": "loadDeterministicGTOEngine",
-          "line": 330,
+          "line": 332,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37813,7 +37813,7 @@
         },
         {
           "name": "stripPreAnswerSolverIdentifiers",
-          "line": 374,
+          "line": 376,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -37821,7 +37821,7 @@
         },
         {
           "name": "attachServerTiming",
-          "line": 385,
+          "line": 387,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37829,7 +37829,7 @@
         },
         {
           "name": "getSupabase",
-          "line": 410,
+          "line": 412,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -37837,7 +37837,7 @@
         },
         {
           "name": "handler",
-          "line": 420,
+          "line": 422,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -37845,7 +37845,7 @@
         },
         {
           "name": "normalizeCampaignQuestionWithoutFabrication",
-          "line": 1257,
+          "line": 1265,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37853,7 +37853,7 @@
         },
         {
           "name": "apply",
-          "line": 387,
+          "line": 389,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37861,7 +37861,7 @@
         },
         {
           "name": "buildCanonicalCandidate",
-          "line": 594,
+          "line": 596,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37869,7 +37869,7 @@
         },
         {
           "name": "recoverWithConfig",
-          "line": 614,
+          "line": 616,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37880,7 +37880,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 905,
+          "line": 910,
           "excerpt": "// Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37888,7 +37888,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 994,
+          "line": 999,
           "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -37897,7 +37897,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1061,
+          "line": 1069,
           "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -37905,7 +37905,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1071,
+          "line": 1079,
           "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -37913,7 +37913,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1073,
+          "line": 1081,
           "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -37921,7 +37921,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1105,
+          "line": 1113,
           "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37929,7 +37929,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1240,
+          "line": 1248,
           "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -101843,6 +101843,7 @@
       "file": "src/lib/training/cacheContract.mjs",
       "imports": [
         "src/lib/training/declaredStreet.js",
+        "src/lib/training/deterministicMathGames.mjs",
         "src/lib/training/solverDecisionEvidence.js"
       ],
       "links": [],
@@ -101881,7 +101882,7 @@
       "functions": [
         {
           "name": "distinctMathCurriculumSuffix",
-          "line": 13,
+          "line": 14,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -101889,15 +101890,31 @@
         },
         {
           "name": "distinctMathQuestionId",
-          "line": 24,
+          "line": 25,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "matchesFiniteMathCampaign",
+          "line": 36,
           "references": 1,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "conceptFitsPokerRules",
+          "line": 55,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "fixedMathSeatError",
-          "line": 34,
+          "line": 63,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101905,7 +101922,7 @@
         },
         {
           "name": "isDefaultPlo4Game",
-          "line": 45,
+          "line": 74,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101913,7 +101930,7 @@
         },
         {
           "name": "isAuditedTournamentChartScenarioHash",
-          "line": 59,
+          "line": 88,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101921,7 +101938,7 @@
         },
         {
           "name": "hydrateMissingPIOScenarioContract",
-          "line": 72,
+          "line": 101,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101929,7 +101946,7 @@
         },
         {
           "name": "optionFamilies",
-          "line": 89,
+          "line": 118,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -101937,7 +101954,7 @@
         },
         {
           "name": "isChartQuestion",
-          "line": 100,
+          "line": 129,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -101945,7 +101962,7 @@
         },
         {
           "name": "isScenarioQuestion",
-          "line": 144,
+          "line": 173,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -101953,7 +101970,7 @@
         },
         {
           "name": "isSanitizedLegacyArchive",
-          "line": 151,
+          "line": 180,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -101961,7 +101978,7 @@
         },
         {
           "name": "pioV31CatalogMatches",
-          "line": 175,
+          "line": 204,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -101969,7 +101986,7 @@
         },
         {
           "name": "pioContractMatches",
-          "line": 185,
+          "line": 214,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -101977,7 +101994,7 @@
         },
         {
           "name": "filterCachedRowsForGame",
-          "line": 247,
+          "line": 279,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -101993,7 +102010,7 @@
         }
       ],
       "possibleUnwiredFunctions": [
-        "distinctMathQuestionId",
+        "matchesFiniteMathCampaign",
         "fixedMathSeatError",
         "isDefaultPlo4Game",
         "isAuditedTournamentChartScenarioHash",
@@ -103385,7 +103402,7 @@
       "functions": [
         {
           "name": "normalizedTopic",
-          "line": 200,
+          "line": 196,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -103393,7 +103410,7 @@
         },
         {
           "name": "rotateOptions",
-          "line": 205,
+          "line": 201,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -103401,7 +103418,7 @@
         },
         {
           "name": "alternatives",
-          "line": 212,
+          "line": 208,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -103409,7 +103426,7 @@
         },
         {
           "name": "buildPrompt",
-          "line": 257,
+          "line": 253,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -103417,7 +103434,7 @@
         },
         {
           "name": "fieldForStyle",
-          "line": 262,
+          "line": 258,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -103425,9 +103442,17 @@
         },
         {
           "name": "generateCuratedPokerConceptBatch",
-          "line": 266,
+          "line": 262,
           "references": 2,
           "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "fitsRules",
+          "line": 299,
+          "references": 3,
+          "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         }
@@ -104242,7 +104267,7 @@
         {
           "name": "buildComboCountingDrill",
           "line": 173,
-          "references": 1,
+          "references": 2,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -104250,7 +104275,7 @@
         {
           "name": "buildLateRegIcmDrill",
           "line": 217,
-          "references": 1,
+          "references": 2,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -104274,7 +104299,7 @@
         {
           "name": "buildClockManagementDrill",
           "line": 360,
-          "references": 1,
+          "references": 2,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -104290,7 +104315,7 @@
         {
           "name": "buildMultiwayPostflopDrill",
           "line": 425,
-          "references": 1,
+          "references": 2,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -104322,7 +104347,7 @@
         {
           "name": "buildPlo4CashMathDrill",
           "line": 556,
-          "references": 1,
+          "references": 2,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -104330,6 +104355,14 @@
         {
           "name": "buildPlo4MttMathDrill",
           "line": 614,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildFiniteMathDrill",
+          "line": 667,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -104353,13 +104386,9 @@
         }
       ],
       "possibleUnwiredFunctions": [
-        "buildComboCountingDrill",
-        "buildLateRegIcmDrill",
         "buildPreflopBlueprintDrill",
-        "buildClockManagementDrill",
-        "buildMultiwayPostflopDrill",
-        "buildPlo4CashMathDrill",
-        "buildPlo4MttMathDrill"
+        "buildPlo4MttMathDrill",
+        "buildFiniteMathDrill"
       ],
       "markers": []
     },
@@ -122187,6 +122216,10 @@
     {
       "from": "src/lib/training/cacheContract.mjs",
       "to": "src/lib/training/declaredStreet.js"
+    },
+    {
+      "from": "src/lib/training/cacheContract.mjs",
+      "to": "src/lib/training/deterministicMathGames.mjs"
     },
     {
       "from": "src/lib/training/cacheContract.mjs",
@@ -143343,12 +143376,14 @@
       "file": "pages/api/training/pushfold-chart-library.js",
       "reachableFiles": [
         "pages/api/training/pushfold-chart-library.js",
+        "src/config/solverRanges.js",
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/supabaseServerClient.js",
         "src/lib/training/cacheContract.mjs",
         "src/lib/training/cacheTruthContract.mjs",
         "src/lib/training/declaredStreet.js",
+        "src/lib/training/deterministicMathGames.mjs",
         "src/lib/training/solverDecisionEvidence.js",
         "src/lib/training/solverPolicyContract.js",
         "src/utils/trainingApiUtils.js"
@@ -175540,9 +175575,11 @@
     {
       "file": "src/lib/training/cacheContract.mjs",
       "reachableFiles": [
+        "src/config/solverRanges.js",
         "src/lib/training/cacheContract.mjs",
         "src/lib/training/cacheTruthContract.mjs",
         "src/lib/training/declaredStreet.js",
+        "src/lib/training/deterministicMathGames.mjs",
         "src/lib/training/solverDecisionEvidence.js",
         "src/lib/training/solverPolicyContract.js"
       ],
@@ -175614,6 +175651,7 @@
         "__tests__/horse-phase3-training-cache-truth.test.mjs",
         "__tests__/training-batch-canonical-replacement.test.mjs",
         "__tests__/training-blind-grading-boundary.test.mjs",
+        "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
         "__tests__/training-daily-challenge-authority.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
@@ -175878,6 +175916,7 @@
       "realtime": [],
       "tests": [
         "__tests__/training-blind-grading-boundary.test.mjs",
+        "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-hardening-invariants.law.test.mjs",
         "__tests__/training-mega-upgrade.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
@@ -175981,7 +176020,9 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-mega-upgrade.test.mjs",
+        "__tests__/training-phase6-public-certificate.test.mjs",
         "__tests__/training-wave7-wave8.test.mjs"
       ]
     },
@@ -176064,7 +176105,8 @@
       "tests": [
         "__tests__/training-arena-client-answer-authority.test.mjs",
         "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs",
-        "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-phase6-public-certificate.test.mjs"
       ]
     },
     {
@@ -176784,6 +176826,7 @@
         "__tests__/training-answer-grading-contract.test.mjs",
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
         "__tests__/training-batch-canonical-replacement.test.mjs",
+        "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-completion-api-boundary.test.mjs",
         "__tests__/training-custom-config-contract.test.mjs",
         "__tests__/training-daily-challenge-authority.test.mjs",
@@ -176915,6 +176958,7 @@
       "realtime": [],
       "tests": [
         "__tests__/training-blind-grading-boundary.test.mjs",
+        "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
         "__tests__/training-pio-v31-serving.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
@@ -177579,6 +177623,7 @@
       "realtime": [],
       "tests": [
         "__tests__/horse-poker-gto-policy.test.mjs",
+        "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
         "__tests__/training-chip-chair-short-stack-charts.test.mjs",
         "__tests__/training-early-seat-short-stack-charts.test.mjs",
@@ -178037,7 +178082,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 934,
+        "line": 936,
         "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -178047,7 +178092,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1189,
+        "line": 1196,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -178056,7 +178101,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1222,
+        "line": 1229,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -178065,7 +178110,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1275,
+        "line": 1282,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -178074,7 +178119,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1393,
+        "line": 1400,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -178083,7 +178128,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1405,
+        "line": 1412,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -178120,7 +178165,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 905,
+        "line": 910,
         "excerpt": "// Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -178129,7 +178174,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 994,
+        "line": 999,
         "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -178139,7 +178184,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1061,
+        "line": 1069,
         "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -178148,7 +178193,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1071,
+        "line": 1079,
         "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -178157,7 +178202,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1073,
+        "line": 1081,
         "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -178166,7 +178211,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "SIMULATED",
-        "line": 1105,
+        "line": 1113,
         "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -178175,7 +178220,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1240,
+        "line": 1248,
         "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -191604,8 +191649,8 @@
       },
       {
         "file": "src/lib/training/cacheContract.mjs",
-        "name": "distinctMathQuestionId",
-        "line": 24,
+        "name": "matchesFiniteMathCampaign",
+        "line": 36,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191614,13 +191659,17 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "src/lib/training/curatedPokerConcepts.js"
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-single-question-recovery-contract.test.mjs",
+          "pages/api/training/batch-preload.js",
+          "pages/api/training/get-question.js"
         ]
       },
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "fixedMathSeatError",
-        "line": 34,
+        "line": 63,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191639,7 +191688,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "isDefaultPlo4Game",
-        "line": 45,
+        "line": 74,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191655,7 +191704,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "isAuditedTournamentChartScenarioHash",
-        "line": 59,
+        "line": 88,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191671,7 +191720,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "hydrateMissingPIOScenarioContract",
-        "line": 72,
+        "line": 101,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191686,7 +191735,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "filterCachedRowsForGame",
-        "line": 247,
+        "line": 279,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -192385,88 +192434,8 @@
       },
       {
         "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildComboCountingDrill",
-        "line": 173,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildLateRegIcmDrill",
-        "line": 217,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
         "name": "buildPreflopBlueprintDrill",
         "line": 271,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildClockManagementDrill",
-        "line": 360,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildMultiwayPostflopDrill",
-        "line": 425,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildPlo4CashMathDrill",
-        "line": 556,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -192492,6 +192461,22 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/training-wave7-wave8.test.mjs",
+          "src/lib/training/curatedPokerConcepts.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/deterministicMathGames.mjs",
+        "name": "buildFiniteMathDrill",
+        "line": 667,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/lib/training/cacheContract.mjs",
           "src/lib/training/curatedPokerConcepts.js"
         ]
       },
@@ -192562,7 +192547,9 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs",
+          "__tests__/training-phase6-public-certificate.test.mjs",
           "pages/hub/training/daily-challenge.js",
+          "scripts/ci/training-catalog-math-proof.mjs",
           "src/components/training/GTOQuestionCard.jsx",
           "src/components/training/games/UniversalDynamicTable.jsx"
         ]
@@ -195708,7 +195695,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 934,
+        "line": 936,
         "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -195718,7 +195705,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1189,
+        "line": 1196,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -195727,7 +195714,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1222,
+        "line": 1229,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -195736,7 +195723,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1275,
+        "line": 1282,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -195745,7 +195732,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1393,
+        "line": 1400,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -195754,7 +195741,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1405,
+        "line": 1412,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -195791,7 +195778,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 905,
+        "line": 910,
         "excerpt": "// Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -195800,7 +195787,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 994,
+        "line": 999,
         "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -195810,7 +195797,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1061,
+        "line": 1069,
         "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -195819,7 +195806,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1071,
+        "line": 1079,
         "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -195828,7 +195815,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1073,
+        "line": 1081,
         "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -195837,7 +195824,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "SIMULATED",
-        "line": 1105,
+        "line": 1113,
         "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -195846,7 +195833,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1240,
+        "line": 1248,
         "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -209275,8 +209262,8 @@
       },
       {
         "file": "src/lib/training/cacheContract.mjs",
-        "name": "distinctMathQuestionId",
-        "line": 24,
+        "name": "matchesFiniteMathCampaign",
+        "line": 36,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209285,13 +209272,17 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "src/lib/training/curatedPokerConcepts.js"
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-single-question-recovery-contract.test.mjs",
+          "pages/api/training/batch-preload.js",
+          "pages/api/training/get-question.js"
         ]
       },
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "fixedMathSeatError",
-        "line": 34,
+        "line": 63,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209310,7 +209301,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "isDefaultPlo4Game",
-        "line": 45,
+        "line": 74,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209326,7 +209317,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "isAuditedTournamentChartScenarioHash",
-        "line": 59,
+        "line": 88,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209342,7 +209333,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "hydrateMissingPIOScenarioContract",
-        "line": 72,
+        "line": 101,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209357,7 +209348,7 @@
       {
         "file": "src/lib/training/cacheContract.mjs",
         "name": "filterCachedRowsForGame",
-        "line": 247,
+        "line": 279,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -210056,88 +210047,8 @@
       },
       {
         "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildComboCountingDrill",
-        "line": 173,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildLateRegIcmDrill",
-        "line": 217,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
         "name": "buildPreflopBlueprintDrill",
         "line": 271,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildClockManagementDrill",
-        "line": 360,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildMultiwayPostflopDrill",
-        "line": 425,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/training-wave7-wave8.test.mjs",
-          "src/lib/training/curatedPokerConcepts.js"
-        ]
-      },
-      {
-        "file": "src/lib/training/deterministicMathGames.mjs",
-        "name": "buildPlo4CashMathDrill",
-        "line": 556,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -210163,6 +210074,22 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/training-wave7-wave8.test.mjs",
+          "src/lib/training/curatedPokerConcepts.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/deterministicMathGames.mjs",
+        "name": "buildFiniteMathDrill",
+        "line": 667,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/lib/training/cacheContract.mjs",
           "src/lib/training/curatedPokerConcepts.js"
         ]
       },
@@ -210233,7 +210160,9 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs",
+          "__tests__/training-phase6-public-certificate.test.mjs",
           "pages/hub/training/daily-challenge.js",
+          "scripts/ci/training-catalog-math-proof.mjs",
           "src/components/training/GTOQuestionCard.jsx",
           "src/components/training/games/UniversalDynamicTable.jsx"
         ]

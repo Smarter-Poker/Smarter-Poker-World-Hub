@@ -6,6 +6,8 @@ import { parseArgs } from 'node:util';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { validateImmutableDeploymentUrl } from '../training-phase6-production-delivery-attestation.mjs';
 
+import { completeCatalogMathProof, requiresCatalogMathProof } from './training-catalog-math-proof.mjs';
+
 const REPOSITORY = 'https://github.com/Smarter-Poker/Smarter-Poker-World-Hub';
 const VERIFICATIONS = ['results-mobile', 'results-desktop'];
 
@@ -43,6 +45,7 @@ function completeResult(row, recovery) {
     ? row.recordedDecisions === 20
     : row.recordedHands === 20 && Number.isSafeInteger(row.recordedDecisions) && row.recordedDecisions >= row.recordedHands;
   return row.status === 'passed' && completeHands
+    && (!requiresCatalogMathProof(row.gameId) || completeCatalogMathProof(row.mathCurriculum))
     && Number.isSafeInteger(row.diamondsEarned) && row.diamondsEarned >= 0
     && typeof row.diamondDailyCapRefused === 'boolean'
     && (!row.diamondDailyCapRefused || row.diamondsEarned === 0)

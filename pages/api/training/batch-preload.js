@@ -17,6 +17,8 @@ import {
     DISTINCT_MATH_CURRICULUM_SIZE,
     distinctMathCurriculumSuffix,
     fixedMathSeatError,
+    conceptFitsPokerRules,
+    matchesFiniteMathCampaign,
     filterCachedRowsForGame,
     isAuditedTournamentChartScenarioHash,
     isDefaultPlo4Game,
@@ -976,7 +978,10 @@ export default async function handler(req, res) {
               }))
               .filter((row) => {
                   const q = row.question_data;
-                  if (!q) return false;
+                  if (!q || !matchesFiniteMathCampaign(q, gameId, gameLevel, mathRevision)) return false;
+                  if (!conceptFitsPokerRules(q.scenario?.spotType,
+                    effectiveVariant || q.scenario?.variant,
+                    effectiveBettingStructure || declaredCfg?.bettingStructure)) return false;
                   const madeCat = String(q.scenario?.madeHandCategory || q.scenario?.brainEvaluation?.madeHandCategory || '');
                   if (madeCat.includes('undefined')) return false;
                   if (
@@ -1125,9 +1130,11 @@ export default async function handler(req, res) {
           if (cachedQuestions.length < engineFillThreshold
               || cachedNeedsClassBalance
               || attestationContinuationPrecommit) {
-              const pioConfig = effectiveVariant && declaredCfg
-                  ? { ...declaredCfg, variant: effectiveVariant }
-                  : declaredCfg;
+              const pioConfig = declaredCfg ? {
+                ...declaredCfg,
+                ...(effectiveVariant ? { variant: effectiveVariant } : {}),
+                ...(effectiveBettingStructure ? { bettingStructure: effectiveBettingStructure } : {}),
+              } : declaredCfg;
               const gameCfg = getGameCfg(gameId);
 
               // ●●● SOLVER SCENARIO MAP: Route game to correct solver levels/spots ●●●
@@ -1197,7 +1204,7 @@ export default async function handler(req, res) {
                               .map(question => ({
                                   question_data: normalizeCampaignQuestionWithoutFabrication(question, rejections),
                               }))
-                              .filter(row => row.question_data);
+                              .filter(row => row.question_data && matchesFiniteMathCampaign(row.question_data, gameId, gameLevel, mathRevision));
                           console.debug(`[BatchPreload] DeterministicEngine generated ${batch.length} solver questions for ${gameId}`);
                           reportRejectedEngineCandidates({
                               gameId,

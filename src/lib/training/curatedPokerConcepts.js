@@ -11,15 +11,11 @@
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
-import { distinctMathCurriculumSuffix, distinctMathQuestionId } from './cacheContract.mjs';
+import { conceptFitsPokerRules, distinctMathCurriculumSuffix, distinctMathQuestionId } from './cacheContract.mjs';
 import {
   DISTINCT_MATH_CURRICULUM_SIZE,
-  buildComboCountingDrill,
-  buildLateRegIcmDrill,
+  buildFiniteMathDrill,
   buildPreflopBlueprintDrill,
-  buildClockManagementDrill,
-  buildMultiwayPostflopDrill,
-  buildPlo4CashMathDrill,
   buildPlo4MttMathDrill,
 } from './deterministicMathGames.mjs';
 
@@ -190,7 +186,7 @@ const VARIANT_HERO_CARDS = {
     ['Ah', '2h', '4c', 'Kc'],
     ['Ad', '2d', '5c', 'Jc'],
     ['As', '3s', '4h', 'Qh'],
-    ['Ah', '2c', '3c', 'Td'],
+    ['Ah', '2h', '3c', 'Td'],
     ['Ac', '2d', '6c', 'Kd'],
   ],
 };
@@ -300,12 +296,10 @@ export function generateCuratedPokerConceptBatch({
   const requested = family.includes('_icm')
     ? ['icm']
     : (spotTypes.length > 0 ? spotTypes.map(normalizedTopic) : ['rfi']);
-  const streetCompatible = forcedStreet
-    ? requested.filter((topic) => FACTS[topic]?.street === forcedStreet)
-    : requested;
-  const topics = streetCompatible.length > 0
-    ? streetCompatible
-    : Object.keys(FACTS).filter((topic) => FACTS[topic].street === forcedStreet);
+  const fitsRules = (topic) => conceptFitsPokerRules(topic, effectiveVariant, explicitStructure);
+  const streetCompatible = requested.filter(topic => fitsRules(topic) && (!forcedStreet || FACTS[topic]?.street === forcedStreet));
+  const topics = streetCompatible.length ? streetCompatible : Object.keys(FACTS).filter(topic =>
+    fitsRules(topic) && (!forcedStreet || FACTS[topic].street === forcedStreet));
   if (topics.length === 0) return [];
 
   const effectivePositions = Array.isArray(positions) && positions.length > 0
@@ -401,21 +395,13 @@ export function generateCuratedPokerConceptBatch({
     // Exact analytical math & canonical chart drills covering all 7 non-Pio/non-Nash-chart
     // games (107/107 exact coverage: adv-013, mtt-023, cash-001, mtt-022, cash-016, cash-005, mtt-018).
     // Respect explicit variant switches (e.g. NLH / PLO5 / PLO6 / PLO8) and explicit targetStreet leak filters.
-    const exactMathDrill = allowExactMath && gIdLower === 'adv-013' && effectiveVariant === 'nlh'
-      ? buildComboCountingDrill(index, level)
-      : allowExactMath && gIdLower === 'mtt-023' && effectiveVariant === 'nlh'
-        ? buildLateRegIcmDrill(index, level)
-        : allowExactMath && gIdLower === 'cash-001' && effectiveVariant === 'nlh'
-          ? buildPreflopBlueprintDrill(index, level)
-          : allowExactMath && gIdLower === 'mtt-022' && effectiveVariant === 'nlh'
-            ? buildClockManagementDrill(index, level)
-            : allowExactMath && gIdLower === 'cash-016' && effectiveVariant === 'nlh'
-              ? buildMultiwayPostflopDrill(index, level)
-              : allowExactMath && gIdLower === 'cash-005' && effectiveVariant === 'plo4'
-                ? buildPlo4CashMathDrill(index, level)
-                : allowExactMath && gIdLower === 'mtt-018' && effectiveVariant === 'plo4'
-                  ? buildPlo4MttMathDrill(index, level)
-                  : null;
+    const exactMathDrill = mathRevision
+      ? buildFiniteMathDrill(gIdLower, index, level)
+      : allowExactMath && gIdLower === 'cash-001' && effectiveVariant === 'nlh'
+        ? buildPreflopBlueprintDrill(index, level)
+        : allowExactMath && gIdLower === 'mtt-018' && effectiveVariant === 'plo4'
+          ? buildPlo4MttMathDrill(index, level)
+          : null;
 
     // The horse brain plays hands; it does not know the solved answer to
     // one. It used to supply the answer key here whenever a session named

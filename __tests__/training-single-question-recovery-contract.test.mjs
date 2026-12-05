@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
-import { DISTINCT_MATH_CURRICULUM_SIZE, distinctMathCurriculumSuffix, fixedMathSeatError } from '../src/lib/training/cacheContract.mjs';
+import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 
 const ROOT = process.cwd();
 const nodeRequire = createRequire(import.meta.url);
@@ -128,6 +128,8 @@ function loadHandler(captured, {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
       fixedMathSeatError,
+      conceptFitsPokerRules,
+      matchesFiniteMathCampaign,
       filterCachedRowsForGame: (rows) => rows,
       isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
       isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),
