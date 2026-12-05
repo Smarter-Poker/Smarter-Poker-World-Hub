@@ -960,6 +960,13 @@ function MessengerPage() {
         resolve: (...args) => resolveConversationRef.current(...args),
     });
     const lastHandledConvLink = useRef(null);
+    // ?recipientId=...&suggest=... (Club Arena's Add Chips, owner 2026-12-05):
+    // the suggested message waits as ghost writing in that person's thread.
+    const linkSuggestion = useMemo(() => {
+        const { recipientId, suggest } = router.query;
+        if (typeof recipientId !== 'string' || typeof suggest !== 'string' || !suggest.trim()) return null;
+        return { recipientId, text: suggest.trim().slice(0, 200) };
+    }, [router.query]);
     useEffect(() => {
         if (!user?.id) return;
         const { conversation, recipientId } = router.query;
@@ -4058,7 +4065,8 @@ function MessengerPage() {
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
                                 <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
-                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })} theme={C} />
+                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })}
+                                    suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
 
                                 {showUserInfo && !activeConversation.isJarvis && (() => {
                                     const sharedMedia = extractSharedThreadMedia(messages);
