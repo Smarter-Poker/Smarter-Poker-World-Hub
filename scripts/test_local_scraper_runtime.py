@@ -54,15 +54,25 @@ class RuntimeProof(unittest.TestCase):
         self.git('update-ref', 'refs/remotes/origin/main', self.sha)
         self.requests = []
         self.reply = 41
+        # replies: an answer for one event key; offline: the inbox is unreachable.
+        self.replies = {}
+        self.offline = False
+        self.refused = 0
         owner = self
         class Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, *args):
                 pass
             def do_POST(self):
-                owner.requests.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if owner.offline:
+                    owner.refused += 1
+                    self.send_response(503)
+                    self.end_headers()
+                    return
+                owner.requests.append(body)
                 self.send_response(200)
                 self.end_headers()
-                self.wfile.write(json.dumps(owner.reply).encode())
+                self.wfile.write(json.dumps(owner.replies.get(body.get('p_event_key'), owner.reply)).encode())
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -630,7 +640,7 @@ raise SystemExit(1)
         self.assertEqual(twin['resolves'], self.requests[0]['p_event_key'])
         self.assertEqual(twin['scope_id'], payload['scope_id'])
         self.assertEqual(twin['labels'], payload['labels'])
-        self.assertEqual(twin['alert']['annotations']['summary'], runtime.UPTIME_EVIDENCE)
+        self.assertTrue(twin['alert']['annotations']['summary'].startswith(runtime.UPTIME_EVIDENCE + ' Detected '))
         self.assertNotIn('private URL', str(payload))
         path = self.state / 'pokeratlas-logs' / 'last-terminal-heartbeat.json'
         marker = json.loads(path.read_text())
@@ -824,6 +834,423 @@ raise SystemExit(1)
         drift = runtime.check_runtime_drift(manifest_v1, self.repo)
         self.assertTrue(drift['behind'])
         self.assertIn('scripts/local_scraper_runtime.py', drift['component_files_changed'])
+
+    # ---- 2026-12-05 supervisor hardening. Each test below fails on release
+    # 49c2f0c3, the runner these defects were reproduced on.
+
+    def fail_with(self, body):
+        """Install a new protected revision whose collector is this script."""
+        (self.repo / runtime.FILES[0]).write_text(body)
+        self.git('commit', '-qam', 'collector fixture')
+        self.sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', self.sha)
+        self.install()
+
+    def run_once(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return runtime.run(self.root)
+
+    def sent(self):
+        return [(event['p_status'], event['p_event_key']) for event in self.requests]
+
+    def test_a_recovery_interrupted_at_any_write_still_separates_the_next_failure(self):
+        class Stopped(BaseException):
+            """The process died here; nothing after this write happened."""
+        self.install()
+        write = runtime.atomic_write
+        for boundary in ('recovery.json', runtime.TWIN_SUFFIX, 'episode', 'journal removal'):
+            with self.subTest(stopped_before=boundary):
+                for leftover in ('outbox', 'receipts'):
+                    runtime.shutil.rmtree(self.root / leftover, ignore_errors=True)
+                for leftover in ('episode', runtime.RECOVERY_JOURNAL):
+                    (self.root / leftover).unlink(missing_ok=True)
+                self.requests.clear()
+                self.assertEqual(self.run_once(), 1)
+                [(_, first)] = self.sent()
+
+                def stop_at_write(path, data, mode=0o600):
+                    if Path(path).name.endswith(boundary):
+                        raise Stopped()
+                    return write(path, data, mode)
+
+                def stop_at_removal(path, *args, **kwargs):
+                    raise Stopped()
+                interruption = (patch.object(Path, 'unlink', stop_at_removal)
+                                if boundary == 'journal removal'
+                                else patch.object(runtime, 'atomic_write', side_effect=stop_at_write))
+                with interruption, self.assertRaises(Stopped):
+                    runtime.resolve_faults(self.root)
+                # launchd restarts the supervisor and the collector fails again.
+                self.assertEqual(self.run_once(), 1)
+                if boundary == 'recovery.json':
+                    # Nothing of the recovery was recorded, so the fault is
+                    # still the same open incident and is not sent twice.
+                    self.assertEqual(self.sent(), [('firing', first)])
+                    self.assertTrue(runtime.deliver_resolution(self.root))
+                    self.assertEqual(self.run_once(), 1)
+                [one, two, three] = self.sent()
+                self.assertEqual(one, ('firing', first))
+                self.assertEqual(two, ('resolved', first + ':resolved'))
+                self.assertEqual(three[0], 'firing')
+                self.assertNotIn(three[1], (first, first + ':resolved'))
+                self.assertEqual(runtime.current_episode(self.root), 1)
+                self.assertFalse((self.root / runtime.RECOVERY_JOURNAL).exists())
+                # Further restarts inside the second incident add nothing.
+                self.assertEqual(self.run_once(), 1)
+                self.assertEqual(len(self.requests), 3)
+
+    def test_an_unreadable_recovery_journal_is_preserved_and_still_starts_a_new_episode(self):
+        self.install()
+        self.assertEqual(self.run_once(), 1)
+        (self.root / runtime.RECOVERY_JOURNAL).write_bytes(b'{"episode": 0, "twins"')
+        self.assertEqual(self.run_once(), 1)
+        self.assertEqual((self.root / runtime.DAMAGED_RECORDS / runtime.RECOVERY_JOURNAL).read_bytes(),
+                         b'{"episode": 0, "twins"')
+        self.assertEqual([status for status, _ in self.sent()], ['firing', 'firing'])
+        self.assertEqual(len(set(self.sent())), 2)
+
+    def test_a_damaged_queue_record_is_preserved_and_never_blocks_other_alerts(self):
+        self.install()
+        outbox = self.root / 'outbox'
+        outbox.mkdir()
+        # Sorted ahead of every real record, as the historical one was.
+        damaged = outbox / ('0' * 64 + '.json')
+        damaged.write_bytes(b'{"p_event_key": "0000\x00 truncated')
+        orphan = outbox / ('0' * 64 + runtime.TWIN_SUFFIX)
+        orphan.write_bytes(runtime.json_bytes({
+            'p_source': 'local.pokeratlas-runtime', 'p_event_key': '0' * 64 + ':resolved',
+            'p_alertname': 'LocalScraperRuntimeFailure', 'p_status': 'resolved',
+            'p_severity': 'critical', 'p_payload': {'resolves': '0' * 64}}))
+        orphan_bytes = orphan.read_bytes()
+        self.offline = True
+        self.assertEqual(self.run_once(), 1)
+        self.assertEqual(self.requests, [])
+        self.assertGreater(self.refused, 0)
+        aside = self.root / runtime.DAMAGED_RECORDS
+        self.assertEqual((aside / damaged.name).read_bytes(), b'{"p_event_key": "0000\x00 truncated')
+        self.assertEqual((aside / orphan.name).read_bytes(), orphan_bytes)
+        self.assertFalse(damaged.exists() or orphan.exists())
+        self.assertIn('outbox_record_damaged ' + damaged.name, (self.root / 'runtime.log').read_text())
+        # Retries while the inbox is away, then it returns; then a restart.
+        with self.assertRaisesRegex(runtime.RuntimeFault, 'inbox_delivery_unavailable'):
+            runtime.flush_outbox(self.root)
+        self.offline = False
+        self.assertEqual(runtime.flush_outbox(self.root), 2)
+        self.assertEqual(runtime.flush_outbox(self.root), 2)
+        self.assertEqual(self.run_once(), 1)
+        delivered = {event['p_payload']['failure_code']: event for event in self.requests}
+        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(set(delivered), {'daemon_exited_7', 'outbox_record_damaged'})
+        surfaced = delivered['outbox_record_damaged']['p_payload']
+        self.assertEqual(surfaced['damaged_records'], [damaged.name, orphan.name])
+        self.assertEqual(surfaced['preserved_in'], runtime.DAMAGED_RECORDS)
+        self.assertEqual(surfaced['release_revision'], self.sha)
+        self.assertEqual(surfaced['target_task_id'], FLEET)
+        # Each recovery follows, and names, its own firing; the orphan is never sent.
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        firing = [e['p_event_key'] for e in self.requests if e['p_status'] == 'firing']
+        resolved = [e['p_payload']['resolves'] for e in self.requests if e['p_status'] == 'resolved']
+        self.assertEqual(sorted(firing), sorted(resolved))
+        self.assertNotIn('0' * 64, resolved)
+        self.assertEqual(len(self.requests), 4)
+
+    def test_a_recovery_is_never_delivered_ahead_of_its_own_firing(self):
+        held = json.loads(runtime.queue_fault(self.root, 'daemon_exited_1', self.sha).read_text())['p_event_key']
+        free = json.loads(runtime.queue_fault(self.root, 'release_missing').read_text())['p_event_key']
+        self.assertEqual(runtime.resolve_faults(self.root), 2)
+        self.replies[held] = 0
+        with self.assertRaisesRegex(runtime.RuntimeFault, 'inbox_receipt_invalid'):
+            runtime.flush_outbox(self.root)
+        self.assertNotIn(('resolved', held + ':resolved'), self.sent())
+        self.assertEqual([key for _, key in self.sent() if key.startswith(free)], [free, free + ':resolved'])
+        del self.replies[held]
+        runtime.flush_outbox(self.root)
+        self.assertEqual(self.sent()[-2:], [('firing', held), ('resolved', held + ':resolved')])
+        self.assertEqual(len(set(self.sent())), 4)
+
+    def test_a_recovery_delivered_late_still_states_the_outage_it_measured(self):
+        self.install()
+        self.offline = True
+        failed_at, recovered_at = 1_000_000, 1_000_000 + 20 * 60
+        with patch.object(runtime.time, 'gmtime', return_value=time.gmtime(failed_at)):
+            self.assertEqual(self.run_once(), 1)
+        with patch.object(runtime.time, 'gmtime', return_value=time.gmtime(recovered_at)):
+            self.assertFalse(runtime.deliver_resolution(self.root))
+        self.assertEqual(self.requests, [])
+        # Both reach the inbox together, long afterwards.
+        self.offline = False
+        with patch.object(runtime.time, 'gmtime', return_value=time.gmtime(recovered_at + 6 * 3600)):
+            runtime.flush_outbox(self.root)
+        [firing, resolved] = [event['p_payload'] for event in self.requests]
+        self.assertEqual(firing['detected_at'], '1970-01-12T13:46:40Z')
+        self.assertEqual(resolved['detected_at'], '1970-01-12T13:46:40Z')
+        self.assertEqual(resolved['recovery_verified_at'], '1970-01-12T14:06:40Z')
+        self.assertEqual(resolved['resolved_at'], resolved['recovery_verified_at'])
+        self.assertEqual(resolved['outage_seconds'], 20 * 60)
+        summary = resolved['alert']['annotations']['summary']
+        self.assertIn('Detected 1970-01-12T13:46:40Z; recovery verified 1970-01-12T14:06:40Z (20 min)', summary)
+        # Delivery time is the inbox's own received_at; the runner claims none.
+        for payload in (firing, resolved):
+            self.assertFalse({'delivered_at', 'received_at'} & set(payload))
+            self.assertNotIn('1970-01-12T20', json.dumps(payload))
+
+        # A firing from a runner that recorded no detection time: unknown, not 0.
+        key = hashlib.sha256(b'legacy').hexdigest()
+        runtime.atomic_write(self.root / 'outbox' / (key + '.json'), runtime.json_bytes({
+            'p_source': 'local.pokeratlas-runtime', 'p_event_key': key,
+            'p_alertname': 'LocalScraperRuntimeFailure', 'p_status': 'firing', 'p_severity': 'critical',
+            'p_payload': {'failure_code': 'daemon_exited_1', 'release_revision': 'b' * 40}}))
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        legacy = self.requests[-1]['p_payload']
+        self.assertEqual(legacy['resolves'], key)
+        self.assertIsNone(legacy['outage_seconds'])
+        self.assertNotIn('detected_at', legacy)
+        self.assertIn('outage duration unknown', legacy['alert']['annotations']['summary'])
+        self.assertRegex(legacy['recovery_verified_at'], r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
+
+    def test_watchdog_measurements_reach_the_alert_only_from_the_process_that_exited(self):
+        self.fail_with("""import json, os
+from pathlib import Path
+path = Path('data/pokeratlas-logs/last-terminal-heartbeat.json')
+path.parent.mkdir(exist_ok=True)
+path.write_text(json.dumps({'daemon': 'pokeratlas', 'runtime_run_id': os.environ['SMARTER_RUNTIME_RUN_ID'],
+                            'status': 'watchdog_exit', 'exit_reason': None, 'stale_minutes': 31,
+                            'uptime_minutes': 540, 'consecutive_failures': 2}))
+raise SystemExit(1)
+""")
+        self.assertEqual(self.run_once(), 1)
+        payload = self.requests[0]['p_payload']
+        self.assertEqual(payload['terminal_observation'], 'stale_data_watchdog')
+        self.assertEqual(payload['watchdog_evidence'], {
+            'minutes_since_last_save': 31, 'process_uptime_minutes': 540, 'consecutive_failures': 2})
+        self.assertIn('31 min since its last successful save, 540 min of process uptime and 2 consecutive',
+                      payload['alert']['annotations']['summary'])
+        marker_path = self.state / 'pokeratlas-logs' / 'last-terminal-heartbeat.json'
+        marker = json.loads(marker_path.read_text())
+
+        # The next process dies without writing anything. The marker above is
+        # still on disk; none of it belongs to this failure.
+        self.fail_with('raise SystemExit(1)\n')
+        self.assertEqual(self.run_once(), 1)
+        self.assertEqual(json.loads(marker_path.read_text()), marker)
+        later = self.requests[1]['p_payload']
+        self.assertEqual(later['failure_code'], 'daemon_exited_1')
+        self.assertNotIn('watchdog_evidence', later)
+        self.assertNotIn('terminal_observation', later)
+        self.assertNotIn('31 min', later['alert']['annotations']['summary'])
+        self.assertEqual(runtime.pokeratlas_exit_evidence(self.state, 'another-run'), (None, None))
+
+        # Measurements are whole, bounded numbers or they are not forwarded.
+        run_id = marker['runtime_run_id']
+        for field, bad in [('stale_minutes', '31'), ('uptime_minutes', True),
+                           ('consecutive_failures', -1), ('stale_minutes', 31.5), ('uptime_minutes', None)]:
+            marker_path.write_text(json.dumps(dict(marker, **{field: bad})))
+            self.assertEqual(runtime.pokeratlas_exit_evidence(self.state, run_id), ('stale_data_watchdog', None))
+
+    def check(self, *extra):
+        argv = ['runner.py', 'check', '--root', str(self.root), '--repository', str(self.repo), *extra]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = runtime.main()
+        return code, json.loads(out.getvalue()) if out.getvalue() else None, err.getvalue().strip()
+
+    def start_installed_supervisor(self):
+        """Run the installed runner.py itself, pointed at the test inbox."""
+        harness = self.base / 'installed-supervisor.py'
+        harness.write_text(
+            'import importlib.util, sys\n'
+            's = importlib.util.spec_from_file_location("installed_runner", sys.argv[1] + "/runner.py")\n'
+            'r = importlib.util.module_from_spec(s); s.loader.exec_module(r)\n'
+            'r.SUPABASE_URL = sys.argv[2]\n'
+            'raise SystemExit(r.run(r.Path(sys.argv[1])))\n')
+        state = self.root / runtime.SUPERVISOR_STATE
+        before = state.read_bytes() if state.exists() else None
+        process = subprocess.Popen([sys.executable, str(harness), str(self.root), runtime.SUPABASE_URL])
+        self.addCleanup(lambda: (process.poll() is None and process.kill(), process.wait()))
+        deadline = time.monotonic() + 10
+        while (not state.exists() or state.read_bytes() == before) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(state.exists() and state.read_bytes() != before, 'supervisor never stated what it loaded')
+        return process
+
+    def test_check_fails_until_the_running_supervisor_is_the_installed_release(self):
+        self.fail_with('import time\ntime.sleep(60)\n')
+        code, report, _ = self.check()
+        self.assertEqual(code, 0)
+        self.assertEqual(report['running']['supervisor_running'], False)
+        self.assertIsNone(report['running']['matches_installed'])
+
+        first_sha = self.sha
+        old = self.start_installed_supervisor()
+        code, report, _ = self.check()
+        self.assertEqual(code, 0, report)
+        self.assertTrue(report['running']['matches_installed'])
+        self.assertEqual(report['running']['supervisor']['release_revision'], first_sha)
+        self.assertEqual(report['running']['supervisor']['supervisor_pid'], old.pid)
+        self.assertEqual(report['running']['supervisor']['supervisor_sha256'],
+                         hashlib.sha256((self.root / 'runner.py').read_bytes()).hexdigest())
+
+        # Install a newer release under the live supervisor: installed, not running.
+        runner_source = self.repo / 'scripts/local_scraper_runtime.py'
+        runner_source.write_bytes(runner_source.read_bytes() + b'\n# a later supervisor\n')
+        self.fail_with('import time\ntime.sleep(61)\n')
+        code, report, error = self.check()
+        self.assertEqual(code, 1)
+        self.assertEqual(error, 'installed_release_not_running')
+        self.assertEqual(report['fault'], 'installed_release_not_running')
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['running']['supervisor']['release_revision'], first_sha)
+        self.assertEqual(report['running']['installed']['release_revision'], self.sha)
+        self.assertTrue(runtime.restart_required(self.root))
+        self.assertNotEqual(report['running']['supervisor']['supervisor_sha256'],
+                            report['running']['installed']['supervisor_sha256'])
+        self.assertTrue(report['release_bytes_verified'])
+
+        # The restart the runbook requires is what makes it pass.
+        old.terminate()
+        self.assertEqual(old.wait(timeout=runtime.STOP_GRACE_SECONDS + 5), 0)
+        self.start_installed_supervisor()
+        code, report, _ = self.check()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report['running']['supervisor']['release_revision'], self.sha)
+        self.assertFalse(self.requests)
+
+    def test_check_refuses_a_live_supervisor_that_states_nothing_or_a_collector_on_other_code(self):
+        self.install()
+        logs = self.state / 'pokeratlas-logs'
+        logs.mkdir()
+        digest = hashlib.sha256((self.root / 'runner.py').read_bytes()).hexdigest()
+        finished = subprocess.Popen([sys.executable, '-c', ''])
+        finished.wait()
+
+        def state(**changes):
+            runtime.atomic_write(self.root / runtime.SUPERVISOR_STATE, runtime.json_bytes(dict({
+                'supervisor_pid': os.getpid(), 'supervisor_sha256': digest, 'release_revision': self.sha,
+                'component': 'pokeratlas', 'runtime_run_id': 'this-run',
+                'started_at': '2026-12-05T00:00:00Z'}, **changes)))
+
+        def heartbeat(run_id, revision):
+            runtime.atomic_write(logs / 'heartbeat.json', runtime.json_bytes({
+                'daemon': 'pokeratlas', 'runtime_run_id': run_id, 'release_revision': revision,
+                'pid': 4242, 'status': 'ok'}))
+
+        with (self.root / 'run.lock').open('a') as lock:
+            runtime.fcntl.flock(lock, runtime.fcntl.LOCK_EX)
+            # Every runner before this one holds the lock and states nothing.
+            code, report, error = self.check()
+            self.assertEqual((code, error), (1, 'installed_release_not_running'))
+            self.assertTrue(report['running']['supervisor_running'])
+            self.assertIsNone(report['running']['supervisor'])
+            # A statement left behind by a supervisor that is gone is not this one's.
+            state(supervisor_pid=finished.pid)
+            self.assertEqual(self.check()[0], 1)
+            state(supervisor_sha256='0' * 64)
+            self.assertEqual(self.check()[0], 1)
+            state()
+            code, report, _ = self.check()
+            self.assertEqual(code, 0)
+            self.assertIsNone(report['running']['collector'])
+            # The collector's word counts only for this supervisor's run.
+            heartbeat('an-earlier-run', 'c' * 40)
+            code, report, _ = self.check()
+            self.assertEqual(code, 0)
+            self.assertIsNone(report['running']['collector'])
+            heartbeat('this-run', self.sha)
+            code, report, _ = self.check()
+            self.assertEqual(code, 0)
+            self.assertEqual(report['running']['collector'], {
+                'release_revision': self.sha, 'supervisor_sha256': None, 'pid': 4242,
+                'runtime_run_id': 'this-run'})
+            heartbeat('this-run', 'c' * 40)
+            code, report, error = self.check()
+            self.assertEqual((code, error), (1, 'installed_release_not_running'))
+            self.assertEqual(report['running']['collector']['release_revision'], 'c' * 40)
+
+    def test_the_check_probe_never_makes_a_starting_supervisor_give_up(self):
+        self.install()
+        with (self.root / 'run.lock').open('a') as lock:
+            runtime.fcntl.flock(lock, runtime.fcntl.LOCK_EX)
+            release = threading.Timer(0.3, lambda: runtime.fcntl.flock(lock, runtime.fcntl.LOCK_UN))
+            release.start()
+            # It waited for the lock and then really ran its collector (exit 7).
+            self.assertEqual(self.run_once(), 1)
+            release.join()
+        self.assertEqual(self.requests[0]['p_payload']['failure_code'], 'daemon_exited_7')
+        self.assertFalse(runtime.supervisor_is_running(self.root))
+
+    def test_the_supervisor_gives_its_collector_the_release_identity(self):
+        self.fail_with("""import json, os
+from pathlib import Path
+Path('data/identity.json').write_text(json.dumps({k: v for k, v in os.environ.items() if k.startswith('SMARTER_RUNTIME_')}))
+raise SystemExit(1)
+""")
+        self.assertEqual(self.run_once(), 1)
+        given = json.loads((self.state / 'identity.json').read_text())
+        stated = json.loads((self.root / runtime.SUPERVISOR_STATE).read_text())
+        self.assertEqual(given['SMARTER_RUNTIME_SUPERVISOR_SHA256'], runtime.LOADED_SOURCE_SHA256)
+        self.assertEqual(runtime.LOADED_SOURCE_SHA256, hashlib.sha256(Path(runtime.__file__).read_bytes()).hexdigest())
+        self.assertEqual(stated['runtime_run_id'], given['SMARTER_RUNTIME_RUN_ID'])
+        self.assertEqual(stated['release_revision'], self.sha)
+        self.assertEqual(stated['supervisor_sha256'], runtime.LOADED_SOURCE_SHA256)
+        self.assertEqual(stated['supervisor_pid'], os.getpid())
+        self.assertEqual((self.root / runtime.SUPERVISOR_STATE).stat().st_mode & 0o777, 0o600)
+
+    def rollback(self, revision):
+        argv = ['runner.py', 'rollback', '--root', str(self.root), '--repository', str(self.repo),
+                '--revision', revision]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = runtime.main()
+        return code, out.getvalue().strip(), err.getvalue().strip()
+
+    def test_rollback_restores_an_intact_installed_release_and_its_own_supervisor(self):
+        self.install()
+        first, first_runner = self.sha, (self.root / 'runner.py').read_bytes()
+        runner_source = self.repo / 'scripts/local_scraper_runtime.py'
+        runner_source.write_bytes(runner_source.read_bytes() + b'\n# a later supervisor\n')
+        self.fail_with('raise SystemExit(9)\n')
+        second, second_runner = self.sha, (self.root / 'runner.py').read_bytes()
+        self.assertNotEqual(first_runner, second_runner)
+        self.assertEqual(os.readlink(self.root / 'current'), 'releases/' + second)
+
+        def selected():
+            return os.readlink(self.root / 'current'), (self.root / 'runner.py').read_bytes()
+
+        def assert_refused(revision, fault):
+            before = selected()
+            self.assertEqual(self.rollback(revision), (1, '', fault))
+            self.assertEqual(selected(), before)
+
+        # Nothing that is not already installed, whole and from protected main.
+        assert_refused(first[:12], 'revision_must_be_full_sha')
+        assert_refused('d' * 40, 'rollback_release_not_installed')
+        aside = self.root / 'releases' / ('e' * 40)
+        aside.symlink_to(self.root / 'releases' / first)
+        assert_refused('e' * 40, 'rollback_release_not_installed')
+        payload = self.root / 'releases' / first / runtime.FILES[0]
+        original = payload.read_bytes()
+        runtime.atomic_write(payload, b'# edited after installation\n', 0o444)
+        assert_refused(first, 'release_file_changed')
+        runtime.atomic_write(payload, original, 0o444)
+        self.git('update-ref', 'refs/remotes/origin/main', first)
+        assert_refused(second, 'release_not_complete_on_protected_main')
+        self.git('update-ref', 'refs/remotes/origin/main', second)
+
+        code, output, _ = self.rollback(first)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output), {'rolled_back_to': first, 'files': len(runtime.FILES),
+                                              'restart_required': False})
+        self.assertEqual(selected(), ('releases/' + first, first_runner))
+        self.assertEqual((self.root / 'runner.py').stat().st_mode & 0o777, 0o500)
+        code, report, _ = self.check()
+        self.assertEqual(code, 0)
+        self.assertEqual(report['revision'], first)
+        self.assertTrue(report['release_bytes_verified'])
+        # The restored generation is the one that runs (exit 7, not 9), and forward again works.
+        self.assertEqual(self.run_once(), 1)
+        self.assertEqual(self.requests[-1]['p_payload']['failure_code'], 'daemon_exited_7')
+        self.assertEqual(self.rollback(second)[0], 0)
+        self.assertEqual(selected(), ('releases/' + second, second_runner))
 
 
 class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
