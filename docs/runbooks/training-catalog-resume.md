@@ -1,5 +1,15 @@
 # Resume a Training results sweep
 
+## Request a complete release certificate
+
+Change the `request` identifier in `.github/training-release-verification.json` in the pull request being released. Keep `suite` set to `full-catalog`. The protected squash commit must introduce the file or change its request identifier relative to its first parent. Formatting edits leave the previous request in place. The certificate waits up to 17 minutes for the public site to serve the protected commit.
+
+The designated test account runs one job at a time. At both widths it first checks hand-19 recovery and the return to the filtered catalog for Preflop Blueprint and Ladder Jump. It also checks interrupted missed-hand practice. The remaining games run in groups of up to 35 per viewport. Each group uploads its own public evidence, including completed games if the group stops early. A failed group leaves the workflow red while independent groups can still finish. Use the planner below with the downloaded results to recover missing games. Use the existing **Run workflow** form for an individual follow-up.
+
+Wait until any previous queued certificate has started before merging a request. The release series and manual certificates use the same GitHub Actions concurrency group and the same designated account.
+
+## Resume missing games
+
 Each signed-in Production certificate run uploads `training-phase6-public.json`. A published row represents one game at one viewport. The collector checks deployment identity on both sides of the game and saves the row immediately. An interrupted run can supply completed rows. The collection step has a 100-minute ceiling inside the 120-minute job so there is time to upload its last saved rows.
 
 Check out the protected revision that the next run will target. Download and unzip the relevant Actions artifacts into separate directories. Give the planner the public JSON paths in chronological order, oldest first. Use the same `verification`, `expected_sha` and `deployment_url` values that the **Training Phase 6 Public Certificate** workflow expects.

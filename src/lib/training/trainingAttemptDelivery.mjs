@@ -898,8 +898,8 @@ export async function recoverTrainingAttemptHand({
     // to another slot in this same attempt cannot be used for its next slot.
     const allocated = await runTrainingPersistenceQuery(
       () => supabase.from('training_attempt_hands')
-        .select('snapshot_key')
-        .eq('attempt_id', attemptId),
+        .select('snapshot_key').eq('attempt_id', attemptId)
+        .lte('hand_ordinal', identity.targetHands),
       { label: 'TrainingAttempt:allocated-hands' },
     );
     const keys = (allocated.data || []).map((row) => row.snapshot_key);
@@ -907,7 +907,7 @@ export async function recoverTrainingAttemptHand({
     const snapshots = await runTrainingPersistenceQuery(
       () => supabase.from('training_question_snapshots')
         .select('source_question_id')
-        .in('snapshot_key', keys),
+        .in('snapshot_key', keys.slice(0, identity.targetHands)),
       { label: 'TrainingAttempt:allocated-questions' },
     );
     return { allocatedQuestionIds: snapshots.data.map((row) => row.source_question_id) };
