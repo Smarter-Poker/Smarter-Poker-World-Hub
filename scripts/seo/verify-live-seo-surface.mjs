@@ -454,6 +454,123 @@ export async function runPhase4GscSitemapCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+/**
+ * Phase 5 Indexation, Archive Hubs, Editorial Depth & CWV Live Canary (checks 23-27)
+ *  23. /hub/news/archive & /hub/news/archive/2 emit 200, indexable, rel=next/prev, article links, CollectionPage JSON-LD, max-age=60
+ *  24. /hub/video-library/archive & /hub/video-library/archive/2 emit 200, indexable, watch links, CollectionPage JSON-LD, max-age=60
+ *  25. /hub/news, /hub/video-library, and /sitemap link directly to the paginated archive hubs + /hub/news emits max-age=60
+ *  26. Live /hub/article?id=... renders Smarter.Poker Editorial Briefing & Study Context + explicit hero width/height
+ *  27. /learn emits fetchPriority="high" hero image and /hub/poker-tours __NEXT_DATA__ stays under 75 KB
+ */
+export async function runPhase5IndexationCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 23. News archive pagination & crawl links
+  {
+    const [r1, r2] = await Promise.all([
+      fetchImpl(`${base}/hub/news/archive`),
+      fetchImpl(`${base}/hub/news/archive/2`),
+    ]);
+    const [h1, h2] = await Promise.all([r1.text(), r2.text()]);
+    const cc1 = r1.headers.get('cache-control') || '';
+    const hasArticles = (h1.match(/\/hub\/article\?id=/g) || []).length >= 10;
+    const hasNext = /rel=["']next["'][^>]+hub\/news\/archive\/2/i.test(h1);
+    const hasPrev = /rel=["']prev["'][^>]+hub\/news\/archive["']/i.test(h2);
+    const hasLd = h1.includes('"CollectionPage"') && h1.includes('"ItemList"');
+    const ok = r1.status === 200 && r2.status === 200 && hasArticles && hasNext && hasPrev && hasLd && cc1.includes('max-age=60');
+    record(
+      'phase5-news-archive-hub',
+      ok,
+      `p1=${r1.status} p2=${r2.status} linksOk=${hasArticles} next=${hasNext} prev=${hasPrev} ld=${hasLd} cc=${cc1}`,
+    );
+  }
+
+  // 24. Video archive pagination & crawl links
+  {
+    const [r1, r2] = await Promise.all([
+      fetchImpl(`${base}/hub/video-library/archive`),
+      fetchImpl(`${base}/hub/video-library/archive/2`),
+    ]);
+    const [h1, h2] = await Promise.all([r1.text(), r2.text()]);
+    const cc1 = r1.headers.get('cache-control') || '';
+    const hasVideos = (h1.match(/\/hub\/video-library\/watch\//g) || []).length >= 10;
+    const hasNext = /rel=["']next["'][^>]+hub\/video-library\/archive\/2/i.test(h1);
+    const hasPrev = /rel=["']prev["'][^>]+hub\/video-library\/archive["']/i.test(h2);
+    const hasLd = h1.includes('"CollectionPage"') && h1.includes('"ItemList"');
+    const ok = r1.status === 200 && r2.status === 200 && hasVideos && hasNext && hasPrev && hasLd && cc1.includes('max-age=60');
+    record(
+      'phase5-video-archive-hub',
+      ok,
+      `p1=${r1.status} p2=${r2.status} linksOk=${hasVideos} next=${hasNext} prev=${hasPrev} ld=${hasLd} cc=${cc1}`,
+    );
+  }
+
+  // 25. Hub pages + /sitemap link to archives and /hub/news carries max-age=60
+  {
+    const [rn, rv, rs] = await Promise.all([
+      fetchImpl(`${base}/hub/news`),
+      fetchImpl(`${base}/hub/video-library`),
+      fetchImpl(`${base}/sitemap`),
+    ]);
+    const [hn, hv, hs] = await Promise.all([rn.text(), rv.text(), rs.text()]);
+    const nCc = rn.headers.get('cache-control') || '';
+    const nLink = hn.includes('/hub/news/archive');
+    const vLink = hv.includes('/hub/video-library/archive');
+    const sLinks = hs.includes('/hub/news/archive') && hs.includes('/hub/video-library/archive');
+    const ok = rn.status === 200 && rv.status === 200 && rs.status === 200 && nLink && vLink && sLinks && nCc.includes('max-age=60');
+    record(
+      'phase5-archive-discovery-and-news-cache',
+      ok,
+      `newsLink=${nLink} videoLink=${vLink} sitemapLinks=${sLinks} newsCc=${nCc}`,
+    );
+  }
+
+  // 26. Live news article editorial context & hero CLS dimensions
+  {
+    const smRes = await fetchImpl(`${base}/sitemap-news.xml`);
+    const smXml = await smRes.text();
+    const firstLoc = (smXml.match(/<loc>([^<]+)<\/loc>/) || [])[1]?.replace(/&amp;/g, '&') || '';
+    let ok = false;
+    let detail = `firstLoc=${firstLoc || 'NONE'}`;
+    if (smRes.status === 200 && firstLoc.startsWith(base)) {
+      const r = await fetchImpl(firstLoc);
+      const html = await r.text();
+      const hasBrief = html.includes('Smarter.Poker Editorial Briefing');
+      const hasArchiveLink = html.includes('/hub/news/archive');
+      const hasHeroDims = /width="1200"[^>]*height="630"|height="630"[^>]*width="1200"/i.test(html);
+      ok = r.status === 200 && hasBrief && hasArchiveLink && hasHeroDims;
+      detail = `status=${r.status} briefing=${hasBrief} archiveLink=${hasArchiveLink} heroDims=${hasHeroDims}`;
+    }
+    record('phase5-article-editorial-depth-and-cls', ok, detail);
+  }
+
+  // 27. /learn high-priority masthead LCP image + /hub/poker-tours trimmed __NEXT_DATA__
+  {
+    const [rl, rt] = await Promise.all([
+      fetchImpl(`${base}/learn`),
+      fetchImpl(`${base}/hub/poker-tours`),
+    ]);
+    const [hl, ht] = await Promise.all([rl.text(), rt.text()]);
+    const learnHiPrio = /fetchpriority=["']high["']/i.test(hl);
+    const ndMatch = ht.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const toursNdKb = ndMatch ? +(Buffer.byteLength(ndMatch[1], 'utf8') / 1024).toFixed(1) : 0;
+    const ok = rl.status === 200 && rt.status === 200 && learnHiPrio && toursNdKb > 0 && toursNdKb < 75;
+    record(
+      'phase5-cwv-masthead-lcp-and-tours-payload',
+      ok,
+      `learnHiPrio=${learnHiPrio} toursNextDataKB=${toursNdKb}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -470,16 +587,17 @@ if (isCli) {
     runPhase2LiveSeoCanary({ origin }),
     runPhase3ForensicSeoCanary({ origin }),
     runPhase4GscSitemapCanary({ origin }),
+    runPhase5IndexationCanary({ origin }),
   ])
-    .then(([p1, p2, p3, p4]) => {
-      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results];
+    .then(([p1, p2, p3, p4, p5]) => {
+      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results, ...p5.results];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed + p3.passed + p4.passed;
-      const total = p1.total + p2.total + p3.total + p4.total;
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed;
+      const total = p1.total + p2.total + p3.total + p4.total + p5.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);

@@ -2273,6 +2273,8 @@ function withBuildTimeout(promise, label) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+const SSR_MAX_PAST_STOPS_PER_TOUR = 12;
+
 function sanitizeTourStopForSsr(stop) {
     if (!stop || typeof stop !== 'object') return stop;
     const {
@@ -2281,6 +2283,7 @@ function sanitizeTourStopForSsr(stop) {
         data_quality: _dq,
         schedule_source: _ss,
         short_name: _sn,
+        tour: _tr,
         ...rest
     } = stop;
     const out = {};
@@ -2288,6 +2291,24 @@ function sanitizeTourStopForSsr(stop) {
         if (v !== null && v !== undefined && v !== '') out[k] = v;
     }
     return out;
+}
+
+function capTourStopsForSsr(stops, todayIso) {
+    if (!Array.isArray(stops)) return [];
+    const activeOrUpcoming = [];
+    const past = [];
+    for (const raw of stops) {
+        const clean = sanitizeTourStopForSsr(raw);
+        const endIso = clean?.end_date || clean?.start_date || '';
+        if (!endIso || String(endIso) >= todayIso) {
+            activeOrUpcoming.push(clean);
+        } else {
+            past.push(clean);
+        }
+    }
+    // Keep 100% of current + upcoming stops and cap historical stops in __NEXT_DATA__
+    // (SWR hydrates the complete historical archive after mount).
+    return [...activeOrUpcoming, ...past.slice(-SSR_MAX_PAST_STOPS_PER_TOUR)];
 }
 
 function sanitizeTourForSsr(tour) {
@@ -2314,8 +2335,9 @@ function sanitizeTourForSsr(tour) {
     for (const [k, v] of Object.entries(rest)) {
         if (v !== null && v !== undefined && v !== '') out[k] = v;
     }
-    if (Array.isArray(out.stops_2026)) out.stops_2026 = out.stops_2026.map(sanitizeTourStopForSsr);
-    if (Array.isArray(out.series_2026)) out.series_2026 = out.series_2026.map(sanitizeTourStopForSsr);
+    const todayIso = tourCalendarToday();
+    if (Array.isArray(out.stops_2026)) out.stops_2026 = capTourStopsForSsr(out.stops_2026, todayIso);
+    if (Array.isArray(out.series_2026)) out.series_2026 = capTourStopsForSsr(out.series_2026, todayIso);
     if (Array.isArray(out.upcoming_series)) out.upcoming_series = out.upcoming_series.map(sanitizeTourStopForSsr);
     return out;
 }
