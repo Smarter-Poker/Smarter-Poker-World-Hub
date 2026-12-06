@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 
 export default function IframeModal({ isOpen, url, title, onClose }) {
     useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen || typeof document === 'undefined') return undefined;
         const onKey = (e) => {
             if (e.key === 'Escape' && onClose) onClose();
         };

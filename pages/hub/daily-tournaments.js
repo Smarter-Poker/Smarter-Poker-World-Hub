@@ -239,7 +239,7 @@ export default function DailyTournaments() {
     const [urlHydrated, setUrlHydrated] = useState(false);
 
     useEffect(() => {
-        if (!calendarOpen) return undefined;
+        if (!calendarOpen || typeof document === 'undefined') return undefined;
         const onKey = (e) => {
             if (e.key === 'Escape') setCalendarOpen(false);
         };
