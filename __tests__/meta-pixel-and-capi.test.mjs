@@ -1,11 +1,34 @@
-import test, { describe } from 'node:test';
+import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { metaPixelId, bootMetaPixel, trackMeta, trackMetaPageView, trackMetaLead, trackMetaViewContent, metaPrivacyBlocked, resetMetaPixelForTests } from '../src/lib/meta/pixel.js';
 import { DEFAULT_META_PIXEL_ID, resolveMetaPixelId } from '../src/lib/meta/pixelId.mjs';
 import { metaCapiEnabled, metaCapiPixelId, sendCompleteRegistration } from '../src/lib/meta/conversionsApi.mjs';
 
+const META_ENV_KEYS = [
+  'NEXT_PUBLIC_META_PIXEL_ID',
+  'META_PIXEL_ID',
+  'META_CAPI_TOKEN',
+  'META_CAPI_TEST_EVENT_CODE',
+];
+
 describe('meta pixel and conversions API', { concurrency: 1 }, () => {
+  let savedEnv = {};
+
+  beforeEach(() => {
+    savedEnv = {};
+    for (const k of META_ENV_KEYS) {
+      savedEnv[k] = process.env[k];
+      delete process.env[k];
+    }
+  });
+
+  afterEach(() => {
+    for (const k of META_ENV_KEYS) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+  });
 test('the pixel id defaults to the Smarter Poker dataset and can be overridden or switched off', () => {
   assert.equal(DEFAULT_META_PIXEL_ID, '2162276821049992');
   assert.equal(resolveMetaPixelId(undefined), '2162276821049992');
