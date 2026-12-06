@@ -158,23 +158,54 @@ body[data-result] .offer,body[data-result] .masthead .sign-in {display:none;}
   .actions-column{padding-top:10px;}
 }
 @media(min-width:640px) and (max-width:879px) {
- .layout{max-width:650px;} .portrait{min-height:230px;} .actions-column{padding:22px 5% 0;}
+ .layout{max-width:46rem;} .portrait{min-height:clamp(180px,26svh,240px);} .actions-column{padding:22px 5% 0;}
 }
 @media(min-width:880px) {
   body{background:radial-gradient(ellipse at top,#142e3b,#071219 72%);}
-  .mast-inner {min-height:66px;padding-inline:4%;}
-  .layout {display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,.94fr);gap:clamp(25px,4vw,64px);align-items:center;min-height:calc(100svh - 66px);padding:30px 4.5%;}
+  .mast-inner {
+    --header-gutter:clamp(24px,4vw,54px);
+    min-height:66px;
+    padding-inline:max(var(--header-gutter),env(safe-area-inset-left)) max(var(--header-gutter),env(safe-area-inset-right));
+  }
+  .layout {
+    --gutter:clamp(24px,4.5vw,61px);
+    display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,.94fr);gap:clamp(25px,4vw,54px);align-items:center;
+    min-height:min(calc(100svh - 66px),64rem);
+    padding-block:30px max(30px,env(safe-area-inset-bottom));
+    padding-inline:max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right));
+  }
   .portrait-column{position:relative;overflow:hidden;border:1px solid #3c5561;border-radius:13px;background:#06131b;box-shadow:0 12px 36px #0006;}
-  .portrait{min-height:clamp(410px,43vw,620px);align-items:flex-end;}
+  .portrait{min-height:clamp(290px,min(43vw,65svh),620px);align-items:flex-end;}
   .bridge-art{inset:0;width:100%;object-position:50% 48%;}
   .portrait::after{background:linear-gradient(0deg,#050d14 0%,#05101ae3 11%,#09182030 43%,transparent 58%);}
   .portrait-title{max-width:100%;padding:5.5%;}h1{font-size:clamp(47px,5.3vw,83px);max-width:9em;}
   .offer{padding:18px 5.5%;border-top:1px solid #324b58;border-bottom:none;}
   .offer-values{margin-top:7px;} .actions-column{padding:0;}
-  .frame,#bonus-panel{padding:clamp(22px,2.4vw,39px);}
+  .frame,#bonus-panel{padding:clamp(22px,2.4vw,33px);}
   h2{font-size:clamp(22px,2.05vw,32px);} .choice{min-height:51px;font-size:16px;}
   .hit.primary{min-height:64px;} .cta-block{margin:15px 4px;}
   .reward-list li{padding:14px 5px;font-size:13px;}
+}
+/* Put the first answer or form field alongside the artwork when height is scarce. */
+@media (min-width:568px) and (max-height:540px) and (orientation:landscape) {
+  .mast-inner {min-height:48px;padding-block:max(4px,env(safe-area-inset-top)) 5px;}
+  .mast-inner img {width:clamp(153px,21vw,205px);}
+  .layout {
+    --gutter:clamp(12px,3vw,40px);
+    display:grid;grid-template-columns:minmax(0,.76fr) minmax(0,1.24fr);align-items:start;align-content:start;
+    max-width:1360px;gap:clamp(12px,2.5vw,32px);min-height:calc(100svh - 48px);
+    padding-block:12px max(18px,env(safe-area-inset-bottom));
+    padding-inline:max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right));
+  }
+  .portrait {min-height:clamp(128px,42svh,220px);}
+  .portrait-title {max-width:100%;padding:12px 6%;}
+  h1 {font-size:clamp(29px,4.2vw,52px);}
+  .offer {padding:10px 6%;}
+  .offer-values {column-gap:8px;row-gap:4px;font-size:12px;}
+  .offer-values span + span {margin:0;padding:0;border:0;}
+  .actions-column {padding:0;}
+  .frame,#bonus-panel {padding:clamp(12px,1.7vw,22px);}
+  h2 {font-size:clamp(18px,2.5vw,26px);}
 }
 @media(forced-colors:active){h1{color:CanvasText;filter:none;}.hit,.choice,.frame{border:1px solid ButtonText;}}
 `;

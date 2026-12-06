@@ -993,8 +993,6 @@ export default function SignUpPage() {
         throw signUpError;
       }
 
-      console.log('Auth user created:', authData);
-
       referralEntry.clearDraft();
       if (selectedReferral?.kind === 'club' && authData?.user?.user_metadata?.club_invite_code === selectedReferral.code) clearPendingInvite();
       // ── Save pending promo/referral for after email verification ──
@@ -1171,8 +1169,6 @@ export default function SignUpPage() {
       });
 
       if (verifyError) throw verifyError;
-
-      console.log('Email verified:', data);
 
       // Everything after the code is independent, so it runs at once: the
       // player waited for each of these in turn before reaching Club Arena.
