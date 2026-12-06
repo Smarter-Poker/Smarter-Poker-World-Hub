@@ -1093,6 +1093,12 @@
       "sha256": "d0e1f0ae4b9cdd230630ce0561e81ab2b09943531f464ebf4c95c7cfc5fac4b8",
       "installedVersion": "20261203042627",
       "installedName": "trivia_event_flags_service_role_revoke"
+    },
+    {
+      "path": "supabase/migrations/20261205233453_pnm_quarantined_rooms_carry_their_current_pokeratlas_page.sql",
+      "sha256": "5d9fbd082116583f085cd8540002e2491b7e1cf5f77d95aaa966f766a73919d6",
+      "installedVersion": "20261205233453",
+      "installedName": "pnm_quarantined_rooms_carry_their_current_pokeratlas_page"
     }
   ]
 }
