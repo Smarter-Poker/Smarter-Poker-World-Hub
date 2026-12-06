@@ -20,7 +20,7 @@ import Card from '../AcademyLessonCard';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 const VALID_MODES = new Set(['texture', 'cbet', 'exploit', 'multiway']);
 
@@ -450,59 +450,59 @@ const EXPLOIT_SPOTS = [
   },
 ];
 
-// TAB 4: 8 Live $1/$2 Multi-Way & Limped-Pot Survival Spots
+// TAB 4: 8 Live 1/2-Chip Multi-Way & Limped-Pot Survival Spots
 const MULTIWAY_SPOTS = [
   {
     id: 'mw-1',
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'UTG', 'MP', 'HJ'],
     tag: 'Isolating 3 Limpers In Position',
-    stakes: '$1/$2 Live Cash · Preflop',
-    context: 'UTG, MP, and HJ all limp for $2. You hold A-Q offsuit on the Button ($200 effective).',
+    stakes: '1/2 Chips Live · Preflop',
+    context: 'UTG, MP, and HJ all limp for 2 Chips. You hold A-Q offsuit on the Button (200 Chips effective).',
     hero: [
       { rank: 'A', suit: 's' },
       { rank: 'Q', suit: 'd' },
     ],
     board: [],
     options: [
-      { id: 'a', label: 'Raise big to $14-$16 to isolate limpers and play in position' },
-      { id: 'b', label: 'Limp behind for $2 to see a cheap 6-way flop' },
-      { id: 'c', label: 'Make a tiny min-raise to $4 so everyone calls' },
+      { id: 'a', label: 'Raise big to 14-16 Chips to isolate limpers and play in position' },
+      { id: 'b', label: 'Limp behind for 2 Chips to see a cheap 6-way flop' },
+      { id: 'c', label: 'Make a tiny min-raise to 4 Chips so everyone calls' },
       { id: 'd', label: 'Fold A-Qo because three players already entered the pot' },
     ],
     correct: 'a',
     explanation:
-      'Use the live isolation formula (3 BB base + 1 BB per limper, plus extra live tax): raising to $14-$16 punishes weak limping ranges, folds out trash hands, and builds a pot with A-Qo dominating weaker Aces and Queens in position.',
+      'Use the live isolation formula (3 BB base + 1 BB per limper, plus extra live tax): raising to 14-16 Chips punishes weak limping ranges, folds out trash hands, and builds a pot with A-Qo dominating weaker Aces and Queens in position.',
   },
   {
     id: 'mw-2',
     heroPosition: 'CO',
     opponents: ['BTN', 'SB', 'BB', 'UTG', 'MP', 'HJ'],
     tag: 'Punishing 3 Limpers With Pocket Jacks',
-    stakes: '$1/$2 Live Cash · Preflop',
-    context: 'Three passive players limp ($2 each) into you in the Cutoff with Pocket Jacks ($250 effective).',
+    stakes: '1/2 Chips Live · Preflop',
+    context: 'Three passive players limp (2 Chips each) into you in the Cutoff with Pocket Jacks (250 Chips effective).',
     hero: [
       { rank: 'J', suit: 'h' },
       { rank: 'J', suit: 'c' },
     ],
     board: [],
     options: [
-      { id: 'a', label: 'Overlimp for $2 hoping to flop a set cheaply' },
-      { id: 'b', label: 'Raise decisively to $15-$18 to thin the field and build value' },
-      { id: 'c', label: 'Raise to $6 so all three limpers plus the blinds come along' },
-      { id: 'd', label: 'Open-shove all-in for $250 to avoid playing Jacks postflop' },
+      { id: 'a', label: 'Overlimp for 2 Chips hoping to flop a set cheaply' },
+      { id: 'b', label: 'Raise decisively to 15-18 Chips to thin the field and build value' },
+      { id: 'c', label: 'Raise to 6 Chips so all three limpers plus the blinds come along' },
+      { id: 'd', label: 'Open-shove all-in for 250 Chips to avoid playing Jacks postflop' },
     ],
     correct: 'b',
     explanation:
-      'Pocket Jacks crushes passive limping ranges heads-up or 3-way, but loses massive equity if you let 5 random hands see a free flop with overcards. Sizing up to $15-$18 prints long-term value.',
+      'Pocket Jacks crushes passive limping ranges heads-up or 3-way, but loses massive equity if you let 5 random hands see a free flop with overcards. Sizing up to 15-18 Chips prints long-term value.',
   },
   {
     id: 'mw-3',
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'HJ'],
     tag: 'Checking Back Weak Top Pair 4-Way',
-    stakes: '$1/$2 Live Cash · 4-Way Limped Flop',
-    context: '4-way limped pot ($8 pot). You limped on the button with K-8o. Checked to you on a wet K-J-9 two-tone flop.',
+    stakes: '1/2 Chips Live · 4-Way Limped Flop',
+    context: '4-way limped pot (8-Chip pot). You limped on the button with K-8o. Checked to you on a wet K-J-9 two-tone flop.',
     hero: [
       { rank: 'K', suit: 'c' },
       { rank: '8', suit: 'd' },
@@ -527,8 +527,8 @@ const MULTIWAY_SPOTS = [
     heroPosition: 'CO',
     opponents: ['SB', 'BB', 'UTG'],
     tag: 'Folding Middle Pair To Lead + Call',
-    stakes: '$1/$2 Live Cash · 4-Way Flop',
-    context: '4-way limped pot ($10). Flop is Q-9-6 two-tone. Small Blind leads $8, UTG calls $8, and action is on you in the Cutoff with 9-8s (middle pair, no flush draw).',
+    stakes: '1/2 Chips Live · 4-Way Flop',
+    context: '4-way limped pot (10 Chips). Flop is Q-9-6 two-tone. Small Blind leads 8 Chips, UTG calls 8 Chips, and action is on you in the Cutoff with 9-8s (middle pair, no flush draw).',
     hero: [
       { rank: '9', suit: 'd' },
       { rank: '8', suit: 'd' },
@@ -540,8 +540,8 @@ const MULTIWAY_SPOTS = [
     ],
     options: [
       { id: 'a', label: 'Make a disciplined fold - a bet plus a call 4-way crushes middle pair' },
-      { id: 'b', label: 'Call $8 because you flopped a pair and might spike an 8 or 9' },
-      { id: 'c', label: 'Raise to $26 to find out where you are at' },
+      { id: 'b', label: 'Call 8 Chips because you flopped a pair and might spike an 8 or 9' },
+      { id: 'c', label: 'Raise to 26 Chips to find out where you are at' },
       { id: 'd', label: 'Call planning to bluff the turn if a spade hits' },
     ],
     correct: 'a',
@@ -553,8 +553,8 @@ const MULTIWAY_SPOTS = [
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'HJ'],
     tag: 'Betting Big With Flopped Two Pair 4-Way',
-    stakes: '$1/$2 Live Cash · 4-Way Flop',
-    context: '4-way pot ($16). You hold J-9 suited on the Button and smash Top Two Pair on J-9-4 two-tone. All three opponents check to you.',
+    stakes: '1/2 Chips Live · 4-Way Flop',
+    context: '4-way pot (16 Chips). You hold J-9 suited on the Button and smash Top Two Pair on J-9-4 two-tone. All three opponents check to you.',
     hero: [
       { rank: 'J', suit: 's' },
       { rank: '9', suit: 's' },
@@ -566,21 +566,21 @@ const MULTIWAY_SPOTS = [
     ],
     options: [
       { id: 'a', label: 'Check back to slowplay and trap the whole table' },
-      { id: 'b', label: 'Bet tiny $3 so nobody folds' },
-      { id: 'c', label: 'Bet big ($12-$14, 75%-85% pot) for thick value and protection' },
+      { id: 'b', label: 'Bet tiny 3 Chips so nobody folds' },
+      { id: 'c', label: 'Bet big (12-14 Chips, 75%-85% pot) for thick value and protection' },
       { id: 'd', label: 'Check flop and hope someone bluffs the turn' },
     ],
     correct: 'c',
     explanation:
-      'Never slowplay vulnerable monsters in a 4-way pot! Live $1/$2 opponents happily call big flop bets with any Jack (KJ, QJ, JT), any Nine, gutshots (QT, T8), and heart flush draws. Build the pot immediately while charging draws.',
+      'Never slowplay vulnerable monsters in a 4-way pot! Live 1/2-Chip opponents happily call big flop bets with any Jack (KJ, QJ, JT), any Nine, gutshots (QT, T8), and heart flush draws. Build the pot immediately while charging draws.',
   },
   {
     id: 'mw-6',
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'HJ'],
     tag: 'Fast-Playing A Set In A 4-Way Limped Pot',
-    stakes: '$1/$2 Live Cash · 4-Way Limped Flop',
-    context: '4-way limped pot ($10). You overlimped 6-6 on the Button and drill a Set of Sixes on T-8-6 two-tone. Checked to you.',
+    stakes: '1/2 Chips Live · 4-Way Limped Flop',
+    context: '4-way limped pot (10 Chips). You overlimped 6-6 on the Button and drill a Set of Sixes on T-8-6 two-tone. Checked to you.',
     hero: [
       { rank: '6', suit: 'h' },
       { rank: '6', suit: 'd' },
@@ -592,8 +592,8 @@ const MULTIWAY_SPOTS = [
     ],
     options: [
       { id: 'a', label: 'Slowplay by checking back because sets are super disguised' },
-      { id: 'b', label: 'Bet big ($8-$10, 80%-100% pot) to stack Top Pairs and charge draws' },
-      { id: 'c', label: 'Min-bet $2 to induce a bluff from 3 passive limpers' },
+      { id: 'b', label: 'Bet big (8-10 Chips, 80%-100% pot) to stack Top Pairs and charge draws' },
+      { id: 'c', label: 'Min-bet 2 Chips to induce a bluff from 3 passive limpers' },
       { id: 'd', label: 'Check flop and turn to avoid getting outdrawn' },
     ],
     correct: 'b',
@@ -605,8 +605,8 @@ const MULTIWAY_SPOTS = [
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'HJ'],
     tag: 'Zero Air Bluffs Into 4 Callers',
-    stakes: '$1/$2 Live Cash · 4-Way Flop',
-    context: 'You raised A-4s preflop and got 3 callers (4-way pot, $48). Flop comes K-7-2 rainbow (complete miss, no flush draw). All three opponents check to you.',
+    stakes: '1/2 Chips Live · 4-Way Flop',
+    context: 'You raised A-4s preflop and got 3 callers (4-way pot, 48 Chips). Flop comes K-7-2 rainbow (complete miss, no flush draw). All three opponents check to you.',
     hero: [
       { rank: 'A', suit: 'c' },
       { rank: '4', suit: 'c' },
@@ -620,7 +620,7 @@ const MULTIWAY_SPOTS = [
       { id: 'a', label: 'Fire a 75% pot C-bet because you were the preflop raiser' },
       { id: 'b', label: 'Check back and give up cleanly - do not bluff air into three callers' },
       { id: 'c', label: 'Overbet 120% pot to represent Pocket Aces' },
-      { id: 'd', label: 'Bet $15 planning to triple-barrel any turn and river' },
+      { id: 'd', label: 'Bet 15 Chips planning to triple-barrel any turn and river' },
     ],
     correct: 'b',
     explanation:
@@ -631,28 +631,29 @@ const MULTIWAY_SPOTS = [
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'UTG', 'MP', 'HJ'],
     tag: 'Overlimping Small Suited Connectors On The Button',
-    stakes: '$1/$2 Live Cash · Preflop',
-    context: 'Three loose passive players limp ($2 each) ahead of you. You are on the Button with 6-5 suited ($250 effective stacks) and tight blinds behind you.',
+    stakes: '1/2 Chips Live · Preflop',
+    context: 'Three loose passive players limp (2 Chips each) ahead of you. You are on the Button with 6-5 suited (250 Chips effective stacks) and tight blinds behind you.',
     hero: [
       { rank: '6', suit: 'h' },
       { rank: '5', suit: 'h' },
     ],
     board: [],
     options: [
-      { id: 'a', label: 'Raise huge to $20 trying to fold out three calling stations' },
-      { id: 'b', label: 'Overlimp $2 on the Button to realize huge multiway implied odds cheaply' },
+      { id: 'a', label: 'Raise huge to 20 Chips trying to fold out three calling stations' },
+      { id: 'b', label: 'Overlimp 2 Chips on the Button to realize huge multiway implied odds cheaply' },
       { id: 'c', label: 'Fold 6-5s automatically because it is not a premium broadway hand' },
-      { id: 'd', label: 'Raise to $4 to inflate the pot out of control' },
+      { id: 'd', label: 'Raise to 4 Chips to inflate the pot out of control' },
     ],
     correct: 'b',
     explanation:
-      'Unlike premiums (AQ, JJ) that MUST raise big to isolate limpers, small suited connectors (6-5s, 5-4s) love cheap, deep-stacked multiway pots in position! Overlimping $2 on the Button risks almost nothing while letting you stack passive players whenever you flop straights, flushes, or two pair.',
+      'Unlike premiums (AQ, JJ) that MUST raise big to isolate limpers, small suited connectors (6-5s, 5-4s) love cheap, deep-stacked multiway pots in position! Overlimping 2 Chips on the Button risks almost nothing while letting you stack passive players whenever you flop straights, flushes, or two pair.',
   },
 ];
 
 export default function BoardTextureActionLab({ initialMode = 'texture', onComplete, soundEnabled = true }) {
   const arenaTheme = useClubArenaTableTheme();
   const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const safeInitial = VALID_MODES.has(initialMode) ? initialMode : 'texture';
   const [activeTab, setActiveTab] = useState(safeInitial);
 
@@ -873,9 +874,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           outline-offset: 2px;
         }
         .sp-bt-card {
-          background: var(--sp-surface-1, #131321);
-          border: 1px solid var(--sp-border, #2f2f44);
-          border-radius: 16px;
+          background: var(--sp-surface-1, #080d16);
+          border: 1px solid var(--sp-border, #1e293b);
+          border-radius: 8px;
           padding: 16px;
         }
         .sp-bt-tabs {
@@ -885,7 +886,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           background: var(--sp-bg, #0a0a0a);
           padding: 4px;
           border-radius: 8px;
-          border: 1px solid var(--sp-border, #2f2f44);
+          border: 1px solid var(--sp-border, #1e293b);
           margin-bottom: 16px;
         }
         @media (max-width: 900px) {
@@ -904,7 +905,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           align-items: center;
           justify-content: center;
           gap: 7px;
-          border-radius: 9px;
+          border-radius: 6px;
           border: 1px solid transparent;
           background: transparent;
           color: #94a3b8;
@@ -940,9 +941,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
         }
         .sp-bt-btn {
           min-height: 48px;
-          border-radius: 12px;
-          border: 1px solid var(--sp-border, #2f2f44);
-          background: var(--sp-surface-2, #1c1c2e);
+          border-radius: 8px;
+          border: 1px solid var(--sp-border, #1e293b);
+          background: var(--sp-surface-2, #0f172a);
           color: #f1f5f9;
           padding: 10px 12px;
           font-size: 13px;
@@ -958,11 +959,11 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
         }
         .sp-bt-btn:hover:not(:disabled) {
           border-color: #00D4FF;
-          background: var(--sp-surface-3, #2a2a40);
+          background: var(--sp-surface-3, #18233c);
         }
         .sp-bt-primary-btn {
           min-height: 46px;
-          border-radius: 10px;
+          border-radius: 8px;
           border: none;
           background: linear-gradient(135deg, #00D4FF, #0284C7);
           color: #04131c;
@@ -978,6 +979,12 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
         .sp-bt-primary-btn:disabled {
           opacity: 0.45;
           cursor: not-allowed;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .sp-bt-root *, .sp-bt-root *::before, .sp-bt-root *::after {
+            transition: none !important;
+            animation: none !important;
+          }
         }
       ` }} />
 
@@ -1021,9 +1028,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               fontWeight: 700,
               background: completionFired
                 ? 'rgba(74, 222, 128, 0.14)'
-                : 'var(--sp-surface-2, #1c1c2e)',
+                : 'var(--sp-surface-2, #0f172a)',
               border: `1px solid ${
-                completionFired ? 'rgba(74, 222, 128, 0.45)' : 'var(--sp-border, #2f2f44)'
+                completionFired ? 'rgba(74, 222, 128, 0.45)' : 'var(--sp-border, #1e293b)'
               }`,
               color: completionFired ? '#4ADE80' : '#cbd5e1',
               display: 'inline-flex',
@@ -1128,7 +1135,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 padding: '18px 12px',
                 borderRadius: 8,
                 background: '#081829',
-                border: '1px solid var(--sp-border-strong, #44446a)',
+                border: '1px solid var(--sp-border-strong, #283654)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -1147,6 +1154,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     suit={c.suit}
                     size="large"
                     fourColorDeck={prefs.fourColorDeck}
+                    colorBlindDeck={prefs.colorBlindDeck}
+                    deckStyle={resolvedDeckStyle}
                     cardBackUrl={arenaTheme?.cardBackUrl}
                   />
                 ))}
@@ -1162,8 +1171,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 {TEXTURE_CHOICES.map((opt) => {
                   const selected = texChoice === opt.id;
                   const isCorrect = opt.id === texSpot.correctTexture;
-                  let borderColor = selected ? opt.color : 'var(--sp-border, #2f2f44)';
-                  let bg = selected ? `${opt.color}22` : 'var(--sp-surface-2, #1c1c2e)';
+                  let borderColor = selected ? opt.color : 'var(--sp-border, #1e293b)';
+                  let bg = selected ? `${opt.color}22` : 'var(--sp-surface-2, #0f172a)';
 
                   if (texSubmitted) {
                     if (isCorrect) {
@@ -1206,8 +1215,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 {ADVANTAGE_CHOICES.map((opt) => {
                   const selected = advChoice === opt.id;
                   const isCorrect = opt.id === texSpot.correctAdvantage;
-                  let borderColor = selected ? '#00D4FF' : 'var(--sp-border, #2f2f44)';
-                  let bg = selected ? 'rgba(0, 212, 255, 0.16)' : 'var(--sp-surface-2, #1c1c2e)';
+                  let borderColor = selected ? '#00D4FF' : 'var(--sp-border, #1e293b)';
+                  let bg = selected ? 'rgba(0, 212, 255, 0.16)' : 'var(--sp-surface-2, #0f172a)';
 
                   if (texSubmitted) {
                     if (isCorrect) {
@@ -1316,14 +1325,14 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
             <AcademyHandDiagram hero={cbetSpot.hero} board={cbetSpot.board}
               heroPosition={cbetSpot.heroPosition} opponents={cbetSpot.opponents}
-              fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} acting />
+              fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} deckStyle={resolvedDeckStyle} theme={arenaTheme} acting />
 
             <div className="sp-bt-grid-2">
               {CBET_CHOICES.map((opt) => {
                 const isPicked = cbetChoice === opt.id;
                 const isCorrect = cbetSpot.correct === opt.id;
-                let borderColor = 'var(--sp-border, #2f2f44)';
-                let bg = 'var(--sp-surface-2, #1c1c2e)';
+                let borderColor = 'var(--sp-border, #1e293b)';
+                let bg = 'var(--sp-surface-2, #0f172a)';
 
                 if (cbetChoice !== null) {
                   if (isCorrect) {
@@ -1402,7 +1411,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               style={{
                 padding: 16,
                 borderRadius: 8,
-                background: 'var(--sp-surface-2, #1c1c2e)',
+                background: 'var(--sp-surface-2, #0f172a)',
                 border: `1px solid ${expSpot.accent}66`,
                 marginBottom: 14,
               }}
@@ -1458,8 +1467,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               {expSpot.options.map((opt) => {
                 const isPicked = expChoice === opt.id;
                 const isCorrect = expSpot.correct === opt.id;
-                let borderColor = 'var(--sp-border, #2f2f44)';
-                let bg = 'var(--sp-surface-2, #1c1c2e)';
+                let borderColor = 'var(--sp-border, #1e293b)';
+                let bg = 'var(--sp-surface-2, #0f172a)';
 
                 if (expChoice !== null) {
                   if (isCorrect) {
@@ -1543,7 +1552,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     style={{
                       minHeight: 46,
                       borderRadius: 8,
-                      border: '1px solid var(--sp-border-strong, #44446a)',
+                      border: '1px solid var(--sp-border-strong, #283654)',
                       background: 'transparent',
                       color: '#cbd5e1',
                       fontWeight: 700,
@@ -1623,7 +1632,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
               <AcademyHandDiagram hero={mwSpot.hero} board={mwSpot.board}
                 heroPosition={mwSpot.heroPosition} opponents={mwSpot.opponents}
-                fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} acting />
+                fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} deckStyle={resolvedDeckStyle} theme={arenaTheme} acting />
             </div>
 
             {/* 4 Survival Options */}
@@ -1631,8 +1640,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               {mwSpot.options.map((opt) => {
                 const isPicked = mwChoice === opt.id;
                 const isCorrect = mwSpot.correct === opt.id;
-                let borderColor = 'var(--sp-border, #2f2f44)';
-                let bg = 'var(--sp-surface-2, #1c1c2e)';
+                let borderColor = 'var(--sp-border, #1e293b)';
+                let bg = 'var(--sp-surface-2, #0f172a)';
 
                 if (mwChoice !== null) {
                   if (isCorrect) {
@@ -1719,7 +1728,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     style={{
                       minHeight: 46,
                       borderRadius: 8,
-                      border: '1px solid var(--sp-border-strong, #44446a)',
+                      border: '1px solid var(--sp-border-strong, #283654)',
                       background: 'transparent',
                       color: '#CBD5E1',
                       fontWeight: 700,

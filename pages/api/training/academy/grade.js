@@ -15,22 +15,22 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
-import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { safeAward } from '../../../../src/lib/rewards/awardGuard';
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
+import { createClient } from '../../../../src/lib/supabaseServerClient.js';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
+import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
+import { safeAward } from '../../../../src/lib/rewards/awardGuard.js';
 import {
   ACADEMY_PROVENANCE,
   CAPSTONE_EXAM,
   getCourseById,
   getPhaseById,
-} from '../../../../src/content/academy/curriculum';
+} from '../../../../src/content/academy/curriculum.js';
 import {
   getAssessmentQuestions,
   getQuestionsByIds,
-} from '../../../../src/content/academy/questionBank.server';
+} from '../../../../src/content/academy/questionBank.server.js';
 import {
   computeUpdatedStreak,
   generateCertificateCode,
@@ -38,8 +38,8 @@ import {
   milestoneForPassedAssessment,
   nextLeitnerState,
   placementRecommendation,
-} from '../../../../src/lib/academy/academyEngine.server';
-import { loadAcademyProgressSnapshot } from './progress';
+} from '../../../../src/lib/academy/academyEngine.server.js';
+import { loadAcademyProgressSnapshot } from './progress.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -63,7 +63,8 @@ const ALLOWED_TYPES = new Set([
   'warmup',
 ]);
 
-export default async function handler(req, res) {
+export function createAcademyGradeHandler(deps = {}) {
+  return async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -74,15 +75,16 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (deps.rateLimitFn ? !deps.rateLimitFn(req, res, LIMITS.write) : !applyRateLimit(req, res, LIMITS.write)) return;
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
 
-    const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const supabase = deps.supabase || getSupabase();
+    const resolveUser = deps.getUser || getServerUserWithFallback;
+    const { user, error: authError } = await resolveUser(req, supabase);
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
@@ -304,10 +306,12 @@ export default async function handler(req, res) {
     const enrollPatch = {
       streak_days: streakUpdate.streakDays,
       best_streak_days: streakUpdate.bestStreakDays,
-      streak_shields: streakUpdate.streakShields,
       last_activity_date: streakUpdate.lastActivityDate,
       updated_at: nowIso,
     };
+    if (streakUpdate.shieldConsumed) {
+      enrollPatch.streak_shields = streakUpdate.streakShields;
+    }
 
     let placementResult = null;
     if (assessmentType === 'placement') {
@@ -405,15 +409,23 @@ export default async function handler(req, res) {
           .maybeSingle();
         if (existingMilestoneErr) throw existingMilestoneErr;
 
-        if (!existingMilestone) {
-          // Grant +1 Streak Shield (max 5) on first-time milestone pass
-          enrollPatch.streak_shields = Math.min(5, (enrollPatch.streak_shields ?? 1) + 1);
+        const unpaidExistingMilestone = Boolean(
+          existingMilestone &&
+            Number(existingMilestone.diamonds_awarded) === 0 &&
+            Number(milestone.diamonds) > 0
+        );
 
+        if (!existingMilestone || unpaidExistingMilestone) {
           let awardedDiamonds = 0;
           let awardReason = 'pending';
+          const awardRunner = deps.safeAwardFn || safeAward;
+          const canAwardServerDiamonds =
+            deps.serviceRoleConfigured !== undefined
+              ? Boolean(deps.serviceRoleConfigured)
+              : Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
-          if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-            const awardRes = await safeAward(supabase, {
+          if (canAwardServerDiamonds && Number(milestone.diamonds) > 0) {
+            const awardRes = await awardRunner(supabase, {
               p_user_id: user.id,
               p_action_key: milestone.milestoneKey,
               p_reference_id: `${milestone.milestoneKey}_${user.id}`,
@@ -432,27 +444,71 @@ export default async function handler(req, res) {
             }
           }
 
-          const { error: milestoneUpsertErr } = await supabase.from('academy_milestones').upsert(
-            {
-              user_id: user.id,
-              milestone_key: milestone.milestoneKey,
-              badge_slug: milestone.badgeSlug,
-              diamonds_awarded: awardedDiamonds,
-              award_reason: awardReason,
-              awarded_at: nowIso,
-            },
-            { onConflict: 'user_id,milestone_key', ignoreDuplicates: true }
-          );
-          if (milestoneUpsertErr) throw milestoneUpsertErr;
+          if (!existingMilestone) {
+            const { data: insertedMilestone, error: milestoneUpsertErr } = await supabase
+              .from('academy_milestones')
+              .upsert(
+                {
+                  user_id: user.id,
+                  milestone_key: milestone.milestoneKey,
+                  badge_slug: milestone.badgeSlug,
+                  diamonds_awarded: awardedDiamonds,
+                  award_reason: awardReason,
+                  awarded_at: nowIso,
+                },
+                { onConflict: 'user_id,milestone_key', ignoreDuplicates: true }
+              )
+              .select('id')
+              .maybeSingle();
+            if (milestoneUpsertErr) throw milestoneUpsertErr;
 
-          milestoneAwarded = {
-            milestoneKey: milestone.milestoneKey,
-            badgeSlug: milestone.badgeSlug,
-            badgeName: milestone.badgeName,
-            diamondsAwarded: awardedDiamonds,
-            awardReason,
-            firstTime: true,
-          };
+            const firstTime = Boolean(insertedMilestone?.id);
+            if (firstTime) {
+              // Grant +1 Streak Shield (max 5) ONLY on first-time milestone win
+              enrollPatch.streak_shields = Math.min(
+                5,
+                (streakUpdate.streakShields ?? 1) + 1
+              );
+            } else if (awardedDiamonds > 0) {
+              const { error: reconcileErr } = await supabase
+                .from('academy_milestones')
+                .update({
+                  diamonds_awarded: awardedDiamonds,
+                  award_reason: awardReason,
+                })
+                .eq('user_id', user.id)
+                .eq('milestone_key', milestone.milestoneKey)
+                .eq('diamonds_awarded', 0);
+              if (reconcileErr) throw reconcileErr;
+            }
+
+            milestoneAwarded = {
+              milestoneKey: milestone.milestoneKey,
+              badgeSlug: milestone.badgeSlug,
+              badgeName: milestone.badgeName,
+              diamondsAwarded: firstTime ? awardedDiamonds : 0,
+              awardReason: firstTime ? awardReason : 'already_awarded',
+              firstTime,
+            };
+          } else if (awardedDiamonds > 0) {
+            const { error: milestoneUpdateErr } = await supabase
+              .from('academy_milestones')
+              .update({
+                diamonds_awarded: awardedDiamonds,
+                award_reason: awardReason,
+              })
+              .eq('id', existingMilestone.id);
+            if (milestoneUpdateErr) throw milestoneUpdateErr;
+
+            milestoneAwarded = {
+              milestoneKey: milestone.milestoneKey,
+              badgeSlug: milestone.badgeSlug,
+              badgeName: milestone.badgeName,
+              diamondsAwarded: awardedDiamonds,
+              awardReason,
+              firstTime: false,
+            };
+          }
         }
       }
     }
@@ -476,7 +532,8 @@ export default async function handler(req, res) {
     }
     if (updateEnrollErr) throw updateEnrollErr;
 
-    const snapshot = await loadAcademyProgressSnapshot(supabase, user.id);
+    const loadSnapshot = deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot;
+    const snapshot = await loadSnapshot(supabase, user.id);
 
     return res.status(200).json({
       success: true,
@@ -495,4 +552,7 @@ export default async function handler(req, res) {
     console.warn('[AcademyGrade] Error:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+  };
 }
+
+export default createAcademyGradeHandler();

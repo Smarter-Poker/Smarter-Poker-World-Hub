@@ -1,0 +1,1179 @@
+/**
+ * ACADEMY BACKEND, SYNC, TELEMETRY, DUELS, CRON & SEO FORTRESS SUITE
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Behavioral anti-regression proofs for all 10 Academy backend/sync/analytics
+ * fixes + SEO starting-hand natural aliases + AcademyContextualBridge telemetry:
+ *   1. grade.js: unpaid milestone retry + concurrent duplicate idempotency
+ *   2. lab-run.js & academyEngine.server.js: streak advance, labActiveToday &
+ *      America/Chicago generateCertificateCode year
+ *   3. progress.js: accurate dueWarmupCount across >25 unmastered due items
+ *   4. telemetry.js + academyTelemetry.js + admin/academy-analytics:
+ *      placement_start / placement_complete & pack_* round-trip + DB placement fallback
+ *   5. signup-welcome-back.js: strictly monotonic sequential deadlines (< 300_000)
+ *   6. duel.js & duelContract.mjs: canonical DUEL_CODE_RE, unconfigured-secret
+ *      verified:false, server-verified challengerAnswers, clientRematchId
+ *      idempotent name update, and concurrent CAS rematch protection
+ *   7. studyNotesSync.js: sp_academy_study_notes_owner_v1 cross-account isolation
+ *   8. masteryIntelligence.js: totalLabRuns export + 20:00 CST daysSinceActivity === 0
+ *   9. hands.js getStartingHand('aces') & all natural aliases + AcademyContextualBridge
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+
+import { getStartingHand, STARTING_HANDS } from '../src/content/learn/hands.js';
+import { getAssessmentQuestions } from '../src/content/academy/questionBank.server.js';
+import {
+  DUEL_CODE_RE,
+  chicagoDateString,
+  generateCertificateCode,
+  summarizeAcademyLabRuns,
+} from '../src/lib/academy/academyEngine.server.js';
+import {
+  buildDeterministicDuelQuestions,
+  gradeDuelChallengerAnswers,
+  normalizeDuelCode,
+} from '../src/lib/academy/duelContract.mjs';
+import {
+  ACADEMY_BOOKMARKS_KEY,
+  ACADEMY_CASINO_WALKTHROUGH_KEY,
+  ACADEMY_GRAD_BRIDGE_KEY,
+  ACADEMY_LESSON_NOTES_KEY,
+  ACADEMY_LINGO_MASTERED_KEY,
+  ACADEMY_STUDY_NOTES_OWNER_KEY,
+  clearUserScopedStudyNotesOnSignOut,
+  hydrateAcademyStudyNotes,
+} from '../src/lib/academy/studyNotesSync.js';
+import { ACADEMY_LAST_VISITED_KEY } from '../src/lib/academy/academyPrefs.js';
+import {
+  buildAcademyStudyDataExport,
+  computePillarFreshness,
+} from '../src/lib/academy/masteryIntelligence.js';
+import * as curriculumMod from '../src/content/academy/curriculum.js';
+import * as questionBankMod from '../src/content/academy/questionBank.server.js';
+import * as academyEngineMod from '../src/lib/academy/academyEngine.server.js';
+import * as duelContractMod from '../src/lib/academy/duelContract.mjs';
+import * as storePracticeRunMod from '../src/lib/academy/storePracticeRun.mjs';
+import * as courseLabResultMod from '../src/lib/academy/courseLabResult.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const React = require('react');
+const ReactDOMServer = require('react-dom/server');
+
+const transpiledApiCache = new Map();
+
+function loadNextApiModule(relPath) {
+  const absPath = path.join(ROOT, relPath);
+  if (transpiledApiCache.has(absPath)) {
+    return transpiledApiCache.get(absPath);
+  }
+  const source = fs.readFileSync(absPath, 'utf8');
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+    fileName: absPath,
+  }).outputText;
+
+  const mod = { exports: {} };
+  transpiledApiCache.set(absPath, mod.exports);
+
+  const localRequire = (specifier) => {
+    if (specifier === 'crypto' || specifier === 'node:crypto') return require('node:crypto');
+    if (specifier.includes('curriculum')) return curriculumMod;
+    if (specifier.includes('questionBank.server')) return questionBankMod;
+    if (specifier.includes('academyEngine.server')) return academyEngineMod;
+    if (specifier.includes('duelContract')) return duelContractMod;
+    if (specifier.includes('storePracticeRun')) return storePracticeRunMod;
+    if (specifier.includes('courseLabResult')) return courseLabResultMod;
+    if (specifier === './progress' || specifier === './progress.js') {
+      return loadNextApiModule('pages/api/training/academy/progress.js');
+    }
+    if (specifier.includes('supabaseServerClient')) {
+      return { createClient: () => null };
+    }
+    if (specifier.includes('apiSupabase')) {
+      return { getServiceSupabase: () => null };
+    }
+    if (specifier.includes('serverAuth')) {
+      return { getServerUserWithFallback: async () => ({ user: null, error: new Error('unmocked') }) };
+    }
+    if (specifier.includes('apiRateLimit')) {
+      return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
+    }
+    if (specifier.includes('trainingApiUtils')) {
+      return { withTiming: () => {} };
+    }
+    if (specifier.includes('apiErrorHandler')) {
+      return { reportApiError: () => {} };
+    }
+    if (specifier.includes('awardGuard')) {
+      return { safeAward: async () => ({ ok: false, data: null }) };
+    }
+    return require(specifier);
+  };
+
+  new vm.Script(
+    `(function(exports, require, module, __filename, __dirname) {\n${transpiled}\n})`,
+    { filename: absPath }
+  ).runInThisContext()(mod.exports, localRequire, mod, absPath, path.dirname(absPath));
+
+  return mod.exports;
+}
+
+const { createAcademyGradeHandler } = loadNextApiModule('pages/api/training/academy/grade.js');
+const { createAcademyLabRunHandler } = loadNextApiModule('pages/api/training/academy/lab-run.js');
+const { loadAcademyProgressSnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
+const { ALLOWED_EVENT_TYPES, createAcademyTelemetryHandler } = loadNextApiModule(
+  'pages/api/training/academy/telemetry.js'
+);
+const { aggregateAcademyAnalytics, createAcademyAnalyticsHandler } = loadNextApiModule(
+  'pages/api/admin/academy-analytics.js'
+);
+const {
+  createAcademyDuelHandler,
+  hasDuelSigningSecret,
+  signDuelReceipt,
+  verifyDuelSignature,
+} = loadNextApiModule('pages/api/training/academy/duel.js');
+
+function makeRes() {
+  const headers = new Map();
+  return {
+    statusCode: 200,
+    body: null,
+    headers,
+    setHeader(k, v) {
+      headers.set(String(k).toLowerCase(), v);
+    },
+    getHeader(k) {
+      return headers.get(String(k).toLowerCase());
+    },
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+}
+
+function createStatefulAcademyDb(initial = {}) {
+  let nextId = 1;
+  const state = {
+    academy_enrollments: [...(initial.academy_enrollments || [])],
+    academy_assessment_attempts: [...(initial.academy_assessment_attempts || [])],
+    academy_review_queue: [...(initial.academy_review_queue || [])],
+    academy_milestones: [...(initial.academy_milestones || [])],
+    academy_lesson_progress: [...(initial.academy_lesson_progress || [])],
+    academy_lab_runs: [...(initial.academy_lab_runs || [])],
+    academy_funnel_events: [...(initial.academy_funnel_events || [])],
+    academy_duel_challenges: [...(initial.academy_duel_challenges || [])],
+  };
+
+  function matchesFilters(row, filters) {
+    return filters.every((fn) => fn(row));
+  }
+
+  function makeBuilder(tableName) {
+    const rows = state[tableName];
+    if (!rows) throw new Error(`Unknown mock table: ${tableName}`);
+
+    const filters = [];
+    let pendingAction = 'select';
+    let pendingPayload = null;
+    let pendingOptions = {};
+    let limitCount = null;
+    const sorters = [];
+
+    const execute = async (expectSingle) => {
+      await Promise.resolve();
+      if (pendingAction === 'insert') {
+        const items = Array.isArray(pendingPayload) ? pendingPayload : [pendingPayload];
+        const inserted = [];
+        for (const item of items) {
+          if (tableName === 'academy_lab_runs' && item.id) {
+            const dup = rows.find((r) => r.id === item.id);
+            if (dup) return { data: null, error: { code: '23505', message: 'duplicate key' } };
+          }
+          if (tableName === 'academy_duel_challenges' && item.duel_code) {
+            const dup = rows.find((r) => r.duel_code === item.duel_code);
+            if (dup) return { data: null, error: { code: '23505', message: 'duplicate duel_code' } };
+          }
+          const created = { id: item.id || `${tableName}-${nextId++}`, ...item };
+          rows.push(created);
+          inserted.push({ ...created });
+        }
+        return {
+          data: expectSingle ? inserted[0] ?? null : inserted,
+          error: null,
+        };
+      }
+
+      if (pendingAction === 'upsert') {
+        const items = Array.isArray(pendingPayload) ? pendingPayload : [pendingPayload];
+        const conflictCols = String(pendingOptions.onConflict || '')
+          .split(',')
+          .map((c) => c.trim())
+          .filter(Boolean);
+        const ignoreDuplicates = Boolean(pendingOptions.ignoreDuplicates);
+        const returned = [];
+
+        for (const item of items) {
+          const existingIdx =
+            conflictCols.length > 0
+              ? rows.findIndex((r) => conflictCols.every((col) => r[col] === item[col]))
+              : -1;
+          if (existingIdx >= 0) {
+            if (!ignoreDuplicates) {
+              rows[existingIdx] = { ...rows[existingIdx], ...item };
+              returned.push({ ...rows[existingIdx] });
+            }
+          } else {
+            const created = { id: item.id || `${tableName}-${nextId++}`, ...item };
+            rows.push(created);
+            returned.push({ ...created });
+          }
+        }
+        return {
+          data: expectSingle ? returned[0] ?? null : returned,
+          error: null,
+        };
+      }
+
+      if (pendingAction === 'update') {
+        const matched = rows.filter((r) => matchesFilters(r, filters));
+        const updated = matched.map((target) => {
+          Object.assign(target, pendingPayload);
+          return { ...target };
+        });
+        return {
+          data: expectSingle ? updated[0] ?? null : updated,
+          error: null,
+        };
+      }
+
+      // SELECT
+      let result = rows.filter((r) => matchesFilters(r, filters)).map((r) => ({ ...r }));
+      for (let i = sorters.length - 1; i >= 0; i -= 1) {
+        const { col, ascending } = sorters[i];
+        result.sort((a, b) => {
+          if (a[col] === b[col]) return 0;
+          if (a[col] === undefined || a[col] === null) return 1;
+          if (b[col] === undefined || b[col] === null) return -1;
+          return (a[col] < b[col] ? -1 : 1) * (ascending ? 1 : -1);
+        });
+      }
+      if (limitCount !== null) {
+        result = result.slice(0, limitCount);
+      }
+      return {
+        data: expectSingle ? result[0] ?? null : result,
+        error: null,
+      };
+    };
+
+    const builder = {
+      select() {
+        return builder;
+      },
+      insert(payload) {
+        pendingAction = 'insert';
+        pendingPayload = payload;
+        return builder;
+      },
+      upsert(payload, options = {}) {
+        pendingAction = 'upsert';
+        pendingPayload = payload;
+        pendingOptions = options;
+        return builder;
+      },
+      update(payload) {
+        pendingAction = 'update';
+        pendingPayload = payload;
+        return builder;
+      },
+      eq(col, val) {
+        filters.push((r) => r[col] === val);
+        return builder;
+      },
+      neq(col, val) {
+        filters.push((r) => r[col] !== val);
+        return builder;
+      },
+      is(col, val) {
+        filters.push((r) => (val === null ? r[col] === null || r[col] === undefined : r[col] === val));
+        return builder;
+      },
+      lte(col, val) {
+        filters.push((r) => r[col] !== null && r[col] !== undefined && String(r[col]) <= String(val));
+        return builder;
+      },
+      gte(col, val) {
+        filters.push((r) => r[col] !== null && r[col] !== undefined && String(r[col]) >= String(val));
+        return builder;
+      },
+      gt(col, val) {
+        filters.push((r) => r[col] > val);
+        return builder;
+      },
+      contains(col, obj) {
+        filters.push((r) => {
+          const target = r[col];
+          if (!target || typeof target !== 'object') return false;
+          return Object.entries(obj).every(([k, v]) => target[k] === v);
+        });
+        return builder;
+      },
+      order(col, { ascending = true } = {}) {
+        sorters.push({ col, ascending });
+        return builder;
+      },
+      limit(n) {
+        limitCount = n;
+        return builder;
+      },
+      maybeSingle() {
+        return execute(true);
+      },
+      then(onFulfilled, onRejected) {
+        return execute(false).then(onFulfilled, onRejected);
+      },
+    };
+
+    return builder;
+  }
+
+  return {
+    state,
+    from(tableName) {
+      return makeBuilder(tableName);
+    },
+  };
+}
+
+test('1. grade.js retries stranded unpaid milestone diamonds without extra shields and enforces concurrent duplicate idempotency', async () => {
+  const phase1Questions = getAssessmentQuestions('phase_exam', 'phase-1');
+  const allCorrectAnswers = phase1Questions.map((q) => ({
+    questionId: q.id,
+    selectedOptionId: q.correctOptionId,
+  }));
+
+  // Part A: Stranded diamonds_awarded === 0 retry recovery
+  const dbRetry = createStatefulAcademyDb({
+    academy_enrollments: [
+      {
+        user_id: 'user-grade-1',
+        current_phase: 1,
+        current_day: 5,
+        highest_unlocked_phase: 1,
+        goal_track: 'live_cash',
+        streak_days: 2,
+        best_streak_days: 2,
+        streak_shields: 1,
+        last_activity_date: chicagoDateString(new Date()),
+      },
+    ],
+  });
+
+  let safeAwardCalls = 0;
+  let shouldCatalogBeReady = false;
+  const handlerRetry = createAcademyGradeHandler({
+    supabase: dbRetry,
+    rateLimitFn: () => true,
+    getUser: async () => ({ user: { id: 'user-grade-1' }, error: null }),
+    serviceRoleConfigured: true,
+    safeAwardFn: async () => {
+      safeAwardCalls += 1;
+      if (!shouldCatalogBeReady) {
+        return { ok: false, migrationMissing: true, data: null };
+      }
+      return { ok: true, data: { awarded: 25, reason: 'ok' } };
+    },
+  });
+
+  const makeReq = () => ({
+    method: 'POST',
+    headers: { authorization: 'Bearer test-jwt' },
+    body: {
+      assessmentType: 'phase_exam',
+      targetId: 'phase-1',
+      answers: allCorrectAnswers,
+    },
+  });
+
+  // Attempt 1: catalog temporarily unavailable -> milestone row recorded with diamonds_awarded: 0, +1 shield granted
+  const res1 = makeRes();
+  await handlerRetry(makeReq(), res1);
+  assert.equal(res1.statusCode, 200);
+  assert.equal(safeAwardCalls, 1);
+  assert.equal(res1.body.milestoneAwarded.firstTime, true);
+  assert.equal(res1.body.milestoneAwarded.diamondsAwarded, 0);
+  assert.equal(dbRetry.state.academy_milestones.length, 1);
+  assert.equal(dbRetry.state.academy_milestones[0].diamonds_awarded, 0);
+  assert.equal(dbRetry.state.academy_enrollments[0].streak_shields, 2);
+
+  // Attempt 2: catalog now ready -> safeAward retried, diamonds_awarded updated to 25, shield NOT incremented again
+  shouldCatalogBeReady = true;
+  const res2 = makeRes();
+  await handlerRetry(makeReq(), res2);
+  assert.equal(res2.statusCode, 200);
+  assert.equal(safeAwardCalls, 2);
+  assert.equal(res2.body.milestoneAwarded.firstTime, false);
+  assert.equal(res2.body.milestoneAwarded.diamondsAwarded, 25);
+  assert.equal(dbRetry.state.academy_milestones[0].diamonds_awarded, 25);
+  assert.equal(dbRetry.state.academy_enrollments[0].streak_shields, 2, 'must not grant second shield on retry');
+
+  // Attempt 3: already paid -> safeAward NOT called again, milestoneAwarded is null, shield stays 2
+  const res3 = makeRes();
+  await handlerRetry(makeReq(), res3);
+  assert.equal(res3.statusCode, 200);
+  assert.equal(safeAwardCalls, 2, 'safeAward must not fire once diamonds_awarded > 0');
+  assert.equal(res3.body.milestoneAwarded, null);
+  assert.equal(dbRetry.state.academy_enrollments[0].streak_shields, 2);
+
+  // Part B: Concurrent double-submit race when !existingMilestone
+  const dbRace = createStatefulAcademyDb({
+    academy_enrollments: [
+      {
+        user_id: 'user-race-1',
+        current_phase: 1,
+        current_day: 5,
+        highest_unlocked_phase: 1,
+        goal_track: 'live_cash',
+        streak_days: 1,
+        best_streak_days: 1,
+        streak_shields: 1,
+        last_activity_date: chicagoDateString(new Date()),
+      },
+    ],
+  });
+
+  let awardClaimed = false;
+  const handlerRace = createAcademyGradeHandler({
+    supabase: dbRace,
+    rateLimitFn: () => true,
+    getUser: async () => ({ user: { id: 'user-race-1' }, error: null }),
+    serviceRoleConfigured: true,
+    safeAwardFn: async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      if (!awardClaimed) {
+        awardClaimed = true;
+        return { ok: true, data: { awarded: 25, reason: 'ok' } };
+      }
+      return { ok: true, data: { awarded: 0, reason: 'already_claimed_lifetime' } };
+    },
+  });
+
+  const raceResA = makeRes();
+  const raceResB = makeRes();
+  await Promise.all([handlerRace(makeReq(), raceResA), handlerRace(makeReq(), raceResB)]);
+
+  assert.equal(raceResA.statusCode, 200);
+  assert.equal(raceResB.statusCode, 200);
+  const firstTimeFlags = [
+    raceResA.body.milestoneAwarded?.firstTime,
+    raceResB.body.milestoneAwarded?.firstTime,
+  ].sort();
+  assert.deepEqual(firstTimeFlags, [false, true], 'exactly one concurrent request wins firstTime=true');
+  assert.equal(dbRace.state.academy_milestones.length, 1);
+  assert.equal(dbRace.state.academy_milestones[0].diamonds_awarded, 25);
+  assert.equal(dbRace.state.academy_enrollments[0].streak_shields, 2, 'only +1 shield granted across race');
+});
+
+test('2. lab-run.js advances America/Chicago streak, summarizeAcademyLabRuns reports labActiveToday, and generateCertificateCode uses Chicago year', async () => {
+  // 2027-01-01T03:30:00Z is 2026-12-31 21:30 CST in America/Chicago!
+  const newYearsEveCst = new Date('2027-01-01T03:30:00.000Z');
+  const certCode = generateCertificateCode(newYearsEveCst);
+  assert.match(certCode, /^SP-Z2H-2026-[A-F0-9]{6}$/, 'must use America/Chicago calendar year 2026, not UTC 2027');
+
+  const db = createStatefulAcademyDb({
+    academy_enrollments: [
+      {
+        user_id: 'user-lab-1',
+        current_phase: 1,
+        current_day: 2,
+        highest_unlocked_phase: 1,
+        goal_track: 'live_cash',
+        streak_days: 3,
+        best_streak_days: 4,
+        streak_shields: 1,
+        last_activity_date: '2026-12-30',
+      },
+    ],
+  });
+
+  const labHandler = createAcademyLabRunHandler({
+    supabase: db,
+    rateLimitFn: () => true,
+    getUser: async () => ({ user: { id: 'user-lab-1' }, error: null }),
+    now: newYearsEveCst,
+    loadProgressSnapshotFn: async (sb, uid) => ({
+      enrollment: sb.state.academy_enrollments.find((e) => e.user_id === uid),
+      labSummary: summarizeAcademyLabRuns(sb.state.academy_lab_runs, [], newYearsEveCst),
+    }),
+  });
+
+  const res = makeRes();
+  await labHandler(
+    {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-jwt' },
+      body: {
+        labId: 'pot-odds-outs',
+        mode: 'default',
+        correctCount: 9,
+        totalCount: 10,
+        bestStreak: 6,
+        durationSec: 45,
+      },
+    },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  const updatedEnrollment = db.state.academy_enrollments[0];
+  assert.equal(updatedEnrollment.streak_days, 4, 'lab-run with totalCount > 0 must increment streak');
+  assert.equal(updatedEnrollment.best_streak_days, 4);
+  assert.equal(updatedEnrollment.last_activity_date, '2026-12-31');
+  assert.equal(res.body.progress.labSummary.labActiveToday, true);
+
+  // Next day in Chicago -> labActiveToday becomes false
+  const jan1NoonCst = new Date('2027-01-01T18:00:00.000Z');
+  assert.equal(
+    summarizeAcademyLabRuns(db.state.academy_lab_runs, jan1NoonCst).labActiveToday,
+    false
+  );
+});
+
+test('3. progress.js computes accurate dueWarmupCount across >25 unmastered due items instead of clamping at 25', async () => {
+  const pastIso = new Date(Date.now() - 3600_000).toISOString();
+  const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+  const reviewRows = [];
+  for (let i = 1; i <= 38; i += 1) {
+    reviewRows.push({
+      id: `rq-due-${i}`,
+      user_id: 'user-vault-38',
+      question_id: `q-${i}`,
+      concept_tag: 'pot_odds',
+      review_lesson_id: 'lesson-3-4-2',
+      leitner_box: 1,
+      miss_count: 2,
+      next_review_at: pastIso,
+      mastered_at: null,
+      updated_at: pastIso,
+    });
+  }
+  reviewRows.push({
+    id: 'rq-future',
+    user_id: 'user-vault-38',
+    question_id: 'q-future',
+    concept_tag: 'pot_odds',
+    review_lesson_id: 'lesson-3-4-2',
+    leitner_box: 2,
+    miss_count: 1,
+    next_review_at: futureIso,
+    mastered_at: null,
+    updated_at: pastIso,
+  });
+  reviewRows.push({
+    id: 'rq-mastered',
+    user_id: 'user-vault-38',
+    question_id: 'q-mastered',
+    concept_tag: 'pot_odds',
+    review_lesson_id: 'lesson-3-4-2',
+    leitner_box: 4,
+    miss_count: 1,
+    next_review_at: pastIso,
+    mastered_at: pastIso,
+    updated_at: pastIso,
+  });
+
+  const db = createStatefulAcademyDb({
+    academy_review_queue: reviewRows,
+  });
+
+  const snapshot = await loadAcademyProgressSnapshot(db, 'user-vault-38');
+  assert.equal(snapshot.dueReviews.length, 25, 'dueReviews warmup payload stays bounded at 25');
+  assert.equal(snapshot.summary.dueWarmupCount, 38, 'dueWarmupCount must reflect all 38 unmastered due items');
+});
+
+test('4. telemetry + admin/academy-analytics support placement_start, placement_complete, pack_* phaseIds, DB placement fallback, and mobile-safe UI contracts', async () => {
+  assert.ok(ALLOWED_EVENT_TYPES.has('placement_start'));
+  assert.ok(ALLOWED_EVENT_TYPES.has('placement_complete'));
+
+  const db = createStatefulAcademyDb({
+    academy_assessment_attempts: [
+      { id: 'att-1', assessment_type: 'placement', graded_at: new Date().toISOString() },
+      { id: 'att-2', assessment_type: 'placement', graded_at: new Date().toISOString() },
+      { id: 'att-3', assessment_type: 'placement', graded_at: new Date().toISOString() },
+    ],
+  });
+
+  const telemetryHandler = createAcademyTelemetryHandler({
+    supabase: db,
+    rateLimitFn: () => true,
+  });
+
+  // Client queue -> telemetry endpoint round-trip for placement_* and all 5 pack_* IDs
+  const prevWindow = globalThis.window;
+  let fakeNow = Date.now();
+  const realDateNow = Date.now;
+  Date.now = () => fakeNow;
+  const scheduledTimers = [];
+  const sessionMap = new Map();
+  const postedPayloads = [];
+  globalThis.window = {
+    sessionStorage: {
+      getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+      setItem: (k, v) => sessionMap.set(String(k), String(v)),
+      removeItem: (k) => sessionMap.delete(String(k)),
+    },
+    navigator: { onLine: true },
+    addEventListener: () => {},
+    setTimeout: (fn, delay = 0) => {
+      const id = scheduledTimers.length + 1;
+      scheduledTimers.push({ id, at: fakeNow + Number(delay || 0), fn });
+      return id;
+    },
+    clearTimeout: (id) => {
+      const idx = scheduledTimers.findIndex((t) => t.id === id);
+      if (idx >= 0) scheduledTimers.splice(idx, 1);
+    },
+    async fetch(_url, opts) {
+      const parsed = JSON.parse(opts.body);
+      postedPayloads.push(parsed);
+      const tRes = makeRes();
+      await telemetryHandler({ method: 'POST', body: parsed, headers: {} }, tRes);
+      assert.equal(tRes.statusCode, 200);
+      return { status: 200 };
+    },
+  };
+
+  try {
+    const telemetryClient = await import(`../src/lib/academy/academyTelemetry.js?fortress=${fakeNow}`);
+    assert.ok(telemetryClient.ACADEMY_TELEMETRY_EVENT_TYPES.includes('placement_start'));
+    assert.ok(telemetryClient.ACADEMY_TELEMETRY_EVENT_TYPES.includes('placement_complete'));
+
+    assert.equal(telemetryClient.recordAcademyFunnelEvent('placement_start', { phaseId: 'placement' }), true);
+    assert.equal(telemetryClient.recordAcademyFunnelEvent({ eventType: 'placement_complete', phaseId: 'placement', result: 'pass' }), true);
+
+    for (const packId of ['pack_nine-max', 'pack_multiway', 'pack_plo', 'pack_bubble', 'pack_live-rules']) {
+      assert.equal(
+        telemetryClient.recordAcademyFunnelEvent({
+          eventType: 'lab_complete',
+          labId: 'felt-lab',
+          phaseId: packId,
+          result: '80pct',
+        }),
+        true,
+        `${packId} must be accepted by STRUCTURAL_FIELDS.phaseId`
+      );
+    }
+
+    for (let step = 0; step < 12; step += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      if (scheduledTimers.length === 0) break;
+      scheduledTimers.sort((a, b) => a.at - b.at);
+      const next = scheduledTimers.shift();
+      fakeNow = Math.max(fakeNow, next.at);
+      next.fn();
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    Date.now = realDateNow;
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+
+  assert.equal(postedPayloads.length, 7);
+  for (const packId of ['pack_nine-max', 'pack_multiway', 'pack_plo', 'pack_bubble', 'pack_live-rules']) {
+    assert.ok(
+      db.state.academy_funnel_events.some((e) => e.phase_id === packId),
+      `${packId} must persist in academy_funnel_events`
+    );
+  }
+
+  // Admin analytics API merges telemetry (1 start, 1 complete) with 3 DB placement attempts -> completions=3, starts=3
+  const analyticsHandler = createAcademyAnalyticsHandler({
+    supabase: db,
+    rateLimitFn: () => true,
+    requireAdminFn: async () => ({ mode: 'secret' }),
+  });
+  const adminRes = makeRes();
+  await analyticsHandler({ method: 'GET', query: { days: '30' }, headers: {} }, adminRes);
+  assert.equal(adminRes.statusCode, 200);
+  assert.equal(adminRes.body.kpis.placementCompletions, 3);
+  assert.equal(adminRes.body.kpis.placementStarts, 3);
+
+  // Also check when telemetryPlacementStarts (5) > dbPlacementAttempts (3) > telemetryPlacementCompletions (1)
+  const agg = aggregateAcademyAnalytics(
+    [
+      { event_type: 'placement_start' },
+      { event_type: 'placement_start' },
+      { event_type: 'placement_start' },
+      { event_type: 'placement_start' },
+      { event_type: 'placement_start' },
+      { event_type: 'placement_complete' },
+    ],
+    [],
+    { days: 30, placementAttempts: [{ id: 1 }, { id: 2 }, { id: 3 }] }
+  );
+  assert.equal(agg.kpis.placementCompletions, 3);
+  assert.equal(agg.kpis.placementStarts, 5);
+
+  // Admin UI static hardening checks
+  const adminUiSrc = fs.readFileSync(path.join(ROOT, 'pages/admin/academy-analytics.js'), 'utf8');
+  assert.match(adminUiSrc, /authedFetch/);
+  assert.doesNotMatch(adminUiSrc, /readLocalAccessToken/);
+  assert.doesNotMatch(adminUiSrc, /\bfetch\s*\(/);
+  assert.doesNotMatch(adminUiSrc, /fontSize:\s*(?:1[01]|[0-9])\b/, 'zero sub-12px font sizes in admin analytics');
+  assert.match(adminUiSrc, /aria-pressed=\{active\}/);
+  assert.match(adminUiSrc, /minHeight:\s*44/);
+  assert.match(adminUiSrc, /repeat\(auto-fit,\s*minmax\(min\(100%,\s*320px\),\s*1fr\)\)/);
+  assert.match(adminUiSrc, /overflowX:\s*'auto'/);
+});
+
+test('5. signup-welcome-back.js enforces strictly monotonic sequential deadlines (< 300_000)', () => {
+  const cronSrc = fs.readFileSync(path.join(ROOT, 'pages/api/cron/signup-welcome-back.js'), 'utf8');
+  const matches = [...cronSrc.matchAll(/deadline:\s*startedAt\s*\+\s*([0-9_]+)/g)];
+  assert.ok(matches.length >= 5, `expected >= 5 sequential deadlines, found ${matches.length}`);
+
+  const offsets = matches.map((m) => Number(m[1].replace(/_/g, '')));
+  for (let i = 0; i < offsets.length; i += 1) {
+    assert.ok(offsets[i] > 0 && offsets[i] < 300_000, `deadline offset ${offsets[i]} must be < 300_000`);
+    if (i > 0) {
+      assert.ok(
+        offsets[i] > offsets[i - 1],
+        `sequential deadline inversion: step ${i} (${offsets[i]}) <= step ${i - 1} (${offsets[i - 1]})`
+      );
+    }
+  }
+
+  assert.match(cronSrc, /organicDrip\s*=\s*await\s+runOrganicWelcomeDrip[\s\S]*?deadline:\s*startedAt\s*\+\s*265_000/);
+  assert.match(cronSrc, /academyReminders\s*=\s*await\s+runAcademyRetentionReminders[\s\S]*?deadline:\s*startedAt\s*\+\s*292_000/);
+});
+
+test('6. duel.js enforces canonical DUEL_CODE_RE, unconfigured-secret verified:false, server-graded challengerAnswers, clientRematchId name update, and concurrent CAS rematch', async () => {
+  assert.equal(DUEL_CODE_RE.source, '^SP-D-[A-Z0-9]{4,24}$');
+  assert.equal(normalizeDuelCode('  sp-d-ab12cd34 '), 'SP-D-AB12CD34');
+  assert.equal(normalizeDuelCode('INVALID-CODE'), '');
+
+  // Unconfigured secret env -> verified: false (never pretends 'sp-academy-duel-v1' is verified)
+  const emptyEnv = {};
+  assert.equal(hasDuelSigningSecret(emptyEnv), false);
+  const unverifiedSig = signDuelReceipt(
+    { duelCode: 'SP-D-TEST01', mode: 'showdown', seed: 'SEED1', score: 4, total: 5 },
+    emptyEnv
+  );
+  assert.equal(
+    verifyDuelSignature(
+      { duel_code: 'SP-D-TEST01', mode: 'showdown', seed: 'SEED1', score: 4, total: 5, signature: unverifiedSig },
+      emptyEnv
+    ),
+    false
+  );
+
+  const dbUnconfigured = createStatefulAcademyDb();
+  const duelHandlerUnconfigured = createAcademyDuelHandler({
+    supabase: dbUnconfigured,
+    rateLimitFn: () => true,
+    env: emptyEnv,
+    rematchReceipts: new Map(),
+  });
+  const unconfCreateRes = makeRes();
+  await duelHandlerUnconfigured(
+    {
+      method: 'POST',
+      headers: {},
+      body: { action: 'create', mode: 'showdown', seed: 'Z2H-DUEL-9', score: 4, total: 5, creatorName: 'Alice' },
+    },
+    unconfCreateRes
+  );
+  assert.equal(unconfCreateRes.statusCode, 200);
+  assert.equal(unconfCreateRes.body.duel.verified, false);
+
+  // Configured real HMAC secret -> verified: true + CAS + server-graded challengerAnswers + clientRematchId
+  const realEnv = { ACADEMY_DUEL_SECRET: 'test-fortress-hmac-secret-key-2026' };
+  const db = createStatefulAcademyDb();
+  const rematchReceipts = new Map();
+  const duelHandler = createAcademyDuelHandler({
+    supabase: db,
+    rateLimitFn: () => true,
+    env: realEnv,
+    rematchReceipts,
+  });
+
+  const createRes = makeRes();
+  await duelHandler(
+    {
+      method: 'POST',
+      headers: {},
+      body: { action: 'create', mode: 'showdown', seed: 'Z2H-SEED-77', score: 3, total: 5, creatorName: 'CreatorPro' },
+    },
+    createRes
+  );
+  assert.equal(createRes.statusCode, 200);
+  assert.equal(createRes.body.duel.verified, true);
+  const duelCode = createRes.body.duel.duelCode;
+  assert.match(duelCode, DUEL_CODE_RE);
+
+  // Server-verified challengerAnswers ignores spoofed challengerScore: 5 when only 2 answers are right
+  const deck = buildDeterministicDuelQuestions('showdown', 'Z2H-SEED-77', 5);
+  const wrongPickFor = (ans) => (ans === 'hero' ? 'opponent' : 'hero');
+  const twoRightAnswers = deck.map((q, idx) => (idx < 2 ? q.correctAnswer : wrongPickFor(q.correctAnswer)));
+  assert.equal(
+    gradeDuelChallengerAnswers({
+      mode: 'showdown',
+      seed: 'Z2H-SEED-77',
+      total: 5,
+      challengerAnswers: twoRightAnswers,
+    }).score,
+    2
+  );
+
+  const rematch1Res = makeRes();
+  await duelHandler(
+    {
+      method: 'POST',
+      headers: {},
+      body: {
+        action: 'rematch',
+        duelCode,
+        challengerScore: 5, // spoofed high score must be ignored when challengerAnswers is present
+        challengerAnswers: twoRightAnswers,
+        challengerName: 'Academy Challenger',
+        clientRematchId: 'rematch-session-alpha',
+      },
+    },
+    rematch1Res
+  );
+  assert.equal(rematch1Res.statusCode, 200);
+  assert.equal(rematch1Res.body.duel.rematchCount, 1);
+  assert.equal(rematch1Res.body.duel.bestChallengerScore, 2);
+  assert.equal(rematch1Res.body.duel.bestChallengerName, 'Academy Challenger');
+
+  // Same clientRematchId updates challengerName cleanly without double-incrementing rematchCount
+  const rematchRenameRes = makeRes();
+  await duelHandler(
+    {
+      method: 'POST',
+      headers: {},
+      body: {
+        action: 'rematch',
+        duelCode,
+        challengerAnswers: twoRightAnswers,
+        challengerName: 'RenamedHero',
+        clientRematchId: 'rematch-session-alpha',
+      },
+    },
+    rematchRenameRes
+  );
+  assert.equal(rematchRenameRes.statusCode, 200);
+  assert.equal(rematchRenameRes.body.duel.rematchCount, 1, 'same clientRematchId must be idempotent');
+  assert.equal(rematchRenameRes.body.duel.bestChallengerName, 'RenamedHero');
+
+  // Concurrent rematches (score 5 vs score 1) must both increment rematchCount via CAS and keep best score 5
+  const allFiveRight = deck.map((q) => q.correctAnswer);
+  const onlyOneRight = deck.map((q, idx) => (idx === 0 ? q.correctAnswer : wrongPickFor(q.correctAnswer)));
+  const casResHigh = makeRes();
+  const casResLow = makeRes();
+  await Promise.all([
+    duelHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          action: 'rematch',
+          duelCode,
+          challengerAnswers: allFiveRight,
+          challengerName: 'AceCrusher',
+          clientRematchId: 'rematch-concurrent-high',
+        },
+      },
+      casResHigh
+    ),
+    duelHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          action: 'rematch',
+          duelCode,
+          challengerAnswers: onlyOneRight,
+          challengerName: 'LateLowScorer',
+          clientRematchId: 'rematch-concurrent-low',
+        },
+      },
+      casResLow
+    ),
+  ]);
+
+  assert.equal(casResHigh.statusCode, 200);
+  assert.equal(casResLow.statusCode, 200);
+  const finalRow = db.state.academy_duel_challenges[0];
+  assert.equal(finalRow.rematch_count, 3, 'both concurrent rematches must increment rematch_count (1 -> 3)');
+  assert.equal(finalRow.best_challenger_score, 5, 'lower concurrent rematch must never clobber higher score');
+  assert.equal(finalRow.best_challenger_name, 'AceCrusher');
+});
+
+test('7. studyNotesSync.js isolates cross-account localStorage notes via sp_academy_study_notes_owner_v1', async () => {
+  const prevWindow = globalThis.window;
+  const store = new Map();
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(String(k), String(v)),
+      removeItem: (k) => store.delete(String(k)),
+    },
+  };
+
+  try {
+    // 1. Pre-login anonymous note is adopted once when User A logs in
+    store.set(ACADEMY_LESSON_NOTES_KEY, JSON.stringify([{ id: 'n-anon', text: 'Anon Note', savedAt: 100 }]));
+    store.set(ACADEMY_BOOKMARKS_KEY, JSON.stringify([{ id: 'b-user-a', title: 'Bookmark A', savedAt: 110 }]));
+    store.set(ACADEMY_LINGO_MASTERED_KEY, JSON.stringify(['pot-odds']));
+    store.set(ACADEMY_CASINO_WALKTHROUGH_KEY, JSON.stringify({ completed: true }));
+    store.set(ACADEMY_GRAD_BRIDGE_KEY, JSON.stringify(['cash-001']));
+    store.set(
+      ACADEMY_LAST_VISITED_KEY,
+      JSON.stringify({ phaseId: 'phase-2', courseId: 'course-2-1', visitedAt: 200 })
+    );
+
+    const userAPosts = [];
+    const hydratedA = await hydrateAcademyStudyNotes('user-a', {
+      getAccessTokenFn: () => 'token-user-a',
+      authedFetchFn: async (_url, opts) => {
+        if (opts?.method === 'POST') {
+          userAPosts.push(JSON.parse(opts.body));
+          return { ok: true };
+        }
+        return { ok: true, json: async () => ({ records: [] }) };
+      },
+    });
+
+    assert.equal(store.get(ACADEMY_STUDY_NOTES_OWNER_KEY), 'user-a');
+    assert.equal(hydratedA.notes.length, 1);
+    assert.equal(userAPosts.length, 1, 'User A adopts anonymous notes once');
+
+    // 2. User B logs in on the same shared browser -> User A's 6 keys are wiped BEFORE hydrating User B
+    const userBPosts = [];
+    const hydratedB = await hydrateAcademyStudyNotes('user-b', {
+      getAccessTokenFn: () => 'token-user-b',
+      authedFetchFn: async (_url, opts) => {
+        if (opts?.method === 'POST') {
+          userBPosts.push(JSON.parse(opts.body));
+          return { ok: true };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            records: [
+              {
+                user_id: 'user-b',
+                payload: {
+                  bookmarks: [],
+                  notes: [{ id: 'n-user-b', text: 'Private To User B', savedAt: 300 }],
+                  lingoMastered: ['spr'],
+                  casinoWalkthrough: {},
+                  gradBridge: [],
+                },
+              },
+            ],
+          }),
+        };
+      },
+    });
+
+    assert.equal(store.get(ACADEMY_STUDY_NOTES_OWNER_KEY), 'user-b');
+    assert.equal(userBPosts.length, 0, 'User A local notes must NEVER push back into User B cloud store');
+    assert.deepEqual(
+      hydratedB.notes.map((n) => n.id),
+      ['n-user-b'],
+      'User A personal note must not bleed into User B'
+    );
+    assert.deepEqual(hydratedB.bookmarks, []);
+    assert.deepEqual(hydratedB.lingoMastered, ['spr']);
+    assert.deepEqual(hydratedB.casinoWalkthrough, {});
+    assert.deepEqual(hydratedB.gradBridge, []);
+    assert.equal(globalThis.window.localStorage.getItem(ACADEMY_LAST_VISITED_KEY), null);
+
+    // 3. Explicit sign-out helper clears all 6 keys + owner stamp
+    clearUserScopedStudyNotesOnSignOut();
+    assert.equal(globalThis.window.localStorage.getItem(ACADEMY_STUDY_NOTES_OWNER_KEY), null);
+    assert.equal(globalThis.window.localStorage.getItem(ACADEMY_LESSON_NOTES_KEY), null);
+    assert.equal(globalThis.window.localStorage.getItem(ACADEMY_BOOKMARKS_KEY), null);
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+});
+
+test('8. masteryIntelligence.js exports totalLabRuns accurately and returns daysSinceActivity === 0 at 20:00 CST', () => {
+  // 2026-12-06T02:00:00Z === 2026-12-05 20:00:00 CST (America/Chicago)
+  const eightPmCstMs = Date.parse('2026-12-06T02:00:00.000Z');
+  const freshness = computePillarFreshness(
+    {
+      completedLessonIds: ['lesson-1-1-1', 'lesson-1-1-2'],
+      enrollment: {
+        lastActivityDate: '2026-12-05',
+      },
+    },
+    eightPmCstMs
+  );
+  assert.equal(
+    freshness[0].daysSinceActivity,
+    0,
+    'studying at 20:00 CST on 2026-12-05 must report 0 daysSinceActivity, never 1'
+  );
+  assert.equal(freshness[0].freshnessPct, 100);
+
+  const exported = buildAcademyStudyDataExport({
+    enrollment: { currentPhase: 2, currentDay: 8, streakDays: 5 },
+    completedLessonIds: ['lesson-1-1-1'],
+    labSummary: {
+      totalLabRuns: 17,
+      feltLabTiersCleared: [1, 2],
+      feltLabChampion: false,
+      bestByLab: { 'pot-odds-outs': { bestAccuracyPct: 90 } },
+    },
+  });
+  assert.equal(exported.labSummary.totalLabRuns, 17);
+  assert.equal(exported.labSummary.totalRuns, 17);
+});
+
+test('9. getStartingHand resolves all natural-language poker aliases and AcademyContextualBridge emits seo_micro_try with zero dollar signs', () => {
+  const expectedAliases = [
+    ['aces', 'pocket-aces'],
+    ['pocket-rockets', 'pocket-aces'],
+    ['bullets', 'pocket-aces'],
+    ['kings', 'pocket-kings'],
+    ['cowboys', 'pocket-kings'],
+    ['queens', 'pocket-queens'],
+    ['ladies', 'pocket-queens'],
+    ['jacks', 'pocket-jacks'],
+    ['hooks', 'pocket-jacks'],
+    ['fishhooks', 'pocket-jacks'],
+    ['tens', 'pocket-tens'],
+    ['nines', 'pocket-nines'],
+    ['eights', 'pocket-eights'],
+    ['snowmen', 'pocket-eights'],
+    ['sevens', 'pocket-sevens'],
+    ['sixes', 'pocket-sixes'],
+    ['fives', 'pocket-fives'],
+    ['fours', 'pocket-fours'],
+    ['threes', 'pocket-threes'],
+    ['treys', 'pocket-threes'],
+    ['deuces', 'pocket-deuces'],
+    ['ducks', 'pocket-deuces'],
+    ['twos', 'pocket-deuces'],
+    ['big-slick', 'ace-king-suited'],
+    ['ak', 'ace-king-suited'],
+    ['aq', 'ace-queen-suited'],
+  ];
+
+  assert.equal(STARTING_HANDS.length, 169);
+  for (const [alias, canonicalSlug] of expectedAliases) {
+    const hand = getStartingHand(alias);
+    assert.ok(hand, `getStartingHand('${alias}') must resolve`);
+    assert.equal(hand.slug, canonicalSlug, `alias '${alias}' must resolve to '${canonicalSlug}'`);
+  }
+  assert.equal(getStartingHand('pocket-aces')?.slug, 'pocket-aces');
+  assert.equal(getStartingHand('nonexistent-hand-slug'), null);
+
+  // Verify AcademyContextualBridge.jsx has zero $ currency symbols in UI copy, zero ~ tildes, and calls recordAcademyFunnelEvent('seo_micro_try', ...)
+  const bridgeAbs = path.join(ROOT, 'src/components/seo/AcademyContextualBridge.jsx');
+  const bridgeSrc = fs.readFileSync(bridgeAbs, 'utf8');
+  assert.doesNotMatch(bridgeSrc, /\$\s*\d/, 'AcademyContextualBridge.jsx must contain zero $ currency amounts');
+  assert.doesNotMatch(bridgeSrc, /~/, 'AcademyContextualBridge.jsx must contain zero ~ tildes');
+  assert.match(bridgeSrc, /recordAcademyFunnelEvent\(\s*['"]seo_micro_try['"]/);
+
+  // Execute AcademyContextualBridge click handler in isolated VM to prove telemetry payload
+  const transpiled = ts.transpileModule(bridgeSrc, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+    fileName: bridgeAbs,
+  }).outputText;
+
+  const recordedEvents = [];
+  let capturedChoiceButtons = [];
+  const mod = { exports: {} };
+  const mockReact = {
+    ...React,
+    createElement(type, props, ...children) {
+      if (type === 'button' && typeof props?.onClick === 'function' && props['aria-pressed'] !== undefined) {
+        capturedChoiceButtons.push(props);
+      }
+      return React.createElement(type, props, ...children);
+    },
+  };
+  const localRequire = (spec) => {
+    if (spec === 'react') return mockReact;
+    if (spec === 'next/link') {
+      return ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children);
+    }
+    if (spec === 'lucide-react') {
+      return new Proxy({}, { get: () => () => null });
+    }
+    if (spec.includes('academyTelemetry')) {
+      return {
+        recordAcademyFunnelEvent: (eventOrObj, meta) => {
+          recordedEvents.push({ eventOrObj, meta });
+          return true;
+        },
+      };
+    }
+    return require(spec);
+  };
+  new vm.Script(
+    `(function(exports, require, module, __filename, __dirname) {\n${transpiled}\n})`,
+    { filename: bridgeAbs }
+  ).runInThisContext()(mod.exports, localRequire, mod, bridgeAbs, path.dirname(bridgeAbs));
+
+  const BridgeComp = mod.exports.default;
+  assert.doesNotMatch(
+    JSON.stringify(mod.exports.ACADEMY_CONTEXTUAL_SPOTS),
+    /\$/,
+    'ACADEMY_CONTEXTUAL_SPOTS copy must contain zero $ symbols'
+  );
+  const html = ReactDOMServer.renderToStaticMarkup(
+    mockReact.createElement(BridgeComp, { topic: 'hands' })
+  );
+  assert.doesNotMatch(html, /\$/);
+  assert.match(html, /Zero-To-Hero Academy/);
+  assert.equal(capturedChoiceButtons.length, 3);
+
+  // Simulate clicking the winning option ('open-raise', index 1) and assert telemetry payload
+  capturedChoiceButtons[1].onClick();
+  assert.equal(recordedEvents.length, 1);
+  assert.equal(recordedEvents[0].eventOrObj, 'seo_micro_try');
+  assert.deepEqual(recordedEvents[0].meta, {
+    phaseId: 'phase-3',
+    courseId: 'course-3-1',
+    lessonId: 'lesson-3-1-1',
+    result: 'pass',
+  });
+});
+
+test('10. academy-live-smoke.mjs verifies both /learn/hands/pocket-aces and /learn/hands/aces', () => {
+  const smokeSrc = fs.readFileSync(path.join(ROOT, 'scripts/ci/academy-live-smoke.mjs'), 'utf8');
+  assert.match(smokeSrc, /\/learn\/hands\/pocket-aces/);
+  assert.match(smokeSrc, /\/learn\/hands\/aces/);
+});

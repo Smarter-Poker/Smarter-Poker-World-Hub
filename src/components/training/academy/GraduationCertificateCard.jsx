@@ -49,7 +49,10 @@ const DIPLOMA_PRINT_CSS = `
 }
 `;
 
-export default function GraduationCertificateCard({ certificate }) {
+export default function GraduationCertificateCard({
+  certificate,
+  publicReadOnlyView = false,
+}) {
   const [copied, setCopied] = useState(false);
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
@@ -230,33 +233,56 @@ export default function GraduationCertificateCard({ certificate }) {
           <ExternalLink size={14} aria-hidden="true" />
         </Link>
 
-        <Link
-          href={firstTwentyHref}
-          onClick={() =>
-            prepareClubArenaGraduationHandoff({
-              certificate: { ...certificate, goalTrack: track.id },
-              prefs,
-              arenaTheme,
-            })
-          }
-          style={{
-            minHeight: 44,
-            padding: '0 16px',
-            borderRadius: 8,
-            border: '1px solid rgba(74, 222, 128, 0.45)',
-            background: 'rgba(74, 222, 128, 0.14)',
-            color: '#86EFAC',
-            fontWeight: 800,
-            fontSize: 13,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <span>Start First 20 Hands In Club Arena</span>
-          <ExternalLink size={14} aria-hidden="true" />
-        </Link>
+        {publicReadOnlyView ? (
+          <Link
+            href="/hub/training/academy"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              background: 'rgba(74, 222, 128, 0.14)',
+              color: '#86EFAC',
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Start Your Own Free Zero-To-Hero Course</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </Link>
+        ) : (
+          <a
+            href={firstTwentyHref}
+            onClick={() =>
+              prepareClubArenaGraduationHandoff({
+                certificate: { ...certificate, goalTrack: track.id },
+                prefs,
+                arenaTheme,
+              })
+            }
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              background: 'rgba(74, 222, 128, 0.14)',
+              color: '#86EFAC',
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Start First 20 Hands In Club Arena</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
       </div>
     </div>
   );

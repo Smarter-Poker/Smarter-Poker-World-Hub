@@ -24,7 +24,7 @@ import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 /**
  * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
@@ -273,7 +273,7 @@ const PUZZLES = [
         explanation:
             'Neither Player A\'s 7 nor Player B\'s 5 makes the top 5 cards! Both players have A-A-K-Q-9 using the three high board kickers, resulting in an exact Split Pot.',
         oddChipExplanation:
-            'Under the Odd-Chip Rule, any indivisible extra chip goes to the player closest to the LEFT of the Dealer Button (the Small Blind, Player B). Player B receives $13 and Player A receives $12.',
+            'Under the Odd-Chip Rule, any indivisible extra chip goes to the player closest to the LEFT of the Dealer Button (the Small Blind, Player B). Player B receives 13 Chips and Player A receives 12 Chips.',
     },
     {
         id: 'play-the-board',
@@ -290,7 +290,7 @@ const PUZZLES = [
         explanation:
             'Both players "play the board" - using zero hole cards because the five community cards form an Ace-high Broadway Straight that neither player can improve.',
         oddChipExplanation:
-            'With a $45 pot ($22 each + $1 odd chip), Player A sits in the Small Blind (first seat clockwise/left of the Dealer Button) and takes the odd chip: $23 to Player A, $22 to Player B.',
+            'With a 45-Chip pot (22 Chips each + 1 odd chip), Player A sits in the Small Blind (first seat clockwise/left of the Dealer Button) and takes the odd chip: 23 Chips to Player A, 22 Chips to Player B.',
     },
     {
         id: 'suits-never-break-ties',
@@ -307,7 +307,7 @@ const PUZZLES = [
         explanation:
             'Suits NEVER break ties in Texas Hold\'em! Spades do NOT outrank clubs or diamonds. Both players make the exact same Ace-King-9-7-5 High Card hand and split the pot.',
         oddChipExplanation:
-            'The pot is $31 ($15 each + $1 odd chip). Player B (BB) sits first to the left of the Dealer Button (Player A), so Player B gets $16 and Player A gets $15.',
+            'The pot is 31 Chips (15 Chips each + 1 odd chip). Player B (BB) sits first to the left of the Dealer Button (Player A), so Player B gets 16 Chips and Player A gets 15 Chips.',
     },
     {
         id: 'high-card-fifth-kicker',
@@ -338,7 +338,7 @@ const PUZZLES = [
         explanation:
             'The board holds five diamonds (A-K-9-6-3). Player A\'s 2♦ is LOWER than every diamond on the board, so it cannot improve the 5-card flush! Both players play the board and chop.',
         oddChipExplanation:
-            'For the $55 pot ($27 each + $1 odd chip), Player A sits in the Small Blind (immediately left of the Button) and receives the extra $1 ($28 vs $27).',
+            'For the 55-Chip pot (27 Chips each + 1 odd chip), Player A sits in the Small Blind (immediately left of the Button) and receives the extra 1 Chip (28 vs 27 Chips).',
     },
     {
         id: 'board-flush-upgrade',
@@ -369,7 +369,7 @@ const PUZZLES = [
         explanation:
             'A Full House uses ALL FIVE cards (T-T-T-6-6), leaving ZERO room for a kicker! Player A\'s Ace is completely unused. Only holding a Ten (Quads) or a pair higher than Sixes could beat the board.',
         oddChipExplanation:
-            'The $37 pot splits $18 each with $1 odd chip. Player B (SB) is first to the left of the Dealer Button (Player A), so Player B wins $19 and Player A wins $18.',
+            'The 37-Chip pot splits 18 Chips each with 1 odd chip. Player B (SB) is first to the left of the Dealer Button (Player A), so Player B wins 19 Chips and Player A wins 18 Chips.',
     },
     {
         id: 'two-pair-second-pair-tiebreaker',
@@ -667,11 +667,11 @@ function dealLiveShowdownHand(rngFn, handNumber) {
 
     let explanation = '';
     if (winner === 'hero') {
-        explanation = `Hero wins the $${pot} pot! Hero's best 5-card hand is ${heroEval.name}, beating Villain's ${villainEval.name}.`;
+        explanation = `Hero wins the ${pot}-Chip pot! Hero's best 5-card hand is ${heroEval.name}, beating Villain's ${villainEval.name}.`;
     } else if (winner === 'villain') {
-        explanation = `Villain wins the $${pot} pot! Villain's best 5-card hand is ${villainEval.name}, beating Hero's ${heroEval.name}.`;
+        explanation = `Villain wins the ${pot}-Chip pot! Villain's best 5-card hand is ${villainEval.name}, beating Hero's ${heroEval.name}.`;
     } else {
-        explanation = `Exact Split Pot ($${pot})! Both Hero and Villain play the exact same best 5-card hand: ${heroEval.name}.`;
+        explanation = `Exact Split Pot (${pot} Chips)! Both Hero and Villain play the exact same best 5-card hand: ${heroEval.name}.`;
     }
 
     const winningCards =
@@ -720,6 +720,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
+    const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
     const [labMode, setLabMode] = useState('curated'); // 'curated' | 'endless'
     const [filter, setFilter] = useState('all');
     const [index, setIndex] = useState(0);
@@ -926,6 +927,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
             setDuelSeed(freshSeed);
             rngRef.current = createMulberry32(freshSeed);
             lastPersistedEndlessRef.current = 0;
+            completedRef.current = false;
             setEndlessHandNum(1);
             setLiveHand(dealLiveShowdownHand(rngRef.current, 1));
             setEndlessChoice(null);
@@ -936,12 +938,14 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
             setRoundCompleteBanner(false);
             return;
         }
+        completedRef.current = false;
         setIndex(0);
         setChoice(null);
         setOddChipChoice(null);
         setScore(0);
         setAnswered(0);
         setStreak(0);
+        setBestStreak(0);
         setRoundCompleteBanner(false);
     };
 
@@ -1027,7 +1031,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     background: var(--sp-bg, #0B1220);
                     color: var(--sp-text-primary, #F1F5F9);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 16px;
                     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                 }
@@ -1054,7 +1058,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-icon-badge {
                     width: 40px;
                     height: 40px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: rgba(0, 212, 255, 0.14);
                     border: 1px solid rgba(0, 212, 255, 0.35);
                     color: var(--sp-accent-cyan, #00D4FF);
@@ -1085,7 +1089,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 5px;
                     padding: 6px 10px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                     font-size: 0.78rem;
@@ -1095,7 +1099,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-icon-btn {
                     min-width: 44px;
                     min-height: 44px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                     color: var(--sp-text-secondary, #CBD5E1);
@@ -1119,7 +1123,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-filter-btn {
                     min-height: 44px;
                     padding: 8px 14px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
@@ -1146,13 +1150,13 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 }
                 .sj-progress-track {
                     height: 6px;
-                    border-radius: 999px;
+                    border-radius: 4px;
                     background: var(--sp-surface-2, #18233C);
                     overflow: hidden;
                 }
                 .sj-progress-fill {
                     height: 100%;
-                    border-radius: 999px;
+                    border-radius: 4px;
                     background: linear-gradient(90deg, #00D4FF, #4ADE80);
                     transition: width 0.25s ease;
                 }
@@ -1164,7 +1168,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     gap: 10px;
                     padding: 12px 14px;
                     margin-bottom: 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
@@ -1174,7 +1178,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-felt {
                     background: radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%);
                     border: 1px solid rgba(0, 212, 255, 0.24);
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 16px 12px;
                     margin-bottom: 14px;
                 }
@@ -1191,7 +1195,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                     padding: 4px 10px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: rgba(0, 212, 255, 0.14);
                     border: 1px solid rgba(0, 212, 255, 0.35);
                     color: var(--sp-accent-cyan, #00D4FF);
@@ -1203,7 +1207,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                     padding: 4px 12px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: rgba(56, 189, 248, 0.14);
                     border: 1px solid rgba(56, 189, 248, 0.4);
                     color: #38BDF8;
@@ -1241,7 +1245,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-player-box {
                     background: rgba(17, 26, 46, 0.82);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     padding: 12px;
                     text-align: center;
                     transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1314,7 +1318,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-choice-btn {
                     min-height: 48px;
                     padding: 12px 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-primary, #F1F5F9);
@@ -1348,7 +1352,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-feedback {
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     padding: 14px;
                 }
                 .sj-feedback.ok {
@@ -1374,7 +1378,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-oddchip-box {
                     margin-top: 12px;
                     padding: 12px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     background: rgba(56, 189, 248, 0.08);
                     border: 1px solid rgba(56, 189, 248, 0.35);
                 }
@@ -1401,7 +1405,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-next-btn {
                     min-height: 46px;
                     padding: 10px 18px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
                     color: #07101D;
@@ -1464,6 +1468,15 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     border-color: #4ADE80;
                     background: rgba(74, 222, 128, 0.16);
                     color: #86EFAC;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .sj-lab *, .sj-lab *::before, .sj-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
+                    .sj-choice-btn:hover:not(:disabled) {
+                        transform: none !important;
+                    }
                 }
             ` }} />
 
@@ -1620,12 +1633,12 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         <Layers size={13} />
                         {isRevealed ? puzzle.tag : isEndless ? `Live 52-Card Deal #${endlessHandNum}` : 'Evaluate Best 5-Card Hand'}
                     </span>
-                    <span className="sj-pot-badge">Pot: ${puzzle.pot}</span>
+                    <span className="sj-pot-badge">Pot: {puzzle.pot} Chips</span>
                 </div>
 
                 <AcademyHandDiagram hero={puzzle.playerA.cards} board={puzzle.board} opponentCards={puzzle.playerB.cards}
                     heroPosition={puzzle.playerA.seat} opponents={[puzzle.playerB.seat]}
-                    fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
+                    fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} deckStyle={resolvedDeckStyle} theme={arenaTheme} />
                 <p>{puzzle.playerA.label} Is At The Bottom. {puzzle.playerB.label} Is Opposite.</p>
                 {isRevealed && <details open>
                     <summary>Compare The Winning Five Cards</summary>
@@ -1642,6 +1655,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                     size="small"
                                     animate="none"
                                     fourColorDeck={prefs.fourColorDeck}
+                                    colorBlindDeck={prefs.colorBlindDeck}
+                                    deckStyle={resolvedDeckStyle}
                                     cardBackUrl={arenaTheme?.cardBackUrl}
                                     highlighted={isCardHighlighted(code, 'board')}
                                     dimmed={isCardDimmed(code, 'board')}
@@ -1694,6 +1709,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                                 size="medium"
                                                 animate="none"
                                                 fourColorDeck={prefs.fourColorDeck}
+                                                colorBlindDeck={prefs.colorBlindDeck}
+                                                deckStyle={resolvedDeckStyle}
                                                 cardBackUrl={arenaTheme?.cardBackUrl}
                                                 highlighted={isCardHighlighted(code, key)}
                                                 dimmed={isCardDimmed(code, key)}
@@ -1798,7 +1815,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         <div className="sj-oddchip-box">
                             <p className="sj-oddchip-title">
                                 <Sparkles size={15} />
-                                Odd-Chip Bonus! The Pot Is ${puzzle.pot} - Who Gets The Extra $1 Chip?
+                                Odd-Chip Bonus! The Pot Is {puzzle.pot} Chips - Who Gets The Extra 1 Chip?
                             </p>
                             <p className="sj-feedback-body" style={{ fontSize: '0.8rem' }}>
                                 Rule: First Active Seat Clockwise (To The Left) Of The Dealer Button (D).

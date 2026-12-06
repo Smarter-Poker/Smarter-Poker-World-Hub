@@ -713,7 +713,10 @@ export default function VillainStoryLab({
     if (finished) return;
     const idxMap = { '1': 0, '2': 1, '3': 2 };
     if (choiceId === null) {
-      if (e.key in idxMap && STORY_VERDICT_OPTIONS[idxMap[e.key]]) {
+      if ((e.key === 'Enter' || e.key === 'ArrowRight') && activeStreetIdx < 3) {
+        e.preventDefault();
+        setActiveStreetIdx((idx) => Math.min(3, idx + 1));
+      } else if (e.key in idxMap && STORY_VERDICT_OPTIONS[idxMap[e.key]]) {
         e.preventDefault();
         handlePickVerdict(STORY_VERDICT_OPTIONS[idxMap[e.key]].id);
       }
@@ -752,6 +755,13 @@ export default function VillainStoryLab({
         boxSizing: 'border-box',
       }}
     >
+      <style>{`
+        @media (prefers-reduced-motion: reduce) {
+          .sp-vs-funnel-fill {
+            transition: none !important;
+          }
+        }
+      `}</style>
       <div
         style={{
           background: 'rgba(11, 18, 32, 0.92)',
@@ -1006,7 +1016,7 @@ export default function VillainStoryLab({
 
               <AcademyHandDiagram hero={spot.hero} board={spot.board.slice(0, dealtBoardCount)}
                 heroPosition={spot.heroPos} opponents={[spot.villainPos]}
-                fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
+                fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} theme={arenaTheme} />
 
               {/* Active Street Action Highlight */}
               <div
@@ -1018,10 +1028,41 @@ export default function VillainStoryLab({
                   fontSize: 13.5,
                   color: '#F8FAFC',
                   lineHeight: 1.5,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
                 }}
               >
-                <strong style={{ color: '#00D4FF' }}>{currentStreet.label} Action: </strong>
-                <InlineLingoHighlighter text={currentStreet.actionText} maxHighlights={3} />
+                <div style={{ flex: '1 1 260px' }}>
+                  <strong style={{ color: '#00D4FF' }}>{currentStreet.label} Action: </strong>
+                  <InlineLingoHighlighter text={currentStreet.actionText} maxHighlights={3} />
+                </div>
+                {activeStreetIdx < 3 && choiceId === null && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveStreetIdx((idx) => Math.min(3, idx + 1))}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 14px',
+                      borderRadius: 8,
+                      border: '1px solid #00D4FF',
+                      background: 'linear-gradient(135deg, #00D4FF 0%, #0284C7 100%)',
+                      color: '#04131C',
+                      fontSize: 13,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>Advance To {spot.streets[activeStreetIdx + 1]?.label}</span>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1111,6 +1152,7 @@ export default function VillainStoryLab({
                         }}
                       >
                         <div
+                          className="sp-vs-funnel-fill"
                           style={{
                             width: `${st.funnelWidthPct}%`,
                             height: '100%',
@@ -1149,9 +1191,49 @@ export default function VillainStoryLab({
 
             {/* 3 Verdict Buttons */}
             <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
-                Final River Verdict: Does Villain 3-Street Story Hold Up?
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
+                  Final River Verdict: Does Villain 3-Street Story Hold Up?
+                </div>
+                {activeStreetIdx < 3 && choiceId === null && (
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>
+                    Step {activeStreetIdx + 1} Of 4 · Reveal All Streets To Lock Your River Read
+                  </span>
+                )}
               </div>
+
+              {activeStreetIdx < 3 && choiceId === null && (
+                <button
+                  type="button"
+                  onClick={() => setActiveStreetIdx((idx) => Math.min(3, idx + 1))}
+                  style={{
+                    minHeight: 48,
+                    padding: '10px 16px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(0, 212, 255, 0.55)',
+                    background: 'rgba(0, 212, 255, 0.14)',
+                    color: '#00D4FF',
+                    fontSize: 14,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <span>Advance To {spot.streets[activeStreetIdx + 1]?.label}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              )}
 
               <div
                 role="group"
@@ -1186,7 +1268,7 @@ export default function VillainStoryLab({
                         background: bg,
                         color: '#F8FAFC',
                         textAlign: 'left',
-                        cursor: choiceId !== null ? 'default' : 'pointer',
+                        cursor: choiceId !== null ? 'not-allowed' : 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',

@@ -13,6 +13,7 @@
  */
 import { ImageResponse } from '@vercel/og';
 import { getCourseById, getPhaseById } from '../../../src/content/academy/curriculum.js';
+import { DUEL_CODE_RE, normalizeDuelCode } from '../../../src/lib/academy/duelContract.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -66,8 +67,6 @@ function cleanText(raw, maxLen, fallback) {
   return cleaned || fallback;
 }
 
-const SIGNED_DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
-
 export function sanitizeCertificateCode(raw) {
   const cleaned = String(raw ?? '')
     .toUpperCase()
@@ -94,9 +93,7 @@ export default async function handler(req) {
         : total;
       const creatorParam = url.searchParams.get('creator') || url.searchParams.get('name');
       const challengerName = cleanText(creatorParam, 32, 'Academy Challenger');
-      const duelCode = SIGNED_DUEL_CODE_RE.test(duelParam)
-        ? sanitizeCertificateCode(duelParam)
-        : '';
+      const duelCode = DUEL_CODE_RE.test(duelParam) ? normalizeDuelCode(duelParam) : '';
       const duelSeed = cleanText(url.searchParams.get('seed'), 18, '').toUpperCase();
       const modeBadge = duelMode === 'floor' ? 'TDA FLOOR DUEL' : 'SHOWDOWN JUDGE DUEL';
 

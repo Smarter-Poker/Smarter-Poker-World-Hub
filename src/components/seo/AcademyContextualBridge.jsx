@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Play,
 } from 'lucide-react';
+import { recordAcademyFunnelEvent } from '../../lib/academy/academyTelemetry';
 
 export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
   hands: {
@@ -81,14 +82,14 @@ export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
   stakes: {
     badge: 'Stakes & Bankroll Tryout',
     headline: 'Move Up Stakes With Disciplined Bankroll Rules',
-    prompt: 'You are grinding live $1/$2 No-Limit Holdem with $200 buy-ins. What is a safe recreational bankroll buffer to absorb normal variance?',
+    prompt: 'You are grinding a live 1/2 BB No-Limit Holdem game with 100 BB (200 Chips) buy-ins. What is a safe recreational bankroll buffer to absorb normal variance?',
     choices: [
-      { id: '3-buyins', label: '3 Buy-Ins ($600) So You Can Reload Twice' },
-      { id: '20-30-buyins', label: '20 To 30 Buy-Ins ($4,000 To $6,000)' },
-      { id: '1-buyin', label: '1 Buy-In ($200) Because Good Players Rarely Lose' },
+      { id: '3-buyins', label: '3 Buy-Ins (300 BB) So You Can Reload Twice' },
+      { id: '20-30-buyins', label: '20 To 30 Buy-Ins (2,000 To 3,000 BB)' },
+      { id: '1-buyin', label: '1 Buy-In (100 BB) Because Good Players Rarely Lose' },
     ],
     correctId: '20-30-buyins',
-    explanation: 'Even winning players regularly experience 5 to 10 buy-in downswings. Holding 20 to 30 buy-ins protects your A-game from scared-money decisions.',
+    explanation: 'Even winning players regularly experience 5 to 10 buy-in downswings. Holding 20 to 30 buy-ins (2,000 to 3,000 BB) protects your A-game from pressured decisions.',
     courseHref: '/hub/training/academy/phase-5/course-5-3',
     courseTitle: 'Course 5.3: Bankroll Discipline, Variance & Tilt-Proof Mindset',
     ctaLabel: 'Open Bankroll & Stakes Course',
@@ -156,14 +157,14 @@ export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
   formulas: {
     badge: 'Poker Formula Tryout',
     headline: 'Master Pot Odds, MDF & EV Formulas In Minutes',
-    prompt: 'The pot is $100 and your opponent bets $50 on the river. What exact percentage of the time must your call win to break even?',
+    prompt: 'The pot is 100 Chips and your opponent bets 50 Chips on the river. What exact percentage of the time must your call win to break even?',
     choices: [
-      { id: '25-pct', label: '25% ($50 Risked Divided By $200 Final Pot)' },
+      { id: '25-pct', label: '25% (50 Chips Risked Divided By 200-Chip Final Pot)' },
       { id: '50-pct', label: '50% Because They Bet Half The Pot' },
-      { id: '33-pct', label: '33% ($50 Risked Divided By $150 Before Calling)' },
+      { id: '33-pct', label: '33% (50 Chips Risked Divided By 150 Chips Before Calling)' },
     ],
     correctId: '25-pct',
-    explanation: 'Pot odds divide your call ($50) by the total final pot after you call ($100 + $50 + $50 = $200). $50 / $200 equals 25% required equity.',
+    explanation: 'Pot odds divide your call (50 Chips) by the total final pot after you call (100 + 50 + 50 = 200 Chips). 50 / 200 equals 25% required equity.',
     courseHref: '/hub/training/academy/phase-3/course-3-4',
     courseTitle: 'Course 3.4: Effortless Poker Math: Outs, Rule Of 4 & 2 & Pot Odds',
     ctaLabel: 'Open Poker Math Course',
@@ -230,8 +231,8 @@ export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
   },
   'online-vs-live-poker': {
     badge: 'Live vs Online Tryout',
-    headline: 'Adjust Instantly Between Online Micros & Live $1/$2 Tables',
-    prompt: 'Compared to online $0.10/$0.25 6-Max, what is the biggest preflop adjustment required in a typical live $1/$2 casino cash game?',
+    headline: 'Adjust Instantly Between Online 6-Max & Live 1/2 BB Tables',
+    prompt: 'Compared to online 6-Max tables, what is the biggest preflop adjustment required in a typical live 1/2 BB cardroom game?',
     choices: [
       { id: 'larger-isos-multiway', label: 'Expect Multiway Limped Pots & Use Larger Isolation Raises (4x To 5x+)' },
       { id: 'min-raise-all', label: 'Min-Raise 2x Over Four Limpers Every Orbit' },
@@ -336,26 +337,45 @@ export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
   general: {
     badge: '1-Spot Academy Tryout',
     headline: 'Go From Reading Poker Guides To Mastering The Felt In 30 Days',
-    prompt: 'You face a $20 bet into a $40 pot on the flop with a 9-out flush draw (2 cards to come). Should you call?',
+    prompt: 'You face a 20 BB bet into a 40 BB pot on the flop with a 9-out flush draw (2 cards to come). Should you call?',
     choices: [
       { id: 'call-profitable', label: 'Call: 36% Draw Equity Beats The 25% Pot Odds Required' },
       { id: 'fold-miss', label: 'Fold Because You Only Have High Card Right Now' },
       { id: 'min-raise-always', label: 'Never Call Draws Unless You Already Made A Pair' },
     ],
     correctId: 'call-profitable',
-    explanation: 'Using the Rule of 4, 9 outs on the flop give roughly 36% equity. Calling $20 to win an $80 total pot only requires 25% equity, making this a clear profitable call.',
+    explanation: 'Using the Rule of 4, 9 outs on the flop give roughly 36% equity. Calling 20 BB to contest an 80 BB total pot only requires 25% equity, making this a clear profitable call.',
     courseHref: '/hub/training/academy/phase-1/course-1-1',
     courseTitle: 'Course 1.1: The Deck, Chips & Objective',
     ctaLabel: 'Start Zero-To-Hero Free',
   },
 });
 
+function resolveSpotLessonMeta(courseHref) {
+  const match = /\/(phase-[1-5])\/(course-([1-5])-([1-4]))$/.exec(String(courseHref || ''));
+  if (!match) {
+    return {
+      phaseId: 'phase-1',
+      courseId: 'course-1-1',
+      lessonId: 'lesson-1-1-1',
+    };
+  }
+  return {
+    phaseId: match[1],
+    courseId: match[2],
+    lessonId: 'lesson-' + match[3] + '-' + match[4] + '-1',
+  };
+}
+
 export function resolveAcademyContextualSpot(topic) {
   const key = String(topic || 'general').trim().toLowerCase();
-  if (ACADEMY_CONTEXTUAL_SPOTS[key]) {
-    return { key, ...ACADEMY_CONTEXTUAL_SPOTS[key] };
-  }
-  return { key: 'general', ...ACADEMY_CONTEXTUAL_SPOTS.general };
+  const base = ACADEMY_CONTEXTUAL_SPOTS[key]
+    ? { key, ...ACADEMY_CONTEXTUAL_SPOTS[key] }
+    : { key: 'general', ...ACADEMY_CONTEXTUAL_SPOTS.general };
+  return {
+    ...base,
+    ...resolveSpotLessonMeta(base.courseHref),
+  };
 }
 
 export default function AcademyContextualBridge({ topic = 'general', customHeadline = null }) {
@@ -365,6 +385,16 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
   const isAnswered = Boolean(selectedId);
   const isCorrect = Boolean(isAnswered && selectedId === spot.correctId);
   const displayHeadline = customHeadline || spot.headline;
+
+  function handleSelectChoice(choiceId) {
+    setSelectedId(choiceId);
+    recordAcademyFunnelEvent('seo_micro_try', {
+      phaseId: spot.phaseId,
+      courseId: spot.courseId,
+      lessonId: spot.lessonId,
+      result: choiceId === spot.correctId ? 'pass' : 'fail',
+    });
+  }
 
   return (
     <section
@@ -405,7 +435,7 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
               borderRadius: 4,
               background: 'rgba(0, 212, 255, 0.12)',
               border: '1px solid rgba(0, 212, 255, 0.34)',
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: 800,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -434,8 +464,8 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
             type="button"
             onClick={() => setSelectedId(null)}
             style={{
-              minHeight: 34,
-              padding: '4px 11px',
+              minHeight: 44,
+              padding: '4px 12px',
               borderRadius: 6,
               border: '1px solid rgba(148, 163, 184, 0.34)',
               background: 'rgba(255, 255, 255, 0.05)',
@@ -469,7 +499,7 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
-            fontSize: 11.5,
+            fontSize: 12,
             fontWeight: 800,
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
@@ -523,12 +553,12 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
                 key={choice.id}
                 type="button"
                 aria-pressed={chosen}
-                onClick={() => setSelectedId(choice.id)}
+                onClick={() => handleSelectChoice(choice.id)}
                 style={{
                   minHeight: 44,
                   padding: '9px 12px',
                   borderRadius: 6,
-                  border: `1px solid ${borderColor}`,
+                  border: '1px solid ' + borderColor,
                   background,
                   color: textColor,
                   fontSize: 13,

@@ -82,15 +82,42 @@ import {
   GOAL_TRACKS,
   getLessonsForDay,
 } from '../../../../src/content/academy/curriculum';
-import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import AcademyHeroInstantHook from '../../../../src/components/training/academy/AcademyHeroInstantHook';
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
 import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
-import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyGraduateBadge from '../../../../src/components/training/academy/AcademyGraduateBadge';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
+
+const AcademySpotReport = dynamic(
+  () => import('../../../../src/components/training/academy/AcademySpotReport'),
+  { ssr: false }
+);
+
+const GOAL_TRACK_GAME_NAMES = Object.freeze({
+  'cash-001': 'Preflop Blueprint',
+  'cash-002': 'C-Bet Academy',
+  'cash-003': 'Defense Matrix',
+  'cash-004': 'Value Extractor',
+  'cash-006': 'Position Power',
+  'cash-007': '3-Bet Pots',
+  'cash-016': 'Multi-way Pots',
+  'cash-020': 'Table Selection',
+  'cash-024': 'Pot Control',
+  'psy-001': 'Tilt Control',
+  'psy-014': 'Bankroll Mind',
+  'mtt-001': 'Push/Fold Mastery',
+  'mtt-002': 'ICM Fundamentals',
+  'mtt-003': 'Bubble Pressure',
+  'mtt-007': 'Deep Stack MTT',
+  'mtt-008': 'Short Stack Ninja',
+});
+
+function getGameById(gid) {
+  const name = GOAL_TRACK_GAME_NAMES[gid];
+  return name ? { id: gid, name } : null;
+}
 
 const ThirtyDayCalendarStrip = dynamic(
   () => import('../../../../src/components/training/academy/ThirtyDayCalendarStrip'),
@@ -215,6 +242,50 @@ const GRADUATE_BRIDGE_DRILLS = Object.freeze([
     href: '/hub/training/academy/felt-lab?tier=5',
     area: 'Live Transition',
   },
+]);
+
+const MTT_GRADUATE_BRIDGE_DRILLS = Object.freeze([
+  {
+    id: 'bridge-mtt-open',
+    label: 'Complete 20 Hands In Tournament Stack-Depth Opening Ranges',
+    href: '/hub/training?autoLaunch=mtt-001',
+    area: 'MTT Preflop Ranges',
+  },
+  {
+    id: 'bridge-mtt-pushfold',
+    label: 'Score 80%+ In Short-Stack 15bb-25bb Push / Fold & Reshove Spots',
+    href: '/hub/training?autoLaunch=mtt-002',
+    area: 'Short-Stack Shoves',
+  },
+  {
+    id: 'bridge-mtt-bb-ante',
+    label: 'Run 15 Big Blind Ante Defense & Low-SPR Flop C-Bet Nodes',
+    href: '/hub/training?autoLaunch=mtt-003',
+    area: 'BB Ante Defense',
+  },
+  {
+    id: 'bridge-mtt-bubble',
+    label: 'Drill 15 Money-Bubble & Pay-Jump ICM Pressure Scenarios',
+    href: '/hub/training?autoLaunch=mtt-007',
+    area: 'Bubble & ICM',
+  },
+  {
+    id: 'bridge-mtt-ft',
+    label: 'Complete 15 Final-Table Ladder & Short-Stack Survival Decisions',
+    href: '/hub/training?autoLaunch=mtt-008',
+    area: 'Final Table',
+  },
+  {
+    id: 'bridge-felt-tier5',
+    label: 'Clear Felt Lab Tier 5 (Training Wheels Off) Or Enter MTT Category',
+    href: '/hub/training?category=MTT',
+    area: 'MTT Arena Launch',
+  },
+]);
+
+const ALL_BRIDGE_DRILL_IDS = new Set([
+  ...GRADUATE_BRIDGE_DRILLS.map((d) => d.id),
+  ...MTT_GRADUATE_BRIDGE_DRILLS.map((d) => d.id),
 ]);
 
 const LAB_ROUTE_BY_ID = Object.freeze({
@@ -447,17 +518,32 @@ function StudySection({ title, children, anchors = '', reveal = false }) {
   }, [reveal]);
 
   useEffect(() => {
-    function revealAnchor() {
-      const target = window.location.hash.slice(1);
-      if (target && anchors.split(' ').includes(target)) {
+    const anchorList = anchors.split(' ').filter(Boolean);
+    function openTargetAnchor(explicitId) {
+      const target = explicitId || window.location.hash.slice(1);
+      if (target && anchorList.includes(target)) {
         setOpen(true);
         setVisited(true);
-        requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView());
+        requestAnimationFrame(() => {
+          document.getElementById(target)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        });
       }
     }
-    revealAnchor();
-    window.addEventListener('hashchange', revealAnchor);
-    return () => window.removeEventListener('hashchange', revealAnchor);
+    function handleHashChange() {
+      openTargetAnchor('');
+    }
+    function handleCustomOpen(event) {
+      if (typeof event?.detail === 'string' && event.detail) {
+        openTargetAnchor(event.detail);
+      }
+    }
+    openTargetAnchor('');
+    window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('sp-academy-open-anchor', handleCustomOpen);
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('sp-academy-open-anchor', handleCustomOpen);
+    };
   }, [anchors]);
 
   return (
@@ -554,9 +640,11 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const [activePhaseId, setActivePhaseId] = useState('phase-1');
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
+  const [initialLingoQuery, setInitialLingoQuery] = useState('');
   const [placementOpen, setPlacementOpen] = useState(false);
   const [studyDataOpen, setStudyDataOpen] = useState(false);
   const [savingTrack, setSavingTrack] = useState(false);
+  const [trackError, setTrackError] = useState('');
   const [isOffline, setIsOffline] = useState(false);
   const [syncNotice, setSyncNotice] = useState('');
   const [duelOpen, setDuelOpen] = useState(false);
@@ -583,8 +671,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
       if (savedBridge) {
         const parsed = JSON.parse(savedBridge);
         if (Array.isArray(parsed)) {
-          const validIds = new Set(GRADUATE_BRIDGE_DRILLS.map((d) => d.id));
-          setGradBridgeCompleted(parsed.filter((id) => validIds.has(id)));
+          setGradBridgeCompleted(parsed.filter((id) => ALL_BRIDGE_DRILL_IDS.has(id)));
         }
       }
     } catch {
@@ -667,7 +754,10 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
     if (router.isReady && (queryChallenge || queryDuel)) {
       setDuelOpen(true);
     }
-  }, [router.isReady, queryChallenge, queryDuel]);
+    if (router.isReady && router.query.tool === 'cheat-sheet') {
+      setCheatSheetOpen(true);
+    }
+  }, [router.isReady, queryChallenge, queryDuel, router.query.tool]);
 
   useEffect(() => {
     if (!router.isReady || router.query.walkthrough !== '1') return undefined;
@@ -708,8 +798,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         }).then((hydrated) => {
           if (hydrated?.lastVisited) setLastVisited(hydrated.lastVisited);
           if (Array.isArray(hydrated?.gradBridge)) {
-            const validIds = new Set(GRADUATE_BRIDGE_DRILLS.map((d) => d.id));
-            setGradBridgeCompleted(hydrated.gradBridge.filter((id) => validIds.has(id)));
+            setGradBridgeCompleted(hydrated.gradBridge.filter((id) => ALL_BRIDGE_DRILL_IDS.has(id)));
           }
         }).catch(() => {});
         // Sync any signed-out guest preview progress into the newly logged-in account
@@ -837,8 +926,13 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   }, [loadProgress]);
 
   async function handleSelectGoalTrack(trackId) {
-    if (!authUser?.id || savingTrack) return;
+    if (!authUser?.id) {
+      setTrackError('Sign In Free To Save Your Goal Track Preference.');
+      return;
+    }
+    if (savingTrack) return;
     setSavingTrack(true);
+    setTrackError('');
     try {
       const res = await authedFetch('/api/training/academy/progress', {
         method: 'PATCH',
@@ -846,10 +940,14 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         body: JSON.stringify({ goalTrack: trackId }),
       });
       const data = await res.json();
-      if (data?.success) {
+      if (res.ok && data?.success) {
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
+      } else {
+        setTrackError(data?.error || 'Could Not Save Goal Track Right Now. Please Try Again.');
       }
+    } catch {
+      setTrackError('Network Error Saving Goal Track. Please Check Your Connection And Retry.');
     } finally {
       setSavingTrack(false);
     }
@@ -888,6 +986,12 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const nextLesson = progress?.nextLesson || ALL_LESSONS[0];
   const selectedPhase = ACADEMY_PHASES.find((p) => p.id === activePhaseId) || ACADEMY_PHASES[0];
   const selectedTrack = GOAL_TRACKS.find((t) => t.id === goalTrackId) || GOAL_TRACKS[0];
+  const activeBridgeDrills =
+    goalTrackId === 'mtt' ? MTT_GRADUATE_BRIDGE_DRILLS : GRADUATE_BRIDGE_DRILLS;
+  const activeBridgeCompletedCount = useMemo(
+    () => activeBridgeDrills.filter((d) => gradBridgeCompleted.includes(d.id)).length,
+    [activeBridgeDrills, gradBridgeCompleted]
+  );
   const totalLessonsCount = progress?.summary?.totalLessonsCount || ALL_LESSONS.length;
   const remainingLessons = Math.max(0, totalLessonsCount - completedCount);
   const selectedPace =
@@ -1050,7 +1154,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const continuation = courseContinuation({ signedIn: Boolean(authUser?.id), progress, guestProgress, lastVisited });
 
   const handleToggleFourColorDeck = useCallback(() => {
-    const nextPrefs = updatePrefs({ fourColorDeck: !prefs.fourColorDeck });
+    const nextPrefs = updatePrefs({ fourColorDeck: !prefs.fourColorDeck, colorBlindDeck: false });
     syncAcademyExtendedState(
       { prefs: nextPrefs },
       { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
@@ -1153,13 +1257,25 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
                   Explore The Beginner Guide
                 </summary>
-                <Link href="#first-table">Five Skills For Your First Table</Link>
+                <a
+                  href="#first-table"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      window.dispatchEvent(
+                        new CustomEvent('sp-academy-open-anchor', { detail: 'first-table' })
+                      );
+                    }
+                  }}
+                  style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                >
+                  Five Skills For Your First Table
+                </a>
               </details>
               {authUser?.id && progress
                 ? <small>{completedCount} Of {totalLessonsCount} Lessons Complete</small>
                 : !loading && !authUser?.id && <small>Try The Opening Lessons For Free. Sign In To Save Course Progress.</small>}
             </div>
-            <AcademyFirstHand />
+            <AcademyFirstHand fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
           </section>
           <AcademyCourseNav current="lessons" compact />
           {isOffline && (
@@ -1240,13 +1356,16 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <Link
                 href="/auth/login?redirect=/hub/poker-academy"
                 style={{
-                  padding: '6px 12px',
+                  minHeight: 44,
+                  padding: '0 14px',
                   borderRadius: 6,
                   background: '#00D4FF',
                   color: '#06101F',
                   fontSize: 12.5,
                   fontWeight: 800,
                   textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
                 }}
               >
                 Sign In Free To Sync &amp; Claim Diamonds
@@ -1288,8 +1407,8 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                       <Link className={styles.courseRow} href={firstUnfinished ? `${href}?lesson=${firstUnfinished.id}` : href}>
                         <BookOpen size={21} aria-hidden="true" />
                         <span><strong>{course.title}</strong><small>
-                          {done > 0 ? `${done} of ${course.lessons.length} lessons complete` : countLabel(course.lessons.length, 'Lesson')}
-                          {completedLabSet.has(course.id) ? ' · Practice complete' : ''}
+                          {done > 0 ? `${done} Of ${course.lessons.length} Lessons Complete` : countLabel(course.lessons.length, 'Lesson')}
+                          {completedLabSet.has(course.id) ? ' · Practice Complete' : ''}
                           {bestScores[course.id] ? ` · Quiz ${bestScores[course.id].scorePct}%` : ''}
                         </small></span>
                         {selectedPhase.number > highestUnlockedPhase ? <Lock size={17} aria-label="Preview" /> : <ArrowRight size={17} aria-hidden="true" />}
@@ -1305,7 +1424,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 <button type="button" className="sd-button" disabled={Boolean(savingOfflinePhaseId)}
                   onClick={() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)}>
                   <Download size={16} aria-hidden="true" />
-                  {savingOfflinePhaseId === selectedPhase.id ? 'Saving…' : cachedPhaseMap[selectedPhase.id]
+                  {savingOfflinePhaseId === selectedPhase.id ? 'Saving...' : cachedPhaseMap[selectedPhase.id]
                     ? `Offline Ready (${countLabel(cachedPhaseMap[selectedPhase.id].lessonCount, 'Lesson')})`
                     : `Save Phase ${selectedPhase.number} Offline`}
                 </button>
@@ -1324,7 +1443,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
 
           {(progress?.enrollment?.graduatedAt || progress?.summary?.capstonePassed) && (
             <AcademyGraduateBadge graduatedAt={progress?.enrollment?.graduatedAt} capstonePassed={progress?.summary?.capstonePassed}
-              certificateCode={progress?.enrollment?.certificateCode || certificate?.certificateCode || ''} />
+              certificateCode={certificate?.code || progress?.enrollment?.certificateCode || ''} />
           )}
           <StudySection title="Practice Hands & Games" anchors="daily-hand-of-the-day" reveal={Boolean(queryDuel || queryChallenge)}>
             <div className={styles.toolRow}>
@@ -1672,6 +1791,8 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                   type="button"
                   onClick={() => setSmartSessionOpen(false)}
                   style={{
+                    minHeight: 44,
+                    minWidth: 44,
                     padding: '4px 10px',
                     borderRadius: 6,
                     border: '1px solid rgba(148,163,184,0.3)',
@@ -1778,54 +1899,12 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               highestUnlockedPhase={highestUnlockedPhase}
               labSummary={progress?.labSummary}
               completedLessonsCount={progress?.summary?.completedLessonsCount || 0}
+              isSignedIn={Boolean(authUser?.id)}
+              enrollment={progress?.enrollment}
             />
           </AcademyWidgetErrorBoundary>
 
-          {/* 5-Pillar Winning Player Readiness Meter */}
-          <section
-            aria-labelledby="pillars-h"
-            style={{
-              padding: 20,
-              borderRadius: 8,
-              background: 'rgba(15, 23, 42, 0.72)',
-              border: '1px solid rgba(148, 163, 184, 0.16)',
-            }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-              <h2 id="pillars-h" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
-                5-Pillar Winning Player Readiness Meter
-              </h2>
-              <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                Computed From Server-Verified Lessons, Quizzes &amp; Phase Boss Exams
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-              {pillars.map((p) => (
-                <div
-                  key={p.id}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.7)',
-                    border: '1px solid rgba(148, 163, 184, 0.14)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}>
-                    <strong style={{ color: '#F8FAFC' }}>{p.name}</strong>
-                    <span style={{ color: p.color, fontWeight: 800 }}>{p.scorePct}%</span>
-                  </div>
-                  <div style={{ height: 6, borderRadius: 6, background: 'rgba(148,163,184,0.2)', overflow: 'hidden', marginBottom: 6 }}>
-                    <div style={{ width: `${p.scorePct}%`, height: '100%', background: p.color }} />
-                  </div>
-                  <div style={{ fontSize: 12, color: '#94A3B8' }}>
-                    {p.lessonsCompleted}/{p.lessonsTotal} Lessons {p.examPassed ? '· Boss Exam Passed' : ''}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Mastery Freshness, Leak Pattern Diagnosis & Club Arena Handoff */}
+          {/* 5-Axis SVG Mastery Pentagon Radar, Freshness, Leak Pattern Diagnosis & Club Arena Handoff */}
           <AcademyWidgetErrorBoundary label="Mastery Freshness & Decay Radar">
             <AcademyMasteryRadarCard progress={progress} />
           </AcademyWidgetErrorBoundary>
@@ -1890,10 +1969,15 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               {DAILY_PACE_OPTIONS.map(pace => <button key={pace.id} type="button" className="sd-button"
                 aria-pressed={pace.id === selectedPace.id} onClick={() => handleSelectDailyPace(pace.id)}>{pace.label}</button>)}
             </div>
-            <p>At This Pace, Allow About {countLabel(estimatedDaysToGraduation, 'day')} For Your Remaining Lessons.</p>
+            <p>At This Pace, Allow About {countLabel(estimatedDaysToGraduation, 'Day')} For Your Remaining Lessons.</p>
           {/* Instant Curriculum & Lingo Search */}
           <AcademyWidgetErrorBoundary label="Curriculum & Lingo Search">
-            <AcademyCurriculumSearch />
+            <AcademyCurriculumSearch
+              onOpenLingoTerm={(item) => {
+                setInitialLingoQuery(item?.term || '');
+                setLingoOpen(true);
+              }}
+            />
           </AcademyWidgetErrorBoundary>
 
           {/* Interactive 30-Day Calendar + 1-Tap Printable 30-Day Wall Tracker + .ICS Study Reminder */}
@@ -1928,7 +2012,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                       background: '#0B1220',
                       border: '1px solid rgba(148,163,184,0.32)',
                       color: '#E2E8F0',
-                      fontSize: 12,
+                      fontSize: 16,
                       fontWeight: 700,
                     }}
                   >
@@ -2068,6 +2152,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                     <button
                       key={track.id}
                       type="button"
+                      aria-pressed={selected}
                       disabled={savingTrack}
                       onClick={() => handleSelectGoalTrack(track.id)}
                       style={{
@@ -2088,7 +2173,23 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                   );
                 })}
               </div>
-              <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', lineHeight: 1.5 }}>
+              {trackError && (
+                <div
+                  role="alert"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(248, 113, 113, 0.14)',
+                    border: '1px solid rgba(248, 113, 113, 0.4)',
+                    color: '#FCA5A5',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {trackError}
+                </div>
+              )}
+              <p data-preserve-case="true" style={{ margin: 0, fontSize: 13, color: '#94A3B8', lineHeight: 1.5 }}>
                 {selectedTrack.description}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -2099,7 +2200,8 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                       key={gid}
                       href={`/hub/training?autoLaunch=${gid}`}
                       style={{
-                        padding: '6px 10px',
+                        minHeight: 44,
+                        padding: '0 12px',
                         borderRadius: 6,
                         background: 'rgba(255,255,255,0.05)',
                         border: '1px solid rgba(148,163,184,0.2)',
@@ -2107,12 +2209,61 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                         fontSize: 12,
                         fontWeight: 700,
                         textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
                       }}
                     >
-                      {game ? game.name : gid} →
+                      <span>{game ? game.name : gid}</span>
+                      <ArrowRight size={12} aria-hidden="true" />
                     </Link>
                   );
                 })}
+                {selectedTrack.primaryRoute && (
+                  selectedTrack.primaryRoute.startsWith('/hub/club-arena') ? (
+                    <a
+                      href={selectedTrack.primaryRoute}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        background: 'rgba(0, 212, 255, 0.14)',
+                        border: '1px solid rgba(0, 212, 255, 0.38)',
+                        color: '#E0F2FE',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <span>Open {selectedTrack.shortName} Hub</span>
+                      <ArrowRight size={12} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link
+                      href={selectedTrack.primaryRoute}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        background: 'rgba(0, 212, 255, 0.14)',
+                        border: '1px solid rgba(0, 212, 255, 0.38)',
+                        color: '#E0F2FE',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <span>Open {selectedTrack.shortName} Hub</span>
+                      <ArrowRight size={12} aria-hidden="true" />
+                    </Link>
+                  )
+                )}
               </div>
             </div>
 
@@ -2197,35 +2348,35 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <div>
                   <h3 id="grad-bridge-tracker-h" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-                    Days 31-60 GTO Arena Graduate Bridge Tracker
+                    Days 31-60 {goalTrackId === 'mtt' ? 'Tournament / MTT' : 'GTO Arena'} Graduate Bridge Tracker
                   </h3>
                   <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#94A3B8' }}>
-                    Check Off Each Transition Drill As You Move From Zero-To-Hero Fundamentals Into The 107-Game GTO Arena.
+                    Check Off Each {selectedTrack.name} Transition Drill As You Move From Zero-To-Hero Fundamentals Into The 107-Game GTO Arena.
                   </p>
                 </div>
                 <span
                   style={{
                     padding: '6px 12px',
                     borderRadius: 6,
-                    background: gradBridgeCompleted.length === GRADUATE_BRIDGE_DRILLS.length
+                    background: activeBridgeCompletedCount === activeBridgeDrills.length
                       ? 'rgba(74, 222, 128, 0.16)'
                       : 'rgba(0, 212, 255, 0.12)',
-                    border: gradBridgeCompleted.length === GRADUATE_BRIDGE_DRILLS.length
+                    border: activeBridgeCompletedCount === activeBridgeDrills.length
                       ? '1px solid rgba(74, 222, 128, 0.45)'
                       : '1px solid rgba(0, 212, 255, 0.35)',
-                    color: gradBridgeCompleted.length === GRADUATE_BRIDGE_DRILLS.length ? '#86EFAC' : '#BAE6FD',
+                    color: activeBridgeCompletedCount === activeBridgeDrills.length ? '#86EFAC' : '#BAE6FD',
                     fontSize: 12.5,
                     fontWeight: 800,
                   }}
                 >
-                  {gradBridgeCompleted.length}/{GRADUATE_BRIDGE_DRILLS.length} Graduate Bridge Drills Completed
+                  {activeBridgeCompletedCount}/{activeBridgeDrills.length} Graduate Bridge Drills Completed
                 </span>
               </div>
 
               <div
                 role="progressbar"
                 aria-label="Graduate Bridge Drills Completion"
-                aria-valuenow={Math.round((gradBridgeCompleted.length / GRADUATE_BRIDGE_DRILLS.length) * 100)}
+                aria-valuenow={Math.round((activeBridgeCompletedCount / activeBridgeDrills.length) * 100)}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 style={{ height: 6, borderRadius: 4, background: 'rgba(148, 163, 184, 0.2)', overflow: 'hidden' }}
@@ -2233,7 +2384,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 <div
                   style={{
                     height: '100%',
-                    width: `${Math.round((gradBridgeCompleted.length / GRADUATE_BRIDGE_DRILLS.length) * 100)}%`,
+                    width: `${Math.round((activeBridgeCompletedCount / activeBridgeDrills.length) * 100)}%`,
                     background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
                     transition: 'width 0.2s ease',
                   }}
@@ -2241,7 +2392,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
-                {GRADUATE_BRIDGE_DRILLS.map((drill) => {
+                {activeBridgeDrills.map((drill) => {
                   const checked = gradBridgeCompleted.includes(drill.id);
                   return (
                     <div
@@ -2357,7 +2508,14 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         />
       )}
       {lingoOpen && (
-        <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
+        <LingoEncyclopediaModal
+          isOpen={lingoOpen}
+          initialQuery={initialLingoQuery}
+          onClose={() => {
+            setLingoOpen(false);
+            setInitialLingoQuery('');
+          }}
+        />
       )}
       {placementOpen && (
         <PlacementQuizModal
