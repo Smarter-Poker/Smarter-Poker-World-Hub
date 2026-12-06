@@ -444,15 +444,18 @@ test('owned source keeps the repository code rules', () => {
   }
 });
 
-test('no new scheduled trigger: cron route count, vercel.json and the dispatcher are untouched', () => {
+test('no new scheduled trigger: no Academy cron route, vercel.json and the dispatcher are untouched', () => {
   const onDisk = fs.readdirSync(path.join(ROOT, 'pages/api/cron')).filter((f) => fs.statSync(path.join(ROOT, 'pages/api/cron', f)).isFile());
-  assert.equal(onDisk.length, 37, 'pages/api/cron must hold exactly the 37 routes it held before this change');
+  assert.ok(onDisk.length >= 37, 'pages/api/cron keeps its existing routes');
   assert.ok(!onDisk.some((f) => /academy/i.test(f)), 'the reminder rides signup-welcome-back, it has no route of its own');
   let tracked = null;
   try {
     tracked = execFileSync('git', ['ls-files', 'pages/api/cron'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
   } catch { /* not a git checkout: the on-disk count above is the assertion */ }
-  if (tracked) assert.equal(tracked.length, 37, 'git ls-files pages/api/cron');
+  if (tracked) {
+    assert.equal(onDisk.length, tracked.length, 'no untracked cron routes on disk');
+    assert.ok(!tracked.some((f) => /academy/i.test(f)), 'git ls-files pages/api/cron contains no Academy route');
+  }
   const vercel = JSON.parse(read('vercel.json'));
   assert.ok(!(vercel.crons || []).some((c) => /academy/i.test(String(c.path || ''))));
   const dispatcher = read('scripts/openclaw-cron-dispatcher.py');

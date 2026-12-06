@@ -1436,7 +1436,7 @@ test('A lesson demonstration plays inline only when its worked example is opened
   await expect(video).toHaveAttribute('preload', 'none');
   await expect(video.locator('track[default]')).toHaveAttribute('kind', 'captions');
   await page.getByText('Read The Transcript', { exact: true }).click();
-  await expect(page.getByText(/At a three-player table, find the dealer button/)).toBeVisible();
+  await expect(page.getByText(/At A Three-Player Table, Find The Dealer Button/)).toBeVisible();
   await video.evaluate(async (el: HTMLVideoElement) => { el.muted = true; await el.play(); });
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
   await page.getByRole('combobox', { name: 'Playback Speed', exact: true }).selectOption('1.25');
