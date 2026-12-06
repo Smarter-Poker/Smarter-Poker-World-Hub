@@ -1,16 +1,71 @@
 /**
- * Schedule Intelligence helpers for Poker Near Me:
- * 1) Major US holiday warnings on recurring daily tournaments.
- * 2) Active festival/series overlap detection for a venue.
- * 3) "Open For Late Reg Right Now" live countdown calculation.
+ * Poker Room Schedule Intelligence Helpers:
+ * - Holiday schedule warnings (Thanksgiving, Christmas, New Year's, July 4th)
+ * - Active tournament series conflict detection on venue detail pages
+ * - Live late-registration countdown calculation
  */
 
-export function detectHolidayScheduleWarning(dateInput = new Date()) {
+function resolveCalendarParts(dateInput = new Date(), timeZone = null) {
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const [y, m, day] = dateInput.trim().split('-').map(Number);
+    const utcDate = new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
+    if (Number.isNaN(utcDate.getTime())) return null;
+    return {
+      year: y,
+      month: m,
+      day,
+      dow: utcDate.getUTCDay(),
+      isoDay: `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    };
+  }
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(d.getTime())) return null;
-  const month = d.getUTCMonth() + 1; // 1-12
-  const day = d.getUTCDate();
-  const dow = d.getUTCDay(); // 0=Sun..6=Sat
+
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        weekday: 'short',
+      }).formatToParts(d);
+      const get = (type) => parts.find((p) => p.type === type)?.value || '';
+      const year = Number(get('year'));
+      const month = Number(get('month'));
+      const day = Number(get('day'));
+      const wkMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const dow = wkMap[get('weekday')] ?? d.getDay();
+      if (year && month && day) {
+        return {
+          year,
+          month,
+          day,
+          dow,
+          isoDay: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+        };
+      }
+    } catch {
+      // Fall through to local calendar date
+    }
+  }
+
+  const year = d.getFullYear();
+  const month = d.getMonth() + 1;
+  const day = d.getDate();
+  return {
+    year,
+    month,
+    day,
+    dow: d.getDay(),
+    isoDay: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  };
+}
+
+export function detectHolidayScheduleWarning(dateInput = new Date(), timeZone = null) {
+  const parts = resolveCalendarParts(dateInput, timeZone);
+  if (!parts) return null;
+  const { month, day, dow } = parts;
 
   if (month === 1 && day === 1) return { holiday: "New Year's Day", message: "Holiday Schedule Possible: Verify Regular Daily Hours With Floor." };
   if (month === 7 && day === 4) return { holiday: 'Independence Day', message: 'Holiday Schedule Possible: Verify Regular Daily Hours With Floor.' };
@@ -23,11 +78,11 @@ export function detectHolidayScheduleWarning(dateInput = new Date()) {
   return null;
 }
 
-export function detectActiveSeriesConflict(venueId, seriesList = [], dateInput = new Date()) {
+export function detectActiveSeriesConflict(venueId, seriesList = [], dateInput = new Date(), timeZone = null) {
   if (venueId == null || !Array.isArray(seriesList) || seriesList.length === 0) return null;
-  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return null;
-  const isoDay = d.toISOString().slice(0, 10);
+  const parts = resolveCalendarParts(dateInput, timeZone);
+  if (!parts) return null;
+  const { isoDay } = parts;
   const targetId = String(venueId).trim();
 
   for (const s of seriesList) {
@@ -61,9 +116,13 @@ export function computeLateRegCountdown(tournament, nowInput = new Date()) {
 
   let lateRegMins = Number(tournament.late_reg_minutes || 0);
   if (!Number.isFinite(lateRegMins) || lateRegMins <= 0) {
-    const levels = Number(tournament.late_reg_levels || 0);
+    const rawLevels = tournament.late_reg_levels;
+    const levelMatch = typeof rawLevels === 'string' ? rawLevels.match(/(\d+)/) : null;
+    const levels = levelMatch ? Number(levelMatch[1]) : Number(rawLevels || 0);
     const levelMins = Number(tournament.level_duration_minutes || 20);
-    if (levels > 0 && levelMins > 0) lateRegMins = levels * levelMins;
+    if (Number.isFinite(levels) && levels > 0 && Number.isFinite(levelMins) && levelMins > 0) {
+      lateRegMins = levels * levelMins;
+    }
   }
   if (!Number.isFinite(lateRegMins) || lateRegMins <= 0) return null;
 

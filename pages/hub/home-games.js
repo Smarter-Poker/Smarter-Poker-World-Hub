@@ -48,6 +48,8 @@ import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import useDistanceUnit from '../../src/hooks/useDistanceUnit';
+import { formatDistance } from '../../src/lib/poker-near-me/constants.mjs';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getVenueFavorites, addVenueFavorite, removeVenueFavorite } from '../../src/services/pokerNearMeFavorites';
@@ -85,6 +87,7 @@ const PAGE_SIZE = 12;
 // /api/public/home-games/discover.
 // ═══════════════════════════════════════════════════════════════════
 function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
+    const distanceUnit = useDistanceUnit();
     // ── Format helpers ──────────────────────────────────────────────
     const formatTime = (t) => {
         if (!t) return null;
@@ -182,7 +185,7 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
                     {venue.distance_miles != null && (
                         <span className="hgd-card__distance">
                             <PokerNearMeConsoleIcon name="directions" />
-                            {Math.round(Number(venue.distance_miles))} Mi
+                            {formatDistance(venue.distance_miles, distanceUnit) || `${Math.round(Number(venue.distance_miles))} mi`}
                         </span>
                     )}
                     {onFavorite && (

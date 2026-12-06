@@ -1188,7 +1188,7 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                         </a>
                     )}
                     {venue.phone && (
-                        <a href={'tel:' + venue.phone} className="vc3-icon-btn" onClick={e => e.stopPropagation()} title="Call" aria-label={`Call ${venue.name || 'venue'}`}>
+                        <a href={'tel:' + String(venue.phone).replace(/[^0-9+]/g, '')} className="vc3-icon-btn" onClick={e => e.stopPropagation()} title="Call" aria-label={`Call ${venue.name || 'venue'}`}>
                             <PokerNearMeConsoleIcon name="phone" />
                         </a>
                     )}

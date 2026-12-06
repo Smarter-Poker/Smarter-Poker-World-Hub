@@ -19,7 +19,7 @@ export default function useDistanceUnit() {
       else setUnit(readDistanceUnit());
     };
     const handleStorage = (e) => {
-      if (!e || e.key === PNM_DISTANCE_UNIT_STORAGE_KEY) {
+      if (!e || e.key === null || e.key === PNM_DISTANCE_UNIT_STORAGE_KEY) {
         setUnit(readDistanceUnit());
       }
     };

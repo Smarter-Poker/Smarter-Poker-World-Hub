@@ -2,11 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   DEFAULT_PERSONAL_PREFS,
+  PNM_PERSONAL_PREFS_EVENT,
   exportPnmSetup,
+  importPnmSetup,
+  parseMoneyNumber,
   readPnmPersonalPrefs,
   rankTopPicksTonight,
   writePnmPersonalPrefs,
 } from '../../lib/poker-near-me/personalRanker.mjs';
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
 /**
  * Zero-Login "Top Picks For You Tonight" Personal Ranker Card.
@@ -14,10 +18,20 @@ import {
  */
 export default function TopPicksTonightCard({ tournaments = [] }) {
   const [prefs, setPrefs] = useState(DEFAULT_PERSONAL_PREFS);
-  const [exported, setExported] = useState(false);
+  const [exportStatus, setExportStatus] = useState('');
+  const [showRestore, setShowRestore] = useState(false);
+  const [restoreInput, setRestoreInput] = useState('');
+  const [restoreStatus, setRestoreStatus] = useState('');
 
   useEffect(() => {
     setPrefs(readPnmPersonalPrefs());
+    const onPrefsChanged = () => setPrefs(readPnmPersonalPrefs());
+    window.addEventListener(PNM_PERSONAL_PREFS_EVENT, onPrefsChanged);
+    window.addEventListener('storage', onPrefsChanged);
+    return () => {
+      window.removeEventListener(PNM_PERSONAL_PREFS_EVENT, onPrefsChanged);
+      window.removeEventListener('storage', onPrefsChanged);
+    };
   }, []);
 
   const updatePref = (patch) => {
@@ -34,11 +48,30 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
       const json = exportPnmSetup();
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(json);
+        setExportStatus('Setup Copied');
+        setTimeout(() => setExportStatus(''), 3000);
+        return;
       }
-      setExported(true);
-      setTimeout(() => setExported(false), 3000);
+      setExportStatus('Copy Unavailable');
+      setTimeout(() => setExportStatus(''), 3000);
     } catch {
-      setExported(false);
+      setExportStatus('Copy Failed');
+      setTimeout(() => setExportStatus(''), 3000);
+    }
+  };
+
+  const handleRestoreSetup = () => {
+    const res = importPnmSetup(restoreInput.trim());
+    if (res.ok) {
+      setPrefs(readPnmPersonalPrefs());
+      setRestoreStatus(`Restored ${res.restored} Setting${res.restored === 1 ? '' : 's'}`);
+      setRestoreInput('');
+      setTimeout(() => {
+        setShowRestore(false);
+        setRestoreStatus('');
+      }, 2200);
+    } else {
+      setRestoreStatus('Invalid Setup JSON');
     }
   };
 
@@ -124,14 +157,90 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
               cursor: 'pointer',
             }}
           >
-            {exported ? 'Setup Copied' : 'Backup Setup'}
+            {exportStatus || 'Backup Setup'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setShowRestore((prev) => !prev); setRestoreStatus(''); }}
+            data-testid="restore-pnm-setup-btn"
+            aria-expanded={showRestore ? 'true' : 'false'}
+            style={{
+              minHeight: '44px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(148, 163, 184, 0.35)',
+              background: 'transparent',
+              color: '#e2e8f0',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Restore Setup
           </button>
         </div>
       </div>
 
+      {showRestore && (
+        <div
+          data-testid="restore-pnm-setup-panel"
+          style={{
+            marginBottom: '12px',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            background: 'rgba(30, 41, 59, 0.82)',
+            border: '1px solid rgba(56, 189, 248, 0.25)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            alignItems: 'center',
+          }}
+        >
+          <input
+            type="text"
+            value={restoreInput}
+            onChange={(e) => setRestoreInput(e.target.value)}
+            placeholder="Paste Backup Setup JSON"
+            aria-label="Paste Backup Setup JSON"
+            style={{
+              flex: '1 1 220px',
+              minHeight: '44px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(148, 163, 184, 0.35)',
+              background: '#0f172a',
+              color: '#f8fafc',
+              fontSize: '12px',
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleRestoreSetup}
+            style={{
+              minHeight: '44px',
+              padding: '0 14px',
+              borderRadius: '8px',
+              border: '1px solid #38bdf8',
+              background: '#0369a1',
+              color: '#ffffff',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Apply Setup
+          </button>
+          {restoreStatus && (
+            <span style={{ fontSize: '12px', color: '#7dd3fc', fontWeight: 600 }}>{restoreStatus}</span>
+          )}
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
         {picks.map((t, idx) => {
           const venueSlugOrId = t.venue_slug || t.venue_id;
+          const buyInNum = parseMoneyNumber(t.buy_in ?? t.buyin);
+          const gtdNum = parseMoneyNumber(t.guaranteed ?? t.guarantee);
           return (
             <div
               key={t.id || idx}
@@ -150,22 +259,39 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
                 {[
                   t.venue_name,
                   t.start_time,
-                  t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : null,
-                  t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()} GTD` : null,
+                  Number.isFinite(buyInNum) && buyInNum > 0 ? `$${Math.round(buyInNum).toLocaleString()}` : null,
+                  Number.isFinite(gtdNum) && gtdNum > 0 ? `$${Math.round(gtdNum).toLocaleString()} GTD` : null,
                 ].filter(Boolean).join(' · ')}
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {venueSlugOrId && (
                   <Link
                     href={`/hub/venues/${encodeURIComponent(venueSlugOrId)}`}
-                    style={{ color: '#7dd3fc', fontWeight: 600, textDecoration: 'none' }}
+                    style={{
+                      minHeight: '44px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '0 8px',
+                      color: '#7dd3fc',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                    }}
                   >
                     View Room
                   </Link>
                 )}
                 <Link
-                  href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(t.venue_id || '')}&venue_name=${encodeURIComponent(t.venue_name || '')}&buy_in=${encodeURIComponent(t.buy_in || '')}&description=${encodeURIComponent(t.tournament_name || '')}`}
-                  style={{ color: '#6ee7b7', fontWeight: 600, textDecoration: 'none' }}
+                  href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(t.venue_id || '')}&venue_name=${encodeURIComponent(t.venue_name || '')}&buy_in=${encodeURIComponent(Number.isFinite(buyInNum) ? String(Math.round(buyInNum)) : '')}&description=${encodeURIComponent(t.tournament_name || '')}`}
+                  onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'top_picks_card', venueId: t.venue_id, target: 'tournament' })}
+                  style={{
+                    minHeight: '44px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0 8px',
+                    color: '#6ee7b7',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
                 >
                   Log Tournament
                 </Link>

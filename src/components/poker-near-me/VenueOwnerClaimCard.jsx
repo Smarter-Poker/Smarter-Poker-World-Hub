@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
 /**
  * B2B Room Owner Growth & Live Embed Preview Card shown on unclaimed poker rooms.
@@ -29,34 +30,26 @@ export default function VenueOwnerClaimCard({ venue }) {
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(embedSnippet);
-      }
-      setCopiedEmbed(true);
-      setTimeout(() => setCopiedEmbed(false), 3000);
-      fetch('/api/poker/search-telemetry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          event_type: 'embed_copy',
+        setCopiedEmbed(true);
+        setTimeout(() => setCopiedEmbed(false), 3000);
+        trackPnmAttribution('embed_copy', {
           surface: 'venue_detail',
-          venue_id: Number.isInteger(Number(venue.id)) ? Number(venue.id) : undefined,
+          venueId: venue.id,
           target: `${embedTheme}_${embedView}`,
-        }),
-      }).catch(() => {});
+        });
+      } else {
+        setCopiedEmbed(false);
+      }
     } catch {
       setCopiedEmbed(false);
     }
   };
 
   const handleScrollToClaim = () => {
-    fetch('/api/poker/search-telemetry', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        event_type: 'claim_click',
-        surface: 'venue_detail',
-        venue_id: Number.isInteger(Number(venue.id)) ? Number(venue.id) : undefined,
-      }),
-    }).catch(() => {});
+    trackPnmAttribution('claim_click', {
+      surface: 'venue_detail',
+      venueId: venue.id,
+    });
     if (typeof document === 'undefined') return;
     const target = document.getElementById('venue-contributions-section');
     if (target) {

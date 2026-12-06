@@ -64,8 +64,13 @@ export async function prewarmStateOffline(stateCode, { fetchImpl = globalThis.fe
       fetchImpl(`/api/poker/venues?state=${encodeURIComponent(st)}&limit=200&compact=1`),
       fetchImpl(`/api/poker/daily-tournaments?state=${encodeURIComponent(st)}&limit=200&compact=1`),
     ]);
-    const venuesJson = venuesRes && venuesRes.ok ? await venuesRes.json() : null;
-    const tourneysJson = tourneysRes && tourneysRes.ok ? await tourneysRes.json() : null;
+    const venuesOk = Boolean(venuesRes && venuesRes.ok);
+    const tourneysOk = Boolean(tourneysRes && tourneysRes.ok);
+    if (!venuesOk && !tourneysOk) {
+      return { ok: false, stateCode: st, error: 'Offline Save Failed: Upstream Unavailable' };
+    }
+    const venuesJson = venuesOk ? await venuesRes.json() : null;
+    const tourneysJson = tourneysOk ? await tourneysRes.json() : null;
     const venues = Array.isArray(venuesJson?.data)
       ? venuesJson.data
       : Array.isArray(venuesJson?.venues)

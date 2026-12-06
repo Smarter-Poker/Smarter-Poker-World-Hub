@@ -228,7 +228,7 @@ export default function DailyTournamentsTabPanel({
                         const structHref = t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim())
                             ? String(t.structure_sheet_url).trim()
                             : null;
-                        const logHref = `/hub/bankroll-manager?view=log-session&category=tournament${t.venue_name ? `&venue_name=${encodeURIComponent(t.venue_name)}` : ''}${Number(t.buy_in) > 0 ? `&buyin=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`;
+                        const logHref = `/hub/bankroll-manager?view=log-session&category=tournament${t.venue_id ? `&venue_id=${encodeURIComponent(String(t.venue_id))}` : ''}${t.venue_name ? `&venue_name=${encodeURIComponent(t.venue_name)}` : ''}${Number(t.buy_in) > 0 ? `&buy_in=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`;
                         return (
                         <PokerNearMePanelShell key={t.id || i} className="entity-card daily-card">
                             <div className="card-header">

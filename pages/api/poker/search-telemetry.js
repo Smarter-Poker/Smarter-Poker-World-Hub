@@ -30,6 +30,7 @@ const ALLOWED_EVENTS = new Set([
   'embed_copy',
   'itinerary_shared',
   'directions_click',
+  'call_waitlist',
   'calendar_subscribe',
   'claim_click',
   'bankroll_prefill',
@@ -38,21 +39,32 @@ const ALLOWED_EVENTS = new Set([
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
   if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  let rawBody = req.body;
+  if (typeof rawBody === 'string') {
+    try {
+      rawBody = JSON.parse(rawBody);
+    } catch {
+      rawBody = {};
+    }
+  }
+  const body = rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {};
   const eventType = String(body.event_type || '').trim();
   if (!ALLOWED_EVENTS.has(eventType)) {
     return res.status(400).json({ success: false, error: 'Unsupported event_type' });
   }
 
-  // Strip anything resembling an email or phone number (including parenthesized area codes)
-  const rawBucket = String(body.query_bucket || '').trim().slice(0, 64);
-  const safeBucket = rawBucket
+  // Redact emails, phone numbers, and raw GPS coordinates BEFORE truncating so PII straddling char 64 cannot escape
+  const rawInput = String(body.query_bucket || '').trim().slice(0, 256);
+  const redactedBucket = rawInput
     .replace(/\S+@\S+\.\S+/g, '[redacted]')
-    .replace(/(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\b\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[redacted]');
+    .replace(/(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\b\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[redacted]')
+    .replace(/-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/g, '[redacted]');
+  const safeBucket = redactedBucket.slice(0, 64);
 
   const hasValidResultCount = body.result_count !== null
     && body.result_count !== undefined
@@ -62,10 +74,14 @@ export default async function handler(req, res) {
   const resultCount = hasValidResultCount
     ? Math.max(0, Math.min(10000, Math.round(Number(body.result_count))))
     : null;
-  const surface = String(body.surface || 'lobby').trim().slice(0, 32);
+  const rawSurface = String(body.surface || 'lobby').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || 'lobby';
+  const surface = rawSurface === 'global_search' ? 'global-search' : rawSurface;
 
-  const gameFamily = typeof body.game_family === 'string' ? body.game_family.slice(0, 20) : null;
-  const stateCode = typeof body.state_code === 'string' ? body.state_code.toUpperCase().slice(0, 2) : null;
+  const gameFamily = typeof body.game_family === 'string'
+    ? body.game_family.trim().replace(/[^a-zA-Z0-9_\s-]/g, '').slice(0, 20) || null
+    : null;
+  const rawStateCode = typeof body.state_code === 'string' ? body.state_code.trim().toUpperCase() : '';
+  const stateCode = /^[A-Z]{2}$/.test(rawStateCode) ? rawStateCode : null;
   const parsedVenueId = body.venue_id !== null && body.venue_id !== undefined && /^\d{1,12}$/.test(String(body.venue_id).trim())
     ? Number(String(body.venue_id).trim())
     : null;
@@ -88,7 +104,7 @@ export default async function handler(req, res) {
   }));
 
   // Persist zero-result search demand into public.pnm_search_gaps (best-effort, non-blocking)
-  if (eventType === 'zero_results' && safeBucket && safeBucket !== '[redacted]') {
+  if (eventType === 'zero_results' && safeBucket && !safeBucket.includes('[redacted]')) {
     const gapRecord = normalizeSearchGap({
       surface,
       query: safeBucket,

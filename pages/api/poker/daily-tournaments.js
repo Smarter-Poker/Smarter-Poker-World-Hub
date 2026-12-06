@@ -333,9 +333,18 @@ async function handler(req, res) {
               }
               if (safeVenue) query = query.ilike('venue_name', `%${safeVenue}%`);
               if (safeGameType) query = query.ilike('game_type', `%${safeGameType}%`);
-              if (minGuaranteed) query = query.gte('guaranteed', parseInt(minGuaranteed, 10) || 0);
-              if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin, 10) || 0);
-              if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin, 10) || 100000);
+              if (minGuaranteed) {
+                  const parsedMinGtd = parseInt(minGuaranteed, 10);
+                  if (Number.isFinite(parsedMinGtd) && parsedMinGtd >= 0) query = query.gte('guaranteed', parsedMinGtd);
+              }
+              if (minBuyin !== undefined && minBuyin !== '') {
+                  const parsedMinBuyin = parseInt(minBuyin, 10);
+                  if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+              }
+              if (maxBuyin !== undefined && maxBuyin !== '') {
+                  const parsedMaxBuyin = parseInt(maxBuyin, 10);
+                  if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+              }
               return query.order('buy_in', { ascending: true }).order('id', { ascending: true });
           };
 
@@ -1058,6 +1067,7 @@ async function handler(req, res) {
                       totalVenues: payload.totalVenues,
                       lastUpdated: payload.lastUpdated,
                       compact: compactMode,
+                      includeGroups,
                       tournaments: publicTournaments,
                   }))
                   .digest('hex')

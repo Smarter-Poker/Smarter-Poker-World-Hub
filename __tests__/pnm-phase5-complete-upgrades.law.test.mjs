@@ -89,7 +89,7 @@ test('Phase 5 Law 4: Self-serve Embed Configurator, Poker Passport OG Card & Bes
   const claimCard = read('src/components/poker-near-me/VenueOwnerClaimCard.jsx');
   assert.match(claimCard, /data-testid="venue-embed-configurator"/);
   assert.match(claimCard, /data-testid="copy-embed-code-btn"/);
-  assert.match(claimCard, /event_type:\s*'embed_copy'/);
+  assert.match(claimCard, /(?:event_type:\s*'embed_copy'|trackPnmAttribution\('embed_copy')/);
   assert.doesNotMatch(claimCard, /minHeight:\s*['"]40px['"]/);
 
   const passportApi = read('pages/api/og/passport-card.js');

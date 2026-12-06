@@ -2,57 +2,118 @@
 /**
  * One-Command Read-Only Post-Deploy Production Verifier for Poker Near Me.
  * Runs:
- *   1) Live /api/health SHA check (+ optional git merge-base --is-ancestor against --expected-sha)
+ *   1) Live /api/health SHA check (+ fail-closed git merge-base --is-ancestor against --expected-sha)
  *   2) Full Python live canary (`scripts/pnm_live_canary.py --origin ... --json`)
- *   3) Direct HTTP probes for Compare ?format=md, Passport OG PNG, and Compare OG PNG
+ *   3) Direct HTTP + magic-byte probes for Compare OG PNG, Passport OG PNG, and Compare ?format=md
  *
  * Usage:
  *   node scripts/pnm_post_deploy_verify.mjs --origin https://smarter.poker [--expected-sha <sha>]
  */
 
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CANARY_SCRIPT = path.join(__dirname, 'pnm_live_canary.py');
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
 function parseArgs(argv) {
   const out = { origin: 'https://smarter.poker', expectedSha: null };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--origin' && argv[i + 1]) out.origin = argv[++i].replace(/\/+$/, '');
-    else if (argv[i] === '--expected-sha' && argv[i + 1]) out.expectedSha = argv[++i].trim();
+    const arg = argv[i];
+    if (arg === '--origin') {
+      if (!argv[i + 1]) throw new Error('--origin requires a value');
+      out.origin = argv[++i].replace(/\/+$/, '');
+    } else if (arg.startsWith('--origin=')) {
+      out.origin = arg.slice('--origin='.length).replace(/\/+$/, '');
+    } else if (arg === '--expected-sha') {
+      if (!argv[i + 1]) throw new Error('--expected-sha requires a value');
+      out.expectedSha = argv[++i].trim();
+    } else if (arg.startsWith('--expected-sha=')) {
+      out.expectedSha = arg.slice('--expected-sha='.length).trim();
+    }
   }
   return out;
 }
 
+async function probePng(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  const buf = Buffer.from(await res.arrayBuffer());
+  return res.status === 200 && ct.includes('image/png') && buf.length >= 100 && buf.subarray(0, 4).equals(PNG_MAGIC);
+}
+
 async function main() {
   const { origin, expectedSha } = parseArgs(process.argv.slice(2));
-  const healthRes = await fetch(`${origin}/api/health`);
-  const health = await healthRes.json();
-  if (!healthRes.ok || health.status !== 'ok') {
+  const healthRes = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(15000) });
+  if (!healthRes.ok) {
     throw new Error(`Health check failed: HTTP ${healthRes.status}`);
   }
-
-  if (expectedSha && health.commitSha) {
-    execFileSync('git', ['merge-base', '--is-ancestor', expectedSha, health.commitSha], { stdio: 'pipe' });
+  const health = await healthRes.json();
+  if (!health || typeof health !== 'object' || health.status !== 'ok') {
+    throw new Error(`Health check returned non-ok status: ${health?.status || 'unknown'}`);
   }
 
-  const canaryRaw = execFileSync('python3', ['scripts/pnm_live_canary.py', '--origin', origin, '--json'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const canary = JSON.parse(canaryRaw);
+  let expectedShaVerified = true;
+  if (expectedSha) {
+    if (!health.commitSha) {
+      expectedShaVerified = false;
+      throw new Error(`Expected SHA ${expectedSha} requested, but /api/health omitted commitSha`);
+    }
+    execFileSync('git', ['merge-base', '--is-ancestor', expectedSha, health.commitSha], {
+      stdio: 'pipe',
+      timeout: 15000,
+    });
+    expectedShaVerified = true;
+  }
 
-  const compareOgRes = await fetch(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`);
-  const compareOgCt = compareOgRes.headers.get('content-type') || '';
+  let canary = null;
+  try {
+    const canaryRaw = execFileSync('python3', [CANARY_SCRIPT, '--origin', origin, '--json'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 90000,
+    });
+    canary = JSON.parse(canaryRaw);
+  } catch (err) {
+    const rawStdout = String(err?.stdout || '').trim();
+    if (rawStdout) {
+      try {
+        canary = JSON.parse(rawStdout);
+      } catch {
+        throw new Error(`Canary failed with non-JSON output: ${err.message || err}`);
+      }
+    } else {
+      throw err;
+    }
+  }
+
+  const [compareOgOk, passportOgOk, compareMdRes] = await Promise.all([
+    probePng(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`),
+    probePng(`${origin}/api/og/passport-card?rooms=5&states=3`),
+    fetch(`${origin}/hub/poker-near-me/compare?format=md`, { signal: AbortSignal.timeout(15000) }),
+  ]);
+  const compareMdCt = (compareMdRes.headers.get('content-type') || '').toLowerCase();
+  const compareMdText = await compareMdRes.text();
+  const compareMdOk = compareMdRes.status === 200 && compareMdCt.includes('text/markdown') && compareMdText.trim().length > 20;
 
   const report = {
     origin,
-    commitSha: health.commitSha,
-    deploymentId: health.deploymentId,
-    expectedShaVerified: Boolean(!expectedSha || health.commitSha),
+    commitSha: health.commitSha || null,
+    deploymentId: health.deploymentId || null,
+    expectedShaVerified,
     canaryPassed: canary.passed,
     canaryFailed: canary.failed,
-    compareOgOk: compareOgRes.status === 200 && compareOgCt.includes('image/png'),
+    failedChecks: Array.isArray(canary.checks) ? canary.checks.filter((c) => !c.ok).map((c) => c.name) : [],
+    compareOgOk,
+    passportOgOk,
+    compareMdOk,
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!canary.ok || !report.compareOgOk) process.exit(1);
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !compareMdOk) {
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {

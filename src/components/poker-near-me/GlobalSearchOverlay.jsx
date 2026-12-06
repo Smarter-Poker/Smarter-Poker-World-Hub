@@ -481,7 +481,7 @@ function DetailModal({ item, type, onClose, onNavigate }) {
           </div>
           <dl className="gso-detail__rows">
             {address && <DetailRow label="Address" value={address} />}
-            {phone && <DetailRow label="Phone" value={phone} href={`tel:${phone}`} />}
+            {phone && <DetailRow label="Phone" value={phone} href={`tel:${String(phone).replace(/[^0-9+]/g, '')}`} />}
             {website && <DetailRow label="Website" value={website.replace(/^https?:\/\//, '')} href={website} />}
             {isVenue && venueHours && <DetailRow label="Hours" value={venueHours} />}
             {isVenue && item.games_offered?.length > 0 && <DetailRow label="Games" value={item.games_offered.slice(0, 6).join(' · ')} />}
@@ -511,7 +511,7 @@ function DetailModal({ item, type, onClose, onNavigate }) {
               {loneAction ? (
                 <button type="button" className="gso-lit-action pnc-ink--white" onClick={loneAction.onClick}>{loneAction.label}</button>
               ) : null}
-              {phone ? <a className="gso-lit-action pnc-ink--green" href={`tel:${phone}`}>Call</a> : null}
+              {phone ? <a className="gso-lit-action pnc-ink--green" href={`tel:${String(phone).replace(/[^0-9+]/g, '')}`}>Call</a> : null}
             </div>
           ) : null}
         </PokerNearMeConsole>
@@ -1332,7 +1332,7 @@ export default function GlobalSearchOverlay({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           event_type: totalMatches === 0 ? 'zero_results' : 'search_executed',
-          surface: 'global_search',
+          surface: 'global-search',
           query_bucket: rawQuery.slice(0, 64),
           state_code: intent.stateCode || null,
           result_count: totalMatches,

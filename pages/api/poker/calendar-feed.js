@@ -87,7 +87,9 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
       t.guaranteed ? `Guaranteed: $${Number(t.guaranteed).toLocaleString()}` : null,
       t.starting_stack ? `Starting Stack: ${t.starting_stack}` : null,
       t.blind_levels ? `Blinds: ${t.blind_levels}` : null,
-      `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
+      t.series_id
+        ? `Details: https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`
+        : `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
     ].filter(Boolean);
 
     lines.push('BEGIN:VEVENT');
@@ -103,7 +105,8 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     lines.push(`SUMMARY:${cleanIcsText(summary)}`);
     if (location) lines.push(`LOCATION:${cleanIcsText(location)}`);
     lines.push(`DESCRIPTION:${cleanIcsText(descParts.join('\n'))}`);
-    if (t.venue_id) lines.push(`URL:https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`);
+    if (t.series_id) lines.push(`URL:https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`);
+    else if (t.venue_id) lines.push(`URL:https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`);
     lines.push('END:VEVENT');
   }
 
@@ -113,6 +116,7 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
@@ -195,6 +199,8 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(400).json({ success: false, error: 'end must be YYYY-MM-DD' });
   }
+  const startDate = rawStart ? String(rawStart).trim() : '';
+  const endDate = rawEnd ? String(rawEnd).trim() : '';
 
   if (hasSeriesMode) {
     const seriesIds = [...new Set(seriesTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, 6);
@@ -278,18 +284,27 @@ export default async function handler(req, res) {
         .map((ev, idx) => {
           const parent = seriesByUid.get(String(ev.series_uid)) || activeSeries[0];
           const synthVenueId = Number(parent.id) || (idx + 1);
+          const st = String(parent.state || '').trim().toUpperCase();
+          const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
+            ? 'America/Los_Angeles'
+            : ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID'].includes(st)
+              ? 'America/Denver'
+              : ['TX', 'IL', 'MN', 'MO', 'OK', 'LA', 'WI', 'IA', 'KS', 'NE', 'AR', 'AL', 'MS', 'TN'].includes(st)
+                ? 'America/Chicago'
+                : 'America/New_York';
           if (!venuesById.has(synthVenueId)) {
             venuesById.set(synthVenueId, {
               id: synthVenueId,
               name: ev.venue_name || parent.venue_name || parent.series_name || 'Poker Series',
               city: parent.city || '',
               state: parent.state || '',
-              timezone: 'America/New_York',
+              timezone: seriesTz,
             });
           }
           return {
             id: ev.id || `series-${parent.id}-${ev.event_number || idx}`,
             venue_id: synthVenueId,
+            series_id: parent.id,
             event_date: ev.start_date ? String(ev.start_date).slice(0, 10) : (parent.start_date ? String(parent.start_date).slice(0, 10) : null),
             start_time: ev.start_time || null,
             buy_in: ev.buy_in ?? null,
@@ -298,7 +313,12 @@ export default async function handler(req, res) {
             tournament_name: ev.event_name || `${parent.series_name} Event ${ev.event_number || idx + 1}`,
           };
         })
-        .filter((ev) => Boolean(ev.event_date));
+        .filter((ev) => {
+          if (!ev.event_date) return false;
+          if (startDate && ev.event_date < startDate) return false;
+          if (endDate && ev.event_date > endDate) return false;
+          return true;
+        });
 
       // If individual events aren't published yet for a requested series, emit its parent festival entry
       if (normalized.length === 0) {
@@ -306,18 +326,27 @@ export default async function handler(req, res) {
           .filter((s) => Boolean(s.start_date))
           .map((parent, idx) => {
             const synthVenueId = Number(parent.id) || (idx + 1);
+            const st = String(parent.state || '').trim().toUpperCase();
+            const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
+              ? 'America/Los_Angeles'
+              : ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID'].includes(st)
+                ? 'America/Denver'
+                : ['TX', 'IL', 'MN', 'MO', 'OK', 'LA', 'WI', 'IA', 'KS', 'NE', 'AR', 'AL', 'MS', 'TN'].includes(st)
+                  ? 'America/Chicago'
+                  : 'America/New_York';
             if (!venuesById.has(synthVenueId)) {
               venuesById.set(synthVenueId, {
                 id: synthVenueId,
                 name: parent.venue_name || parent.series_name || 'Poker Series',
                 city: parent.city || '',
                 state: parent.state || '',
-                timezone: 'America/New_York',
+                timezone: seriesTz,
               });
             }
             return {
               id: `series-parent-${parent.id}`,
               venue_id: synthVenueId,
+              series_id: parent.id,
               event_date: String(parent.start_date).slice(0, 10),
               start_time: null,
               buy_in: null,
