@@ -159,11 +159,11 @@ test('the migration that repaired the incident satisfies its own law', () => {
   assert.deepEqual(unpinnedReplacements(readFileSync(new URL(file, dir), 'utf8')), []);
 });
 
-test('the migration guide and template teach the rule', () => {
+test('the migration guide teaches the rule', () => {
   const guide = readFileSync(new URL('../.agent/workflows/migration-safety.md', import.meta.url), 'utf8');
   assert.match(guide, /## Replacing a function/);
   assert.match(guide, /md5\(pg_get_functiondef\(/);
   assert.match(guide, /to_regprocedure\(/);
-  const template = readFileSync(new URL('../supabase/migrations/.template.sql', import.meta.url), 'utf8');
-  assert.match(template, /md5\(pg_get_functiondef\(/);
+  // The template under supabase/migrations/ is immutable history to
+  // check-shared-schema-lineage.py, so the guide is where the rule is taught.
 });

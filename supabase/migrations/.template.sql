@@ -32,19 +32,6 @@ BEGIN
     -- ) THEN
     --     RAISE EXCEPTION 'pre-flight failed: public.<table> not found';
     -- END IF;
-    --
-    -- Replacing a function? Pin the INSTALLED body first (Club Arena migrates
-    -- this database too, so the copy in this repository may be stale). The
-    -- law test a-replaced-function-pins-its-installed-body refuses a
-    -- CREATE OR REPLACE FUNCTION without one of these:
-    -- IF md5(pg_get_functiondef('public.<fn>(<arg types>)'::regprocedure))
-    --    IS DISTINCT FROM '<md5 you read from production>' THEN
-    --     RAISE EXCEPTION 'pre-flight failed: <fn> changed since it was read';
-    -- END IF;
-    -- A function that does not exist yet:
-    -- IF to_regprocedure('public.<fn>(<arg types>)') IS NOT NULL THEN
-    --     RAISE EXCEPTION 'pre-flight failed: <fn> already exists';
-    -- END IF;
     NULL;
 END $$;
 
