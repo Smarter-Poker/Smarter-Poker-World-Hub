@@ -1,11 +1,36 @@
-import test, { describe } from 'node:test';
+import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolveRedditPixelId, REDDIT_PIXEL_ID_PLACEHOLDER } from '../src/lib/reddit/pixelId.mjs';
 import { buildSignUpPayload, sendRedditSignUp, redditCapiEnabled } from '../src/lib/reddit/conversionsApi.mjs';
 import { parseFirstTouch } from '../src/lib/acquisition/firstTouch.mjs';
 
+const REDDIT_ENV_KEYS = [
+  'NEXT_PUBLIC_REDDIT_PIXEL_ID',
+  'REDDIT_PIXEL_ID',
+  'REDDIT_CAPI_TOKEN',
+  'REDDIT_CAPI_TEST_ID',
+];
+
 describe('reddit pixel and conversions API', { concurrency: 1 }, () => {
+  let savedEnv = {};
+
+  beforeEach(() => {
+    savedEnv = {};
+    for (const k of REDDIT_ENV_KEYS) {
+      savedEnv[k] = process.env[k];
+      delete process.env[k];
+    }
+  });
+
+  afterEach(() => {
+    for (const k of REDDIT_ENV_KEYS) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+    delete global.window;
+    delete global.document;
+  });
   test('the pixel id is off by default, off for the placeholder, and accepts real ids', () => {
     assert.equal(resolveRedditPixelId(undefined), '');
     assert.equal(resolveRedditPixelId(''), '');
