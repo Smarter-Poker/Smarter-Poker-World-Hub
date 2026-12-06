@@ -592,12 +592,12 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Now you expand your opening core outward by one clean layer on the 13x13 matrix, moving from about 15% to about 20%-24% of starting hands.',
         ],
         bullets: [
-          'Pairs Unlocked: Add 55 and 44 (and 33-22 at passive tables where 3-betting is rare).',
-          'Suited Aces Unlocked: Add the suited wheel Aces (A5s, A4s, A3s, A2s) plus A9s and A8s - great blockers and nut-flush potential.',
-          'Suited Connectors & Broadways Unlocked: Add K9s, Q9s, J9s, T9s, 98s, and 87s.',
-          'Offsuit Additions: Add ATo and KJo cautiously - still keeping weaker offsuit Aces (A9o-A2o) and weak Kings (K9o-K2o) firmly in the fold pile.',
+          'Pairs Unlocked: Add 44 and 33 (expanding down the pair diagonal from 55+; add 22 in Cutoff or at very passive tables).',
+          'Suited Kings, Queens, Jacks & Tens Unlocked: Add K8s, K7s, Q8s, J8s, and T8s - high-playability suited cards with strong flush backup.',
+          'Suited Connectors & One-Gappers Unlocked: Add 97s, 87s, 76s, 65s, and 54s.',
+          'Offsuit Additions: Add ATo, KJo, and QJo cautiously - still keeping weaker offsuit Aces (A9o-A2o) and weak Kings (K9o-K2o) firmly in the fold pile.',
         ],
-        cards: ['Ts', '9s', '5d', '5c'],
+        cards: ['8s', '7s', '4d', '4c'],
         tableHighlight: {
           seats: ['MP', 'HJ'],
           label: 'Middle / Hijack RFI (about 20%-24%)',
@@ -607,18 +607,18 @@ export const PHASE_3_LESSONS = Object.freeze({
       {
         heading: 'Why Suited Hands Expand Faster Than Offsuit Hands',
         paragraphs: [
-          'Notice the pattern as your range widens from UTG to Hijack: you add many suited hands (A9s-A2s, K9s, 98s, 87s) but barely any offsuit hands.',
+          'Notice the pattern as your range widens from UTG to Hijack: you add 10 new suited hands (K8s, K7s, Q8s, J8s, T8s, 97s, 87s, 76s, 65s, 54s) alongside 44-33, and only three high offsuit broadways (ATo, KJo, QJo).',
           'Because suited hands hold only 4 combos per cell and retain strong turn/river equity via flush draws, they perform far better than offsuit filler when called by the Cutoff, Button, or Big Blind.',
         ],
         bullets: [
           'Watch the players on your left (CO and BTN): if they 3-bet aggressively, stay closer to about 19% from HJ.',
-          'If CO and BTN are passive folders, comfortably open the full about 24% Hijack range.',
+          'If CO and BTN are passive folders, comfortably open the full about 22% Hijack range.',
         ],
       },
     ],
     keyTakeaways: [
-      'Hijack / Middle Position expands your RFI range to roughly about 20%-24% because fewer players act behind you.',
-      'Expand primarily along the pocket-pair diagonal (down to 44-55) and suited upper-right cells (A9s-A2s, K9s, 98s, 87s).',
+      'Hijack / Middle Position expands your RFI range to roughly about 22% (20%-24%) because fewer players act behind you.',
+      'Expand along the pocket-pair diagonal (adding 44-33), suited upper-right cells (K8s-K7s, Q8s, J8s, T8s, 97s-54s), and ATo/KJo/QJo.',
       'Keep folding dominated offsuit traps like A8o, K9o, and Q9o from Middle Position.',
     ],
     mythBuster: {
@@ -659,13 +659,13 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Acting last on every postflop street lets you realize dramatically more equity, bluff when opponents show weakness, control pot size with medium pairs, and extract thin value cleanly.',
         ],
         bullets: [
-          'Cutoff (CO) RFI (about 27%-30%): All pocket pairs (22+), all suited Aces (A2s+), suited Kings down to K6s, suited Queens down to Q8s, suited connectors/one-gappers (J8s, T8s, 97s, 87s, 76s, 65s, 54s), and offsuit broadways plus A9o/KTo/QTo/JTo.',
-          'Button (BTN) RFI (about 40%-45%+): Nearly half the deck! All pairs (22+), all suited Aces (A2s+), all suited Kings (K2s+), suited Queens down to Q4s, suited Jacks down to J6s, suited connectors/gappers down to 54s/75s, and offsuit Aces down to A7o plus K9o, Q9o, J9o, T9o.',
+          'Cutoff (CO) RFI (about 27%-30%, full list): All pocket pairs (22+), all suited Aces (A2s+), suited Kings down to K5s (KQs-K5s), suited Queens down to Q7s (QJs-Q7s), suited Jacks down to J7s (JTs-J7s), suited Tens down to T7s (T9s-T7s), suited connectors and gappers (98s, 97s, 87s, 86s, 76s, 75s, 65s, 64s, 54s), and offsuit broadways plus A9o (AKo-A9o, KQo-KTo, QJo, QTo, JTo).',
+          'Button (BTN) RFI (about 43%-45%, full list): Nearly half the deck! All pairs (22+), all suited Aces (A2s+), all suited Kings (K2s+), suited Queens down to Q4s (QJs-Q4s), suited Jacks down to J6s (JTs-J6s), suited Tens down to T6s (T9s-T6s), suited connectors and gappers (98s-96s, 87s-85s, 76s, 75s, 65s, 64s, 54s, 53s, 43s), all offsuit Aces (A2o+), and offsuit high/connected hands (KQo-K9o, QJo-Q9o, JTo, J9o, T9o, T8o, 98o, 87o).',
         ],
         cards: ['Kh', '5h', '7d', '6d'],
         tableHighlight: {
           seats: ['CO', 'BTN'],
-          label: 'The Late-Position Profit Engine (CO about 28% | BTN about 42%+)',
+          label: 'The Late-Position Profit Engine (CO about 28% | BTN about 44.5%)',
           note: 'Fewer defenders behind you + guaranteed postflop position on the Button = huge blind-stealing profit.',
         },
         mathBox: {
@@ -730,13 +730,13 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           'Online / Club Arena 6-Max Standard: 2.5BB from every seat (2.2BB-2.5BB works great; 3BB from the Small Blind to discourage a cheap BB call).',
-          'Live 1/2 or 1/3 Casino Cash Standard: 3BB to 4BB (e.g., $10-$12 at 1/3) when folded to you, because live players call much wider than online players.',
-          'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus +1BB extra if you are out of position). Example: at 1/2 with two limpers ($2 each), raise to $10-$12 ($6-$8 base + $4 for two limpers), or $12-$14 with the extra $2 when out of position.',
+          'Live 1/2 or 1/3 Casino Cash Standard: 3BB to 4BB (e.g., 10-12 chips at 1/3) when folded to you, because live players call much wider than online players.',
+          'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus +1BB extra if you are out of position). Example: at 1/2 with two limpers (2 chips each), raise to 10-12 chips (6-8 base + 4 for two limpers), or 12-14 chips with the extra 2 chips when out of position.',
         ],
         mathBox: {
           formula: 'Isolation Raise = Base Open + (1BB × Number of Limpers)',
           inputs: 'Live 3BB base open facing 2 limpers (in position)',
-          result: '3BB + 2BB = 5BB raise (e.g., $15 in a 1/3 game, or 5BB in play-credit Club Arena)',
+          result: '3BB + 2BB = 5BB raise (e.g., 15 chips in a 1/3 game, or 5BB in play-credit Club Arena)',
         },
       },
       {
@@ -1416,7 +1416,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           `Low SPR (Under 4 - e.g., 4-bet pots or short-stack 3-bet pots; 76BB into 49.5BB = SPR ${SPR_4BET_100}): Top Pair Good Kicker and Overpairs (QQ/KK/AA) happily play for stacks! Speculative draws lose implied odds.`,
-          `Medium SPR (4 to 8 - e.g., 100BB 3-bet pots like 91BB into 19.5BB = SPR ${SPR_3BET_100}, or live raised pots like $188 into $27 = SPR ${SPR_LIVE_MED}): Strong Top Pair/Overpairs can still go broke on dry boards, but proceed cautiously against heavy turn/river raises.`,
+          `Medium SPR (4 to 8 - e.g., 100BB 3-bet pots like 91BB into 19.5BB = SPR ${SPR_3BET_100}, or live raised pots like 188 chips into 27 chips = SPR ${SPR_LIVE_MED}): Strong Top Pair/Overpairs can still go broke on dry boards, but proceed cautiously against heavy turn/river raises.`,
           `High SPR (Over 10 - e.g., 100BB single-raised pot like 97.5BB into 5.5BB = SPR ${SPR_SRP_100}): One pair is almost NEVER strong enough to play for 100BB+! Deep stacks reward Two Pair+, Sets, Straights, and Nut Flushes.`,
         ],
         cards: ['Ah', 'Kd', 'Kc', '8s', '3d'],

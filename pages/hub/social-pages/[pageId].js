@@ -1346,11 +1346,36 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
     useEffect(() => {
         if (!page?.id) return;
         const vid = floorData?.venue_id || page?.linked_venue_id || page?.metadata?.linked_venue_id;
+        let dirtyWhileHidden = false;
         const scheduleRefresh = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                if (floorDebounceRef.current) {
+                    clearTimeout(floorDebounceRef.current);
+                    floorDebounceRef.current = null;
+                }
+                return;
+            }
             if (floorDebounceRef.current) clearTimeout(floorDebounceRef.current);
             floorDebounceRef.current = setTimeout(() => {
+                floorDebounceRef.current = null;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                    dirtyWhileHidden = true;
+                    return;
+                }
                 fetchGames({ silent: true });
             }, 600);
+        };
+        const onVisibilityChange = () => {
+            if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
+            if (dirtyWhileHidden) {
+                dirtyWhileHidden = false;
+                if (floorDebounceRef.current) {
+                    clearTimeout(floorDebounceRef.current);
+                    floorDebounceRef.current = null;
+                }
+                fetchGames({ silent: true });
+            }
         };
         let ch = supabase
             .channel(`social-page-live-floor:${page.id}`)
@@ -1365,10 +1390,25 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tournaments', filter: `venue_id=eq.${vid}` }, scheduleRefresh);
         }
         ch.subscribe();
-        const poll = setInterval(() => fetchGames({ silent: true }), 25000);
+        const poll = setInterval(() => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                return;
+            }
+            fetchGames({ silent: true });
+        }, 25000);
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibilityChange);
+        }
         return () => {
             clearInterval(poll);
-            if (floorDebounceRef.current) clearTimeout(floorDebounceRef.current);
+            if (floorDebounceRef.current) {
+                clearTimeout(floorDebounceRef.current);
+                floorDebounceRef.current = null;
+            }
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+            }
             supabase.removeChannel(ch);
         };
     }, [page?.id, floorData?.venue_id, page?.linked_venue_id, page?.metadata?.linked_venue_id, fetchGames]);
@@ -1553,7 +1593,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         }
         setTogglingNotify(false);
     };
-  // Realtime subscription — live updates (posts, interactions, followers)
+  // Realtime subscription — live updates (posts, interactions, followers), hidden-tab gated
   useEffect(() => {
 
     if (!router.isReady) return;
@@ -1561,30 +1601,74 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
     if (!pageId || !page) return;
     // Use resolved page.id UUID for realtime, not the raw URL param (which may be a slug)
     const resolvedId = page.id;
+    let dirtyPosts = false;
+    let dirtyReviews = false;
+    let dirtyFollowers = false;
+    let postsTimer = null;
+    const schedulePosts = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyPosts = true;
+        return;
+      }
+      if (postsTimer) clearTimeout(postsTimer);
+      postsTimer = setTimeout(() => {
+        postsTimer = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyPosts = true;
+          return;
+        }
+        fetchPosts();
+      }, 400);
+    };
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
+      if (dirtyPosts) {
+        dirtyPosts = false;
+        fetchPosts();
+      }
+      if (dirtyReviews) {
+        dirtyReviews = false;
+        fetchReviews();
+      }
+      if (dirtyFollowers) {
+        dirtyFollowers = false;
+        fetchFollowers();
+        fetchPage(undefined, { silent: true });
+      }
+    };
     const _ch = supabase
       .channel(`social-page:${resolvedId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_posts', filter: `page_id=eq.${resolvedId}` }, () => {
-        fetchPosts();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_likes' }, () => {
-        fetchPosts();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_comment_likes' }, () => {
-        fetchPosts();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_comments' }, () => {
-        fetchPosts();
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_posts', filter: `page_id=eq.${resolvedId}` }, schedulePosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_likes' }, schedulePosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_comment_likes' }, schedulePosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_comments' }, schedulePosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_reviews', filter: `page_id=eq.${resolvedId}` }, () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyReviews = true;
+          return;
+        }
         fetchReviews();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_followers', filter: `page_id=eq.${resolvedId}` }, () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyFollowers = true;
+          return;
+        }
         fetchFollowers();
         // Refresh page data to get updated follower count (silent — no loading flash)
         fetchPage(undefined, { silent: true });
       })
       .subscribe();
-    return () => { supabase.removeChannel(_ch); };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      if (postsTimer) clearTimeout(postsTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      supabase.removeChannel(_ch);
+    };
   }, [pageId, page?.id, fetchPosts, fetchFollowers, fetchPage, fetchReviews]);
 
     // Phase 9: Fetch live streams for this page

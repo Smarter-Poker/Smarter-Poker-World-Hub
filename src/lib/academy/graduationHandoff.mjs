@@ -17,20 +17,34 @@ import {
 } from './academyPrefs.js';
 
 export const ACADEMY_GRADUATION_HANDOFF_KEY = 'ca_academy_graduation_handoff_v1';
-export const DIAMOND_ARENA_FIRST_TWENTY_PATH = '/hub/club-arena/clubs/diamond-arena';
+export const DEFAULT_CLUB_ARENA_HANDOFF_PATH = '/hub/club-arena/clubs/kings-club';
+export const DIAMOND_ARENA_FIRST_TWENTY_PATH = DEFAULT_CLUB_ARENA_HANDOFF_PATH;
 
-export function buildDiamondArenaFirstTwentyHref({
+export function buildClubArenaFirstTwentyHref({
   goalTrack = 'live_cash',
   certificateCode = '',
+  deckStyle = '',
+  prefs = null,
+  clubPath = DEFAULT_CLUB_ARENA_HANDOFF_PATH,
 } = {}) {
+  const safePath =
+    typeof clubPath === 'string' && clubPath.trim()
+      ? clubPath.trim()
+      : DEFAULT_CLUB_ARENA_HANDOFF_PATH;
   const safeTrack =
     typeof goalTrack === 'string' && goalTrack.trim() ? goalTrack.trim() : 'live_cash';
   const safeCert =
     typeof certificateCode === 'string' && certificateCode.trim() ? certificateCode.trim() : '';
-  return `${DIAMOND_ARENA_FIRST_TWENTY_PATH}?academy=first20&track=${encodeURIComponent(
-    safeTrack
-  )}${safeCert ? `&cert=${encodeURIComponent(safeCert)}` : ''}`;
+  const resolvedDeckStyle =
+    typeof deckStyle === 'string' && deckStyle.trim()
+      ? deckStyle.trim()
+      : resolveAcademyDeckStyle(prefs || loadAcademyPrefs());
+  return `${safePath}?academy=first20&track=${encodeURIComponent(safeTrack)}${
+    safeCert ? `&cert=${encodeURIComponent(safeCert)}` : ''
+  }&deck=${encodeURIComponent(resolvedDeckStyle)}`;
 }
+
+export const buildDiamondArenaFirstTwentyHref = buildClubArenaFirstTwentyHref;
 
 function readExistingHandoff() {
   const raw = safeGetItem(ACADEMY_GRADUATION_HANDOFF_KEY);

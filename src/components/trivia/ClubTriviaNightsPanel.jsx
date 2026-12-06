@@ -657,7 +657,7 @@ export default function ClubTriviaNightsPanel({
                             <TriviaGlassAction
                                 label="Open Club Arena"
                                 ink="blue"
-                                onClick={() => router.push('/hub/club-arena')}
+                                onClick={() => window.location.assign('/hub/club-arena')}
                             />
                         </div>
                     ) : null}
@@ -995,7 +995,7 @@ export default function ClubTriviaNightsPanel({
                         <TriviaGlassAction
                             label="Open Club Arena"
                             ink="blue"
-                            onClick={() => router.push('/hub/club-arena')}
+                            onClick={() => window.location.assign('/hub/club-arena')}
                         />
                     </div>
                 </div>

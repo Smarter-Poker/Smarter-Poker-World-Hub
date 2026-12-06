@@ -597,7 +597,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Counterfeited',
     category: 'Board & Outcomes',
     shortDef: 'When a new community card duplicates or improves the board in a way that erases the value of your pocket pair or small two-pair.',
-    example: '"Holding A♦ 2♦ on K♣ 7♠ 2♥ gives you two-pair, but a K♠ turn counterfeits your twos into K-K-7-7-A on a K-K-7-7-2 board!"',
+    example: '"Holding A♦ 2♦ on 7♠ 7♣ 2♥ gives you Two Pair (Sevens and Twos), but a K♠ turn and K♥ river counterfeit your Twos into K-K-7-7-A on a K-K-7-7-2 board!"',
     glossarySlug: null,
   },
   {

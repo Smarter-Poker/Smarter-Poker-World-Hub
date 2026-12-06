@@ -75,7 +75,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
           <Link
             href="/hub/training/academy/exam/course-1-1"
             style={{
-              minHeight: 40,
+              minHeight: 44,
               padding: '0 14px',
               borderRadius: 6,
               background: 'rgba(0, 212, 255, 0.14)',
@@ -170,7 +170,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
                     href={courseHref}
                     style={{
                       flex: '1 1 110px',
-                      minHeight: 40,
+                      minHeight: 44,
                       padding: '0 10px',
                       borderRadius: 6,
                       background: 'rgba(0, 212, 255, 0.14)',
@@ -193,7 +193,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
                     href={labHref}
                     style={{
                       flex: '1 1 100px',
-                      minHeight: 40,
+                      minHeight: 44,
                       padding: '0 10px',
                       borderRadius: 6,
                       background: 'rgba(74, 222, 128, 0.12)',

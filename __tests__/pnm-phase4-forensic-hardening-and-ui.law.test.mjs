@@ -263,4 +263,9 @@ test('Phase 4 Law 11: Discovery privacy, modal accessibility, offline banners, a
   assert.doesNotMatch(printSrc, /^\s*header,\s*$/m, 'PrintScheduleButton must not blindly hide every semantic <header> tag');
   assert.doesNotMatch(guidesSrc, /Venue&apos;S/, 'poker-series/guides must not contain broken Venue&apos;S casing');
   assert.match(guidesSrc, /Reset Guide Filter/, 'poker-series/guides must offer a Reset Guide Filter CTA on empty filter results');
+
+  const claimCardSrc = read('src/components/poker-near-me/VenueOwnerClaimCard.jsx');
+  assert.doesNotMatch(claimCardSrc, /#0284c7/i, 'VenueOwnerClaimCard primary CTA must not use #0284c7 (4.10:1 contrast < 4.5:1 WCAG AA)');
+  assert.match(claimCardSrc, /#0369a1/i, 'VenueOwnerClaimCard primary CTA must use WCAG AA >=4.5:1 royal/sky background (#0369a1, 5.93:1)');
+  assert.doesNotMatch(claimCardSrc, /minHeight:\s*['"]40px['"]/, 'VenueOwnerClaimCard interactive controls must meet >=44px touch target height');
 });

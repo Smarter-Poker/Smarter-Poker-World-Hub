@@ -21,7 +21,7 @@ import { useHaptics } from '../../../../hooks/useHaptics';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 import SandboxPokerTable from '../../../sandbox/SandboxPokerTable';
 
 /**
@@ -624,6 +624,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
         haptic('light');
         if (isBlitz) {
             flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+            completedRef.current = false;
+            setCompletedBanner(false);
             setBlitzRound(1);
             setBlitzChoice(null);
             setBlitzScore(0);
@@ -635,6 +637,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             setBlitzPrompt(generateSeatBlitzPrompt(tableMode, 0));
             return;
         }
+        completedRef.current = false;
+        setCompletedBanner(false);
         setPromptIdx(0);
         setSelectedSeat(null);
         setScore(0);
@@ -1013,6 +1017,12 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                 }
+                @media (prefers-reduced-motion: reduce) {
+                    .pr-lab *, .pr-lab *::before, .pr-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
+                }
             ` }} />
 
             <div className="pr-header">
@@ -1149,8 +1159,11 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
               <SandboxPokerTable
                 readOnly
                 diagramOnly
-                deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
+                deckStyle={resolveAcademyDeckStyle(prefs)}
                 tableSkinId={arenaTheme?.tableId}
+                roomBgId={arenaTheme?.backgroundId}
+                cardBackId={arenaTheme?.cardsId}
+                dealerButtonId={arenaTheme?.buttonId}
                 heroPosition={seats[0].role}
                 villains={seats.slice(1).map((seat) => ({ position: seat.role }))}
                 renderSeatLabel={(index) => {

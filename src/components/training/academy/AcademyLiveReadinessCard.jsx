@@ -375,7 +375,7 @@ export default function AcademyLiveReadinessCard({
                 aria-pressed={active}
                 onClick={() => setSelectedFormatId(fmt.id)}
                 style={{
-                  minHeight: 40,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: active
@@ -467,7 +467,7 @@ export default function AcademyLiveReadinessCard({
             <Link
               href="/hub/poker-near-me/lobby"
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: 'none',
@@ -490,7 +490,7 @@ export default function AcademyLiveReadinessCard({
                 type="button"
                 onClick={() => onOpenWalkthrough()}
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -513,7 +513,7 @@ export default function AcademyLiveReadinessCard({
               type="button"
               onClick={() => onOpenCheatSheet?.()}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: '1px solid rgba(0, 212, 255, 0.38)',
@@ -535,7 +535,7 @@ export default function AcademyLiveReadinessCard({
               <Link
                 href="/hub/training/academy/phase-2/course-2-4"
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: '1px solid rgba(74, 222, 128, 0.38)',
@@ -557,7 +557,7 @@ export default function AcademyLiveReadinessCard({
                 href="/hub/training/academy/exam/phase-1"
                 title="Pass Phase 1 Boss Exam To Unlock Course 2.4 First Session Checklist"
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.34)',

@@ -694,6 +694,46 @@ export default function TrainingPage() {
               onPlayGame={playGame}
             />
 
+            {/* Beginner Quick-Entry Escape Hatch */}
+            <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
+              <Link
+                href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
+                data-beginner-academy-escape-hatch="true"
+                style={{
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  borderRadius: 8,
+                  background:
+                    'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(74, 222, 128, 0.12) 100%)',
+                  border: '1px solid rgba(0, 212, 255, 0.42)',
+                  color: '#F8FAFC',
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <span>New To Poker? Start Zero-To-Hero Day 1 -&gt;</span>
+                <span
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(0, 212, 255, 0.18)',
+                    border: '1px solid rgba(0, 212, 255, 0.42)',
+                    color: '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 800,
+                  }}
+                >
+                  Free 30-Day Beginner Course
+                </span>
+              </Link>
+            </div>
+
             {/* Consolidated 7-Workspace Navigation Dock */}
             <nav
               data-training-workspace-dock="true"
@@ -808,9 +848,10 @@ export default function TrainingPage() {
               </div>
             </section>
 
-            <AcademyTrainingResumeBanner authUser={authUser} />
-
-            <AcademyHubBanner authUser={authUser} />
+            <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
+              <AcademyTrainingResumeBanner authUser={authUser} />
+              <AcademyHubBanner authUser={authUser} />
+            </div>
 
             {Boolean(authUser?.id && recommendation) && (
               <div data-training-smart-practice-banner="true">
@@ -1910,6 +1951,10 @@ function GlobalStyle() {
       }
       .sp-main, .sp-main button, .sp-main input { font-family: var(--font-rajdhani), 'Rajdhani', sans-serif; }
       .sp-main :is(h1, h2, h3, p, span, a, button, input) { text-transform: capitalize; }
+      .sp-main [data-academy-preserve-case="true"],
+      .sp-main [data-academy-preserve-case="true"] :is(h1, h2, h3, p, span, a, button, input) {
+        text-transform: none;
+      }
       .sp-main > section + section { margin-top: 38px; }
 
       .sp-section-head {

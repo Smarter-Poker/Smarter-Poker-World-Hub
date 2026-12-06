@@ -397,27 +397,79 @@ test('server engine grades accurately, routes placement, unlocks phases, tracks 
   assert.equal(milestoneForPassedAssessment('phase_exam', 'phase-1')?.unlocksPhase, 2);
 });
 
-test('diamond rewards catalog mirrors all 6 serverOnly lifetime Academy milestones', () => {
-  const keys = [
-    ...ACADEMY_PHASES.map((p) => p.rewardActionKey),
-    CAPSTONE_EXAM.rewardActionKey,
+test('diamond rewards catalog, curriculum, and SQL reward migration maintain exact 3-way parity across all 6 serverOnly lifetime Academy milestones', () => {
+  const curriculumMilestones = [
+    ...ACADEMY_PHASES.map((p) => ({
+      key: p.rewardActionKey,
+      diamonds: p.rewardDiamonds,
+    })),
+    {
+      key: CAPSTONE_EXAM.rewardActionKey,
+      diamonds: CAPSTONE_EXAM.rewardDiamonds,
+    },
   ];
-  assert.equal(keys.length, 6);
-  for (const key of keys) {
-    const entry = REWARDS[key];
-    assert.ok(entry, `missing REWARDS.${key} in src/config/diamondRewards.js`);
-    assert.equal(entry.serverOnly, true, `${key} must be serverOnly`);
-    assert.equal(entry.lifetime, true, `${key} must be lifetime`);
-    assert.equal(entry.category, 'training', `${key} must belong to training category`);
+  assert.equal(curriculumMilestones.length, 6);
+
+  const rewardsSql = read('supabase/migrations/20261201120100_training_poker_academy_rewards.sql');
+  const sqlRows = new Map();
+  const tupleRe =
+    /\(\s*'([a-z0-9_]+)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(true|false)\s*,\s*(true|false)\s*,\s*'([a-z0-9_]+)'\s*,\s*(true|false)\s*\)/g;
+  let match;
+  while ((match = tupleRe.exec(rewardsSql)) !== null) {
+    sqlRows.set(match[1], {
+      actionKey: match[1],
+      diamonds: Number(match[2]),
+      maxPerDay: Number(match[3]),
+      countsTowardDailyCap: match[4] === 'true',
+      lifetime: match[5] === 'true',
+      category: match[6],
+      active: match[7] === 'true',
+    });
   }
+  assert.equal(sqlRows.size, 6, 'SQL rewards migration must declare all 6 Academy milestone rows');
+
+  let totalLifetimeDiamonds = 0;
+  for (const { key, diamonds } of curriculumMilestones) {
+    const entry = REWARDS[key];
+    const sqlEntry = sqlRows.get(key);
+    assert.ok(entry, `missing REWARDS.${key} in src/config/diamondRewards.js`);
+    assert.ok(sqlEntry, `missing ${key} in 20261201120100_training_poker_academy_rewards.sql`);
+
+    assert.equal(entry.diamonds, diamonds, `${key} diamondRewards.js <-> curriculum.js diamonds mismatch`);
+    assert.equal(sqlEntry.diamonds, diamonds, `${key} SQL <-> curriculum.js diamonds mismatch`);
+    assert.equal(getMilestoneMetaByKey(key)?.diamonds, diamonds, `${key} getMilestoneMetaByKey mismatch`);
+
+    assert.equal(entry.serverOnly, true, `${key} must be serverOnly in diamondRewards.js`);
+    assert.equal(entry.lifetime, true, `${key} must be lifetime in diamondRewards.js`);
+    assert.equal(sqlEntry.lifetime, true, `${key} must be lifetime in SQL`);
+    assert.equal(entry.countsTowardDailyCap, false, `${key} must have countsTowardDailyCap=false in diamondRewards.js`);
+    assert.equal(sqlEntry.countsTowardDailyCap, false, `${key} must have counts_toward_daily_cap=false in SQL`);
+    assert.equal(entry.maxPerDay, 1, `${key} must have maxPerDay=1 in diamondRewards.js`);
+    assert.equal(sqlEntry.maxPerDay, 1, `${key} must have max_per_day=1 in SQL`);
+    assert.equal(entry.category, 'training', `${key} must belong to training category`);
+    assert.equal(sqlEntry.category, 'training', `${key} SQL category must be training`);
+    assert.equal(sqlEntry.active, true, `${key} SQL row must be active`);
+
+    totalLifetimeDiamonds += diamonds;
+  }
+  assert.equal(totalLifetimeDiamonds, 300, 'Academy lifetime milestone budget must equal 300 Diamonds');
 });
 
-test('SQL migrations satisfy explicit table access audit and declare RLS on all 5 tables', () => {
+test('SQL migrations satisfy explicit table access audit and declare RLS across all Academy tables', () => {
   const tablesSql = read('supabase/migrations/20261201120000_training_poker_academy_tables.sql');
   const rewardsSql = read('supabase/migrations/20261201120100_training_poker_academy_rewards.sql');
+  const analyticsDuelsSql = read('supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
   const issues = auditMigration(tablesSql, { laterSql: rewardsSql });
   assert.deepEqual(issues, [], `explicit table access issues: ${JSON.stringify(issues)}`);
+  const analyticsDuelIssues = auditMigration(analyticsDuelsSql);
+  assert.deepEqual(
+    analyticsDuelIssues,
+    [],
+    `analytics/duels migration explicit table access issues: ${JSON.stringify(analyticsDuelIssues)}`
+  );
   assert.match(rewardsSql, /academy_zero_to_hero_graduate/);
+  assert.match(analyticsDuelsSql, /academy_funnel_events/);
+  assert.match(analyticsDuelsSql, /academy_duel_challenges/);
 });
 
 test('all Academy pages, APIs, components, and labs parse cleanly with Babel', () => {
@@ -1097,7 +1149,7 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
   const verifyPage = read('pages/hub/training/academy/verify/[code].js');
   assert.match(verifyPage, /linkedin\.com\/profile\/add/);
   assert.match(verifyPage, /twitter\.com\/intent\/tweet/);
-  assert.match(verifyPage, /api\.qrserver\.com/);
+  assert.match(verifyPage, /Scannable Verification QR Code|api\.qrserver\.com/);
   assert.match(verifyPage, /\/hub\/club-arena/);
 
   // 7. Daily Hand, First Night Casino Walkthrough, ?duel= Deep Links, Course OG, Sitemaps & Command Center integration
@@ -1745,15 +1797,13 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   assert.doesNotMatch(duelApiSrc, /\.single\(\)/, 'duel.js must never call .single()');
   assert.match(read('src/components/training/academy/ChallengeFriendDuelCard.jsx'), /\/api\/training\/academy\/duel/);
 
-  const migPath = path.join(ROOT, 'supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
-  if (fs.existsSync(migPath)) {
-    const migSql = fs.readFileSync(migPath, 'utf8');
-    assert.match(migSql, /academy_funnel_events/);
-    assert.match(migSql, /academy_duel_challenges/);
-    assert.match(migSql, /ENABLE ROW LEVEL SECURITY/);
-    assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_funnel_events/);
-    assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_duel_challenges/);
-  }
+  const migSql = read('supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
+  assert.deepEqual(auditMigration(migSql), []);
+  assert.match(migSql, /academy_funnel_events/);
+  assert.match(migSql, /academy_duel_challenges/);
+  assert.match(migSql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_funnel_events/);
+  assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_duel_challenges/);
   const wfPath = path.join(ROOT, '.github/workflows/academy-regression-gate.yml');
   if (fs.existsSync(wfPath)) {
     assert.match(fs.readFileSync(wfPath, 'utf8'), /academy-browser-e2e/);
