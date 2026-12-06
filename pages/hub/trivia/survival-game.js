@@ -45,6 +45,7 @@ import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -1481,10 +1482,17 @@ export default function SurvivalGamePage() {
                     ? { label: 'Back To Lobby', onClick: backToLobby }
                     : null;
 
+    const sessionShell = useTriviaSessionShell({
+        userId,
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        isPaused,
+        showSettingsPanel,
+        hasBlockingModal: showOutOfDiamonds,
+    });
     useTriviaKeyboardControls({
-        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds && !isPaused && !showSettingsPanel,
+        enabled: sessionShell.keyboardActive && !isPaused && !showSettingsPanel,
         optionCount: currentQuestion?.options?.length || 0,
-        canSelect: gameState === 'playing' && Boolean(currentQuestion) && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
+        canSelect: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
         canAdvance: false,
         onSelectOption: gradeAnswer,
     });

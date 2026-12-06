@@ -63,9 +63,9 @@ test('F1: --suite=8pm executes all 4 endpoints, 10-check preflight canary, and A
     }
 });
 
-test('F2: 16 SEO quiz topics, ?format=md mirrors, 4-level BreadcrumbList, score challenge OG & IndexNow', () => {
+test('F2: 30 SEO quiz topics, ?format=md mirrors, 4-level BreadcrumbList, score challenge OG & IndexNow', () => {
     const topics = listPublicQuizTopics();
-    assert.equal(topics.length, 16);
+    assert.equal(topics.length, 30);
 
     const newSlugs = [
         'river-bluff-catching',
@@ -87,7 +87,7 @@ test('F2: 16 SEO quiz topics, ?format=md mirrors, 4-level BreadcrumbList, score 
     assert.ok(DEFAULT_PRIORITY_PATHS.includes('/hub/trivia/tournaments'));
 
     const libMd = formatQuizLibraryMarkdown(topics);
-    assert.match(libMd, /Total Topics:\*\* 16/);
+    assert.match(libMd, /Total Topics:\*\* 30/);
 
     const quizIndexSrc = readText('pages/hub/trivia/quiz/index.js');
     assert.match(quizIndexSrc, /formatQuizLibraryMarkdown/);

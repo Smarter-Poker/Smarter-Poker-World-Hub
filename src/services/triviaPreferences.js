@@ -13,6 +13,7 @@ export const DEFAULT_TRIVIA_PREFERENCES = Object.freeze({
     timerEnabled: true,
     hintsEnabled: false,
     autoAdvanceOnCorrect: false,
+    fourColorDeck: true,
     difficulty: 'medium',
     haptics: true,
     screenShake: true,
@@ -23,7 +24,7 @@ export const DEFAULT_TRIVIA_PREFERENCES = Object.freeze({
 });
 
 const BOOLEAN_KEYS = Object.freeze([
-    'soundEffects', 'shotClockTicks', 'timerEnabled', 'hintsEnabled', 'autoAdvanceOnCorrect', 'haptics', 'screenShake',
+    'soundEffects', 'shotClockTicks', 'timerEnabled', 'hintsEnabled', 'autoAdvanceOnCorrect', 'fourColorDeck', 'haptics', 'screenShake',
     'reducedMotion', 'highContrast', 'largerText',
 ]);
 const DIFFICULTIES = new Set(['easy', 'medium', 'hard']);

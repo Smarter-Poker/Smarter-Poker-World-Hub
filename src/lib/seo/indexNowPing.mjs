@@ -47,3 +47,53 @@ export function buildIndexNowPayload(urls, { key = null } = {}) {
 export async function pingIndexNow(urls, { key = null, dryRun = false } = {}) {
   return submitToIndexNow(urls, { key, dryRun });
 }
+
+/**
+ * Fail-open, timeout-bounded publish-time IndexNow notifier for API routes and
+ * ingestion workers. Guarantees a slow or failing IndexNow network call can
+ * never throw or block a real publish response.
+ */
+export async function notifyPublishedUrls(
+  urls,
+  { timeoutMs = 4000, dryRun = false, key = null, submitImpl = submitToIndexNow } = {},
+) {
+  const payload = buildIndexNowPayload(urls, { key });
+  if (!payload.urlList.length) {
+    return { ok: true, attempted: false, count: 0, timedOut: false };
+  }
+  if (dryRun) {
+    return { ok: true, attempted: false, dryRun: true, count: payload.urlList.length, timedOut: false, urls: payload.urlList };
+  }
+  let timer;
+  try {
+    const timeoutPromise = new Promise((resolve) => {
+      timer = setTimeout(
+        () => resolve({ ok: false, attempted: true, count: payload.urlList.length, timedOut: true }),
+        timeoutMs,
+      );
+    });
+    const res = await Promise.race([
+      Promise.resolve()
+        .then(() => submitImpl(payload.urlList, { key, dryRun: false }))
+        .then((r) => ({
+          ok: Boolean(r?.ok),
+          attempted: true,
+          count: payload.urlList.length,
+          status: r?.status ?? 200,
+          timedOut: false,
+        })),
+      timeoutPromise,
+    ]);
+    return res;
+  } catch (err) {
+    return {
+      ok: false,
+      attempted: true,
+      count: payload.urlList.length,
+      timedOut: false,
+      error: err?.message || String(err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -69,6 +69,20 @@ export default async function handler(req, res) {
       rawUrls.push(`/hub/venues/${encodeURIComponent(String(body.venue_id))}`);
     }
 
+    if (body.article_id) {
+      rawUrls.push(`/hub/article?id=${encodeURIComponent(String(body.article_id))}`);
+      rawUrls.push('/hub/news');
+      rawUrls.push('/hub/news/archive');
+    }
+
+    if (body.video_id) {
+      const vid = encodeURIComponent(String(body.video_id));
+      const slug = body.video_slug ? `/${encodeURIComponent(String(body.video_slug))}` : '';
+      rawUrls.push(`/hub/video-library/watch/${vid}${slug}`);
+      rawUrls.push('/hub/video-library');
+      rawUrls.push('/hub/video-library/archive');
+    }
+
     // Direct event and tournament schedule triggers
     if (body.event_type) {
       const et = String(body.event_type).toLowerCase();
@@ -78,6 +92,12 @@ export default async function handler(req, res) {
         rawUrls.push('/hub/tournaments/this-weekend');
       } else if (et === 'calendar' || et === 'events-calendar') {
         rawUrls.push('/hub/events-calendar');
+      } else if (et === 'news') {
+        rawUrls.push('/hub/news', '/hub/news/archive');
+      } else if (et === 'videos') {
+        rawUrls.push('/hub/video-library', '/hub/video-library/archive');
+      } else if (et === 'archive') {
+        rawUrls.push('/hub/news/archive', '/hub/video-library/archive');
       }
     }
 

@@ -210,6 +210,7 @@ test('every native settings toggle has a unique accessible name', () => {
   assert.deepEqual(labels, [
     'Timer Visibility',
     'Auto-Advance On Correct',
+    '4-Color Poker Deck',
     'Sound Effects',
     'Shot-Clock Ticks',
     'Haptic Vibration',

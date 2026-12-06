@@ -3,7 +3,7 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 216.**
+**Total applicable physical routes: 220.**
 
 ## Coverage summary
 
@@ -139,6 +139,8 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/pokerbrain` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/article` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
 | `/hub/news` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
+| `/hub/news/archive` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
+| `/hub/news/archive/[page]` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
 | `/hub/news/sources` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
 | `/hub/trivia` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/[mode]` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
@@ -182,6 +184,8 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/u/[username]` | Social Media | App-shell legacy/generic footer | `footer-social-media-v2.png` | PASS | PASS |
 | `/hub/my-venues` | My Clubs | App-shell legacy/generic footer | `footer-my-clubs-v2.png` | PASS | PASS |
 | `/hub/video-library` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
+| `/hub/video-library/archive` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
+| `/hub/video-library/archive/[page]` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
 | `/hub/video-library/channels` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
 | `/hub/video-library/owner` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
 | `/hub/video-library/players` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
