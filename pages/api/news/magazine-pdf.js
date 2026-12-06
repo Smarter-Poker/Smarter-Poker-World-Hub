@@ -252,7 +252,7 @@ export default async function handler(req, res) {
                     const { error: uploadErr } = await bucket.upload(storagePath, pdfBuffer, {
                         contentType: 'application/pdf',
                         upsert: true,
-                        cacheControl: '3600',
+                        cacheControl: '86400',
                     });
                     if (!uploadErr && typeof bucket.getPublicUrl === 'function') {
                         const pubRes = bucket.getPublicUrl(storagePath);

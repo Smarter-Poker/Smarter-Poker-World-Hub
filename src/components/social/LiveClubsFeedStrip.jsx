@@ -77,10 +77,28 @@ export default function LiveClubsFeedStrip() {
       }, delay);
     };
 
+    let hiddenAt = 0;
     const onVisibilityChange = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
-      if (dirtyWhileHidden && mountedRef.current) {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if ((dirtyWhileHidden || wasAway) && mountedRef.current) {
         dirtyWhileHidden = false;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        fetchLiveClubs();
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted && mountedRef.current) {
+        dirtyWhileHidden = false;
+        hiddenAt = 0;
         if (debounceRef.current) {
           clearTimeout(debounceRef.current);
           debounceRef.current = null;
@@ -100,6 +118,9 @@ export default function LiveClubsFeedStrip() {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
 
     return () => {
       mountedRef.current = false;
@@ -110,6 +131,9 @@ export default function LiveClubsFeedStrip() {
       }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
       }
       supabase.removeChannel(channel);
     };

@@ -429,6 +429,7 @@ async function uploadToStorage(cacheKey, buffer) {
         .from('gto-panels')
         .upload(`${cacheKey}.png`, buffer, {
             contentType: 'image/png',
+            cacheControl: '31536000',
             upsert: true,
         });
 

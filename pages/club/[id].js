@@ -569,10 +569,28 @@ export default function ClubPage() {
         refetchLiveData();
       }, 600);
     };
+    let hiddenAt = 0;
     const onVisibilityChange = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
-      if (dirtyWhileHidden) {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if (dirtyWhileHidden || wasAway) {
         dirtyWhileHidden = false;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        refetchLiveData();
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted) {
+        dirtyWhileHidden = false;
+        hiddenAt = 0;
         if (timer) {
           clearTimeout(timer);
           timer = null;
@@ -620,11 +638,17 @@ export default function ClubPage() {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
 
     return () => {
       if (timer) clearTimeout(timer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
       }
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
