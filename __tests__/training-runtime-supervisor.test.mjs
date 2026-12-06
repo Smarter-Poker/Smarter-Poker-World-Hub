@@ -270,7 +270,11 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'the required authority gate must fail closed on a non-reproducible npm ci failure',
   );
   assert.equal(
-    (safetyGate.match(/run: npm run test:training:phase6-authority/g) || []).length,
+    (
+      safetyGate.match(
+        /run: (?:node scripts\/run-build-tests-clean-env\.mjs -- )?npm run test:training:phase6-authority/g,
+      ) || []
+    ).length,
     1,
     'the required PR safety context must run the authority suite exactly once',
   );
