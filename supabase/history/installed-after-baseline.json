@@ -1129,6 +1129,12 @@
       "sha256": "3db32402f7303d503698863d5311c1ec888439043efbc7c9956298a8f8cb6951",
       "installedVersion": "20261206181000",
       "installedName": "reddit_welcome_grants"
+    },
+    {
+      "path": "supabase/migrations/20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql",
+      "sha256": "668b1dc4d1334757e7faa6145cf0d2e0b5dfe26298244e6cffcba8a04febe803",
+      "installedVersion": "20261206190500",
+      "installedName": "training_cache_soft_quarantine_and_fast_drift_audit"
     }
   ]
 }
