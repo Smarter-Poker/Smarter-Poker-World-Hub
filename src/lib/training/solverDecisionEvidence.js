@@ -346,7 +346,7 @@ export function resolveSolverRecommendedDrill(group = {}) {
       || dominantAction === 'call'
       || dominantAction === 'fold'
     ) {
-      return 'bluff-catcher';
+      return 'cash-005';
     }
     if (/(?:thin_value|river_value|missed_value|value)/.test(spot)) {
       return 'cash-004';
