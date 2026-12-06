@@ -17,6 +17,7 @@ import { TriviaGlassAction } from '../../../src/components/trivia/console/Trivia
 import useTriviaRealtimeSync, { computeJitteredPollDelay } from '../../../src/hooks/useTriviaRealtimeSync';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
+import NightlyEnteredAlertPrompt from '../../../src/components/trivia/tournaments/NightlyEnteredAlertPrompt';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
 import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
@@ -1855,6 +1856,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         onOpenEvent={(id) => { void router.push(`${PAGE_PATH}?tournamentId=${encodeURIComponent(id)}`); }}
                                     />
                                 ) : null}
+                                {viewState === 'entered' ? <NightlyEnteredAlertPrompt tournamentId={tournamentId} /> : null}
                                 {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab} data-details-open={detailsOpen ? 'true' : 'false'}>
                                     <TournamentEventLedger

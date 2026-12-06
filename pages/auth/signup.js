@@ -7,6 +7,8 @@ import { useSignInOpening } from '../../src/world/components/CinematicIntro';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useState, useEffect, useRef } from 'react';
+import useSignupReferral from '../../src/components/auth/useSignupReferral';
+import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
 import { isExistingSignup, isAbortedAuthRequest, signUpWithRecovery } from '../../src/lib/signupOutcome.mjs';
@@ -17,12 +19,9 @@ import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlocke
 import { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias } from '../../src/lib/signupExperience.mjs';
 import {
   PENDING_PROMO_KEY,
-  PENDING_REFERRAL_KEY,
   RESEND_COOLDOWN_SECONDS,
   isReferralInput,
   redeemPendingSignupCodes,
-  referralMetadata,
-  refFromRedirect,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
@@ -37,8 +36,8 @@ import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import {
   authSwitchHref,
+  clearPendingInvite,
   isSafeRelativePath,
-  readPendingInvite,
   rememberInvite,
   safeClubArenaPath,
   resolveSignupClubPath,
@@ -66,6 +65,7 @@ import {
 } from '../../src/lib/authErrors';
 import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 
+import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
 import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
 
 // Where a player with no club invite continues after the welcome package offer.
@@ -294,8 +294,24 @@ function resolveNonUsCountryQuery(rawCountry, validCountries = NON_US_COUNTRIES)
   return null;
 }
 
+async function checkPokerAlias(alias, account, signal) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (account) {
+    const token = await getFreshAccessToken();
+    if (!token) throw new Error('Session Unavailable');
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const response = await fetch('/api/profile/signup-alias', { method: 'POST', headers,
+    body: JSON.stringify({ pokerAlias: alias }), signal: signal || AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error('Alias Lookup Unavailable');
+  const { available } = await response.json();
+  if (typeof available !== 'boolean') throw new Error('Alias Lookup Unavailable');
+  return available;
+}
+
 export default function SignUpPage() {
   const router = useRouter();
+  const referralEntry = useSignupReferral(router);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
 
   // Step: 'info' → 'email_pending' → 'success' → redirect
@@ -304,6 +320,7 @@ export default function SignUpPage() {
   const socialStep = router.query?.profile === 'social';
   const formStep = socialStep ? 2 : emailStep;
   const [socialUserId, setSocialUserId] = useState(null);
+  const [socialCompletion, setSocialCompletion] = useState(null);
   const [socialLookupError, setSocialLookupError] = useState(false);
   const [socialLookupAttempt, setSocialLookupAttempt] = useState(0);
   const focusStepRef = useRef(false);
@@ -339,9 +356,11 @@ export default function SignUpPage() {
   // Never read from the URL - a red first-party banner that renders whatever a
   // link says is a phishing surface. See src/lib/authErrors.js.
   const [errorDetail, setErrorDetail] = useState(null);
-  const [aliasError, setAliasError] = useState('');
-  const [aliasChecking, setAliasChecking] = useState(false);
-  const [aliasAvailable, setAliasAvailable] = useState(null);
+  const [aliasResult, setAliasResult] = useState(null);
+  const [aliasAttempt, setAliasAttempt] = useState(0);
+  const pokerAlias = formData.pokerAlias;
+  const aliasStatus = !SIGNUP_ALIAS_PATTERN.test(pokerAlias) ? 'format'
+    : aliasResult?.alias === pokerAlias && aliasResult.account === socialUserId ? aliasResult.status : 'checking';
 
   const [oauthLoading, setOauthLoading] = useState('');
 
@@ -381,11 +400,6 @@ export default function SignUpPage() {
   const [promoError, setPromoError] = useState('');
   const [promoDetails, setPromoDetails] = useState(null);
 
-  // Referral Code State (player_number)
-  const [referralValid, setReferralValid] = useState(null);
-  const [referralDetails, setReferralDetails] = useState(null); // { referrerId, playerNumber, referrerName }
-  const [isReferralCode, setIsReferralCode] = useState(false); // true if input looks like a referral code
-  const [promoOpen, setPromoOpen] = useState(false);
   const [redditOffer, setRedditOffer] = useState(false);
   const [arenaInviteOffer, setArenaInviteOffer] = useState(false);
 
@@ -426,14 +440,22 @@ export default function SignUpPage() {
       // Server-managed enrollment may be newer than the browser's cached user metadata.
       const started = await fetch('/api/profile/signup-details', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext }),
+        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected: router.query?.signup_referral || null }),
       });
       if (!current) return;
       if (started.status === 403) { window.location.replace(socialNext); return; }
       if (!started.ok) throw new Error('Signup Could Not Be Resumed');
       const enrollment = await started.json();
       if (!current) return;
-      if (enrollment.completed) { window.location.replace(socialNext); return; }
+      if (enrollment.referral) {
+        referralEntry.showAccountReferral(enrollment.referral);
+        if (enrollment.referral.kind === 'club') clearPendingInvite();
+      }
+      if (enrollment.completed) {
+        if (enrollment.referralNotice) setSocialCompletion({ notice: enrollment.referralNotice, next: socialNext });
+        else window.location.replace(socialNext);
+        return;
+      }
       if (current) setSocialUserId(account.id);
     }).catch(() => { if (current) setSocialLookupError(true); });
     return () => { current = false; };
@@ -441,28 +463,36 @@ export default function SignUpPage() {
 
   const finishSocialProfile = async (event) => {
     event.preventDefault();
-    if (loading || !socialUserId) return;
+    if (loading || !socialUserId || aliasStatus !== 'available') return;
     const details = { birthMonth: formData.birthMonth, birthYear: formData.birthYear, city: formData.city,
-      outsideUs: formData.outsideUs, state: formData.state, country: formData.country, ageConfirmed };
+      outsideUs: formData.outsideUs, state: formData.state, country: formData.country, pokerAlias, ageConfirmed };
     const { error: validationError } = socialProfileValues(details);
     if (validationError) { setError(validationError); return; }
     setLoading(true);
     setError('');
     try {
+      const socialReferral = referralEntry.hasInput ? await referralEntry.verify(true) : null;
       const token = await getFreshAccessToken();
       if (!token) throw new Error('Please Sign In To Finish Your Profile');
       const response = await fetch('/api/profile/signup-details', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...details, accountId: socialUserId }) });
+        body: JSON.stringify({ ...details, accountId: socialUserId, referralExpected: socialReferral?.code || null }) });
       const result = await response.json();
+      if (response.status === 409 && result.code === 'alias_taken') {
+        setAliasResult({ alias: pokerAlias, account: socialUserId, status: 'taken' });
+        setLoading(false);
+        return;
+      }
       if (response.status === 409 && result.prior) {
         const prior = result.prior;
-        setFormData((prev) => ({ ...prev, birthYear: String(prior.birth_year), city: prior.city,
+        setFormData((prev) => ({ ...prev, birthYear: String(prior.birth_year), city: prior.city, pokerAlias: prior.username || '',
           outsideUs: prior.country !== US_COUNTRY, state: prior.state || '', country: prior.country || '' }));
         setAgeConfirmed(false);
       }
       if (!response.ok || !result.success) throw new Error(result.error || 'Your Profile Could Not Be Saved. Please Try Again.');
-      window.location.replace(socialNext);
+      referralEntry.clearDraft();
+      if (result.referralNotice) setSocialCompletion({ notice: result.referralNotice, next: result.next || socialNext });
+      else window.location.replace(result.next || socialNext);
     } catch (failure) {
       setError(failure.message || 'Your Profile Could Not Be Saved. Please Try Again.');
       setLoading(false);
@@ -489,6 +519,11 @@ export default function SignUpPage() {
     return parts.length > 0 ? `${base}?${parts.join('&')}` : base;
   };
 
+  useEffect(() => {
+    if (!referralEntry.promoFallback) return;
+    setFormData((prev) => prev.promoCode ? prev : { ...prev, promoCode: referralEntry.promoFallback });
+  }, [referralEntry.promoFallback]);
+
   // Auto-fill promo/referral code from ?ref=, ?promo=, or ?code= query parameter
   useEffect(() => {
     if (router.isReady) {
@@ -506,23 +541,13 @@ export default function SignUpPage() {
       if (pt && typeof rememberPromoSignupToken === 'function') {
         rememberPromoSignupToken(Array.isArray(pt) ? pt[0] : pt);
       }
-      // A Club Arena invite (/invite/<club>?ref=<player number>) arrives with
-      // its ref inside ?redirect=, not at the top level. Read it there too,
-      // so the referral is shown and recorded (2026-10-17).
-      const nestedRef = !ref ? (refFromRedirect(router.query.redirect) || refFromRedirect(router.query.next)) : null;
-      if (!redditToken && nestedRef && !formData.promoCode) {
-        setFormData((prev) => ({ ...prev, promoCode: nestedRef }));
-        setPromoOpen(true);
-      } else if (!redditToken && ref && !formData.promoCode) {
-        setFormData((prev) => ({ ...prev, promoCode: String(ref).toUpperCase() }));
-        setPromoOpen(true);
-      } else if (!redditToken && promo && !formData.promoCode) {
-        setFormData((prev) => ({ ...prev, promoCode: String(promo).toUpperCase() }));
-        setPromoOpen(true);
-      } else if (!redditToken && code && !formData.promoCode) {
-        setFormData((prev) => ({ ...prev, promoCode: String(code).toUpperCase() }));
-        setPromoOpen(true);
+      // The signed first-touch endpoint resolves referrals, including nested club links.
+      // Keep only a linked campaign offer in the separate promo metadata.
+      const candidate = rawPromo || rawCode || (redditToken ? rawRef : null);
+      if (candidate && !linkedSignupReferral({ promo: candidate }) && !formData.promoCode) {
+        setFormData((prev) => ({ ...prev, promoCode: String(candidate).toUpperCase() }));
       }
+
     }
   }, [router.isReady]);
 
@@ -617,152 +642,50 @@ export default function SignUpPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady]);
 
-  // Check alias availability with debounce (3-20 characters allowed)
-  useEffect(() => {
-    setAliasAvailable(null);
-    setAliasChecking(false);
-    setAliasError('');
-    let current = true;
-    // Must be 3-20 characters
-    if (formData.pokerAlias.length < 3) {
-      setAliasAvailable(null);
-      setAliasError('');
-      return;
-    }
-
-    if (formData.pokerAlias.length > 20) {
-      setAliasAvailable(false);
-      setAliasError('Alias Must Be 20 Characters Or Less');
-      return;
-    }
-
-    const timeout = setTimeout(async () => {
-      setAliasChecking(true);
-      setAliasError('');
-
+  // Bind each lookup result to its exact input and account, including on retries.
+  useEffect(function checkAliasAfterEdit() {
+    if (formStep !== 2 || !SIGNUP_ALIAS_PATTERN.test(pokerAlias) || (socialStep && !socialUserId)) return;
+    const controller = new AbortController();
+    let active = true;
+    const timer = setTimeout(async () => {
+      const deadline = setTimeout(() => controller.abort(), 8000);
       try {
-        // Use RPC function that bypasses RLS for unauthenticated users
-        const { data, error } = await supabase.rpc('check_username_available', {
-          p_username: formData.pokerAlias,
-        });
+        const available = await checkPokerAlias(pokerAlias, socialUserId, controller.signal);
+        if (active) setAliasResult({ alias: pokerAlias, account: socialUserId, status: available ? 'available' : 'taken' });
+      } catch {
+        if (active) setAliasResult({ alias: pokerAlias, account: socialUserId, status: 'error' });
+      } finally { clearTimeout(deadline); }
+    }, 350);
+    return () => { active = false; clearTimeout(timer); controller.abort(); };
+  }, [pokerAlias, socialStep, socialUserId, formStep, aliasAttempt]);
 
-        if (!current) return;
-        if (error) {
-          console.warn('Alias check RPC error:', error);
-          // Fallback to direct query if RPC doesn't exist
-          const { data: fallbackData, error: fallbackError } = await supabase
-            .from('profiles')
-            .select('username')
-            .ilike('username', formData.pokerAlias)
-            .limit(1);
-
-          if (!current) return;
-          if (fallbackError) throw fallbackError;
-
-          if (fallbackData && fallbackData.length > 0) {
-            setAliasAvailable(false);
-            setAliasError('This Alias Is Already Taken');
-          } else {
-            setAliasAvailable(true);
-            setAliasError('');
-          }
-        } else {
-          // RPC returns true if available, false if taken
-          if (data === true) {
-            setAliasAvailable(true);
-            setAliasError('');
-          } else {
-            setAliasAvailable(false);
-            setAliasError('This Alias Is Already Taken');
-          }
-        }
-      } catch (err) {
-        if (!current) return;
-        console.warn('Alias check error:', err);
-        setAliasAvailable(null);
-      } finally {
-        if (current) setAliasChecking(false);
-      }
-    }, 500);
-
-    return () => { current = false; clearTimeout(timeout); };
-  }, [formData.pokerAlias]);
-
-
-  // Check promo or referral code validity with debounce
   useEffect(() => {
-    // Reset all states when input changes
+    let active = true;
     setPromoValid(null);
     setPromoError('');
     setPromoDetails(null);
-    setReferralValid(null);
-    setReferralDetails(null);
-
-    // A player number can be one digit (kingfish is player 1); only a promo
-    // code needs three characters before it is worth checking.
-    if (!formData.promoCode || (formData.promoCode.length < 3 && !isReferralInput(formData.promoCode))) {
-      setIsReferralCode(false);
+    setPromoChecking(false);
+    if (!formData.promoCode) return;
+    if (isReferralInput(formData.promoCode)) {
+      setPromoError('Enter Player And Crew Codes In The Referral Code Field');
       return;
     }
-
-    // A referral is a player number (all digits) or a Referral Crew code
-    // (SP-56737B: always carries a dash, which no promo code does).
-    const isReferral = isReferralInput(formData.promoCode);
-    setIsReferralCode(isReferral);
-
+    if (formData.promoCode.length < 3) return;
     const timeout = setTimeout(async () => {
       setPromoChecking(true);
-      setPromoError('');
       try {
-        if (isReferral) {
-          // Validate as referral code (player number)
-          const res = await fetch('/api/promo/validate-referral-code', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: formData.promoCode }),
-          });
-          // A 4xx carries the reason ("No player found...", "expired"): show it.
-          if (res.status >= 500) throw new Error(`Request failed (${res.status})`);
-          const data = await res.json();
-          if (res.ok && data.valid) {
-            setReferralValid(true);
-            setReferralDetails(data);
-            setPromoValid(true); // Shared valid state for border color
-            setPromoError('');
-          } else {
-            setReferralValid(false);
-            setPromoValid(false);
-            setPromoError(data.error || 'Invalid Referral Code');
-          }
-        } else {
-          // Validate as promo code
-          const res = await fetch('/api/promo/validate-promo-code', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: formData.promoCode }),
-          });
-          // A 4xx carries the reason ("No player found...", "expired"): show it.
-          if (res.status >= 500) throw new Error(`Request failed (${res.status})`);
-          const data = await res.json();
-          if (res.ok && data.valid) {
-            setPromoValid(true);
-            setPromoDetails(data);
-            setPromoError('');
-          } else {
-            setPromoValid(false);
-            setPromoDetails(null);
-            setPromoError(data.error || 'Invalid Promo Code');
-          }
-        }
-      } catch (err) {
-        console.warn('Promo/referral validation error:', err);
-        setPromoValid(null);
-      } finally {
-        setPromoChecking(false);
-      }
+        const res = await fetch('/api/promo/validate-promo-code', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: formData.promoCode }) });
+        if (res.status >= 500) throw new Error('Promo Lookup Unavailable');
+        const result = await res.json();
+        if (!active) return;
+        setPromoValid(Boolean(res.ok && result.valid));
+        if (res.ok && result.valid) setPromoDetails(result);
+        else setPromoError(result.error || 'Invalid Promo Code');
+      } catch { if (active) setPromoError('Your Promo Code Could Not Be Checked. Please Try Again.'); }
+      finally { if (active) setPromoChecking(false); }
     }, 600);
-
-    return () => clearTimeout(timeout);
+    return () => { active = false; clearTimeout(timeout); };
   }, [formData.promoCode]);
 
   // Validate email format
@@ -778,7 +701,7 @@ export default function SignUpPage() {
   // strips the user to apex, where the verifier is unreadable, and
   // exchangeCodeForSession fails with "code verifier not found".
   const handleOAuthSignIn = async (provider) => {
-    if (loading || oauthLoading) return;
+    if (loading || oauthLoading || referralEntry.initializing) return;
     /* ── www -> apex, and the PKCE code_verifier scope ─────────────────────
        PKCE stores its code_verifier in localStorage on the ORIGIN that called
        signInWithOAuth, and www.smarter.poker is a different origin from
@@ -810,6 +733,7 @@ export default function SignUpPage() {
     try {
       // Bind any campaign to THIS flow: a single-use nonce the callback must
       // echo back (src/lib/acquisition/firstTouch.mjs).
+      const selectedReferral = referralEntry.hasInput ? await referralEntry.verify(true) : null;
       const attributionNonce = beginOAuthAttribution();
       const callbackBase =
         typeof buildCallbackUrl === 'function'
@@ -817,6 +741,7 @@ export default function SignUpPage() {
           : `${window.location.origin}/auth/callback`;
       const callback = new URL(callbackBase);
       callback.searchParams.set('signup_profile', '1');
+      if (selectedReferral) callback.searchParams.set('signup_referral', selectedReferral.code);
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -913,21 +838,8 @@ export default function SignUpPage() {
       return;
     }
 
-    // Validate alias availability
-    if (aliasAvailable === false) {
-      setError('Please Choose A Different Poker Alias');
-      setLoading(false);
-      return;
-    }
-
-    if (formData.pokerAlias.length < 3) {
-      setError('Poker Alias Must Be At Least 3 Characters');
-      setLoading(false);
-      return;
-    }
-
-    if (formData.pokerAlias.length > 20) {
-      setError('Poker Alias Must Be 20 Characters Or Less');
+    if (aliasStatus !== 'available') {
+      setError('Choose An Available Poker Alias');
       setLoading(false);
       return;
     }
@@ -981,7 +893,8 @@ export default function SignUpPage() {
       // The club invite this signup came from, if any. Written into the
       // account's metadata so /auth/callback can claim it even when the
       // confirmation email is opened on another device (2026-10-15).
-      const pendingInvite = readPendingInvite();
+      const selectedReferral = referralEntry.hasInput ? await referralEntry.verify(true) : null;
+      const pendingInvite = selectedReferral?.kind === 'club' ? { code: selectedReferral.code, firstSeen: selectedReferral.firstSeen || Date.now() } : null;
       const rawQueryPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
       const promoSignupToken =
         (typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawQueryPt) : null) ||
@@ -991,7 +904,7 @@ export default function SignUpPage() {
       const rawRedirect = Array.isArray(router.query?.redirect)
         ? router.query.redirect[0]
         : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
-      const clubJoinPath = typeof safeClubArenaPath === 'function' ? safeClubArenaPath(rawRedirect) : null;
+      const clubJoinPath = selectedReferral?.joinPath || (typeof safeClubArenaPath === 'function' ? safeClubArenaPath(rawRedirect) : null);
       let rawUnlockParam = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
       let rawSrcParam = Array.isArray(router.query?.src) ? router.query.src[0] : router.query?.src;
       if ((!rawUnlockParam || !rawSrcParam) && typeof window !== 'undefined' && window.location?.search) {
@@ -1018,6 +931,7 @@ export default function SignUpPage() {
             first_name: cleanFirstName,
             last_name: cleanLastName,
             poker_alias: formData.pokerAlias,
+            signup_exact_alias: true,
             city: formData.city.trim(),
             state: formData.outsideUs ? null : formData.state,
             country: formData.outsideUs ? formData.country : US_COUNTRY,
@@ -1043,7 +957,7 @@ export default function SignUpPage() {
             // Written whether or not the debounced check has answered yet, so
             // a fast tap on Create Account cannot drop it; the database
             // resolves it and ignores anything that names nobody.
-            ...referralMetadata(formData.promoCode, referralDetails),
+            ...(selectedReferral ? { signup_referral_expected: selectedReferral.code } : {}),
             // First UTM-tagged landing (LinkedIn, Reddit, ...), plus dark-social
             // landing path and SEO unlock intent metadata kept on
             // auth.users.raw_user_meta_data. src/lib/acquisition/firstTouch.mjs
@@ -1053,7 +967,7 @@ export default function SignUpPage() {
               firstTouch: firstTouchMetadata(),
               promoCode: formData.promoCode,
             }),
-            ...(readArenaInvite() ? { arena_invite_code: readArenaInvite() } : {}),
+            ...(selectedReferral?.kind === 'arena' ? { arena_invite_code: selectedReferral.code.toLowerCase() } : {}),
             ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
             ...(querySeoSource ? { seo_source: querySeoSource } : {}),
           },
@@ -1066,16 +980,26 @@ export default function SignUpPage() {
         setExistingAccount(true);
         return;
       }
-      if (signUpError) throw signUpError;
+      if (signUpError) {
+        // Auth can mask a unique-index collision as a database error. Recheck
+        // only a definite server rejection, never a lost signup response.
+        if (signUpError.status >= 500 && !isAbortedAuthRequest(signUpError)) {
+          const stillAvailable = await checkPokerAlias(pokerAlias, null).catch(() => null);
+          if (stillAvailable === false) {
+            setAliasResult({ alias: pokerAlias, account: null, status: 'taken' });
+            return;
+          }
+        }
+        throw signUpError;
+      }
 
       console.log('Auth user created:', authData);
 
+      referralEntry.clearDraft();
+      if (selectedReferral?.kind === 'club' && authData?.user?.user_metadata?.club_invite_code === selectedReferral.code) clearPendingInvite();
       // ── Save pending promo/referral for after email verification ──
-      if (formData.promoCode && promoValid && !isReferralCode && !isRedditOfferToken(formData.promoCode)) {
+      if (formData.promoCode && promoValid && !isRedditOfferToken(formData.promoCode)) {
         localStorage.setItem(PENDING_PROMO_KEY, formData.promoCode);
-      }
-      if (isReferralCode && referralValid && referralDetails) {
-        localStorage.setItem(PENDING_REFERRAL_KEY, JSON.stringify(referralDetails));
       }
 
       // ── [Phase 5.1.2] PostHog activation-funnel: signup event ───────
@@ -1088,7 +1012,7 @@ export default function SignUpPage() {
         if (authData?.user?.id) {
           identify(authData.user.id, {
             email: formData.email,
-            signup_source: isReferralCode ? 'referral' : formData.promoCode ? 'promo' : 'organic',
+            signup_source: selectedReferral ? 'referral' : formData.promoCode ? 'promo' : 'organic',
             state: formData.outsideUs ? null : formData.state,
             country: formData.outsideUs ? formData.country : US_COUNTRY,
             ...firstTouchMetadata(),
@@ -1106,8 +1030,8 @@ export default function SignUpPage() {
       try {
         if (authData?.user?.id) {
           capture(FunnelEvents.SIGNUP, {
-            has_referral: !!isReferralCode,
-            has_promo: !!formData.promoCode && !isReferralCode,
+            has_referral: Boolean(selectedReferral),
+            has_promo: Boolean(formData.promoCode),
             phone_verified: false,
             ...firstTouchMetadata(),
           });
@@ -1145,8 +1069,8 @@ export default function SignUpPage() {
         };
         const redeemCodes = session?.access_token && authData?.user?.id
           ? Promise.all([
-              redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id }),
-              redeemGrowthOffers({ accessToken: session.access_token }),
+              redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id, skipReferral: Boolean(selectedReferral) }),
+              redeemGrowthOffers({ accessToken: session.access_token, ...(selectedReferral ? { storage: null } : {}) }),
             ])
           : Promise.resolve();
         const [, , clubNext] = await Promise.all([
@@ -1270,7 +1194,7 @@ export default function SignUpPage() {
       const redeemCodes = data?.session?.access_token && data?.user?.id
         ? Promise.all([
             redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id }),
-            redeemGrowthOffers({ accessToken: data.session.access_token }),
+            redeemGrowthOffers({ accessToken: data.session.access_token, ...((data.user?.user_metadata?.referral_player_number || data.user?.user_metadata?.arena_invite_code) ? { storage: null } : {}) }),
           ])
         : Promise.resolve();
       const rawVerifyRedirect = Array.isArray(router.query?.redirect)
@@ -1305,13 +1229,6 @@ export default function SignUpPage() {
 
   const promoPlayThroughTerms = 'Promo Winnings Require Qualifying Fees Equal To Twice The Original Promo Grant Before Cashout Or Agent Claim-Back. The Remaining Original Promo Chips Require Four Times The Original Grant. The Same Fees Count Toward Both Milestones. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
 
-  const hasQueryPromoOrRef = Boolean(
-    router.query?.ref ||
-    router.query?.promo ||
-    router.query?.code ||
-    (typeof refFromRedirect === 'function' && (refFromRedirect(router.query?.redirect) || refFromRedirect(router.query?.next)))
-  );
-  const isPromoExpanded = promoOpen || Boolean(formData.promoCode) || hasQueryPromoOrRef;
 
   const accountMissing = [];
   if (!formData.firstName.trim()) accountMissing.push('First Name');
@@ -1325,7 +1242,7 @@ export default function SignUpPage() {
   if (!formData.birthYear) profileMissing.push('Birth Year');
   if (!formData.city.trim()) profileMissing.push('City');
   if (formData.outsideUs ? !formData.country : !formData.state) profileMissing.push(formData.outsideUs ? 'Country' : 'State');
-  if (!socialStep && (formData.pokerAlias.length < 3 || aliasAvailable === false)) profileMissing.push('Available Poker Alias');
+  if (aliasStatus !== 'available') profileMissing.push('Available Poker Alias');
   if (!ageConfirmed) profileMissing.push('18+ Confirmation');
 
   const firstFieldRef = useRef(null);
@@ -1337,18 +1254,22 @@ export default function SignUpPage() {
   }, [formStep]);
 
   const goToFormStep = (nextStep) => {
+    setAliasResult(null);
     setError('');
     setErrorDetail(null);
     focusStepRef.current = true;
     setFormStep(nextStep);
   };
-  const continueToProfile = (event) => {
+  const continueToProfile = async (event) => {
     event.preventDefault();
-    if (loading || oauthLoading) return;
+    if (loading || oauthLoading || referralEntry.initializing) return;
     setFieldBlur({ email: true, password: true });
     if (accountMissing.length) {
       setError(`Still Needed: ${accountMissing.join(', ')}`);
       return;
+    }
+    if (referralEntry.hasInput) {
+      try { await referralEntry.verify(); } catch (failure) { setError(failure.message); return; }
     }
     if (!formData.pokerAlias && !aliasEditedRef.current) {
       const alias = suggestSignupAlias(formData.firstName) || suggestSignupAlias('Player');
@@ -1465,42 +1386,32 @@ export default function SignUpPage() {
           </div>
         )}
       </div>
-      {!socialStep && <>
-      <details className="bridge-signup-options" open={aliasAvailable === false || !formData.pokerAlias ? true : undefined}>
-        <summary>Your Poker Alias{formData.pokerAlias ? ` · ${formData.pokerAlias}` : ''}</summary>
-        <div className="bridge-field">
-          <label htmlFor={fid('alias')}>Poker Alias</label>
-          <input id={fid('alias')} name="username" type="text" autoComplete="username" autoCapitalize="none" minLength={3} maxLength={20}
-            value={formData.pokerAlias} aria-invalid={aliasAvailable === false} aria-describedby={fid('alias-status')}
-            onChange={(event) => {
-              aliasEditedRef.current = true;
-              const alias = event.target.value.replace(/[^a-zA-Z0-9_]/g, '');
-              setFormData((prev) => ({ ...prev, pokerAlias: alias }));
-            }} />
-          <small id={fid('alias-status')} role="status">{aliasError || (aliasChecking ? 'Checking Availability…' : 'Use 3 To 20 Letters, Numbers, Or Underscores.')}</small>
-        </div>
-      </details>
-      <div className="bridge-signup-options">
-        <button type="button" className="bridge-link" aria-expanded={isPromoExpanded} aria-controls={fid('promo-options')}
-          onClick={() => setPromoOpen((prev) => !prev)}>Have A Promo Or Referral Code?</button>
-        {isPromoExpanded && <div id={fid('promo-options')} className="bridge-field">
-          <label htmlFor={fid('promo')}>Promo Or Referral Code (Optional)</label>
-          <input id={fid('promo')} name="promoCode" autoComplete="off" value={formData.promoCode} maxLength={20}
-            onChange={(event) => {
-              const code = event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-              setFormData((prev) => ({ ...prev, promoCode: code }));
-            }} />
-          <small role="status">{promoChecking ? 'Checking Code…' : promoError || (promoValid ?
-            (isReferralCode ? `Referral Code Accepted${referralDetails?.username ? ` · ${referralDetails.username}` : ''}` : `Promo Code Accepted${promoDetails?.description ? ` · ${promoDetails.description}` : ''}`) : '')}</small>
-          <small>{promoPlayThroughTerms}</small>
-        </div>}
+      <div className="bridge-field">
+        <label htmlFor={fid('alias')}>Poker Alias</label>
+        <input id={fid('alias')} name="username" type="text" autoComplete="username" autoCapitalize="none"
+          spellCheck={false} autoCorrect="off" required minLength={3} maxLength={20} pattern="[A-Za-z0-9_]{3,20}"
+          disabled={loading} value={pokerAlias} aria-invalid={aliasStatus === 'taken' || (Boolean(pokerAlias) && aliasStatus === 'format')}
+          aria-describedby={fid('alias-status')} onChange={(event) => {
+            aliasEditedRef.current = true;
+            setAliasResult(null);
+            changeField('pokerAlias')(event);
+          }} />
+        <small id={fid('alias-status')} className="bridge-alias-status" data-status={aliasStatus} role="status" aria-live="polite">
+          {aliasStatus === 'available' ? 'Available' : aliasStatus === 'taken' ? 'Not Available'
+            : aliasStatus === 'checking' ? 'Checking Availability…' : aliasStatus === 'error'
+              ? <>Availability Could Not Be Checked. <button className="bridge-link" type="button"
+                onClick={() => { setAliasResult(null); setAliasAttempt((attempt) => attempt + 1); }}>Try Again</button></> : SIGNUP_ALIAS_HINT}
+        </small>
       </div>
-      </>}
+      {!socialStep && Boolean(formData.promoCode) && <div className="bridge-field">
+        <small role="status">{promoChecking ? 'Checking Your Offer…' : promoError || (promoValid ?
+          `Promo Code Accepted${promoDetails?.description ? ` · ${promoDetails.description}` : ''}` : '')}</small>
+        {promoValid && <small>{promoPlayThroughTerms}</small>}
+      </div>}
       <div className="bridge-check">
         <input id={fid('terms')} type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
         <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>.</label>
       </div>
-      <a className="bridge-link bridge-signup-privacy" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
     </>
   );
 
@@ -1516,42 +1427,54 @@ export default function SignUpPage() {
         canonical="/auth/signup"
         noindex
       />
-      <RedditWelcomeBanner show={redditOffer} />
       <ArenaInviteBanner show={arenaInviteOffer} />
 
       <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} />
-      {step === 'info' ? (
+      {socialCompletion ? (
+        <BridgeAuthShell title="Profile Complete">
+          <p className="bridge-feedback" role="status">{socialCompletion.notice}</p>
+          <a className="bridge-primary" href={socialCompletion.next}>Continue</a>
+        </BridgeAuthShell>
+      ) : step === 'info' ? (
         <BridgeAuthShell title={formStep === 1 ? 'Create Free Account' : 'Profile Details'} step={formStep}>
+          <RedditWelcomeBanner show={redditOffer} />
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
+          {formStep === 1 && referralEntry.field}
           {formStep === 1 && <>
-            <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading}
-              onClick={() => handleOAuthSignIn('google')}>
-              <span className="bridge-provider-mark" aria-hidden="true" />
-              {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-            </button>
-            <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading}
-              onClick={() => handleOAuthSignIn('facebook')}>
-              <span className="bridge-provider-mark" aria-hidden="true" />
-              {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
-            </button>
+            <div className="bridge-providers">
+              <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                onClick={() => handleOAuthSignIn('google')}>
+                <span className="bridge-provider-mark" aria-hidden="true" />
+                {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+              </button>
+              <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                onClick={() => handleOAuthSignIn('facebook')}>
+                <span className="bridge-provider-mark" aria-hidden="true" />
+                {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+              </button>
+            </div>
             <div className="bridge-divider">Or Use Email</div>
           </>}
           {socialStep && !socialUserId ? <div className="bridge-feedback" role="status">
             {socialLookupError ? <>Your Session Could Not Be Loaded. <button type="button" className="bridge-link" onClick={() => setSocialLookupAttempt((attempt) => attempt + 1)}>Try Again</button> <a className="bridge-link" href={authSwitchHref('/auth/login', { next: socialNext })}>Sign In</a></> : 'Loading Your Profile…'}
           </div> : <form className="bridge-signup-form" onSubmit={formStep === 1 ? continueToProfile : socialStep ? finishSocialProfile : handleSignUp}>
             {renderSignupFields()}
+            {formStep === 2 && referralEntry.field}
             {error && <div className="bridge-feedback" role="alert">{error}{errorDetail && <small>{errorDetail}</small>}</div>}
-            <button type="submit" className="bridge-primary" disabled={loading || Boolean(oauthLoading) || (formStep === 2 && (!ageConfirmed || aliasAvailable === false))}>
+            <button type="submit" className="bridge-primary" disabled={loading || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
               {formStep === 1 ? 'Continue' : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
             </button>
-            {formStep === 2 && !ageConfirmed && profileMissing.length > 0 && (
+            {formStep === 2 && profileMissing.length > 0 && (
               <small role="status" className="bridge-signup-hint">Still Needed: {profileMissing.join(', ')}</small>
             )}
           </form>}
           {formStep === 1 ? (
             <p className="bridge-foot">Already Have An Account? <a className="bridge-link" href={authSwitchHref('/auth/login', router.query)}>Sign In</a></p>
-          ) : !socialStep && (
-            <button type="button" className="bridge-link bridge-signup-back" disabled={loading} onClick={() => goToFormStep(1)}>Back To Account Details</button>
+          ) : (
+            <div className="bridge-signup-footer">
+              {!socialStep && <button type="button" className="bridge-link" disabled={loading} onClick={() => goToFormStep(1)}>Back To Account Details</button>}
+              <a className="bridge-link" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+            </div>
           )}
           <style jsx global>{`
             .bridge-signup-form { display: grid; gap: 13px; margin: 0; }
@@ -1563,350 +1486,97 @@ export default function SignUpPage() {
             .bridge-signup-country { display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #40546b; border-radius: 6px; color: #d8e1ec; cursor: pointer; font-size: 14px; }
             .bridge-signup-country:has(input:checked) { border-color: #50c4fc; background: #112b3d; color: #f1faff; }
             .bridge-signup-country input { accent-color: #4fc5ff; width: 15px; height: 15px; margin: 0; }
-            .bridge-signup-options { color: #b4c6d8; font-size: 13px; }
-            .bridge-signup-options summary { cursor: pointer; overflow-wrap: anywhere; color: #98d6f8; padding: 5px 0; }
-            .bridge-signup-options button { padding: 5px 0; }
-            .bridge-signup-options .bridge-field { margin-top: 6px; }
             .bridge-signup-hint, .bridge-signup-form small { color: #aabed0; font-size: 12px; }
             .bridge-signup-form .bridge-feedback small { display: block; overflow-wrap: anywhere; }
-            .bridge-signup-privacy { justify-self: start; }
-            .bridge-signup-back { align-self: center; }
+            .bridge-signup-form .bridge-alias-status { min-height: 18px; }
+            .bridge-signup-form .bridge-alias-status[data-status="available"] { color: #75eda7; font-weight: 700; }
+            .bridge-signup-form .bridge-alias-status[data-status="taken"] { color: #ff979e; font-weight: 700; }
+            .bridge-signup-footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 14px; }
+            .bridge-signup-footer .bridge-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
           `}</style>
         </BridgeAuthShell>
       ) : (
-        <>
-          <style>{`
-            .signup-verification-page * { box-sizing: border-box; min-width: 0; }
-            .signup-verification-page input:focus-visible { outline: 2px solid #8bd7ff; outline-offset: 3px; }
-            .signup-verification-page button:focus-visible { outline: 2px solid #c3edff; outline-offset: 3px; }
-          `}</style>
-          <div className="signup-verification-page" style={styles.container}>
-            {/* ═══════════════════════════════════════════════════════════════
-                        EMAIL PENDING — ENTER VERIFICATION CODE
-                        ═══════════════════════════════════════════════════════════════ */}
-            {step === 'email_pending' && (
-              <div style={styles.successContainer}>
-                <div style={styles.verificationIcon} aria-hidden="true"><Mail size={36} strokeWidth={1.5} /></div>
-
-                <h2 style={styles.successTitle}>Verify Your Email</h2>
-
-                <p style={styles.emailPendingText}>Enter The Six-Digit Verification Code Sent To:</p>
-                <p style={styles.emailHighlight}>{formData.email}</p>
-                <p style={styles.emailHint}>If You Do Not See The Code In Your Inbox, Check Your Spam Or Junk Folder.</p>
-
-                {/* THE OTP STEP HAD NO ERROR SURFACE AT ALL (fixed 2026-08-25).
-                    handleVerifyCode runs only here and sets errors for an
-                    incomplete code and for a rejected one, but the page's only
-                    `{error && ...}` render lives inside the `info` branch —
-                    so a wrong verification code produced NOTHING: the button
-                    stopped spinning and that was the entire feedback. */}
-                {error && (
-                  <div style={styles.errorBox} role="alert">
-                    {error}
-                    {errorDetail && (
-                      <div style={{ marginTop: 6, fontSize: '12px', opacity: 0.85 }}>
-                        {errorDetail}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <p style={styles.emailHint}>Already Have An Account?{' '}<button type="button" onClick={signInToExistingAccount} style={styles.resendLink}>Sign In</button></p>
-                <p id="signup-code-help" style={styles.emailHint}>Use Every Digit In Your Latest Email. You Can Paste The Full Code.</p>
-                <form onSubmit={handleVerifyCode} style={styles.otpForm}>
-                  <div style={styles.inputGroup}>
-                    <label htmlFor="signup-email-code" style={styles.label}>Email Verification Code</label>
-                    <input
-                      id="signup-email-code"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      aria-describedby="signup-code-help"
-                      value={verificationCode}
-                      onChange={(e) =>
-                        setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                      }
-                      placeholder="Enter Code"
-                      style={{
-                        ...styles.inputSingle,
-                        textAlign: 'center',
-                        width: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        fontSize: 'clamp(20px, 5vw, 28px)',
-                        fontFamily: 'Inter, sans-serif',
-                        fontVariantNumeric: 'tabular-nums',
-                        letterSpacing: verificationCode ? '0.18em' : '0.02em',
-                        background: 'linear-gradient(180deg, #02060b, #111f2c)',
-                        border: '1px solid #4b6c88',
-                        borderRadius: 12,
-                        boxShadow: 'inset 0 3px 8px #000, 0 1px 0 #657c90',
-                      }}
-                      maxLength={6}
-                      autoComplete="one-time-code"
-                      autoFocus
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    style={{
-                      ...styles.submitButton,
-                      opacity: verifying || !isEmailVerificationCode(verificationCode) ? 0.7 : 1,
-                    }}
-                    disabled={verifying || !isEmailVerificationCode(verificationCode)}
-                  >
-                    {verifying ? 'Verifying...' : 'Verify Email'}
-                  </button>
-                </form>
-
-                <div style={styles.profileSummary}>
-                  <div style={styles.profileRow}>
-                    <span style={styles.profileLabel}>Alias Reserved</span>
-                    <span style={styles.profileValue}>{formData.pokerAlias}</span>
-                  </div>
-                  <div style={styles.profileRow}>
-                    <span style={styles.profileLabel}>Location</span>
-                    <span style={styles.profileValue}>
-                      {formData.city}, {formData.outsideUs ? formData.country : formData.state}
-                    </span>
-                  </div>
+        <BridgeAuthShell title={step === 'success' ? 'Welcome To Smarter.Poker!' : 'Verify Your Email'}>
+          {step === 'email_pending' && (
+            <div className="bridge-verification">
+              <p className="bridge-verification-address">
+                <Mail size={24} strokeWidth={1.6} aria-hidden="true" />
+                <span>We Sent A Six-Digit Code To <strong>{formData.email}</strong></span>
+              </p>
+              <form onSubmit={handleVerifyCode}>
+                <div className="bridge-field">
+                  <label htmlFor="signup-email-code">Email Verification Code</label>
+                  <input
+                    id="signup-email-code"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    autoFocus
+                    value={verificationCode}
+                    onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter Code"
+                    aria-describedby="signup-code-help"
+                  />
+                  <small id="signup-code-help">Enter Or Paste The Code From Your Latest Email.</small>
                 </div>
-
-                {resendNote && (
-                  <p style={styles.emailHint} role="status">
-                    {resendNote}
-                  </p>
-                )}
-                <p style={styles.emailHint}>
-                  Didn't Receive It? Check Your Spam Folder, Or{' '}
-                  <button
-                    type="button"
-                    onClick={handleResendCode}
-                    disabled={resending || resendIn > 0}
-                    style={{
-                      ...styles.resendLink,
-                      opacity: resending || resendIn > 0 ? 0.6 : 1,
-                    }}
-                  >
-                    {resending
-                      ? 'Sending...'
-                      : resendIn > 0
-                        ? `Resend Code In ${resendIn}s`
-                        : 'Resend Code'}
-                  </button>
-                  {' '}Or{' '}
-                  <button type="button" onClick={() => { goToFormStep(1); setStep('info'); }} style={styles.resendLink}>
-                    Change Email
-                  </button>
-                </p>
+                {error && <div className="bridge-feedback" role="alert">{error}{errorDetail && <small>{errorDetail}</small>}</div>}
+                <button type="submit" className="bridge-primary" disabled={verifying || !isEmailVerificationCode(verificationCode)}>
+                  {verifying ? 'Verifying…' : 'Verify Email'}
+                </button>
+              </form>
+              <p className="bridge-verification-help">If You Do Not See The Code In Your Inbox, Check Your Spam Or Junk Folder.</p>
+              {resendNote && <p className="bridge-feedback" role="status">{resendNote}</p>}
+              <div className="bridge-verification-actions">
+                <button type="button" className="bridge-link" onClick={handleResendCode} disabled={resending || resendIn > 0}>
+                  {resending ? 'Sending…' : resendIn > 0 ? `Resend Code In ${resendIn}s` : 'Resend Code'}
+                </button>
+                <button type="button" className="bridge-link" onClick={() => { goToFormStep(1); setStep('info'); }}>Change Email</button>
               </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════════════════
-                        SUCCESS — ACCOUNT CREATED
-                        ═══════════════════════════════════════════════════════════════ */}
-            {step === 'success' && (
-              <SignupWelcome
-                playerNumber={assignedPlayerNumber}
-                alias={formData.pokerAlias}
-                city={formData.city}
-                state={formData.outsideUs ? formData.country : formData.state}
-                onContinue={() => window.location.assign(signupClubPath || signupContinueNext(null))}
-                onVerifyPhone={async () => {
-                  const rawBtnRedirect = Array.isArray(router.query?.redirect)
-                    ? router.query.redirect[0]
-                    : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
-                  const rawBtnPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
-                  const btnPt =
-                    (typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawBtnPt) : null) ||
-                    (typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : null);
-                  const clubNext = signupClubPath || await resolveSignupClubPath(
-                    { access_token: getAccessToken() },
-                    rawBtnRedirect
-                  );
-                  const next = signupContinueNext(clubNext);
-                  router.push(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}${btnPt ? `&pt=${encodeURIComponent(btnPt)}` : ''}`);
-                }}
-              />
-            )}
-
-
-          </div>
-
-        </>
+              <p className="bridge-foot">Already Have An Account? <button type="button" className="bridge-link" onClick={signInToExistingAccount}>Sign In</button></p>
+              <style jsx>{`
+                .bridge-verification-address { margin: 0 0 1.2rem; display: flex; align-items: center; gap: .8rem; }
+                .bridge-verification-address :global(svg) { color: #81daff; flex: none; }
+                .bridge-verification-address strong { display: block; overflow-wrap: anywhere; color: #e6f9ff; }
+                .bridge-verification small, .bridge-verification-help { color: #b5c7d2; font-size: .86rem; line-height: 1.5; }
+                #signup-code-help { font-family: Arial, Helvetica, sans-serif; font-size: clamp(.8125rem, 3.35vw, .875rem); letter-spacing: -.012em; }
+                @media (max-width: 345px) { #signup-code-help { margin-inline: -8px; text-align: center; } }
+                .bridge-feedback small { display: block; }
+                .bridge-verification-help { margin: 1.1rem 0 .15rem; }
+                .bridge-verification-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+                .bridge-verification-actions button, .bridge-foot button { min-height: 44px; }
+                .bridge-verification-actions button:disabled { color: #aab9c2; cursor: default; text-decoration: none; }
+                .bridge-foot { border-top: 1px solid #3c5361; margin: .2rem 0 0; padding-top: .3rem; }
+              `}</style>
+            </div>
+          )}
+          {step === 'success' && (
+            <SignupWelcome
+              playerNumber={assignedPlayerNumber}
+              alias={formData.pokerAlias}
+              city={formData.city}
+              state={formData.outsideUs ? formData.country : formData.state}
+              onContinue={() => window.location.assign(signupClubPath || signupContinueNext(null))}
+              onVerifyPhone={async () => {
+                const rawBtnRedirect = Array.isArray(router.query?.redirect)
+                  ? router.query.redirect[0]
+                  : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
+                const rawBtnPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
+                const btnPt =
+                  (typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawBtnPt) : null) ||
+                  (typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : null);
+                const clubNext = signupClubPath || await resolveSignupClubPath(
+                  { access_token: getAccessToken() },
+                  rawBtnRedirect
+                );
+                const next = signupContinueNext(clubNext);
+                router.push(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}${btnPt ? `&pt=${encodeURIComponent(btnPt)}` : ''}`);
+              }}
+            />
+          )}
+        </BridgeAuthShell>
       )}
     </>
   );
 }
-
-const styles = {
-  container: {
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'radial-gradient(ellipse at 50% 0%, #17324b 0%, #03080e 55%, #010306 100%)',
-    width: '100%',
-    boxSizing: 'border-box',
-    minWidth: 0,
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    position: 'relative',
-    padding: 'max(32px, env(safe-area-inset-top)) 16px max(96px, env(safe-area-inset-bottom))',
-  },
-  errorBox: {
-    padding: '12px 16px',
-    background: 'rgba(240, 40, 73, 0.15)',
-    border: '1px solid rgba(240, 40, 73, 0.3)',
-    borderRadius: '8px',
-    color: '#F02849',
-    fontSize: '13px',
-    marginBottom: '20px',
-    textAlign: 'center',
-  },
-  otpForm: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-    width: '100%',
-    marginTop: '12px',
-    marginBottom: '20px',
-  },
-  inputGroup: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
-  },
-  label: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '13px',
-    fontWeight: 500,
-    color: '#B0B3B8',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  inputSingle: {
-    padding: '12px 14px',
-    background: '#3A3B3C',
-    border: '1px solid #3E4042',
-    borderRadius: '6px',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '15px',
-    color: '#E4E6EB',
-    outline: 'none',
-    transition: 'border-color 0.2s ease',
-  },
-  submitButton: {
-    padding: '14px',
-    background: 'linear-gradient(180deg, #38a4ff, #1465ce)',
-    border: '1px solid #70c8ff',
-    boxShadow: 'inset 0 1px 0 #c1e9ff, inset 0 -3px 0 #084288, 0 8px 20px #000',
-    borderRadius: '12px',
-    color: '#FFFFFF',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '15px',
-    fontWeight: 600,
-    cursor: 'pointer',
-    transition: 'background 0.2s ease',
-    marginTop: '8px',
-  },
-  successContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '16px',
-    width: '100%',
-    maxWidth: 460,
-    minWidth: 0,
-    boxSizing: 'border-box',
-    padding: '28px clamp(18px, 5vw, 30px)',
-    borderRadius: 22,
-    border: '1px solid #586f83',
-    background: 'linear-gradient(145deg, #283b4c 0%, #0c1620 19%, #04090f 72%, #152536 100%)',
-    boxShadow: 'inset 0 1px 0 #93aabb, inset 0 -2px 0 #020508, 0 24px 64px #000',
-  },
-  verificationIcon: {
-    width: 76, height: 76, display: 'grid', placeItems: 'center',
-    borderRadius: 20, color: '#bceaff', border: '1px solid #6c95b3',
-    background: 'linear-gradient(145deg, #49677d, #112433 55%, #06101a)',
-    boxShadow: 'inset 0 1px 0 #c8e6f7, inset 0 -2px 0 #02070c, 0 12px 24px #000',
-  },
-  successTitle: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '24px',
-    fontWeight: 700,
-    color: '#E4E6EB',
-    textAlign: 'center',
-    marginBottom: '8px',
-  },
-  profileSummary: {
-    width: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    padding: '16px',
-    background: 'linear-gradient(180deg, #182937, #0a121c)',
-    borderRadius: '12px',
-    border: '1px solid #3f586d',
-    boxShadow: 'inset 0 1px 0 #4b6376',
-  },
-  profileRow: {
-    gap: 12,
-    flexWrap: 'wrap',
-    overflowWrap: 'anywhere',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  profileLabel: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '12px',
-    color: '#B0B3B8',
-  },
-  profileValue: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '13px',
-    fontWeight: 600,
-    color: '#E4E6EB',
-  },
-  // ─────────────────────────────────────────────────────────────────────────
-  // RESTRICTED STATE NOTICE STYLES
-  // ─────────────────────────────────────────────────────────────────────────
-  emailPendingText: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '14px',
-    color: '#B0B3B8',
-    textAlign: 'center',
-    marginBottom: '8px',
-  },
-  emailHighlight: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: '16px',
-    fontWeight: 600,
-    textAlign: 'center',
-    marginBottom: '4px',
-    maxWidth: '100%',
-    overflowWrap: 'anywhere',
-    color: '#8bd7ff',
-  },
-  emailHint: {
-    marginTop: '16px',
-    fontSize: '12px',
-    color: '#B0B3B8',
-    textAlign: 'center',
-  },
-  resendLink: {
-    background: 'none',
-    border: 'none',
-    color: '#1877F2',
-    fontSize: '12px',
-    cursor: 'pointer',
-    textDecoration: 'underline',
-    padding: 0,
-  },
-  // ─────────────────────────────────────────────────────────────────────────
-  // SOCIAL SIGN-IN STYLES
-  // ─────────────────────────────────────────────────────────────────────────
-};

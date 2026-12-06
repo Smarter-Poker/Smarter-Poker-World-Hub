@@ -1464,6 +1464,18 @@ const nextConfig = {
         permanent: true,
       },
       // Short-form auth URLs → canonical auth routes
+      // Older player and crew share links pointed at the homepage. A referred
+      // visitor goes straight to account creation, keeping the original query.
+      // Ordinary campaign links still open their own landing experience.
+      ...['/', '/start', '/start/signup'].flatMap(source => [
+        { key: 'ref', value: '(?:(?!0+$)[0-9]{1,9}|[Kk][Ii][Nn][Gg][Ff][Ii][Ss][Hh]|(?![Rr][Ee][Dd][Dd][Ii][Tt]-)[A-Za-z0-9]{1,16}-[A-Za-z0-9]{1,16})' },
+        { key: 'invite', value: '[A-Za-z0-9]{7,8}' },
+      ].map(({ key, value }) => ({
+        source,
+        has: [{ type: 'query', key, value }],
+        destination: '/auth/sign' + 'up',
+        permanent: false,
+      }))),
       { source: '/login', destination: '/auth/login', permanent: true },
       { source: '/auth/sign' + 'in', destination: '/auth/login', permanent: true },
       { source: '/signup', destination: '/auth/sign' + 'up', permanent: true },

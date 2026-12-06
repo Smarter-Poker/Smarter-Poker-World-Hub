@@ -71,6 +71,10 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"etag": 'W/"ec-compact"'}, {"success": True, "events": [{"event_name": "Daily NLH"}], "meta": {"degraded": False}}
                 if url.endswith("/poker-series/guides"):
                     return 200, {"content-type": "text/html"}, "<!doctype html><html><title>Poker Series Guides</title></html>"
+                if "/api/og/passport-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/hub/poker-near-me/compare?format=md" in url:
+                    return 200, {"content-type": "text/markdown; charset=utf-8"}, "# Compare US Poker Rooms Side By Side\n"
                 if "/api/poker/checkins" in url:
                     return 200, {}, {"success": True, "checkins": [{"id": 1, "user_name": "Alice"}]}
                 if "/api/poker/follow" in url:

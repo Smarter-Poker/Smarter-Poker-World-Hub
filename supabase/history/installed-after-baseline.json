@@ -1129,6 +1129,24 @@
       "sha256": "3db32402f7303d503698863d5311c1ec888439043efbc7c9956298a8f8cb6951",
       "installedVersion": "20261206181000",
       "installedName": "reddit_welcome_grants"
+    },
+    {
+      "path": "supabase/migrations/20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql",
+      "sha256": "668b1dc4d1334757e7faa6145cf0d2e0b5dfe26298244e6cffcba8a04febe803",
+      "installedVersion": "20261206190500",
+      "installedName": "training_cache_soft_quarantine_and_fast_drift_audit"
+    },
+    {
+      "path": "supabase/migrations/20261206202614_unlimited_arena_player_invites.sql",
+      "sha256": "e11e490b4686965adafff3ebb6ad8013bbaab16f5824065a4003390b562fa47f",
+      "installedVersion": "20261206210313",
+      "installedName": "unlimited_arena_player_invites"
+    },
+    {
+      "path": "supabase/migrations/20261206203400_keep_selected_signup_alias.sql",
+      "sha256": "40133e6f665b9b485b4a7bc9f817e7391d8f74c69bf4f8fd16a6bacabee4388b",
+      "installedVersion": "20261206210325",
+      "installedName": "keep_selected_signup_alias"
     }
   ]
 }

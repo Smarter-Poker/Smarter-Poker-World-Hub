@@ -12,7 +12,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { resolveNicknameQuery, parseSmartDiscoveryQuery } from '../../lib/poker-near-me/smartSearch.mjs';
+import { resolveNicknameQuery, parseSmartDiscoveryQuery, suggestDidYouMean } from '../../lib/poker-near-me/smartSearch.mjs';
 import { resolvePokerSearchQuery, findNearestFallbackVenues } from '../../lib/poker-near-me/searchIntelligence.mjs';
 import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
@@ -783,6 +783,14 @@ export default function GlobalSearchOverlay({
       if (e.key === 'Escape' && !e.defaultPrevented) {
         if (detailItem) setDetailItem(null);
         else onClose?.();
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !detailItem) {
+        const tag = String(e.target?.tagName || '').toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !e.target?.isContentEditable) {
+          e.preventDefault();
+          inputRef.current?.focus();
+        }
       }
     };
     document.addEventListener('keydown', handleKey);
@@ -1740,23 +1748,42 @@ export default function GlobalSearchOverlay({
               )}
 
               {!isLoading && !searchError && !hasResults && (
-                <div className="gso-empty" role="status">
+                <div className="gso-empty" role="status" aria-live="polite">
                   <PokerNearMeConsoleIcon name="search" className="gso-empty__icon" />
                   <p className="gso-empty__title">No Results Found</p>
                   <p className="gso-empty__copy">Try A Different City, Venue Name, Or Tour. We Log Searches That Find Nothing So We Know Where To Add Coverage.</p>
+                  {(() => {
+                    const didYouMean = suggestDidYouMean(localQuery, POPULAR_CITIES.map((c) => c.label), 3);
+                    if (!didYouMean.length) return null;
+                    return (
+                      <div className="gso-did-you-mean" data-testid="gso-did-you-mean">
+                        <span className="gso-did-you-mean__label">Did You Mean:</span>
+                        {didYouMean.map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            className="gso-did-you-mean__chip"
+                            onClick={() => handleSubmit(null, suggestion)}
+                          >
+                            {suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <DiscoveryNextSteps kind={lastNoResultKind} context="empty" />
                 </div>
               )}
 
               {!isLoading && !searchError && missingFilterCoverage > 0 && (
-                <div className="gso-empty" role="status">
+                <div className="gso-empty" role="status" aria-live="polite">
                   <p className="gso-empty__title">Incomplete Game Coverage</p>
                   <p className="gso-empty__copy">{missingFilterCoverage} Venues Have Missing Game Or Stakes Information. Unknown Listings Are Not Confirmed Matches. Availability Is Not A Live Table Count.</p>
                 </div>
               )}
 
               {!isLoading && hasResults && (
-                <div className="gso-summary" role="status">
+                <div className="gso-summary" role="status" aria-live="polite">
                   <p className="gso-summary__line">
                     <span className="gso-summary__count">{totalResults} {totalResults === 1 ? 'Result' : 'Results'}</span>
                     {' For '}

@@ -56,7 +56,7 @@ export async function uploadBankrollImage(supabase, userId, blob, contentType = 
 
     const { error } = await supabase.storage
         .from(BANKROLL_BUCKET)
-        .upload(path, blob, { contentType, upsert: false });
+        .upload(path, blob, { contentType, cacheControl: '31536000', upsert: false });
 
     if (error) throw error;
 

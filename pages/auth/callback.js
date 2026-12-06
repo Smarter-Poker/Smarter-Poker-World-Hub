@@ -439,14 +439,15 @@ export default function AuthCallback() {
                 // code in signup.js): src/lib/pendingSignupCodes.mjs. Started
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
+                const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
-                        userId: user.id,
+                        userId: user.id, skipReferral: bridgeSignup,
                     }).catch(() => null)
                     : Promise.resolve(null);
                 const growthDone = session?.access_token
-                    ? redeemGrowthOffers({ accessToken: session.access_token }).catch(() => null)
+                    ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
 
                 // ── 6.6 Claim the club invite this account came from ──
@@ -473,7 +474,7 @@ export default function AuthCallback() {
                     // The signup invite (metadata) belongs to a young account
                     // only; an older account claims what this browser holds now,
                     // so a new invite it just opened is never shadowed.
-                    const pending = readPendingInvite();
+                    const pending = bridgeSignup ? null : readPendingInvite();
                     const invite = youngAccount && metaCode
                         ? { code: metaCode, firstSeen: Number.isFinite(metaSeen) ? metaSeen : Date.now() }
                         : pending;
@@ -591,11 +592,13 @@ export default function AuthCallback() {
                         try {
                             await fetch('/api/profile/signup-details', { method: 'POST',
                                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-                                body: JSON.stringify({ action: 'begin', accountId: user.id, next }),
+                                body: JSON.stringify({ action: 'begin', accountId: user.id, next, referralExpected: router.query.signup_referral || null }),
                             });
                         } catch { /* Continue to Profile Details for a visible retry. */ }
                     }
                     const params = new URLSearchParams({ profile: 'social', next });
+                    const expectedReferral = user.app_metadata?.signup_referral?.code || router.query.signup_referral;
+                    if (typeof expectedReferral === 'string') params.set('signup_referral', expectedReferral);
                     await router.replace(`/auth/signup?${params}`);
                     return;
                 }

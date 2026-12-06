@@ -101,5 +101,6 @@ test('CRO Law 4: training/play renders non-empty SSR H1, starting hands include 
 
   const signupSrc = read('pages/auth/signup.js');
   assert.match(signupSrc, /Continue With Google/, 'signup.js must display prominent 1-tap Continue With Google CTA');
-  assert.match(signupSrc, /Have A Promo Or Referral Code\?/, 'signup.js must collapse optional promo terms behind an expandable toggle');
+  assert.doesNotMatch(signupSrc, /Have A Promo Code\?|name="promoCode"/, 'profile details only shows an offer delivered by a campaign link');
+  assert.match(signupSrc, /rememberPromoSignupToken/, 'campaign-linked signup tokens remain supported');
 });

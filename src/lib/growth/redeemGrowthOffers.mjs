@@ -7,6 +7,7 @@ import { readArenaInvite } from './arenaReferral.mjs';
 
 export async function redeemGrowthOffers({
     accessToken,
+    skipArena = false,
     fetchImpl = typeof fetch === 'function' ? fetch : null,
     storage = typeof localStorage !== 'undefined' ? localStorage : null,
 } = {}) {
@@ -25,7 +26,7 @@ export async function redeemGrowthOffers({
 
     const [reddit, referral] = await Promise.all([
         post('/api/growth/reddit-welcome', {}),
-        post('/api/growth/arena-referral', { action: 'bind', code }),
+        skipArena ? Promise.resolve('skipped') : post('/api/growth/arena-referral', { action: 'bind', code }),
     ]);
     return { reddit, referral };
 }

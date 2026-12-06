@@ -20,14 +20,14 @@ export const START_QUIZ = Object.freeze([
   Object.freeze({
     id: 'bubble-call-price',
     kicker: 'Hand 2',
-    prompt: 'You Cover The Short Stack Near The Bubble. They Move All In. What Do You Price First?',
+    prompt: 'The Big Stack Has You Covered And Moves All In Near The Bubble. What Matters Most Before You Call?',
     options: Object.freeze([
       'The Tournament Life You Lose If You Call And Lose.',
       'Only The Chips You Would Add.',
       'Only How Many Players Are Left.',
     ]),
     answerIndex: 0,
-    explanation: 'Calling Off A Stack Near The Bubble Gives Up Your Whole Tournament Life. That Cost Comes Before The Chips You Would Add.',
+    explanation: 'If You Call And Lose, You Are Out. Weigh That Risk Against The Chips You Could Win.',
   }),
   Object.freeze({
     id: 'bubble-big-stack',

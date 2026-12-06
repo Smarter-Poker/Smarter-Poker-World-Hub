@@ -37,3 +37,12 @@ export default function BridgeAuthShell({ title, step, children }) {
     </div>
   );
 }
+
+export function BridgeInviteHandoff({ title, signupHref }) {
+  return (
+    <BridgeAuthShell title={title}>
+      <p className="bridge-feedback" role="status">Opening Your Invitation…</p>
+      <a className="bridge-primary" href={signupHref}>Continue To Sign Up</a>
+    </BridgeAuthShell>
+  );
+}

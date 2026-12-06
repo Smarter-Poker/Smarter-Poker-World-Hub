@@ -1341,7 +1341,7 @@ function LiveGamesFeed({
                                 onClick={() => setInternalFilterSort(key)}
                                 aria-pressed={active ? 'true' : 'false'}
                                 style={{
-                                    minHeight: 36, padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                                    minHeight: 44, padding: '8px 14px', borderRadius: 8, fontSize: 13, fontWeight: 700,
                                     cursor: 'pointer', fontFamily: 'inherit',
                                     background: active ? 'rgba(53,189,244,0.16)' : 'rgba(255,255,255,0.04)',
                                     border: active ? '1px solid rgba(53,189,244,0.45)' : '1px solid rgba(255,255,255,0.1)',

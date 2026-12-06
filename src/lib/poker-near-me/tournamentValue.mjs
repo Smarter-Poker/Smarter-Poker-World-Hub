@@ -478,6 +478,67 @@ export function buildItineraryIcs(title, events = []) {
 }
 
 /**
+ * Estimate realistic tournament duration in hours based on blind level length
+ * and starting stack depth. Returns null when structure details are unpublished.
+ */
+export function estimateTournamentDuration(tournament) {
+  if (!tournament || typeof tournament !== 'object') return null;
+  const name = String(tournament.event_name || tournament.tournament_name || tournament.name || '').toLowerCase();
+  const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
+  const blindMins = Number(tournament.level_duration_minutes) || (blindMatch ? Number.parseInt(blindMatch[1], 10) : null);
+  const stackInfo = computeStartingStackBBs(tournament.starting_stack ?? tournament.starting_chips);
+
+  if (/\bsuper\s*turbo\b|\bhyper\b/.test(name)) {
+    return { minHours: 2, maxHours: 3.5, label: 'Est. 2-3.5 Hrs', pace: 'Hyper Turbo' };
+  }
+  if (!blindMins && !stackInfo) return null;
+  const mins = blindMins || 20;
+  const bbs = stackInfo?.bbs || 150;
+  // Typical daily MTT runs ~16-22 levels; deeper stacks add ~2-4 levels
+  const baseLevels = bbs >= 250 ? 22 : bbs >= 180 ? 19 : 16;
+  const rawHours = (baseLevels * mins) / 60;
+  const minHours = Math.max(2, Math.round(rawHours * 0.8 * 2) / 2);
+  const maxHours = Math.min(14, Math.max(minHours + 1, Math.round(rawHours * 1.15 * 2) / 2));
+  return {
+    minHours,
+    maxHours,
+    label: `Est. ${minHours}-${maxHours} Hrs`,
+    pace: mins <= 15 ? 'Turbo' : mins >= 30 ? 'Deepstack' : 'Standard',
+  };
+}
+
+/**
+ * Compute overlay indicator from published guarantee, buy-in, and (when present) live entries.
+ */
+export function computeOverlayIndicator(tournament) {
+  if (!tournament || typeof tournament !== 'object') return null;
+  const gtd = Number(tournament.guaranteed ?? tournament.guarantee ?? 0);
+  const buyin = Number(tournament.buy_in ?? tournament.buyin ?? 0);
+  if (!Number.isFinite(gtd) || !Number.isFinite(buyin) || gtd <= 0 || buyin <= 0) return null;
+  const cover = computeEntriesToCover(gtd, buyin);
+  if (!cover) return null;
+  const currentEntries = Number(tournament.current_entries ?? tournament.entries ?? NaN);
+  if (Number.isFinite(currentEntries) && currentEntries > 0 && currentEntries < cover.entries) {
+    const deficit = Math.max(0, Math.round(gtd - currentEntries * buyin));
+    return {
+      status: 'active_overlay',
+      entriesNeeded: cover.entries,
+      deficit,
+      label: `Overlay Alert ($${deficit.toLocaleString()} Short)`,
+    };
+  }
+  if (cover.entries >= 120 && gtd >= 15000) {
+    return {
+      status: 'high_overlay_potential',
+      entriesNeeded: cover.entries,
+      deficit: null,
+      label: `High Overlay Potential (${cover.entries} To Cover)`,
+    };
+  }
+  return null;
+}
+
+/**
  * Compute concise, player-actionable structure & value badges for a tournament row.
  * Zero-dependency, deterministic, Title Case labels (no em dashes).
  * Returns at most 3 high-signal badges so cards stay scannable on mobile.

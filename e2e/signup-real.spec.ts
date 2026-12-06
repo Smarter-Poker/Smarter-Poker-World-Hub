@@ -47,6 +47,17 @@ function probeEmail(prefix: string): string {
     return `${prefix}-${ts}-${rand}@${PROBE_DOMAIN}`;
 }
 
+test('legacy player and crew links open signup with the original attribution', async ({ request }) => {
+    for (const entry of ['/?ref=1&utm_source=club', '/?ref=KingFish', '/start/signup?ref=SP-56737B', '/start?invite=ZG9YGMZ']) {
+        const response = await request.get(entry, { maxRedirects: 0 });
+        expect(response.status()).toBe(307);
+        const signup = new URL(response.headers().location, response.url());
+        expect(signup.origin).toBe(new URL(response.url()).origin);
+        expect(signup.pathname).toBe('/auth/signup');
+        expect(signup.search).toBe(new URL(response.url()).search);
+    }
+});
+
 test.describe('Real signup — preview-deploy gate', () => {
     let createdUserId: string | null = null;
 

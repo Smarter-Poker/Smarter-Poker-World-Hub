@@ -11,6 +11,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import {
+  DRIFT_AUDIT_ALERT_NAME,
+  DRIFT_AUDIT_ALERT_SOURCE,
+  DRIFT_AUDIT_JOB_PATH,
+  handleTrainingCacheDriftAudit,
+} from '../src/lib/training/driftAuditCron.mjs';
 
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
@@ -45,4 +51,180 @@ test('newest fn_training_record_answer_cache_event_v1 synchronizes active cache 
   assert.ok(file >= '20261206170000', `newest fn_training_record_answer_cache_event_v1 is ${file}`);
   assert.match(sql, /ELSIF v_cache\.id IS NOT NULL THEN/);
   assert.match(sql, /UPDATE public\.training_question_cache c\s+SET answered_count = coalesce\(c\.answered_count, 0\) \+ 1/);
+});
+
+test('newest fn_training_cache_quarantine_invalid soft-retires rows with event receipts and hard-deletes only zero-event rows', () => {
+  const { file, sql } = newestDefining(
+    /CREATE OR REPLACE FUNCTION public\.fn_training_cache_quarantine_invalid\(\)/
+  );
+  assert.ok(file >= '20261206190500', `newest fn_training_cache_quarantine_invalid is ${file}`);
+  assert.match(sql, /LIMIT 200/);
+  assert.match(sql, /JOIN batch b ON b\.id = c\.id/);
+  assert.match(sql, /SET quality_status = 'retired'/);
+  assert.match(sql, /AND EXISTS \(\s*SELECT 1\s*FROM public\.training_question_events e\s*WHERE e\.question_id = c\.question_id\s*\)/);
+  assert.match(sql, /DELETE FROM public\.training_question_cache c[\s\S]*AND NOT EXISTS \(\s*SELECT 1\s*FROM public\.training_question_events e\s*WHERE e\.question_id = c\.question_id\s*\)/);
+});
+
+test('newest fn_training_cache_run_drift_audit sweeps recent 26-hour events and stamps on every run', () => {
+  const { file, sql } = newestDefining(
+    /CREATE OR REPLACE FUNCTION public\.fn_training_cache_run_drift_audit\(/
+  );
+  assert.ok(file >= '20261206190500', `newest fn_training_cache_run_drift_audit is ${file}`);
+  assert.match(sql, /v_recent_cutoff timestamptz := now\(\) - interval '26 hours'/);
+  assert.match(sql, /WITH recent_events AS MATERIALIZED \(/);
+  assert.match(sql, /WHERE e\.occurred_at >= v_recent_cutoff/);
+  assert.match(sql, /c\.contract_stamped_at >= v_recent_cutoff/);
+  assert.match(sql, /'recentCounterWindowHours', 26/);
+});
+
+function makeRes() {
+  const headers = {};
+  return {
+    statusCode: null,
+    body: null,
+    headers,
+    setHeader(k, v) { headers[k] = v; },
+    status(code) {
+      this.statusCode = code;
+      return {
+        json: (payload) => {
+          this.body = payload;
+          return this;
+        },
+      };
+    },
+  };
+}
+
+test('drift-audit cron route enforces CRON_SECRET auth in both normal and verify-clear modes', async () => {
+  const res1 = makeRes();
+  await handleTrainingCacheDriftAudit(
+    { method: 'GET', headers: {}, query: {} },
+    res1,
+    { cronSecret: 'test-secret', getSupabase: () => { throw new Error('must not touch DB'); } },
+  );
+  assert.equal(res1.statusCode, 401);
+
+  const res2 = makeRes();
+  await handleTrainingCacheDriftAudit(
+    { method: 'GET', headers: { authorization: 'Bearer wrong' }, query: { mode: 'verify-clear' } },
+    res2,
+    { cronSecret: 'test-secret', getSupabase: () => { throw new Error('must not touch DB'); } },
+  );
+  assert.equal(res2.statusCode, 401);
+});
+
+test('drift-audit cron emits resolved heartbeat on healthy audit only when open firing alerts exist', async () => {
+  const recorded = [];
+  const healthyAudit = { runDate: '2026-12-06', status: 'healthy', findings: [], metrics: { counterDriftRows: 0 } };
+  const fakeSupabase = {
+    rpc: async (name) => {
+      assert.equal(name, 'fn_training_cache_run_drift_audit');
+      return { data: healthyAudit, error: null };
+    },
+  };
+
+  // Case 1: open firing alert exists -> resolved event emitted
+  const resOpen = makeRes();
+  await handleTrainingCacheDriftAudit(
+    { method: 'GET', headers: { authorization: 'Bearer test-secret' }, query: {} },
+    resOpen,
+    {
+      cronSecret: 'test-secret',
+      getSupabase: () => fakeSupabase,
+      findOpen: async () => [{ id: 453891, event_key: '1e970de0-43c3-4068-98bf-e40f571c968c' }],
+      record: async (events) => { recorded.push(...events); return [999001]; },
+    },
+  );
+  assert.equal(resOpen.statusCode, 200);
+  assert.equal(resOpen.body.healthy, true);
+  assert.deepEqual(resOpen.body.resolvedAlertIds, [999001]);
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].source, DRIFT_AUDIT_ALERT_SOURCE);
+  assert.equal(recorded[0].alertname, DRIFT_AUDIT_ALERT_NAME);
+  assert.equal(recorded[0].status, 'resolved');
+  assert.equal(recorded[0].event_key, '1e970de0-43c3-4068-98bf-e40f571c968c:resolved');
+  assert.equal(recorded[0].payload.jobname, DRIFT_AUDIT_JOB_PATH);
+  assert.equal(recorded[0].payload.resolves, '1e970de0-43c3-4068-98bf-e40f571c968c');
+
+  // Case 2: no open firing alerts -> no inbox spam
+  let recordCalled = false;
+  const resNone = makeRes();
+  await handleTrainingCacheDriftAudit(
+    { method: 'GET', headers: { authorization: 'Bearer test-secret' }, query: {} },
+    resNone,
+    {
+      cronSecret: 'test-secret',
+      getSupabase: () => fakeSupabase,
+      findOpen: async () => [],
+      record: async () => { recordCalled = true; return []; },
+    },
+  );
+  assert.equal(resNone.statusCode, 200);
+  assert.equal(recordCalled, false);
+  assert.deepEqual(resNone.body.resolvedAlertIds, []);
+});
+
+test('drift-audit verify-clear mode is read-only and emits resolved when latest run is healthy', async () => {
+  let rpcCalled = false;
+  const recorded = [];
+  const fakeSupabase = {
+    rpc: async () => { rpcCalled = true; return { data: null, error: null }; },
+    from: (table) => {
+      assert.equal(table, 'training_cache_audit_runs');
+      return {
+        select: () => ({
+          order: () => ({
+            limit: () => ({
+              maybeSingle: async () => ({
+                data: { run_date: '2026-12-06', status: 'healthy', metrics: {}, findings: [], run_count: 2 },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      };
+    },
+  };
+
+  const res = makeRes();
+  await handleTrainingCacheDriftAudit(
+    { method: 'GET', headers: { authorization: 'Bearer test-secret', 'x-audit-mode': 'verify-clear' }, query: {} },
+    res,
+    {
+      cronSecret: 'test-secret',
+      getSupabase: () => fakeSupabase,
+      findOpen: async () => [{ id: 453891, event_key: 'ep-123' }],
+      record: async (events) => { recorded.push(...events); return [999002]; },
+    },
+  );
+  assert.equal(rpcCalled, false, 'verify-clear must not call mutating audit RPC');
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.mode, 'verify-clear');
+  assert.deepEqual(res.body.resolvedAlertIds, [999002]);
+  assert.equal(recorded[0].status, 'resolved');
+  assert.equal(recorded[0].payload.verificationMode, 'verify-clear');
+});
+
+test('drift-audit cron returns 503 and never emits resolved when audit is unhealthy', async () => {
+  let recordCalled = false;
+  const res = makeRes();
+  await handleTrainingCacheDriftAudit(
+    { method: 'POST', headers: { authorization: 'Bearer test-secret' }, query: {} },
+    res,
+    {
+      cronSecret: 'test-secret',
+      getSupabase: () => ({
+        rpc: async () => ({
+          data: { runDate: '2026-12-06', status: 'warning', findings: [{ code: 'counter_reconciled', count: 1 }] },
+          error: null,
+        }),
+      }),
+      findOpen: async () => [{ id: 453891, event_key: 'ep-123' }],
+      record: async () => { recordCalled = true; return []; },
+    },
+  );
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.healthy, false);
+  assert.equal(recordCalled, false);
 });

@@ -135,7 +135,7 @@ function loginHandler(name, context, page = 'login') {
   const start = source.indexOf(`  const ${name} = async`);
   const end = source.indexOf('\n  };', start) + 5;
   return vm.runInNewContext(`(() => { ${source.slice(start,end)}; return ${name}; })()`, {
-    URL, console: {log(){},warn(){}}, isLoading: false, loading: false, oauthLoading: '',
+    referralEntry: { hasInput: false, initializing: false }, URL, console: {log(){},warn(){}}, isLoading: false, loading: false, oauthLoading: '',
     setIsLoading(){},setError(){},setErrorDetail(){},setOauthLoading(){},
     email:'test@example.invalid',password:'local-test-only',rememberMe:false,
     sessionStorage:{setItem(){}},localStorage:{removeItem(){}},

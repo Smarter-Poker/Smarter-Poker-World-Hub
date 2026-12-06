@@ -307,6 +307,8 @@ export default async function handler(req, res) {
           try {
               pool = new Pool({
                   ...cfg,
+                  max: 1,
+                  idleTimeoutMillis: 1000,
                   ssl: { rejectUnauthorized: false },
                   connectionTimeoutMillis: 10000,
                   statement_timeout: 10000, // Hard 10-second circuit breaker

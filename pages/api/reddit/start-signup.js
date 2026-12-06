@@ -17,6 +17,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import antiAbuse from '../../../src/lib/antiAbuse.js';
 import { validatePasswordLocal } from '../../../src/lib/passwordStrength.js';
+import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
+import { isAbortedAuthRequest } from '../../../src/lib/signupOutcome.mjs';
 import { resolveAnonKey, SUPABASE_URL_FALLBACK } from '../../../src/lib/supabaseKeys.js';
 import {
   ALIAS_RE,
@@ -71,7 +73,11 @@ function isDuplicateEmailError(err) {
     || code === 'user_already_exists'
     || msg.includes('already been registered')
     || msg.includes('already registered')
-    || msg.includes('already exists');
+    || (msg.includes('email') && msg.includes('already exists'));
+}
+
+function aliasConflict(res) {
+  return res.status(409).json({ ok: false, code: 'alias_taken', error: 'That Poker Alias Is Not Available.' });
 }
 
 export default async function handler(req, res) {
@@ -121,18 +127,8 @@ export default async function handler(req, res) {
 
     const supabaseAdmin = getSupabaseAdmin();
 
-    // Check reserved username & availability using the exact existing RPCs
-    const [{ data: isReserved }, { data: isAvailable, error: availErr }] = await Promise.all([
-      supabaseAdmin.rpc('is_reserved_username', { p_username: alias }),
-      supabaseAdmin.rpc('check_username_available', { p_username: alias }),
-    ]);
-
-    if (isReserved === true || (!availErr && isAvailable === false)) {
-      return res.status(409).json({
-        ok: false,
-        code: 'alias_taken',
-        error: 'That Poker Alias Is Already Taken.',
-      });
+    if (!(await signupAliasAvailable(supabaseAdmin, alias))) {
+      return aliasConflict(res);
     }
 
     const nowIso = new Date().toISOString();
@@ -161,6 +157,10 @@ export default async function handler(req, res) {
           error: 'That Email Already Has An Account. Use The Sign In Link Below.',
         });
       }
+      // GoTrue may hide a racing unique-username error behind a database error.
+      if ((createErr?.status >= 500 || createErr?.code === '23505') && !isAbortedAuthRequest(createErr)) {
+        if (await signupAliasAvailable(supabaseAdmin, alias) === false) return aliasConflict(res);
+      }
       return res.status(400).json({
         ok: false,
         code: 'create_failed',
@@ -170,13 +170,11 @@ export default async function handler(req, res) {
 
     const userId = created.user.id;
 
-    // Align profile with normal email signup shape (handle_new_user runs on INSERT,
-    // truncates username to 15 chars, and leaves social_profile_completed false).
+    // The auth trigger already claimed the exact alias in the account transaction.
     await Promise.all([
       supabaseAdmin
         .from('profiles')
         .update({
-          username: alias,
           social_profile_completed: true,
           age_verified: true,
           last_login: nowIso,

@@ -114,6 +114,18 @@ def audit_venues(venues: list[dict], *, limit: int = 50, workers: int = 12, time
     }
 
 
+def evaluate_link_health_thresholds(report: dict, max_dead_ratio: float | None = None, max_tls_errors: int | None = None) -> list[str]:
+    breaches: list[str] = []
+    checked = max(1, int(report.get("websites_checked") or 0))
+    dead_count = len(report.get("dead_websites") or [])
+    tls_count = len(report.get("tls_errors") or [])
+    if max_dead_ratio is not None and (dead_count / checked) > max_dead_ratio:
+        breaches.append(f"dead_ratio={dead_count / checked:.3f} exceeds max_dead_ratio={max_dead_ratio:.3f}")
+    if max_tls_errors is not None and tls_count > max_tls_errors:
+        breaches.append(f"tls_errors={tls_count} exceeds max_tls_errors={max_tls_errors}")
+    return breaches
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only Poker Near Me link and logo health auditor")
     parser.add_argument("--snapshot", default="data/poker-venue-directory-snapshot.json")
@@ -121,14 +133,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--timeout", type=float, default=8.0)
     parser.add_argument("--check-logos", action="store_true")
+    parser.add_argument("--max-dead-ratio", type=float, default=None)
+    parser.add_argument("--max-tls-errors", type=int, default=None)
     args = parser.parse_args(argv)
 
     snap_path = Path(args.snapshot)
     data = json.loads(snap_path.read_text(encoding="utf-8"))
     venues = data.get("venues", data) if isinstance(data, dict) else data
     report = audit_venues(venues, limit=args.limit, workers=args.workers, timeout=args.timeout, check_logos=args.check_logos)
+    breaches = evaluate_link_health_thresholds(report, max_dead_ratio=args.max_dead_ratio, max_tls_errors=args.max_tls_errors)
+    report["threshold_breaches"] = breaches
     print(json.dumps(report, indent=2))
-    return 0
+    return 1 if breaches else 0
 
 
 if __name__ == "__main__":

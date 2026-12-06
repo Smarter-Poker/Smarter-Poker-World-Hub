@@ -224,7 +224,7 @@ export default async function handler(req, res) {
               .from('custom-avatars')
               .upload(storagePath, transparentBuffer, {
                   contentType: 'image/png',
-                  cacheControl: '3600',
+                  cacheControl: '31536000',
                   upsert: true
               });
 

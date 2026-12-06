@@ -80,7 +80,7 @@ test('link-preview crawlers are not counted as opens', () => {
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('the /i/ page renders a preview card, sets the cookie and puts Create Account first', () => {
+test('the /i/ page preserves the sharing preview and forwards a guest to the signup screen', () => {
     const page = read('pages/i/[code].js');
     assert.match(page, /getServerSideProps/);
     assert.match(page, /og:image/);
@@ -89,8 +89,9 @@ test('the /i/ page renders a preview card, sets the cookie and puts Create Accou
     assert.match(page, /resolveInviteServer\(code, \{ countClick \}\)/);
     assert.ok(page.includes('>Sign Up</a>'));
     assert.ok(page.includes('>Sign In</a>'));
-    assert.match(page, /const loginHref = signupHref\.replace\('\/auth\/signup\?', '\/auth\/login\?'\)/);
-    assert.ok(page.indexOf('>Sign Up</a>') < page.indexOf('>Sign In</a>'));
+    assert.match(page, /const loginHref = signupHref\?\.replace\('\/auth\/signup\?', '\/auth\/login\?'\)/);
+    assert.match(page, /window\.location\.replace\(signupHref\)/);
+    assert.match(page, /signupHref: signupHrefForBinding\(referral\)/);
 });
 
 test('signup carries the invite into the account metadata', () => {

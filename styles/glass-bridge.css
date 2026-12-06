@@ -140,16 +140,31 @@
   border-radius: 7px; cursor: pointer; font-weight: 650; line-height: 1.2;
 }
 .bridge-panel .bridge-secondary { background: #122637; color: #e9f6ff; }
-.bridge-panel .bridge-google { color: #17212a; background: linear-gradient(#fff,#dfe5ec); }
-.bridge-panel .bridge-facebook { color: white; background: linear-gradient(#1969dc,#0c3a99); }
-.bridge-provider-mark { display: inline-flex; align-items: center; justify-content: center; width: 1.35em; height: 1.35em; }
-.bridge-google .bridge-provider-mark::before {
-  content: 'G'; font: bold 1.4em/1 Arial,sans-serif;
-  background: conic-gradient(#4285f4 0 92deg,#34a853 92deg 199deg,#fbbc05 199deg 243deg,#ea4335 243deg 311deg,#4285f4 311deg);
-  color: transparent; background-clip: text;
+.bridge-providers {
+  display: grid; gap: 14px; margin: 18px 0;
 }
-.bridge-facebook .bridge-provider-mark::before {
-  content:'f'; font: bold 1.23em/.98 Arial,sans-serif; border-radius: 50%; color: #1457ba; background: white; width: 1.08em; text-align: center; padding-top:.13em;
+.bridge-panel .bridge-provider {
+  position: relative; min-height: 50px; padding: 12px 40px; border-radius: 10px;
+  font-weight: 650; font-size: 1rem; line-height: 1.4; text-align: center;
+  box-shadow: 0 3px 6px #0005;
+}
+.bridge-panel .bridge-google { background: #fff; border-color: #aab1ba; color: #1f1f1f; }
+.bridge-panel .bridge-facebook { background: #1059ba; border-color: #659adf; color: #fff; }
+.bridge-provider-mark {
+  pointer-events: none; position: absolute; left: 15px; width: 20px; height: 20px;
+  background: center / contain no-repeat;
+}
+.bridge-google .bridge-provider-mark { background-image: url('/images/bridge/google-g.svg'); }
+.bridge-facebook .bridge-provider-mark { background-image: url('/images/bridge/facebook-f.svg'); }
+.bridge-panel .bridge-provider:enabled:hover { filter: brightness(.95); }
+.bridge-panel .bridge-provider:enabled:active { transform: translateY(1px); }
+@media (max-width: 385px) {
+  .bridge-auth-stage:has(.bridge-verification),
+  .bridge-auth-stage:has(.bridge-lobby-link) { padding-inline: 10px; }
+  .bridge-auth-stage:has(.bridge-verification) .bridge-masthead,
+  .bridge-auth-stage:has(.bridge-lobby-link) .bridge-masthead { margin-inline: -10px; }
+  .bridge-panel:has(.bridge-verification),
+  .bridge-panel:has(.bridge-lobby-link) { padding-inline: 12px; }
 }
 .bridge-panel .bridge-link { border: none; padding: 0; background: transparent; font: inherit; cursor: pointer; }
 .bridge-divider { display: flex; align-items: center; justify-content: center; gap: .8em; margin: .75rem 0; font-size: .9rem; }
@@ -174,3 +189,10 @@
   .bridge-auth .bridge-panel h1 { font-size: clamp(37px,3.7vw,54px) !important; }
 }
 @media (forced-colors: active) { .bridge-metal { color: CanvasText; filter:none; } .bridge-primary, .bridge-header-action { border: 1px solid ButtonText; } }
+.bridge-panel .bridge-reddit-offer {
+  margin: 0 0 18px; padding: 11px 14px; border: 1px solid #456979;
+  border-inline-start: 3px solid #66c9ed; border-radius: 8px;
+  color: #e2edf3; font-size: .875rem; line-height: 1.45;
+  background: linear-gradient(120deg, #173544, #0b1b25 85%);
+  box-shadow: inset 0 1px 0 #9cdaf326;
+}

@@ -77,6 +77,7 @@ import './pnm-r6-complete-hardening.law.test.mjs';
 import './pnm-phase2-every-page-hardening.law.test.mjs';
 import './pnm-phase3-speed-search-ux-hardening.law.test.mjs';
 import './pnm-phase4-forensic-hardening-and-ui.law.test.mjs';
+import './pnm-phase5-complete-upgrades.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -1121,6 +1122,7 @@ import './trivia-question-bank-cleanup-migration.test.mjs';
 import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
+import './trivia-nightly-entered-alert-prompt.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
@@ -1315,8 +1317,12 @@ import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 // 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
 import './hub-background-polling-and-channels.test.mjs';
+import './phase2-egress-pooling-resume.test.mjs';
 // 2026-12-06: Reddit ad landing at /start. The page, quiz, and short signup stay off every other route.
 import './reddit-start-landing.test.mjs';
+// 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
+import './check-vercelignore-parity-batch.test.mjs';
+import './crash-triage-enrichment.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

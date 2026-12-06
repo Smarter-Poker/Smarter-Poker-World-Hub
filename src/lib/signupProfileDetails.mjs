@@ -1,3 +1,4 @@
+import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN } from './signupAlias.mjs';
 import { NON_US_COUNTRIES, US_COUNTRY } from './countries.js';
 
 // US States for dropdown
@@ -87,6 +88,8 @@ export function socialProfileValues(data, today = new Date()) {
     if (outsideUs ? !NON_US_COUNTRIES.includes(data.country) : !US_STATES.includes(data.state)) {
         return { error: outsideUs ? 'Select Your Country' : 'Select Your State' };
     }
-    const profile = { city, state: outsideUs ? null : data.state, country: outsideUs ? data.country : US_COUNTRY, birth_year: Number(data.birthYear) };
-    return { profile, metadata: { ...profile, birth_month: Number(data.birthMonth), age_18_confirmed: true } };
+    const alias = data.pokerAlias;
+    if (typeof alias !== 'string' || !SIGNUP_ALIAS_PATTERN.test(alias)) return { error: SIGNUP_ALIAS_HINT };
+    const profile = { username: alias.toLowerCase(), city, state: outsideUs ? null : data.state, country: outsideUs ? data.country : US_COUNTRY, birth_year: Number(data.birthYear) };
+    return { profile, metadata: { ...profile, poker_alias: alias, birth_month: Number(data.birthMonth), age_18_confirmed: true } };
 }

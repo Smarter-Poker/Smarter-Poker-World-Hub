@@ -8,7 +8,7 @@
  *     logo, members and players playing) instead of a bare URL;
  *   - sets the first-party attribution cookie on the response (30 days, first
  *     link wins) and mirrors it to localStorage on the client;
- *   - shows who invited them and to which club, with Create Account first;
+ *   - opens the new signup form directly with the resolved, locked invite;
  *   - sends a player who is already signed in straight to the club's join page.
  *
  * Preview crawlers are not counted as opens.
@@ -29,10 +29,13 @@ import {
     readCookie,
     rememberInvite,
     resolveInviteServer,
-    safeClubArenaPath,
 } from '../../src/lib/clubInvite';
+import {
+    bindResolvedSignupReferral, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
+} from '../../src/lib/signupReferralBinding';
 import { getSessionToken } from '../../src/lib/authUtils';
 
+import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
@@ -57,13 +60,30 @@ export async function getServerSideProps({ params, req, res }) {
         return { props: { invite: null, code } };
     }
 
-    // First link wins: only set the cookie when there is no live one already.
-    if (!bot && !isInviteFresh(existing)) {
+    // Share previews use the clicked club. Attribution for a new account uses
+    // the first verified referral, including a still-live pre-upgrade club invite.
+    const clickedReferral = referralFromResolvedClub(invite);
+    let referral = clickedReferral;
+    if (!bot && clickedReferral) {
+        const bound = readSignupReferralBinding(req);
+        if (bound) referral = bound;
+        else {
+            const hasLegacy = isInviteFresh(existing);
+            if (hasLegacy && existing.code !== code) {
+                const previous = await resolveInviteServer(existing.code, { countClick: false });
+                referral = referralFromResolvedClub(previous) || clickedReferral;
+            }
+            const firstSeen = hasLegacy && existing.code === referral.code ? existing.firstSeen : Date.now();
+            referral = bindResolvedSignupReferral(req, res, referral, firstSeen);
+        }
+    }
+    if (!bot && referral?.kind === 'club' && (!isInviteFresh(existing) || existing.code !== referral.code)) {
         res.setHeader(
             'Set-Cookie',
-            `${CLUB_INVITE_COOKIE}=${encodeURIComponent(inviteCookieValue(code, Date.now()))}; Max-Age=${Math.floor(
-                CLUB_INVITE_TTL_MS / 1000
-            )}; Path=/; SameSite=Lax; Secure`
+            [
+                ...[].concat(res.getHeader('Set-Cookie') || []),
+                `${CLUB_INVITE_COOKIE}=${encodeURIComponent(inviteCookieValue(referral.code, referral.firstSeen))}; Max-Age=${Math.ceil((referral.firstSeen + CLUB_INVITE_TTL_MS - Date.now()) / 1000)}; Path=/; SameSite=Lax; Secure`,
+            ]
         );
     }
     res.setHeader('Cache-Control', 'private, no-store');
@@ -71,9 +91,12 @@ export async function getServerSideProps({ params, req, res }) {
     return {
         props: {
             code,
+            preview: bot,
+            signupHref: signupHrefForBinding(referral),
+            signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
-                joinPath: safeClubArenaPath(invite.join_path) || '/hub/club-arena/clubs-list',
+                joinPath: clickedReferral?.joinPath || '/hub/club-arena/clubs-list',
                 club: {
                     name: invite.club?.name || 'A Smarter.Poker Club',
                     clubNumber: invite.club?.club_id ?? null,
@@ -90,23 +113,22 @@ export async function getServerSideProps({ params, req, res }) {
     };
 }
 
-export default function ClubInviteLanding({ invite, code }) {
-    const [signedIn, setSignedIn] = useState(false);
+export default function ClubInviteLanding({ invite, code, preview, signupHref, signupClubCode }) {
 
     const [failedLogoUrl, setFailedLogoUrl] = useState(null);
 
     useEffect(() => {
-        if (!invite) return;
-        rememberInvite(invite.code);
-        // A stored session token, not the cached header user: a signed-out
-        // visitor with a stale header cache must still see Create Account.
+        if (!invite || preview) return;
         if (getSessionToken()) {
-            setSignedIn(true);
-            // Already a Smarter.Poker player: the club join page claims the
-            // invite and admits them. replace() keeps Back sensible.
+            rememberInvite(invite.code);
             window.location.replace(invite.joinPath);
+            return;
         }
-    }, [invite]);
+        if (signupHref) {
+            if (signupClubCode) rememberInvite(signupClubCode);
+            window.location.replace(signupHref);
+        }
+    }, [invite, preview, signupHref, signupClubCode]);
 
     if (!invite) {
         return (
@@ -127,18 +149,15 @@ export default function ClubInviteLanding({ invite, code }) {
     }
 
     const { club, inviter } = invite;
-    const signupHref =
-        `/auth/signup?invite=${encodeURIComponent(invite.code)}` +
-        (inviter.playerNumber ? `&ref=${encodeURIComponent(inviter.playerNumber)}` : '') +
-        `&redirect=${encodeURIComponent(invite.joinPath)}`;
-    const loginHref = signupHref.replace('/auth/signup?', '/auth/login?');
+    const loginHref = signupHref?.replace('/auth/signup?', '/auth/login?');
     const pageUrl = `${ORIGIN}/i/${code}`;
     const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}`;
+    const forwarding = !preview && Boolean(signupHref);
     const headline = inviteHeadline(inviter.alias, club.name);
     const description = inviteDescription(club.figureLines, club.clubNumber);
 
     return (
-        <main className={styles.page}>
+        <>
             <Head>
                 <title>{headline}</title>
                 <meta name="description" content={description} />
@@ -159,46 +178,50 @@ export default function ClubInviteLanding({ invite, code }) {
                 <meta key="twitter-image" name="twitter:image" content={ogImage} />
             </Head>
 
-            <article className={styles.ticket}>
-                <header className={styles.mast}>
-                    <span className={styles.wordmark}>Smarter.Poker</span>
-                    <span>Club Invitation</span>
-                </header>
-                <section className={styles.hero}>
-                    {failedLogoUrl !== club.logoUrl && club.logoUrl ? (
-                        <div className={styles.medal}>
-                            <img src={club.logoUrl} alt="" onError={() => setFailedLogoUrl(club.logoUrl)} />
-                        </div>
-                    ) : null}
-                    <div className={styles.identity}>
-                        <p className={styles.kicker}><strong>{inviter.alias}</strong> Invited You To Join</p>
-                        <h1 className={styles.title}>{club.name}</h1>
-                        {club.description && <p className={styles.desc}>{club.description}</p>}
-                    </div>
-                </section>
-                <div className={styles.panel}>
-                    {signedIn ? <p role="status">Taking You To The Club...</p> : (
-                        <>
-                            <h2 className={styles.heading}>Join The Club</h2>
-                            <p className={styles.sub}>Create Your Free Account And Verify Your Phone To Join.</p>
-                            <div className={styles.actions}>
-                                <a href={signupHref} className={styles.primary}>Sign Up</a>
-                                <a href={loginHref} className={styles.secondary}>Sign In</a>
+            {forwarding ? <BridgeInviteHandoff title="Club Invitation" signupHref={signupHref} /> : (
+                <main className={styles.page}>
+                    <article className={styles.ticket}>
+                        <header className={styles.mast}>
+                            <span className={styles.wordmark}>Smarter.Poker</span>
+                            <span>Club Invitation</span>
+                        </header>
+                        <section className={styles.hero}>
+                            {failedLogoUrl !== club.logoUrl && club.logoUrl ? (
+                                <div className={styles.medal}>
+                                    <img src={club.logoUrl} alt="" onError={() => setFailedLogoUrl(club.logoUrl)} />
+                                </div>
+                            ) : null}
+                            <div className={styles.identity}>
+                                <p className={styles.kicker}><strong>{inviter.alias}</strong> Invited You To Join</p>
+                                <h1 className={styles.title}>{club.name}</h1>
+                                {club.description && <p className={styles.desc}>{club.description}</p>}
                             </div>
-                            {inviter.playerNumber && <p className={styles.referral}>Referral Number {inviter.playerNumber} Is Saved For You.</p>}
-                        </>
-                    )}
-                </div>
-                {(club.clubNumber || club.figureLines.length > 0) && (
-                    <footer className={styles.details}>
-                        <div className={styles.detailHead}>
-                            <h2>Club Details</h2>
-                            {club.clubNumber && <span>Club ID: {club.clubNumber}</span>}
+                        </section>
+                        <div className={styles.panel}>
+                            {signupHref ? (
+                                <>
+                                    <h2 className={styles.heading}>Join The Club</h2>
+                                    <p className={styles.sub}>Create Your Free Account And Verify Your Phone To Join.</p>
+                                    <div className={styles.actions}>
+                                        <a href={signupHref} className={styles.primary}>Sign Up</a>
+                                        <a href={loginHref} className={styles.secondary}>Sign In</a>
+                                    </div>
+                                    {inviter.playerNumber && <p className={styles.referral}>Referral Number {inviter.playerNumber} Is Saved For You.</p>}
+                                </>
+                            ) : <p role="status">This Referral Could Not Be Verified. Please Ask The Sender For A New Link.</p>}
                         </div>
-                        <ul>{club.figureLines.map((line) => <li key={line}>{line}</li>)}</ul>
-                    </footer>
-                )}
-            </article>
-        </main>
+                        {(club.clubNumber || club.figureLines.length > 0) && (
+                            <footer className={styles.details}>
+                                <div className={styles.detailHead}>
+                                    <h2>Club Details</h2>
+                                    {club.clubNumber && <span>Club ID: {club.clubNumber}</span>}
+                                </div>
+                                <ul>{club.figureLines.map((line) => <li key={line}>{line}</li>)}</ul>
+                            </footer>
+                        )}
+                    </article>
+                </main>
+            )}
+        </>
     );
 }

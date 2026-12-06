@@ -642,7 +642,7 @@ export default function LoginPage() {
               </button>
             </form>
             <div className="bridge-divider"><span>Or</span></div>
-            <div className="bridge-field">
+            <div className="bridge-providers">
               <button
                 type="button"
                 className="bridge-provider bridge-google"
