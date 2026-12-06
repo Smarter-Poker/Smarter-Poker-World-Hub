@@ -4,11 +4,12 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
     return useMemo(() => { try {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
+        const currentYear = today.getFullYear();
         const MONTHS = { Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5, Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11 };
 
         function parseStopDates(dateStr) {
             if (!dateStr) return null;
-            const parts = dateStr.split(/\s*[--]\s*/);
+            const parts = dateStr.split(/\s*[-\u2013\u2014]\s*/);
             function parseOne(s, fallbackMonth) {
                 if (!s) return null;
                 s = s.trim().replace(',', '');
@@ -16,10 +17,10 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
                 if (m) {
                     const month = MONTHS[m[1]];
                     if (month === undefined) return null;
-                    return new Date(m[3] ? parseInt(m[3]) : 2026, month, parseInt(m[2]));
+                    return new Date(m[3] ? parseInt(m[3], 10) : currentYear, month, parseInt(m[2], 10));
                 }
                 const dayOnly = s.match(/^(\d{1,2})$/);
-                if (dayOnly && fallbackMonth !== undefined) return new Date(2026, fallbackMonth, parseInt(dayOnly[1]));
+                if (dayOnly && fallbackMonth !== undefined) return new Date(currentYear, fallbackMonth, parseInt(dayOnly[1], 10));
                 return null;
             }
             const start = parseOne(parts[0]);
@@ -108,8 +109,11 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
 
         (tours || []).forEach(tour => {
             const allStops = [
-                ...(tour.stops_2026 || []),
-                ...(tour.series_2026 || []),
+                ...(tour[`stops_${currentYear}`] || []),
+                ...(tour[`series_${currentYear}`] || []),
+                ...(currentYear !== 2026 ? (tour.stops_2026 || []) : []),
+                ...(currentYear !== 2026 ? (tour.series_2026 || []) : []),
+                ...(tour.stops || []),
             ];
 
             // ─── Find current running stop or next upcoming stop (ONE per tour) ───
@@ -357,13 +361,14 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
 
             const isTour = v.venue_type === 'tour_stop' || v.venue_type === 'series';
 
-            // Venue Type filter
+            // Venue Type filter (symmetric card_room <-> poker_club equivalence)
             if (filters.venueType && filters.venueType !== 'all') {
                 if (v.venue_type !== filters.venueType) {
-                    // special rule: 'card_room' filter also shows 'poker_club'
-                    if (!(filters.venueType === 'card_room' && v.venue_type === 'poker_club') &&
-                        !(filters.venueType === 'tour_stop' && isTour)) {
-                        return false; 
+                    const isCardClubPair =
+                        (filters.venueType === 'card_room' && v.venue_type === 'poker_club') ||
+                        (filters.venueType === 'poker_club' && v.venue_type === 'card_room');
+                    if (!isCardClubPair && !(filters.venueType === 'tour_stop' && isTour)) {
+                        return false;
                     }
                 }
             }

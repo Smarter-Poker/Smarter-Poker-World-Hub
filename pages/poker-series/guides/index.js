@@ -154,7 +154,7 @@ export default function PokerSeriesGuidesIndexPage() {
 
         <section aria-label="Series Guides Quick Filter" style={styles.heroPlate}>
           <p style={styles.lead}>
-            <strong>Direct Answer:</strong> Maximizing Return On Investment (ROI) At A Major Live Poker Festival Requires Matching Your Bankroll And Schedule To Each Venue&apos;S Exact Blind Structure, Late-Registration Window, Milestone Satellite Format, And Cash Game Spillover. Explore Our <strong>10 Comprehensive Poker Series Strategy Guides</strong> Covering The <strong>WSOP</strong>, <strong>WPT World Championship</strong>, <strong>WSOP Circuit</strong>, <strong>MSPT</strong>, <strong>RunGood (RGPS)</strong>, <strong>Seminole Hard Rock (SHRPO)</strong>, <strong>Borgata</strong>, <strong>Wynn</strong>, <strong>Venetian</strong>, And <strong>Texas Major Card Club Championships</strong>.
+            <strong>Direct Answer:</strong> Maximizing Return On Investment (ROI) At A Major Live Poker Festival Requires Matching Your Bankroll And Schedule To Each Host Room {"Venue's"} Exact Blind Structure, Late-Registration Window, Milestone Satellite Format, And Cash Game Spillover. Explore Our <strong>10 Comprehensive Poker Series Strategy Guides</strong> Covering The <strong>WSOP</strong>, <strong>WPT World Championship</strong>, <strong>WSOP Circuit</strong>, <strong>MSPT</strong>, <strong>RunGood (RGPS)</strong>, <strong>Seminole Hard Rock (SHRPO)</strong>, <strong>Borgata</strong>, <strong>Wynn</strong>, <strong>Venetian</strong>, And <strong>Texas Major Card Club Championships</strong>.
           </p>
 
           <div style={styles.quickCrossLinks}>
@@ -229,7 +229,31 @@ export default function PokerSeriesGuidesIndexPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredSeries.map((s) => (
+                {filteredSeries.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '24px 16px', textAlign: 'center', color: '#cbd5e1', fontSize: '14px' }}>
+                      <div>No Series Guides Match &ldquo;{searchQuery.trim()}&rdquo;.</div>
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        style={{
+                          marginTop: '10px',
+                          minHeight: '38px',
+                          padding: '6px 14px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(2, 132, 199, 0.16)',
+                          color: '#7dd3fc',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Reset Guide Filter
+                      </button>
+                    </td>
+                  </tr>
+                ) : filteredSeries.map((s) => (
                   <tr key={s.slug} style={styles.trBody}>
                     <td style={styles.tdTitle}>
                       <Link href={seriesGuidePath(s.slug)} style={styles.seriesLink}>

@@ -26,6 +26,7 @@ function dailyHydrationFixture() {
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
+    '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false },
     '../../src/lib/venueCount.mjs': venueCount,
     '../../src/lib/home-games/locationUtils': locationUtils,
     '../../src/hooks/useVenueRealtime': () => {},

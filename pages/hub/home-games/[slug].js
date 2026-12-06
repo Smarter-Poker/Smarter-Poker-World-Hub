@@ -150,7 +150,7 @@ function formatSchedule(group) {
 function formatDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 function formatTime(t) {
@@ -1228,7 +1228,17 @@ export default function PublicHomeGamePage({ data, serverError }) {
         ))}
       </Head>
       <div className="hgs-page">
-        <UniversalHeader onMenuClick={() => setMenuOpen(true)} pageDepth={2} onBackClick={() => router.back()} />
+        <UniversalHeader
+          onMenuClick={() => setMenuOpen(true)}
+          pageDepth={2}
+          onBackClick={() => {
+            if (typeof window !== 'undefined' && window.history.length > 1) {
+              router.back();
+            } else {
+              router.push('/hub/home-games');
+            }
+          }}
+        />
         <PokerNearMeFamilyNav />
         <div className="smarterdesign pnm-sd-top">
           <PnmImageHeader route="home-games" title="Home Game" heading="p" />

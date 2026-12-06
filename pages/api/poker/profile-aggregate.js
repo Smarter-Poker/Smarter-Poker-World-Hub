@@ -214,8 +214,10 @@ export default async function handler(req, res) {
 
         // Compute Badges (one definition, shared with /api/poker/checkins/badges:
         // src/lib/poker-near-me/checkinBadges.mjs)
+        // NOTE: Do NOT attach nextBadge as a property on the `badges` Array —
+        // JSON.stringify silently drops non-index properties on arrays! Emit
+        // `nextBadge` as a first-class top-level field in the JSON payload below.
         const { badges, nextBadge } = computeCheckinBadges({ total, maxAtOneVenue, uniqueVenues, uniqueStates, longestStreak });
-        if (nextBadge) badges._nextBadge = nextBadge;
 
         // Compute Heatmap
         const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
@@ -313,7 +315,8 @@ export default async function handler(req, res) {
             checkins: enrichedCheckins,
             following: followingParsed,
             streak: { currentStreak, longestStreak, totalCheckins: total },
-            badges: badges, // Note: _nextBadge is attached
+            badges: badges,
+            nextBadge: nextBadge || null,
             stats: { totalCheckins: total, uniqueVenues, uniqueStates, avgPerWeek, favoriteVenue },
             heatmap,
             shareStreak: shareStreak ? { streak_days: shareStreak.streak_days, is_active: shareStreak.is_active } : null
