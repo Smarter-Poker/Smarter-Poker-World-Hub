@@ -356,10 +356,11 @@ export default function ClubWallTvDisplay() {
           </div>
         </header>
 
-        {/* Live High Hand & Tournament Overlay Ticker */}
+        {/* Live High Hand, Progressive Jackpot & Tournament Overlay Ticker */}
         <LivePromoTickerBar
           highHandTicker={floor?.high_hand_ticker || summary.high_hand_ticker || null}
           tournaments={tournaments}
+          progressiveJackpots={floor?.progressive_jackpots || summary.progressive_jackpots || []}
           highContrast={highContrast}
         />
 

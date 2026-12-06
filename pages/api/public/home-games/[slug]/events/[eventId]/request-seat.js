@@ -87,12 +87,14 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'eventId required' });
     }
 
-    // 3. Resolve slug → public home-game page
+    // 3. Resolve slug → public home-game page (match [slug].js & vouch.js so
+    // club-promoted home games with page_type='club' also accept seat requests).
     const { data: page, error: pageErr } = await supabase
       .from('social_pages')
       .select('id, linked_entity_id, linked_entity_type, is_public, page_type')
       .eq('slug', slug)
-      .eq('page_type', 'home_game')
+      // in-list: bounded 2 page types
+      .in('page_type', ['home_game', 'club'])
       .maybeSingle();
 
     if (pageErr) throw pageErr;

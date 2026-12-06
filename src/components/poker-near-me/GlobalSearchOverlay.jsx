@@ -772,8 +772,10 @@ export default function GlobalSearchOverlay({
     };
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ESC key
+  // ESC key — only listen while the overlay is actually open so pressing
+  // Escape elsewhere on the page never triggers a hidden overlay's onClose.
   useEffect(() => {
+    if (!isOpen) return undefined;
     const handleKey = (e) => {
       // Nested dialogs such as the fullscreen map own the first Escape. Their
       // capture-phase handler prevents the event; do not also dismiss the
@@ -785,7 +787,7 @@ export default function GlobalSearchOverlay({
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose, detailItem]);
+  }, [isOpen, onClose, detailItem]);
 
   // Lock body scroll
   useEffect(() => {

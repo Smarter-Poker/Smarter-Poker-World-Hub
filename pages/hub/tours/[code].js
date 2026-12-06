@@ -31,7 +31,9 @@ import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
-import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
+import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
+import { getItineraryEventKey } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { readPnmOfflineCache, writePnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 
 /**
  * A server read that cannot stall the page: the tour page renders from the
@@ -462,7 +464,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const swrKey = code && identity === 'known'
     ? `/api/poker/tours?tour_code=${encodeURIComponent(code)}&include_series=true`
     : null;
-  const { data: swrData, isLoading: loading, error } = useSWR(swrKey, async () => {
+  const { data: swrData, isLoading: loading, error, mutate: mutateTour } = useSWR(swrKey, async () => {
     const [tourRes, activityRes, resultsRes, followRes] = await Promise.all([
       fetch('/api/poker/tours?tour_code=' + encodeURIComponent(code) + '&include_series=true').catch(() => ({ ok: false })),
       fetch('/api/poker/activity?page_type=tour&page_id=' + encodeURIComponent(code) + '&limit=10').catch(() => ({ ok: false })),
@@ -484,16 +486,26 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
       writePnmOfflineCache(`tour:${code}`, tourPayload);
     }
     return tourPayload;
-  }, {
-    fallbackData: typeof window !== 'undefined' && code && typeof readPnmOfflineCache === 'function'
-      ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true })?.data || undefined
-      : undefined,
   });
-  const tour = swrData?.tour || null;
-  const activities = swrData?.activities || [];
-  const results = swrData?.results || [];
+  const [offlineTourFallback, setOfflineTourFallback] = useState(null);
+  useEffect(() => {
+    if (!code || swrData) {
+      if (offlineTourFallback) setOfflineTourFallback(null);
+      return;
+    }
+    if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
+      const cached = typeof readPnmOfflineCache === 'function'
+        ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true })
+        : null;
+      if (cached?.data) setOfflineTourFallback(cached);
+    }
+  }, [code, swrData, error]);
+  const effectiveTourData = swrData || offlineTourFallback?.data || null;
+  const tour = effectiveTourData?.tour || null;
+  const activities = effectiveTourData?.activities || [];
+  const results = effectiveTourData?.results || [];
   const [localFollowerCount, setFollowerCount] = useState(null);
-  const followerCount = localFollowerCount !== null ? localFollowerCount : (swrData?.followerCount || 0);
+  const followerCount = localFollowerCount !== null ? localFollowerCount : (effectiveTourData?.followerCount || 0);
 
   // Smarter.Poker Standard: fetch full event schedule (only when tour identity is known)
   const scheduleKey = code && identity === 'known'
@@ -959,13 +971,27 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
 
 
               {/* Filter Bar */}
+              {!swrData && offlineTourFallback && typeof VenueOfflineBanner === 'function' && (
+                <VenueOfflineBanner
+                  cachedAt={offlineTourFallback.cachedAt}
+                  isExpired={offlineTourFallback.isExpired}
+                  entityLabel="Tour Schedule"
+                  onRetry={() => mutateTour()}
+                />
+              )}
               {(() => {
-                const srcEvents = currentStop?.events?.length ? currentStop.events
+                const rawSrcEvents = currentStop?.events?.length ? currentStop.events
                   : allEvents.length ? allEvents
                   : registryEvents.map((s, i) => ({
                       event_number: i+1, event_name: s.name, game_type: s.game || 'NLH',
                       buy_in: s.buyin, start_display: s.dates || 'TBD', data_quality: 'pending'
                     }));
+                // Stamp stable itinerary keys BEFORE filtering/sorting so rows toggle the exact event
+                const srcEvents = rawSrcEvents.map((ev, origIdx) => ({
+                  ...ev,
+                  _itineraryKey: getItineraryEventKey(ev, origIdx),
+                }));
+                const hasActiveTourFilter = Boolean(eventFilter || gameFilter !== 'all' || buyinFilter !== 'all' || gtdOnly);
                 const gameTypes = [...new Set(srcEvents.map(e => e.game_type).filter(Boolean))];
                 const filtered = srcEvents
                   .filter(e => {
@@ -987,11 +1013,17 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                   });
                 return (
                   <>
+                    {srcEvents.length > 0 && srcEvents.length <= 3 && typeof PrintScheduleButton === 'function' && (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+                        <PrintScheduleButton label="Print Schedule" />
+                      </div>
+                    )}
                     {srcEvents.length > 3 && (
                       <div className="sp-filter-bar">
                         <input
                           className="sp-filter-input"
                           placeholder="Search Events"
+                          aria-label="Search Tour Events"
                           value={eventFilter}
                           onChange={e => setEventFilter(e.target.value)}
                           id="event-search-input"
@@ -1001,6 +1033,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           value={gameFilter}
                           onChange={e => setGameFilter(e.target.value)}
                           id="game-type-filter"
+                          aria-label="Filter By Game Type"
                         >
                           <option value="all">All Games</option>
                           {gameTypes.map(g => <option key={g} value={g}>{g}</option>)}
@@ -1042,7 +1075,31 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                     {filtered.length === 0 && (
                       <div className="sp-empty">
                         <PokerNearMeConsoleIcon name="calendar" className="tour-state__icon" />
-                        <p>{eventFilter ? `No Events Found Matching "${eventFilter}".` : 'No Events Found. Schedule Coming Soon.'}</p>
+                        <p>
+                          {hasActiveTourFilter
+                            ? (eventFilter ? `No Events Found Matching "${eventFilter}".` : 'No Events Match Your Active Schedule Filters.')
+                            : 'No Events Found. Schedule Coming Soon.'}
+                        </p>
+                        {hasActiveTourFilter && (
+                          <button
+                            type="button"
+                            onClick={() => { setEventFilter(''); setGameFilter('all'); setBuyinFilter('all'); setGtdOnly(false); setEventSort('default'); }}
+                            style={{
+                              marginTop: '10px',
+                              minHeight: '38px',
+                              padding: '6px 14px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              background: 'rgba(2, 132, 199, 0.16)',
+                              color: '#7dd3fc',
+                              fontSize: '13px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Reset Schedule Filters
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -1075,6 +1132,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           const tier = getBuyInTier(evt.buy_in);
                           const isMain = evt.is_main_event || (evt.event_name||'').toLowerCase().includes('main event');
                           const isHR = evt.is_high_roller || (evt.buy_in >= 25000);
+                          const stableTourEvtKey = getItineraryEventKey(evt, idx);
                           return (
                             <div key={idx} className={`sp-event-row${isMain ? ' sp-event-main' : ''}${isHR ? ' sp-event-hr' : ''}`}>
                               <div className="sp-col-num">
@@ -1123,20 +1181,20 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                                 <button
                                   type="button"
                                   data-testid={`tour-event-plan-btn-${idx}`}
-                                  aria-pressed={tourItineraryIds.includes(String(evt.id ?? evt.event_number ?? idx))}
-                                  onClick={() => toggleTourPlanEvent(evt.id ?? evt.event_number ?? idx)}
+                                  aria-pressed={tourItineraryIds.includes(stableTourEvtKey)}
+                                  onClick={() => toggleTourPlanEvent(stableTourEvtKey)}
                                   style={{
                                     padding: '3px 8px',
                                     borderRadius: '6px',
                                     border: '1px solid rgba(56, 189, 248, 0.35)',
-                                    background: tourItineraryIds.includes(String(evt.id ?? evt.event_number ?? idx)) ? '#2563eb' : 'rgba(15, 23, 42, 0.7)',
+                                    background: tourItineraryIds.includes(stableTourEvtKey) ? '#2563eb' : 'rgba(15, 23, 42, 0.7)',
                                     color: '#f8fafc',
                                     fontSize: '12px',
                                     fontWeight: 600,
                                     cursor: 'pointer',
                                   }}
                                 >
-                                  {tourItineraryIds.includes(String(evt.id ?? evt.event_number ?? idx)) ? 'In Plan' : '+ Plan'}
+                                  {tourItineraryIds.includes(stableTourEvtKey) ? 'In Plan' : '+ Plan'}
                                 </button>
                               </div>
                             </div>

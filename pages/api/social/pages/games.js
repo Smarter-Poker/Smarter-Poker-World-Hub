@@ -104,6 +104,7 @@ export default async function handler(req, res) {
                   summary: floor.summary,
                   high_hands: floor.high_hands,
                   high_hand_ticker: floor.high_hand_ticker || null,
+                  progressive_jackpots: floor.progressive_jackpots || [],
                   active_tournaments: floor.active_tournaments,
                   interest_signals: floor.interest_signals || [],
                   waitlist_fairness: floor.waitlist_fairness || null,
@@ -590,6 +591,121 @@ export default async function handler(req, res) {
                   .maybeSingle();
               if (error) return res.status(500).json({ success: false, error: 'Could not submit seat change request' });
               return res.status(201).json({ success: true, data, message: 'Seat change request sent to the brush stand.' });
+          }
+
+          if (action === 'multi_join') {
+              const { venue_id, games: rawGames = [], player_name, player_phone } = req.body || {};
+              const venueIdNum = parseInt(String(venue_id), 10);
+              if (!Number.isFinite(venueIdNum) || venueIdNum <= 0) {
+                  return res.status(400).json({ success: false, error: 'Valid venue_id required' });
+              }
+              if (!Array.isArray(rawGames) || rawGames.length === 0) {
+                  return res.status(400).json({ success: false, error: 'At least one game is required' });
+              }
+              if (await checkSelfExclusion(authUser, venueIdNum)) {
+                  return res.status(403).json({
+                      success: false,
+                      code: 'SELF_EXCLUDED',
+                      error: 'Self-Exclusion Or Cooling-Off Period Active',
+                  });
+              }
+
+              const { data: settingsRow } = await getSupabase()
+                  .from('commander_venue_settings')
+                  .select('call_timeout_minutes')
+                  .eq('venue_id', venueIdNum)
+                  .maybeSingle();
+              const callInWindowMinutes = Math.min(180, Math.max(15, Number(settingsRow?.call_timeout_minutes) || 60));
+              const callInExpiresAt = new Date(Date.now() + callInWindowMinutes * 60 * 1000).toISOString();
+
+              const { data: profileRow } = await getSupabase()
+                  .from('profiles')
+                  .select('display_name, username')
+                  .eq('id', verified_user_id)
+                  .maybeSingle();
+              const resolvedName = String(
+                  player_name || profileRow?.display_name || profileRow?.username || authUser?.user_metadata?.display_name || authUser?.user_metadata?.username || 'Player'
+              ).trim().slice(0, 80);
+              const resolvedPhone = String(player_phone || authUser?.phone || '').trim().slice(0, 32) || null;
+
+              const { data: existingRows } = await getSupabase()
+                  .from('commander_waitlist')
+                  .select('id, game_type, stakes')
+                  .eq('venue_id', venueIdNum)
+                  .eq('player_id', verified_user_id)
+                  .in('status', ['waiting', 'called']);
+
+              const normStakes = (s) => String(s || '').replace(/\$/g, '').replace(/\s+/g, '').toLowerCase();
+              const seen = new Set();
+              const targets = [];
+              for (const g of rawGames) {
+                  if (!g || typeof g !== 'object') continue;
+                  const gt = String(g.game_type || '').trim().toUpperCase().slice(0, 32);
+                  const st = String(g.stakes || '').trim().slice(0, 32);
+                  if (!gt || !st) continue;
+                  const k = `${gt}|${normStakes(st)}`;
+                  if (seen.has(k)) continue;
+                  seen.add(k);
+                  targets.push({ game_type: gt, stakes: st });
+                  if (targets.length >= 5) break;
+              }
+
+              const joined = [];
+              const skipped = [];
+              for (const target of targets) {
+                  const already = (existingRows || []).find(
+                      (r) => String(r.game_type || '').toUpperCase() === target.game_type && normStakes(r.stakes) === normStakes(target.stakes)
+                  );
+                  if (already) {
+                      skipped.push({ ...target, existing_id: already.id });
+                      continue;
+                  }
+                  const { data: maxPos } = await getSupabase()
+                      .from('commander_waitlist')
+                      .select('position')
+                      .eq('venue_id', venueIdNum)
+                      .ilike('game_type', target.game_type)
+                      .in('status', ['waiting', 'called'])
+                      .order('position', { ascending: false })
+                      .limit(1)
+                      .maybeSingle();
+                  const nextPos = (Number(maxPos?.position) || 0) + 1;
+                  const { data: inserted, error: insErr } = await getSupabase()
+                      .from('commander_waitlist')
+                      .insert({
+                          venue_id: venueIdNum,
+                          game_type: target.game_type,
+                          stakes: target.stakes,
+                          player_id: verified_user_id,
+                          player_name: resolvedName,
+                          player_phone: resolvedPhone,
+                          position: nextPos,
+                          signup_method: 'web',
+                          status: 'waiting',
+                          estimated_wait_minutes: nextPos * 15,
+                      })
+                      .select()
+                      .maybeSingle();
+                  if (!insErr && inserted) {
+                      joined.push(inserted);
+                  }
+              }
+
+              if (joined.length === 0) {
+                  return res.status(409).json({
+                      success: false,
+                      error: 'Already On All Selected Waitlists',
+                      skipped,
+                  });
+              }
+
+              return res.status(201).json({
+                  success: true,
+                  entries: joined,
+                  skipped,
+                  call_in_window_minutes: callInWindowMinutes,
+                  call_in_expires_at: callInExpiresAt,
+              });
           }
 
           if (action === 'signal_interest') {

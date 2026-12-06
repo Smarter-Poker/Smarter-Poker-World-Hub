@@ -506,23 +506,24 @@ export function computeTournamentValueBadges(tournament) {
   }
 
   // 2. Starting Stack Depth / Pace (Deepstack vs Turbo)
-  const stackInfo = computeStartingStackBBs(tournament.starting_stack);
+  // Support both daily-tournament `starting_stack` and tour-event `starting_chips`.
+  const stackInfo = computeStartingStackBBs(tournament.starting_stack ?? tournament.starting_chips);
   const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
   const blindMins = Number(tournament.level_duration_minutes) || (blindMatch ? Number.parseInt(blindMatch[1], 10) : null);
 
   if (/\bsuper\s*turbo\b|\bhyper\b/.test(text)) {
-    push('turbo', 'Hyper Turbo', 'amber');
+    push('turbo', 'Hyper Turbo', 'royal');
   } else if (/\bturbo\b/.test(text) || (blindMins && blindMins <= 15)) {
-    push('turbo', 'Turbo', 'amber');
+    push('turbo', 'Turbo', 'royal');
   } else if (/\bdeep\s*stack\b|\bmonster\s*stack\b/.test(text) || (stackInfo && stackInfo.bbs >= 200) || (blindMins && blindMins >= 30)) {
     push('deepstack', 'Deepstack', 'sky');
   }
 
   // 3. Bounty / PKO / Mystery Bounty
   if (/\bmystery\s*bounty\b/.test(text)) {
-    push('bounty', 'Mystery Bounty', 'purple');
+    push('bounty', 'Mystery Bounty', 'cyan');
   } else if (/\bpko\b|\bprogressive\b|\bbounty\b|\bknockout\b/.test(text)) {
-    push('bounty', 'Bounty / PKO', 'purple');
+    push('bounty', 'Bounty / PKO', 'cyan');
   }
 
   // 4. Freezeout vs Re-Entry
@@ -533,6 +534,33 @@ export function computeTournamentValueBadges(tournament) {
   }
 
   return badges;
+}
+
+/**
+ * Compute a deterministic, filter/sort-invariant itinerary key for a tournament event.
+ * Always prefer `_itineraryKey` (stamped before filtering/sorting) so filtered or
+ * sorted table rows never toggle the wrong index in the parent itinerary builder.
+ */
+export function getItineraryEventKey(evt, fallbackIdx = 0) {
+  if (evt && evt._itineraryKey != null && String(evt._itineraryKey).trim() !== '') {
+    return String(evt._itineraryKey);
+  }
+  if (evt && evt.id != null && String(evt.id).trim() !== '') {
+    return String(evt.id);
+  }
+  if (evt && evt.event_number != null && String(evt.event_number).trim() !== '') {
+    return String(evt.event_number);
+  }
+  const datePart = String(evt?.start_date || '').slice(0, 10);
+  const namePart = String(evt?.event_name || evt?.tournament_name || evt?.name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 16);
+  const buyinPart = evt?.buy_in != null ? String(evt.buy_in) : '';
+  if (datePart || namePart) {
+    return `ev-${fallbackIdx}-${datePart}-${buyinPart}-${namePart}`;
+  }
+  return String(fallbackIdx);
 }
 
 /**

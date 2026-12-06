@@ -3,6 +3,7 @@ import {
   buildItineraryIcs,
   buildSeriesItineraryWebcalUrl,
   detectItineraryConflicts,
+  getItineraryEventKey,
 } from '../../lib/poker-near-me/tournamentValue.mjs';
 import {
   formatPokerMoney,
@@ -26,7 +27,7 @@ export default function FestivalItineraryBuilder({
   const selectedEvents = useMemo(() => {
     const idSet = new Set((selectedIds || []).map(String));
     return (events || []).filter((evt, idx) => {
-      const key = String(evt?.id ?? evt?.event_number ?? idx);
+      const key = getItineraryEventKey(evt, idx);
       return idSet.has(key);
     });
   }, [events, selectedIds]);

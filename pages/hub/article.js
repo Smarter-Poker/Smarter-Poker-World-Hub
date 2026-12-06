@@ -1002,6 +1002,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                                             <img
                                                 src={relSrc}
                                                 alt={item.title || 'Related Poker Story'}
+                                                width={480}
+                                                height={300}
                                                 loading="lazy"
                                                 decoding="async"
                                                 onError={(ev) => {

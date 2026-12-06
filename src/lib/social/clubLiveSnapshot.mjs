@@ -99,6 +99,47 @@ export function buildHighHandTicker(highHands, nowMs = Date.now()) {
 }
 
 /**
+ * Extract safe, deduplicated Table Rule Tags (Bomb Pot, Double Board, Straddle,
+ * Stand-Up, Must-Move, etc.) from Commander `commander_tables.features` and
+ * `commander_games.settings`.
+ */
+export function extractClubTableRuleTags(table = null, game = null) {
+    const raw = [];
+    if (table && table.features) {
+        if (Array.isArray(table.features)) {
+            raw.push(...table.features);
+        } else if (typeof table.features === 'object') {
+            if (Array.isArray(table.features.rule_tags)) raw.push(...table.features.rule_tags);
+            if (Array.isArray(table.features.tags)) raw.push(...table.features.tags);
+        }
+    }
+    if (game && game.settings && typeof game.settings === 'object') {
+        if (Array.isArray(game.settings.rule_tags)) raw.push(...game.settings.rule_tags);
+        if (game.settings.bomb_pot) raw.push('Bomb Pot');
+        if (game.settings.double_board) raw.push('Double Board');
+        if (game.settings.straddle) raw.push('Straddle');
+    }
+    if (game && game.is_must_move) {
+        raw.push('Must-Move');
+    }
+    const seen = new Set();
+    const out = [];
+    for (const item of raw) {
+        const s = String(typeof item === 'object' ? (item?.label || item?.id || '') : item || '')
+            .replace(/[<>{}[\]`~]/g, '')
+            .trim()
+            .slice(0, 36);
+        if (!s) continue;
+        const key = s.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(s);
+        if (out.length >= 8) break;
+    }
+    return out;
+}
+
+/**
  * Resolve a public social_page by UUID, exact slug, OR computed canonical slug
  * (so slugless clubs like "Midway Union" resolve cleanly at /display/midway-union).
  */
@@ -829,6 +870,8 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         cmdSettingsRows,
         recentCheckins,
         arenaTables,
+        cmdGames,
+        cmdJackpots,
     ] = await Promise.all([
         pageId
             ? safeQuery(() =>
@@ -846,7 +889,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_tables')
-                      .select('id, venue_id, table_number, table_name, max_seats, status, mode, table_purpose, game_type, stakes, tournament_id')
+                      .select('id, venue_id, table_number, table_name, max_seats, status, mode, table_purpose, game_type, stakes, tournament_id, features, current_game_id')
                       .eq('venue_id', venueId)
                       .eq('status', 'in_use')
                       .order('table_number', { ascending: true })
@@ -945,7 +988,45 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                       .limit(500)
               )
             : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_games')
+                      .select('id, table_id, is_must_move, parent_game_id, settings, status')
+                      .eq('venue_id', venueId)
+                      .in('status', ['waiting', 'running'])
+                      .limit(100)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_progressive_jackpots')
+                      .select('id, name, current_amount, seed_amount, status')
+                      .eq('venue_id', venueId)
+                      .eq('status', 'active')
+                      .limit(20)
+              )
+            : Promise.resolve([]),
     ]);
+
+    const cmdGameById = new Map();
+    const cmdGameByTableId = new Map();
+    for (const cg of cmdGames || []) {
+        if (!cg) continue;
+        if (cg.id) cmdGameById.set(String(cg.id), cg);
+        if (cg.table_id) cmdGameByTableId.set(String(cg.table_id), cg);
+    }
+    const progressiveJackpots = (cmdJackpots || [])
+        .filter((j) => j && String(j.status || 'active').toLowerCase() === 'active')
+        .map((j) => ({
+            id: j.id,
+            name: j.name || 'Bad Beat Jackpot',
+            current_amount: Number(j.current_amount ?? j.seed_amount ?? 0),
+        }))
+        .sort((a, b) => b.current_amount - a.current_amount);
 
     const venueSetting = Array.isArray(cmdSettingsRows) ? cmdSettingsRows[0] || null : cmdSettingsRows || null;
     const venueType = venueSetting?.venue_type || 'texas';
@@ -1038,6 +1119,11 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
 
         const tableName = t.table_name || `Table ${t.table_number}`;
         const maxSeats = Number(t.max_seats) || 9;
+        const linkedCmdGame =
+            (t.current_game_id && cmdGameById.get(String(t.current_game_id))) ||
+            cmdGameByTableId.get(String(t.id)) ||
+            null;
+        const ruleTags = extractClubTableRuleTags(t, linkedCmdGame);
 
         return {
             id: t.id,
@@ -1055,6 +1141,8 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             source: 'commander',
             table_number: tableName,
             raw_table_number: t.table_number,
+            is_must_move: Boolean(linkedCmdGame?.is_must_move),
+            rule_tags: ruleTags,
             seats: mappedSeats,
             seated_count: mappedSeats.length,
             waitlist_count: wlGroup ? wlGroup.players.length : 0,
@@ -1297,6 +1385,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const summaryWithPromos = {
         ...summary,
         high_hand_ticker: highHandTicker,
+        progressive_jackpots: progressiveJackpots,
         max_tournament_overlay: enrichedTournaments.reduce((mx, t) => Math.max(mx, Number(t.overlay_amount || 0)), 0),
     };
 
@@ -1306,6 +1395,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         summary: summaryWithPromos,
         high_hands: redactedHighHands,
         high_hand_ticker: highHandTicker,
+        progressive_jackpots: progressiveJackpots,
         active_tournaments: enrichedTournaments,
         interest_signals: interestSignals,
         waitlist_fairness: waitlistFairness,
