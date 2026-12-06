@@ -116,6 +116,42 @@ export async function runPhase3Health(supabase, record = recordOperationalAlerts
     return out;
 }
 
+/**
+ * Nightly no-show safety net (2026-12-06). Reviews settled public Nightlies:
+ * a no-show whose page asked to open or view the round inside its window was
+ * caused by the platform, so trivia_nightly_noshow_review_v1 returns the entry
+ * through the ledger's idempotent repair path and hands back one alert event
+ * per case, delivered here to the Production Alerts inbox the same night. An
+ * absent player's paid entry is returned once per 30 days. Never throws.
+ */
+export async function runNightlyNoShowReview(supabase, record = recordOperationalAlerts) {
+    const out = { reviewed: 0, refunded: 0, delivered: 0, error: null };
+    try {
+        const { data, error } = await supabase.rpc('trivia_nightly_noshow_review_v1', { p_days: 3 });
+        if (error || !data || data.success !== true) {
+            throw new Error(String(error?.message || 'noshow_review_failed').slice(0, 200));
+        }
+        out.reviewed = Number(data.reviewed) || 0;
+        out.refunded = Number(data.refunded) || 0;
+        const events = Array.isArray(data.events) ? data.events : [];
+        if (events.length > 0) {
+            await record(events.map(e => ({
+                source: TRIVIA_QUESTIONS_ALERT_SOURCE,
+                event_key: e.event_key,
+                alertname: e.alertname,
+                status: e.status,
+                severity: e.severity,
+                payload: { summary: e.summary, tournament_id: e.tournament_id, participant_id: e.participant_id },
+            })));
+            out.delivered = events.length;
+        }
+    } catch (e) {
+        out.error = String(e?.message || e).slice(0, 200);
+        console.warn('[TriviaPoolGuard] nightly no-show review failed:', out.error);
+    }
+    return out;
+}
+
 export const config = { maxDuration: 60 };
 
 /** category -> questions that category must supply per player per day. */
@@ -275,6 +311,8 @@ async function handler(req, res) {
         }
 
         const phase3 = await runPhase3Health(supabase);
+        const noShowReview = await runNightlyNoShowReview(supabase);
+        if (noShowReview.error) actions.push(`Nightly no-show review failed: ${noShowReview.error}`);
         const phase3Healthy = !phase3?.error && phase3?.healthy !== false;
         if (!phase3Healthy) {
             actions.push(phase3?.error
@@ -295,6 +333,7 @@ async function handler(req, res) {
 
         return res.status(200).json({
             phase3,
+            noShowReview,
             healthy,
             checkedAt: new Date().toISOString(),
             todayCST: today,
