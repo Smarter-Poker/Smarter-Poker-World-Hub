@@ -882,6 +882,68 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
                 self.assertNotIn("identity_quarantine", record["status_reason"])
             self.assertEqual(heartbeat["identity_quarantine_slugs"], [])
 
+    def test_proven_quarantine_tombstone_survives_unrelated_directory_change(self):
+        venues = [
+            {
+                "slug": "ccg-poker-burr-ridge",
+                "name": "Chicago Charitable Games",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+            {
+                "slug": "next-room",
+                "name": "Next Room",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+        ]
+        mismatch = daemon.RoomIdentityQuarantine(
+            "ccg-poker-burr-ridge",
+            "Chicago Charitable Games",
+            "final_room_path_mismatch",
+            "https://www.pokeratlas.com/poker-room/ccg-poker-willowbrook/cash-games",
+        )
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            qfile = base / "data" / "pokeratlas-room-identity-quarantine.json"
+            self.assertTrue(daemon._record_room_identity_quarantine(
+                qfile,
+                mismatch,
+                "https://www.pokeratlas.com/poker-room/ccg-poker-burr-ridge/cash-games",
+                "00000000-0000-0000-0000-000000000123",
+                daemon._venue_map_fingerprint(venues),
+            ))
+            # Unrelated directory addition changes map_fingerprint, but ccg-poker-burr-ridge
+            # itself still carries the same expected_slug + expected_name so its tombstone holds.
+            edited_venues = [
+                venues[0],
+                venues[1],
+                {"slug": "brand-new-room", "name": "Brand New Room"},
+            ]
+            self.assertNotEqual(
+                daemon._venue_map_fingerprint(venues),
+                daemon._venue_map_fingerprint(edited_venues),
+            )
+            proven = daemon._load_proven_room_identity_tombstones(
+                qfile, edited_venues, daemon._venue_map_fingerprint(edited_venues),
+            )
+            self.assertIn("ccg-poker-burr-ridge", proven)
+
+            # Changing the quarantined room's own expected name invalidates its tombstone.
+            renamed = [{**venues[0], "name": "Different Operator Name"}, venues[1]]
+            proven_after_rename = daemon._load_proven_room_identity_tombstones(
+                qfile, renamed, daemon._venue_map_fingerprint(renamed),
+            )
+            self.assertNotIn("ccg-poker-burr-ridge", proven_after_rename)
+
+    def test_scrapling_logger_has_no_duplicate_stream_handlers(self):
+        scrapling_log = daemon.logging.getLogger("scrapling")
+        daemon._configure_scrapling_logger()
+        stream_handlers = [
+            h for h in scrapling_log.handlers
+            if type(h) is daemon.logging.StreamHandler
+        ]
+        self.assertEqual(stream_handlers, [])
+        self.assertTrue(scrapling_log.propagate)
+
     # ── Full-sweep coverage on the cycle record ─────────────────────────────
     _GAME_PAGE = (
         '<html><body><li class="cash-games-list-item cds-item">'
