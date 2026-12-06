@@ -66,6 +66,16 @@ test('the series collector matches series to listed rooms with the same rule', (
   for (const rule of ['is_active=eq.true', 'is_suppressed=eq.false', 'canonical_venue_id=is.null']) assert.ok(src.includes(rule));
 });
 
+test('the daily tournament collector enforces the listed-room rule and paginates directory reads', () => {
+  const src = read('scripts/tournament-schedule-daemon.py');
+  assert.ok(src.includes(VERIFIED_OR_NOT_SELF_REGISTERED_OR), 'enforces verified-or-not-self-registered predicate');
+  assert.ok(src.includes(`EXCLUDED_VENUE_IDS = (${EXCLUDED_VENUE_IDS.join(', ')})`), 'excludes non-room venue IDs');
+  for (const rule of ['is_active=eq.true', 'is_suppressed=eq.false', 'canonical_venue_id=is.null']) {
+    assert.ok(src.includes(rule), `daily collector keeps ${rule}`);
+  }
+  assert.match(src, /def _sb_get_all_checked\(/, 'paginates directory reads beyond PostgREST 1000-row ceiling');
+});
+
 test('no collector reads or installs the retired checked-in catalog', () => {
   for (const f of ['scripts/pokeratlas-live-daemon.py', 'scripts/poker_series_scraper.py', 'scripts/tournament-schedule-daemon.py']) {
     assert.doesNotMatch(read(f), /\/ 'data' \/ 'all-venues\.json'/, `${f} reads no checked-in venue catalog`);

@@ -550,7 +550,6 @@ def _load_proven_room_identity_tombstones(
             record.get('expected_slug') != slug
             or normalize_venue_label(record.get('expected_name')) != venue_names[slug]
             or record.get('reason') not in SOURCE_OWNED_ROOM_IDENTITY_REASONS
-            or record.get('map_fingerprint') != map_fingerprint
             or requested.scheme != 'https'
             or requested.netloc.lower() != 'www.pokeratlas.com'
             or requested.path.rstrip('/') != expected_path
@@ -563,6 +562,10 @@ def _load_proven_room_identity_tombstones(
         proven[slug] = record
     return proven
 
+LOG_FORMATTER = logging.Formatter(
+    '[%(asctime)s] %(levelname)s: %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S',
+)
 logging.basicConfig(
     level=logging.INFO,
     format='[%(asctime)s] %(levelname)s: %(message)s',
@@ -578,12 +581,10 @@ log = logging.getLogger('pokeratlas-daemon')
 # The session is opened with solve_cloudflare=True, so Scrapling looks for a
 # challenge on every page and logs `ERROR: No Cloudflare challenge found.`
 # each time there is none (scrapling/engines/_browsers/_stealth.py,
-# _cloudflare_solver; 0.4.7 has no setting for it). On 2026-12-05 runtime.log
-# held 9,057 of those lines, hundreds per cycle beside "Errors: 0". The filter
-# this replaces sat on the root handlers, but the line is written by the
-# handler Scrapling attaches to its own "scrapling" logger, so it was never
-# applied. Filtering that logger drops exactly this one record before any
-# handler sees it; every other Scrapling record, at every level, is kept.
+# _cloudflare_solver; 0.4.7 has no setting for it). Scrapling also attaches its
+# own StreamHandler while leaving propagate=True, which printed every Fetched
+# line twice in runtime.log. Clearing Scrapling's duplicate handler while
+# keeping propagation routes every non-suppressed record once through root.
 class _NoChallengeIsNotAnError(logging.Filter):
     EXPECTED = 'No Cloudflare challenge found.'
 
@@ -591,7 +592,18 @@ class _NoChallengeIsNotAnError(logging.Filter):
         return not (record.levelno == logging.ERROR and record.getMessage() == self.EXPECTED)
 
 
-logging.getLogger('scrapling').addFilter(_NoChallengeIsNotAnError())
+_SCRAPLING_NO_CHALLENGE_FILTER = _NoChallengeIsNotAnError()
+
+
+def _configure_scrapling_logger():
+    scrapling_logger = logging.getLogger('scrapling')
+    if _SCRAPLING_NO_CHALLENGE_FILTER not in scrapling_logger.filters:
+        scrapling_logger.addFilter(_SCRAPLING_NO_CHALLENGE_FILTER)
+    scrapling_logger.handlers.clear()
+    scrapling_logger.propagate = True
+
+
+_configure_scrapling_logger()
 
 
 def _loaded_release_revision(path=None):
@@ -1595,6 +1607,7 @@ class PokerAtlasSessionManager:
             _browser_heal.ensure_browser(log=log.warning)
 
         from scrapling.fetchers import StealthySession
+        _configure_scrapling_logger()
 
         self.disconnect()
         _kill_zombie_browsers()
@@ -2388,7 +2401,7 @@ def run_scrape_cycle(mgr):
             slice_outcomes[slug] = SWEEP_OUTCOME_QUARANTINED
             skipped += 1
             consecutive_region_failures = 0
-            log.error(
+            log.warning(
                 f'{ERROR_PARSE}: quarantined {slug} ({html.reason}; '
                 f'final={html.final_url or "unknown"}); advancing without publish'
             )
@@ -3022,6 +3035,10 @@ def run_scrape_cycle(mgr):
     else:
         hb_status = 'ok'
 
+    heartbeat_coverage_fields = {
+        **coverage_fields,
+        'listed_slugs_refused': list(refused_slugs)[:25],
+    }
     write_heartbeat(hb_status, {
         'cycle': mgr.total_cycles,
         'records_saved': saved,
@@ -3038,8 +3055,8 @@ def run_scrape_cycle(mgr):
         'parse_alerts': parsed_empty,
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
-        'identity_quarantine_slugs': sorted(quarantined_slugs),
-        **coverage_fields,
+        'identity_quarantine_slugs': sorted(quarantined_slugs)[:25],
+        **heartbeat_coverage_fields,
         'fetch_ok': fetch_ok,
         'no_page': no_page,
         'catalog_empty': catalog_empty,
@@ -3159,7 +3176,9 @@ def _maybe_rotate_log():
             if isinstance(h, logging.FileHandler) and 'daemon_' in str(h.baseFilename):
                 root_logger.removeHandler(h)
                 h.close()
-        root_logger.addHandler(logging.FileHandler(new_path))
+        new_handler = logging.FileHandler(new_path)
+        new_handler.setFormatter(LOG_FORMATTER)
+        root_logger.addHandler(new_handler)
         log.info(f'\U0001f4c5 Rotated log file to {new_path}')
 
 # ============================================================
