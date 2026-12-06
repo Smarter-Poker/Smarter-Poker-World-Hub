@@ -29,6 +29,11 @@ on:
         description: Run Only The Reliability Incident Non-Owner Live Verification
         type: boolean
         default: false
+      trivia_live:
+        description: Run Only The Trivia Live Player Proof (pvp, or nightly shortly before 8 PM CT)
+        type: choice
+        default: none
+        options: [none, pvp, nightly]
       expected_revision:
         description: Exact Published Video Library Revision
         type: string
@@ -61,7 +66,7 @@ jobs:
   # paths filter and the workflow's pull_request trigger stays unfiltered.
   # Each spec keeps its own retry policy from playwright.config.ts.
   required-browser-gates:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
     name: Required browser gates
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
@@ -272,7 +277,7 @@ jobs:
     # Not a required check, so it does not run in the merge queue: a second
     # ~30-minute browser run per queue entry would only hold runners that the
     # required checks of the next entries need.
-    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live) }}
+    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     name: Chromium and WebKit footer contract
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean production build currently takes about six minutes. The serialized
@@ -786,4 +791,36 @@ jobs:
         with:
           name: reliability-incident-non-owner-live-evidence
           path: ${{ runner.temp }}/reliability-non-owner-evidence
+          retention-days: 7
+
+  trivia-live:
+    name: Trivia Live Player Proof
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.trivia_live == 'pvp' || inputs.trivia_live == 'nightly') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Locked Verification Dependencies
+        run: npm ci --ignore-scripts
+      - name: Install Chromium For Scoped Live Proof
+        run: npx playwright install --with-deps chromium
+      - name: Play Trivia On Production As The Existing CI Test Identity
+        env:
+          TRIVIA_LIVE_MODE: ${{ inputs.trivia_live }}
+          TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-live-evidence
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/qualification/triviaLive.mjs
+      - name: Retain Trivia Live Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivia-live-${{ inputs.trivia_live }}-evidence
+          path: ${{ runner.temp }}/trivia-live-evidence
           retention-days: 7
