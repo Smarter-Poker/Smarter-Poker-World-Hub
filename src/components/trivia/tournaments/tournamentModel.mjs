@@ -312,14 +312,22 @@ export function currentPathMatchupIds(myRun) {
     return ids;
 }
 
+/** First Nightly free, or a Daily Trivia seat ticket (8+ of 10) pays the entry. */
+export function viewerEntersFree(tournament) {
+    return tournament?.viewer?.firstNightlyFree === true || tournament?.viewer?.seatTicket === true;
+}
+
 export function registrationAction(tournament, myRun, nowMs) {
     const state = tournamentViewState({ tournament, myRun, nowMs });
     if (['entered', 'play', 'playing', 'waiting', 'advance', 'countdown', 'settling', 'champion', 'eliminated', 'paid', 'refunded'].includes(state)) {
         return null;
     }
     if (state === 'open') {
-        return tournament?.viewer?.firstNightlyFree === true
-            ? { kind: 'enter', free: true, label: 'Enter Free: Your First Nightly Is Free' }
+        if (tournament?.viewer?.firstNightlyFree === true) {
+            return { kind: 'enter', free: true, label: 'Enter Free: Your First Nightly Is Free' };
+        }
+        return tournament?.viewer?.seatTicket === true
+            ? { kind: 'enter', free: true, seatTicket: true, label: 'Enter Free: Your Daily Seat Ticket' }
             : { kind: 'enter', label: `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds` };
     }
     if (state === 'full') return { kind: 'none', label: 'Human Field Full' };
@@ -861,6 +869,7 @@ export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
         href: `/hub/trivia/tournaments?tournamentId=${encodeURIComponent(next.tournamentId)}`,
         entered: next.viewer?.entered === true,
         firstNightlyFree: next.viewer?.firstNightlyFree === true,
+        seatTicket: next.viewer?.seatTicket === true,
         projectedLine: Number.isFinite(projected) && projected > 0
             ? `Projected Prize Pool ${exactDiamonds(projected)} Diamonds` : null,
     };
@@ -1334,7 +1343,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
             ? { label: 'Your Entry', value: !viewerEntered ? 'None' : state === 'refunded' ? 'Refunded' : 'Refund Pending', ink: state === 'refunded' ? 'green' : viewerEntered ? 'red' : undefined }
             : myRun?.entered && myRun.entrant?.seed
                 ? { label: 'Your Seed', value: `#${exactDiamonds(myRun.entrant.seed)}`, ink: 'blue' }
-                : { label: 'Entry', value: tournament.viewer?.firstNightlyFree === true ? 'Free' : exactDiamonds(tournament.entryFee), ink: tournament.viewer?.firstNightlyFree === true ? 'green' : undefined },
+                : { label: 'Entry', value: viewerEntersFree(tournament) ? 'Free' : exactDiamonds(tournament.entryFee), ink: viewerEntersFree(tournament) ? 'green' : undefined },
     ].filter(Boolean);
 
     let cta = null;
@@ -1355,6 +1364,8 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
                 ? 'Your Answers Are In. Waiting For Your Opponent To Finish.'
                 : state === 'open' && tournament.viewer?.firstNightlyFree === true
                     ? 'Your First Nightly Is Free. Any Prize You Win Is Yours.'
+                    : state === 'open' && tournament.viewer?.seatTicket === true
+                        ? 'Your Daily Score Earned You A Free Seat. Any Prize You Win Is Yours.'
                     : state === 'eliminated'
                         ? 'Your Run Is Over. Watch The Bracket Play Out Below.'
                         : null;

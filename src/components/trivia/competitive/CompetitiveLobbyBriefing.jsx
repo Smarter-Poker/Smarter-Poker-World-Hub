@@ -488,12 +488,18 @@ export default function CompetitiveLobbyBriefing({
         && !featuredTournament?.viewer?.entered
         && ['scheduled', 'registration'].includes(featuredTournament?.state),
     );
+    const seatTicketFree = Boolean(
+        !firstNightlyFree
+        && featuredTournament?.viewer?.seatTicket === true
+        && !featuredTournament?.viewer?.entered
+        && ['scheduled', 'registration'].includes(featuredTournament?.state),
+    );
     const prizePoolDisplay = getLobbyPrizePoolDisplay(featuredTournament);
     const tournamentActionLabel = scheduleResource.status === 'stale'
         ? 'Verify Tournament'
         : featuredTournament?.viewer?.entered
             ? 'Open My Run'
-            : firstNightlyFree
+            : firstNightlyFree || seatTicketFree
                 ? 'Enter Free'
                 : featuredTournament?.state === 'live'
                     ? 'View Live Bracket'
@@ -541,7 +547,7 @@ export default function CompetitiveLobbyBriefing({
                         <dl className={`${styles.readout} ${styles.tournamentReadout}`}>
                             <div className={styles.readoutRow}>
                                 <dt>Entry</dt>
-                                <dd>{firstNightlyFree ? 'Free (First Nightly)' : formatDiamondMetric(featuredTournament?.entryFee)}</dd>
+                                <dd>{firstNightlyFree ? 'Free (First Nightly)' : seatTicketFree ? 'Free (Daily Seat)' : formatDiamondMetric(featuredTournament?.entryFee)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>Rake</dt>
@@ -568,7 +574,9 @@ export default function CompetitiveLobbyBriefing({
                             {featuredTournament
                                 ? firstNightlyFree
                                     ? 'Your First Nightly Is Free. Single elimination. A full 256-seat bracket every night.'
-                                    : 'Single elimination. A full 256-seat bracket every night.'
+                                    : seatTicketFree
+                                        ? 'Your Daily Score Earned You A Free Seat. Single elimination. A full 256-seat bracket every night.'
+                                        : 'Single elimination. A full 256-seat bracket every night.'
                                 : tournamentsEnabled
                                     ? 'Waiting for the official nightly event to be posted.'
                                     : 'Nightly tournament upgrades are in progress.'}

@@ -152,6 +152,32 @@ export async function runNightlyNoShowReview(supabase, record = recordOperationa
     return out;
 }
 
+/**
+ * Daily Trivia earns a Nightly seat (2026-12-06): a Daily score of 8 or more
+ * out of 10 issues one free Nightly Seat Ticket (valid 7 days, one unused per
+ * account). Issued for today and yesterday (Central) every hour; the database
+ * function is idempotent. Never throws.
+ */
+export async function runDailySeatTicketIssue(supabase, nowMs = Date.now()) {
+    const out = { issued: 0, days: [], error: null };
+    try {
+        const today = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+        const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+        for (const day of [yesterday, today]) {
+            const { data, error } = await supabase.rpc('trivia_nightly_seat_ticket_issue_v1', { p_day: day });
+            if (error || !data || data.success !== true) {
+                throw new Error(String(error?.message || 'seat_ticket_issue_failed').slice(0, 200));
+            }
+            out.issued += Number(data.issued) || 0;
+            out.days.push(day);
+        }
+    } catch (e) {
+        out.error = String(e?.message || e).slice(0, 200);
+        console.warn('[TriviaPoolGuard] daily seat ticket issue failed:', out.error);
+    }
+    return out;
+}
+
 export const config = { maxDuration: 60 };
 
 /** category -> questions that category must supply per player per day. */
@@ -310,6 +336,8 @@ async function handler(req, res) {
                   `for a ${daily.questionCount}-question roster.`);
         }
 
+        const seatTickets = await runDailySeatTicketIssue(supabase);
+        if (seatTickets.error) actions.push(`Daily seat ticket issue failed: ${seatTickets.error}`);
         const phase3 = await runPhase3Health(supabase);
         const noShowReview = await runNightlyNoShowReview(supabase);
         if (noShowReview.error) actions.push(`Nightly no-show review failed: ${noShowReview.error}`);
@@ -334,6 +362,7 @@ async function handler(req, res) {
         return res.status(200).json({
             phase3,
             noShowReview,
+            seatTickets,
             healthy,
             checkedAt: new Date().toISOString(),
             todayCST: today,

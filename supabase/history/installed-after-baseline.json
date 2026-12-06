@@ -1177,6 +1177,12 @@
       "sha256": "b3e32c7c7f44ef0a8d1d8c731fbf191112f2eb7af7acb4b06c32d9b75e70d0ee",
       "installedVersion": "20261206212935",
       "installedName": "trivia_daily_digest_report_question_reports"
+    },
+    {
+      "path": "supabase/migrations/20261206214455_trivia_daily_earns_nightly_seat.sql",
+      "sha256": "d34c326deebcad8041882757a92a02b91e87ef6b4495e214488c10d61e346ac2",
+      "installedVersion": "20261206214455",
+      "installedName": "trivia_daily_earns_nightly_seat"
     }
   ]
 }

@@ -34,6 +34,7 @@ export function nightlyBannerContent(event, nowMs) {
     const isHeld = event.state === 'held';
     const isEntered = event.viewer?.entered === true;
     const isFreeFirst = event.viewer?.firstNightlyFree === true && !isEntered;
+    const hasSeatTicket = event.viewer?.seatTicket === true && !isEntered && !isFreeFirst;
     const poolAmount = event.prizePoolBasis === 'projected' && Number(event.projectedPrizePool) > 0
         ? Number(event.projectedPrizePool)
         : Number(event.estimatedPrizePool || 0);
@@ -49,6 +50,8 @@ export function nightlyBannerContent(event, nowMs) {
             ? `${slotName} Field Locked`
             : isFreeFirst
                 ? `${whenLabel} | Your First Nightly Is Free`
+                : hasSeatTicket
+                    ? `${whenLabel} | Your Daily Seat Is Free`
                 : whenLabel;
     // Players entered (humans and horses alike), only when the DTO has any.
     const { enteredLabel } = nightlyEventFacts(event);
