@@ -141,7 +141,13 @@ export default function FeltLabPage() {
                   <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
                 </>}
               </div>
-              <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} onComplete={loadMastery} />
+              {router.isReady ? (
+                <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} onComplete={loadMastery} />
+              ) : (
+                <div role="status" style={{ padding: 24, textAlign: 'center', color: '#94A3B8' }}>
+                  Loading Practice Table…
+                </div>
+              )}
             </>}
             <style jsx>{`
               .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
