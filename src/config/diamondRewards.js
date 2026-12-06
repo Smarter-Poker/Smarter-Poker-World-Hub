@@ -782,6 +782,25 @@ export const REWARDS = {
       'Awarded through award_diamonds_v2 in the daily_bonus family. Amount passed in metadata.bonus_diamonds and clamped to 125 in SQL.',
   },
 
+  daily_v1_mission: {
+    key: 'daily_v1_mission',
+    label: 'Daily Mission Board Completion',
+    description:
+      'Complete two verified objectives on the Member Daily Mission Board. Pays 4 Diamonds once per day inside the rolling mission cap.',
+    diamonds: 4,
+    category: 'daily',
+    // MIRROR OF THE DATABASE ROW (2026-12-06, Club Arena migration
+    // 20261205234210_member_daily_rewards_share_one_journal.sql).
+    countsTowardDailyCap: true,
+    lifetime: false,
+    maxPerDay: 1,
+    icon: 'Target',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote:
+      'Awarded exclusively by public.sp_daily_rewards_v1 (_source=sp_daily_rewards_v1) after 2 verified daily_v1_answers rows for today and within the 12/7d and 48/30d mission ceilings. Multiplier fixed at 1x in SQL.',
+  },
+
   training_reward: {
     key: 'training_reward',
     label: 'Training Session Reward',
