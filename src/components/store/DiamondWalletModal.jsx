@@ -84,6 +84,7 @@ const TX_TYPES = {
   signup_bonus: { label: 'Welcome Bonus' },
   daily_bonus: { label: 'Daily Bonus' },
   daily_login: { label: 'Daily Login' },
+  daily_v1_mission: { label: 'Funded Daily Mission Reward' },
   daily_trivia: { label: 'Daily Trivia' },
   streak_reward: { label: 'Streak Reward' },
   vip_reward: { label: 'VIP Reward' },
@@ -2591,7 +2592,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                 {filter === 'all' && !searchQuery && dateRange === 'all' && (
                   <>
                     <div className={styles.stateHint}>
-                      Earn Diamonds Through Daily Logins, Trivia, And More
+                      Earn Diamonds Through Funded Missions, Trivia, And More
                     </div>
                     {/* H3: Enhanced empty state CTA */}
                     {(balance ?? 0) === 0 && (

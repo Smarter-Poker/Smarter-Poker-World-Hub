@@ -80,3 +80,16 @@ test("recognition inscriptions follow the actual receipt and every later earned 
   );
   assert.equal(recognitionDay({ kind: "Passport Stamp" }, 1095), undefined);
 });
+
+test("mission settlement is documented once and excluded from browser claims", async () => {
+  const { getReward, listRewards } = await import("../src/config/diamondRewards.js");
+  assert.equal(listRewards().filter((r) => r.key === "daily_v1_mission").length, 1);
+  const mission = getReward("daily_v1_mission");
+  assert.equal(mission.diamonds, 4);
+  assert.equal(mission.maxPerDay, 1);
+  assert.equal(mission.countsTowardDailyCap, true);
+  assert.equal(mission.lifetime, false);
+  assert.equal(mission.serverOnly, true);
+  assert.equal(mission.category, "challenge");
+  assert.equal(getReward("daily_login").label, "Legacy Daily Login");
+});

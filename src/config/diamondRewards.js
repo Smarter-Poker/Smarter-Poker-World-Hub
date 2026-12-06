@@ -100,6 +100,7 @@ export const REWARD_TIMEZONE = 'America/Chicago';
 
 export const CATEGORIES = {
   daily: 'Daily',
+  challenge: 'Daily Missions',
   training: 'Training',
   content: 'Content',
   social: 'Social',
@@ -146,9 +147,9 @@ export const REWARDS = {
   // ─────────────────────────────────────────────────────────────────────────
   daily_login: {
     key: 'daily_login',
-    label: 'Daily Login',
+    label: 'Legacy Daily Login',
     description:
-      'Show up every day. Day 1 pays 5 Diamonds and each consecutive day adds 2 Diamonds, up to 25 Diamonds at day 11+. Miss a day and the streak resets to 5.',
+      'For Accounts On The Legacy Login Schedule, Day 1 Pays 5 Diamonds And Each Consecutive Day Adds 2, Up To 25. World Hub Passport Visits Earn Collection Stamps.',
     diamonds: 5,
     maxDiamonds: 25,
     scaling: {
@@ -167,6 +168,22 @@ export const REWARDS = {
     icon: 'CalendarCheck',
     gate: 'free',
     verifyNote: 'Streak length is read from the ledger, never from the client.',
+  },
+
+  daily_v1_mission: {
+    key: 'daily_v1_mission',
+    label: 'Funded Daily Mission Reward',
+    description:
+      'Complete Two Verified Missions On A Funded Day To Earn 4 Diamonds. Up To 12 In 7 Days And 48 In 30 Days. Wallet Limits Apply.',
+    diamonds: 4,
+    maxPerDay: 1,
+    category: 'challenge',
+    countsTowardDailyCap: true,
+    lifetime: false,
+    icon: 'Target',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Only The Daily Mission Settlement Can Release This Fixed Award From Two Verified, Unpaid Tasks.',
   },
 
   daily_trivia_challenge: {
