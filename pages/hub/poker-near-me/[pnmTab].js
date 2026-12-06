@@ -3705,6 +3705,20 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   useModalHistory(iframeModal.isOpen, closeIframeModal);
   const anySheetOpen = showGlobalSearch || !!reviewVenue || iframeModal.isOpen || showLocationModal || menuOpen;
 
+  // Global "/" shortcut opens search from anywhere on Poker Near Me tabs when no sheet or field is active
+  useEffect(() => {
+    if (typeof document === 'undefined' || anySheetOpen) return undefined;
+    const onSlash = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const tag = String(e.target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      setShowGlobalSearch(true);
+    };
+    document.addEventListener('keydown', onSlash);
+    return () => document.removeEventListener('keydown', onSlash);
+  }, [anySheetOpen]);
+
   // ═══ SEO: canonical slug + structured data ═══
   // Both the canonical tag and the deep-link writer read the same slug table.
   const stateCanonicalSlug = getTabSlug({ showLiveTab, activeTab, activeEventTab, activeMoreTab });

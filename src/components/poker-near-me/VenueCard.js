@@ -13,6 +13,8 @@ import { createPortal } from 'react-dom';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { triggerHaptic } from '../../hooks/useHaptics';
+import useDistanceUnit from '../../hooks/useDistanceUnit';
+import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import toast from '../../stores/toastStore';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
@@ -198,6 +200,7 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
     // === ALL HOOKS MUST BE UNCONDITIONAL — before any early return ===
     // Animated trust bar + staggered card entrance
     const [mounted, setMounted] = useState(false);
+    const distanceUnit = useDistanceUnit();
     const [logoError, setLogoError] = useState(false);
     const [logoFallbackTried, setLogoFallbackTried] = useState(false);
     const [plateError, setPlateError] = useState(false);
@@ -602,7 +605,7 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                 {venue.distance_mi != null && (
                     <span className="vc3-distance">
                         <PokerNearMeConsoleIcon name="directions" className="pnm-console-card__meta-icon" />
-                        {typeof venue.distance_mi === 'number' ? venue.distance_mi.toFixed(1) : venue.distance_mi} Mi
+                        {formatDistance(venue.distance_mi, distanceUnit) || `${typeof venue.distance_mi === 'number' ? venue.distance_mi.toFixed(1) : venue.distance_mi} Mi`}
                     </span>
                 )}
                 {/* GAP FIX: getOpenStatus(venue) was computed on every render but its

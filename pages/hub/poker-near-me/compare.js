@@ -18,6 +18,9 @@ import {
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
 import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
+import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
+import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 
 const MAX_COMPARE_ROOMS = 4;
 const DEFAULT_COMPARE_IDS = ['1828', '2499', '1832'];
@@ -36,10 +39,13 @@ export function buildCompareSeoMeta(venues = [], isCustomComparison = false) {
     ? `${names[0]} vs ${names[1]}`
     : `${names[0]} vs ${names[1]} (+${names.length - 2} More)`;
   const headline = shortLabel.length > 44 ? `${shortLabel.slice(0, 41)}...` : shortLabel;
+  const metaList = (Array.isArray(venues) ? venues : [])
+    .slice(0, 3)
+    .map((v) => [v.city, v.state].filter(Boolean).join(', ') || 'US Poker Room');
   return {
     title: `${headline} - Compare Rooms`,
     description: `Side-by-side comparison of ${names.slice(0, 4).join(', ')}: live cash games, hours, table counts, daily tournaments, drive times, and visitor rules.`,
-    ogImage: `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(names.slice(0, 3).join(' vs '))}&subtitle=${encodeURIComponent('Compare Live Cash Games, Daily Tournaments, Hours & Drive Times')}&statLabel=SIDE-BY-SIDE+COMPARE&statValue=${encodeURIComponent(`${names.length} ROOMS`)}`,
+    ogImage: `https://smarter.poker/api/og/compare-card?names=${encodeURIComponent(names.slice(0, 3).join('|'))}&meta=${encodeURIComponent(metaList.join('|'))}`,
   };
 }
 
@@ -380,8 +386,9 @@ export default function PokerRoomComparePage({
         canonical="/hub/poker-near-me/compare"
         ogImage={seoMeta.ogImage}
       />
+      <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={2} />
-      <main className="pnm-cmp-page">
+      <main id="main-content" className="pnm-cmp-page">
         <div className="pnm-cmp-container">
           <div className="pnm-cmp-topbar">
             <div>
@@ -742,13 +749,18 @@ export default function PokerRoomComparePage({
                       <Link
                         href={`/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(v.id || '')}&venue_name=${encodeURIComponent(v.name || '')}`}
                         className="pnm-cmp-secondary-btn"
+                        onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'compare', venueId: v.id, target: 'cash' })}
                       >
                         Log Session
                       </Link>
                       {webcalHref && (
-                        <a href={webcalHref} className="pnm-cmp-secondary-btn">
-                          Subscribe Calendar
-                        </a>
+                        <CalendarSubscribeMenu
+                          webcalHref={webcalHref}
+                          httpsHref={`https://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(v.id))}`}
+                          venueId={v.id}
+                          surface="compare"
+                          buttonClassName="pnm-cmp-secondary-btn"
+                        />
                       )}
                     </div>
                   </article>

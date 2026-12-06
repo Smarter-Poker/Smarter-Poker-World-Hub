@@ -38,6 +38,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import useAccessibleDialog from '../../src/hooks/useAccessibleDialog';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -971,6 +972,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Live%20Poker%20Events%20Calendar&statLabel=EVENTS&statValue=DAILY%20%2B%20SERIES"
         jsonLd={EVENTS_SCHEMA}
       />
+      <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} onBackClick={() => {
         router.back();
       }} />
@@ -984,7 +986,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         bottomLinks={menuConfig.bottomLinks}
       />
 
-      <main className="ec-page" data-pnm-secondary-foundation="interaction-v1">
+      <main id="main-content" className="ec-page" data-pnm-secondary-foundation="interaction-v1">
         <div className="ec-space-bg" />
         <div className="ec-space-overlay" />
 

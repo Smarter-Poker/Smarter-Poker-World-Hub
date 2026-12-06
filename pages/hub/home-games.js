@@ -47,6 +47,7 @@ import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getVenueFavorites, addVenueFavorite, removeVenueFavorite } from '../../src/services/pokerNearMeFavorites';
@@ -788,6 +789,7 @@ export default function HomeGamesPage() {
             <div className="hgd-backdrop" aria-hidden="true" />
 
             <div className="hg-page hgd-page" data-pnm-home-games-directory="true">
+                <SkipToMainLink targetId="main-content" />
                 <UniversalHeader
                     pageDepth={1}
                     onMenuClick={() => setMenuOpen(true)}
@@ -802,7 +804,7 @@ export default function HomeGamesPage() {
                     user={user}
                 />
 
-                <main className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
+                <main id="main-content" className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
                     <div className="smarterdesign pnm-sd-top">
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
