@@ -480,12 +480,12 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
       results: rj.success && Array.isArray(rj.data) ? rj.data : [],
       followerCount: fj.success ? (fj.follower_count || 0) : 0
     };
-    if (tourPayload.tour && code) {
+    if (tourPayload.tour && code && typeof writePnmOfflineCache === 'function') {
       writePnmOfflineCache(`tour:${code}`, tourPayload);
     }
     return tourPayload;
   }, {
-    fallbackData: typeof window !== 'undefined' && code
+    fallbackData: typeof window !== 'undefined' && code && typeof readPnmOfflineCache === 'function'
       ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true })?.data || undefined
       : undefined,
   });

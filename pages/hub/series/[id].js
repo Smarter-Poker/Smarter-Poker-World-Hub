@@ -754,7 +754,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       followerCount: fj.success ? (fj.follower_count || 0) : 0,
       activities: aj.success ? (Array.isArray(aj.activities || aj.data) ? (aj.activities || aj.data) : []) : []
     };
-    if (seriesObj && safeId) {
+    if (seriesObj && safeId && typeof writePnmOfflineCache === 'function') {
       writePnmOfflineCache(`series:${safeId}`, resultPayload);
     }
     return resultPayload;
@@ -765,7 +765,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       if (retryCount >= 3) return; // max 3 retries for actual network errors
       setTimeout(() => revalidate({ retryCount }), Math.min(1000 * 2 ** retryCount, 30000));
     },
-    fallbackData: typeof window !== 'undefined' && safeId
+    fallbackData: typeof window !== 'undefined' && safeId && typeof readPnmOfflineCache === 'function'
       ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })?.data || undefined
       : undefined,
   });

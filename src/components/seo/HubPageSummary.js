@@ -1435,7 +1435,7 @@ export const HUB_PAGE_SUMMARIES = {
   'poker-series-guides': {
     heading: 'About The Major Poker Series & Tour Strategy Guides Hub',
     lead:
-      'The Smarter.Poker Major Series Strategy Guides Compare Blind Structures, Starting Stack Depth, Late-Registration Windows, Satellite Formats, And Bankroll Requirements Across 10 Flagship North American Festivals Including WSOP, WPT, WSOP Circuit, MSPT, RunGood, Wynn, Venetian, Borgata, SHRPO, And Texas Championships.',
+      'The Smarter.Poker Major Series Strategy Guides Compare Blind Structures, Starting Stack Depth, Late-Registration Windows, Satellite Formats, Field Sizes, And Bankroll Requirements Across 10 Flagship North American Poker Festivals Including WSOP, WPT, WSOP Circuit, MSPT, RunGood, Wynn, Venetian, Borgata, SHRPO, And Texas Championships, Connecting Every Guide Directly To Live Schedules, Daily Tournaments, And Listed Cardrooms.',
     metrics: [
       { label: 'Flagship Festivals', value: '10 Major Series Guides' },
       { label: 'Connected Directory', get value() { return `${currentRoomLabel()} Listed Rooms`; } },
