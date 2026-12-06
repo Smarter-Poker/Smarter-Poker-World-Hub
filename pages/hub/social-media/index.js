@@ -4414,8 +4414,11 @@ function SocialMediaPage() {
       supabase.removeChannel(feedChannel);
       if (_typingSendChannel && _typingSendChannel !== typingChannel) {
         supabase.removeChannel(_typingSendChannel);
+        _typingSendChannel = null;
       }
-      _typingSendChannel = null;
+      if (_typingSendChannel === typingChannel) {
+        _typingSendChannel = null;
+      }
       supabase.removeChannel(typingChannel);
       unsubMasterBus.forEach((unsub) => unsub());
     };

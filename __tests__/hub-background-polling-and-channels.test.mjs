@@ -306,7 +306,7 @@ test('pages/hub/social-media/index.js has zero duplicate social_messages subscri
   );
   assert.match(
     src,
-    /if \(_typingSendChannel && _typingSendChannel !== typingChannel\) \{\s*supabase\.removeChannel\(_typingSendChannel\);\s*\}\s*_typingSendChannel = null;\s*supabase\.removeChannel\(typingChannel\);/,
+    /if \(_typingSendChannel && _typingSendChannel !== typingChannel\) \{\s*supabase\.removeChannel\(_typingSendChannel\);\s*_typingSendChannel = null;\s*\}\s*if \(_typingSendChannel === typingChannel\) \{\s*_typingSendChannel = null;\s*\}\s*supabase\.removeChannel\(typingChannel\);/,
     'unmount removes both typingChannel and any separate _typingSendChannel instance'
   );
 });
