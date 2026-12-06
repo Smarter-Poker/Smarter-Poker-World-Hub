@@ -10,6 +10,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { gameShortLabel } from '../../../src/components/poker-near-me/normalize-game';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   PNM_TRUTH_CONTRACT_VERSION,
@@ -330,8 +331,7 @@ export default async function handler(req, res) {
         }
       : null;
 
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-    return res.status(200).json({
+    const predPayload = {
       success: true,
       venue_id: safeVenueId || null,
       venue_filter: safeVenue || null,
@@ -345,6 +345,12 @@ export default async function handler(req, res) {
       predictions,
       summary,
       analyzed_at: new Date().toISOString(),
+    };
+    const { analyzed_at: _omitPredTs, ...predHashBase } = predPayload;
+    return sendJsonWithEtag(req, res, predPayload, {
+      prefix: 'gpred',
+      cacheControl: 'public, s-maxage=300, stale-while-revalidate=600',
+      hashSource: predHashBase,
     });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }

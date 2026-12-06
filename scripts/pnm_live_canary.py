@@ -238,6 +238,50 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         },
     )
 
+    # 10. Phase 3: Compact venues payload + search intelligence (airport code LAS)
+    status_vc, hdrs_vc, body_vc = fetch_fn(f"{base}/api/poker/venues?limit=1000&compact=1")
+    vc_rows = (body_vc.get("data") or []) if isinstance(body_vc, dict) else []
+    compact_clean = all("about" not in v and "scrape_html_hash" not in v for v in vc_rows[:20] if isinstance(v, dict))
+    status_las, _, body_las = fetch_fn(f"{base}/api/poker/venues?search=LAS&compact=1")
+    las_rows = (body_las.get("data") or []) if isinstance(body_las, dict) else []
+    record(
+        "venues_compact_search",
+        status_vc == 200
+        and len(vc_rows) >= 500
+        and compact_clean
+        and bool(hdrs_vc.get("etag"))
+        and status_las == 200
+        and len(las_rows) >= 1,
+        {
+            "status": status_vc,
+            "compact_count": len(vc_rows),
+            "compact_clean": compact_clean,
+            "has_etag": bool(hdrs_vc.get("etag")),
+            "las_status": status_las,
+            "las_matches": len(las_rows),
+        },
+    )
+
+    # 11. Phase 3: Events calendar compact feed + ETag
+    status_ec, hdrs_ec, body_ec = fetch_fn(f"{base}/api/poker/events-calendar?dateRange=week&limit=500&sort=date&compact=1")
+    ec_events = (body_ec.get("events") or []) if isinstance(body_ec, dict) else []
+    ec_degraded = bool(isinstance(body_ec, dict) and (body_ec.get("meta") or {}).get("degraded"))
+    record(
+        "events_calendar_compact",
+        status_ec == 200 and not ec_degraded and len(ec_events) >= 1 and bool(hdrs_ec.get("etag")),
+        {
+            "status": status_ec,
+            "count": len(ec_events),
+            "degraded": ec_degraded,
+            "has_etag": bool(hdrs_ec.get("etag")),
+        },
+    )
+
+    # 12. Phase 3: Poker series guides index availability
+    status_sg, _, body_sg = fetch_fn(f"{base}/poker-series/guides")
+    sg_ok = status_sg == 200 and bool(body_sg)
+    record("poker_series_guides", sg_ok, {"status": status_sg})
+
     failed = [c for c in checks if not c["ok"]]
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),

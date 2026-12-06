@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildItineraryIcs,
+  buildSeriesItineraryWebcalUrl,
   detectItineraryConflicts,
 } from '../../lib/poker-near-me/tournamentValue.mjs';
 import {
@@ -17,6 +18,7 @@ export default function FestivalItineraryBuilder({
   title = 'Festival Itinerary',
   events = [],
   selectedIds = [],
+  seriesId = null,
   currency = null,
   surface = 'series_detail',
   onClear,
@@ -103,6 +105,11 @@ export default function FestivalItineraryBuilder({
     URL.revokeObjectURL(url);
   };
 
+  const liveWebcalUrl = useMemo(
+    () => (seriesId ? buildSeriesItineraryWebcalUrl(seriesId, selectedIds) : null),
+    [seriesId, selectedIds],
+  );
+
   if (selectedEvents.length === 0) {
     return (
       <div
@@ -126,6 +133,27 @@ export default function FestivalItineraryBuilder({
           <strong style={{ color: '#f8fafc' }}>Personal Festival Itinerary:</strong>{' '}
           Select Events Below To Track Buy-In Budget, Spot Conflicts, And Export Your Schedule.
         </span>
+        {liveWebcalUrl && (
+          <a
+            href={liveWebcalUrl}
+            data-testid="festival-live-webcal-link"
+            style={{
+              minHeight: '34px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: 'rgba(2, 132, 199, 0.14)',
+              color: '#7dd3fc',
+              fontSize: '12px',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            Subscribe Full Series (Webcal)
+          </a>
+        )}
       </div>
     );
   }
@@ -182,6 +210,27 @@ export default function FestivalItineraryBuilder({
           >
             {shareCopied ? 'Crew Link Copied' : 'Copy Crew Share Link'}
           </button>
+          {liveWebcalUrl && (
+            <a
+              href={liveWebcalUrl}
+              data-testid="festival-live-webcal-link"
+              style={{
+                minHeight: '36px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                background: 'rgba(16, 185, 129, 0.16)',
+                color: '#6ee7b7',
+                fontSize: '12px',
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              Subscribe Live (Webcal)
+            </a>
+          )}
           <button
             type="button"
             onClick={handleDownloadIcs}
