@@ -170,11 +170,13 @@ export default function NightlyReminderButton({
 
     const label = !signedIn
         ? 'Sign In For The 7:57 PM CT Alert'
-        : pending
-            ? 'Updating Alert'
-            : effectiveOptedIn
-                ? '7:57 PM CT Reminder On'
-                : 'Remind Me At 7:57 PM CT';
+        : loading
+            ? 'Checking Alert...'
+            : pending
+                ? 'Updating Alert'
+                : effectiveOptedIn
+                    ? '7:57 PM CT Reminder On'
+                    : 'Remind Me At 7:57 PM CT';
 
     const effectiveStatusNote = statusNote
         || (signedIn && entered
@@ -199,6 +201,7 @@ export default function NightlyReminderButton({
                 <p
                     className={`trivia-console-copy ${statusIsError ? 'tc-ink--red' : (effectiveOptedIn ? 'tc-ink--green' : 'tc-ink--muted')}`}
                     role={statusIsError ? 'alert' : 'status'}
+                    aria-live="polite"
                     style={{ margin: 0 }}
                 >
                     {effectiveStatusNote}
@@ -208,8 +211,17 @@ export default function NightlyReminderButton({
                 <p
                     className="trivia-console-copy tc-ink--cyan"
                     role="status"
+                    aria-live="polite"
                     data-device-push-status="active"
-                    style={{ margin: 0 }}
+                    style={{
+                        margin: 0,
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        border: '1px solid #445e77',
+                        background: '#040d18',
+                        alignSelf: 'flex-start',
+                        fontSize: '0.82rem',
+                    }}
                 >
                     Device Push Alerts Active
                 </p>
@@ -257,17 +269,24 @@ export default function NightlyReminderButton({
                 <div
                     data-ios-pwa-push-hint="true"
                     role="status"
+                    aria-live="polite"
                     style={{
                         border: '1px solid #445e77',
                         borderRadius: '8px',
                         background: '#0a1829',
-                        padding: '8px 10px',
+                        padding: '10px 12px',
                         fontSize: '0.84rem',
                         color: '#bdd0e2',
                         lineHeight: 1.45,
                     }}
                 >
-                    <strong className="tc-ink--blue">Apple Mobile Device Alerts:</strong> Tap Share, Choose Add To Home Screen, Then Open Smarter.Poker From Your Home Screen To Turn On 7:57 PM CT Lock Push Alerts.
+                    <strong className="tc-ink--blue" style={{ display: 'block', marginBottom: '4px' }}>
+                        Apple Mobile Device Alerts:
+                    </strong>
+                    <ol style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '3px' }}>
+                        <li>Tap Share And Choose Add To Home Screen.</li>
+                        <li>Open Smarter.Poker From Your Home Screen To Turn On 7:57 PM CT Lock Push Alerts.</li>
+                    </ol>
                 </div>
             ) : null}
             {showDevicePushCta ? (

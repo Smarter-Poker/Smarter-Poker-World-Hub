@@ -120,6 +120,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
             />
             <UniversalHeader pageDepth={2} />
             <main
+                className="smarterdesign"
                 data-public-quiz-index="true"
                 style={{
                     minHeight: '100vh',
@@ -139,6 +140,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                     </nav>
 
                     <header
+                        className="sd-panel"
                         style={{
                             padding: 20,
                             borderRadius: 12,
@@ -149,7 +151,12 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                             gap: 12,
                         }}
                     >
-                        <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Free Interactive Poker Trivia Library</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Free Interactive Poker Trivia Library</div>
+                            <span role="status" aria-live="polite" style={{ fontSize: 12, color: '#bdd0e2', fontWeight: 600 }}>
+                                {`Showing ${filteredTopics.length} Of ${topics.length} Quizzes`}
+                            </span>
+                        </div>
                         <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.2, color: '#f2f7ff' }}>Free Poker Quizzes</h1>
                         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#bdd0e2' }}>
                             Sharpen Your Edge With Verified Five-Question Poker Strategy, Math, Rules, And History Previews. No Account Required To Try Any Topic.
@@ -164,12 +171,13 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                         aria-pressed={active}
                                         data-quiz-level-filter={level.toLowerCase().replace(/\s+/g, '_')}
                                         onClick={() => setSelectedLevel(level)}
+                                        className={active ? 'sd-button sd-primary' : 'sd-button'}
                                         style={{
                                             minHeight: 44,
                                             padding: '8px 14px',
                                             borderRadius: 8,
                                             border: active ? '1px solid #86daff' : '1px solid #445e77',
-                                            background: active ? '#0c55c0' : '#050607',
+                                            background: active ? '#0c4ea9' : '#040d18',
                                             color: '#f2f7ff',
                                             fontSize: 13,
                                             fontWeight: 700,
@@ -184,13 +192,13 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                 type="button"
                                 data-random-quiz-cta="true"
                                 onClick={handleRandomQuiz}
+                                className="sd-button"
                                 style={{
-                                    marginLeft: 'auto',
                                     minHeight: 44,
                                     padding: '8px 14px',
                                     borderRadius: 8,
                                     border: '1px solid #4ade80',
-                                    background: '#050607',
+                                    background: '#040d18',
                                     color: '#4ade80',
                                     fontSize: 13,
                                     fontWeight: 700,
@@ -263,55 +271,101 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                         </div>
                     </header>
 
-                    <section aria-label="Curated Poker Quiz Topics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-                        {filteredTopics.map((topic) => (
-                            <article
-                                key={topic.slug}
-                                data-quiz-topic-card={topic.slug}
+                    {filteredTopics.length === 0 ? (
+                        <section
+                            className="sd-panel"
+                            data-quiz-empty-state="true"
+                            role="status"
+                            style={{
+                                padding: 24,
+                                borderRadius: 12,
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'flex-start',
+                                gap: 12,
+                            }}
+                        >
+                            <h2 style={{ margin: 0, fontSize: 18, color: '#f2f7ff' }}>No Quizzes Match Your Current Filters</h2>
+                            <p style={{ margin: 0, fontSize: 14, color: '#bdd0e2' }}>
+                                Try Clearing Your Search Term Or Switching Back To All Levels To Browse All {topics.length} Verified Poker Quizzes.
+                            </p>
+                            <button
+                                type="button"
+                                className="sd-button sd-primary"
+                                onClick={() => {
+                                    setSearchQuery('');
+                                    setSelectedLevel('All Levels');
+                                }}
                                 style={{
-                                    padding: 18,
-                                    borderRadius: 12,
-                                    background: '#0a1829',
-                                    border: '1px solid #445e77',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 10,
+                                    minHeight: 44,
+                                    padding: '8px 16px',
+                                    borderRadius: 8,
+                                    border: '1px solid #86daff',
+                                    background: '#0c4ea9',
+                                    color: '#f2f7ff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
                                 }}
                             >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
-                                    <span style={{ color: '#86daff', fontWeight: 700 }}>{topic.eyebrow}</span>
-                                    <span style={{ color: '#bdd0e2', padding: '2px 8px', borderRadius: 999, border: '1px solid #445e77', background: '#050607' }}>
-                                        {topic.educationalLevel}
-                                    </span>
-                                </div>
-                                <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.3, color: '#f2f7ff' }}>{topic.heading}</h2>
-                                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#bdd0e2', flexGrow: 1 }}>
-                                    {topic.description}
-                                </p>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 6 }}>
-                                    <span style={{ fontSize: 12, color: '#bdd0e2' }}>{topic.questionCount} Verified Questions</span>
-                                    <Link
-                                        href={`/hub/trivia/quiz/${topic.slug}`}
-                                        style={{
-                                            minHeight: 44,
-                                            padding: '8px 14px',
-                                            borderRadius: 8,
-                                            background: '#050607',
-                                            border: '1px solid #86daff',
-                                            color: '#86daff',
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            textDecoration: 'none',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        Start Free Quiz
-                                    </Link>
-                                </div>
-                            </article>
-                        ))}
-                    </section>
+                                Reset Filters
+                            </button>
+                        </section>
+                    ) : (
+                        <section aria-label="Curated Poker Quiz Topics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                            {filteredTopics.map((topic) => (
+                                <article
+                                    key={topic.slug}
+                                    className="sd-panel"
+                                    data-quiz-topic-card={topic.slug}
+                                    style={{
+                                        padding: 18,
+                                        borderRadius: 12,
+                                        background: '#0a1829',
+                                        border: '1px solid #445e77',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 10,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                        <span style={{ color: '#86daff', fontWeight: 700 }}>{topic.eyebrow}</span>
+                                        <span style={{ color: '#bdd0e2', padding: '2px 8px', borderRadius: 999, border: '1px solid #445e77', background: '#040d18' }}>
+                                            {topic.educationalLevel}
+                                        </span>
+                                    </div>
+                                    <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.3, color: '#f2f7ff' }}>{topic.heading}</h2>
+                                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#bdd0e2', flexGrow: 1 }}>
+                                        {topic.description}
+                                    </p>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 6 }}>
+                                        <span style={{ fontSize: 12, color: '#bdd0e2' }}>{topic.questionCount} Verified Questions</span>
+                                        <Link
+                                            href={`/hub/trivia/quiz/${topic.slug}`}
+                                            className="sd-button"
+                                            style={{
+                                                minHeight: 44,
+                                                padding: '8px 14px',
+                                                borderRadius: 8,
+                                                background: '#040d18',
+                                                border: '1px solid #86daff',
+                                                color: '#86daff',
+                                                fontSize: 13,
+                                                fontWeight: 700,
+                                                textDecoration: 'none',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                            }}
+                                        >
+                                            Start Free Quiz
+                                        </Link>
+                                    </div>
+                                </article>
+                            ))}
+                        </section>
+                    )}
 
                     <section
                         aria-label="Enter Full Trivia Arena"
@@ -336,7 +390,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     minHeight: 44,
                                     padding: '10px 16px',
                                     borderRadius: 8,
-                                    background: '#0c55c0',
+                                    background: '#0c4ea9',
                                     border: '1px solid #86daff',
                                     color: '#f2f7ff',
                                     fontWeight: 700,

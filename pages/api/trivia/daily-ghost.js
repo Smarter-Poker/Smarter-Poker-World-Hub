@@ -27,19 +27,30 @@ function serviceClient() {
     return cachedServiceClient;
 }
 
-export function extractGhostPerQuestionOutcomes(settlementResult, correctCount, totalQuestions) {
-    const perQ = Array.isArray(settlementResult?.perQuestion)
-        ? settlementResult.perQuestion
-        : Array.isArray(settlementResult?.per_question)
-            ? settlementResult.per_question
-            : null;
+export function extractGhostPerQuestionOutcomes(settlementResult, correctCount, totalQuestions, sessionResultRow = null) {
+    const perQ = Array.isArray(sessionResultRow?.per_question) && sessionResultRow.per_question.length > 0
+        ? sessionResultRow.per_question
+        : Array.isArray(settlementResult?.perQuestion) && settlementResult.perQuestion.length > 0
+            ? settlementResult.perQuestion
+            : Array.isArray(settlementResult?.per_question) && settlementResult.per_question.length > 0
+                ? settlementResult.per_question
+                : Array.isArray(settlementResult?.api_response_v1?.perQuestion) && settlementResult.api_response_v1.perQuestion.length > 0
+                    ? settlementResult.api_response_v1.perQuestion
+                    : null;
     if (perQ && perQ.length > 0) {
-        return perQ.slice(0, 20).map((entry) => ({
-            correct: Boolean(entry?.correct ?? entry?.isCorrect ?? entry?.is_correct),
-            elapsedMs: Number.isFinite(Number(entry?.elapsedMs ?? entry?.elapsed_ms))
-                ? Math.max(400, Math.min(25_000, Math.round(Number(entry?.elapsedMs ?? entry?.elapsed_ms))))
-                : null,
-        }));
+        return perQ.slice(0, 20).map((entry) => {
+            const rawCorrect = entry?.wasCorrect ?? entry?.correct ?? entry?.isCorrect ?? entry?.is_correct;
+            const correct = typeof rawCorrect === 'boolean'
+                ? rawCorrect
+                : String(entry?.outcome || '').trim().toLowerCase() === 'correct';
+            const rawElapsed = entry?.elapsedMs ?? entry?.elapsed_ms ?? entry?.answer_time_ms ?? entry?.responseMs;
+            return {
+                correct,
+                elapsedMs: Number.isFinite(Number(rawElapsed)) && Number(rawElapsed) > 0
+                    ? Math.max(400, Math.min(25_000, Math.round(Number(rawElapsed))))
+                    : null,
+            };
+        });
     }
     const safeTotal = Math.max(0, Math.min(20, Math.trunc(Number(totalQuestions) || 0)));
     const safeCorrect = Math.max(0, Math.min(safeTotal, Math.trunc(Number(correctCount) || 0)));
@@ -96,40 +107,62 @@ export default async function handler(req, res) {
             return res.status(404).json({ success: false, error: 'ghost_session_not_found' });
         }
 
-        const profileRes = session.user_id
-            ? await client
-                .from('profiles')
-                .select('display_name, username, is_horse')
-                .eq('id', session.user_id)
-                .maybeSingle()
-            : { data: null };
+        const [profileRes, sessionResultRes] = await Promise.all([
+            session.user_id
+                ? client
+                    .from('profiles')
+                    .select('display_name, username, is_horse')
+                    .eq('id', session.user_id)
+                    .maybeSingle()
+                : Promise.resolve({ data: null }),
+            client
+                .from('trivia_session_results')
+                .select('graded_total, correct, answer_time_ms_total, per_question')
+                .eq('session_id', session.id)
+                .maybeSingle(),
+        ]);
 
+        const sessionResultRow = sessionResultRes?.data || null;
         const sr = session.settlement_result && typeof session.settlement_result === 'object'
             ? session.settlement_result
             : null;
-        const gradedTotal = Number(sr?.gradedTotal ?? sr?.graded_total ?? sr?.totalQuestions ?? sr?.total_questions);
+        const gradedTotal = Number(
+            sessionResultRow?.graded_total
+            ?? sr?.gradedTotal
+            ?? sr?.graded_total
+            ?? sr?.totalQuestions
+            ?? sr?.total_questions,
+        );
         const totalQuestions = Number.isFinite(gradedTotal) && gradedTotal > 0
             ? Math.trunc(gradedTotal)
             : (Array.isArray(session.question_ids) ? session.question_ids.length : 10);
-        const correctCount = Math.max(0, Math.min(totalQuestions, Number(session.correct_count) || 0));
+        const rawCorrectCount = Number(sessionResultRow?.correct ?? session.correct_count) || 0;
+        const correctCount = Math.max(0, Math.min(totalQuestions, rawCorrectCount));
+        const rawResultMs = Number(sessionResultRow?.answer_time_ms_total ?? NaN);
         const rawSrElapsed = Number(sr?.elapsedSec ?? sr?.elapsed_sec ?? sr?.timeSpent ?? NaN);
         const computedElapsed = session.created_at && session.submitted_at
             ? Math.round((new Date(session.submitted_at).getTime() - new Date(session.created_at).getTime()) / 1000)
             : NaN;
-        const elapsedSeconds = Number.isFinite(rawSrElapsed) && rawSrElapsed > 0
-            ? Math.round(rawSrElapsed)
-            : (Number.isFinite(computedElapsed) && computedElapsed > 0 && computedElapsed <= 3600 ? computedElapsed : null);
-        const perQuestionOutcomes = extractGhostPerQuestionOutcomes(sr, correctCount, totalQuestions);
-        const avgMsPerQuestion = elapsedSeconds && totalQuestions > 0
-            ? Math.max(900, Math.min(8_000, Math.round((elapsedSeconds * 1000) / totalQuestions)))
-            : 2_400;
+        const elapsedSeconds = Number.isFinite(rawResultMs) && rawResultMs > 0
+            ? Math.max(1, Math.round(rawResultMs / 1000))
+            : Number.isFinite(rawSrElapsed) && rawSrElapsed > 0
+                ? Math.round(rawSrElapsed)
+                : (Number.isFinite(computedElapsed) && computedElapsed > 0 && computedElapsed <= 3600 ? computedElapsed : null);
+        const perQuestionOutcomes = extractGhostPerQuestionOutcomes(sr, correctCount, totalQuestions, sessionResultRow);
+        const avgMsPerQuestion = Number.isFinite(rawResultMs) && rawResultMs > 0 && totalQuestions > 0
+            ? Math.max(900, Math.min(8_000, Math.round(rawResultMs / totalQuestions)))
+            : elapsedSeconds && totalQuestions > 0
+                ? Math.max(900, Math.min(8_000, Math.round((elapsedSeconds * 1000) / totalQuestions)))
+                : 2_400;
+        const playerLabel = resolveOgPlayerLabel(profileRes?.data);
 
         res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
         return res.status(200).json({
             success: true,
             ghost: {
                 sessionId: session.id,
-                displayName: resolveOgPlayerLabel(profileRes?.data),
+                displayName: playerLabel,
+                playerName: playerLabel,
                 correctCount,
                 totalQuestions,
                 elapsedSeconds,

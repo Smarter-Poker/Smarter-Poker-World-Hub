@@ -160,7 +160,17 @@ export default async function handler(req, res) {
 
                 const entry = entryRes.data;
                 const tourney = tournamentRes.data;
-                if (!entry || !tourney) {
+                const isSettledEntry = Boolean(
+                    entry
+                    && tourney
+                    && entry.entry_state === 'entered'
+                    && (
+                        tourney.lifecycle_state === 'settled'
+                        || entry.eliminated_round != null
+                        || entry.final_rank != null
+                    ),
+                );
+                if (!isSettledEntry) {
                     res.setHeader('Cache-Control', 'no-store');
                     return res.status(404).json({ success: false, error: 'verified_result_not_found' });
                 }
@@ -179,7 +189,8 @@ export default async function handler(req, res) {
 
                 const rank = Number(entry.final_rank);
                 const fieldSize = Math.max(2, Number(tourney.bracket_capacity) || 2);
-                const totalRounds = Math.max(1, Number(tourney.total_rounds) || 4);
+                const inferredRounds = Math.max(1, Math.round(Math.log2(fieldSize)));
+                const totalRounds = Math.max(1, Number(tourney.total_rounds) || inferredRounds);
                 const eliminatedRound = Number(entry.eliminated_round);
                 const roundsSurvived = Number.isFinite(rank) && rank === 1
                     ? totalRounds

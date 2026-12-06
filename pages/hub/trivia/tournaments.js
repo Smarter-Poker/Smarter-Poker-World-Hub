@@ -1199,13 +1199,17 @@ function TournamentPageExperience({ user, authLoading }) {
             setActiveQuestion(null);
             await loadCore(actionLease.tournamentId, { quiet: true });
         } finally {
-            setAnswerSyncing(false);
-            if (canAdoptTournamentAction(actionLease)) setPending('');
+            if (canAdoptTournamentAction(actionLease)) {
+                setAnswerSyncing(false);
+                setPending('');
+            }
         }
     }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
 
+    const answerInFlightRef = useRef(false);
     const submitAnswer = useCallback(async displayIndex => {
-        if (!tournamentId || !activeQuestion?.id || pending) return;
+        if (!tournamentId || !activeQuestion?.id || pending || answerInFlightRef.current) return;
+        answerInFlightRef.current = true;
         const actionLease = beginTournamentAction();
         const questionId = activeQuestion.id;
         setSelectedAnswer(displayIndex);
@@ -1286,9 +1290,12 @@ function TournamentPageExperience({ user, authLoading }) {
                 setSelectedAnswer(null);
             }
         } finally {
-            setAnswerFeedback(null);
-            setAnswerSyncing(false);
-            if (canAdoptTournamentAction(actionLease)) setPending('');
+            answerInFlightRef.current = false;
+            if (canAdoptTournamentAction(actionLease)) {
+                setAnswerFeedback(null);
+                setAnswerSyncing(false);
+                setPending('');
+            }
         }
     }, [activeQuestion, beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
 
@@ -1317,8 +1324,10 @@ function TournamentPageExperience({ user, authLoading }) {
         } catch (error) {
             if (canAdoptTournamentAction(actionLease)) setPlayError(displayError(error));
         } finally {
-            setAnswerSyncing(false);
-            if (canAdoptTournamentAction(actionLease)) setPending('');
+            if (canAdoptTournamentAction(actionLease)) {
+                setAnswerSyncing(false);
+                setPending('');
+            }
         }
     }, [beginTournamentAction, canAdoptTournamentAction, loadCore, pending, tournamentId]);
 
@@ -1938,8 +1947,8 @@ function TournamentPageExperience({ user, authLoading }) {
                     player={myRun?.entrant?.displayName || user?.user_metadata?.username || 'Tournament Player'}
                     shareUrl="https://smarter.poker/hub/trivia/tournaments"
                     sessionId={settledShareSessionId}
-                    tournamentId={tournament?.id || tournamentId || null}
-                    entryId={myRun?.entrant?.id || null}
+                    tournamentId={tournament?.tournamentId || tournamentId || null}
+                    entryId={myRun?.entrant?.entrantId || tournament?.viewer?.entrantId || null}
                 />
                 <PostSettlementReviewDrawer
                     open={Boolean(reviewSessionId)}

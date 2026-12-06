@@ -1,13 +1,25 @@
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+
+function formatTitleToken(raw, fallback = 'Other') {
+    const text = String(raw || '').trim();
+    if (!text) return fallback;
+    return text
+        .split(/[_\s-]+/)
+        .filter(Boolean)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
+}
 
 /**
  * Lazy-loaded Player Question Reports Triage Panel for /admin/trivia-pool.
- * Connects to /api/admin/trivia-reports-workbench (Bearer + MFA on POST).
+ * Connects to /api/admin/trivia-reports-workbench (Bearer + canCurate + MFA on POST).
  */
 export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
     const [reports, setReports] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [mfaRequired, setMfaRequired] = useState(false);
     const [busyId, setBusyId] = useState('');
     const [feedback, setFeedback] = useState('');
 
@@ -17,6 +29,10 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
         try {
             const resp = await fetchWithAuth('/api/admin/trivia-reports-workbench?limit=100');
             const payload = await resp.json().catch(() => ({}));
+            if (resp.status === 401) {
+                setError('Operator Session Expired. Please Sign In Again.');
+                return;
+            }
             if (!resp.ok || !payload?.success) {
                 setError(payload?.error || 'Could Not Load Player Reports Queue.');
                 return;
@@ -38,6 +54,7 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
         setBusyId(reportId);
         setFeedback('');
         setError('');
+        setMfaRequired(false);
         try {
             const resp = await fetchWithAuth('/api/admin/trivia-reports-workbench', {
                 method: 'POST',
@@ -45,11 +62,20 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                 body: JSON.stringify({ reportId, state }),
             });
             const payload = await resp.json().catch(() => ({}));
+            if (resp.status === 401) {
+                setError('Operator Session Expired. Please Sign In Again.');
+                return;
+            }
+            if (resp.status === 403 && payload?.requiresMfa === true) {
+                setMfaRequired(true);
+                setError(payload?.error || 'Multi-Factor Verification Is Required Before Triaging Reports.');
+                return;
+            }
             if (!resp.ok || !payload?.success) {
                 setError(payload?.error || 'Could Not Triage Report.');
                 return;
             }
-            setFeedback(`Report Marked ${state}.`);
+            setFeedback(`Report Marked ${formatTitleToken(state, 'Updated')}.`);
             await loadReports();
             onTriaged?.();
         } catch {
@@ -86,14 +112,42 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
             </div>
 
             {error ? (
-                <p role="alert" style={{ margin: 0, color: '#fca5a5', fontSize: '0.88rem' }}>{error}</p>
+                <div
+                    role="alert"
+                    className="sd-panel"
+                    style={{
+                        padding: '12px 14px',
+                        borderColor: '#ff5b6e',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                        flexWrap: 'wrap',
+                    }}
+                >
+                    <p style={{ margin: 0, color: '#ff5b6e', fontSize: '0.88rem' }}>{error}</p>
+                    {mfaRequired ? (
+                        <Link
+                            href="/auth/mfa?redirect=/admin/trivia-pool"
+                            className="sd-button sd-primary"
+                            data-admin-reports-mfa-link="true"
+                            style={{ minHeight: '44px', padding: '8px 14px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                        >
+                            Complete MFA Verification
+                        </Link>
+                    ) : null}
+                </div>
             ) : null}
             {feedback ? (
-                <p role="status" style={{ margin: 0, color: '#86efac', fontSize: '0.88rem' }}>{feedback}</p>
+                <p role="status" aria-live="polite" style={{ margin: 0, color: '#4ade80', fontSize: '0.88rem' }}>{feedback}</p>
             ) : null}
 
-            {!loading && reports.length === 0 ? (
-                <div className="sd-panel" style={{ padding: '16px', color: '#bdd0e2' }}>
+            {loading && reports.length === 0 ? (
+                <div className="sd-panel" role="status" aria-live="polite" style={{ padding: '16px', color: '#bdd0e2', fontSize: '0.88rem' }}>
+                    Loading Open Player Question Reports...
+                </div>
+            ) : !loading && reports.length === 0 ? (
+                <div className="sd-panel" style={{ padding: '16px', color: '#bdd0e2', fontSize: '0.88rem' }}>
                     Zero Open Player Question Reports. The Pool Is Clean.
                 </div>
             ) : (
@@ -107,19 +161,52 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                                 className="sd-panel"
                                 style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}
                             >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', fontSize: '0.84rem' }}>
-                                    <strong style={{ color: '#86daff' }}>{report.reason || 'other'}</strong>
-                                    <span style={{ color: '#bdd0e2' }}>
-                                        State: {report.state || 'open'} | Question: {String(report.question_id || '').slice(0, 8)}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.84rem' }}>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                                        <span
+                                            style={{
+                                                padding: '3px 10px',
+                                                borderRadius: '999px',
+                                                border: '1px solid #86daff',
+                                                background: '#040d18',
+                                                color: '#86daff',
+                                                fontSize: '12px',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {formatTitleToken(report.reason, 'Other')}
+                                        </span>
+                                        {report.category ? (
+                                            <span style={{ color: '#bdd0e2', fontSize: '12px' }}>
+                                                {formatTitleToken(report.category, 'General')}
+                                                {report.difficulty ? ` | ${formatTitleToken(report.difficulty, 'Medium')}` : ''}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                    <span style={{ color: '#bdd0e2', fontSize: '12px' }}>
+                                        State: {formatTitleToken(report.state, 'Open')} | Question: {String(report.question_id || '').slice(0, 8)}
                                     </span>
                                 </div>
                                 {report.question ? (
-                                    <p style={{ margin: 0, color: '#f2f7ff', fontSize: '0.92rem' }}>{report.question}</p>
+                                    <p style={{ margin: 0, color: '#f2f7ff', fontSize: '0.94rem', lineHeight: 1.45 }}>{report.question}</p>
+                                ) : (
+                                    <p style={{ margin: 0, color: '#9ab0c7', fontSize: '0.84rem' }}>
+                                        Question Text Unavailable For This Record.
+                                    </p>
+                                )}
+                                {Array.isArray(report.options) && report.options.length > 0 ? (
+                                    <ol style={{ margin: '2px 0 0', paddingLeft: '18px', color: '#bdd0e2', fontSize: '0.82rem', display: 'grid', gap: '2px' }}>
+                                        {report.options.map((opt, idx) => (
+                                            <li key={idx} style={{ color: idx === report.correct_index ? '#4ade80' : '#bdd0e2' }}>
+                                                {opt}{idx === report.correct_index ? ' (Keyed Answer)' : ''}
+                                            </li>
+                                        ))}
+                                    </ol>
                                 ) : null}
                                 {report.note ? (
-                                    <p style={{ margin: 0, color: '#bdd0e2', fontSize: '0.84rem' }}>Player Note: {report.note}</p>
+                                    <p style={{ margin: 0, color: '#86daff', fontSize: '0.84rem' }}>Player Note: {report.note}</p>
                                 ) : null}
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
                                     <button
                                         type="button"
                                         className="sd-button sd-primary"
@@ -127,7 +214,7 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                                         onClick={() => void handleTriage(id, 'upheld')}
                                         style={{ minHeight: '44px', padding: '8px 14px' }}
                                     >
-                                        Uphold Report
+                                        {isBusy ? 'Updating...' : 'Uphold Report'}
                                     </button>
                                     <button
                                         type="button"
@@ -136,7 +223,7 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                                         onClick={() => void handleTriage(id, 'dismissed')}
                                         style={{ minHeight: '44px', padding: '8px 14px' }}
                                     >
-                                        Dismiss
+                                        {isBusy ? 'Updating...' : 'Dismiss'}
                                     </button>
                                     <button
                                         type="button"
@@ -145,7 +232,7 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                                         onClick={() => void handleTriage(id, 'duplicate')}
                                         style={{ minHeight: '44px', padding: '8px 14px' }}
                                     >
-                                        Mark Duplicate
+                                        {isBusy ? 'Updating...' : 'Mark Duplicate'}
                                     </button>
                                 </div>
                             </article>

@@ -40,7 +40,8 @@ export default function ShareResultCardModal({
     const [shareState, setShareState] = useState('idle');
     const [downloadState, setDownloadState] = useState('idle');
     const [origin, setOrigin] = useState('https://smarter.poker');
-    const resetTimerRef = useRef(null);
+    const [imageState, setImageState] = useState('loading');
+    const resetTimersRef = useRef(new Map());
 
     useEffect(() => {
         if (typeof window !== 'undefined' && window.location?.origin) {
@@ -49,7 +50,10 @@ export default function ShareResultCardModal({
     }, []);
 
     useEffect(() => () => {
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+        for (const timer of resetTimersRef.current.values()) {
+            clearTimeout(timer);
+        }
+        resetTimersRef.current.clear();
     }, []);
 
     const verifiedMatchId = isValidTriviaUuid(matchId) ? matchId.trim() : null;
@@ -116,43 +120,49 @@ export default function ShareResultCardModal({
         });
     }, [absoluteCardUrl, diamonds, elapsedSeconds, isVerifiedCard, mode, normalizedGrid, origin, score, shareUrl, streak, total, verifiedSessionId]);
 
-    const scheduleReset = (setter) => {
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = setTimeout(() => {
-            resetTimerRef.current = null;
+    useEffect(() => {
+        setImageState('loading');
+    }, [cardUrl]);
+
+    const scheduleReset = (key, setter) => {
+        const existing = resetTimersRef.current.get(key);
+        if (existing) clearTimeout(existing);
+        const timer = setTimeout(() => {
+            resetTimersRef.current.delete(key);
             setter('idle');
         }, 2200);
+        resetTimersRef.current.set(key, timer);
     };
 
     const handleCopyGrid = async () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setCopyState('unavailable');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(shareText);
             setCopyState('copied');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
         } catch {
             setCopyState('failed');
-            scheduleReset(setCopyState);
+            scheduleReset('copy', setCopyState);
         }
     };
 
     const handleCopyCardLink = async () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setLinkCopyState('unavailable');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(absoluteCardUrl);
             setLinkCopyState('copied');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
         } catch {
             setLinkCopyState('failed');
-            scheduleReset(setLinkCopyState);
+            scheduleReset('link', setLinkCopyState);
         }
     };
 
@@ -165,7 +175,7 @@ export default function ShareResultCardModal({
                     url: isVerifiedCard ? absoluteCardUrl : shareUrl,
                 });
                 setShareState('shared');
-                scheduleReset(setShareState);
+                scheduleReset('share', setShareState);
                 return;
             } catch (err) {
                 if (err?.name === 'AbortError') return;
@@ -178,16 +188,16 @@ export default function ShareResultCardModal({
         if (!dailyGhostUrl) return;
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
             setGhostCopyState('unavailable');
-            scheduleReset(setGhostCopyState);
+            scheduleReset('ghost', setGhostCopyState);
             return;
         }
         try {
             await navigator.clipboard.writeText(dailyGhostUrl);
             setGhostCopyState('copied');
-            scheduleReset(setGhostCopyState);
+            scheduleReset('ghost', setGhostCopyState);
         } catch {
             setGhostCopyState('failed');
-            scheduleReset(setGhostCopyState);
+            scheduleReset('ghost', setGhostCopyState);
         }
     };
 
@@ -196,7 +206,7 @@ export default function ShareResultCardModal({
         try {
             await downloadResultCardAsPng(cardUrl, sanitizeCardFilenameBase(mode));
             setDownloadState('saved');
-            scheduleReset(setDownloadState);
+            scheduleReset('download', setDownloadState);
         } catch (_err) {
             if (typeof window !== 'undefined') window.open(cardUrl, '_blank', 'noopener,noreferrer');
             setDownloadState('idle');
@@ -212,12 +222,14 @@ export default function ShareResultCardModal({
             subtitle={isVerifiedCard
                 ? 'Server-Verified Settled Result Card Ready To Share'
                 : 'Preview Card Only (Unverified Without A Settled Session Record)'}
-            pill={copyState === 'copied' || linkCopyState === 'copied'
+            pill={copyState === 'copied' || linkCopyState === 'copied' || ghostCopyState === 'copied'
                 ? 'Copied'
-                : shareState === 'shared'
-                    ? 'Shared'
-                    : isVerifiedCard ? 'Verified' : 'Preview'}
-            pillInk={copyState === 'copied' || linkCopyState === 'copied' || shareState === 'shared' || isVerifiedCard ? 'green' : 'blue'}
+                : downloadState === 'saved'
+                    ? 'Saved'
+                    : shareState === 'shared'
+                        ? 'Shared'
+                        : isVerifiedCard ? 'Verified' : 'Preview'}
+            pillInk={copyState === 'copied' || linkCopyState === 'copied' || ghostCopyState === 'copied' || downloadState === 'saved' || shareState === 'shared' || isVerifiedCard ? 'green' : 'blue'}
             secondaryAction={{ label: 'Close', onClick: onClose }}
             primaryAction={{
                 label: copyState === 'copied' ? 'Score Grid Copied' : 'Copy Score Grid',
@@ -225,7 +237,7 @@ export default function ShareResultCardModal({
             }}
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ border: '1px solid #6d747c', background: '#050607', padding: '6px' }}>
+                <div style={{ border: '1px solid #445e77', borderRadius: '8px', background: '#040d18', padding: '8px' }}>
                     {eloTier ? (
                         <div
                             data-share-elo-tier-badge={String(eloTier).toLowerCase()}
@@ -237,7 +249,7 @@ export default function ShareResultCardModal({
                                 padding: '4px 10px',
                                 borderRadius: '999px',
                                 border: '1px solid #86daff',
-                                background: 'rgba(12, 85, 192, 0.28)',
+                                background: 'rgba(25, 129, 236, 0.24)',
                                 color: '#86daff',
                                 fontSize: '12px',
                                 fontWeight: 700,
@@ -246,28 +258,86 @@ export default function ShareResultCardModal({
                             {`Ranked Tier: ${eloTier}`}
                         </div>
                     ) : null}
-                    <img
-                        src={cardUrl}
-                        alt={isVerifiedCard ? 'Verified Trivia Result Card' : 'Trivia Result Card Sample Preview'}
-                        style={{ display: 'block', width: '100%', height: 'auto' }}
-                    />
+                    <div
+                        style={{
+                            position: 'relative',
+                            width: '100%',
+                            aspectRatio: '1200 / 630',
+                            background: '#050607',
+                            borderRadius: '6px',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        {imageState === 'loading' ? (
+                            <div
+                                role="status"
+                                style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#bdd0e2',
+                                    fontSize: '13px',
+                                }}
+                            >
+                                Rendering Result Card...
+                            </div>
+                        ) : null}
+                        {imageState === 'error' ? (
+                            <div
+                                role="status"
+                                style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '12px',
+                                    textAlign: 'center',
+                                    color: '#ff5b6e',
+                                    fontSize: '13px',
+                                }}
+                            >
+                                Result Card Preview Could Not Load. You Can Still Copy The Score Grid Below.
+                            </div>
+                        ) : (
+                            <img
+                                src={cardUrl}
+                                alt={isVerifiedCard ? 'Verified Trivia Result Card' : 'Trivia Result Card Sample Preview'}
+                                onLoad={() => setImageState('loaded')}
+                                onError={() => setImageState('error')}
+                                style={{
+                                    display: 'block',
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'contain',
+                                    opacity: imageState === 'loaded' ? 1 : 0,
+                                }}
+                            />
+                        )}
+                    </div>
                 </div>
-                <pre
-                    aria-label="Copyable Trivia Score Grid"
-                    style={{
-                        margin: 0,
-                        padding: '10px 12px',
-                        background: '#050607',
-                        border: '1px solid #6d747c',
-                        color: '#e4e7ec',
-                        fontSize: '12px',
-                        lineHeight: 1.5,
-                        whiteSpace: 'pre-wrap',
-                        wordBreak: 'break-word',
-                    }}
-                >
-                    {shareText}
-                </pre>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#86daff' }}>Wordle Share Grid</div>
+                    <pre
+                        aria-label="Copyable Trivia Score Grid"
+                        style={{
+                            margin: 0,
+                            padding: '10px 12px',
+                            background: '#040d18',
+                            border: '1px solid #445e77',
+                            borderRadius: '8px',
+                            color: '#e4e7ec',
+                            fontSize: '12px',
+                            lineHeight: 1.5,
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {shareText}
+                    </pre>
+                </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
                     <TriviaGlassAction
                         label={shareState === 'shared' ? 'Shared' : 'Share Via Device'}
@@ -325,8 +395,13 @@ export default function ShareResultCardModal({
                         Open Card Image
                     </a>
                 </div>
-                {copyState === 'failed' || copyState === 'unavailable' || linkCopyState === 'failed' || linkCopyState === 'unavailable' ? (
-                    <p className="trivia-console-copy tc-ink--red" role="status">
+                {copyState === 'failed'
+                    || copyState === 'unavailable'
+                    || linkCopyState === 'failed'
+                    || linkCopyState === 'unavailable'
+                    || ghostCopyState === 'failed'
+                    || ghostCopyState === 'unavailable' ? (
+                    <p className="trivia-console-copy tc-ink--red" role="status" aria-live="polite">
                         Clipboard Access Was Unavailable. Copy The Score Grid Above Manually.
                     </p>
                 ) : null}

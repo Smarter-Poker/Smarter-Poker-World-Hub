@@ -61,7 +61,30 @@ export default async function handler(req, res) {
                 try { reportApiError(error, { route: 'admin/trivia-reports-workbench', method: 'GET' }); } catch (_) {}
                 return res.status(503).json({ success: false, error: 'report_queue_unavailable' });
             }
-            const reports = Array.isArray(data) ? data : [];
+            const rawReports = Array.isArray(data) ? data : [];
+            const questionIds = Array.from(
+                new Set(rawReports.map((r) => String(r?.question_id || '').trim()).filter((id) => UUID_RE.test(id))),
+            );
+            const questionById = new Map();
+            if (questionIds.length > 0) {
+                const { data: qRows } = await client
+                    .from('trivia_questions')
+                    .select('id, question, options, correct_index, explanation, category, difficulty')
+                    .in('id', questionIds);
+                for (const row of Array.isArray(qRows) ? qRows : []) {
+                    if (row?.id) questionById.set(row.id, row);
+                }
+            }
+            const reports = rawReports.map((row) => {
+                const q = questionById.get(row.question_id) || null;
+                return {
+                    ...row,
+                    question: q?.question || null,
+                    options: Array.isArray(q?.options) ? q.options : null,
+                    correct_index: Number.isInteger(q?.correct_index) ? q.correct_index : null,
+                    explanation: q?.explanation || null,
+                };
+            });
             return res.status(200).json({
                 success: true,
                 count: reports.length,
@@ -69,8 +92,22 @@ export default async function handler(req, res) {
             });
         }
 
-        const mfa = await requireMfaEnrolled(req, res, operator.user);
-        if (!mfa) return undefined;
+        if (!operator.canCurate) {
+            return res.status(403).json({
+                success: false,
+                error: 'operator_capability_required',
+            });
+        }
+
+        const mfaGate = await requireMfaEnrolled(req, client, operator.user);
+        if (!mfaGate?.ok) {
+            return res.status(mfaGate?.status || 403).json({
+                success: false,
+                error: mfaGate?.reason || 'MFA Challenge Required',
+                requiresMfa: true,
+                requiresEnrollment: mfaGate?.requiresEnrollment === true,
+            });
+        }
 
         const body = req.body && typeof req.body === 'object' ? req.body : {};
         const reportId = String(body.reportId || body.report_id || '').trim();

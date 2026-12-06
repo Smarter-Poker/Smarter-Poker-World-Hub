@@ -9,6 +9,7 @@ import {
     parseStructuredTriviaQuestion,
     tokenizePokerCardText,
 } from '../../lib/trivia/pokerCardText.mjs';
+import { isFourColorDeckEnabled } from '../../hooks/useTriviaPreferenceRuntime';
 import PokerCardSvg from './PokerCardSvg';
 import styles from './GTOScenarioDisplay.module.css';
 
@@ -28,10 +29,10 @@ function actionTone(action) {
     return 'green';
 }
 
-function suitCanvasColor(suit) {
+function suitCanvasColor(suit, useFourColor = true) {
     if (suit === 'hearts') return '#dc2626';
-    if (suit === 'diamonds') return '#1d4ed8';
-    if (suit === 'clubs') return '#15803d';
+    if (suit === 'diamonds') return useFourColor ? '#1d4ed8' : '#dc2626';
+    if (suit === 'clubs') return useFourColor ? '#15803d' : '#111827';
     return '#111827';
 }
 
@@ -58,7 +59,7 @@ function drawCanvasCard(ctx, card, x, y, w, h) {
     ctx.strokeStyle = '#0a1829';
     ctx.stroke();
 
-    const color = suitCanvasColor(card.suit);
+    const color = suitCanvasColor(card.suit, isFourColorDeckEnabled());
     ctx.fillStyle = color;
     ctx.font = `900 ${Math.round(w * 0.34)}px system-ui, -apple-system, Arial, sans-serif`;
     ctx.textAlign = 'left';
