@@ -24,11 +24,12 @@ export default function PrintScheduleButton({
         className={`pnm-print-schedule-btn ${className}`.trim()}
         aria-label={label}
         style={{
-          minHeight: '38px',
+          minHeight: '44px',
+          minWidth: '44px',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
-          padding: '6px 12px',
+          padding: '10px 14px',
           borderRadius: '8px',
           border: '1px solid rgba(148, 163, 184, 0.35)',
           background: 'rgba(15, 23, 42, 0.72)',

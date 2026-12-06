@@ -291,6 +291,8 @@ function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
                 <img
                     src={imageUrl}
                     alt={title || 'Poker news article'}
+                    width={480}
+                    height={300}
                     loading={priority ? 'eager' : 'lazy'}
                     fetchpriority={priority ? 'high' : 'auto'}
                     decoding="async"
