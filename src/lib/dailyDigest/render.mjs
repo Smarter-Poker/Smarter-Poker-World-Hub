@@ -1125,6 +1125,7 @@ export function buildHtml(digest, opts = {}) {
     }
 
     body += freshnessCard(digest);
+    body += academyReminderCard(digest);
     if (opts.email && opts.viewUrl) body += listCard('Full Player And Horse Details', [['View This Digest Online', 'Complete Report', 'The signed link above contains every player, game and horse roster entry.']]);
 
     const viewUrl = opts.viewUrl ? `<a href="${esc(opts.viewUrl)}" style="display:inline-block;margin:0 8px 8px 0;background:transparent;color:${C.teal};border:1px solid ${C.teal};text-decoration:none;font-weight:700;font-size:14px;padding:13px 22px;border-radius:8px;">View This Digest Online</a>` : '';
@@ -1492,6 +1493,54 @@ function freshnessCard(digest) {
     return listCard('Data Freshness (Newest Row When The Snapshot Ran)', rows);
 }
 
+export function academyReminderRows(digest) {
+    const ar = digest?.academyReminder;
+    if (!ar || typeof ar !== 'object') return [];
+    const rows = [];
+    const streakDays = Number(ar.streakDays || 0);
+    const streakAtRiskCount = Number(ar.streakAtRiskCount || 0);
+    const dueReviewCount = Number(ar.dueReviewCount || 0);
+    const dueLearnerCount = Number(ar.dueLearnerCount || 0);
+
+    if (streakDays > 0) {
+        rows.push([
+            'Streak At Risk',
+            `${fmtInt(streakDays)} Day${streakDays === 1 ? '' : 's'}`,
+            'Complete 1 quick lesson or lab today to keep your Poker Academy streak alive',
+        ]);
+    } else if (streakAtRiskCount > 0) {
+        rows.push([
+            'Streaks At Risk',
+            `${fmtInt(streakAtRiskCount)} Learner${streakAtRiskCount === 1 ? '' : 's'}`,
+            'Active Poker Academy streaks last updated yesterday',
+        ]);
+    }
+
+    if (dueReviewCount > 0) {
+        rows.push([
+            'Due Mistake Vault Cards',
+            `${fmtInt(dueReviewCount)} Card${dueReviewCount === 1 ? '' : 's'}`,
+            dueLearnerCount > 0
+                ? `${fmtInt(dueLearnerCount)} learner${dueLearnerCount === 1 ? '' : 's'} with spaced-repetition reviews due`
+                : 'Ready for a 2-minute spaced-repetition warmup',
+        ]);
+    }
+
+    return rows;
+}
+
+function academyReminderCard(digest) {
+    const rows = academyReminderRows(digest);
+    if (!rows.length) return '';
+    const href = typeof digest?.academyReminder?.href === 'string' && digest.academyReminder.href.startsWith('/')
+        ? `https://smarter.poker${digest.academyReminder.href}`
+        : 'https://smarter.poker/hub/training/academy';
+    let html = cardOpen('Poker Academy Reminder');
+    html += rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], false, false)).join('');
+    html += `<tr><td colspan="2" style="padding:10px 14px;border-top:1px solid ${C.line};font-size:13px;"><a href="${esc(href)}" style="color:${C.teal};font-weight:700;text-decoration:none;">Open Poker Academy (/hub/training/academy)</a></td></tr>`;
+    return html + cardClose;
+}
+
 export function buildText(digest, opts = {}) {
     const lines = [];
     lines.push('SMARTER.POKER - DAILY OPERATIONS DIGEST');
@@ -1584,6 +1633,15 @@ export function buildText(digest, opts = {}) {
                 for (const [label, value, sub] of block.rows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
             }
         }
+    }
+    const academyRows = academyReminderRows(digest);
+    if (academyRows.length) {
+        const academyHref = typeof digest?.academyReminder?.href === 'string' && digest.academyReminder.href.startsWith('/')
+            ? `https://smarter.poker${digest.academyReminder.href}`
+            : 'https://smarter.poker/hub/training/academy';
+        lines.push('', 'POKER ACADEMY REMINDER');
+        for (const [label, value, sub] of academyRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+        lines.push(`Open Poker Academy: ${academyHref}`);
     }
     lines.push('');
     lines.push(`Admin dashboard: ${opts.dashboardUrl || 'https://smarter.poker/admin'}`);

@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import {
@@ -443,6 +444,7 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
           label={matchup.title || matchup.name}
           redirectPath={`/learn/matchups/${matchup.slug}`}
         />
+        <AcademyContextualBridge topic="matchups" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-matchup-${matchup.slug}`}

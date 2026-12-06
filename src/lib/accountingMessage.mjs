@@ -309,6 +309,11 @@ export function parseWeeklyClubDetails(value) {
         && ['club owes union', 'union owes club', 'square'].includes(settlement.direction)
         && uuid(settlement.invoice_id) && nonnegative(settlement.remaining) !== null
         && (settlement.direction !== 'square' || settlement.remaining === 0);
+    const basis = settled && settlement.weekly_collection;
+    const collection = basis?.version === 1 && basis.basis === 'player_result_plus_rakeback' ? {
+        version: 1, basis: basis.basis, player_win_loss: money(basis.player_win_loss),
+        rakeback_credit: money(basis.rakeback_credit), net_before_advances: money(basis.net_before_advances),
+    } : null;
     return {
         version: 1, period_start: value.period_start, period_end: value.period_end, timezone: value.timezone,
         rake_status: value.rake_status === 'certified' ? 'certified' : 'unavailable',
@@ -324,19 +329,22 @@ export function parseWeeklyClubDetails(value) {
         } : null,
         settlement_status: settled ? 'recorded' : 'unavailable',
         settlement: settled ? { invoice_id: settlement.invoice_id, invoice_number: settlement.invoice_number,
-            direction: settlement.direction, remaining: settlement.remaining } : null,
+            direction: settlement.direction, remaining: settlement.remaining, ...(collection ? { weekly_collection: collection } : {}) } : null,
     };
 }
 export function weeklyClubStatementRows(value, fallbackRake) {
     const details = parseWeeklyClubDetails(value);
-    const result = details?.weekly_player_results?.total_net_loss;
-    const net = details?.weekly_player_results?.weekly_net_due_to_union;
+    const basis = details?.settlement?.weekly_collection;
+    const result = basis ? Number.isFinite(basis.player_win_loss) ? -basis.player_win_loss : null : details?.weekly_player_results?.total_net_loss;
+    const net = basis ? basis.net_before_advances : details?.weekly_player_results?.weekly_net_due_to_union;
+    const netLabel = basis ? 'After Rakeback, Before Advances' : 'Full Weekly Net';
     const known = n => typeof n === 'number' && Number.isFinite(n);
     return [
         [known(result) ? result > 0 ? 'Players Lost' : result < 0 ? 'Players Won' : 'Players Net Result' : 'Players Won / Lost', known(result) ? Math.abs(result) : null],
         ['Cash Rake', details?.cash_rake], ['Tournament Rake', details?.tournament_rake],
         ['Total Rake', details?.total_rake ?? fallbackRake],
-        [known(net) ? net > 0 ? 'Full Weekly Net · Club Owes Union' : net < 0 ? 'Full Weekly Net · Union Owes Club' : 'Full Weekly Net · Even' : 'Full Weekly Net', known(net) ? Math.abs(net) : null],
+        ...(basis ? [['Club Rakeback Credit', basis.rakeback_credit]] : []),
+        [known(net) ? netLabel + (net > 0 ? ' · Club Owes Union' : net < 0 ? ' · Union Owes Club' : ' · Even') : netLabel, known(net) ? Math.abs(net) : null],
         [details?.settlement ? details.settlement.direction === 'square' ? 'Invoice Unpaid · Even' : details.settlement.direction === 'union owes club' ? 'Invoice Unpaid · Union Owes Club' : 'Invoice Unpaid · Club Owes Union' : 'Invoice Unpaid', details?.settlement?.remaining],
     ];
 }

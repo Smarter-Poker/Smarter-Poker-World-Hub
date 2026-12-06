@@ -14,6 +14,11 @@ import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
 import {
+    DISTINCT_MATH_CURRICULUM_SIZE,
+    distinctMathCurriculumSuffix,
+    fixedMathSeatError,
+    conceptFitsPokerRules,
+    matchesFiniteMathCampaign,
     filterCachedRowsForGame,
     isAuditedTournamentChartScenarioHash,
     isDefaultPlo4Game,
@@ -639,8 +644,18 @@ export default async function handler(req, res) {
           // here lets one malformed row turn an otherwise healthy N-hand
           // attempt into an outage. Selective drills need a wider pool because
           // their street/frequency filter runs before canonical construction.
+          const validStreets = ['flop', 'turn', 'river', 'preflop'];
+          const targetStreet = rawTargetStreet && validStreets.includes(rawTargetStreet.toLowerCase())
+              ? rawTargetStreet.toLowerCase()
+              : null;
+          const requestedMathRevision = distinctMathCurriculumSuffix(gameId, effectiveVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'), {
+              targetStreet, bettingStructure: effectiveBettingStructure,
+          });
+          const mathRevision = effectiveSessionKind === 'campaign' && !attestationContinuationRequested
+              ? requestedMathRevision : '';
           const candidateQuestionCount = attestationContinuationRequested
               ? 100
+              : mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE
               : handSelection === 'all'
               ? Math.min(100, Math.max(questionCount + 5, questionCount * 2))
               : Math.min(100, questionCount * 4);
@@ -651,10 +666,6 @@ export default async function handler(req, res) {
           // ●●● PHASE 15: Parse targeting params ●●●
           const targetPositions = rawTargetPositions
               ? rawTargetPositions.split(',').map(p => p.trim().toUpperCase()).filter(p => ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB', 'HJ', 'LJ', 'UTG+1', 'UTG+2', 'MP+1'].includes(p))
-              : null;
-          const validStreets = ['flop', 'turn', 'river', 'preflop'];
-          const targetStreet = rawTargetStreet && validStreets.includes(rawTargetStreet.toLowerCase())
-              ? rawTargetStreet.toLowerCase()
               : null;
           // ●●● PHASE 19: Difficulty mapping ●●●
           const validDifficulties = ['beginner', 'standard', 'expert', 'simple', 'grouped', 'exact'];
@@ -724,6 +735,7 @@ export default async function handler(req, res) {
           // A one-hand request is recovery, not a request to replace an
           // already-registered ordinal with whatever happens to be in today's
           // mutable cache. Resume the manifest winner before reading any source.
+          const allocatedQuestionIds = new Set();
           if (isSingleHandRecovery && hasExplicitSessionId) {
               try {
                   const recovered = await recoverTrainingAttemptHand({
@@ -738,7 +750,9 @@ export default async function handler(req, res) {
                       handOrdinal: handOrdinalStart,
                       config: attemptSelection,
                       questionSelection: attemptSelection,
+                      includeAllocatedQuestionIds: Boolean(mathRevision),
                   });
+                  for (const id of recovered?.allocatedQuestionIds || []) allocatedQuestionIds.add(id);
                   if (recovered?.questions?.length === 1) {
                       await recordTrainingQuestionsServedForAttempt(getSupabase(), {
                           userId: _authUser.id,
@@ -786,6 +800,11 @@ export default async function handler(req, res) {
               }
           }
 
+          const seatError = !duelPayload && !syncedHandId && fixedMathSeatError(requestedMathRevision, targetPositions);
+          if (seatError) {
+              return res.status(422).json({ success: false, code: 'TRAINING_ATTEMPT_SELECTION_INVALID', error: seatError });
+          }
+
           let syncedResolution = null;
           if (syncedHandId && typeof resolveSyncedHandForTrainingDrill === 'function') {
               syncedResolution = await resolveSyncedHandForTrainingDrill({
@@ -815,12 +834,14 @@ export default async function handler(req, res) {
           let questions;
           const seenPromise = !duelPayload && _authUser?.id
               ? runTrainingPersistenceQuery(
-                  () => getSupabase()
-                      .from('user_seen_questions')
-                      .select('question_id')
-                      .eq('user_id', _authUser.id)
-                      .eq('game_id', gameId)
-                      .limit(2000),
+                  () => {
+                      let query = getSupabase().from('user_seen_questions')
+                          .select('question_id').eq('user_id', _authUser.id).eq('game_id', gameId);
+                      // Older levels and retired revisions must not crowd a returning player's
+                      // current authored problems out of the bounded history read.
+                      if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${gameLevel}_math_%${mathRevision}`);
+                      return query.limit(2000);
+                  },
                   { label: 'BatchPreload:seen-read' },
               ).then((res) => ({ data: res?.data || [], error: null }))
                .catch((e) => ({ data: [], error: e }))
@@ -879,6 +900,10 @@ export default async function handler(req, res) {
                           query = query
                               .eq('source_classification', 'CHART_AUDITED')
                               .order('generated_at', { ascending: false });
+                      } else if (distinctMathCurriculumSuffix(gameId, effectiveVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
+                          // Keep older identities available for signed attempts,
+                          // while reading revised exact math slots first.
+                          query = query.order('generated_at', { ascending: false });
                       }
                       return query.limit(Math.max(100, candidateQuestionCount * 3));
                   },
@@ -953,7 +978,10 @@ export default async function handler(req, res) {
               }))
               .filter((row) => {
                   const q = row.question_data;
-                  if (!q) return false;
+                  if (!q || !matchesFiniteMathCampaign(q, gameId, gameLevel, mathRevision)) return false;
+                  if (!conceptFitsPokerRules(q.scenario?.spotType,
+                    effectiveVariant || q.scenario?.variant,
+                    effectiveBettingStructure || declaredCfg?.bettingStructure)) return false;
                   const madeCat = String(q.scenario?.madeHandCategory || q.scenario?.brainEvaluation?.madeHandCategory || '');
                   if (madeCat.includes('undefined')) return false;
                   if (
@@ -1043,7 +1071,8 @@ export default async function handler(req, res) {
               ? rows
               : seatMatchedRows;
           const selectableRows = positionFilteredRows.filter((row) => (
-              trainingQuestionMatchesSelection(row?.question_data, attemptSelection)
+              !allocatedQuestionIds.has(row?.question_data?.id)
+              && trainingQuestionMatchesSelection(row?.question_data, attemptSelection)
           ));
           const fresh = seenIds.size > 0
               ? selectableRows.filter((r) => !seenIds.has(r.id) && !seenIds.has(r.question_data?.id))
@@ -1101,9 +1130,11 @@ export default async function handler(req, res) {
           if (cachedQuestions.length < engineFillThreshold
               || cachedNeedsClassBalance
               || attestationContinuationPrecommit) {
-              const pioConfig = effectiveVariant && declaredCfg
-                  ? { ...declaredCfg, variant: effectiveVariant }
-                  : declaredCfg;
+              const pioConfig = declaredCfg ? {
+                ...declaredCfg,
+                ...(effectiveVariant ? { variant: effectiveVariant } : {}),
+                ...(effectiveBettingStructure ? { bettingStructure: effectiveBettingStructure } : {}),
+              } : declaredCfg;
               const gameCfg = getGameCfg(gameId);
 
               // ●●● SOLVER SCENARIO MAP: Route game to correct solver levels/spots ●●●
@@ -1124,7 +1155,10 @@ export default async function handler(req, res) {
                               ? Math.max(candidateQuestionCount - cachedQuestions.length, Math.ceil(questionCount * 0.75))
                               : candidateQuestionCount - cachedQuestions.length;
                       const generationSeenIds = Array.from(new Set([
-                          ...seenIds,
+                          // Only prior encounters with this finite authored revision are
+                          // reviewable. Current allocations and selected cache rows stay hard exclusions.
+                          ...Array.from(seenIds).filter((id) => !mathRevision || !String(id).endsWith(mathRevision)),
+                          ...allocatedQuestionIds,
                           ...cachedQuestions.flatMap((row) => [row?.id, row?.question_data?.id]).filter(Boolean),
                       ]));
                       const batch = attestationContinuationPrecommit
@@ -1170,7 +1204,7 @@ export default async function handler(req, res) {
                               .map(question => ({
                                   question_data: normalizeCampaignQuestionWithoutFabrication(question, rejections),
                               }))
-                              .filter(row => row.question_data);
+                              .filter(row => row.question_data && matchesFiniteMathCampaign(row.question_data, gameId, gameLevel, mathRevision));
                           console.debug(`[BatchPreload] DeterministicEngine generated ${batch.length} solver questions for ${gameId}`);
                           reportRejectedEngineCandidates({
                               gameId,
@@ -1336,6 +1370,12 @@ export default async function handler(req, res) {
               enrichedCandidates,
               attemptSelection,
           );
+
+          // Preserve the randomized order within each group, while ensuring
+          // the last unseen problem survives the final 20/25/30-hand slice.
+          if (mathRevision && seenIds.size) {
+              configuredCandidates.sort((a, b) => Number(seenIds.has(a.id)) - Number(seenIds.has(b.id)));
+          }
 
           if (configuredCandidates.length < questionCount) {
               if (attestationContinuationPrecommit) {

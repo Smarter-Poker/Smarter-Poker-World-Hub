@@ -101,7 +101,9 @@ export default async function handler(req, res) {
             //   other_user_id, other_user_username, other_user_avatar
             // Supplement with a secondary query to get request status AND last_message_preview.
             // The RPC doesn't return last_message_preview — fetch it here for all conversations.
-            const rpcConvIds = rpcData.map(c => c.conversation_id || c.id).filter(Boolean);
+            // The group join may return one row per participant for the same thread.
+            const byConversation = new Map(rpcData.map(c => [c.conversation_id || c.id, c]));
+            const rpcConvIds = [...byConversation.keys()].filter(Boolean);
             let convMetaMap = {}; // id → { is_request, request_sender_id, last_message_preview }
             let latestClubMetaMap = {}; // id → media_metadata
             if (rpcConvIds.length > 0) {
@@ -159,7 +161,7 @@ export default async function handler(req, res) {
             }
 
             // Reshape the flat fields into the otherUser object the client expects.
-            const conversations = rpcData
+            const conversations = [...byConversation.values()]
                 .filter((c) => {
                     const convId = c.conversation_id || c.id;
                     const meta = convMetaMap[convId];
@@ -172,7 +174,7 @@ export default async function handler(req, res) {
                 const convId = c.conversation_id || c.id;
                 const meta = convMetaMap[convId];
                 const clubMeta = latestClubMetaMap[convId];
-                const otherUserId = c.other_user_id || null;
+                const otherUserId = c.is_group ? null : c.other_user_id;
                 // RPC returns COALESCE(display_name, username, full_name) as
                 // other_user_username — this is the best human-readable name.
                 // Map it to display_name + full_name so the client can prefer
@@ -268,7 +270,7 @@ export default async function handler(req, res) {
         const [convsResult, otherParticipantsResult, candidateMsgsResult] = await Promise.all([
             selectInBatches(conversationIds, batch => getSupabase()
                 .from('social_conversations')
-                .select('id, last_message_at, last_message_preview, is_group, is_request, request_sender_id')
+                .select('id, last_message_at, last_message_preview, is_group, group_name, is_request, request_sender_id')
                 .in('id', batch)
                 .order('last_message_at', { ascending: false })
                 .limit(500)).then(result => result.error ? result : {
@@ -349,12 +351,13 @@ export default async function handler(req, res) {
         const validConversations = conversations
             .map((conv) => {
                 const otherUserId = convToOtherUser[conv.id];
-                const otherUser = otherUserId ? profilesMap[otherUserId] : null;
+                const otherUser = !conv.is_group && otherUserId ? profilesMap[otherUserId] : null;
                 if (!otherUser && !conv.is_group) return null;
                 // Exclude message requests where user is recipient (not sender)
                 if (conv.is_request && conv.request_sender_id && conv.request_sender_id !== userId) return null;
                 return {
                     id: conv.id,
+                    title: conv.group_name || null,
                     last_message_at: conv.last_message_at,
                     last_message_preview: conv.last_message_preview,
                     is_group: conv.is_group,

@@ -424,6 +424,7 @@ export default function GTOQuestionCard({
                             key={option.id}
                             type="button"
                             data-training-answer-option="true"
+                            data-training-option-id={option.id}
                             aria-pressed={selectedId === option.id}
                             style={getButtonStyle(option, index)}
                             onClick={() => handleSelect(option.id)}

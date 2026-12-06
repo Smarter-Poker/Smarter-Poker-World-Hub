@@ -339,3 +339,29 @@ test('2-option and 3-option exact solver nodes fall back to exact unrounded EVs 
   assert.equal(gradedCall.grade.evLossMeasured, true);
   assert.equal(gradedCall.grade.evLoss, 4.126);
 });
+
+test('an exact solver EV loss at a decimal midpoint matches PostgreSQL', () => {
+  const options = [
+    { id: 'x', text: 'Check' },
+    { id: 'b75', text: 'Bet 75% Pot' },
+    { id: 'b125', text: 'Bet 125% Pot' },
+  ];
+  const base = checkedToHeroQuestion({
+    correctAnswer: 'b125',
+    options,
+    frequencies: { x: 0, b75: 0, b125: 100 },
+  });
+  const actionEVs = { x: 5.500001, b75: 6.469919, b125: 7.083501 };
+  const canonicalQuestion = sealCanonicalTrainingQuestion({
+    ...base,
+    actionEVs,
+    evData: { actionEVs, actionEVsMeasured: true, quality: 'SOLVER_EXACT_ACTION_EV' },
+  }, { sourceArtifactSystem: 'solved_spots_gold_v31', measuredActionEv: true });
+  const { grade } = gradeTrainingAnswer({
+    canonicalQuestion,
+    selectedAnswer: 'x',
+    difficultyMode: 'grouped',
+  });
+  assert.equal(grade.evLossMeasured, true);
+  assert.equal(grade.evLoss, 1.584);
+});

@@ -18,15 +18,11 @@ import {
 } from 'lucide-react';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
-import {
-    ARENA_BACKGROUND_REPEAT,
-    ARENA_BACKGROUND_SIZE,
-    ARENA_BACKDROP_COLOR,
-} from '../../../../lib/clubArenaTheme';
+import SandboxPokerTable from '../../../sandbox/SandboxPokerTable';
 
 /**
  * PositionRadarLab - Lab 3: Rotating Dealer Button Position Radar
@@ -424,25 +420,12 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
         }
     }, []);
 
-    const persistLabRun = useCallback((modeName, correctCount, totalCount, runBestStreak) => {
-        if (totalCount < 1 || !getAccessToken()) return;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+    const persistLabRun = useCallback((mode, correctCount, totalCount, bestStreak, completed = false) => {
         const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
-        authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                labId: 'position-radar',
-                mode: modeName,
-                correctCount,
-                totalCount,
-                accuracyPct,
-                bestStreak: runBestStreak,
-                durationSec,
-            }),
-        }).catch(() => {});
-    }, []);
-
+        return reportAcademyLabRun(onComplete, {
+            labId: 'position-radar', mode, correctCount, totalCount, bestStreak, durationSec, completed,
+        });
+    }, [onComplete]);
     const flushPendingBlitzRun = useCallback(
         (curScore, curAnswered, curBest) => {
             if (curAnswered >= BLITZ_MIN_PERSIST && curAnswered !== lastPersistedBlitzRef.current) {
@@ -465,7 +448,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             if (!localSound) return;
             try {
                 trainingSounds.init();
-                trainingSounds.setEnabled(true);
                 trainingSounds.play(name);
             } catch (_) {
                 // ignore
@@ -475,22 +457,15 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
     );
 
     const seats = useMemo(() => {
-        const radiusX = 41;
-        const radiusY = 39;
         return Array.from({ length: seatCount }).map((_, seatNum) => {
             const offset = (seatNum - activePrompt.btnSeat + seatCount) % seatCount;
             const role = roles[offset];
-            const angle = -Math.PI / 2 + (seatNum * 2 * Math.PI) / seatCount;
-            const xPct = 50 + radiusX * Math.cos(angle);
-            const yPct = 50 + radiusY * Math.sin(angle);
             const isActiveInHand =
                 !activePrompt.activeRoles || activePrompt.activeRoles.includes(role);
             return {
                 seatNum,
                 seatLabel: `S${seatNum + 1}`,
                 role,
-                xPct,
-                yPct,
                 isBtn: role === 'BTN',
                 isSb: role === 'SB',
                 isBb: role === 'BB',
@@ -576,11 +551,9 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             completedRef.current = true;
             setCompletedBanner(true);
             playSfx('mastery');
-            onComplete?.({ score: nextScore, total: nextAnswered, accuracy: nextAccuracy });
-            if (!curatedPersistedRef.current) {
-                curatedPersistedRef.current = true;
-                persistLabRun(`curated_${tableMode}`, nextScore, nextAnswered, nextBest);
-            }
+
+            curatedPersistedRef.current = true;
+            persistLabRun(`curated_${tableMode}`, nextScore, nextAnswered, nextBest, true);
         } else if (nextAnswered === prompts.length && !curatedPersistedRef.current) {
             curatedPersistedRef.current = true;
             persistLabRun(`curated_${tableMode}`, nextScore, nextAnswered, nextBest);
@@ -619,20 +592,17 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             playSfx('incorrect');
         }
 
-        if (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0) {
+        const masteredNow = nextAnswered >= COMPLETE_MIN_PROMPTS && nextAccuracy >= COMPLETE_MIN_ACCURACY && !completedRef.current;
+        if (masteredNow || (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0)) {
             lastPersistedBlitzRef.current = nextAnswered;
-            persistLabRun(`endless_seat_blitz_${tableMode}`, nextScore, nextAnswered, nextBest);
+            persistLabRun(`endless_seat_blitz_${tableMode}`, nextScore, nextAnswered, nextBest, masteredNow);
         }
 
-        if (
-            nextAnswered >= COMPLETE_MIN_PROMPTS &&
-            nextAccuracy >= COMPLETE_MIN_ACCURACY &&
-            !completedRef.current
-        ) {
+        if (masteredNow) {
             completedRef.current = true;
             setCompletedBanner(true);
             playSfx('mastery');
-            onComplete?.({ score: nextScore, total: nextAnswered, accuracy: nextAccuracy });
+
         }
     };
 
@@ -677,7 +647,9 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
 
     const keyHandlerRef = useRef(null);
     keyHandlerRef.current = (e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+        if (e.key === 'Enter' && e.target?.closest?.('a, button, summary')) return;
         if (
             e.target &&
             (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
@@ -890,25 +862,10 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     color: #F8FAFC;
                     line-height: 1.4;
                 }
-                .pr-table-stage {
+                .pr-seat-btn {
                     position: relative;
                     width: 100%;
-                    max-width: 460px;
-                    aspect-ratio: 1 / 0.86;
-                    margin: 0 auto 14px;
-                    user-select: none;
-                }
-                .pr-table-svg {
-                    position: absolute;
-                    inset: 0;
-                    width: 100%;
-                    height: 100%;
-                    pointer-events: none;
-                }
-                .pr-seat-btn {
-                    position: absolute;
-                    transform: translate(-50%, -50%);
-                    min-width: 56px;
+                    min-width: 44px;
                     min-height: 48px;
                     padding: 5px 8px;
                     border-radius: 8px;
@@ -927,7 +884,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 }
                 .pr-seat-btn:hover:not(:disabled) {
                     border-color: #00D4FF;
-                    transform: translate(-50%, -50%) scale(1.06);
+                    filter: brightness(1.12);
                 }
                 .pr-seat-btn.in-hand {
                     border-color: #00D4FF;
@@ -1188,88 +1145,16 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 <p className="pr-prompt-text">{activePrompt.prompt}</p>
             </div>
 
-            <div
-                data-four-color-deck={prefs.fourColorDeck ? 'true' : 'false'}
-                style={{
-                    borderRadius: 8,
-                    padding: '14px 10px',
-                    marginBottom: 14,
-                    border: '1px solid rgba(56, 189, 248, 0.28)',
-                    backgroundColor: ARENA_BACKDROP_COLOR,
-                    backgroundImage:
-                        arenaTheme?.backgroundLayers ||
-                        'linear-gradient(180deg, #101828 0%, #0b1424 45%, #060a12 100%)',
-                    backgroundSize: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_SIZE : 'cover',
-                    backgroundRepeat: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_REPEAT : 'no-repeat',
-                }}
-            >
-            <div className="pr-table-stage" style={{ marginBottom: 0 }} aria-label={`${tableMode} poker table`}>
-                <div
-                    aria-hidden="true"
-                    style={{
-                        position: 'absolute',
-                        inset: 0,
-                        clipPath: 'ellipse(32.2% 27.3% at 50% 50%)',
-                        background:
-                            arenaTheme?.feltLayers ||
-                            'radial-gradient(ellipse at center, #16393A 0%, #0E232B 70%, #06101F 100%)',
-                        pointerEvents: 'none',
-                    }}
-                />
-                <svg className="pr-table-svg" viewBox="0 0 460 396" aria-hidden="true">
-                    {/* Outer rail */}
-                    <ellipse
-                        cx="230"
-                        cy="198"
-                        rx="162"
-                        ry="122"
-                        fill="none"
-                        stroke="#283654"
-                        strokeWidth="14"
-                    />
-                    {/* Felt rim */}
-                    <ellipse
-                        cx="230"
-                        cy="198"
-                        rx="148"
-                        ry="108"
-                        fill="none"
-                        stroke="rgba(0, 212, 255, 0.38)"
-                        strokeWidth="2.5"
-                    />
-                    {/* Clockwise directional arc */}
-                    <path
-                        d="M 188 156 A 56 42 0 0 1 274 156"
-                        fill="none"
-                        stroke="rgba(0, 212, 255, 0.55)"
-                        strokeWidth="2"
-                        strokeDasharray="4 4"
-                    />
-                    <polygon points="278,158 268,150 269,161" fill="#00D4FF" opacity="0.85" />
-                    <text
-                        x="230"
-                        y="194"
-                        textAnchor="middle"
-                        fill="#F8FAFC"
-                        fontSize="12"
-                        fontWeight="700"
-                        letterSpacing="1.4"
-                    >
-                        CLOCKWISE ACTION
-                    </text>
-                    <text
-                        x="230"
-                        y="214"
-                        textAnchor="middle"
-                        fill="#CBD5E1"
-                        fontSize="12"
-                        fontWeight="600"
-                    >
-                        {tableMode === '6max' ? '6-MAX TABLE' : '9-MAX FULL RING'}
-                    </text>
-                </svg>
-
-                {seats.map((seat) => {
+            <div aria-label={`${tableMode} poker table`} style={{ marginBottom: 16 }}>
+              <SandboxPokerTable
+                readOnly
+                diagramOnly
+                deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
+                tableSkinId={arenaTheme?.tableId}
+                heroPosition={seats[0].role}
+                villains={seats.slice(1).map((seat) => ({ position: seat.role }))}
+                renderSeatLabel={(index) => {
+                    const seat = seats[index];
                     const isTarget = seat.role === activePrompt.targetRole;
                     const isPicked = !isBlitz && selectedSeat === seat.seatNum;
                     const isBlitzFocus = isBlitz && blitzPrompt.highlightSeat === seat.seatNum;
@@ -1292,7 +1177,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                             key={seat.seatNum}
                             type="button"
                             className={`pr-seat-btn ${cls}`}
-                            style={{ left: `${seat.xPct}%`, top: `${seat.yPct}%` }}
                             disabled={isBlitz || isRevealed}
                             onClick={() => handleSeatClick(seat)}
                             aria-label={`Seat ${seat.seatNum + 1}${
@@ -1310,8 +1194,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                                     <span
                                         className="pr-chip-tag pr-chip-d"
                                         style={{
-                                            background: arenaTheme?.dealerButton?.bg || '#38BDF8',
-                                            color: arenaTheme?.dealerButton?.color || '#0B1220',
+                                            background: '#1c4a79',
+                                            color: '#ffffff',
                                         }}
                                     >
                                         D
@@ -1322,8 +1206,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                             </div>
                         </button>
                     );
-                })}
-            </div>
+                }}
+              />
             </div>
 
             {isBlitz && (

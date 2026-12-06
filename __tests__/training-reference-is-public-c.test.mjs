@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { trainingSignInHref } from '../src/lib/training/trainingCatalogReturn.mjs';
 import * as vm from 'node:vm';
 import * as dailyCandidateScan from '../src/lib/training/dailyCandidateScan.mjs';
 
@@ -416,8 +417,10 @@ test('get-progress stays signed-in only and position-mastery never calls it with
 // ---------------------------------------------------------------------------
 
 test('every opened page shows a sign-in prompt with a return path instead of an auth failure', () => {
-  assert.match(PROMPT, /\/auth\/login\?redirect=\$\{encodeURIComponent\(path\)\}/);
-  assert.match(PROMPT, /!returnPath\.startsWith\('\/\/'\)/);
+  assert.match(PROMPT, /href=\{trainingSignInHref\(returnPath\)\}/);
+  const launch = '/hub/training/arena/cash-001?sessionId=session-test';
+  assert.equal(trainingSignInHref(launch), '/auth/login?redirect=' + encodeURIComponent(launch));
+  assert.equal(trainingSignInHref('//example.org'), '/auth/login?redirect=%2Fhub%2Ftraining');
 
   assert.match(DAILY_PAGE, /setSignedOut\(data\.viewer === 'anonymous'\)/);
   assert.match(DAILY_PAGE, /returnPath="\/hub\/training\/daily-challenge"/);

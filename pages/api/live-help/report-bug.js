@@ -97,6 +97,7 @@ export default async function handler(req, res) {
         }
 
         // ── Send email to admin@smarter.poker via Resend ──
+        let emailReceipt = null;
         try {
             const { Resend } = await import('resend');
             const { resendApiKey, resendFrom } = await import('../../../src/lib/email/resendAccount.mjs');
@@ -110,7 +111,7 @@ export default async function handler(req, res) {
             const pColor = priorityColors[priority] || priorityColors.medium;
             const ticketRef = ticketId ? `BUG-${ticketId.substring(0, 8).toUpperCase()}` : `BUG-${Date.now().toString(36).toUpperCase()}`;
 
-            await resend.emails.send({
+            const delivery = await resend.emails.send({
                 from: resendFrom(`Bug Reports <${process.env.RESEND_FROM_EMAIL || 'alerts@smarter.poker'}>`),
                 to: ['support@smarter.poker'],
                 replyTo: userEmail !== 'unknown' ? userEmail : undefined,
@@ -179,12 +180,15 @@ export default async function handler(req, res) {
                 `,
             });
 
+            emailReceipt = delivery?.data?.id;
+            if (!emailReceipt) throw new Error('Email delivery unconfirmed');
             console.debug(`[ReportBug] Bug report sent to admin@smarter.poker: ${ticketRef}`);
         } catch (emailErr) {
             console.warn('[ReportBug] Email send failed:', emailErr.message);
             // Still return success if DB insert worked
         }
 
+        if (!ticketId && !emailReceipt) return res.status(503).json({ success: false, error: 'Report delivery unavailable' });
         return res.status(200).json({
             success: true,
             ticketId: ticketId,

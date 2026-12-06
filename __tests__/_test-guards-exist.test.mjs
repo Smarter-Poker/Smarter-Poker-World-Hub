@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
+import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
@@ -243,6 +244,7 @@ import './events-calendar-ssr-fallback.test.mjs';
 import './fallback-menu-safety.test.mjs';
 import './settings-single-entry.test.mjs';
 import './footer-follows-the-reader-not-a-rail.test.mjs';
+import './footer-anchoring-rule-needs-anchoring.test.mjs';
 import './the-shell-artwork-is-in-the-server-html.law.test.mjs';
 import './global-header-approved.test.mjs';
 import './global-header-profile-frame-law.test.mjs';
@@ -958,6 +960,8 @@ import './messenger-calls-live-safety.test.mjs';
 import './messenger-one-row-per-issuer.law.test.mjs';
 import './messenger-calls-device-safety.test.mjs';
 import './messenger-typed-text-is-white.law.test.mjs';
+import './messenger-add-chips-suggestion.test.mjs';
+import './messenger-issuer-row-reads-every-thread.test.mjs';
 import './digest-figures-carry-separators.test.mjs';
 // 2026-11-28: the Poker News header has no seal and sets its title first.
 import './news-header-title-first.test.mjs';
@@ -1289,6 +1293,8 @@ import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
 // /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
 // and dynamic sitemap empty-on-failure 503 guard).
 import './sitemap-indexing-hygiene-20261203.law.test.mjs';
+// 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
+import './international-phone-verification.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 

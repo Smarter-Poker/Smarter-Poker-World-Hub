@@ -29,7 +29,7 @@ export function ConversationItem({
     draftText = '',
     theme: C = defaultTheme
 }) {
-    const otherUser = conversation.otherUser || conversation.participants?.find(p => p.id !== currentUserId);
+    const otherUser = conversation.is_group ? null : conversation.otherUser || conversation.participants?.find(p => p.id !== currentUserId);
 
     // A group thread has no "other user" - the union's weekly statement thread
     // is exactly this shape. Without a title fallback every group rendered as
@@ -144,7 +144,8 @@ export function ConversationItem({
                 src={otherUser?.avatar_url}
                 name={displayName}
                 size={56}
-                online={isGroupThread ? false : isOtherOnline}
+                showOnline={!isGroupThread}
+                online={isOtherOnline}
                 theme={C}
             />
 

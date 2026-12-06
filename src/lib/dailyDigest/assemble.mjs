@@ -463,6 +463,52 @@ export function addTourSourceAttention(digest, health) {
     pushAttention(digest, item);
 }
 
+export async function loadAcademyReminder(sb, nowMs = Date.now()) {
+    try {
+        if (!sb?.from) return null;
+        const now = new Date(nowMs);
+        const nowIso = now.toISOString();
+        const parts = Object.fromEntries(
+            new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+            }).formatToParts(now).map((p) => [p.type, p.value]),
+        );
+        const todayIso = `${parts.year}-${parts.month}-${parts.day}`;
+        const yDate = new Date(`${todayIso}T12:00:00Z`);
+        yDate.setUTCDate(yDate.getUTCDate() - 1);
+        const yesterdayIso = yDate.toISOString().slice(0, 10);
+
+        const [streakRes, dueRes] = await Promise.all([
+            sb.from('academy_enrollments')
+                .select('user_id, streak_days')
+                .gte('streak_days', 1)
+                .eq('last_activity_date', yesterdayIso)
+                .limit(500),
+            sb.from('academy_review_queue')
+                .select('user_id')
+                .is('mastered_at', null)
+                .lte('next_review_at', nowIso)
+                .limit(500),
+        ]);
+
+        const streakRows = !streakRes?.error && Array.isArray(streakRes?.data) ? streakRes.data : [];
+        const dueRows = !dueRes?.error && Array.isArray(dueRes?.data) ? dueRes.data : [];
+        const streakAtRiskCount = new Set(streakRows.map((r) => r?.user_id).filter(Boolean)).size;
+        const dueReviewCount = dueRows.length;
+        const dueLearnerCount = new Set(dueRows.map((r) => r?.user_id).filter(Boolean)).size;
+
+        if (streakAtRiskCount === 0 && dueReviewCount === 0) return null;
+        return {
+            streakAtRiskCount,
+            dueReviewCount,
+            dueLearnerCount,
+            href: '/hub/training/academy',
+        };
+    } catch {
+        return null;
+    }
+}
+
 /** Time the report loads may keep retrying, out of the route's 300 s. */
 const REPORT_BUDGET_MS = 150000;
 
@@ -548,6 +594,10 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     }
     if (digest) addRakebackInvoiceAttention(digest, rakebackInvoices);
     if (digest) addTourSourceAttention(digest, await loadTourSourceHealth(sb));
+    if (digest && !digest.academyReminder) {
+        const academyReminder = await loadAcademyReminder(sb);
+        if (academyReminder) digest.academyReminder = academyReminder;
+    }
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };
 }

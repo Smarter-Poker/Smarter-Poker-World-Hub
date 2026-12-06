@@ -27,6 +27,8 @@
  *
  * Plain .mjs so __tests__/training-pushfold-live-suite.test.mjs can test it.
  */
+import { PIO_V31_GAME_CATALOG } from '../../src/lib/training/pioV31Catalog.mjs';
+import { PIO_V31_SERVABLE_DATASETS } from '../../src/lib/training/pioV31Question.mjs';
 import {
   APP_ORIGIN,
   classifyRequest as classifyReadOnlyRequest,
@@ -65,6 +67,7 @@ export const PUSHFOLD_GAMES = Object.freeze([
 
 const PROMPT_SEATS = Object.freeze([
   ['under the gun', 'UTG'], ['utg+1', 'UTG+1'], ['mp+1', 'MP+1'], ['middle position', 'MP'],
+  ['mp', 'MP'], ['hj', 'HJ'], ['co', 'CO'], ['btn', 'BTN'], ['sb', 'SB'],
   ['hijack', 'HJ'], ['cutoff', 'CO'], ['small blind', 'SB'], ['button', 'BTN'], ['utg', 'UTG'],
 ]);
 
@@ -74,7 +77,7 @@ export function promptOpenerSeat(prompt) {
   const sentence = sentences.find((part) => /all[- ]?in/.test(part)) || '';
   const lead = sentence.split(/all[- ]?in/)[0];
   for (const [words, seat] of PROMPT_SEATS) {
-    if (lead.includes(words)) return seat;
+    if (lead.split(/[^a-z0-9+]+/).includes(words) || (words.includes(' ') && lead.includes(words))) return seat;
   }
   return '';
 }
@@ -85,7 +88,7 @@ export function promptRaiserSeat(prompt) {
   const sentence = sentences.find((part) => /\braises to\b/.test(part)) || '';
   const lead = sentence.split(/\braises to\b/)[0];
   for (const [words, seat] of PROMPT_SEATS) {
-    if (lead.includes(words)) return seat;
+    if (lead.split(/[^a-z0-9+]+/).includes(words) || (words.includes(' ') && lead.includes(words))) return seat;
   }
   return '';
 }
@@ -120,7 +123,9 @@ export function pushfoldTableProblems(facts, game) {
     problems.push(`neither the prompt nor the subtitle states the stack depth (prompt "${String(facts?.prompt || '').slice(0, 160)}", subtitle "${facts?.subtitle || ''}")`);
     return problems;
   }
-  if (source !== 'prompt') problems.push(`the prompt does not state the stack depth (it was read from the ${source}): "${String(facts?.prompt || '').slice(0, 160)}"`);
+  if (source === 'subtitle' && !String(facts.subtitle).toLowerCase().startsWith(`${game.playerCount}-handed`)) {
+    problems.push(`the hand facts must name the ${game.playerCount}-handed table: "${facts.subtitle}"`);
+  }
   if (Number(facts?.chartDepth) !== depth) problems.push(`the table is drawn for ${facts?.chartDepth} BB but the prompt says ${depth} BB`);
   // Every plate shows what the seat started the hand with: the chart depth.
   const wrongStacks = seats.filter((seat) => Number(seat.stackBb) !== depth);
@@ -151,7 +156,7 @@ export function pushfoldTableProblems(facts, game) {
       if (raiser.folded) problems.push(`the raising seat ${raiser.position} is drawn folded`);
     }
     if (named && String(facts?.chartOpener || '') !== named) problems.push(`the table names ${facts?.chartOpener || 'nobody'} as the raiser, the prompt names ${named}`);
-    if (named && !/raise to/i.test(String(facts?.subtitle || ''))) problems.push(`the subtitle does not say a raise is faced: "${facts?.subtitle || ''}"`);
+    if (named && !new RegExp(`raises to ${game.raiseToBb} BB\\b`, 'i').test(facts.prompt)) problems.push(`the prompt must say the raise size is ${game.raiseToBb} BB`);
     // Blinds 1.5 and the 1 BB ante, plus the raise less the blind the raiser had posted.
     const expectedPot = Math.round((2.5 + game.raiseToBb - (named === 'SB' ? 0.5 : 0)) * 100) / 100;
     if (named && Math.abs(pot - expectedPot) > 0.001) problems.push(`facing ${named}'s raise to ${game.raiseToBb} BB the pot must be ${expectedPot} BB, found ${facts?.pot}`);
@@ -169,7 +174,7 @@ export function pushfoldTableProblems(facts, game) {
       if (jammer.folded) problems.push(`the all-in seat ${jammer.position} is drawn folded`);
     }
     if (named && String(facts?.chartOpener || '') !== named) problems.push(`the table names ${facts?.chartOpener || 'nobody'} as the all-in seat, the prompt names ${named}`);
-    if (named && !String(facts?.subtitle || '').toLowerCase().includes('all-in')) problems.push(`the subtitle does not say an all-in is faced: "${facts?.subtitle || ''}"`);
+    if (facts?.chartNode !== 'facing_jam') problems.push('the table must identify a facing-jam decision');
     if (!(pot >= depth + 2)) problems.push(`facing a ${depth} BB all-in the pot must be at least ${depth + 2} BB, found ${facts?.pot}`);
   } else {
     if (allInSeats.length > 0) problems.push(`first in, but ${allInSeats.map((seat) => seat.position).join(', ')} is shown all-in`);
@@ -226,6 +231,18 @@ export function pushfoldQuestionProblems(facts, game) {
   const problems = [];
   const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter((action) => action?.visible !== false);
   const kinds = actions.map((action) => pushfoldAnswerKind(action?.action, action?.label));
+  const visibleLabels = {
+    fold: /^fold(?=\s|\d|$)/i,
+    allin: /^all[- ]in(?=\s|\d|$)/i,
+    call: /^call\s+(?:\$[\d,.]+|[\d,.]+\s*(?:bb|chips))/i,
+  };
+  for (const [index, action] of actions.entries()) {
+    const kind = kinds[index];
+    const label = String(action.label || '').trim().replace(/^\d\s*/, '');
+    if (visibleLabels[kind] && (action.action !== kind || !visibleLabels[kind].test(label))) {
+      problems.push(`expected an explicit ${kind} action${kind === 'call' ? ' with its price' : ''}, found "${action.label}" (data-action ${action.action})`);
+    }
+  }
   const found = actions.map((action, index) => `${kinds[index]} (data-action ${action?.action || '?'}, "${action?.label || ''}")`).join(', ') || 'none';
   if (actions.length !== 2) {
     problems.push(`expected exactly two answer buttons, found ${actions.length}: ${found}`);
@@ -263,5 +280,69 @@ export function pushfoldResultProblems(result) {
     problems.push(`expected an explanation, found ${explanation.length} characters: "${explanation.slice(0, 120)}"`);
   }
   if (result?.explanationVisible !== true) problems.push('the explanation is in the page but not visible');
+  return problems;
+}
+
+// The solver question builder starts every line with its validated public table
+// size and format. Check that exact deal against both the felt and the catalog.
+export function solverTableProblems(question, game) {
+  const prompt = String(question.prompt || '');
+  const prefix = /^(?:heads-up|(\d+)-handed)\s+(cash|spin|tournament)\b/i.exec(prompt);
+  if (!prefix) return ['the solver prompt does not state the table size and format'];
+  const dealt = Number(prefix[1] || 2);
+  const format = { cash: 'cash', spin: 'spins', tournament: 'mtt' }[prefix[2].toLowerCase()];
+  const catalogGame = PIO_V31_GAME_CATALOG[game.gameId];
+  if (!catalogGame) return [`unknown Pio catalog game ${game.gameId}`];
+  const formats = catalogGame.formats || ['cash'];
+  const eligible = Object.values(PIO_V31_SERVABLE_DATASETS).flatMap(dataset => Object.values(dataset.families))
+    .filter(family => family.format === format && formats.includes(family.catalogFormat || family.format));
+  const problems = [];
+  if (!eligible.some(family => family.tableSizes.includes(dealt)) || (game.tableSizes && !game.tableSizes.includes(dealt))) {
+    problems.push(`${game.gameId} has no eligible ${dealt}-handed ${prefix[2]} solve`);
+  }
+  if (question.playerCount !== dealt || question.seats?.length !== dealt) {
+    problems.push(`the solver prompt says ${dealt}-handed but the table reports ${question.playerCount} and draws ${question.seats?.length || 0} seats`);
+  }
+  return problems;
+}
+
+export function rememberPublicPioDeals(deals, payload) {
+  for (const question of Array.isArray(payload?.questions) ? payload.questions : [payload?.question]) {
+    if (!question?.id || !question.scenario?.solverTableExplicit) continue;
+    const { street, pot, heroPosition, villainPosition, heroStack, villainStack, heroCommittedTotal, villainCommittedTotal, toCall, tableSize } = question.scenario;
+    deals.set(String(question.id), { street, pot, heroPosition, villainPosition, heroStack, villainStack, heroCommittedTotal, villainCommittedTotal, toCall, tableSize });
+  }
+}
+
+/** Compare the visible amounts against the independently delivered public decision. */
+export function solverAccountingProblems(felt, deal) {
+  if (!deal || !['flop', 'turn', 'river'].includes(deal.street)) return ['missing postflop solver deal'];
+  const problems = [];
+  if (deal.street !== felt.street || deal.tableSize !== felt.playerCount) problems.push('the felt street or seat count differs from the public deal');
+  const expectAmount = (name, shown, expected) => {
+    if (shown == null || !Number.isFinite(Number(shown)) || !Number.isFinite(expected) || Math.abs(Number(shown) - expected) > 0.005) {
+      problems.push(`${name} should be ${expected}, found ${shown}`);
+    }
+  };
+  const street = new RegExp(`\\b${deal.street}\\s+(?:[2-9tjqka][chds]\\s+)+\\(([\\d.]+) BB Pot\\)`, 'i').exec(felt.prompt);
+  expectAmount('prompt street-start pot', street?.[1], deal.pot);
+  expectAmount('center pot', felt.pot, deal.pot);
+  const livePot = deal.pot + deal.heroCommittedTotal + deal.villainCommittedTotal;
+  expectAmount('pot including current bets', felt.livePot, livePot);
+  const odds = /Odds:\s*(\d+)%/i.exec(felt.tableText);
+  if (deal.toCall > 0) expectAmount('call pot odds (%)', odds?.[1], Math.round(100 * deal.toCall / (livePot + deal.toCall)));
+  else if (odds) problems.push('pot odds shown with no wager to call');
+  for (const [hero, position, start, committed] of [
+    [true, deal.heroPosition, deal.heroStack, deal.heroCommittedTotal],
+    [false, deal.villainPosition, deal.villainStack, deal.villainCommittedTotal],
+  ]) {
+    let seatName = position;
+    if (deal.tableSize === 2 && ['BTN', 'SB'].includes(position)) seatName = 'BTN/SB';
+    if (deal.tableSize === 3 && position === 'BTN/SB') seatName = 'BTN';
+    const seat = felt.seats.find(s => s.hero === hero && s.position === seatName);
+    if (!seat || seat.folded) problems.push(`missing active ${seatName} seat`);
+    expectAmount(`${seatName} chips behind`, seat?.stackBb, start - committed);
+    expectAmount(`${seatName} chips committed this street`, seat?.committed, committed);
+  }
   return problems;
 }

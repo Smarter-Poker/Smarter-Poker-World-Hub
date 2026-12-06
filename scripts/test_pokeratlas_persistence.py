@@ -122,6 +122,199 @@ class _Manager:
         return self.fetch_results.pop(0)
 
 
+class CollectorWakeTests(unittest.TestCase):
+    def test_newest_cycle_wins_and_receipt_write_failure_invalidates_old_success(self):
+        with TemporaryDirectory() as directory, mock.patch.dict(
+                os.environ, SMARTER_RUNTIME_RUN_ID='this-run', SMARTER_RUNTIME_SUPERVISOR_SHA256='5' * 64), \
+                mock.patch.object(daemon, 'LOADED_RELEASE_REVISION', 'a' * 40):
+            path = Path(directory) / 'heartbeat.json'
+            marker = path.with_name('last-cycle-result.json')
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
+                for status, healthy in [('success', True), ('partial', False), ('valid_empty', True)]:
+                    daemon.record_cycle_result({'run_status': status, 'healthy_progress': healthy})
+                    proof = json.loads(marker.read_text())
+                    self.assertIsInstance(proof.pop('completed_at'), float)
+                    # Every cycle record names the release, supervisor and process that made it.
+                    self.assertEqual(proof, {
+                        'daemon': 'pokeratlas', 'runtime_run_id': 'this-run',
+                        'release_revision': 'a' * 40, 'supervisor_sha256': '5' * 64, 'pid': os.getpid(),
+                        'run_status': status if healthy else 'failed'})
+                    daemon.write_heartbeat('running')
+                    self.assertTrue(marker.exists())
+                with mock.patch.object(daemon, '_atomic_json_write', return_value=False):
+                    daemon.record_cycle_result({})
+                self.assertFalse(marker.exists())
+
+    def test_terminal_observation_survives_a_later_ordinary_heartbeat(self):
+        with TemporaryDirectory() as directory, mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run'):
+            path = Path(directory) / 'heartbeat.json'
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
+                daemon.write_heartbeat('hard_kill', {'exit_reason': 'fetch_timeout', 'reason': 'private URL'})
+                daemon.write_heartbeat('running')
+            terminal = json.loads(path.with_name('last-terminal-heartbeat.json').read_text())
+            self.assertEqual(terminal, {'runtime_run_id': 'this-run', 'daemon': 'pokeratlas',
+                                        'status': 'hard_kill', 'exit_reason': 'fetch_timeout'})
+            self.assertEqual(json.loads(path.read_text())['status'], 'running')
+
+    # Fails on release 49c2f0c3: the watchdog measured these and only the
+    # heartbeat that the next process overwrites kept them.
+    def test_watchdog_exit_leaves_its_measurements_for_this_runs_supervisor(self):
+        with TemporaryDirectory() as directory, mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run'):
+            path = Path(directory) / 'heartbeat.json'
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path):
+                daemon.write_heartbeat('watchdog_exit', {
+                    'stale_minutes': 31, 'uptime_minutes': 540, 'consecutive_failures': 2})
+                daemon.write_heartbeat('starting')
+            self.assertEqual(json.loads(path.with_name('last-terminal-heartbeat.json').read_text()), {
+                'runtime_run_id': 'this-run', 'daemon': 'pokeratlas', 'status': 'watchdog_exit',
+                'exit_reason': None, 'stale_minutes': 31, 'uptime_minutes': 540, 'consecutive_failures': 2})
+
+    def test_the_heartbeat_states_the_release_supervisor_and_run_that_wrote_it(self):
+        release = 'b' * 40
+        self.assertEqual(daemon._loaded_release_revision(
+            f'/runtime/releases/{release}/scripts/pokeratlas-live-daemon.py'), release)
+        # A checkout or any other location is not a release and claims none.
+        self.assertIsNone(daemon._loaded_release_revision('/repo/scripts/pokeratlas-live-daemon.py'))
+        self.assertIsNone(daemon._loaded_release_revision(f'/runtime/releases/{release[:12]}/scripts/x.py'))
+        self.assertIsNone(daemon.LOADED_RELEASE_REVISION)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'heartbeat.json'
+            with mock.patch.object(daemon, 'HEARTBEAT_FILE', path), \
+                    mock.patch.object(daemon, 'LOADED_RELEASE_REVISION', release):
+                with mock.patch.dict(os.environ, SMARTER_RUNTIME_RUN_ID='this-run',
+                                     SMARTER_RUNTIME_SUPERVISOR_SHA256='5' * 64):
+                    daemon.write_heartbeat('ok', {'cycle': 3})
+                    stated = json.loads(path.read_text())
+                    self.assertEqual(
+                        {key: stated[key] for key in ('runtime_run_id', 'release_revision',
+                                                      'supervisor_sha256', 'pid', 'cycle')},
+                        {'runtime_run_id': 'this-run', 'release_revision': release,
+                         'supervisor_sha256': '5' * 64, 'pid': os.getpid(), 'cycle': 3})
+                    # The supervisor's reader must be able to take it whole.
+                    self.assertLess(path.stat().st_size, 4096)
+                with mock.patch.dict(os.environ):
+                    os.environ.pop('SMARTER_RUNTIME_RUN_ID', None)
+                    os.environ.pop('SMARTER_RUNTIME_SUPERVISOR_SHA256', None)
+                    daemon.write_heartbeat('ok')
+                    unsupervised = json.loads(path.read_text())
+                    self.assertIsNone(unsupervised['runtime_run_id'])
+                    self.assertIsNone(unsupervised['supervisor_sha256'])
+
+    def run_through_wait(self, first_result, wake_jump, recover):
+        now = 0
+        calls = []
+        def sleep(seconds):
+            nonlocal now, wake_jump
+            now += seconds + wake_jump
+            wake_jump = 0
+
+        def cycle(manager):
+            calls.append(manager._session_dead)
+            if len(calls) == 1:
+                return first_result
+            if recover:
+                daemon.running = False
+                return {'records_saved': 1, 'healthy_progress': True}
+            if len(calls) > 2:
+                daemon.running = False
+            manager.empty_cycle_streak = 1  # A short retry cannot hide a reset stale clock.
+            return {'records_saved': 0, 'healthy_progress': False}
+
+        manager = daemon.PokerAtlasSessionManager()
+        manager.empty_cycle_streak = 5  # Configured backoff is one hour.
+        with ExitStack() as stack:
+            stack.enter_context(mock.patch.object(daemon, 'running', True))
+            stack.enter_context(mock.patch.object(daemon, 'time',
+                types.SimpleNamespace(time=lambda: now, sleep=sleep)))
+            stack.enter_context(mock.patch.object(daemon, '_acquire_daemon_lock'))
+            stack.enter_context(mock.patch.object(daemon, '_kill_zombie_browsers'))
+            stack.enter_context(mock.patch.object(daemon, 'PokerAtlasSessionManager', return_value=manager))
+            stack.enter_context(mock.patch.object(daemon, 'run_scrape_cycle', side_effect=cycle))
+            heartbeats = stack.enter_context(mock.patch.object(daemon, 'write_heartbeat'))
+            stack.enter_context(mock.patch.object(daemon, 'log'))
+            try:
+                daemon.main()
+            except SystemExit as error:
+                self.assertEqual(error.code, 1)
+        return calls, [call.args[0] for call in heartbeats.call_args_list]
+
+    def test_healthy_collector_scrapes_after_host_wakes(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 1, 'healthy_progress': True}, wake_jump=3600, recover=True)
+        self.assertEqual(calls, [False, True])
+        self.assertNotIn('watchdog_exit', heartbeats)
+
+    def test_failed_resume_does_not_reset_the_stale_clock(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 1, 'healthy_progress': True}, wake_jump=3600, recover=False)
+        self.assertEqual(calls, [False, True])
+        self.assertIn('watchdog_exit', heartbeats)
+
+    def test_long_configured_backoff_after_confirmed_partial_writes_allows_next_attempt(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 1, 'healthy_progress': False}, wake_jump=0, recover=True)
+        self.assertEqual(calls, [False, False])
+        self.assertNotIn('watchdog_exit', heartbeats)
+
+    def test_failure_before_wait_keeps_existing_watchdog(self):
+        calls, heartbeats = self.run_through_wait(
+            {'records_saved': 0, 'healthy_progress': False}, wake_jump=3600, recover=False)
+        self.assertEqual(calls, [False])
+        self.assertIn('watchdog_exit', heartbeats)
+
+
+class ExpectedFetchConditionsAreNotErrorsTests(unittest.TestCase):
+    """2026-12-05: 9,057 `ERROR: No Cloudflare challenge found.` lines in one
+    runtime.log, written by Scrapling's own handler on every ordinary page."""
+
+    def emitted(self, emit):
+        scrapling_log = logging.getLogger('scrapling')
+        stream = io.StringIO()
+        # Stands where Scrapling's own console handler stands in production.
+        handler = logging.StreamHandler(stream)
+        handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
+        level = scrapling_log.level
+        scrapling_log.addHandler(handler)
+        scrapling_log.setLevel(logging.INFO)
+        try:
+            emit(scrapling_log)
+        finally:
+            scrapling_log.removeHandler(handler)
+            scrapling_log.setLevel(level)
+        return stream.getvalue().splitlines()
+
+    def test_a_page_without_a_challenge_is_not_logged_as_an_error(self):
+        self.assertEqual(self.emitted(lambda log: [
+            log.error('No Cloudflare challenge found.') for _ in range(300)]), [])
+
+    def test_every_other_scrapling_record_is_still_written(self):
+        def emit(log):
+            log.error('No Cloudflare challenge found.')
+            log.error('No Cloudflare challenge found. Page.goto: net::ERR_CONNECTION_RESET')
+            log.error('Failed to solve the Cloudflare challenge: Timeout 30000ms exceeded')
+            log.warning('No Cloudflare challenge found.')
+            log.info('The turnstile version discovered is "managed"')
+            log.error('Browser closed unexpectedly')
+        self.assertEqual(self.emitted(emit), [
+            'ERROR: No Cloudflare challenge found. Page.goto: net::ERR_CONNECTION_RESET',
+            'ERROR: Failed to solve the Cloudflare challenge: Timeout 30000ms exceeded',
+            'WARNING: No Cloudflare challenge found.',
+            'INFO: The turnstile version discovered is "managed"',
+            'ERROR: Browser closed unexpectedly'])
+
+    def test_the_filter_sits_on_the_logger_scrapling_actually_writes_to(self):
+        filters = [f for f in logging.getLogger('scrapling').filters
+                   if isinstance(f, daemon._NoChallengeIsNotAnError)]
+        self.assertEqual(len(filters), 1)
+        spec = importlib.util.find_spec('scrapling')
+        if spec is None:
+            return  # CI's contract environment has no browser stack; the Mac's venv does.
+        package = Path(spec.origin).parent
+        self.assertIn('logging.getLogger("scrapling")', (package / 'core/utils/_utils.py').read_text())
+        self.assertIn('log.error("' + filters[0].EXPECTED + '")',
+                      (package / 'engines/_browsers/_stealth.py').read_text())
+
+
 class PokerAtlasPersistenceTests(unittest.TestCase):
     def test_partial_saved_cycle_refreshes_liveness_but_keeps_backoff(self):
         cycle_result = {
@@ -599,6 +792,100 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
         self.assertEqual(len(manager.fetch_urls), 1)
         self.assertTrue(manager.fetch_urls[0].endswith("/next-room/cash-games"))
 
+    def test_a_quarantined_listed_room_is_counted_in_every_cycle_record(self):
+        # 2026-12-02..05: two listed rooms sat in the quarantine for three
+        # days while every cycle record said success and nothing else.
+        venues = [
+            {
+                "slug": "ccg-poker-burr-ridge",
+                "name": "Chicago Charitable Games",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+            {
+                "slug": "next-room",
+                "name": "Next Room",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+        ]
+        mismatch = daemon.RoomIdentityQuarantine(
+            "ccg-poker-burr-ridge",
+            "Chicago Charitable Games",
+            "final_room_path_mismatch",
+            "https://www.pokeratlas.com/poker-room/ccg-poker-willowbrook/cash-games",
+        )
+
+        def cycle(base, pages):
+            manager = _Manager(pages)
+            with self._cycle_context(base):
+                with mock.patch.object(daemon, "load_pa_venues", return_value=venues):
+                    with mock.patch.object(daemon, "sb_delete", return_value=True):
+                        with mock.patch.object(daemon, "sb_has_rows", return_value=False):
+                            result = daemon.run_scrape_cycle(manager)
+                metric = daemon.write_scraper_metric.call_args.args[1]
+                heartbeat = daemon.write_heartbeat.call_args.args[1]
+            evidence = json.loads(
+                sorted((base / "data" / "scrape-evidence").glob("*.json"))[-1].read_text()
+            )
+            return manager, result, metric, heartbeat, evidence
+
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            # The cycle that meets the redirect is not a success (nothing else
+            # was saved here, so it is failed), and it says why.
+            _, _, metric, heartbeat, evidence = cycle(base, [mismatch, daemon.NO_CASH_PAGE])
+            self.assertEqual(metric["run_status"], daemon.RUN_FAILED)
+            for record in (metric, heartbeat, evidence):
+                self.assertIn(
+                    "listed_rooms_in_identity_quarantine:1",
+                    record["status_reason"].split(";"),
+                )
+            self.assertEqual(evidence["identity_quarantine_slugs"], ["ccg-poker-burr-ridge"])
+            self.assertEqual(heartbeat["identity_quarantine_slugs"], ["ccg-poker-burr-ridge"])
+
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertTrue(daemon._record_room_identity_quarantine(
+                base / "data" / "pokeratlas-room-identity-quarantine.json",
+                mismatch,
+                "https://www.pokeratlas.com/poker-room/ccg-poker-burr-ridge/cash-games",
+                "00000000-0000-0000-0000-000000000123",
+                daemon._venue_map_fingerprint(venues),
+            ))
+            # Every later cycle skips the room and stays healthy, and still says so.
+            manager, result, metric, heartbeat, evidence = cycle(base, [daemon.NO_CASH_PAGE])
+            self.assertTrue(result["healthy_progress"])
+            self.assertEqual(metric["run_status"], daemon.RUN_VALID_EMPTY)
+            self.assertEqual(len(manager.fetch_urls), 1)
+            for record in (metric, heartbeat, evidence):
+                self.assertIn(
+                    "listed_rooms_in_identity_quarantine:1",
+                    record["status_reason"].split(";"),
+                )
+            self.assertEqual(heartbeat["identity_quarantine_slugs"], ["ccg-poker-burr-ridge"])
+
+            # Once the directory carries the room's new slug the map changes,
+            # the old entry binds nothing and the cycle record is clean again.
+            venues[0] = {**venues[0], "slug": "ccg-poker-willowbrook"}
+            manager, result, metric, heartbeat, evidence = cycle(
+                base, [daemon.NO_CASH_PAGE, daemon.NO_CASH_PAGE],
+            )
+            self.assertTrue(result["healthy_progress"])
+            self.assertTrue(manager.fetch_urls[0].endswith("/ccg-poker-willowbrook/cash-games"))
+            for record in (metric, heartbeat, evidence):
+                self.assertNotIn("identity_quarantine", record["status_reason"])
+            self.assertEqual(heartbeat["identity_quarantine_slugs"], [])
+
+    def test_roster_exclusions_are_cause_count_pairs_and_empty_when_there_are_none(self):
+        self.assertEqual(daemon.roster_exclusion_reason(set(), 0), "")
+        self.assertEqual(
+            daemon.roster_exclusion_reason({"a", "b"}, 0),
+            "listed_rooms_in_identity_quarantine:2",
+        )
+        self.assertEqual(
+            daemon.roster_exclusion_reason(["a", "a"], 3),
+            "listed_rooms_in_identity_quarantine:1;listed_slugs_absent_from_slug_map:3",
+        )
+
     def test_unwritable_identity_quarantine_keeps_cursor_for_retry(self):
         mismatch = daemon.RoomIdentityQuarantine(
             "test-room",
@@ -1003,6 +1290,25 @@ class DirectoryDecidesCollectedRoomsTests(unittest.TestCase):
         self.assertTrue(venues)
         self.assertTrue({v['slug'] for v in venues} <= listed)
 
+    def test_a_listed_slug_the_map_does_not_have_is_counted_not_silently_dropped(self):
+        # The live collector fetches a listed room only through its slug-map
+        # entry, so a slug the directory carries and the map lacks is not read.
+        listed = self._map_slugs() | {'a-listed-room-the-map-lacks', 'another-one'}
+        with mock.patch.object(daemon, "_listed_directory_pokeratlas_slugs", return_value=listed):
+            with self.assertLogs(daemon.log, level='WARNING') as logs:
+                slugs = {v['slug'] for v in daemon.load_pa_venues()}
+        self.assertNotIn('a-listed-room-the-map-lacks', slugs)
+        absent = daemon.ROSTER_EXCLUSIONS['listed_slugs_absent_from_slug_map']
+        self.assertGreaterEqual(absent, 2)
+        self.assertTrue(any(f'{absent} listed PokerAtlas slugs have no slug-map entry' in line for line in logs.output))
+        self.assertIn(f'listed_slugs_absent_from_slug_map:{absent}', daemon.roster_exclusion_reason((), absent))
+
+    def test_the_two_rooms_quarantined_on_2026_12_02_are_mapped_under_their_current_slugs(self):
+        # PokerAtlas redirected both old slugs; pages fetched 2026-12-05.
+        slugs = self._map_slugs()
+        self.assertTrue({'ccg-poker-willowbrook', 'windy-city-poker-country-club-hills'} <= slugs)
+        self.assertFalse({'ccg-poker-burr-ridge', 'windy-city-poker-mokena'} & slugs)
+
     def _respond(self, pages):
         calls = iter(pages)
         def opener(req, timeout=None):
@@ -1097,6 +1403,7 @@ class FetchDeadlineTests(unittest.TestCase):
         self.assertEqual(seconds, daemon.FETCH_TIMEOUT_SECONDS)
         self.assertIs(fn, daemon._hard_kill_on_hang)
         self.assertIn("fetch_page() hung", args[0])
+        self.assertEqual(args[1], 'fetch_timeout')
 
     def test_a_closed_driver_connection_marks_the_session_dead(self):
         manager = daemon.PokerAtlasSessionManager()
