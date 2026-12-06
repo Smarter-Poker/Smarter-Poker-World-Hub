@@ -873,9 +873,18 @@ export default async function handler(req, res) {
       // revoked token keeps its 401 and its client-side refresh path.
       return servePublicDailyQuestion(res);
     }
-    const { user, error: authError } = await getServerUserWithFallback(req, getSupabase());
+    const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+    if (authStatus === 503) {
+      return res.status(503).json({
+        success: false,
+        error: 'Authentication service temporarily unavailable',
+      });
+    }
     if (authError || !user?.id) {
-      return res.status(401).json({ success: false, error: 'Invalid token' });
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid token',
+      });
     }
 
     try {

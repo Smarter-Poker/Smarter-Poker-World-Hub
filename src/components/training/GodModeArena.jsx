@@ -262,12 +262,22 @@ const ClassificationDonut = dynamic(
   () => import('./arena/PostSessionReviewScreen').then((m) => m.ClassificationDonut),
   { ssr: false }
 );
-const DrillFilters = dynamic(
-  () => import('./arena/PostSessionReviewScreen').then((m) => m.DrillFilters),
-  { ssr: false }
-);
 const ArenaErgonomicsBar = dynamic(() => import('./games/ArenaErgonomicsBar'), { ssr: false });
 const ArenaMultiStreetSimModal = dynamic(() => import('./games/ArenaMultiStreetSimModal'), { ssr: false });
+
+const DEFAULT_ARENA_HOTKEYS = Object.freeze({
+  fold: '1',
+  call: '2',
+  raise: '3',
+  next: 'Enter',
+});
+
+function formatExploitPresetLabel(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 // F13: SESSION SCORE TARGET
@@ -704,9 +714,6 @@ function GodModeArenaInner({
     setAiCoaching(null);
   }, [currentLevel]);
 
-  const [showDrillFilters, setShowDrillFilters] = useState(false);
-  const [drillFilters, setDrillFilters] = useState(null);
-
   // The Arena has one authority path: a signed server-delivered question,
   // server grading, durable feedback, and explicit manual Next. Browser-made
   // flashcards, quick-fire grading, and imported-question grading are retired
@@ -776,8 +783,36 @@ function GodModeArenaInner({
   const [reviewTab, setReviewTab] = useState('overview'); // 'overview' | 'hands' | 'analysis' | 'gametree'
   const [gameTreeData, setGameTreeData] = useState(null);
   const [adaptiveToast, setAdaptiveToast] = useState(null);
+  const adaptiveToastTimerRef = useRef(null);
   const [arenaThumbMode, setArenaThumbMode] = useState('center');
+  const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
+  const [earlySessionComplete, setEarlySessionComplete] = useState(false);
+  const effectiveSessionComplete = Boolean(gameComplete || earlySessionComplete);
+
+  // SSR-safe hydration of persisted Custom Hotkeys from localStorage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem('sp_arena_custom_hotkeys_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        setCustomHotkeys({
+          fold: String(parsed.fold || DEFAULT_ARENA_HOTKEYS.fold).slice(0, 12),
+          call: String(parsed.call || DEFAULT_ARENA_HOTKEYS.call).slice(0, 12),
+          raise: String(parsed.raise || DEFAULT_ARENA_HOTKEYS.raise).slice(0, 12),
+          next: String(parsed.next || DEFAULT_ARENA_HOTKEYS.next).slice(0, 12),
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const activeExploitPreset = String(
+    initialConfig?.exploitPreset || trainerConfig?.exploitPreset || '',
+  ).trim();
 
   const multiStreetSeedSpot = useMemo(() => {
     const scen = currentQuestion?.scenario || {};
@@ -836,8 +871,45 @@ function GodModeArenaInner({
   }, []);
 
   const handleFatigueSaveAndReview = useCallback(() => {
+    const gradedCount = Array.isArray(handHistory) ? handHistory.length : 0;
+    if (gradedCount === 0) {
+      if (typeof window !== 'undefined') {
+        window.location.assign('/hub/training/session-dashboard');
+      }
+      return;
+    }
+    try {
+      eventBus.emit(
+        'training:session-early-review',
+        {
+          gameId: String(gameId || ''),
+          handsGraded: gradedCount,
+          gtowScore: Number(gtowScore),
+          sessionId: trainingSessionId || sessionId || null,
+        },
+        'GodModeArena',
+      );
+    } catch {
+      // non-fatal event bus emit
+    }
+    setEarlySessionComplete(true);
     setGamePhase('review');
+  }, [handHistory, gameId, gtowScore, trainingSessionId, sessionId]);
+
+  const handleResumeFromEarlyReview = useCallback(() => {
+    setEarlySessionComplete(false);
+    setGamePhase('playing');
   }, []);
+
+  const handleRestartLevel = useCallback(() => {
+    setEarlySessionComplete(false);
+    retryLevel();
+  }, [retryLevel]);
+
+  const handleStartNextLevelAction = useCallback(() => {
+    setEarlySessionComplete(false);
+    startNextLevel();
+  }, [startNextLevel]);
 
   // GodModeArena is normally remounted for a new configured launch, but keep
   // prop transitions correct for embedded/multi-table callers that reuse it.
@@ -848,6 +920,7 @@ function GodModeArenaInner({
     setTrainerConfig(next);
     setDifficulty(next.difficulty);
     setTimerMode(next.timer);
+    setEarlySessionComplete(false);
     setGamePhase('playing');
   }, [initialConfig, bootstrapSessionConfig]);
 
@@ -992,15 +1065,25 @@ function GodModeArenaInner({
       setAdaptiveToast({
         message:
           direction === 'up'
-            ? `Difficulty increased! Level ${from} → ${to}`
-            : `Difficulty decreased: Level ${from} → ${to}`,
+            ? `Difficulty Increased: Level ${from} -> ${to}`
+            : `Difficulty Adjusted: Level ${from} -> ${to}`,
         direction,
       });
-      setTimeout(() => setAdaptiveToast(null), 3000);
+      if (adaptiveToastTimerRef.current) {
+        clearTimeout(adaptiveToastTimerRef.current);
+      }
+      adaptiveToastTimerRef.current = setTimeout(() => {
+        adaptiveToastTimerRef.current = null;
+        setAdaptiveToast(null);
+      }, 3000);
     };
     const unsub = eventBus.on('adaptiveDifficultyChange', handler);
     return () => {
       if (typeof unsub === 'function') unsub();
+      if (adaptiveToastTimerRef.current) {
+        clearTimeout(adaptiveToastTimerRef.current);
+        adaptiveToastTimerRef.current = null;
+      }
     };
   }, [gameId]);
 
@@ -1094,8 +1177,8 @@ function GodModeArenaInner({
   // Restart actions (retryLevel/retrainMistakes/startNextLevel) reset gameComplete
   // but not gamePhase — return to playing so the review screen doesn't dead-end
   useEffect(() => {
-    if (!gameComplete && gamePhase === 'review') setGamePhase('playing');
-  }, [gameComplete, gamePhase]);
+    if (!effectiveSessionComplete && gamePhase === 'review') setGamePhase('playing');
+  }, [effectiveSessionComplete, gamePhase]);
 
   // Session timer
   const sessionStartRef = useRef(Date.now());
@@ -1104,14 +1187,15 @@ function GodModeArenaInner({
 
   useEffect(() => {
     if (gameComplete && isFocused) resultsHeadingRef.current?.focus({ preventScroll: true });
-  }, [gameComplete, isFocused]);
+    else if (earlySessionComplete && isFocused) resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [effectiveSessionComplete, isFocused]);
 
   // Update elapsed time when review screen shows
   useEffect(() => {
-    if (gameComplete) {
+    if (effectiveSessionComplete) {
       setSessionElapsed(Math.round((Date.now() - sessionStartRef.current) / 1000));
     }
-  }, [gameComplete]);
+  }, [effectiveSessionComplete]);
 
   // Reset one-shot coaching and completion refs whenever a new run starts. Canonical session
   // analytics are materialized by useGTOTrainer only after its server-owned
@@ -1421,8 +1505,11 @@ function GodModeArenaInner({
   // POST-SESSION REVIEW SCREEN — GTO Wizard-style completion
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
-  if (gameComplete) {
-    const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+  if (effectiveSessionComplete) {
+    const effectiveTotalGraded = earlySessionComplete && !gameComplete
+      ? Math.max(1, handHistory.length)
+      : totalQuestions;
+    const accuracy = effectiveTotalGraded > 0 ? Math.round((correctCount / effectiveTotalGraded) * 100) : 0;
     const scoreColor = getArenaScoreColor(gtowScore);
 
     // Classification distribution — the SAME derived counts the in-hand
@@ -1513,6 +1600,67 @@ function GodModeArenaInner({
         </div>
 
         <div className="sp-arena-review__scroll" style={{ ...styles.reviewScrollArea, maxWidth: 600, margin: '0 auto', width: '100%' }}>
+          {earlySessionComplete && !gameComplete && (
+            <div
+              role="status"
+              data-early-fatigue-review-banner="true"
+              style={{
+                marginBottom: 12,
+                padding: '12px 14px',
+                borderRadius: 8,
+                background: 'rgba(14, 165, 233, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'grid', gap: 2 }}>
+                <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                  Early Fatigue Review: {countLabel(handHistory.length, 'Hand')} Graded &amp; Saved
+                </strong>
+                <span style={{ fontSize: 12, color: '#cbd5e1' }}>
+                  All Graded Decisions Are Persisted. Review Your Hands Below Or Resume When Ready.
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-resume-early-session="true"
+                  onClick={handleResumeFromEarlyReview}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: 'rgba(16, 185, 129, 0.22)',
+                    border: '1px solid #34d399',
+                    color: '#6ee7b7',
+                  }}
+                >
+                  Resume Session
+                </button>
+                <a
+                  href="/hub/training/session-dashboard"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    background: 'rgba(30, 41, 59, 0.9)',
+                    border: '1px solid rgba(148, 163, 184, 0.4)',
+                    color: '#e2e8f0',
+                  }}
+                >
+                  Session Dashboard
+                </a>
+              </div>
+            </div>
+          )}
           {/* F13: Session-only score target. This does not award Daily Challenge progress. */}
           <SessionScoreTarget gtowScore={gtowScore} />
 
@@ -1624,7 +1772,10 @@ function GodModeArenaInner({
                   <button
                     type="button"
                     data-drill-missed-spots-now="true"
-                    onClick={() => retrainMistakes()}
+                    onClick={() => {
+                      setEarlySessionComplete(false);
+                      retrainMistakes();
+                    }}
                     style={{
                       marginTop: 10,
                       width: '100%',
@@ -1798,7 +1949,7 @@ function GodModeArenaInner({
             {nextLevelUnlocked && (
               <button
                 type="button"
-                onClick={() => startNextLevel()}
+                onClick={handleStartNextLevelAction}
                 style={{
                   flex: '1 1 180px',
                   minHeight: 46,
@@ -1819,7 +1970,7 @@ function GodModeArenaInner({
             <button
               type="button"
               className={nextLevelUnlocked ? 'sd-button' : 'sd-button sd-primary'}
-              onClick={() => retryLevel()}
+              onClick={handleRestartLevel}
               style={{
                 flex: '1 1 140px',
                 minHeight: 46,
@@ -1841,7 +1992,10 @@ function GodModeArenaInner({
             {canReplayMistakes && (
               <button
                 type="button"
-                onClick={() => retrainMistakes()}
+                onClick={() => {
+                  setEarlySessionComplete(false);
+                  retrainMistakes();
+                }}
                 style={{
                   flex: '1 1 140px',
                   minHeight: 46,
@@ -3361,6 +3515,7 @@ function GodModeArenaInner({
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
                       // Restart with just the mistake hands
+                      setEarlySessionComplete(false);
                       retrainMistakes();
                     }}
                     style={{
@@ -3388,7 +3543,7 @@ function GodModeArenaInner({
                       // Restart level to practice — the spaced repetition system
                       // tracks which spots need review, and future sessions will
                       // surface similar spot types via smart practice targeting
-                      retryLevel();
+                      handleRestartLevel();
                     }}
                     style={{
                       padding: '8px 16px',
@@ -3740,7 +3895,7 @@ function GodModeArenaInner({
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  startNextLevel();
+                  handleStartNextLevelAction();
                 }}
                 style={{
                   flex: 1,
@@ -3769,7 +3924,7 @@ function GodModeArenaInner({
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  retryLevel();
+                  handleRestartLevel();
                 }}
                 style={{
                   padding: '16px 24px',
@@ -3923,19 +4078,6 @@ function GodModeArenaInner({
               </div>
             )}
           </div>
-
-          {/* F7: Drill Filters */}
-          <AnimatePresence>
-            <DrillFilters
-              show={showDrillFilters}
-              onClose={() => setShowDrillFilters(false)}
-              onApply={(filters) => setDrillFilters(filters)}
-              difficulty={difficulty}
-              setDifficulty={setDifficulty}
-              timerMode={timerMode}
-              setTimerMode={setTimerMode}
-            />
-          </AnimatePresence>
 
           {/* ●●● PHASE 19: Share Card Modal ●●● */}
           {showShareCard && (
@@ -4588,6 +4730,80 @@ function GodModeArenaInner({
                 </div>
               ) : currentQuestion ? (
                 <>
+                {activeExploitPreset && (
+                  <div
+                    data-active-exploit-preset={activeExploitPreset}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      padding: '6px 12px',
+                      marginBottom: 4,
+                      background: 'linear-gradient(90deg, rgba(8, 124, 250, 0.22) 0%, rgba(14, 165, 233, 0.14) 100%)',
+                      borderBottom: '1px solid rgba(56, 189, 248, 0.45)',
+                      fontSize: 12,
+                      color: '#e0f2fe',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                      <span
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: 4,
+                          background: 'rgba(8, 124, 250, 0.35)',
+                          border: '1px solid #38bdf8',
+                          color: '#f8fafc',
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        Exploit Preset
+                      </span>
+                      <span>{formatExploitPresetLabel(activeExploitPreset)}</span>
+                    </span>
+                    <a
+                      href="/hub/training/spot-lab"
+                      style={{
+                        color: '#38bdf8',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        padding: '2px 8px',
+                        borderRadius: 5,
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        background: 'rgba(15, 23, 42, 0.72)',
+                      }}
+                    >
+                      Spot Lab →
+                    </a>
+                  </div>
+                )}
+                {adaptiveToast && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-adaptive-difficulty-toast="true"
+                    style={{
+                      position: 'fixed',
+                      top: 68,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      zIndex: 1180,
+                      padding: '8px 14px',
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.96)',
+                      border: `1px solid ${adaptiveToast.direction === 'up' ? '#34d399' : '#38bdf8'}`,
+                      color: adaptiveToast.direction === 'up' ? '#6ee7b7' : '#38bdf8',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {adaptiveToast.message}
+                  </div>
+                )}
                 <GameUIRouter
                   presetOnly={presetOnly}
                   gameId={gameId}
@@ -4637,6 +4853,9 @@ function GodModeArenaInner({
                   onConfigClick={presetOnly ? null : handleConfigClick}
                   onTableConfigChange={handleTableConfigChange}
                   trainerConfig={resolvedTrainerConfig}
+                  customHotkeys={customHotkeys}
+                  onOpenMultiStreetSim={handleOpenMultiStreetSim}
+                  externalModalOpen={showMultiStreetSim}
                 />
                 <div
                   role="status"
@@ -4694,6 +4913,7 @@ function GodModeArenaInner({
                     verdictText={ergonomicsVerdictText}
                     showFeedback={showFeedback}
                     onThumbModeChange={setArenaThumbMode}
+                    onHotkeysChange={setCustomHotkeys}
                     onSaveAndReview={handleFatigueSaveAndReview}
                   />
                 </div>
@@ -4759,6 +4979,7 @@ function GodModeArenaInner({
             answerSaveState={answerSaveState}
             feedbackResult={feedbackResult}
             explanation={explanation}
+            structuredExplanation={structuredExplanation}
             moveClassification={moveClassification}
             evLoss={evLoss}
             evLossMeasured={evLossMeasured}
@@ -4785,10 +5006,25 @@ function GodModeArenaInner({
             handSummary={handSummary}
             onExit={onExit}
             difficultyLevel={computedDifficultyLevel}
+            onConfigClick={presetOnly ? null : handleConfigClick}
             onNavigateLinkedNodeInline={loadLinkedNodeInline}
             onTableConfigChange={handleTableConfigChange}
             trainerConfig={resolvedTrainerConfig}
+            customHotkeys={customHotkeys}
+            onOpenMultiStreetSim={handleOpenMultiStreetSim}
+            externalModalOpen={showMultiStreetSim}
           />
+          {showMultiStreetSim && (
+            <ArenaMultiStreetSimModal
+              isOpen={showMultiStreetSim}
+              onClose={handleCloseMultiStreetSim}
+              heroCards={multiStreetSeedSpot.heroCards}
+              boardCards={multiStreetSeedSpot.boardCards}
+              potBb={multiStreetSeedSpot.potBb}
+              stackBb={multiStreetSeedSpot.stackBb}
+              seed={multiStreetSeedSpot.seed}
+            />
+          )}
           {answerSaveNotice}
           {transitionNotice}
           </>

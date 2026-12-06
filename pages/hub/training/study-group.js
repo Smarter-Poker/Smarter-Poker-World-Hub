@@ -8,6 +8,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
@@ -66,6 +67,7 @@ export default function StudyGroupRoom() {
   const [inputMsg, setInputMsg] = useState('');
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
   const [inviteStatus, setInviteStatus] = useState(null);
@@ -266,6 +268,13 @@ export default function StudyGroupRoom() {
 
   const loadRoom = useCallback(async ({ quiet = false } = {}) => {
     if (!roomId || roomRequestInFlightRef.current) return;
+    if (!getAccessToken()) {
+      if (mountedRef.current) {
+        setNeedsSignIn(true);
+        setLoading(false);
+      }
+      return;
+    }
     const controller = new AbortController();
     roomRequestRef.current = controller;
     roomRequestInFlightRef.current = true;
@@ -280,11 +289,19 @@ export default function StudyGroupRoom() {
         authedFetch(`/api/training/study-groups/${roomId}`, { signal: controller.signal }),
         authedFetch(`/api/training/study-groups/${roomId}/messages`, { signal: controller.signal }),
       ]);
+      if (roomResponse.status === 401 || messageResponse.status === 401) {
+        if (mountedRef.current && !controller.signal.aborted) {
+          setNeedsSignIn(true);
+          setError(null);
+        }
+        return;
+      }
       const roomPayload = await roomResponse.json().catch(() => null);
       const messagePayload = await messageResponse.json().catch(() => null);
       if (!roomResponse.ok || !roomPayload?.group) throw new Error(roomPayload?.error || 'Study room could not be loaded');
       if (!messageResponse.ok || !messagePayload?.success) throw new Error(messagePayload?.error || 'Study room discussion could not be loaded');
       if (mountedRef.current && !controller.signal.aborted) {
+        setNeedsSignIn(false);
         setGroup(roomPayload.group);
         setParticipants(roomPayload.members || []);
         setMessages(messagePayload.messages || []);
@@ -319,8 +336,18 @@ export default function StudyGroupRoom() {
 
   useEffect(() => {
     if (!roomId) return undefined;
+    if (!getAccessToken()) {
+      setNeedsSignIn(true);
+      setLoading(false);
+      return undefined;
+    }
+    if (needsSignIn) return undefined;
     loadRoom();
     const refreshIfVisible = () => {
+      if (!getAccessToken()) {
+        setNeedsSignIn(true);
+        return;
+      }
       if (typeof document === 'undefined' || !document.hidden) loadRoom({ quiet: true });
     };
     const timer = window.setInterval(refreshIfVisible, 5000);
@@ -333,7 +360,7 @@ export default function StudyGroupRoom() {
       roomRequestInFlightRef.current = false;
       activeRequest?.abort();
     };
-  }, [roomId, loadRoom]);
+  }, [roomId, needsSignIn, loadRoom]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -595,6 +622,11 @@ export default function StudyGroupRoom() {
               Open Study Group Finder
             </button>
           </motion.section>
+        ) : needsSignIn ? (
+          <TrainingSignInPrompt
+            returnPath={router.asPath}
+            message="Sign In To Join This Study Group Room And View Live Discussions."
+          />
         ) : loading && !group ? (
           <section className={`sd-panel ${st.panel}`} role="status" aria-label="Loading Study Room">
             <div className={st.skeleton} aria-hidden><span /><span /><span /></div>

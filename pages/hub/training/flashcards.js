@@ -498,7 +498,8 @@ export default function FlashcardsPage() {
   const [activeVariant, setActiveVariant] = useState('nlh');
   const [heroPosition, setHeroPosition] = useState('BTN');
   const [activeStreet, setActiveStreet] = useState('flop');
-  const [mistakeCards, setMistakeCards] = useState(DEFAULT_MISTAKE_QUEUE);
+  const [mistakeCards, setMistakeCards] = useState([]);
+  const [showingSampleMistakes, setShowingSampleMistakes] = useState(false);
 
   useEffect(() => {
     try {
@@ -564,6 +565,7 @@ export default function FlashcardsPage() {
           }));
         if (parsedMistakes.length > 0) {
           setMistakeCards(parsedMistakes);
+          setShowingSampleMistakes(false);
         }
       })
       .catch(() => {});
@@ -861,12 +863,49 @@ export default function FlashcardsPage() {
                   My Live Session Mistake Flashcards (SM-2 Queue)
                 </h2>
                 <p className={st.small}>
-                  Auto-Enqueued Hands With 0.50+ BB EV Loss From Live Training Sessions
+                  {showingSampleMistakes
+                    ? 'Preview Mode: Viewing Sample Study Cards (Not Personal Session Mistakes)'
+                    : 'Auto-Enqueued Hands With 0.50+ BB EV Loss From Live Training Sessions'}
                 </p>
               </div>
-              <span className={st.tag}>{mistakeCards.length} Queued Cards</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className={st.tag}>
+                  {showingSampleMistakes ? `Preview Deck (${mistakeCards.length})` : `${mistakeCards.length} Queued Cards`}
+                </span>
+                {showingSampleMistakes && (
+                  <button
+                    type="button"
+                    className="sd-button"
+                    onClick={() => {
+                      setMistakeCards([]);
+                      setShowingSampleMistakes(false);
+                    }}
+                  >
+                    Clear Sample Preview
+                  </button>
+                )}
+              </div>
             </div>
 
+            {visibleMistakes.length === 0 ? (
+              <TrainerEmptyState
+                variant="no-data"
+                title="No Personal Mistake Cards Yet"
+                message="Complete Live Training Sessions To Auto-Queue Your Personal High EV-Loss Spots For SM-2 Spaced Repetition."
+                cta={{
+                  label: 'Start Training Session',
+                  onClick: () => router.push('/hub/training/arena/cash-002'),
+                }}
+                secondary={{
+                  label: 'Load Sample Study Deck (Preview Only)',
+                  onClick: () => {
+                    setMistakeCards(DEFAULT_MISTAKE_QUEUE);
+                    setShowingSampleMistakes(true);
+                  },
+                }}
+                compact
+              />
+            ) : (
             <div className={st.list}>
               {visibleMistakes.map((card) => {
                 const cardVariant = card.variant || activeVariant;
@@ -906,6 +945,7 @@ export default function FlashcardsPage() {
                 );
               })}
             </div>
+            )}
           </section>
 
           {/* 4-Variant Horse Brain Spot Preview & 1-Click Club Arena Launcher */}

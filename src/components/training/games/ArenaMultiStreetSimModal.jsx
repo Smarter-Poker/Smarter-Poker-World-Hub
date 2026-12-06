@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildMultiStreetBotAction } from '../../../lib/training/wave13Engines.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
@@ -103,6 +103,7 @@ export default function ArenaMultiStreetSimModal({
   }, [stackBb]);
 
   const [replayCount, setReplayCount] = useState(0);
+  const previousFocusRef = useRef(null);
   const [simState, setSimState] = useState(() => ({
     street: initialStreet,
     boardCards: initialBoardCards,
@@ -140,14 +141,22 @@ export default function ArenaMultiStreetSimModal({
 
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return undefined;
+    previousFocusRef.current = document.activeElement;
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && typeof onClose === 'function') {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
   }, [isOpen, onClose]);
 
   const handleHeroAction = useCallback((actionLabel) => {
@@ -170,6 +179,11 @@ export default function ArenaMultiStreetSimModal({
         : 0;
       const stepDelta = Number(result.heroStreetEvDeltaBb || 0);
       const nextCumulative = Number((prevCumulative + stepDelta).toFixed(2));
+      const newlyDealtCards = Array.isArray(result.dealtCards) && result.dealtCards.length > 0
+        ? result.dealtCards
+        : (Array.isArray(result.boardCards) && result.boardCards.length > prev.boardCards.length
+          ? result.boardCards.slice(prev.boardCards.length)
+          : (result.dealtCard ? [result.dealtCard] : []));
 
       const timelineEntry = {
         step: prev.evTimeline.length + 1,
@@ -180,6 +194,7 @@ export default function ArenaMultiStreetSimModal({
         streetEvDeltaBb: stepDelta,
         cumulativeEvDeltaBb: nextCumulative,
         potBb: result.potBb,
+        dealtCards: newlyDealtCards,
       };
 
       return {
@@ -189,7 +204,7 @@ export default function ArenaMultiStreetSimModal({
         stackBb: result.stackBb,
         history: result.history,
         evTimeline: [...prev.evTimeline, timelineEntry],
-        lastResult: result,
+        lastResult: { ...result, dealtCards: newlyDealtCards },
         awaitingHeroResponse: Boolean(result.awaitingHeroResponse),
         isHandComplete: Boolean(result.isHandComplete),
         terminalReason: result.terminalReason || null,
@@ -389,6 +404,31 @@ export default function ArenaMultiStreetSimModal({
             <div style={{ fontSize: 12, color: '#e2e8f0' }}>
               {simState.lastResult.summary}
             </div>
+
+            {Array.isArray(simState.lastResult.dealtCards) && simState.lastResult.dealtCards.length > 0 && (
+              <div
+                data-sim-dealt-cards="true"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  padding: '6px 8px',
+                  borderRadius: 6,
+                  background: 'rgba(30, 41, 59, 0.72)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>
+                  {simState.lastResult.dealtCards.length >= 2 ? 'All-In Runout (Turn & River):' : 'Dealt Card:'}
+                </span>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {simState.lastResult.dealtCards.map((c, idx) => (
+                    <CardPill key={`dealt-${c}-${idx}`} card={c} />
+                  ))}
+                </div>
+              </div>
+            )}
 
             {Array.isArray(simState.lastResult.botStrategyMix) && simState.lastResult.botStrategyMix.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

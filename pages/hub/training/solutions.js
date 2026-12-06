@@ -115,7 +115,17 @@ function SpotCard({ spot, isSelected, onClick, isBookmarked, onToggleBookmark, c
   return (
     <motion.div
       layout
+      role="button"
+      tabIndex={0}
+      aria-pressed={Boolean(isSelected)}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.target && e.target.closest && e.target.closest('button, a')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.(e);
+        }
+      }}
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       style={{

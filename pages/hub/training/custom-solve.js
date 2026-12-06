@@ -15,7 +15,8 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import { createBoundedTrainingFetch } from '../../../src/lib/training/boundedTrainingFetch';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
 
@@ -294,11 +295,18 @@ export default function CustomSolvePage() {
   const [queueStatus, setQueueStatus] = useState(null);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queuedJobs, setQueuedJobs] = useState([]);
+  const [queueAuthRequired, setQueueAuthRequired] = useState(false);
   const [queueListError, setQueueListError] = useState('');
   const queueAbortRef = useRef(null);
   const solveAbortRef = useRef(null);
 
   const refreshQueueJobs = useCallback(async () => {
+    if (!getAccessToken()) {
+      setQueueAuthRequired(true);
+      setQueuedJobs([]);
+      setQueueListError('');
+      return;
+    }
     queueAbortRef.current?.abort();
     const controller = new AbortController();
     queueAbortRef.current = controller;
@@ -311,10 +319,13 @@ export default function CustomSolvePage() {
         ? json.requests
         : (Array.isArray(json?.jobs) ? json.jobs : null);
       if (res.ok && json?.success && rows) {
+        setQueueAuthRequired(false);
         setQueuedJobs(rows);
         setQueueListError('');
       } else if (res.status === 401) {
-        setQueueListError('Sign In To View And Queue On-Demand PioSOLVER 3.8.0 Solves.');
+        setQueueAuthRequired(true);
+        setQueuedJobs([]);
+        setQueueListError('');
       }
     } catch { /* non-blocking queue list */ }
   }, []);
@@ -779,14 +790,19 @@ export default function CustomSolvePage() {
                 Refresh Queue
               </button>
             </div>
-            {queueListError && (
+            {queueAuthRequired ? (
+              <TrainingSignInPrompt
+                returnPath="/hub/training/custom-solve"
+                message="Sign In To View And Queue On-Demand PioSOLVER 3.8.0 Solves."
+              />
+            ) : queueListError ? (
               <p className={at.small} style={{ color: '#f87171', marginBottom: 8 }}>
                 {queueListError}
               </p>
-            )}
-            {queuedJobs.length === 0 ? (
+            ) : null}
+            {!queueAuthRequired && queuedJobs.length === 0 ? (
               <p className={at.small}>No Custom Solve Jobs Queued Yet. Pick A 3-Card Flop Above To Queue A Dedicated PioSOLVER 3.8.0 Solve.</p>
-            ) : (
+            ) : !queueAuthRequired ? (
               <div className={at.list}>
                 {queuedJobs.map((job) => (
                   <div key={job.id} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -808,7 +824,7 @@ export default function CustomSolvePage() {
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </section>
         </div>
       </div>

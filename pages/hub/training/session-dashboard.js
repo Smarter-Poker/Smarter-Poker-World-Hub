@@ -19,6 +19,7 @@ import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import { normalizeScoreToPercent } from '../../../src/engines/GTOScoreEngine';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import sc from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
@@ -487,6 +488,7 @@ export default function SessionDashboard() {
 
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [fetchError, setFetchError] = useState(null);
   const [timeRange, setTimeRange] = useState('all'); // 'week' | 'month' | 'all'
 
@@ -496,11 +498,19 @@ export default function SessionDashboard() {
       if (!silent) setFetchError(null);
       const token = await getAccessToken();
       if (!token) {
+        setNeedsSignIn(true);
         if (!silent) setLoading(false);
         return;
       }
+      setNeedsSignIn(false);
 
       const res = await authedFetch('/api/training/get-sessions?limit=100');
+
+      if (res.status === 401) {
+        setNeedsSignIn(true);
+        if (!silent) setLoading(false);
+        return;
+      }
 
       if (res.ok) {
         const data = await res.json();
@@ -719,7 +729,12 @@ export default function SessionDashboard() {
                 </section>
               )}
 
-              {filteredSessions.length === 0 ? (
+              {needsSignIn ? (
+                <TrainingSignInPrompt
+                  returnPath={router.asPath || '/hub/training/session-dashboard'}
+                  message="Sign In To View Your Sealed Training Sessions, Accuracy Trends, And EV-Loss History."
+                />
+              ) : filteredSessions.length === 0 ? (
                 <TrainerEmptyState
                   variant="no-data"
                   title="No Sessions Yet"

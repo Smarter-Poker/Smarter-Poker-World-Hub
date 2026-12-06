@@ -1,5 +1,8 @@
 import { simplifyActions, DIFFICULTY } from '../../engines/DifficultyEngine.js';
 import { enforceTrainingQuestionContract } from './questionContract.mjs';
+import { roundHalfAwayFromZero } from './cacheTruthContract.mjs';
+
+export { roundHalfAwayFromZero };
 
 function actionToken(option) {
   const id = String(option?.id || '').toLowerCase();
@@ -155,13 +158,6 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
         );
       }
     }
-
-    const roundHalfAwayFromZero = (value, decimals = 2) => {
-      const factor = 10 ** decimals;
-      const sign = value < 0 ? -1 : 1;
-      const rounded = (sign * Math.round(Math.abs(value) * factor + Number.EPSILON * factor)) / factor;
-      return rounded === 0 ? 0 : rounded;
-    };
 
     const policyEvByAction = question.solverPolicy?.chipEv?.measuredByAction === true
       ? question.solverPolicy.chipEv.byAction

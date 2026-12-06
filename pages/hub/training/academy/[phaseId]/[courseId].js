@@ -15,7 +15,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -756,13 +755,8 @@ export default function AcademyCoursePlayerPage({
         description={courseDescription}
         canonical={`/hub/training/academy/${phase.id}/${course.id}`}
         ogImage={`/api/og/academy-certificate?course=${encodeURIComponent(course.id)}`}
+        jsonLd={learningResourceJsonLd}
       />
-      <Head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(learningResourceJsonLd) }}
-        />
-      </Head>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <style dangerouslySetInnerHTML={{ __html: COURSE_PLAYER_STYLES }} />

@@ -1,5 +1,6 @@
 // TRAIN-CSS-TOKENS-BATCH5-59 — hex sweep batch 5: literals routed to --sp-* tokens
 import React, { useCallback, useState, useEffect } from 'react';
+import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
@@ -95,6 +96,40 @@ export default function TournamentPrepPlanner() {
   const mDenom = currentBlindInfo.sb + currentBlindInfo.bb + currentBlindInfo.ante * 9;
   const initialM = mDenom > 0 ? startStack / mDenom : 0;
   const initialBBs = currentBlindInfo.bb > 0 ? startStack / currentBlindInfo.bb : 0;
+
+  let drainedStack = startStack;
+  for (let i = 1; i < currentLevel; i++) {
+    const lvlInfo = bls[i - 1];
+    if (lvlInfo) {
+      drainedStack -= (lvlInfo.sb + lvlInfo.bb + lvlInfo.ante * 9) * 3;
+    }
+  }
+  const effectiveStackAtLevel = Math.max(0, drainedStack);
+  const effectiveBBs = currentBlindInfo.bb > 0 ? effectiveStackAtLevel / currentBlindInfo.bb : 0;
+
+  const pushFoldBracket = effectiveBBs <= 8
+    ? {
+        label: 'Short-Stack Survival (8BB Or Less)',
+        utgPush: '22+, A2s+, A7o+, K8s+, KTo+, Q9s+, QJo, J9s+, T9s',
+        utgNote: 'Maximize Fold Equity Before Blinds And Antes Erode Your Remaining Chips.',
+        btnPush: '22+, A2s+, A2o+, K2s+, K2o+, Q2s+, Q5o+, J4s+, J7o+, T6s+, T7o+, 96s+, 86s+, 76s, 65s',
+        btnNote: 'Shove Wide Into Tight Or ICM-Constrained Blinds With Any Playable Equity.',
+      }
+    : effectiveBBs <= 14
+      ? {
+          label: 'Core Push/Fold Zone (9BB - 14BB)',
+          utgPush: '55+, A7s+, ATo+, KTs+, KQo, QTs+, JTs',
+          utgNote: 'Avoid Min-Raising Marginal Hands That Cannot Call A 3-Bet Jam.',
+          btnPush: '22+, A2s+, A2o+, K2s+, K7o+, Q6s+, Q9o+, J7s+, J9o+, T7s+, 97s+, 87s, 76s',
+          btnNote: 'Apply Relentless Late-Position Shove Pressure Against Medium Stacks.',
+        }
+      : {
+          label: 'Re-Steal & Shallow Jam Zone (15BB - 20BB)',
+          utgPush: '77+, A9s+, AJo+, KJs+, KQo (Mix 2x Open With Premiums)',
+          utgNote: 'Balance 2x Opens With Direct Shoves On Medium Pocket Pairs And Offsuit Broadways.',
+          btnPush: '22-66, A2s-A9s, A7o-ATo, K9s-KJs, Q9s+, J9s+, T9s (2x Open Top & Bottom)',
+          btnNote: 'Split Range Into 2x Opens And Direct Shoves Depending On Blind Stack Depths.',
+        };
 
   const [activeTab, setActiveTab] = useState('structure');
 
@@ -327,44 +362,81 @@ export default function TournamentPrepPlanner() {
 
               {activeTab === 'pushfold' && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={s.panel}>
-                  <h3 className={s.subTitle}>Nash Equilibrium Push/Fold</h3>
+                  <h3 className={s.subTitle}>
+                    {effectiveBBs > 20 ? 'Deep-Stack Open-Raise Strategy' : 'Nash Equilibrium Push/Fold'}
+                  </h3>
                   <p className={s.copy}>
-                    Calculated For Your Estimated Stack Depth At Level {currentLevel} (
-                    {Number.isFinite(initialBBs) ? (Number.isFinite(Number(initialBBs)) ? Number(initialBBs) : 0).toFixed(1) : '0.0'} BB Initial,
-                    Currently ~
-                    {currentBlindInfo.bb > 0
-                      ? (Number.isFinite(Number(startStack / currentBlindInfo.bb)) ? Number(startStack / currentBlindInfo.bb) : 0).toFixed(1)
-                      : '0.0'}{' '}
-                    BB Effective).
+                    Calculated For Your Projected Stack Depth At Level {currentLevel} (
+                    {Number.isFinite(initialBBs) ? Number(initialBBs).toFixed(1) : '0.0'} BB Starting Stack,{' '}
+                    Currently ~{Number.isFinite(effectiveBBs) ? Number(effectiveBBs).toFixed(1) : '0.0'} BB Effective After Blind Drain).
                   </p>
-                  <div className={s.grid}>
-                    <div className={`sd-metric ${s.card}`}>
-                      <h4 className={`${s.subTitle} ${s.ice}`}>UTG/Early Position</h4>
+                  {effectiveBBs > 20 ? (
+                    <div className={s.grid} data-deep-stack-guidance="true">
+                      <div className={`sd-metric ${s.card}`}>
+                        <h4 className={`${s.subTitle} ${s.ice}`}>Early Position (UTG - HJ)</h4>
+                        <p className={s.copy}>
+                          Standard Open: <span className={s.white}>2.0x - 2.2x BB With Top 14% - 19% Of Hands</span>
+                          <br />
+                          At {Number(effectiveBBs).toFixed(1)}BB Effective, Open-Shoving Destroys EV. Build A Balanced Min-Raise And 3-Bet/4-Bet Tree Instead.
+                        </p>
+                      </div>
+                      <div className={`sd-metric ${s.card}`}>
+                        <h4 className={`${s.subTitle} ${s.ice}`}>Late Position (CO - BTN)</h4>
+                        <p className={s.copy}>
+                          Standard Open: <span className={s.white}>2.0x - 2.2x BB With 28% - 45% Of Hands</span>
+                          <br />
+                          Preserve Postflop Playability And Apply Positional Pressure With Suited Broadways, Suited Connectors, And Pocket Pairs.
+                        </p>
+                      </div>
+                      <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-start' }}>
+                        <Link
+                          href="/hub/training/preflop-charts"
+                          className="sd-button sd-primary"
+                          style={{ textDecoration: 'none' }}
+                        >
+                          Open Full Preflop RFI Charts
+                        </Link>
+                      </div>
+                    </div>
+                  ) : effectiveBBs <= 0 ? (
+                    <div className={s.note}>
                       <p className={s.copy}>
-                        Push: <span className={s.white}>77+, A9s+, AJo+, KTs+, KQo</span>
-                        <br />
-                        <span className={s.ice}>Fold Everything Else.</span> The Danger
-                        Of Calling Off With Medium Stacks Is Immense.
+                        Projected Passive Stack Is Depleted By Level {currentLevel}. Win Or Steal Pots In Earlier Levels To Maintain Active Playable Depth.
                       </p>
                     </div>
-                    <div className={`sd-metric ${s.card}`}>
-                      <h4 className={`${s.subTitle} ${s.ice}`}>BTN/Late Position</h4>
-                      <p className={s.copy}>
-                        Push: <span className={s.white}>22+, A2s+, A2o+, K2s+, K8o+, Q8s+, QTo+, J8s+, T8s+, 98s</span>
-                        <br />
-                        <span className={s.ice}>Expand Shoving Range</span> To Exploit
-                        Tight Blinds.
+                  ) : (
+                    <>
+                      <p className={s.small} style={{ color: '#00D4FF', fontWeight: 700, marginBottom: 8 }}>
+                        Active Stack Bracket: {pushFoldBracket.label}
                       </p>
-                    </div>
-                  </div>
+                      <div className={s.grid} data-pushfold-bracket={effectiveBBs <= 8 ? 'short' : effectiveBBs <= 14 ? 'core' : 'shallow'}>
+                        <div className={`sd-metric ${s.card}`}>
+                          <h4 className={`${s.subTitle} ${s.ice}`}>UTG/Early Position</h4>
+                          <p className={s.copy}>
+                            Push: <span className={s.white}>{pushFoldBracket.utgPush}</span>
+                            <br />
+                            <span className={s.ice}>Fold Everything Else.</span> {pushFoldBracket.utgNote}
+                          </p>
+                        </div>
+                        <div className={`sd-metric ${s.card}`}>
+                          <h4 className={`${s.subTitle} ${s.ice}`}>BTN/Late Position</h4>
+                          <p className={s.copy}>
+                            Push: <span className={s.white}>{pushFoldBracket.btnPush}</span>
+                            <br />
+                            <span className={s.ice}>Expand Shoving Range:</span> {pushFoldBracket.btnNote}
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  )}
                   <div className={s.note}>
                     <p className={`${s.subTitle} ${s.iconLabel} ${s.ice}`}>
                       <TppLightbulbIcon size={14} />
                       Strategy Tip (Level {currentLevel})
                     </p>
                     <p className={s.copy}>
-                      {initialBBs < 20
-                        ? 'You Are In Pure Push/Fold Territory. Do Not Open-Raise To Fold. Only Shove Or Fold Preflop To Maximize Fold Equity.'
+                      {effectiveBBs <= 20
+                        ? 'You Are In Pure Push/Fold Territory. Do Not Open-Raise To Fold. Shove Or Fold Preflop To Maximize Fold Equity.'
                         : 'You Have Room To Maneuver. Use Smaller Open Sizes (2x - 2.2x) To Preserve Your Stack While Stealing Blinds.'}
                     </p>
                   </div>

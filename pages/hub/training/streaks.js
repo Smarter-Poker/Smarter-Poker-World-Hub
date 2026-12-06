@@ -346,7 +346,7 @@ export default function StreaksPage() {
               variant="locked"
               title="Sign In To View Your Streak"
               message="Daily Streaks Unlock Once You Sign In To Track Your Training."
-              cta={{ label: 'Sign In', onClick: () => { try { window.location.href = '/auth/login'; } catch (_) { if (typeof console !== "undefined" && console.warn) console.warn(`[streaks] swallowed:`, _); /* TRAIN-CATCH-FIX-1 */ } } }}
+              cta={{ label: 'Sign In', onClick: () => { router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`); } }}
             />
           </div>
         </div>

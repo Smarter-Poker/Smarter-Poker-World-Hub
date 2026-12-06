@@ -21,6 +21,7 @@ import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTrainingLaunchContract.mjs';
 import { analyzeVerifiedTrainingWeaknesses } from '../../../src/lib/training/weaknessAnalysis.mjs';
@@ -106,6 +107,115 @@ export default function JarvisDashboard() {
   const [activeVariant, setActiveVariant] = useState('nlh');
   const [heroPosition, setHeroPosition] = useState('BTN');
   const [activeStreet, setActiveStreet] = useState('flop');
+  const [coachingHandoff, setCoachingHandoff] = useState(null);
+  const [coachPrompt, setCoachPrompt] = useState('');
+  const [coachAnswer, setCoachAnswer] = useState(null);
+  const [coachSending, setCoachSending] = useState(false);
+  const [coachError, setCoachError] = useState(null);
+  const [coachNeedsSignIn, setCoachNeedsSignIn] = useState(false);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const rawContext = typeof router.query.context === 'string' ? router.query.context.trim().toLowerCase() : '';
+    if (rawContext !== 'weakness' && rawContext !== 'mistake') {
+      setCoachingHandoff(null);
+      return;
+    }
+
+    const qStr = (key) => (typeof router.query[key] === 'string' ? router.query[key].trim() : '');
+    if (rawContext === 'weakness') {
+      const area = qStr('area') || 'Recent Leak Area';
+      const accuracy = qStr('accuracy');
+      const category = qStr('category');
+      const details = [
+        area,
+        category ? `Category: ${category}` : null,
+        accuracy ? `Accuracy: ${accuracy}%` : null,
+      ].filter(Boolean).join(' | ');
+      const synthesized = `Coach me on my ${area} weakness${category ? ` (${category})` : ''}${accuracy ? ` where my current accuracy is ${accuracy}%` : ''}. What are the top 3 GTO principles and range adjustments I should focus on to plug this leak?`;
+      setCoachingHandoff({
+        context: 'weakness',
+        badge: 'Weakness Scanner Handoff',
+        summary: details,
+        returnHref: '/hub/training/weakness-scanner',
+        returnLabel: 'Back To Weakness Scanner',
+      });
+      setCoachPrompt(synthesized);
+      setCoachAnswer(null);
+      setCoachError(null);
+      return;
+    }
+
+    const position = qStr('position');
+    const street = qStr('street');
+    const action = qStr('action');
+    const correct = qStr('correct');
+    const details = [
+      position ? `Position: ${position}` : null,
+      street ? `Street: ${street}` : null,
+      action ? `Played: ${action}` : null,
+      correct ? `GTO Line: ${correct}` : null,
+    ].filter(Boolean).join(' | ');
+    const synthesized = `Review my training mistake${position ? ` from ${position}` : ''}${street ? ` on the ${street}` : ''}. I chose ${action || 'an off-baseline line'} instead of the GTO baseline ${correct || 'recommended line'}. Why does the solver prefer ${correct || 'this line'} and how should I adjust my range construction?`;
+    setCoachingHandoff({
+      context: 'mistake',
+      badge: 'Replay Theater Handoff',
+      summary: details || 'Specific Hand Mistake Review',
+      returnHref: '/hub/training/replay-theater',
+      returnLabel: 'Back To Replay Theater',
+    });
+    if (position) setHeroPosition(position.toUpperCase());
+    if (street) setActiveStreet(street.toLowerCase());
+    setCoachPrompt(synthesized);
+    setCoachAnswer(null);
+    setCoachError(null);
+  }, [
+    router.isReady,
+    router.query.context,
+    router.query.area,
+    router.query.accuracy,
+    router.query.category,
+    router.query.position,
+    router.query.street,
+    router.query.action,
+    router.query.correct,
+  ]);
+
+  const handleSendCoachingPrompt = async () => {
+    const trimmed = coachPrompt.trim();
+    if (!trimmed || coachSending) return;
+    setCoachError(null);
+    setCoachNeedsSignIn(false);
+    if (!getAccessToken()) {
+      setCoachNeedsSignIn(true);
+      return;
+    }
+    setCoachSending(true);
+    try {
+      const res = await authedFetch('/api/geeves/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: trimmed,
+          currentPage: '/hub/training/jarvis',
+        }),
+      });
+      if (res.status === 401) {
+        setCoachNeedsSignIn(true);
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.answer) {
+        throw new Error(data?.error || `Coaching Request Failed (${res.status})`);
+      }
+      setCoachAnswer(data.answer);
+    } catch (err) {
+      console.warn('[Jarvis] Coaching prompt failed:', err);
+      setCoachError(err?.message || 'Unable To Reach Jarvis Right Now. Please Try Again.');
+    } finally {
+      setCoachSending(false);
+    }
+  };
 
 
 
@@ -249,6 +359,95 @@ export default function JarvisDashboard() {
         <div className={s.page}>
           <ErrorBanner message={fetchError} onRetry={() => { setFetchError(null); loadInsights(); }} />
 
+          {coachingHandoff && (
+            <section
+              className={`sd-panel ${s.panel}`}
+              aria-labelledby="jarvis-handoff-title"
+              data-jarvis-context-handoff={coachingHandoff.context}
+              style={{
+                borderColor: 'rgba(0, 212, 255, 0.45)',
+                background: 'linear-gradient(160deg, rgba(0, 212, 255, 0.11), rgba(15, 23, 42, 0.94))',
+              }}
+            >
+              <div className={s.panelHead} style={{ flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <p className={s.eyebrow} style={{ color: '#00D4FF' }}>{coachingHandoff.badge}</p>
+                  <h2 id="jarvis-handoff-title" className={s.sectionTitle} style={{ marginTop: 4 }}>
+                    Contextual GTO Coaching Prompt
+                  </h2>
+                </div>
+                <Link href={coachingHandoff.returnHref} className="sd-button" style={{ textDecoration: 'none' }}>
+                  {coachingHandoff.returnLabel}
+                </Link>
+              </div>
+              <p className={s.copy} style={{ color: '#E4E6EB', margin: '0 0 10px' }}>
+                {coachingHandoff.summary}
+              </p>
+              <label style={{ display: 'block', marginBottom: 10 }}>
+                <span className={s.metricLabel} style={{ display: 'block', marginBottom: 6 }}>
+                  Coaching Question For Jarvis
+                </span>
+                <textarea
+                  value={coachPrompt}
+                  onChange={(e) => setCoachPrompt(e.target.value)}
+                  rows={3}
+                  aria-label="Coaching Question For Jarvis"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(134, 218, 255, 0.35)',
+                    background: 'rgba(4, 13, 24, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    resize: 'vertical',
+                  }}
+                />
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className={`sd-button sd-primary ${s.button} ${s.primary}`}
+                  onClick={handleSendCoachingPrompt}
+                  disabled={coachSending || !coachPrompt.trim()}
+                  data-jarvis-send-prompt="true"
+                >
+                  {coachSending ? 'Asking Jarvis...' : 'Send To Jarvis'}
+                </button>
+                <button
+                  type="button"
+                  className={`sd-button ${s.button}`}
+                  onClick={() => { setCoachingHandoff(null); setCoachAnswer(null); setCoachError(null); }}
+                >
+                  Dismiss
+                </button>
+              </div>
+              {coachNeedsSignIn && (
+                <div style={{ marginTop: 12 }}>
+                  <TrainingSignInPrompt
+                    returnPath={router.asPath}
+                    message="Sign In To Send Custom Coaching Questions To Jarvis."
+                  />
+                </div>
+              )}
+              {coachError && (
+                <p role="alert" style={{ color: '#f87171', fontSize: 13, marginTop: 10, marginBottom: 0 }}>
+                  {coachError}
+                </p>
+              )}
+              {coachAnswer && (
+                <div className={s.answerBlock} style={{ marginTop: 14 }}>
+                  <p className={s.eyebrow} style={{ color: '#22C55E', marginBottom: 6 }}>Jarvis Coaching Breakdown</p>
+                  <p className={s.answerText} style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+                    {coachAnswer}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* The question Jarvis is answering, and the action that follows it. */}
           <section
             className={`sd-panel ${s.panel}`}
@@ -316,7 +515,7 @@ export default function JarvisDashboard() {
               variant="locked"
               title="Sign In For Personalized Insights"
               message="Jarvis Tracks Your Patterns And Surfaces Tailored Coaching Once You Sign In."
-              cta={{ label: 'Sign In', onClick: () => { try { window.location.href = '/auth/login'; } catch (_) { if (typeof console !== "undefined" && console.warn) console.warn(`[jarvis] swallowed:`, _); /* TRAIN-CATCH-FIX-1 */ } } }}
+              cta={{ label: 'Sign In', onClick: () => { router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`); } }}
             />
           ) : (
             <>

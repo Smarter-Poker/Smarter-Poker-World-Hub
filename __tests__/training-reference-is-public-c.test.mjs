@@ -239,6 +239,14 @@ async function loadTournaments(client) {
   const limits = [];
   const handler = await loadModule(TOURNAMENTS_API, 'tournaments.js', {
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/serverAuth': {
+      getServerUserWithFallback: async (req, sb) => {
+        const token = req?.headers?.authorization?.replace(/^Bearer\s+/i, '');
+        if (!token) return { user: null, error: null, status: 401 };
+        const res = await sb.auth.getUser(token);
+        return { user: res?.data?.user || null, error: res?.error || null, status: res?.error ? 401 : 200 };
+      },
+    },
     '../../../src/utils/trainingApiUtils': { sanitizeParam: (value) => value, withTiming: () => {} },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/apiRateLimit': {

@@ -57,6 +57,8 @@ export async function boundedTrainingFetch(
   const deadline = new Promise((_, reject) => {
     rejectDeadline = reject;
   });
+  // Prevent unhandled rejection if the request settles first or fails before deadline is raced
+  deadline.catch(() => {});
 
   const forwardAbort = () => {
     if (abortSource) return;
@@ -82,6 +84,8 @@ export async function boundedTrainingFetch(
       await response.clone().arrayBuffer();
       return response;
     })();
+    // Prevent unhandled rejection when deadline wins Promise.race and request rejects later on abort
+    request.catch(() => {});
     return await Promise.race([request, deadline]);
   } catch (error) {
     if (abortSource === 'timeout') throw trainingTimeoutError();

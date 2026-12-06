@@ -93,6 +93,18 @@ function makeClient(overrides = {}) {
 async function loadHandler(client) {
   const dependencies = {
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/serverAuth': {
+      getServerUserWithFallback: async (req, supabaseClient) => {
+        const token = req?.headers?.authorization?.replace(/^Bearer\s+/i, '').trim() || '';
+        if (!token) return { user: null, error: 'No token', status: 401 };
+        const res = await (supabaseClient || client).auth.getUser(token);
+        return {
+          user: res?.data?.user || null,
+          error: res?.error ? (res.error.message || 'Invalid token') : null,
+          status: res?.error || !res?.data?.user ? 401 : 200,
+        };
+      },
+    },
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => value,
       withTiming: () => {},

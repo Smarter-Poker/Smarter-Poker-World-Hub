@@ -10,7 +10,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31WhyAnalysis } from '../../../src/lib/training/pioV31WhyEngine.mjs';
@@ -57,6 +57,7 @@ function parseHolding(raw) {
 export default async function handler(req, res) {
   try {
     withTiming(res);
+    res.setHeader('Cache-Control', 'private, no-store');
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -65,8 +66,10 @@ export default async function handler(req, res) {
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const artifactId = sanitizeParam(body.artifactId, 64);
-    const scenarioHash = sanitizeParam(body.scenarioHash, 256);
-    const question = sanitizeParam(body.question, 400);
+    const scenarioHash = sanitizeIdentifier(body.scenarioHash, 256);
+    const question = typeof body.question === 'string'
+      ? body.question.replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400)
+      : '';
     const requestedClass = sanitizeParam(body.handClass, 8);
     const holding = parseHolding(body.cards || body.heroCards || body.holding);
 

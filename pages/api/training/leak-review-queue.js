@@ -14,6 +14,7 @@
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -34,6 +35,7 @@ export default async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
 
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
@@ -47,18 +49,21 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabase();
-    const { data: authData, error: authErr } = await supabase.auth.getUser(token);
-    if (authErr || !authData?.user?.id) {
+    const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable', dueCount: 0, spots: [] });
+    }
+    if (authErr || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid session token', dueCount: 0, spots: [] });
     }
 
-    const userId = authData.user.id;
+    const userId = user.id;
     const gameIdFilter = sanitizeParam(req.query.gameId, 64) || null;
     const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
 
     let query = supabase
       .from('training_answers')
-      .select('game_id, question_id, is_correct, ev_loss, classification, hero_position, street, evidence_metadata, answered_at')
+      .select('game_id, question_id, is_correct, ev_loss, ev_loss_measured, solver_verified, classification, hero_position, street, evidence_metadata, answered_at')
       .eq('user_id', userId)
       .order('answered_at', { ascending: false })
       .limit(500);
@@ -81,6 +86,10 @@ export default async function handler(req, res) {
     if (error) {
       reportApiError(error, req);
       return res.status(503).json({ success: false, error: 'Leak review queue temporarily unavailable', dueCount: 0, spots: [] });
+    }
+    if (bridgeRes?.error) {
+      reportApiError(bridgeRes.error, req);
+      return res.status(503).json({ success: false, error: 'Leak review bridge data temporarily unavailable', dueCount: 0, spots: [] });
     }
     const bridgedClubArenaLeaks = (bridgeRes?.data || [])
       .map((r) => r?.data)

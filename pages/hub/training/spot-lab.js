@@ -7,7 +7,6 @@
  *   3. Interactive "Paint The Range" & "Find The Indifferent Combo" Drill (/api/training/node-range-matrix)
  */
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -521,16 +520,9 @@ export default function SpotLabPage() {
         title="Pro Spot & Range Lab"
         description="Explore Side-By-Side Node-Lock Exploit Diffs, Audited Board-Texture Aggregates, And Interactive Paint-The-Range Drills Backed By PioSOLVER 3.8.0."
         canonical="/hub/training/spot-lab"
+        ogImage={SPOT_LAB_SEO_META.ogImage}
+        jsonLd={SPOT_LAB_SEO_META.jsonLd}
       />
-      <Head>
-        <meta property="og:title" content={SPOT_LAB_SEO_META.title} />
-        <meta property="og:description" content={SPOT_LAB_SEO_META.description} />
-        <meta property="og:image" content={SPOT_LAB_SEO_META.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(SPOT_LAB_SEO_META.jsonLd) }}
-        />
-      </Head>
       <div className={at.shell}>
         <TrainingPageHead
           slug="training-spot-trainer"

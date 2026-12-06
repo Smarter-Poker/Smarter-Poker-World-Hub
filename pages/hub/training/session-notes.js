@@ -149,6 +149,7 @@ export default function SessionNotesPage() {
   }, [fetchRecentSession]);
 
   const persistNotesToServer = (updatedNotes, summaryText = 'Session notes updated') => {
+    if (!getAccessToken()) return;
     authedFetch('/api/training/tool-records', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -237,12 +238,14 @@ export default function SessionNotesPage() {
     .map(([tag]) => tag);
 
   // Note statistics
+  const scoredNotes = notes.filter(
+    (n) => n.accuracy !== null && n.accuracy !== undefined && Number.isFinite(Number(n.accuracy))
+  );
   const noteStats = {
     total: notes.length,
-    avgAccuracy: notes.filter((n) => n.accuracy !== null && n.accuracy !== undefined).length > 0
+    avgAccuracy: scoredNotes.length > 0
       ? Math.round(
-          notes.filter((n) => n.accuracy !== null).reduce((sum, n) => sum + n.accuracy, 0) /
-          notes.filter((n) => n.accuracy !== null).length
+          scoredNotes.reduce((sum, n) => sum + Number(n.accuracy), 0) / scoredNotes.length
         )
       : null,
     moodCounts: notes.reduce((acc, n) => {
@@ -253,7 +256,11 @@ export default function SessionNotesPage() {
 
   // Export notes as downloadable CSV
   const exportNotes = () => {
-    const escCsv = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+    const escCsv = (v) => {
+      const raw = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const header = 'Date,Game,Accuracy,Mood,Tags,Went Well,To Improve,Notes';
     const rows = filtered.map((n) => {
       const m = moodObj(n.mood);

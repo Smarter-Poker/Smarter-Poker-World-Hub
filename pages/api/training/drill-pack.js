@@ -35,6 +35,7 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(400).json({ success: false, error: `Invalid drill pack (${verified.reason})` });
       }
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       return res.status(200).json({
         success: true,
