@@ -103,6 +103,7 @@ function referralNote() {
 }
 
 function buildNote(r) {
+  if (r.key === 'daily_v1_mission') return r.description + ' Awarded Automatically.';
   if (r.key === 'referral_qualified') return referralNote();
   const gate = r.gate === 'vip' ? 'VIP Only' : 'Free';
   const bits = [formatLimit(r), formatCapNote(r), gate];

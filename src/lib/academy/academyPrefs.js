@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { FIVE_PILLARS } from '../../content/academy/curriculum.js';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
+export const CLUB_ARENA_TABLE_SETTINGS_KEY = 'club-arena-table-settings';
 export const ACADEMY_GUEST_PROGRESS_KEY = 'sp_academy_guest_progress_v1';
 export const ACADEMY_LAST_VISITED_KEY = 'sp_academy_last_visited_v1';
 export const ACADEMY_PREFS_EVENT = 'sp-academy-prefs-changed';
@@ -19,24 +20,45 @@ const VALID_LINGO_LANGS = ['en', 'es', 'pt'];
 
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   fourColorDeck: true,
+  colorBlindDeck: false,
   fontSize: 'md', // 'sm' | 'md' | 'lg'
   soundMuted: false,
   lingoLang: 'en', // 'en' | 'es' | 'pt'
 });
 
-export function safeGetItem(key) {
-  if (typeof window === 'undefined') return null;
+function getSafeBrowserStorage() {
   try {
-    return window.localStorage.getItem(key);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+    if (
+      typeof localStorage !== 'undefined' &&
+      localStorage &&
+      typeof localStorage.getItem === 'function'
+    ) {
+      return localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function safeGetItem(key) {
+  const storage = getSafeBrowserStorage();
+  if (!storage) return null;
+  try {
+    return storage.getItem(key);
   } catch {
     return null;
   }
 }
 
 export function safeSetItem(key, value) {
-  if (typeof window === 'undefined') return false;
+  const storage = getSafeBrowserStorage();
+  if (!storage) return false;
   try {
-    window.localStorage.setItem(key, value);
+    storage.setItem(key, value);
     return true;
   } catch {
     return false;
@@ -44,40 +66,101 @@ export function safeSetItem(key, value) {
 }
 
 export function safeRemoveItem(key) {
-  if (typeof window === 'undefined') return false;
+  const storage = getSafeBrowserStorage();
+  if (!storage) return false;
   try {
-    window.localStorage.removeItem(key);
+    storage.removeItem(key);
     return true;
   } catch {
     return false;
   }
 }
 
-function readJsonObject(key, fallback) {
+function readRawJsonObject(key) {
   const raw = safeGetItem(key);
-  if (!raw) return { ...fallback };
+  if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return { ...fallback, ...parsed };
+      return parsed;
     }
-    return { ...fallback };
+    return null;
   } catch {
-    return { ...fallback };
+    return null;
   }
 }
 
+function readJsonObject(key, fallback) {
+  const parsed = readRawJsonObject(key);
+  if (parsed) {
+    return { ...fallback, ...parsed };
+  }
+  return { ...fallback };
+}
+
+export function resolveAcademyDeckStyle(prefs) {
+  if (prefs?.colorBlindDeck) return 'colorblind';
+  if (prefs?.fourColorDeck === false) return '2color';
+  return '4color';
+}
+
+export function syncDeckPrefsToClubArena({
+  fourColorDeck = true,
+  colorBlindDeck = false,
+} = {}) {
+  const existingArena = readRawJsonObject(CLUB_ARENA_TABLE_SETTINGS_KEY) || {};
+  const nextFourColor = Boolean(fourColorDeck);
+  const nextColorBlind = Boolean(colorBlindDeck);
+  const nextArena = {
+    ...existingArena,
+    fourColorDeck: nextFourColor,
+    colorBlindDeck: nextColorBlind,
+    fourColorDeckExplicit: true,
+  };
+  if (Array.isArray(existingArena.locallyTouched)) {
+    const touched = new Set(existingArena.locallyTouched);
+    touched.add('fourColorDeck');
+    touched.add('colorBlindDeck');
+    nextArena.locallyTouched = Array.from(touched);
+  }
+  safeSetItem(CLUB_ARENA_TABLE_SETTINGS_KEY, JSON.stringify(nextArena));
+  return nextArena;
+}
+
 // ---------------------------------------------------------------------------
-// 1. Visual & Accessibility Preferences (4-Color Deck + Font Size + Sound)
+// 1. Visual & Accessibility Preferences (4-Color / Color-Blind Deck + Font + Sound)
 // ---------------------------------------------------------------------------
 
 export function loadAcademyPrefs() {
-  const raw = readJsonObject(ACADEMY_PREFS_KEY, DEFAULT_ACADEMY_PREFS);
+  const stored = readRawJsonObject(ACADEMY_PREFS_KEY);
+  const arenaSettings = readRawJsonObject(CLUB_ARENA_TABLE_SETTINGS_KEY);
+  const raw = { ...DEFAULT_ACADEMY_PREFS, ...(stored || {}) };
+
+  const hasExplicitFourColor = Boolean(
+    stored && Object.prototype.hasOwnProperty.call(stored, 'fourColorDeck')
+  );
+  const hasExplicitColorBlind = Boolean(
+    stored && Object.prototype.hasOwnProperty.call(stored, 'colorBlindDeck')
+  );
+
+  const fourColorDeck = hasExplicitFourColor
+    ? Boolean(stored.fourColorDeck)
+    : typeof arenaSettings?.fourColorDeck === 'boolean'
+      ? arenaSettings.fourColorDeck
+      : DEFAULT_ACADEMY_PREFS.fourColorDeck;
+
+  const colorBlindDeck = hasExplicitColorBlind
+    ? Boolean(stored.colorBlindDeck)
+    : typeof arenaSettings?.colorBlindDeck === 'boolean'
+      ? arenaSettings.colorBlindDeck
+      : DEFAULT_ACADEMY_PREFS.colorBlindDeck;
+
   const fontSize = ['sm', 'md', 'lg'].includes(raw.fontSize) ? raw.fontSize : 'md';
   const rawLang = typeof raw.lingoLang === 'string' ? raw.lingoLang.trim().toLowerCase() : 'en';
   const lingoLang = VALID_LINGO_LANGS.includes(rawLang) ? rawLang : 'en';
   return {
-    fourColorDeck: Boolean(raw.fourColorDeck),
+    fourColorDeck,
+    colorBlindDeck,
     fontSize,
     soundMuted: Boolean(raw.soundMuted),
     lingoLang,
@@ -91,6 +174,8 @@ export function saveAcademyPrefs(patch = {}) {
   const next = {
     fourColorDeck:
       patch.fourColorDeck !== undefined ? Boolean(patch.fourColorDeck) : current.fourColorDeck,
+    colorBlindDeck:
+      patch.colorBlindDeck !== undefined ? Boolean(patch.colorBlindDeck) : current.colorBlindDeck,
     fontSize:
       patch.fontSize && ['sm', 'md', 'lg'].includes(patch.fontSize)
         ? patch.fontSize
@@ -101,6 +186,12 @@ export function saveAcademyPrefs(patch = {}) {
       patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : current.lingoLang,
   };
   safeSetItem(ACADEMY_PREFS_KEY, JSON.stringify(next));
+  if (patch.fourColorDeck !== undefined || patch.colorBlindDeck !== undefined) {
+    syncDeckPrefsToClubArena({
+      fourColorDeck: next.fourColorDeck,
+      colorBlindDeck: next.colorBlindDeck,
+    });
+  }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     try {
       window.dispatchEvent(new CustomEvent(ACADEMY_PREFS_EVENT, { detail: next }));
@@ -141,11 +232,47 @@ export function useAcademyPrefs() {
   return [prefs, updatePrefs];
 }
 
-export function getSuitPalette(suitChar, fourColor = false, onLightCard = true) {
+export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, colorBlind = false) {
   const s = String(suitChar || '').toLowerCase();
   const isHeart = s === 'h' || s === '♥';
   const isDiamond = s === 'd' || s === '♦';
   const isClub = s === 'c' || s === '♣';
+  if (colorBlind) {
+    if (isHeart) {
+      return {
+        fg: onLightCard ? '#DC2626' : '#FECACA',
+        bg: onLightCard ? '#FECACA' : 'rgba(220,38,38,0.22)',
+        border: 'rgba(220,38,38,0.52)',
+        symbol: '♥',
+        badge: 'H',
+      };
+    }
+    if (isDiamond) {
+      return {
+        fg: onLightCard ? '#1D4ED8' : '#BFDBFE',
+        bg: onLightCard ? '#BFDBFE' : 'rgba(29,78,216,0.22)',
+        border: 'rgba(29,78,216,0.52)',
+        symbol: '♦',
+        badge: 'D',
+      };
+    }
+    if (isClub) {
+      return {
+        fg: onLightCard ? '#0D9488' : '#99F6E4',
+        bg: onLightCard ? '#CCFBF1' : 'rgba(13,148,136,0.22)',
+        border: 'rgba(13,148,136,0.52)',
+        symbol: '♣',
+        badge: 'C',
+      };
+    }
+    return {
+      fg: onLightCard ? '#0F172A' : '#E2E8F0',
+      bg: onLightCard ? '#E2E8F0' : 'rgba(226,232,240,0.16)',
+      border: onLightCard ? 'rgba(15,23,42,0.4)' : 'rgba(148,163,184,0.45)',
+      symbol: '♠',
+      badge: 'S',
+    };
+  }
   if (isHeart) {
     return {
       fg: onLightCard ? '#DC2626' : '#F87171',

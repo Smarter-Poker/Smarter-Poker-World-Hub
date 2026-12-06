@@ -1,10 +1,11 @@
 /**
  * Felt Lab practice packs: every scripted hand must agree with a real evaluator.
  *
- * The four packs (9-Max Live Ring, Multiway And Straddle Pots, 4-Card PLO,
- * Tournament Bubble) are scripted teaching hands. A script that says "your
- * kings win" while the cards say otherwise teaches a beginner the wrong thing,
- * so this file proves the cards, the chips and the lesson links for every hand.
+ * The five packs (9-Max Live Ring, Multiway And Straddle Pots, 4-Card PLO,
+ * Tournament Bubble, Live Casino Rules And Etiquette) are scripted teaching
+ * hands. A script that says "your kings win" while the cards say otherwise
+ * teaches a beginner the wrong thing, so this file proves the cards, the chips
+ * and the lesson links for every hand.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,11 +44,12 @@ const ALL_HANDS = PRACTICE_PACK_IDS.flatMap((id) => getPracticePackHands(id));
 const codes = (cards) => cards.map((c) => `${c.rank}${c.suit}`);
 const card = (code) => ({ rank: code[0], suit: code[1] });
 
-test('the four packs exist and each ships at least six hands', () => {
-  assert.deepEqual(PRACTICE_PACK_IDS, ['nine-max', 'multiway', 'plo', 'bubble']);
+test('the five packs exist and ship 30 verified hands (6 per pack)', () => {
+  assert.deepEqual(PRACTICE_PACK_IDS, ['nine-max', 'multiway', 'plo', 'bubble', 'live-rules']);
+  assert.equal(ALL_HANDS.length, 30);
   for (const pack of PRACTICE_PACKS) {
     const hands = getPracticePackHands(pack.id);
-    assert.ok(hands.length >= 6, `${pack.id} has ${hands.length} hands`);
+    assert.equal(hands.length, 6, `${pack.id} has ${hands.length} hands`);
     assert.equal(new Set(hands.map((h) => h.id)).size, hands.length, `${pack.id} hand ids are unique`);
     assert.ok(pack.terms.length >= 3, `${pack.id} explains its new words`);
     assert.equal(getPracticePack(pack.id), pack);
@@ -282,9 +284,47 @@ test('nine-max hands use nine full-ring seats', () => {
   }
 });
 
+test('live-rules hands cover all six live cardroom rules and etiquette spots', () => {
+  const pack = getPracticePack('live-rules');
+  assert.equal(pack.shortLabel, 'Live Rules');
+  assert.equal(pack.title, 'Live Casino Rules And Etiquette');
+  assert.equal(pack.tableLabel, '6-Seat Live Room Table');
+  const hands = getPracticePackHands('live-rules');
+  assert.deepEqual(hands.map((h) => h.id), ['lr-1', 'lr-2', 'lr-3', 'lr-4', 'lr-5', 'lr-6']);
+  for (const hand of hands) {
+    assert.deepEqual(hand.seats, ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+    assert.equal(hand.variant, 'nlh');
+  }
+  // lr-3 models TDA Rule 47: Hero opened to 8 (+6), Sam jammed 11 (+3 < 6), so raising is closed.
+  const lr3 = hands.find((h) => h.id === 'lr-3');
+  const open3 = packOpening(lr3);
+  const limits3 = packWagerLimits({
+    hand: lr3,
+    heroStack: open3.heroStack,
+    villainStack: open3.villainStack,
+    posted: open3.hero,
+    opponentBet: open3.opponent,
+    pot: lr3.streets.preflop.pot,
+    preflop: true,
+  });
+  assert.equal(limits3.call, 3);
+  assert.equal(limits3.canRaise, false);
+  // lr-6: Kh Qh makes an Ace-High Flush (and straight) beating Sam's Aces and Eights.
+  const lr6 = hands.find((h) => h.id === 'lr-6');
+  const sd6 = resolvePackShowdown(lr6);
+  assert.equal(sd6.winner, 'hero');
+  assert.equal(sd6.results.hero.label, 'Flush, Ace High');
+  assert.equal(sd6.results.villain.label, 'Two Pair, Aces And Eights');
+});
+
 test('every lesson in the spot map resolves to a hand that ships', () => {
   const entries = Object.entries(LESSON_SPOT_MAP);
-  assert.ok(entries.length >= 10);
+  assert.equal(entries.length, 20);
+  const liveRuleLessons = ['lesson-2-2-1', 'lesson-2-2-2', 'lesson-2-2-3', 'lesson-2-3-1', 'lesson-2-3-3', 'lesson-2-4-3'];
+  assert.deepEqual(
+    liveRuleLessons.map((id) => `${LESSON_SPOT_MAP[id]?.packId}:${LESSON_SPOT_MAP[id]?.handId}`),
+    ['live-rules:lr-1', 'live-rules:lr-2', 'live-rules:lr-3', 'live-rules:lr-4', 'live-rules:lr-5', 'live-rules:lr-6']
+  );
   for (const [lessonId, spot] of entries) {
     assert.ok(getLessonMetaById(lessonId), `${lessonId} is a real lesson`);
     assert.ok(isPracticePackId(spot.packId), `${lessonId} pack`);
@@ -327,6 +367,7 @@ test('pack wording follows the Felt Lab voice', () => {
   assert.match(firstText('plo'), /exactly two of your cards and exactly three shared cards/);
   assert.match(firstText('bubble'), /called the bubble/);
   assert.match(firstText('bubble'), /an ante, a forced bet/);
+  assert.match(firstText('live-rules'), /one chip rule/);
 });
 
 test('the table, page and dispatcher are wired for packs and deep links', () => {
@@ -336,7 +377,8 @@ test('the table, page and dispatcher are wired for packs and deep links', () => 
   assert.match(table, /resolvePackShowdown\(hand, dealtBoard\)/);
   assert.match(table, /mode: isPackMode \? `pack_\$\{packId\}`/);
   assert.match(table, /Guided Hands/);
-  assert.doesNotMatch(table, /Live Rules|colorBlind|speechSynthesis|parsePastedHandForFeltLab/);
+  assert.match(table, /resolveAcademyDeckStyle\(prefs\)/);
+  assert.doesNotMatch(table, /speechSynthesis|parsePastedHandForFeltLab/);
   const dispatcher = read('src/components/training/academy/labs/LabDispatcher.jsx');
   assert.match(dispatcher, /initialPack=\{packId\}/);
   assert.match(dispatcher, /initialSpot=\{spotId\}/);

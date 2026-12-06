@@ -187,13 +187,14 @@ export const PHASE_3_LESSONS = Object.freeze({
         paragraphs: [
           'Winning beginners do not guess hand strength from scratch every deal. They mentally stamp their two hole cards into one of five tiers before checking their seat at the table.',
           'Each tier has a distinct job: some hands build massive pots immediately, some thrive in position with multiway playability, and the bottom tier belongs straight in the muck.',
+          'The lists for Tiers 1 through 4 below are complete, so you can count them: every starting hand not named there is Tier 5.',
         ],
         bullets: [
           'Tier 1 - Premium Monsters (about 3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat and happily play big pots.',
-          'Tier 2 - Strong Broadways & High Pairs (about 7%): TT, 99, AQs, AQo, AJs, KQs. Profitable opens everywhere; strong enough to call or 3-bet depending on seat.',
-          'Tier 3 - Solid Playables (about 12%): 88-66, ATs, AJo, KJs, KQo, QJs, JTs. Great middle-to-late position opens and button value hands.',
-          'Tier 4 - Speculative & Late-Position Hands (about 15%): 55-22, A9s-A2s, KTs, QTs, T9s, 98s, 87s, 76s. Shine on the Cutoff and Button or in deep-stack spots with strong implied odds.',
-          'Tier 5 - Trash & Auto-Folds (about 63%): Offsuit rag Aces (A7o-A2o), disconnected junk (K5o, Q4o, J3o, 94o, 72o). Fold immediately unless you get a free Big Blind check.',
+          'Tier 2 - Strong Broadways & High Pairs (about 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Profitable opens everywhere; strong enough to call or 3-bet depending on seat.',
+          'Tier 3 - Solid Playables (about 12%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. Great middle-to-late position opens and button value hands.',
+          'Tier 4 - Speculative & Late-Position Hands (about 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Shine on the Cutoff and Button or in deep-stack spots with strong implied odds.',
+          'Tier 5 - Trash & Auto-Folds (about 63%): Everything else. Examples: offsuit rag Aces (A6o-A2o), disconnected junk (K5o, Q4o, J3o, 94o, 72o). Fold immediately unless you get a free Big Blind check.',
         ],
         cards: ['Ah', 'Ad', 'Ks', 'Qs'],
       },
@@ -525,8 +526,8 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Even when someone just calls from the Cutoff or Button, you will play the flop, turn, and river Out of Position (OOP) - acting first with less information on every street.',
         ],
         bullets: [
-          '6-Max UTG RFI Core (about 15%-17% of hands): Pairs 66+, Suited Broadways (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), Offsuit High Broadways (AKo, AQo, AJo, KQo), and top suited Aces/connectors (A5s, T9s).',
-          '9-Max UTG RFI Core (about 11%-13%): Tighten further - drop 66, AJo, KTs, QTs, and T9s so your early opens stay bulletproof against eight players.',
+          '6-Max UTG RFI Core (about 15% of hands, full list): Pairs 55+, Suited Broadways (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), Offsuit High Broadways (AKo, AQo, AJo, KQo), Suited Aces (A9s-A2s), and top suited connectors (K9s, Q9s, J9s, T9s, 98s).',
+          '9-Max UTG RFI Core (about 11%-13%): Tighten further - drop 66, 55, AJo, A7s, A6s, Q9s, J9s, T9s, and 98s so your early opens stay bulletproof against eight players.',
           'Notice what is MISSING from UTG: A9o-A2o, KJo, KTo, QJo, JTo, and low offsuit trash. Every one of those folds cleanly from UTG.',
         ],
         cards: ['Ah', 'Js', 'Kd', 'Qd'],
@@ -550,7 +551,7 @@ export const PHASE_3_LESSONS = Object.freeze({
     ],
     keyTakeaways: [
       'Open roughly about 15% of hands from 6-max UTG (about 12% at 9-max) because maximum players act behind you.',
-      'Anchor your UTG core on 66+, suited broadways, AKo-AJo, and KQo.',
+      'Anchor your UTG core on 55+, suited broadways, suited Aces, AKo-AJo, and KQo.',
       'Folding KJo, QJo, and ATo from UTG prevents the most expensive out-of-position domination traps.',
     ],
     mythBuster: {

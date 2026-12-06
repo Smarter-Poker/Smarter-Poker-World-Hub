@@ -17,6 +17,8 @@ function NativeArenaCard({ card, index, count, loading }) {
       src={src}
       alt=""
       aria-hidden="true"
+      width={80}
+      height={112}
       draggable={false}
       loading={loading}
       decoding="async"
