@@ -26,6 +26,18 @@ export function buildCrashPayload({ boundary, section, error, componentStack }) 
         catch (_) { return true; } // cross-origin access throws => we are framed
     })();
 
+    const buildSha = (() => {
+        try {
+            if (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA) {
+                return String(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA).slice(0, 60);
+            }
+            if (typeof window !== 'undefined' && window.__NEXT_DATA__?.buildId) {
+                return String(window.__NEXT_DATA__.buildId).slice(0, 60);
+            }
+        } catch (_) { /* ignore */ }
+        return null;
+    })();
+
     return {
         boundary,
         section: section || null,
@@ -37,6 +49,7 @@ export function buildCrashPayload({ boundary, section, error, componentStack }) 
         componentStack: String(componentStack || '').slice(0, 6000),
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
         embedded: inIframe,
+        buildSha,
         t: new Date().toISOString(),
     };
 }

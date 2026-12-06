@@ -1317,6 +1317,9 @@ import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 import './hub-background-polling-and-channels.test.mjs';
 // 2026-12-06: Reddit ad landing at /start. The page, quiz, and short signup stay off every other route.
 import './reddit-start-landing.test.mjs';
+// 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
+import './check-vercelignore-parity-batch.test.mjs';
+import './crash-triage-enrichment.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
