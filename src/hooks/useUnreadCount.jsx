@@ -11,6 +11,18 @@ import { listenBroadcast, broadcastSync, BROADCAST_TAB_ID } from '../lib/broadca
 import { getHeaderStats, invalidateHeaderStats } from '../lib/headerStats';
 import toast from '../stores/toastStore';
 import { requestPushNudge } from '../lib/push/enrollment-nudge.mjs';
+// The dock announces incoming messages with this same-tab event
+// (src/lib/messenger/refreshGate.mjs, MESSENGER_ACTIVITY_EVENT). Spelled here
+// rather than imported: this hook is in pages/_app.js's static module graph,
+// which is capped (otc-tier8 law), and the gate module is the dock's.
+export const MESSENGER_ACTIVITY_EVENT = 'sp:messenger-activity';
+
+// Slow drift check for activity no event reports (see CHANGE-DRIVEN BADGES).
+export const UNREAD_DRIFT_CHECK_MS = 120000;
+// No pointer, key, scroll or touch for this long: stop the drift check until
+// the person is back (their first input runs the check it skipped).
+export const UNREAD_IDLE_AFTER_MS = 10 * 60 * 1000;
+const UNREAD_INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 
 
 const UnreadContext = createContext({
@@ -188,22 +200,48 @@ export function UnreadProvider({ children }) {
                 refreshCounts({ force: true, invalidate: true });
             });
 
-            // Keep the existing visibility-gated observation interval.
+            // CHANGE-DRIVEN BADGES (2026-12-05). This was a forced full
+            // get-header-stats read every 30 seconds per visible tab - about a
+            // dozen database requests each, the World Hub's largest polling
+            // load (2026-12-05 23:00-23:10 UTC edge logs: ~135 header reads in
+            // ten minutes). The badge now refreshes when something happens:
+            //   - a notification row for this user (direct messages write one;
+            //     the realtime channel above),
+            //   - an incoming message the dock's existing realtime listener saw
+            //     (MESSENGER_ACTIVITY_EVENT, same tab, no new subscription),
+            //   - a cross-tab read or notification broadcast,
+            //   - the tab becoming visible again.
+            // The interval stays only as a slow drift check for activity none of
+            // those sees (an invoice written by a database job, a page without
+            // the dock), and it never runs for a hidden tab or an idle person.
+            const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+            let lastInputAt = Date.now();
+            let missedWhileIdle = false;
             const tick = () => {
-                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                if (isHidden()) return;
+                if (Date.now() - lastInputAt > UNREAD_IDLE_AFTER_MS) { missedWhileIdle = true; return; }
                 // force: a drift-correction tick must never be answered from the
                 // shared short-lived result cache.
                 refreshNotifications({ force: true });
             };
-            const interval = setInterval(tick, 30000);
+            const interval = setInterval(tick, UNREAD_DRIFT_CHECK_MS);
+            const onInput = () => {
+                lastInputAt = Date.now();
+                if (missedWhileIdle) { missedWhileIdle = false; tick(); }
+            };
+            const onActivity = () => { if (!isHidden()) scheduleNotifRefresh(); };
 
-            // Catch-up on return. Without this the badge could be up to 30s stale at
+            // Catch-up on return. Without this the badge could be stale at
             // precisely the moment the user looks at it.
             const onVisibility = () => {
-                if (document.visibilityState === 'visible') tick();
+                if (document.visibilityState === 'visible') { lastInputAt = Date.now(); missedWhileIdle = false; tick(); }
             };
             if (typeof document !== 'undefined') {
                 document.addEventListener('visibilitychange', onVisibility);
+            }
+            if (typeof window !== 'undefined') {
+                window.addEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
+                for (const type of UNREAD_INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
             }
 
             return () => {
@@ -212,6 +250,10 @@ export function UnreadProvider({ children }) {
                 clearInterval(interval);
                 if (typeof document !== 'undefined') {
                     document.removeEventListener('visibilitychange', onVisibility);
+                }
+                if (typeof window !== 'undefined') {
+                    window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
+                    for (const type of UNREAD_INPUT_EVENTS) window.removeEventListener(type, onInput);
                 }
                 cleanupUnreadSync();
                 cleanupNotificationSync();

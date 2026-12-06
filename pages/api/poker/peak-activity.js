@@ -7,6 +7,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { normalizeGameName } from '../../../src/components/poker-near-me/normalize-game';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 import {
   PNM_TRUTH_CONTRACT_VERSION,
   QUALIFIED_OBSERVED_SOURCES,
@@ -343,7 +344,7 @@ export default async function handler(req, res) {
       .filter((cell) => cell.samples > 0)
       .sort((a, b) => b.avg_tables - a.avg_tables || b.samples - a.samples)[0] || null;
     
-    res.status(200).json({
+    const peakPayload = {
       venue_filter: resolvedVenueName || safeVenueId || 'all',
       data_points: data.length,
       // true when the 5,000-snapshot page ceiling was hit — the aggregate covers
@@ -360,7 +361,9 @@ export default async function handler(req, res) {
       heatmap: heatmapGrid,
       best_time: bestSlot ? `${bestSlot.day_label} at ${bestSlot.hour_label}` : null,
       analyzed_at: new Date().toISOString(),
-    });
+    };
+    const { analyzed_at: _omitPeakTs, ...peakHashBase } = peakPayload;
+    return sendJsonWithEtag(req, res, peakPayload, { prefix: 'peak', hashSource: peakHashBase });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Peak activity error:', err);

@@ -29,6 +29,9 @@ import {
 } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
+import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
+import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 
 /**
  * A server read that cannot stall the page: the tour page renders from the
@@ -243,6 +246,18 @@ export async function getServerSideProps({ params, req, res, query }) {
     };
   }
 
+  const acceptHeader = String(req?.headers?.accept || '');
+  const isMarkdownRequested =
+    acceptHeader.includes('text/markdown') ||
+    query?.format === 'md' ||
+    String(params?.code || '').endsWith('.md') ||
+    req?.url?.includes('format=md');
+  const isCalendarRequested =
+    acceptHeader.includes('text/calendar') ||
+    query?.format === 'ics' ||
+    String(params?.code || '').endsWith('.ics') ||
+    req?.url?.includes('format=ics');
+
   // ONE URL FOR A TOUR (AEO phase 3, 2026-09-18). ROUGHRIDER and RRPT are
   // the same tour under two codes, and both pages declared themselves
   // canonical. The sitemap now offers only the registry code; this hands
@@ -253,6 +268,16 @@ export async function getServerSideProps({ params, req, res, query }) {
     tourSourceRegistry?.tours,
   );
   if (canonicalCode && canonicalCode !== code) seo.canonical = tourCanonical(canonicalCode);
+
+  const canonicalTargetCode = canonicalCode && canonicalCode !== code ? canonicalCode : code;
+  if (!isMarkdownRequested && !isCalendarRequested && rawCode !== canonicalTargetCode) {
+    return {
+      redirect: {
+        destination: `/hub/tours/${encodeURIComponent(canonicalTargetCode)}`,
+        permanent: true,
+      },
+    };
+  }
 
   // THE SCHEDULE ON THE SERVER (2026-11-30). This used to print the bundled
   // stops_2026 list with no date filter and no year: on 2026-11-29 the LIPS
@@ -331,12 +356,6 @@ export async function getServerSideProps({ params, req, res, query }) {
     mainEvent: Number.isFinite(buyins?.main_event) ? buyins.main_event : null,
   };
 
-  const acceptHeader = String(req?.headers?.accept || '');
-  const isMarkdownRequested =
-    acceptHeader.includes('text/markdown') ||
-    query?.format === 'md' ||
-    String(params?.code || '').endsWith('.md') ||
-    req?.url?.includes('format=md');
   if (isMarkdownRequested) {
     const { renderTourMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
     const mdStops = stops.map((stop) => (stop.timing === 'past'
@@ -350,11 +369,6 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
-  const isCalendarRequested =
-    acceptHeader.includes('text/calendar') ||
-    query?.format === 'ics' ||
-    String(params?.code || '').endsWith('.ics') ||
-    req?.url?.includes('format=ics');
   if (isCalendarRequested) {
     const { buildTourIcs } = await import('../../../src/lib/poker-near-me/calendarExport.mjs');
     // A calendar file carries only what is still to come.
@@ -460,12 +474,20 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     const aj = activityRes.ok ? await activityRes.json().catch(() => ({})) : {};
     const rj = resultsRes.ok ? await resultsRes.json().catch(() => ({})) : {};
     const fj = followRes.ok ? await followRes.json().catch(() => ({})) : {};
-    return {
+    const tourPayload = {
       tour: tj.data && tj.data.length > 0 ? tj.data[0] : null,
       activities: aj.success ? (Array.isArray(aj.activities || aj.data) ? (aj.activities || aj.data) : []) : [],
       results: rj.success && Array.isArray(rj.data) ? rj.data : [],
       followerCount: fj.success ? (fj.follower_count || 0) : 0
     };
+    if (tourPayload.tour && code && typeof writePnmOfflineCache === 'function') {
+      writePnmOfflineCache(`tour:${code}`, tourPayload);
+    }
+    return tourPayload;
+  }, {
+    fallbackData: typeof window !== 'undefined' && code && typeof readPnmOfflineCache === 'function'
+      ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true })?.data || undefined
+      : undefined,
   });
   const tour = swrData?.tour || null;
   const activities = swrData?.activities || [];
@@ -1009,7 +1031,10 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           <input type="checkbox" checked={gtdOnly} onChange={e => setGtdOnly(e.target.checked)} />
                           <span>GTD Only</span>
                         </label>
-                        <span className="sp-filter-count">{filtered.length} Events</span>
+                        <span className="sp-filter-count" aria-live="polite">{filtered.length} Events</span>
+                        {typeof PrintScheduleButton === 'function' && (
+                          <PrintScheduleButton label="Print Schedule" />
+                        )}
                       </div>
                     )}
 
@@ -1069,6 +1094,9 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                                 {isHR && !isMain && <span className="sp-flag-badge sp-flag-hr">High Roller</span>}
                                 {evt.is_ladies_event && <span className="sp-flag-badge sp-flag-ladies">Ladies</span>}
                                 {evt.is_seniors_event && <span className="sp-flag-badge sp-flag-seniors">Seniors</span>}
+                                {typeof TournamentValueBadges === 'function' && (
+                                  <TournamentValueBadges tournament={evt} max={2} />
+                                )}
                               </div>
                               <div className="sp-col-buyin">
                                 <span className="sp-buyin-chip" data-tier={tier}>

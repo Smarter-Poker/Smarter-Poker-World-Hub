@@ -315,9 +315,9 @@ test('FORENSIC LAW 8: Account-switch isolation across PvP, [mode], Phase9RunRevi
     assert.doesNotMatch(masteryBar, /if \(userId && parsed\[userId\][\s\S]{0,80}return parsed;/, 'must return {} rather than root parsed map when userId missing');
 });
 
-test('FORENSIC LAW 9: All 80 SEO quiz questions have balanced option slots (20/20/20/20), topic state resets, no 0-Diamond text, America/Chicago streak warning, Admin Pool & tap targets', () => {
+test('FORENSIC LAW 9: All 150 SEO quiz questions have balanced option slots (38/38/37/37), topic state resets, no 0-Diamond text, America/Chicago streak warning, Admin Pool & tap targets', () => {
     const topics = listPublicQuizTopics();
-    assert.equal(topics.length, 16);
+    assert.equal(topics.length, 30);
     const dist = [0, 0, 0, 0];
     for (const topic of topics) {
         const topicSlots = new Set();
@@ -328,11 +328,11 @@ test('FORENSIC LAW 9: All 80 SEO quiz questions have balanced option slots (20/2
         }
         assert.ok(topicSlots.size >= 3, `topic ${topic.slug} must distribute correctIndex across at least 3 slots`);
     }
-    assert.deepEqual(dist, [20, 20, 20, 20], 'all 80 quiz questions must distribute evenly across A/B/C/D');
+    assert.deepEqual(dist, [38, 38, 37, 37], 'all 150 quiz questions must distribute evenly across A/B/C/D');
     assert.equal(getPublicQuizTopic('icm-bubble-basics').questions[0].correctIndex, 0, 'icm-q1 stays at index 0 for E2E');
 
     const quizPage = read('pages/hub/trivia/quiz/[topic].js');
-    assert.match(quizPage, /useEffect\(\(\) => \{\s*setAnswers\(\{\}\);\s*setShareMessage\(''\);\s*\},\s*\[topic\?\.slug\]\)/);
+    assert.match(quizPage, /useEffect\(\(\) => \{\s*setAnswers\(\{\}\);\s*setShareMessage\(''\);[\s\S]{0,60}\},\s*\[topic\?\.slug\]\)/);
     assert.match(quizPage, /topic\.questions\.filter\(\(q\) => answers\[q\.id\] !== undefined\)\.length/);
 
     const ach = read('pages/hub/trivia/achievements.js');

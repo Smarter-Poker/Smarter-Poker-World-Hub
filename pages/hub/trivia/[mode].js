@@ -1730,10 +1730,35 @@ export default function TriviaModePage() {
                 : { label: 'Try Again', onClick: () => window.location.reload() };
     }
 
+    const [friendGhost, setFriendGhost] = useState(null);
+
     useEffect(() => {
         if (!router.isReady) return;
         captureTriviaReferral(router.query);
     }, [router.isReady, router.query]);
+
+    useEffect(() => {
+        if (!router.isReady || mode !== 'daily') {
+            setFriendGhost(null);
+            return undefined;
+        }
+        const rawBeat = Array.isArray(router.query?.beat) ? router.query.beat[0] : router.query?.beat;
+        const beatId = typeof rawBeat === 'string' ? rawBeat.trim() : '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beatId)) {
+            setFriendGhost(null);
+            return undefined;
+        }
+        const controller = new AbortController();
+        fetch(`/api/trivia/daily-ghost?sessionId=${encodeURIComponent(beatId)}`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((payload) => {
+                if (!controller.signal.aborted && payload?.success && payload.ghost) {
+                    setFriendGhost(payload.ghost);
+                }
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [mode, router.isReady, router.query?.beat]);
 
     const rawSeoTarget = typeof router.query?.targetScore === 'string'
         ? Number.parseInt(router.query.targetScore, 10)
@@ -2017,6 +2042,7 @@ export default function TriviaModePage() {
                             enableStakes={mode === 'arcade'}
                             enableGhostOpponent={mode !== 'daily' || dailyResumeSeed.questionIndex === 0}
                             ghostAccuracy={communityAccuracy}
+                            friendGhost={friendGhost}
                             // Per-answer server grading - null keeps the
                             // legacy client-keyed path byte-for-byte.
                             serverGrader={serverGraded ? (args) => serverRun.answer(args) : null}

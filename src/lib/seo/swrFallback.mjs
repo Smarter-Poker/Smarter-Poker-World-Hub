@@ -59,6 +59,6 @@ export async function swrFallback(origin, path, { timeoutMs = DEFAULT_TIMEOUT_MS
  */
 export function catalogueCacheHeaders(res) {
   if (res && typeof res.setHeader === 'function') {
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
   }
 }

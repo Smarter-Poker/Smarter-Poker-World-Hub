@@ -29,6 +29,7 @@ import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import NewsletterCaptureBar from '../../src/components/news/NewsletterCaptureBar';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { buildArticleEditorialContext } from '../../src/lib/seo/articleEditorialContext.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
@@ -736,6 +737,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         : 'Read Poker Strategy Articles, News Stories, And Educational Content On Smarter.Poker.';
     const publishedDate = formatDate(article.published_at);
     const newsArticleJsonLd = buildNewsArticleJsonLd(article);
+    const editorialContext = buildArticleEditorialContext(article);
     const guardedHeroSrc = newsImageUrl(article.image_url) || FALLBACK_HERO_IMAGE;
     const externalSourceUrl =
         typeof article.source_url === 'string' &&
@@ -817,6 +819,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                     <img
                         src={guardedHeroSrc}
                         alt={article.title || 'Smarter.Poker News Story'}
+                        width={1200}
+                        height={630}
                         loading="eager"
                         fetchpriority="high"
                         decoding="async"
@@ -911,6 +915,68 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                                 <ExternalLink size={14} />
                             </a>
                         </div>
+                    )}
+
+                    {editorialContext && (
+                        <section
+                            aria-label="Smarter.Poker Editorial Briefing"
+                            style={{
+                                margin: '28px 0',
+                                padding: '22px 24px',
+                                background: '#07131d',
+                                border: '1px solid #243b53',
+                                borderRadius: '6px',
+                            }}
+                        >
+                            <p style={{ margin: '0 0 6px', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#38bdf8' }}>
+                                {editorialContext.deskLabel}
+                            </p>
+                            <h2 style={{ margin: '0 0 10px', fontSize: 20, lineHeight: 1.3, color: '#ffffff' }}>
+                                {editorialContext.heading}
+                            </h2>
+                            <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.65, color: '#cbd5e1' }}>
+                                {editorialContext.overview}
+                            </p>
+                            <p style={{ margin: '0 0 14px', fontSize: 12.5, lineHeight: 1.5, color: '#94a3b8' }}>
+                                {editorialContext.attributionNote}
+                            </p>
+                            <ul style={{ margin: '0 0 18px', paddingLeft: 20, display: 'grid', gap: 8, color: '#e2e8f0', fontSize: 14, lineHeight: 1.6 }}>
+                                {editorialContext.takeaways.map((point) => (
+                                    <li key={point}>{point}</li>
+                                ))}
+                            </ul>
+                            <div style={{ display: 'grid', gap: 10, marginBottom: 18 }}>
+                                {editorialContext.faqs.map((faq) => (
+                                    <details key={faq.q} style={{ background: '#0a1926', border: '1px solid #1e3348', borderRadius: 4, padding: '12px 14px' }}>
+                                        <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#f8fafc' }}>{faq.q}</summary>
+                                        <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.6, color: '#cbd5e1' }}>{faq.a}</p>
+                                    </details>
+                                ))}
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                                {editorialContext.links.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            minHeight: 44,
+                                            padding: '0 14px',
+                                            background: '#0d2134',
+                                            border: '1px solid #2b4c6f',
+                                            borderRadius: 4,
+                                            color: '#60a5fa',
+                                            fontSize: 13,
+                                            fontWeight: 600,
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
                     )}
 
                     <div style={{ margin: '24px 0' }}>

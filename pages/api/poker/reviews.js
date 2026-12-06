@@ -4,6 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGrokClient } from '../../../src/lib/grokClient';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -422,15 +423,23 @@ try {
           profile: profileMap[r.user_id] || null,
         }));
 
-        return res.status(200).json({
-          success: true,
-          reviews: enrichedReviews,
-          avg_rating,
-          total_reviews,
-          rating_distribution,
-          category_averages,
-          verified_count,
-        });
+        return sendJsonWithEtag(
+          req,
+          res,
+          {
+            success: true,
+            reviews: enrichedReviews,
+            avg_rating,
+            total_reviews,
+            rating_distribution,
+            category_averages,
+            verified_count,
+          },
+          {
+            prefix: 'rev',
+            cacheControl: 'public, s-maxage=120, stale-while-revalidate=600',
+          },
+        );
       }
 
       // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

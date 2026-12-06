@@ -4,6 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { fromPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -87,7 +88,7 @@ async function handleGet(req, res) {
 
         const leaderboard = computeLeaderboard(data);
 
-        return res.status(200).json({ success: true, data: { results: data, leaderboard } });
+        return sendJsonWithEtag(req, res, { success: true, data: { results: data, leaderboard } }, { prefix: 'res-s' });
     }
 
     // --- Results for a specific tour --------------------------------------
@@ -104,7 +105,7 @@ async function handleGet(req, res) {
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        return res.status(200).json({ success: true, data });
+        return sendJsonWithEtag(req, res, { success: true, data }, { prefix: 'res-t' });
     }
 
     // --- Search by player name (case-insensitive partial match) ------------
@@ -153,7 +154,7 @@ async function handleGet(req, res) {
         // Merge & deduplicate by id
         const merged = deduplicateById([...winnerRows, ...(jsonRows || [])]);
 
-        return res.status(200).json({ success: true, data: merged });
+        return sendJsonWithEtag(req, res, { success: true, data: merged }, { prefix: 'res-p' });
     }
 
     // --- Latest results across all ----------------------------------------
@@ -172,7 +173,7 @@ async function handleGet(req, res) {
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        return res.status(200).json({ success: true, data });
+        return sendJsonWithEtag(req, res, { success: true, data }, { prefix: 'res-l' });
     }
 
     // No recognised query parameter

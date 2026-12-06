@@ -29,9 +29,17 @@ export function rejectUnavailableTriviaPvp(res) {
     });
 }
 
-export function triviaPvpPageReleaseResult(env = {}) {
+export const TRIVIA_PVP_SSR_EDGE_CACHE_HEADER = 'public, s-maxage=60, stale-while-revalidate=300';
+
+export function triviaPvpPageReleaseResult(env = {}, res = null) {
     if (isTriviaPvpReleased(env)) {
+        if (res && typeof res.setHeader === 'function') {
+            res.setHeader('Cache-Control', TRIVIA_PVP_SSR_EDGE_CACHE_HEADER);
+        }
         return { props: { pvpHorsesEnabled: areTriviaPvpHorsesReleased(env) } };
+    }
+    if (res && typeof res.setHeader === 'function') {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     }
     return {
         redirect: {

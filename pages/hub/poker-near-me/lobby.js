@@ -53,6 +53,7 @@ import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/comp
 // ─── Extracted Utilities (Bundle Splitting) ───
 import { playClickSound, playPanelOpenSound, playPanelCloseSound } from '../../../src/components/poker-near-me/lobby/PnmSoundUtils';
 import { cachedFetch, fetchWithRetry, invalidateCache, PAGE_SIZE } from '../../../src/components/poker-near-me/lobby/PnmApiCache';
+import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
@@ -553,7 +554,7 @@ export default function PokerNearMeLobby() {
     if (isInitialLoad.current || append) setLoading(true);
     setFetchError(null);
     try {
-      let url = `/api/poker/venues?limit=${effectiveLimit}&offset=${pageNum * PAGE_SIZE}`;
+      let url = `/api/poker/venues?limit=${effectiveLimit}&offset=${pageNum * PAGE_SIZE}&compact=1`;
       if (query) url += `&search=${encodeURIComponent(query)}`;
       const activeLoc = userLocationRef.current;
       const activeFilters = filtersRef.current;
@@ -585,7 +586,20 @@ export default function PokerNearMeLobby() {
 
       const data = await fetchWithRetry(url);
       if (fetchSequenceRef.current !== currentSeq) return;
-      const newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+      let newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+      if (!append && newVenues.length === 0 && query) {
+        const intel = resolvePokerSearchQuery(query);
+        const geoHint = intel?.geoHint || data?.search_meta?.geoHint || null;
+        if (geoHint?.lat != null && geoHint?.lng != null) {
+          const fallbackUrl = `/api/poker/venues?limit=${effectiveLimit}&offset=0&compact=1&lat=${geoHint.lat}&lng=${geoHint.lng}&radius=150`;
+          const fbData = await fetchWithRetry(fallbackUrl).catch(() => null);
+          if (fetchSequenceRef.current !== currentSeq) return;
+          const fbVenues = fbData?.data || fbData?.venues || [];
+          if (Array.isArray(fbVenues) && fbVenues.length > 0) {
+            newVenues = fbVenues;
+          }
+        }
+      }
       if (append) {
         setVenues(prev => [...prev, ...newVenues]);
       } else {
@@ -1316,7 +1330,7 @@ export default function PokerNearMeLobby() {
       });
     }
     // Fetch ALL venues with GPS coordinates for distance sorting
-    const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+    const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
     cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
       .catch(err => console.warn('GPS venue fetch failed:', err));
     // GPS updates location + venues silently — user must click search to see results
@@ -1694,7 +1708,7 @@ export default function PokerNearMeLobby() {
           });
         }
         // Fetch venues near this location
-        const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+        const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
         cachedFetch(gpsUrl).then(result => applyWideVenueFetch(gpsUrl, result))
           .catch(err => console.warn('Manual location venue fetch failed:', err));
         // Manual location set — user must click search to see results
