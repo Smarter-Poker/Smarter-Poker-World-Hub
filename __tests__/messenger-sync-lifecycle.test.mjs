@@ -24,7 +24,7 @@ function readFixture() {
     const readReceiptsMountedRef = { current: true };
     const code = slice(messenger, '    const markConversationRead =', '    const loadMessages =');
     const read = evaluate(code, {
-        workspaceKey: 'scope-a', workspaceRef, activeConversationRef, getHiddenMessageIds: () => new Set(), markConversationReadRef: {},
+        workspaceKey: 'scope-a', workspaceRef, activeConversationRef, combinedInboxRef: { current: false }, getHiddenMessageIds: () => new Set(), markConversationReadRef: {},
         document: { get visibilityState() { return state.hidden ? 'hidden' : 'visible'; } },
         user: { id: 'account-a' }, getAccessToken: () => 'fixture',
         authedFetch: (url, options) => { const pending = deferred(); state.requests.push({ url, options, ...pending }); return pending.promise; },

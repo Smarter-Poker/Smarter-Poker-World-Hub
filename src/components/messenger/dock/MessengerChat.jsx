@@ -235,7 +235,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         try {
             // Transient failures retry quietly (the receipt is idempotent);
             // a refusal or a failure that outlasts every retry is shown.
-            const saved = await persistReadWithRetry(() => request('mark-read', { conversationId: id, throughMessageId: boundary.last }),
+            const saved = await persistReadWithRetry(() => request('mark-read', { conversationId: id, throughMessageId: boundary.last, includeIssuerThreads: true }),
                 { stillWanted: () => current() && document.visibilityState === 'visible' });
             if (!saved.ok) {
                 // Nothing advanced: readThrough, badges and the receipt stay as
