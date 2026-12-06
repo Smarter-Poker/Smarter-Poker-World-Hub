@@ -193,13 +193,13 @@ test('enrichClientCrash combines signature, freshness, and symbolication fail-op
 });
 
 test('high-traffic Hub routes zero-pageerror canary is wired into required browser gates', () => {
-  const specPath = path.join(ROOT, 'e2e/hub-routes-zero-pageerror-canary.spec.ts');
-  assert.ok(fs.existsSync(specPath), 'e2e/hub-routes-zero-pageerror-canary.spec.ts must exist');
+  const specPath = path.join(ROOT, 'e2e/038-hub-routes-zero-pageerror-canary.spec.ts');
+  assert.ok(fs.existsSync(specPath), 'e2e/038-hub-routes-zero-pageerror-canary.spec.ts must exist');
   const specSrc = fs.readFileSync(specPath, 'utf8');
   assert.match(specSrc, /\/hub\/messenger/);
   assert.match(specSrc, /\/hub\/venues\//);
   assert.match(specSrc, /page\.on\('pageerror'/);
 
   const wfSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/global-footer-e2e.yml'), 'utf8');
-  assert.match(wfSrc, /hub-routes-zero-pageerror-canary\.spec\.ts/);
+  assert.match(wfSrc, /038-hub-routes-zero-pageerror-canary\.spec\.ts/);
 });

@@ -1111,6 +1111,24 @@
       "sha256": "9430090daa7b5d4b5705f4694491536d991cb5df60a6e80542e9be4c2bc9c0c8",
       "installedVersion": "20261206170000",
       "installedName": "training_cache_stamp_hydrates_event_counters"
+    },
+    {
+      "path": "supabase/migrations/20261206170800_reddit_start_landing_events.sql",
+      "sha256": "703c334895ec5ea2e4fb839b49360db048b9ad15d94bbcaf4fecb0c4aaf87309",
+      "installedVersion": "20261206171022",
+      "installedName": "reddit_start_landing_events"
+    },
+    {
+      "path": "supabase/migrations/20261206172200_reddit_start_events_service_role_select.sql",
+      "sha256": "1b9f2bdee163aef9ff06a4e6a8596040ea1cf964e48e78b4fbe5f6f673a72081",
+      "installedVersion": "20261206171701",
+      "installedName": "reddit_start_events_service_role_select"
+    },
+    {
+      "path": "supabase/migrations/20261206181000_reddit_welcome_grants.sql",
+      "sha256": "3db32402f7303d503698863d5311c1ec888439043efbc7c9956298a8f8cb6951",
+      "installedVersion": "20261206181000",
+      "installedName": "reddit_welcome_grants"
     }
   ]
 }

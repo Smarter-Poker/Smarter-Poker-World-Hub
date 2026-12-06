@@ -78,6 +78,7 @@ import { encodeMessageMedia, extractSharedThreadMedia, formatReplyQuote, isStruc
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../src/lib/messenger/mediaUpload';
 import MediaViewer from '../../src/components/messenger/MediaViewer';
 import { messengerPreviewText } from '../../src/lib/messengerPreview.mjs';
+import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../src/lib/messengerDisplayName.mjs';
 
 // Default light theme (overridden at component level)
 let C = getTheme(false);
@@ -2352,6 +2353,7 @@ function MessengerPage() {
             if (!resp.ok || !result.success) {
                 // API returned failure — roll back optimistic update
                 rollbackReaction();
+                setToast({ type: 'error', message: 'Could Not Update Reaction. Please Try Again.' });
                 return;
             }
             // DEEP SWEEP FIX: Push native global Message Reacted event
@@ -2359,6 +2361,7 @@ function MessengerPage() {
         } catch (e) {
             console.warn('Reaction error:', e);
             rollbackReaction();
+            setToast({ type: 'error', message: 'Could Not Update Reaction. Please Try Again.' });
         }
     };
 
@@ -2428,6 +2431,7 @@ function MessengerPage() {
         const newContent = editText.trim();
         const editingId = editingMessage.id;
         const originalContent = editingMessage.content; // Capture for targeted rollback
+        const wasEdited = Boolean(editingMessage.is_edited);
         setMessages(prev => prev.map(m =>
             m.id === editingId ? { ...m, content: newContent, is_edited: true } : m
         ));
@@ -2450,8 +2454,8 @@ function MessengerPage() {
                         content: newContent,
                     }),
                 });
-                const result = await resp.json();
-                if (result.success) {
+                const result = await resp.json().catch(() => ({}));
+                if (resp.ok && result.success) {
                     // Apply server sanitized content if different
                     const sanitizedContent = result.content || newContent;
                     if (sanitizedContent !== newContent) {
@@ -2462,9 +2466,9 @@ function MessengerPage() {
                     setToast({ type: 'success', message: 'Message Edited' });
                     busEmit.messageEdited(activeConversation?.id, editingId);
                 } else {
-                    // Targeted rollback — restore only the edited message, not the entire snapshot
+                    // Targeted rollback — restore both original content and original is_edited flag
                     setMessages(prev => prev.map(m =>
-                        m.id === editingId ? { ...m, content: originalContent, is_edited: m.is_edited && m.content !== originalContent } : m
+                        m.id === editingId ? { ...m, content: originalContent, is_edited: wasEdited } : m
                     ));
                     setToast({ type: 'error', message: result.error || 'Edit Failed' });
                 }
@@ -2472,7 +2476,7 @@ function MessengerPage() {
                 console.warn('Edit message error:', e);
                 // Targeted rollback on network error
                 setMessages(prev => prev.map(m =>
-                    m.id === editingId ? { ...m, content: originalContent } : m
+                    m.id === editingId ? { ...m, content: originalContent, is_edited: wasEdited } : m
                 ));
                 setToast({ type: 'error', message: 'Failed To Edit Message' });
             }
@@ -2684,15 +2688,20 @@ function MessengerPage() {
 
         searchTimeout.current = setTimeout(async () => {
             try {
-                const escaped = query.replace(/[%_\\]/g, '\\$&');
+                const sanitized = query.replace(/[,()]/g, ' ').trim();
+                if (!sanitized) {
+                    setSearchResults([]);
+                    return;
+                }
+                const escaped = sanitized.replace(/[%_\\]/g, '\\$&');
                 const { data } = await supabase
                     .from('profiles')
-                    .select('id, username, avatar_url')
+                    .select(MESSENGER_PROFILE_COLUMNS)
                     .or(`username.ilike.%${escaped}%,display_name.ilike.%${escaped}%`)
                     .neq('id', user?.id)
                     .limit(10);
 
-                setSearchResults(data || []);
+                setSearchResults((data || []).map(withMessengerDisplayName).filter(Boolean));
             } catch (e) {
                 console.warn('Search error:', e);
             }
@@ -2736,16 +2745,15 @@ function MessengerPage() {
                 isRequest: isRequest || false,
             };
 
-            // Add to list if not exists. If it DOES exist, grab the hydrated version
-            // (which has last_message_preview, unreadCount, etc.) so the sidebar
-            // preview doesn't blank out when the user opens an existing thread.
-            let convToSelect = newConv;
+            // Add to list if not exists. Look up synchronously from conversationsRef
+            // so React 18 state batching never passes an unhydrated shell to
+            // handleSelectConversation when opening an existing thread.
+            const existingConv = conversationsRef.current.find(c => c.id === convId);
+            const convToSelect = existingConv ? { ...existingConv, otherUser } : newConv;
             setConversations(prev => {
                 const existing = prev.find(c => c.id === convId);
                 if (existing) {
-                    // Merge in the latest otherUser profile in case avatar/name changed
-                    convToSelect = { ...existing, otherUser };
-                    return prev;
+                    return prev.map(c => c.id === convId ? { ...c, otherUser } : c);
                 }
                 return [newConv, ...prev];
             });

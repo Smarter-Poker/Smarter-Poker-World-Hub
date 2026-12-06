@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
+import './messenger-friends-hardening.test.mjs';
 import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';
@@ -1314,6 +1315,8 @@ import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 // 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
 import './hub-background-polling-and-channels.test.mjs';
+// 2026-12-06: Reddit ad landing at /start. The page, quiz, and short signup stay off every other route.
+import './reddit-start-landing.test.mjs';
 // 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
 import './check-vercelignore-parity-batch.test.mjs';
 import './crash-triage-enrichment.test.mjs';

@@ -23,6 +23,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../../src/lib/messengerDisplayName.mjs';
+import { selectInBatches } from '../../../src/lib/inBatches.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -59,15 +61,37 @@ export default async function handler(req, res) {
         if (action === 'list') {
             const { data, error } = await supabase
                 .from('messenger_blocked')
-                .select('blocked_id')
-                .eq('blocker_id', user.id);
+                .select('blocked_id, created_at')
+                .eq('blocker_id', user.id)
+                .order('created_at', { ascending: false });
             if (error) {
                 console.warn('[block-user] list failed:', error.message);
                 return res.status(500).json({ success: false, error: 'Could not load blocks' });
             }
+            const rows = (data || []).filter((r) => r.blocked_id);
+            const blockedIds = rows.map((r) => r.blocked_id);
+            const profileMap = {};
+            if (blockedIds.length > 0) {
+                const { data: profiles } = await selectInBatches(blockedIds, (batch) =>
+                    supabase
+                        .from('profiles')
+                        .select(MESSENGER_PROFILE_COLUMNS)
+                        .in('id', batch)
+                );
+                for (const p of profiles || []) {
+                    const named = withMessengerDisplayName(p);
+                    if (named) profileMap[p.id] = named;
+                }
+            }
+            const blockedUsers = rows.map((r) => ({
+                blocked_id: r.blocked_id,
+                created_at: r.created_at || null,
+                blocked: profileMap[r.blocked_id] || null,
+            }));
             return res.status(200).json({
                 success: true,
-                blocked: (data || []).map((r) => r.blocked_id).filter(Boolean),
+                blocked: blockedIds,
+                blockedUsers,
             });
         }
 

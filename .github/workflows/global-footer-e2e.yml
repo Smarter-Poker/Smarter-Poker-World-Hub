@@ -244,7 +244,7 @@ jobs:
       # TypeError, and React #185 runtime regressions before merge.
       - name: Zero-pageerror canary (Messenger & Venues)
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/hub-routes-zero-pageerror-canary.spec.ts --project=chromium --no-deps --workers=1
+        run: npx playwright test e2e/038-hub-routes-zero-pageerror-canary.spec.ts --project=chromium --no-deps --workers=1
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
