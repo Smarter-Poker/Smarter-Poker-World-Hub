@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { TRIVIA_PREFERENCES_EVENT } from '../../hooks/useTriviaPreferenceRuntime';
+import { isFourColorDeckEnabled, TRIVIA_PREFERENCES_EVENT, TRIVIA_RUNTIME_SETTINGS_KEY } from '../../hooks/useTriviaPreferenceRuntime';
 
 const SUIT_STYLES_FOUR_COLOR = Object.freeze({
     spades:   { fill: '#111827', label: 'Spades' },
@@ -25,8 +25,12 @@ const SUIT_STYLES_TWO_COLOR = Object.freeze({
 });
 
 function readDocumentFourColorPref() {
-    if (typeof document === 'undefined') return true;
-    return document.documentElement?.dataset?.triviaFourColorDeck !== 'false';
+    if (typeof document !== 'undefined') {
+        const attr = document.documentElement?.dataset?.triviaFourColorDeck;
+        if (attr === 'false') return false;
+        if (attr === 'true') return true;
+    }
+    return isFourColorDeckEnabled();
 }
 
 const SIZE_DIMS = Object.freeze({
@@ -86,8 +90,16 @@ export default function PokerCardSvg({
         if (fourColor !== null) return undefined;
         setPrefFourColor(readDocumentFourColorPref());
         const onPrefChange = () => setPrefFourColor(readDocumentFourColorPref());
+        const onStorage = (event) => {
+            if (event?.key && event.key !== TRIVIA_RUNTIME_SETTINGS_KEY) return;
+            setPrefFourColor(isFourColorDeckEnabled());
+        };
         window.addEventListener(TRIVIA_PREFERENCES_EVENT, onPrefChange);
-        return () => window.removeEventListener(TRIVIA_PREFERENCES_EVENT, onPrefChange);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener(TRIVIA_PREFERENCES_EVENT, onPrefChange);
+            window.removeEventListener('storage', onStorage);
+        };
     }, [fourColor]);
 
     const useFourColor = fourColor !== null ? Boolean(fourColor) : prefFourColor;

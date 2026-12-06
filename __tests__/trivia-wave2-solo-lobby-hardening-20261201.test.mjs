@@ -55,7 +55,7 @@ test('H1, H2, M9, M10: TriviaGame uses shared CASH_OUT_MIN_ANSWERED, recovers st
     assert.match(game, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]:not\(\[data-reveal-dialog="true"\]\)'\)/, 'M9: TriviaGame pauses auto-advance when non-reveal modal is open');
 
     const strategy = read('src/components/trivia/StrategyTrivia.jsx');
-    assert.match(strategy, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]'\)/, 'M9: StrategyTrivia pauses auto-advance when modal is open');
+    assert.match(strategy, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]:not\(\[data-reveal-dialog="true"\]\)'\)/, 'M9: StrategyTrivia pauses auto-advance when non-reveal modal is open');
 });
 
 test('H3, H4, H8, M8: endless, time-attack, and mixed preserve terminal results on failed restart, guard active runs on auth refresh, and dedupe top 50', () => {

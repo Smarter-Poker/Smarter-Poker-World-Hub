@@ -11,6 +11,7 @@ export const TRIVIA_REFERRAL_STORAGE_KEY = 'sp.trivia.referral.v1';
 
 export const ALLOWED_TRIVIA_REFS = Object.freeze([
     'trivia_seo_quiz',
+    'trivia_embed',
     'trivia_invite',
     'trivia_share',
     'trivia_spot',

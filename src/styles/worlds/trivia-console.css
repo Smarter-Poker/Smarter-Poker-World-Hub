@@ -343,7 +343,17 @@ body.world-trivia :focus-visible:not(:is(header, nav, footer) *) {
 
 .trivia-card-pill--clubs {
     color: #4ade80;
-    border-color: #22c55e;
+    border-color: #4ade80;
+}
+
+html[data-trivia-four-color-deck='false'] .trivia-card-pill--diamonds {
+    color: #ff5b6e;
+    border-color: #ef4444;
+}
+
+html[data-trivia-four-color-deck='false'] .trivia-card-pill--clubs {
+    color: #f2f7ff;
+    border-color: #bdd0e2;
 }
 
 /* ── Structured 3-Line Question & Real Playing-Card Graphics ────────────── */

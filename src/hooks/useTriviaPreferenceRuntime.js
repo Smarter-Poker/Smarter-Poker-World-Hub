@@ -42,7 +42,11 @@ export default function useTriviaPreferenceRuntime() {
     useEffect(() => {
         const sync = (event) => {
             if (event?.type === 'storage' && event.key && event.key !== TRIVIA_RUNTIME_SETTINGS_KEY) return;
-            applyTriviaPreferenceRuntime(event?.detail || readRuntimePreferences());
+            const prefs = event?.detail || readRuntimePreferences();
+            applyTriviaPreferenceRuntime(prefs);
+            if (!event || event.type === 'storage') {
+                window.dispatchEvent(new CustomEvent(TRIVIA_PREFERENCES_EVENT, { detail: prefs }));
+            }
         };
         sync();
         window.addEventListener('storage', sync);

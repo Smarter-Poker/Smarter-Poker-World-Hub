@@ -300,6 +300,7 @@ export default function TriviaStats() {
         setDailyPlayDates([]);
         setFreezeSavedDates([]);
         setStreakShieldCount(0);
+        setUpheldReportCount(0);
         setPartialReasons([]);
         setLoadedAt(null);
         setConnectionState('connecting');
@@ -807,126 +808,126 @@ export default function TriviaStats() {
                                                         </div>
                                                     </section>
                                                 ) : null}
-
-                                                {categoryMastery.length > 0 ? (
-                                                    <section className="trivia-progress-section trivia-progress-stats-mastery" aria-labelledby="trivia-stats-categories">
-                                                        <h2 id="trivia-stats-categories" className="trivia-progress-heading">Lifetime Category Mastery</h2>
-                                                        <ul className="tc-rows trivia-progress-rows">{categoryMastery.map((row) => <CategoryRow key={row.category} row={row} />)}</ul>
-                                                    </section>
-                                                ) : null}
-
-                                                <section
-                                                    className="trivia-progress-section trivia-player-ledger-panel"
-                                                    data-trivia-player-ledger="true"
-                                                    aria-labelledby="trivia-stats-ledger"
-                                                >
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-                                                        <h2 id="trivia-stats-ledger" className="trivia-progress-heading" style={{ margin: 0 }}>
-                                                            Nightly Career And My Trivia Ledger
-                                                        </h2>
-                                                        {unifiedLedger.length > 0 ? (
-                                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                                                <button
-                                                                    type="button"
-                                                                    className="tc-word trivia-progress-filter__option"
-                                                                    data-copy-trivia-ledger="true"
-                                                                    onClick={() => { void copyLedgerSummary(); }}
-                                                                    style={{ minHeight: 44 }}
-                                                                >
-                                                                    Copy Ledger Summary
-                                                                </button>
-                                                                {ledgerCopiedNote ? (
-                                                                    <span role="status" style={{ fontSize: '0.82rem', color: '#4ade80' }}>
-                                                                        {ledgerCopiedNote}
-                                                                    </span>
-                                                                ) : null}
-                                                            </div>
-                                                        ) : null}
-                                                    </div>
-
-                                                    <div
-                                                        style={{
-                                                            display: 'grid',
-                                                            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                                                            gap: 8,
-                                                            marginBottom: 12,
-                                                        }}
-                                                    >
-                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
-                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Nightly Events</div>
-                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#f2f7ff' }}>{formatTriviaDisplayNumber(nightlyCareer.eventsPlayed)}</div>
-                                                        </div>
-                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
-                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Titles / ITM</div>
-                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#4ade80' }}>
-                                                                {formatTriviaDisplayNumber(nightlyCareer.titlesWon)} / {nightlyCareer.itmRatePct}%
-                                                            </div>
-                                                        </div>
-                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
-                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Nightly Payouts</div>
-                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
-                                                                {formatTriviaDisplayNumber(nightlyCareer.totalPayout)} Diamonds
-                                                            </div>
-                                                        </div>
-                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
-                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>1v1 PvP Rating</div>
-                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
-                                                                {pvpViewerRating && !pvpViewerRating.unrated
-                                                                    ? `${formatTriviaDisplayNumber(pvpViewerRating.elo)} Elo (${pvpViewerRating.tier || eloTierForRating(pvpViewerRating.elo)})`
-                                                                    : 'Unrated'}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {unifiedLedger.length === 0 ? (
-                                                        <p className="trivia-progress-summary" style={{ margin: 0 }}>
-                                                            Settled Nightly Tournament And 1v1 PvP Receipts Appear Here Automatically After Each Event.
-                                                        </p>
-                                                    ) : (
-                                                        <ul className="tc-rows trivia-progress-rows" aria-label="Settled Trivia Diamond Ledger">
-                                                            {unifiedLedger.map((entry) => (
-                                                                <li key={entry.id} className="tc-row">
-                                                                    <span className="tc-row__label">
-                                                                        {entry.date ? `${entry.date} | ` : ''}{entry.title} ({entry.outcomeLabel})
-                                                                        {entry.receiptRef ? ` [${entry.receiptRef}]` : ''}
-                                                                    </span>
-                                                                    <span
-                                                                        className={`tc-row__value ${
-                                                                            Number.isInteger(entry.net)
-                                                                                ? (entry.net >= 0 ? 'tc-ink--green' : 'tc-ink--red')
-                                                                                : (entry.payout > 0 ? 'tc-ink--green' : 'tc-ink--muted')
-                                                                        }`}
-                                                                    >
-                                                                        {Number.isInteger(entry.net)
-                                                                            ? `${entry.net > 0 ? '+' : ''}${formatTriviaDisplayNumber(entry.net)} Diamonds`
-                                                                            : `${formatTriviaDisplayNumber(entry.payout)} Diamonds`}
-                                                                    </span>
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    )}
-                                                </section>
-
-                                                <TriviaLeakProfileCard
-                                                    categoryMastery={categoryMastery}
-                                                    upheldReportCount={upheldReportCount}
-                                                />
-
-                                                <section className="trivia-progress-section trivia-progress-stats-study" aria-labelledby="trivia-stats-study">
-                                                    <h2 id="trivia-stats-study" className="trivia-progress-heading">Missed Questions Study Deck</h2>
-                                                    <p className="trivia-progress-summary">
-                                                        Review Missed Questions With Explanations And Jump Directly Into World Hub Training.
-                                                    </p>
-                                                    <button
-                                                        type="button"
-                                                        className="tc-word trivia-progress-filter__option"
-                                                        onClick={() => router.push('/hub/trivia/study')}
-                                                    >
-                                                        Study Missed Questions
-                                                    </button>
-                                                </section>
                                             </>
                                         )}
+
+                                        {categoryMastery.length > 0 ? (
+                                            <section className="trivia-progress-section trivia-progress-stats-mastery" aria-labelledby="trivia-stats-categories">
+                                                <h2 id="trivia-stats-categories" className="trivia-progress-heading">Lifetime Category Mastery</h2>
+                                                <ul className="tc-rows trivia-progress-rows">{categoryMastery.map((row) => <CategoryRow key={row.category} row={row} />)}</ul>
+                                            </section>
+                                        ) : null}
+
+                                        <section
+                                            className="trivia-progress-section trivia-player-ledger-panel"
+                                            data-trivia-player-ledger="true"
+                                            aria-labelledby="trivia-stats-ledger"
+                                        >
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+                                                <h2 id="trivia-stats-ledger" className="trivia-progress-heading" style={{ margin: 0 }}>
+                                                    Nightly Career And My Trivia Ledger
+                                                </h2>
+                                                {unifiedLedger.length > 0 ? (
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                                        <button
+                                                            type="button"
+                                                            className="tc-word trivia-progress-filter__option"
+                                                            data-copy-trivia-ledger="true"
+                                                            onClick={() => { void copyLedgerSummary(); }}
+                                                            style={{ minHeight: 44 }}
+                                                        >
+                                                            Copy Ledger Summary
+                                                        </button>
+                                                        {ledgerCopiedNote ? (
+                                                            <span role="status" style={{ fontSize: '0.82rem', color: '#4ade80' }}>
+                                                                {ledgerCopiedNote}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                ) : null}
+                                            </div>
+
+                                            <div
+                                                style={{
+                                                    display: 'grid',
+                                                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                                                    gap: 8,
+                                                    marginBottom: 12,
+                                                }}
+                                            >
+                                                <div className="sd-panel" style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                    <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Nightly Events</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#f2f7ff' }}>{formatTriviaDisplayNumber(nightlyCareer.eventsPlayed)}</div>
+                                                </div>
+                                                <div className="sd-panel" style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                    <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Titles / ITM</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#4ade80' }}>
+                                                        {formatTriviaDisplayNumber(nightlyCareer.titlesWon)} / {nightlyCareer.itmRatePct}%
+                                                    </div>
+                                                </div>
+                                                <div className="sd-panel" style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                    <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Nightly Payouts</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
+                                                        {formatTriviaDisplayNumber(nightlyCareer.totalPayout)} Diamonds
+                                                    </div>
+                                                </div>
+                                                <div className="sd-panel" style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                    <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>1v1 PvP Rating</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
+                                                        {pvpViewerRating && !pvpViewerRating.unrated
+                                                            ? `${Math.round(Number(pvpViewerRating.elo)).toLocaleString('en-US')} Elo (${pvpViewerRating.tier || eloTierForRating(pvpViewerRating.elo)})`
+                                                            : 'Unrated'}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {unifiedLedger.length === 0 ? (
+                                                <p className="trivia-progress-summary" style={{ margin: 0 }}>
+                                                    Settled Nightly Tournament And 1v1 PvP Receipts Appear Here Automatically After Each Event.
+                                                </p>
+                                            ) : (
+                                                <ul className="tc-rows trivia-progress-rows" aria-label="Settled Trivia Diamond Ledger">
+                                                    {unifiedLedger.map((entry) => (
+                                                        <li key={entry.id} className="tc-row">
+                                                            <span className="tc-row__label">
+                                                                {entry.date ? `${entry.date} | ` : ''}{entry.title} ({entry.outcomeLabel})
+                                                                {entry.receiptRef ? ` [${entry.receiptRef}]` : ''}
+                                                            </span>
+                                                            <span
+                                                                className={`tc-row__value ${
+                                                                    Number.isInteger(entry.net)
+                                                                        ? (entry.net >= 0 ? 'tc-ink--green' : 'tc-ink--red')
+                                                                        : (entry.payout > 0 ? 'tc-ink--green' : 'tc-ink--muted')
+                                                                }`}
+                                                            >
+                                                                {Number.isInteger(entry.net)
+                                                                    ? `${entry.net > 0 ? '+' : ''}${formatTriviaDisplayNumber(entry.net)} Diamonds`
+                                                                    : `${formatTriviaDisplayNumber(entry.payout)} Diamonds`}
+                                                            </span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </section>
+
+                                        <TriviaLeakProfileCard
+                                            categoryMastery={categoryMastery}
+                                            upheldReportCount={upheldReportCount}
+                                        />
+
+                                        <section className="trivia-progress-section trivia-progress-stats-study" aria-labelledby="trivia-stats-study">
+                                            <h2 id="trivia-stats-study" className="trivia-progress-heading">Missed Questions Study Deck</h2>
+                                            <p className="trivia-progress-summary">
+                                                Review Missed Questions With Explanations And Jump Directly Into World Hub Training.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                className="tc-word trivia-progress-filter__option"
+                                                onClick={() => router.push('/hub/trivia/study')}
+                                            >
+                                                Study Missed Questions
+                                            </button>
+                                        </section>
                                         {loadedAt ? <p className="trivia-progress-read-time">Last Verified Read {loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p> : null}
                                     </div>
                                 )}
@@ -1058,7 +1059,7 @@ export default function TriviaStats() {
                         line-height: 1.1;
                     }
                     .trivia-streak-cell__tag {
-                        font-size: 0.68rem;
+                        font-size: 0.75rem;
                         line-height: 1;
                         color: #bdd0e2;
                     }

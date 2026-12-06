@@ -197584,6 +197584,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/gsc-series2-phase6.test.mjs",
+          "__tests__/trivia-forensic-hardening-laws-20261205.test.mjs",
           "pages/hub/trivia/quiz/[topic].js"
         ]
       },
@@ -215883,6 +215884,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/gsc-series2-phase6.test.mjs",
+          "__tests__/trivia-forensic-hardening-laws-20261205.test.mjs",
           "pages/hub/trivia/quiz/[topic].js"
         ]
       },

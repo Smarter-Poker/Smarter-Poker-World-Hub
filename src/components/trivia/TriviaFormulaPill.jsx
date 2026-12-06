@@ -23,11 +23,12 @@ export default function TriviaFormulaPill({ question = '', explanation = '', cat
                 marginTop: '10px',
                 padding: '10px 12px',
                 borderRadius: '10px',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                background: 'rgba(12, 33, 58, 0.72)',
+                border: '1px solid #445e77',
+                borderLeft: '3px solid #86daff',
+                background: '#0a1829',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '4px',
+                gap: '6px',
             }}
         >
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
@@ -36,7 +37,7 @@ export default function TriviaFormulaPill({ question = '', explanation = '', cat
                         fontSize: '12px',
                         fontWeight: 700,
                         letterSpacing: '0.04em',
-                        color: '#7dd3fc',
+                        color: '#86daff',
                     }}
                 >
                     {breakdown.label}
@@ -45,16 +46,19 @@ export default function TriviaFormulaPill({ question = '', explanation = '', cat
                     style={{
                         fontSize: '12.5px',
                         fontWeight: 700,
-                        color: '#f8fafc',
-                        background: 'rgba(2, 6, 23, 0.65)',
+                        color: '#f2f7ff',
+                        background: '#040d18',
+                        border: '1px solid #243951',
                         padding: '2px 8px',
                         borderRadius: '6px',
+                        maxWidth: '100%',
+                        overflowWrap: 'anywhere',
                     }}
                 >
                     {breakdown.formula}
                 </code>
             </div>
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: '12.5px', color: '#bdd0e2', lineHeight: 1.45 }}>
                 {breakdown.takeaway}
             </p>
         </aside>

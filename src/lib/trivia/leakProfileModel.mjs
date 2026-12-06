@@ -45,8 +45,14 @@ export function buildTriviaLeakProfile({ categoryStats = [], minSample = 3 } = {
         .map((row) => {
             const category = String(row?.category || row?.id || '').trim().toLowerCase();
             if (!category) return null;
-            const answered = Math.max(0, Number(row?.answered ?? row?.total ?? 0) || 0);
-            const correct = Math.max(0, Math.min(answered, Number(row?.correct ?? 0) || 0));
+            const answered = Math.max(
+                0,
+                Number(row?.total_answered ?? row?.questions_answered ?? row?.answered ?? row?.total ?? 0) || 0,
+            );
+            const correct = Math.max(
+                0,
+                Math.min(answered, Number(row?.correct_count ?? row?.questions_correct ?? row?.correct ?? 0) || 0),
+            );
             const accuracy = Number.isFinite(Number(row?.accuracy))
                 ? Math.max(0, Math.min(100, Math.round(Number(row.accuracy))))
                 : answered > 0
@@ -100,7 +106,8 @@ export function buildTriviaLeakProfile({ categoryStats = [], minSample = 3 } = {
 
     const targetCategory = biggestLeak?.category || strongest.category;
     const trainingSpot = getTrainingSpotForCategory(targetCategory);
-    const studyHref = `/hub/trivia/study?tab=weakest_category&category=${encodeURIComponent(targetCategory)}`;
+    const studyHref = `/hub/trivia/study?tab=weakest_category&category=${encodeURIComponent(targetCategory)}&drill=1`;
+    const trainingSeparator = trainingSpot.href.includes('?') ? '&' : '?';
 
     return {
         hasData: true,
@@ -111,7 +118,7 @@ export function buildTriviaLeakProfile({ categoryStats = [], minSample = 3 } = {
         biggestLeak,
         slowest,
         studyHref,
-        trainingHref: `${trainingSpot.href}?source=trivia_leak_profile&leak=${encodeURIComponent(targetCategory)}`,
+        trainingHref: `${trainingSpot.href}${trainingSeparator}source=trivia_leak_profile&leak=${encodeURIComponent(targetCategory)}`,
         trainingLabel: `Practice ${formatLeakCategoryLabel(targetCategory)} In GTO Training`,
     };
 }

@@ -819,9 +819,16 @@ export default function TriviaGame({
 
     const getCategoryName = (category) => {
         const names = {
-            poker_history: 'Poker History', famous_hands: 'Famous Hands',
-            gto_theory: 'GTO Theory', player_profiles: 'Player Profiles',
-            tournament_facts: 'Tournament Facts', rule_knowledge: 'Rules & Etiquette'
+            poker_history: 'Poker History',
+            famous_hands: 'Famous Hands',
+            gto_theory: 'GTO Theory',
+            gto_scenarios: 'GTO Scenarios',
+            mtt_situations: 'MTT Scenarios',
+            cash_game_situations: 'Cash Game',
+            icm_chip_ev: 'ICM And Chip EV',
+            player_profiles: 'Player Profiles',
+            tournament_facts: 'Tournament Facts',
+            rule_knowledge: 'Rules & Etiquette',
         };
         return names[category] || 'General';
     };
@@ -1099,7 +1106,7 @@ export default function TriviaGame({
                     </div>
                 )}
 
-                {/* Post-Answer Reveal Popup Modal — pops directly onto screen with
+                {/* Post-Answer Reveal Popup Modal: pops directly onto screen with
                     matching #SMARTERDESIGN typography, crisp cards, green Next Question,
                     and red Leave And Save so mobile players never have to scroll. */}
                 {!isArcadeMode && canAdvanceQuestion && (() => {

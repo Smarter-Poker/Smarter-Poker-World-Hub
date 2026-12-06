@@ -217,6 +217,10 @@ export default function MixedModePage() {
             && initRequestRef.current === request
             && accountOperationScopeRef.current.isCurrent(operationScope);
         if (identityChanged) {
+            if (advanceTimeoutRef.current) {
+                clearTimeout(advanceTimeoutRef.current);
+                advanceTimeoutRef.current = null;
+            }
             startOperationRef.current = null;
             forceNewStartRef.current = false;
             answerOperationRef.current = null;
@@ -1027,6 +1031,7 @@ export default function MixedModePage() {
                                                 selectedAnswer={selectedAnswer}
                                                 correctIndex={verdict ? verdict.correctDisplayIndex : null}
                                                 showResult={showResult}
+                                                disabled={selectedAnswer !== null || showResult}
                                                 onSelect={gradeAnswer}
                                             />
                                         ))}

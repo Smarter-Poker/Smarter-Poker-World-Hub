@@ -531,80 +531,96 @@ export default function TriviaHubPage({ modeAvailability }) {
                     {!authLoading && !userId ? (
                         <GuestSampleQuizCard tournamentsEnabled={modeAvailability?.tournaments === true} />
                     ) : null}
-                    <section
-                        data-trivia-public-quiz-strip="true"
-                        aria-label="Free Poker Quizzes"
-                        style={{
-                            marginTop: 18,
-                            padding: '16px 18px',
-                            borderRadius: 12,
-                            background: '#0a1829',
-                            border: '1px solid #445e77',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 10,
-                        }}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
-                                Free Topic Poker Quizzes
-                            </h2>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: 12, color: '#bdd0e2' }}>
-                                    Zero Sign-In Required | Instant Explanations
-                                </span>
-                                <Link
-                                    href="/hub/trivia/quiz"
-                                    prefetch={false}
-                                    data-quiz-library-link="true"
-                                    style={{
-                                        fontSize: 12,
-                                        fontWeight: 700,
-                                        color: '#86daff',
-                                        textDecoration: 'none',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        minHeight: 44,
-                                        padding: '0 4px',
-                                    }}
-                                >
-                                    Browse Full Quiz Library
-                                </Link>
-                            </div>
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                            {listPublicQuizTopics().map((topic) => (
-                                <Link
-                                    key={topic.slug}
-                                    href={`/hub/trivia/quiz/${topic.slug}`}
-                                    prefetch={false}
-                                    style={{
-                                        minHeight: 44,
-                                        padding: '8px 12px',
-                                        borderRadius: 8,
-                                        background: '#050607',
-                                        border: '1px solid #445e77',
-                                        color: '#86daff',
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        textDecoration: 'none',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                    }}
-                                >
-                                    {topic.title}
-                                </Link>
-                            ))}
-                        </div>
-                    </section>
+                    {(() => {
+                        const allPublicTopics = listPublicQuizTopics();
+                        const featuredPublicTopics = allPublicTopics.slice(0, 6);
+                        return (
+                            <section
+                                className="smarterdesign sd-panel"
+                                data-trivia-public-quiz-strip="true"
+                                aria-label="Free Poker Quizzes"
+                                style={{
+                                    maxWidth: 1100,
+                                    margin: '16px auto 0',
+                                    padding: '16px 18px',
+                                    borderRadius: 12,
+                                    background: '#0a1829',
+                                    border: '1px solid #445e77',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 12,
+                                }}
+                            >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                                    <div>
+                                        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
+                                            Free Topic Poker Quizzes ({allPublicTopics.length} Topics)
+                                        </h2>
+                                        <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                            Zero Sign-In Required | Instant Explanations
+                                        </span>
+                                    </div>
+                                    <Link
+                                        href="/hub/trivia/quiz"
+                                        prefetch={false}
+                                        data-quiz-library-link="true"
+                                        className="sd-button sd-primary"
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '0 14px',
+                                            fontSize: 13,
+                                            fontWeight: 700,
+                                            color: '#f2f7ff',
+                                            background: '#0c4ea9',
+                                            border: '1px solid #86daff',
+                                            borderRadius: 8,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                        }}
+                                    >
+                                        Browse All {allPublicTopics.length} Free Quizzes
+                                    </Link>
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 8 }}>
+                                    {featuredPublicTopics.map((topic) => (
+                                        <Link
+                                            key={topic.slug}
+                                            href={`/hub/trivia/quiz/${topic.slug}`}
+                                            prefetch={false}
+                                            style={{
+                                                minHeight: 44,
+                                                padding: '8px 12px',
+                                                borderRadius: 8,
+                                                background: '#040d18',
+                                                border: '1px solid #445e77',
+                                                color: '#86daff',
+                                                fontSize: 13,
+                                                fontWeight: 600,
+                                                textDecoration: 'none',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                justifyContent: 'center',
+                                                gap: 2,
+                                            }}
+                                        >
+                                            <span style={{ color: '#f2f7ff', fontWeight: 700 }}>{topic.title}</span>
+                                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>{topic.educationalLevel || 'Intermediate'} | 5 Questions</span>
+                                        </Link>
+                                    ))}
+                                </div>
+                            </section>
+                        );
+                    })()}
                     {userId && !authLoading ? (
                         <section
+                            className="smarterdesign sd-panel"
                             aria-label="Today's Trivia Checklist"
                             data-trivia-daily-checklist="true"
                             style={{
                                 maxWidth: 1100,
-                                margin: '14px auto 0',
-                                padding: '14px 16px',
+                                margin: '16px auto 0',
+                                padding: '16px 18px',
                                 borderRadius: 12,
                                 background: '#0a1829',
                                 border: '1px solid #445e77',
@@ -760,7 +776,7 @@ export default function TriviaHubPage({ modeAvailability }) {
 
 /**
  * Keep the lobby capability display on the same server-only controls as the
- * destination routes. No private environment value is serialized—only the
+ * destination routes. No private environment value is serialized; only the
  * two resolved booleans required to render an accurate launch state.
  */
 export function getServerSideProps({ res } = {}) {

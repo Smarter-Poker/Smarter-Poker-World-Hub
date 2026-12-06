@@ -196,6 +196,29 @@ export default function TriviaStudyDeck() {
     const [drillCompleted, setDrillCompleted] = useState(false);
     const autoDrillAppliedKeyRef = useRef('');
     const loadedCategoryRef = useRef('all');
+    const prevUserIdRef = useRef(null);
+
+    const hydrateFromOfflineCache = useCallback((category) => {
+        const activeUid = avatarUser?.id || getAuthUser()?.id || null;
+        const cached = activeUid ? loadOfflineStudyDeck(activeUid) : { items: [] };
+        if (cached.items.length === 0) return false;
+        const counts = {};
+        for (const item of cached.items) {
+            const cat = String(item?.category || 'other');
+            counts[cat] = (counts[cat] || 0) + 1;
+        }
+        const filtered = category && category !== 'all'
+            ? cached.items.filter((item) => item?.category === category)
+            : cached.items;
+        loadedCategoryRef.current = category || 'all';
+        setItems(filtered);
+        setCategoryCounts(counts);
+        setTotalMissed(cached.items.length);
+        setCurrentIndex(0);
+        setIsFlipped(false);
+        setLoadError('');
+        return true;
+    }, [avatarUser?.id]);
 
     const loadDeck = useCallback(async (category, cancelled) => {
         setLoadError('');
@@ -213,9 +236,13 @@ export default function TriviaStudyDeck() {
                 setIsLoading(false);
                 return;
             }
-            const payload = await resp.json();
+            const payload = await resp.json().catch(() => null);
             if (cancelled()) return;
             if (!resp.ok || !payload?.success) {
+                if (resp.status >= 500 && hydrateFromOfflineCache(category)) {
+                    setIsLoading(false);
+                    return;
+                }
                 setLoadError('We Could Not Load Your Missed Questions Deck Right Now. Please Try Again.');
                 setIsLoading(false);
                 return;
@@ -233,28 +260,23 @@ export default function TriviaStudyDeck() {
             setIsFlipped(false);
         } catch (_err) {
             if (!cancelled()) {
-                const activeUid = avatarUser?.id || getAuthUser()?.id || null;
-                const cached = activeUid ? loadOfflineStudyDeck(activeUid) : { items: [] };
-                if (cached.items.length > 0) {
-                    setItems(cached.items);
-                    setTotalMissed(cached.items.length);
-                    setLoadError('');
-                } else {
+                if (!hydrateFromOfflineCache(category)) {
                     setLoadError('We Could Not Load Your Missed Questions Deck Right Now. Please Try Again.');
                 }
             }
         } finally {
             if (!cancelled()) setIsLoading(false);
         }
-    }, [avatarUser?.id]);
+    }, [avatarUser?.id, hydrateFromOfflineCache]);
 
     const studyQuery = useMemo(
         () => resolveStudyQueryParams(router.isReady ? {
             queue: router.query?.queue,
+            tab: router.query?.tab,
             category: router.query?.category,
             drill: router.query?.drill,
         } : null),
-        [router.isReady, router.query?.category, router.query?.drill, router.query?.queue],
+        [router.isReady, router.query?.category, router.query?.drill, router.query?.queue, router.query?.tab],
     );
 
     useEffect(() => {
@@ -263,16 +285,20 @@ export default function TriviaStudyDeck() {
             setStudyMode('revenge_queue');
             setCurrentIndex(0);
             setIsFlipped(false);
+        } else if (studyQuery.tab) {
+            setStudyMode(studyQuery.tab);
+            setCurrentIndex(0);
+            setIsFlipped(false);
         }
         if (studyQuery.category) {
             setCategoryFilter(studyQuery.category);
-            if (studyQuery.queue !== 'revenge') {
+            if (studyQuery.queue !== 'revenge' && !studyQuery.tab) {
                 setStudyMode('all');
             }
             setCurrentIndex(0);
             setIsFlipped(false);
         }
-    }, [router.isReady, studyQuery.category, studyQuery.queue]);
+    }, [router.isReady, studyQuery.category, studyQuery.queue, studyQuery.tab]);
 
     useEffect(() => {
         if (avatarLoading) return undefined;
@@ -280,7 +306,10 @@ export default function TriviaStudyDeck() {
         const cancelled = () => stopped;
         const resolved = avatarUser || getAuthUser();
         if (!resolved?.id) {
-            if (userId) clearOfflineStudyCache(userId);
+            if (prevUserIdRef.current) {
+                clearOfflineStudyCache(prevUserIdRef.current);
+                prevUserIdRef.current = null;
+            }
             setUserId(null);
             setItems([]);
             setMasteredIds([]);
@@ -301,6 +330,10 @@ export default function TriviaStudyDeck() {
             setIsLoading(false);
             return () => { stopped = true; };
         }
+        if (prevUserIdRef.current && prevUserIdRef.current !== resolved.id) {
+            clearOfflineStudyCache(prevUserIdRef.current);
+        }
+        prevUserIdRef.current = resolved.id;
         setUserId((prev) => {
             if (prev !== resolved.id) {
                 setMasteredIds([]);
@@ -828,6 +861,33 @@ export default function TriviaStudyDeck() {
                                                     : `Question ${drillIndex + 1} Of ${drillQuestions.length}`}
                                             </span>
                                         </div>
+                                        {drillQuestions.length > 0 ? (
+                                            <div
+                                                role="progressbar"
+                                                aria-label="Practice Drill Progress"
+                                                aria-valuemin={0}
+                                                aria-valuemax={drillQuestions.length}
+                                                aria-valuenow={drillCompleted ? drillQuestions.length : Math.min(drillQuestions.length, drillResults.length)}
+                                                style={{
+                                                    width: '100%',
+                                                    height: '6px',
+                                                    borderRadius: '999px',
+                                                    background: '#040d18',
+                                                    border: '1px solid #243951',
+                                                    overflow: 'hidden',
+                                                    marginBottom: '10px',
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        width: `${Math.round(((drillCompleted ? drillQuestions.length : drillResults.length) / drillQuestions.length) * 100)}%`,
+                                                        height: '100%',
+                                                        background: drillCompleted ? '#4ade80' : '#1981ec',
+                                                        borderRadius: '999px',
+                                                    }}
+                                                />
+                                            </div>
+                                        ) : null}
 
                                         {drillCompleted ? (
                                             <article className="study-card study-drill__summary" aria-label="Practice Drill Summary">
@@ -1032,8 +1092,8 @@ export default function TriviaStudyDeck() {
                                             </div>
                                         ) : null}
 
-                                        <div className="study-session-bar" role="status" aria-live="polite">
-                                            <span className="study-session-bar__count">
+                                        <div className="study-session-bar">
+                                            <span className="study-session-bar__count" role="status" aria-live="polite">
                                                 Session Mastery: {formatTriviaDisplayNumber(sessionMasteredInDeck)} Of {formatTriviaDisplayNumber(items.length)} Got It
                                                 {!online ? ' · Saved On Device (Offline)' : ''}
                                             </span>

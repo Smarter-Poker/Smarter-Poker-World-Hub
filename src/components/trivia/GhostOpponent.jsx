@@ -96,7 +96,13 @@ export default function GhostOpponent({
         setOpponentCorrect(null);
         setShowReaction(false);
 
-        const delay = answerDelayFor(questionDifficulty);
+        const splitElapsed = Number(friendGhostRef.current?.perQuestionOutcomes?.[currentQuestionIndex]?.elapsedMs);
+        const avgGhostMs = Number(friendGhostRef.current?.avgMsPerQuestion);
+        const delay = Number.isFinite(splitElapsed) && splitElapsed > 0
+            ? Math.max(700, Math.min(7500, Math.round(splitElapsed)))
+            : Number.isFinite(avgGhostMs) && avgGhostMs > 0
+                ? Math.max(700, Math.min(7500, Math.round(avgGhostMs)))
+                : answerDelayFor(questionDifficulty);
         const timer = setTimeout(() => {
             const correct = applyOpponentAnswer(currentQuestionIndex);
             if (correct === null) return;
@@ -149,7 +155,12 @@ export default function GhostOpponent({
     // Printed on the console glass as two label / value rows with an
     // engraved rule between them. No avatar, badge or bar is drawn.
     return (
-        <div className="ghost-opponent" role="group" aria-label={`Head To Head Over ${Math.max(1, totalQuestions)} Questions`}>
+        <div
+            className="ghost-opponent"
+            data-friend-ghost={friendGhost ? 'true' : undefined}
+            role="group"
+            aria-label={`Head To Head Over ${Math.max(1, totalQuestions)} Questions`}
+        >
             <ul className="tc-rows ghost-opponent__rows">
                 <li className="tc-row ghost-opponent__row">
                     <span className="tc-row__label">You</span>
@@ -158,7 +169,9 @@ export default function GhostOpponent({
                     </span>
                 </li>
                 <li className="tc-row ghost-opponent__row">
-                    <span className="tc-row__label ghost-opponent__name">{opponent.name}</span>
+                    <span className={`tc-row__label ghost-opponent__name${friendGhost ? ' tc-ink--cyan' : ''}`}>
+                        {opponent.name}
+                    </span>
                     <span className="tc-row__value ghost-opponent__value">
                         <span className={`ghost-opponent__status ${statusInk}`} aria-live="polite">{opponentStatus}</span>
                         <span className={opponentLeading ? 'tc-ink--green' : 'tc-ink--silver'}>{opponentScore} Correct</span>

@@ -1060,6 +1060,19 @@ const nextConfig = {
 
     return [
       {
+        source: '/((?!embed(?:/|$)).*)',
+        headers: [
+          // [Phase 6.1.14] X-Frame-Options: belt-and-braces clickjacking defense.
+          // CSP `frame-ancestors 'self'` is the modern equivalent (see csp below)
+          // but XFO is still honored by legacy browsers and some embedded webviews.
+          // Scoped off `/embed/*` so embeddable widgets honor CSP frame-ancestors.
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
+        ],
+      },
+      {
         source: '/(.*)',
         headers: [
           // [Phase 6.1.14] HSTS — force HTTPS for 2 years + subdomains + preload
@@ -1071,13 +1084,6 @@ const nextConfig = {
           {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
-          },
-          // [Phase 6.1.14] X-Frame-Options: belt-and-braces clickjacking defense.
-          // CSP `frame-ancestors 'self'` is the modern equivalent (see csp below)
-          // but XFO is still honored by legacy browsers and some embedded webviews.
-          {
-            key: 'X-Frame-Options',
-            value: 'SAMEORIGIN',
           },
           // [Phase 6.1.14] Block MIME sniffing — stops browsers from interpreting
           // a user-uploaded text file as HTML/JS. Critical because we accept avatars,
