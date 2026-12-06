@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import {
     REDDIT_WELCOME_BANNER,
     REDDIT_WELCOME_CHIPS,
+    REDDIT_CHALLENGE_TARGET_CHIPS,
+    REDDIT_CHALLENGE_BONUS_CHIPS,
     accountQualifiesForRedditWelcome,
     isRedditOfferToken,
     redditGrantKey,
@@ -81,18 +83,20 @@ test('a reddit account qualifies once from metadata and nobody else does', () =>
     assert.equal(accountQualifiesForRedditWelcome({ acquisition_utm_source: 'linkedin', growth_reddit_welcome: '0' }), false);
     assert.equal(accountQualifiesForRedditWelcome(null), false);
     assert.equal(redditGrantKey(FRIEND), `reddit_welcome:${FRIEND}`);
-    assert.equal(REDDIT_WELCOME_CHIPS, 2500);
-    assert.equal(REDDIT_WELCOME_BANNER, 'Reddit Welcome Bonus: 2,500 Free Chips When You Join');
+    assert.equal(REDDIT_WELCOME_CHIPS, 25);
+    assert.equal(REDDIT_CHALLENGE_TARGET_CHIPS, 1000);
+    assert.equal(REDDIT_CHALLENGE_BONUS_CHIPS, 2500);
+    assert.equal(REDDIT_WELCOME_BANNER, 'Start with 25 free chips. Grow those chips to 1,000 through play to earn a 2,500-chip bonus.');
 });
 
 test('a play-chip grant pays once and a retry does not disburse again', async () => {
     const store = memoryStore();
     const claim = {
         userId: FRIEND,
-        amount: 2500,
+        amount: REDDIT_WELCOME_CHIPS,
         source: 'reddit_welcome',
         idempotencyKey: redditGrantKey(FRIEND),
-        note: 'Reddit Welcome Bonus: 2,500 play chips',
+        note: 'Reddit welcome grant of 25 play chips',
     };
     const first = await settleGrant(store, claim);
     const second = await settleGrant(store, claim);
@@ -103,6 +107,7 @@ test('a play-chip grant pays once and a retry does not disburse again', async ()
     assert.equal(second.duplicate, true);
     assert.equal(store.calls, 1);
     assert.equal(store.rows.size, 1);
+    assert.equal(store.rows.get(claim.idempotencyKey).amount, 25);
 });
 
 test('a grant that cannot find a club wallet stays pending and retries the same row', async () => {
