@@ -16,6 +16,7 @@ export function MessageInput({
     initialText,
     value,
     onDraftChange,
+    suggestion = '',
     theme: C = defaultTheme 
 }) {
     const [localText, setLocalText] = useState(initialText || '');
@@ -47,6 +48,11 @@ export function MessageInput({
     const inputRef = useRef(null);
     const fileInputRef = useRef(null);
     const gifSearchTimer = useRef(null);
+
+    // Shown only while the box is empty and no media is waiting.
+    const ghostSuggestion = typeof suggestion === 'string' && suggestion.trim() && !String(text || '').trim() && !pendingMedia
+        ? suggestion.trim().slice(0, 200)
+        : '';
 
     const clearPendingMedia = () => {
         if (pendingPreviewUrlRef.current) {
@@ -404,6 +410,36 @@ export function MessageInput({
                 position: 'relative',
             }}
         >
+            {/* A SUGGESTED MESSAGE (owner, 2026-12-05): Club Arena's Add Chips
+                opens the agent's thread with "I Would Like To Add Some More
+                Chips Please" waiting as ghost writing. Tapping it puts it in
+                the box; typing writes your own. Nothing is sent until Send. */}
+            {ghostSuggestion && (
+                <button
+                    type="button"
+                    data-message-suggestion=""
+                    onClick={() => { setText(ghostSuggestion); inputRef.current?.focus(); }}
+                    aria-label={`Use Suggested Message: ${ghostSuggestion}`}
+                    style={{
+                        display: 'block',
+                        width: 'calc(100% - 24px)',
+                        margin: '8px 12px 0',
+                        minHeight: 44,
+                        padding: '10px 14px',
+                        border: `1px dashed ${C.border}`,
+                        borderRadius: 18,
+                        background: 'transparent',
+                        color: C.textSec || C.text,
+                        fontStyle: 'italic',
+                        fontSize: 15,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        touchAction: 'manipulation',
+                    }}
+                >
+                    {ghostSuggestion}
+                </button>
+            )}
             {mediaError && (
                 <div role="alert" style={{
                     display: 'flex',
@@ -681,7 +717,7 @@ export function MessageInput({
                     onChange={handleChange}
                     onKeyDown={handleKeyDown}
                     onPaste={handlePaste}
-                    placeholder={pendingMedia ? 'Add A Caption...' : 'Aa'}
+                    placeholder={pendingMedia ? 'Add A Caption...' : ghostSuggestion || 'Aa'}
                     aria-label={pendingMedia ? 'Add A Caption' : 'Message'}
                     maxLength={2000}
                     disabled={disabled}
