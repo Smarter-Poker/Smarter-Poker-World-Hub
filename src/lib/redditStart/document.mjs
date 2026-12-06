@@ -84,37 +84,6 @@ function signupForm(opts) {
   </form>`;
 }
 
-function profilePanel() {
-  return `<form class="panel" id="profile-form" hidden>
-    <h2>Finish Your Player Profile</h2>
-    <p class="sub">Same Details As A Normal Account. Skip If You Want To Add Them Later.</p>
-    <label class="field" for="start-first">First Name</label>
-    <input id="start-first" name="given-name" type="text" autocomplete="given-name" required>
-    <label class="field" for="start-last">Last Name</label>
-    <input id="start-last" name="family-name" type="text" autocomplete="family-name" required>
-    <label class="field" for="start-birth-month">Birth Month</label>
-    <input id="start-birth-month" name="bmonth" type="text" inputmode="numeric" autocomplete="bday-month" required>
-    <label class="field" for="start-birth-day">Birth Day</label>
-    <input id="start-birth-day" name="bday" type="text" inputmode="numeric" autocomplete="bday-day" required>
-    <label class="field" for="start-birth-year">Birth Year</label>
-    <input id="start-birth-year" name="byear" type="text" inputmode="numeric" autocomplete="bday-year" required>
-    <label class="field" for="start-city">City</label>
-    <input id="start-city" name="address-level2" type="text" autocomplete="address-level2" required>
-    <label class="field" for="start-state">State</label>
-    <input id="start-state" name="address-level1" type="text" autocomplete="address-level1" maxlength="2">
-    <label class="field" for="start-country-mode">Location</label>
-    <select id="start-country-mode">
-      <option value="us">United States</option>
-      <option value="outside">Outside The United States</option>
-    </select>
-    <label class="field" for="start-country">Country</label>
-    <input id="start-country" name="country-name" type="text" autocomplete="country-name">
-    <p id="profile-error" class="error" role="alert" hidden></p>
-    <button type="submit" class="hit primary" id="save-profile">Save Profile</button>
-    <button type="button" class="hit secondary" id="skip-profile">Skip For Now</button>
-  </form>`;
-}
-
 function bonusConfirmationPanel() {
   return `<div class="panel" id="bonus-panel" hidden>
     <p class="bonus-badge is-unlocked" id="bonus-status-badge">Reddit Welcome Bonus Activated</p>
@@ -285,7 +254,6 @@ export function renderStartSignupDocument(opts) {
   <div class="panel" id="account-panel">
     ${signupForm(opts)}
   </div>
-  ${profilePanel()}
   ${bonusConfirmationPanel()}`;
 
   return shellHtml({
