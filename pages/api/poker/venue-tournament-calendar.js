@@ -68,8 +68,9 @@ async function handler(req, res) {
     // per-request work above could be repeated freely.
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    // Cache: fresh 5 min, stale 30 min (tournament schedules don't change hourly)
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+    // Default to non-cacheable until validation and DB queries succeed so
+    // 400/404/500 responses can never poison the CDN cache.
+    res.setHeader('Cache-Control', 'private, no-store');
 
     function safeStr(val) {
         if (Array.isArray(val)) return String(val[0]);
@@ -206,6 +207,8 @@ async function handler(req, res) {
         const maxGtd         = Math.max(0, ...allRows.map(r => r.guaranteed || 0));
         const hasData        = allRows.length > 0;
 
+        // All DB queries succeeded; now emit public CDN cache header.
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
         return sendJsonWithEtag(req, res, {
             success: true,
             venue: {
@@ -244,6 +247,7 @@ async function handler(req, res) {
 
     } catch (err) {
         console.warn('[venue-tournament-calendar] Unhandled error:', err);
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(500).json({ success: false, error: 'Internal server error' });
     }
 }

@@ -426,9 +426,9 @@ export default async function handler(req, res) {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
-      // This was the only GET in this directory with no Cache-Control header, so
-      // every rendered tour card re-ran the whole registry + coordinate build.
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      // Default to private, no-store until schedule data succeeds without degradation
+      // so degraded/fallback payloads never poison the CDN cache.
+      res.setHeader('Cache-Control', 'private, no-store');
 
       try {
           const type = Array.isArray(req.query.type) ? req.query.type[0] : req.query.type;
@@ -611,6 +611,8 @@ export default async function handler(req, res) {
               },
           };
           if (!scheduleDegraded) {
+              res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+              res.setHeader('Vary', 'Accept-Encoding');
               const rawStr = JSON.stringify(payload);
               let h1 = 0x811c9dc5;
               let h2 = 5381;

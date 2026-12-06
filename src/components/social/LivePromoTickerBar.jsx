@@ -25,6 +25,7 @@ function formatCountdown(targetIso, nowMs) {
 export default function LivePromoTickerBar({
   highHandTicker = null,
   tournaments = [],
+  progressiveJackpots = [],
   compact = false,
   highContrast = false,
 }) {
@@ -41,8 +42,12 @@ export default function LivePromoTickerBar({
     (t) => Number(t?.overlay_amount || 0) > 0
   );
   const topOverlay = overlayTournaments.sort((a, b) => Number(b.overlay_amount || 0) - Number(a.overlay_amount || 0))[0] || null;
+  const activeJackpots = (Array.isArray(progressiveJackpots) ? progressiveJackpots : []).filter(
+    (j) => j && Number(j.current_amount || 0) > 0
+  );
+  const topJackpot = activeJackpots[0] || null;
 
-  if (!highHandTicker && !topOverlay) return null;
+  if (!highHandTicker && !topOverlay && !topJackpot) return null;
 
   const countdown = formatCountdown(highHandTicker?.next_payout_at, nowMs);
   const bg = highContrast ? '#000000' : '#0F172A';
@@ -77,6 +82,25 @@ export default function LivePromoTickerBar({
             <Flame size={11} />
             High Hand{highHandTicker.prize_amount ? ` $${Number(highHandTicker.prize_amount).toLocaleString()}` : ''}
             {countdown ? ` · ${countdown}` : ''}
+          </span>
+        )}
+        {topJackpot && (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '3px 8px',
+              borderRadius: 999,
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              color: '#38BDF8',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            <Flame size={11} />
+            {topJackpot.name || 'Bad Beat Jackpot'} ${Number(topJackpot.current_amount).toLocaleString()}
           </span>
         )}
         {topOverlay && (
@@ -177,6 +201,46 @@ export default function LivePromoTickerBar({
                 Next Payout {countdown}
               </span>
             )}
+          </div>
+        </div>
+      )}
+
+      {topJackpot && (
+        <div
+          data-testid="live-jackpot-odometer"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+            paddingTop: highHandTicker ? 8 : 0,
+            borderTop: highHandTicker ? '1px solid #1E293B' : 'none',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '3px 8px',
+                borderRadius: 6,
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#38BDF8',
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              <Flame size={12} />
+              Progressive Jackpot
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#F8FAFC' }}>
+              {topJackpot.name || 'Bad Beat Jackpot'}
+            </span>
+          </div>
+          <div style={{ fontSize: 15, fontWeight: 900, color: '#34D399', fontVariantNumeric: 'tabular-nums' }}>
+            ${Number(topJackpot.current_amount).toLocaleString()}
           </div>
         </div>
       )}

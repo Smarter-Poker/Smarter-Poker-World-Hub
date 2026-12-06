@@ -1717,3 +1717,21 @@
   }
 }
 .rtp-device-owner { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.near-me-feed .nmf-feed-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(56 189 248 / 38%);
+  background-color: rgb(15 23 42 / 86%);
+  color: #e2e8f0;
+  font-size: 13px;
+}
+.near-me-feed .nmf-retry-btn {
+  min-height: 36px;
+  cursor: pointer;
+}

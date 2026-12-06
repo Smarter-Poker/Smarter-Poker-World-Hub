@@ -125,8 +125,9 @@ export default async function handler(req, res) {
   const safeVenueId = venue_id ? venue_id.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 100) : null;
   const safeGameType = game_type ? game_type.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50) : null;
   
-  // CDN cache: fresh for 5min, serve stale up to 10min
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  // Default to non-cacheable until DB queries succeed so error/degraded
+  // responses can never poison the CDN cache.
+  res.setHeader('Cache-Control', 'private, no-store');
   
   try {
     const supabase = getSupabase();
@@ -363,10 +364,12 @@ export default async function handler(req, res) {
       analyzed_at: new Date().toISOString(),
     };
     const { analyzed_at: _omitPeakTs, ...peakHashBase } = peakPayload;
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return sendJsonWithEtag(req, res, peakPayload, { prefix: 'peak', hashSource: peakHashBase });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Peak activity error:', err);
+    res.setHeader('Cache-Control', 'private, no-store');
     // Never echo the raw DB/driver message back to the client.
     res.status(500).json({ error: 'Internal server error' });
   }

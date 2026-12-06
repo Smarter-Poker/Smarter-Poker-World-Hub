@@ -21,7 +21,9 @@ import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
-import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
+import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
+import { getItineraryEventKey } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { readPnmOfflineCache, writePnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import {
   fetchSeries,
   formatRange,
@@ -765,10 +767,21 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       if (retryCount >= 3) return; // max 3 retries for actual network errors
       setTimeout(() => revalidate({ retryCount }), Math.min(1000 * 2 ** retryCount, 30000));
     },
-    fallbackData: typeof window !== 'undefined' && safeId && typeof readPnmOfflineCache === 'function'
-      ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })?.data || undefined
-      : undefined,
   });
+
+  const [offlineSeriesFallback, setOfflineSeriesFallback] = useState(null);
+  useEffect(() => {
+    if (!safeId || swrData) {
+      if (offlineSeriesFallback) setOfflineSeriesFallback(null);
+      return;
+    }
+    if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
+      const cached = typeof readPnmOfflineCache === 'function'
+        ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })
+        : null;
+      if (cached?.data) setOfflineSeriesFallback(cached);
+    }
+  }, [safeId, swrData, error]);
 
   // Bind realtime venue and series updates to cache invalidation
   // BUG FIX: Prevent global DDOS vector where ANY poker_series or poker_venue updated anywhere
@@ -782,11 +795,12 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     // Note: changes to poker_venues or venue_daily_tournaments do not immediately mutate specific series detail caches unless they impact all venues, in which case a hard refresh is preferred or the DB trigger should touch poker_series.
   });
 
-  const series = swrData?.series || null;
-  const results = swrData?.results || [];
-  const leaderboard = swrData?.leaderboard || [];
-  const followerCount = swrData?.followerCount || 0;
-  const activities = swrData?.activities || [];
+  const effectiveSwrData = swrData || offlineSeriesFallback?.data || null;
+  const series = effectiveSwrData?.series || null;
+  const results = effectiveSwrData?.results || [];
+  const leaderboard = effectiveSwrData?.leaderboard || [];
+  const followerCount = effectiveSwrData?.followerCount || 0;
+  const activities = effectiveSwrData?.activities || [];
 
   // Load follow state from localStorage instantly and sync across tabs
   useEffect(() => {
@@ -1268,7 +1282,18 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     });
   };
 
-  const events = sortConfig.key ? sortEvents(rawEvents, sortConfig) : rawEvents;
+  // Stamp stable itinerary keys BEFORE sorting/filtering so filtered/sorted rows
+  // always toggle the exact same event in FestivalItineraryBuilder.
+  const resolveItineraryKey = (evt, fallbackIdx) => (
+    typeof getItineraryEventKey === 'function'
+      ? getItineraryEventKey(evt, fallbackIdx)
+      : String(evt?._itineraryKey ?? evt?.id ?? evt?.event_number ?? fallbackIdx)
+  );
+  const keyedRawEvents = rawEvents.map((e, origIdx) => ({
+    ...e,
+    _itineraryKey: resolveItineraryKey(e, origIdx),
+  }));
+  const events = sortConfig.key ? sortEvents(keyedRawEvents, sortConfig) : keyedRawEvents;
   const eventGames = Array.from(new Set(rawEvents.map(e => e.game_type ? formatGameType(e.game_type) : '').filter(Boolean))).sort();
   const filteredEvents = events.filter(evt => {
     if (eventSearch.trim()) {
@@ -1639,6 +1664,14 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         </PokerNearMePanelShell>
 
         {/* Events Section */}
+        {!swrData && offlineSeriesFallback && typeof VenueOfflineBanner === 'function' && (
+          <VenueOfflineBanner
+            cachedAt={offlineSeriesFallback.cachedAt}
+            isExpired={offlineSeriesFallback.isExpired}
+            entityLabel="Series Schedule"
+            onRetry={() => mutate()}
+          />
+        )}
         <PokerNearMePanelShell className="section-card" bodyClassName="section-card__body">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
             <h2 className="section-title" style={{ marginBottom: 0 }}>
@@ -1728,8 +1761,23 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredEvents.map((evt, i) => {
+                  {filteredEvents.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} style={{ padding: '24px 16px', textAlign: 'center', color: '#cbd5e1', fontSize: '14px' }}>
+                        <div>No Events Match Your Current Filters.</div>
+                        <button
+                          type="button"
+                          className="action-btn"
+                          style={{ marginTop: '10px' }}
+                          onClick={() => { setEventSearch(''); setEventGameFilter('all'); setEventBuyinFilter('all'); setEventGtdOnly(false); }}
+                        >
+                          Reset Event Filters
+                        </button>
+                      </td>
+                    </tr>
+                  ) : filteredEvents.map((evt, i) => {
                     const rowCurrency = safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series);
+                    const stableItineraryKey = resolveItineraryKey(evt, i);
                     // BUG FIX: Use composite key including strict array index to absolutely prevent 
                     // React Fragment key collisions when two events share the same event_number and name.
                     const evtBaseKey = (evt.event_number != null && evt.event_number !== '') ? evt.event_number : i + 1;
@@ -1769,10 +1817,10 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                 type="button"
                                 className="event-remind-btn"
                                 data-testid={`series-event-plan-btn-${i}`}
-                                aria-pressed={itineraryIds.includes(String(evt.id ?? evt.event_number ?? i))}
-                                onClick={(eventObj) => toggleItineraryEvent(evt.id ?? evt.event_number ?? i, eventObj)}
+                                aria-pressed={itineraryIds.includes(stableItineraryKey)}
+                                onClick={(eventObj) => toggleItineraryEvent(stableItineraryKey, eventObj)}
                               >
-                                {itineraryIds.includes(String(evt.id ?? evt.event_number ?? i)) ? 'In Plan' : '+ Plan'}
+                                {itineraryIds.includes(stableItineraryKey) ? 'In Plan' : '+ Plan'}
                               </button>
                               <button
                                 type="button"

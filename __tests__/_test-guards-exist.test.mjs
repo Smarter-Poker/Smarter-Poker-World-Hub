@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
+import './messenger-reactions-shape.test.mjs';
 import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';
@@ -73,6 +74,7 @@ import './pnm-forensic-hardening.law.test.mjs';
 import './pnm-r6-complete-hardening.law.test.mjs';
 import './pnm-phase2-every-page-hardening.law.test.mjs';
 import './pnm-phase3-speed-search-ux-hardening.law.test.mjs';
+import './pnm-phase4-forensic-hardening-and-ui.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -1292,6 +1294,7 @@ import './learn-guides-in-sitemap-20261203.test.mjs';
 // High Hand / tournament overlay tickers, Wall-TV board, incremental Realtime
 // delta patching, player rewards/self-exclusion, and live triangle canary.
 import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
+import './wave4-tablecaptain-player-hub.law.test.mjs';
 // 2026-12-03: GSC sitemap-indexing hygiene (zero-noindex sitemap contract,
 // /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
 // and dynamic sitemap empty-on-failure 503 guard).

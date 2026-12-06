@@ -15,6 +15,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -201,8 +202,18 @@ export default async function handler(req, res) {
 
     // rsvp_yes is a legacy party-row count. Capacity is guest-aware now, so
     // publish a privacy-safe aggregate seat count without exposing RSVP rows.
-    // The request RPC/trigger remains the authoritative placement decision.
-    const upcomingGamesOut = await addPublicHomeGameSeatCounts(supabase, upcomingGames || []);
+    // Also snap/jitter every event's approximate coordinates through the shared
+    // home-game geoPrivacy primitive so raw host coordinates never leak here.
+    const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, upcomingGames || []);
+    const upcomingGamesOut = upcomingGamesWithSeats.map((ev) => {
+      if (ev?.approximate_lat == null || ev?.approximate_lng == null) return ev;
+      const jittered = jitterCoord(ev.id || group.id, ev.approximate_lat, ev.approximate_lng);
+      return {
+        ...ev,
+        approximate_lat: jittered.lat,
+        approximate_lng: jittered.lng,
+      };
+    });
 
     // 4. Recent public posts on the social page
     // audit F-33: this did not destructure `error`, so an RLS change or schema

@@ -125,6 +125,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
     const abortRef = useRef(null);
     const isMounted = useRef(true);
     const [lastRefresh, setLastRefresh] = useState(null);
+    const [feedError, setFeedError] = useState(null);
 
     useEffect(() => {
         isMounted.current = true;
@@ -174,7 +175,10 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
         // skeleton on screen for the sum of all four round trips). Every source keeps
         // its own parsing, filtering and failure handling; one failing never hides
         // the others.
+        const failedSources = [];
+        const attemptedSources = [];
         const loadLiveGames = async (items) => {
+            attemptedSources.push('live_games');
             try {
                 // Live games
                 const liveRes = await fetch('/api/poker/live-games?active=true', { signal });
@@ -212,7 +216,9 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                         });
                     }
                 });
-            } catch { /* continue */ }
+            } catch (err) {
+                if (err?.name !== 'AbortError') failedSources.push('live_games');
+            }
         };
         const loadCheckins = async (items) => {
             try {
@@ -239,6 +245,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                 // load). The window start is floored to the minute so repeat loads
                 // share one CDN-cacheable URL.
                 if (nearbyVenues.length === 0) return;
+                attemptedSources.push('checkins');
                 const sinceParam = new Date(Math.floor(Date.parse(twoHoursAgo) / 60000) * 60000).toISOString();
                 const ids = nearbyVenues.map(v => v.id).join(',');
                 const res = await fetch(`/api/poker/checkins?venue_ids=${ids}&since=${encodeURIComponent(sinceParam)}`, { signal });
@@ -260,7 +267,9 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                         });
                     });
                 });
-            } catch { /* continue */ }
+            } catch (err) {
+                if (err?.name !== 'AbortError') failedSources.push('checkins');
+            }
         };
         const loadTournaments = async (items) => {
             try {
@@ -273,6 +282,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                 // nearMeTournamentRequestPath); no arbitrary row cap.
                 const tourneyPath = nearMeTournamentRequestPath(venues, isWithinRadius, computeDistance, hasUserFix);
                 if (!tourneyPath) return;
+                attemptedSources.push('tournaments');
                 const tourneyRes = await fetch(tourneyPath, { signal });
                 if (!tourneyRes.ok) throw new Error(`Daily tournaments: HTTP ${tourneyRes.status}`);
                 const tourneyData = await tourneyRes.json();
@@ -328,9 +338,12 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                         id: `tournament-${t.id || `${t.venue_id}-${t.start_time}`}`,
                     });
                 });
-            } catch { /* continue */ }
+            } catch (err) {
+                if (err?.name !== 'AbortError') failedSources.push('tournaments');
+            }
         };
         const loadPromotions = async (items) => {
+            attemptedSources.push('promotions');
             try {
                 // Promotions
                 const promoRes = await fetch('/api/poker/promotions?limit=30', { signal });
@@ -362,7 +375,9 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                         });
                     }
                 });
-            } catch { /* continue */ }
+            } catch (err) {
+                if (err?.name !== 'AbortError') failedSources.push('promotions');
+            }
         };
 
         const sourceItems = [[], [], [], []];
@@ -377,9 +392,19 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
         if (!isMounted.current || ac.signal.aborted) return;
         // Sort by time descending
         items.sort((a, b) => new Date(b.sortTime || b.time) - new Date(a.sortTime || a.time));
+        const allFailed = attemptedSources.length > 0 && failedSources.length >= attemptedSources.length;
+        setFeedError(
+            allFailed
+                ? 'Live Activity Sources Are Temporarily Unavailable. Retry To Reload.'
+                : failedSources.length > 0
+                    ? `Some Live Sources Could Not Load (${failedSources.length} Of ${attemptedSources.length}).`
+                    : null
+        );
         setFeedItems(items);
         setLoading(false);
-        setLastRefresh(new Date());
+        if (!allFailed) {
+            setLastRefresh(new Date());
+        }
     // feedKey stands in for `venues`: the fetch reads the latest list through
     // venuesRef and re-runs only when the nearby venue set really changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -432,7 +457,20 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
             {/* Feed */}
             {loading && <FeedSkeleton count={4} />}
 
-            {!loading && filteredItems.length === 0 && (
+            {!loading && feedError && (
+                <div role="alert" data-testid="nmf-feed-error" className="nmf-feed-error">
+                    <span>{feedError}</span>
+                    <button
+                        type="button"
+                        className="nmf-chip nmf-retry-btn"
+                        onClick={() => { setLoading(true); fetchFeed(); }}
+                    >
+                        Retry Feed
+                    </button>
+                </div>
+            )}
+
+            {!loading && filteredItems.length === 0 && !feedError && (
                 <div className="nmf-empty">
                     <div className="nmf-empty-icon">
                         <PokerNearMeConsoleIcon name="location" className="pnm-console-tool__state-icon" />
