@@ -1111,6 +1111,12 @@
       "sha256": "9430090daa7b5d4b5705f4694491536d991cb5df60a6e80542e9be4c2bc9c0c8",
       "installedVersion": "20261206170000",
       "installedName": "training_cache_stamp_hydrates_event_counters"
+    },
+    {
+      "path": "supabase/migrations/20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql",
+      "sha256": "668b1dc4d1334757e7faa6145cf0d2e0b5dfe26298244e6cffcba8a04febe803",
+      "installedVersion": "20261206190500",
+      "installedName": "training_cache_soft_quarantine_and_fast_drift_audit"
     }
   ]
 }
