@@ -12,12 +12,9 @@ import {
 import { validatePassword, validatePasswordLocal } from './lib/passwordStrength.js';
 import { uaFamily } from './lib/inAppBrowser.mjs';
 import {
-  birthdateError,
   cleanAlias,
-  followupMetadata,
   isQaEmail,
   oauthAuthorizeUrl,
-  profilePatchFromMetadata,
 } from './lib/account.mjs';
 
 const SESSION_KEY = 'sp_start_session_v1';
@@ -472,98 +469,6 @@ function bootSignup(config) {
     }
   });
 
-  let pendingBonus = null;
-
-  function openProfile(bonus) {
-    pendingBonus = bonus || null;
-    hide('account-panel');
-    const form = document.getElementById('profile-form');
-    if (form) form.hidden = false;
-    const title = document.querySelector('h1');
-    if (title) title.textContent = 'Finish Your Player Profile';
-    document.getElementById('start-first')?.focus();
-  }
-
-  function finishProfile() {
-    const form = document.getElementById('profile-form');
-    if (form) form.hidden = true;
-    renderBonusConfirmation(pendingBonus);
-  }
-
-  document.getElementById('skip-profile')?.addEventListener('click', () => finishProfile());
-
-  document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const year = document.getElementById('start-birth-year').value.trim();
-    const month = document.getElementById('start-birth-month').value.trim();
-    const day = document.getElementById('start-birth-day').value.trim();
-    const dateError = birthdateError(year, month, day);
-    if (dateError) {
-      setError('profile-error', dateError);
-      return;
-    }
-    const outside = document.getElementById('start-country-mode').value === 'outside';
-    const meta = followupMetadata({
-      firstName: document.getElementById('start-first').value,
-      lastName: document.getElementById('start-last').value,
-      city: document.getElementById('start-city').value,
-      outsideUs: outside,
-      state: document.getElementById('start-state').value.trim().toUpperCase(),
-      country: document.getElementById('start-country').value,
-      year,
-      month,
-      day,
-    });
-    if (!meta.first_name || !meta.last_name || !meta.city) {
-      setError('profile-error', 'Enter Your Name And City, Or Skip For Now.');
-      return;
-    }
-    if (!outside && !/^[A-Z]{2}$/.test(meta.state || '')) {
-      setError('profile-error', 'Enter A Two Letter State, Or Choose Outside The United States.');
-      return;
-    }
-    if (outside && !meta.country) {
-      setError('profile-error', 'Enter Your Country, Or Skip For Now.');
-      return;
-    }
-    setError('profile-error', '');
-    const session = readSession();
-    const token = session?.access_token;
-    const userId = session?.user?.id;
-    if (!token || !userId) {
-      finishProfile();
-      return;
-    }
-    try {
-      await authFetch(config, '/auth/v1/user', {
-        method: 'PUT',
-        body: JSON.stringify({ data: meta }),
-      }, token);
-      const patch = profilePatchFromMetadata(meta);
-      let saved = await authFetch(config, `/rest/v1/profiles?id=eq.${userId}`, {
-        method: 'PATCH',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify(patch),
-      }, token);
-      if (!saved.response.ok && patch.birthday) {
-        const withoutBirthday = { ...patch };
-        delete withoutBirthday.birthday;
-        saved = await authFetch(config, `/rest/v1/profiles?id=eq.${userId}`, {
-          method: 'PATCH',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify(withoutBirthday),
-        }, token);
-      }
-      if (!saved.response.ok) {
-        setError('profile-error', 'Could Not Save Your Profile. You Can Skip And Add It Later.');
-        return;
-      }
-      finishProfile();
-    } catch (_) {
-      setError('profile-error', 'The Connection Dropped. Try Save Profile Again, Or Skip For Now.');
-    }
-  });
-
   document.getElementById('account-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const email = document.getElementById('start-email').value.trim().toLowerCase();
@@ -625,7 +530,7 @@ function bootSignup(config) {
       saveSession(json.session);
       await reportSignup(config, { userId: json.user?.id || json.session?.user?.id, email });
       logEvent(config, 'signup_completed');
-      openProfile(json.bonus);
+      renderBonusConfirmation(json.bonus);
     } catch (_) {
       setError('form-error', 'The Connection Dropped. Try Create Your Free Account Again.');
       if (submit) {
