@@ -98,31 +98,85 @@ publication, not these registered production roots or their credential store.
   fewer than 300 slugs (a truncated or failed read), rather than shrinking
   coverage. Laws: `pnm-collectors-follow-the-directory.law`,
   `pnm-all-venues-json-is-retired.law`.
-- **The live-games collector also needs the slug in its map.** It fetches a
-  listed room only through that room's entry in `data/pokeratlas-slug-map.json`
-  (installed with each release). A listed slug the map lacks is not read, and
-  the tournament daemon skips `venue_type` `charity`. When a `pnm_` migration
-  gives a room a new slug, change the map entry in the same delivery; the
-  running collector picks it up at its next release install.
-- **A listed room the collector cannot read is counted in every cycle.** When
-  PokerAtlas redirects a listed room's slug to another room's path, the
-  live-games collector records it in `pokeratlas-room-identity-quarantine.json`
-  and skips it for seven days. An entry binds only its exact slug, name and
-  map, so it stops applying, with no cleanup, as soon as the directory carries
-  the corrected slug. Each cycle's `status_reason` (`scraper_metrics`,
-  `heartbeat.json`, the evidence file, the scraper health page) ends with
-  `listed_rooms_in_identity_quarantine:<n>` and
-  `listed_slugs_absent_from_slug_map:<n>` when either is above zero; the
-  heartbeat and evidence name the quarantined slugs. Neither changes
-  `run_status`. To clear one: open the quarantine file, fetch the old and new
-  PokerAtlas pages, and correct the slug (and the address, if the room's own
-  site confirms a move) in a `pnm_` migration. On 2026-12-02
-  `ccg-poker-burr-ridge` and `windy-city-poker-mokena` were quarantined; the
-  first cycle said `partial`, every later one `success`, and the count stayed
-  in one WARNING line of `runtime.log` until 2026-12-05.
+- **The directory alone is the live-games roster (2026-12-05).** The
+  live-games collector fetches `/poker-room/<slug>/cash-games` for every slug
+  the view returns. Until release `ad125daf` it also required the slug in
+  `data/pokeratlas-slug-map.json`, a crawl of PokerAtlas region pages from
+  2026-08-29 installed with each release: on 2026-12-05 the view held 520
+  slugs and the collector read 471. Of the 49 it never fetched, 46 were not in
+  the crawl (Binion's, Sahara, The D, Prime Social, Texas Card House Austin)
+  and 3 were in it under an activity-feed caption instead of a name (Texas
+  Card House Dallas, Encore Boston Harbor, Chasers Salem). The file is now
+  labels only (PokerAtlas's display name and discovery region for a slug it
+  holds cleanly); a listed slug without a label is named as the directory
+  names it, and a missing or damaged file removes labels, not rooms. A new
+  slug in a `pnm_` migration needs no file change. Fetched one by one on
+  2026-12-05, those 49 slugs answered: 4 with cash games, 21 with PokerAtlas's
+  "no cash game information" page, 21 with 404, 2 with a redirect to another
+  room's path, 1 (`offsuit-poker-lounge-houston`) with its own page under a
+  shortened title. Each of those is an answer the collector records (rows,
+  the seven-day no-cash cache, the identity quarantine); none is skipped.
+  The tournament daemon still skips `venue_type` `charity`.
+  `test_every_listed_slug_is_read_whether_or_not_the_slug_map_has_it`,
+  `test_a_missing_or_damaged_slug_map_does_not_shrink_the_roster`
+  (`scripts/test_pokeratlas_persistence.py`); the law
+  `pnm-collectors-follow-the-directory.law.test.mjs`.
+- **A page is the requested room when PokerAtlas says so.** The collector
+  accepts a response whose canonical link is the requested
+  `/poker-room/<slug>/cash-games` path. Without one it compares the title and
+  h1 with the name it holds and with the words of the slug, and either is
+  enough. Wording alone refused `offsuit-poker-lounge-houston` (title "Offsuit
+  Houston, TX Cash Game Information", h1 "Offsuit Poker Lounge"); a refusal
+  that is not a redirect holds the sweep cursor on that room every cycle.
+  `test_a_page_whose_canonical_link_names_the_requested_room_is_that_room`,
+  `test_a_room_named_by_the_directory_is_recognised_by_its_pokeratlas_slug`.
+- **A listed slug the collector cannot read is counted in every cycle.** When
+  PokerAtlas redirects a listed slug to another room's path, the live-games
+  collector records it in `pokeratlas-room-identity-quarantine.json` and skips
+  it for seven days. An entry binds only its exact slug, name and roster, so
+  it stops applying, with no cleanup, as soon as the directory carries the
+  corrected slug (the two entries of 2026-12-02 stopped binding at the first
+  cycle after migration `20261205233453`; the file is never pruned and an
+  entry that binds nothing is only a record). A slug a data-truth rule
+  refuses (numeric, on the non-US or non-production lists, a room with no
+  name) is named in `listed_slugs_refused`. Each cycle's `status_reason`
+  (`scraper_metrics`, `heartbeat.json`, the evidence file, the scraper health
+  page) ends with `listed_slugs_in_identity_quarantine:<n>`,
+  `listed_slugs_refused:<n>` and `listed_rooms_unresolved:<n>` when above
+  zero; the heartbeat and evidence name the slugs. A room with two slugs is
+  unresolved only when neither can be read, so an alias that redirects to the
+  room's own other slug is counted as a quarantined slug and not as an
+  unresolved room. None of these changes `run_status`. To clear one: open the
+  quarantine file, fetch the old and new PokerAtlas pages, and correct the
+  slug (and the address, if the room's own site confirms a move) in a `pnm_`
+  migration. On 2026-12-02 `ccg-poker-burr-ridge` and
+  `windy-city-poker-mokena` were quarantined; the first cycle said `partial`,
+  every later one `success`, and the count stayed in one WARNING line of
+  `runtime.log` until 2026-12-05.
   `test_a_quarantined_listed_room_is_counted_in_every_cycle_record`,
-  `test_a_listed_slug_the_map_does_not_have_is_counted_not_silently_dropped`
-  (`scripts/test_pokeratlas_persistence.py`).
+  `test_a_listed_slug_a_data_truth_rule_refuses_is_named_and_counted`.
+- **Every cycle record says when the whole roster was last read.** A cycle
+  reads one nine-minute slice and reports on that slice, so a collector that
+  kept re-reading the first slice reported `success` with saved rows every
+  time. `pokeratlas-sweep-state.json` now carries, beside the cursor, what
+  each slug of the sweep in flight answered and a summary of the last sweep
+  that reached the end of the roster. The heartbeat and the evidence file
+  carry it as `full_sweep`: `status` (`current`, `awaiting_first_full_sweep`,
+  `overdue`), `last_completed_at`, `hours_since_last_full_sweep`,
+  `rooms_checked`, `rooms_unresolved`, `rooms_unresolved_by_cause`,
+  `slugs_by_outcome`, and `in_flight` (slugs answered so far, and `pinned`:
+  the slug the cursor is held on and for how many cycles). The same records
+  carry `listed_rooms`, `listed_rooms_unresolved` and its causes
+  (`quarantined`, `refused`, `erroring`) for the current cycle. A full sweep
+  takes five or six cycles (about two and a half hours); after six hours
+  without one `status` is `overdue` and `status_reason` ends with
+  `full_sweep_overdue_hours:<n>`. It does not change `run_status`, and
+  nothing polls it: it is read where the cycle record is read. The memory of
+  the last full sweep survives a new sweep, a changed roster and a reset
+  cursor; a release older than this one rewrites the file without it.
+  `test_repeating_the_first_batch_keeps_writing_while_the_full_sweep_goes_overdue`,
+  `test_a_completed_sweep_states_the_rooms_it_checked_and_the_rooms_it_could_not`,
+  `test_a_room_that_holds_the_cursor_is_named_and_counted_as_erroring`.
 - **One event is one row.** `venue_daily_tournaments.start_time` is part of
   the upsert key, so a BEFORE trigger (`trg_pnm_vdt_canonical_start_time`)
   writes every time as `H:MMAM`/`H:MMPM`, and the tournament daemon applies the

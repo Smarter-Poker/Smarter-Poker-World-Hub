@@ -29,7 +29,7 @@ FLEET = '01a09b86-5ba8-7290-8657-1041f13dd3ca'
 class RuntimeProof(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.base = Path(self.tmp.name)
+        self.base = Path(self.tmp.name).resolve()
         self.root = self.base / 'runtime'
         self.root.mkdir()
         self.state = self.base / 'state'
