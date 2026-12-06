@@ -168,6 +168,10 @@ test('signup metadata matches the normal account shape and skips phone verificat
     nowIso: '2026-12-06T18:00:00.000Z',
   });
   assert.equal(meta.poker_alias, 'BubbleAce');
+  assert.equal(meta.signup_exact_alias, true);
+  const protectedAlias = emailSignupMetadata({ alias: 'MyHandle', touch: { poker_alias: 'OtherHandle', signup_exact_alias: false } });
+  assert.equal(protectedAlias.poker_alias, 'MyHandle');
+  assert.equal(protectedAlias.signup_exact_alias, true);
   assert.equal(meta.phone, null);
   assert.equal(meta.phone_verified, false);
   assert.equal(meta.phone_prompt_dismissed_at, '2026-12-06T18:00:00.000Z');
@@ -222,8 +226,9 @@ test('/start landing HTML is noindex, Title Case, quiz first then CTA to /start/
   assert.match(html, /No Buy-In Necessary/);
   assert.match(html, new RegExp(BONUS_HEADLINE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(html, /href="\/start\/signup\?utm_source=reddit"/);
-  assert.match(html, /bubble-quiz\.webp/);
-  assert.match(html, /width="640" height="334"/);
+  assert.match(html, /src="\/images\/bridge\/glass-bridge-scene-620\.webp" width="620" height="570"/);
+  assert.match(html, /id="prompt-bubble-survival"[^>]*>You Are Short On Chips Near The Bubble/);
+  assert.match(html, /electric-blue-cta-skin\.webp/);
   assert.ok(html.indexOf('id="quiz"') < html.indexOf('id="start-cta"'), 'Quiz hand must appear before bottom CTA');
   assert.equal(html.includes('id="account-form"'), false, '/start landing must not embed the signup form');
   assert.equal(html.includes('\u2014'), false);
@@ -251,6 +256,10 @@ test('/start/signup HTML has exactly 3 fields, no 18+ checkbox, Title Case, and 
     assert.match(html, /for="start-email"/);
     assert.match(html, /for="start-password"/);
     assert.match(html, /for="start-alias"/);
+    for (const [provider, asset] of [['google', 'google-g'], ['facebook', 'facebook-f']]) {
+      const button = html.match(new RegExp(`data-provider="${provider}"[^>]*>([\\s\\S]+?)</button>`));
+      assert.ok(button?.[1].includes(`/images/bridge/${asset}.svg`), provider);
+    }
     assert.equal(html.includes('type="checkbox"'), false, 'No 18+ checkbox on /start/signup');
     assert.match(
       html,
@@ -263,6 +272,9 @@ test('/start/signup HTML has exactly 3 fields, no 18+ checkbox, Title Case, and 
     assert.equal(html.includes('\u2014'), false);
     assert.equal(/\b(jackpot|gambl|casino|win money|bet now|play chips|no real money|no cash value|1 chip = \$1)\b/i.test(html), false);
     assertTitleCaseText(extractVisibleText(html), '/start/signup');
+    const form = html.match(/<form id="account-form"[\s\S]*?<\/form>/);
+    assert.ok(form);
+    assert.equal((form[0].match(/<input\b/g) || []).length, 3, 'The Email, Password And Poker Alias Form Has Exactly Three Fields');
   }
 
   assert.match(inAppAndroid, /intent:\/\/smarter\.poker\/start\/signup/);
@@ -270,11 +282,6 @@ test('/start/signup HTML has exactly 3 fields, no 18+ checkbox, Title Case, and 
   assert.equal(browser.includes('intent://'), false);
   assert.equal(browser.includes('id="copy-link-btn"'), false);
 
-  // Exactly 3 inputs inside #account-form (email, password, alias) in browser mode
-  const formMatch = browser.match(/<form id="account-form"[\s\S]*?<\/form>/);
-  assert.ok(formMatch);
-  const inputCount = (formMatch[0].match(/<input\b/g) || []).length;
-  assert.equal(inputCount, 3, 'Exactly 3 fields (Email, Password, Poker Alias) on /start/signup');
 });
 
 test('Reddit welcome bonus eligibility and abuse prechecks enforce strict rules', () => {
@@ -503,7 +510,7 @@ test('browser copies match the source modules and boot reports the funnel', () =
     'recordFirstTouch',
     'beginOAuthAttribution',
     'withAttributionNonce',
-    'check_username_available',
+    '/api/profile/signup-alias',
     '/api/reddit/start-signup',
     '/api/reddit/claim-welcome-bonus',
     '/api/reddit/sign-up',

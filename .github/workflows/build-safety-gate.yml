@@ -463,6 +463,9 @@ jobs:
           echo "AWARD_V2_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
           "$postgres_bin/postgres" --version
 
+      - name: Verify Unlimited Arena Player Invites
+        run: node --test __tests__/arena-invites-postgres.test.mjs
+
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome

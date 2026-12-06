@@ -42,6 +42,10 @@ const ADMIN_BYPASS_HEADER = geoBlocks.admin_bypass_header || 'x-geo-bypass';
 const AUTH_ALWAYS_ALLOW = [
   '/auth/',
   '/api/auth/',
+  // Referral entry and profile completion are part of account creation.
+  '/i/',
+  '/r/',
+  '/api/profile/signup-details',
   '/api/sms/send-otp',
   '/api/sms/verify-otp',
   '/api/promo/validate-promo-code',

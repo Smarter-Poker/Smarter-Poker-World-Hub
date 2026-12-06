@@ -1,47 +1,36 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import { normalizeArenaInviteCode, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
 
-export async function getServerSideProps({ params }) {
+import { isLinkPreviewBot } from '../../src/lib/clubInvite';
+import { bindSignupReferral, resolveSignupReferralCode, signupHrefForBinding } from '../../src/lib/signupReferralBinding';
+
+export async function getServerSideProps({ params, req, res }) {
+    res.setHeader('Cache-Control', 'private, no-store');
     const code = normalizeArenaInviteCode(params?.code);
     if (!code) return { notFound: true };
-    return { props: { code } };
+    const preview = isLinkPreviewBot(req.headers['user-agent']);
+    const referral = preview ? await resolveSignupReferralCode(code, 'arena') : await bindSignupReferral(req, res, code, 'arena');
+    if (!referral) return { notFound: true };
+    return { props: { arenaCode: referral.kind === 'arena' ? referral.code : null, signupHref: signupHrefForBinding(referral), preview } };
 }
 
-export default function ArenaReferralLanding({ code }) {
+export default function ArenaReferralLanding({ arenaCode, signupHref, preview }) {
     const router = useRouter();
     useEffect(() => {
-        rememberArenaInvite(code);
-        router.replace(`/auth/signup?invite=${encodeURIComponent(code)}`);
-    }, [code, router]);
+        if (preview) return;
+        if (arenaCode) rememberArenaInvite(arenaCode);
+        router.replace(signupHref);
+    }, [arenaCode, signupHref, preview, router]);
 
     return (
         <>
             <Head>
                 <title>Friend Invite - Smarter.Poker</title>
             </Head>
-            <main style={{
-                minHeight: '100vh',
-                background: '#05080d',
-                color: 'var(--sd-white-ink, #f4f8ff)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 24,
-                textAlign: 'center',
-            }}
-            >
-                <div>
-                    <h1 style={{ fontSize: 22, marginBottom: 8 }}>Friend Invite</h1>
-                    <p style={{ color: 'var(--sd-silver, #bdd0e2)' }}>Taking You To Sign Up</p>
-                    <p>
-                        <a href={`/auth/signup?invite=${encodeURIComponent(code)}`} style={{ color: 'var(--sd-ice, #86daff)' }}>
-                            Continue To Sign Up
-                        </a>
-                    </p>
-                </div>
-            </main>
+            <BridgeInviteHandoff title="Friend Invitation" signupHref={signupHref} />
         </>
     );
 }

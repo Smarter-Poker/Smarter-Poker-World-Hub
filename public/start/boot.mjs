@@ -200,14 +200,6 @@ async function reportSignup(config, { userId, email }) {
   return redditPromise;
 }
 
-function authHeaders(config, token) {
-  return {
-    apikey: config.supabaseKey,
-    Authorization: `Bearer ${token || config.supabaseKey}`,
-    'Content-Type': 'application/json',
-  };
-}
-
 function saveSession(session) {
   if (!session || !session.access_token || !session.refresh_token) return null;
   const stored = { ...session };
@@ -229,16 +221,6 @@ function readSession() {
   }
 }
 
-async function authFetch(config, path, options, token) {
-  const url = `${config.supabaseUrl.replace(/\/+$/, '')}${path}`;
-  const response = await fetch(url, {
-    ...options,
-    headers: { ...authHeaders(config, token), ...(options.headers || {}) },
-  });
-  const json = await response.json().catch(() => ({}));
-  return { response, json };
-}
-
 function show(id) {
   const node = document.getElementById(id);
   if (node) node.hidden = false;
@@ -258,8 +240,8 @@ function setError(id, message) {
 
 function renderBonusConfirmation(bonus) {
   hide('account-panel');
+  document.body.dataset.result = bonus?.granted ? 'granted' : 'withheld';
   const title = document.querySelector('h1');
-  const badge = document.getElementById('bonus-status-badge');
   const heading = document.getElementById('bonus-heading');
   const summary = document.getElementById('bonus-summary');
   const rewards = document.getElementById('bonus-rewards');
@@ -268,25 +250,20 @@ function renderBonusConfirmation(bonus) {
   const chipsItem = document.getElementById('reward-chips');
 
   if (bonus && bonus.granted) {
-    if (title) title.textContent = 'Reddit Welcome Bonus Unlocked';
-    if (badge) {
-      badge.textContent = 'Reddit Welcome Bonus Activated';
-      badge.hidden = false;
-    }
+    if (title) title.textContent = 'Reddit Bonus Unlocked';
     if (heading) heading.textContent = 'Welcome To Smarter.Poker';
     if (summary) {
-      summary.textContent = 'Your Account Is Active And Signed In Right Now. No Email Or Phone Verification Needed.';
+      summary.textContent = 'Your Account Is Active. Your Rewards Are Ready.';
     }
-    if (vipItem) vipItem.textContent = `${bonus.vipDays || 30} Days Free VIP Active`;
-    if (diamondsItem) diamondsItem.textContent = `${bonus.diamonds || 500} Diamonds Added To Your Balance`;
-    if (chipsItem) chipsItem.textContent = `${bonus.chips || 25} Chips Added In Kings Club`;
+    if (vipItem) vipItem.textContent = String(bonus.vipDays || 30);
+    if (diamondsItem) diamondsItem.textContent = String(bonus.diamonds || 500);
+    if (chipsItem) chipsItem.textContent = String(bonus.chips || 25);
     if (rewards) rewards.hidden = false;
   } else {
     if (title) title.textContent = 'Your Free Account Is Ready';
-    if (badge) badge.hidden = true;
     if (heading) heading.textContent = 'Welcome To Smarter.Poker';
     if (summary) {
-      summary.textContent = 'Your Account Is Active And Signed In Right Now. Welcome Bonus Is Limited To One Eligible Reddit Signup.';
+      summary.textContent = 'Your Account Is Active. The Welcome Bonus Is Limited To One Eligible Reddit Signup.';
     }
     if (rewards) rewards.hidden = true;
   }
@@ -309,6 +286,7 @@ function bootLanding(config) {
   function showHand(index) {
     hands.forEach((hand, i) => { hand.hidden = i !== index; });
     hide('after-quiz');
+    show('initial-cta');
     handIndex = index;
     answered = false;
   }
@@ -329,8 +307,8 @@ function bootLanding(config) {
     const explain = hand.querySelector('.explain');
     if (feedback) {
       feedback.textContent = picked === answer
-        ? 'That Is The One.'
-        : 'Not This One. Here Is The Idea.';
+        ? 'Correct Decision'
+        : 'Review The Decision';
     }
     if (explain && meta) {
       explain.hidden = false;
@@ -339,6 +317,7 @@ function bootLanding(config) {
     const more = document.getElementById('next-hand');
     if (more) more.hidden = handIndex >= hands.length - 1;
     show('after-quiz');
+    hide('initial-cta');
     if (!viewContentSent) {
       viewContentSent = true;
       trackReddit(config, 'ViewContent', {
@@ -357,6 +336,14 @@ function bootLanding(config) {
   document.getElementById('next-hand')?.addEventListener('click', () => {
     if (handIndex < hands.length - 1) showHand(handIndex + 1);
   });
+}
+
+function passwordHint(check) {
+  if (check.breachCount > 0) return 'This Password Appeared In A Data Breach. Choose A Different Password.';
+  if (/at least/i.test(check.reason || '')) return 'Use At Least 10 Characters.';
+  const maximum = String(check.reason || '').match(/(\d+) characters or fewer/i);
+  if (maximum) return `Use ${maximum[1]} Characters Or Fewer.`;
+  return 'Try A Longer Password Or Combine Several Unrelated Words.';
 }
 
 function bootSignup(config) {
@@ -403,40 +390,49 @@ function bootSignup(config) {
   password?.addEventListener('input', () => {
     const local = validatePasswordLocal(password.value || '');
     if (!password.value) {
-      if (hint) hint.textContent = 'At Least 10 Characters. Strength Must Reach 40.';
+      if (hint) hint.textContent = 'Use A Unique Password With At Least 10 Characters.';
       return;
     }
-    if (hint) hint.textContent = local.ok ? `Strong Enough (${local.entropy}).` : local.reason;
+    if (hint) hint.textContent = local.ok ? 'Your Password Is Strong Enough.' : passwordHint(local);
   });
 
   const aliasInput = document.getElementById('start-alias');
   const aliasStatus = document.getElementById('alias-status');
   let aliasTimer = 0;
   let aliasOk = null;
+  let aliasRevision = 0;
+  function showAliasState(state, text) {
+    if (!aliasStatus) return;
+    aliasStatus.dataset.state = state;
+    aliasStatus.textContent = text;
+    aliasInput.setAttribute('aria-invalid', String(state === 'taken'));
+  }
   aliasInput?.addEventListener('input', () => {
     const alias = cleanAlias(aliasInput.value);
     if (alias !== aliasInput.value) aliasInput.value = alias;
+    const revision = ++aliasRevision;
     aliasOk = null;
     window.clearTimeout(aliasTimer);
     if (alias.length < 3) {
-      if (aliasStatus) aliasStatus.textContent = alias ? 'Use At Least 3 Characters.' : '';
+      showAliasState('idle', alias ? 'Use At Least 3 Characters.' : '');
       return;
     }
-    if (aliasStatus) aliasStatus.textContent = 'Checking Alias...';
+    showAliasState('checking', 'Checking Availability…');
     aliasTimer = window.setTimeout(async () => {
       try {
-        const { response, json } = await authFetch(config, '/rest/v1/rpc/check_username_available', {
+        const response = await fetch('/api/profile/signup-alias', {
           method: 'POST',
-          body: JSON.stringify({ p_username: alias }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pokerAlias: alias }),
         });
-        if (!response.ok) throw new Error('alias');
-        aliasOk = json === true;
-        if (aliasStatus) {
-          aliasStatus.textContent = aliasOk ? 'That Alias Is Available.' : 'That Alias Is Taken.';
-        }
+        const json = await response.json();
+        if (revision !== aliasRevision) return;
+        if (!response.ok || typeof json.available !== 'boolean') throw new Error('Alias Lookup Failed');
+        aliasOk = json.available;
+        showAliasState(aliasOk ? 'available' : 'taken', aliasOk ? 'Available' : 'Not Available');
       } catch (_) {
-        aliasOk = null;
-        if (aliasStatus) aliasStatus.textContent = '';
+        if (revision !== aliasRevision) return;
+        showAliasState('unknown', 'Availability Could Not Be Checked.');
       }
     }, 350);
   });
@@ -454,18 +450,23 @@ function bootSignup(config) {
     button.addEventListener('click', () => startOAuth(button.getAttribute('data-provider')));
   });
 
-  document.getElementById('copy-link-btn')?.addEventListener('click', async () => {
+  document.getElementById('copy-link-btn')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
     const input = document.getElementById('copy-link');
     const status = document.getElementById('copy-status');
     const value = input ? input.value : location.href;
     try {
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
       else throw new Error('clipboard');
-      if (status) status.textContent = 'Link Copied. Open Safari, Paste It, And Go.';
+      hide('manual-copy');
+      button.setAttribute('aria-expanded', 'false');
+      if (status) status.textContent = 'Link Copied. Open Safari And Paste It.';
     } catch (_) {
+      show('manual-copy');
+      button.setAttribute('aria-expanded', 'true');
+      if (status) status.textContent = 'Select The Link, Copy It, Open Safari, And Paste.';
       input?.focus();
       input?.select();
-      if (status) status.textContent = 'Select The Link, Copy It, Open Safari, And Paste.';
     }
   });
 
@@ -482,7 +483,7 @@ function bootSignup(config) {
     }
     const pwCheck = await validatePassword(pw);
     if (!pwCheck.ok) {
-      setError('form-error', pwCheck.reason || 'Choose A Stronger Password.');
+      setError('form-error', passwordHint(pwCheck));
       password?.focus();
       return;
     }
@@ -519,6 +520,12 @@ function bootSignup(config) {
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.ok || !json.session?.access_token) {
+        if (json.code === 'alias_taken' && aliasInput?.value === alias) {
+          ++aliasRevision;
+          aliasOk = false;
+          showAliasState('taken', 'Not Available');
+          aliasInput.focus();
+        }
         setError('form-error', json.error || 'Could Not Create Your Account. Please Try Again.');
         if (submit) {
           submit.disabled = false;

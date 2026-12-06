@@ -19,7 +19,6 @@ import {
 import {
     ARENA_INVITE_BANNER,
     REFERRAL_BONUS_CHIPS,
-    REFERRER_DAILY_CAP,
     evaluateReferral,
     firstHandQualifies,
     inviteCodeForUser,
@@ -86,7 +85,7 @@ test('a reddit account qualifies once from metadata and nobody else does', () =>
     assert.equal(REDDIT_WELCOME_CHIPS, 25);
     assert.equal(REDDIT_CHALLENGE_TARGET_CHIPS, 1000);
     assert.equal(REDDIT_CHALLENGE_BONUS_CHIPS, 2500);
-    assert.equal(REDDIT_WELCOME_BANNER, 'Start with 25 free chips. Grow those chips to 1,000 through play to earn a 2,500-chip bonus.');
+    assert.equal(REDDIT_WELCOME_BANNER, 'Start With 25 Free Chips. Grow Those Chips To 1,000 Through Play To Earn A 2,500-Chip Bonus.');
 });
 
 test('an arena referral grant pays once and a retry does not disburse again', async () => {
@@ -145,20 +144,20 @@ test('a grant that cannot find a club wallet stays pending and retries the same 
     assert.equal(calls, 2);
 });
 
-test('referral guards refuse self invites, a second reward, and the daily cap', () => {
+test('referrals accept distinct players at every volume and refuse self and duplicate invites', () => {
     const open = {
         referrerId: REFERRER,
         refereeId: FRIEND,
         refereeAlreadyClaimed: false,
-        referrerAwardsToday: 0,
-        dailyCap: REFERRER_DAILY_CAP,
     };
     assert.equal(evaluateReferral(open).reason, 'accepted');
     assert.equal(evaluateReferral({ ...open, refereeId: REFERRER.toUpperCase() }).reason, 'self_referral');
     assert.equal(sameAccount(REFERRER, REFERRER.toUpperCase()), true);
     assert.equal(evaluateReferral({ ...open, refereeAlreadyClaimed: true }).reason, 'already_referred');
-    assert.equal(evaluateReferral({ ...open, referrerAwardsToday: 9 }).ok, true);
-    assert.equal(evaluateReferral({ ...open, referrerAwardsToday: REFERRER_DAILY_CAP }).reason, 'daily_cap');
+    for (let i = 1; i <= 100; i += 1) {
+        const refereeId = `22222222-2222-4222-8222-${String(i).padStart(12, '0')}`;
+        assert.equal(evaluateReferral({ ...open, refereeId }).reason, 'accepted');
+    }
     assert.equal(evaluateReferral({ ...open, referrerId: 'not-a-user' }).reason, 'invalid_account');
     const keys = referralGrantKeys(REFERRER, FRIEND);
     const other = referralGrantKeys(OTHER, FRIEND);
@@ -167,7 +166,6 @@ test('referral guards refuse self invites, a second reward, and the daily cap', 
     assert.equal(firstHandQualifies(true), true);
     assert.equal(firstHandQualifies(false), false);
     assert.equal(REFERRAL_BONUS_CHIPS, 1000);
-    assert.equal(REFERRER_DAILY_CAP, 10);
 });
 
 test('arena invite codes are stable, eight characters, and distinct from club invites', () => {
@@ -215,7 +213,11 @@ test('signup, the arena card, and the migration wire the offer without a cash va
     assert.match(sql, /fn_promo_disburse/);
     assert.match(sql, /self_referral/);
     assert.match(sql, /already_referred/);
-    assert.match(sql, /daily_cap/);
+    const binding = readFileSync(new URL('../supabase/migrations/20261206202614_unlimited_arena_player_invites.sql', import.meta.url), 'utf8');
+    assert.match(binding, /ON CONFLICT \(referee_id\) DO NOTHING/);
+    assert.match(binding, /'self_referral'/);
+    assert.doesNotMatch(binding, /'daily_cap'|COUNT\s*\(/i);
+    assert.doesNotMatch(card, /per day|dailyCap/i);
     assert.match(sql, /reddit_founder/);
     assert.match(sql, /fn_sp_player_has_played/);
     assert.match(sql, /1000/);

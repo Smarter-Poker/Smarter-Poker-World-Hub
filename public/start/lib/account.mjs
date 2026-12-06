@@ -58,14 +58,15 @@ export function emailSignupMetadata({
   nowIso = new Date().toISOString(),
 } = {}) {
   const data = {
+    ...touch,
+    ...welcome,
     poker_alias: alias,
+    signup_exact_alias: true,
     phone: null,
     phone_verified: false,
     phone_prompt_dismissed_at: nowIso,
     age_confirmed_18_plus: true,
     terms_accepted_at: nowIso,
-    ...touch,
-    ...welcome,
   };
   if (isQaEmail(email)) data.sp_test_account = true;
   return data;

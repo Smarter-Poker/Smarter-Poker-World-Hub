@@ -47,6 +47,17 @@ function probeEmail(prefix: string): string {
     return `${prefix}-${ts}-${rand}@${PROBE_DOMAIN}`;
 }
 
+test('legacy player and crew links open signup with the original attribution', async ({ request }) => {
+    for (const entry of ['/?ref=1&utm_source=club', '/?ref=KingFish', '/start/signup?ref=SP-56737B', '/start?invite=ZG9YGMZ']) {
+        const response = await request.get(entry, { maxRedirects: 0 });
+        expect(response.status()).toBe(307);
+        const signup = new URL(response.headers().location, response.url());
+        expect(signup.origin).toBe(new URL(response.url()).origin);
+        expect(signup.pathname).toBe('/auth/signup');
+        expect(signup.search).toBe(new URL(response.url()).search);
+    }
+});
+
 test.describe('Real signup — preview-deploy gate', () => {
     let createdUserId: string | null = null;
 
@@ -97,27 +108,23 @@ test.describe('Real signup — preview-deploy gate', () => {
         // 1. Hit /auth/signup directly (not via login.js redirect)
         await page.goto('/auth/signup');
 
-        // 2. Fill the form. Field selectors are based on signup.js as of
-        //    2026-05-03. If the form is restructured, update selectors —
-        //    that's a SIGNAL that signup contract changed and probably
-        //    needs review.
-        const nameRow = page.locator('input[type=text]').first();
-        await nameRow.waitFor({ timeout: 10000 });
+        // Exercise both screens without submitting a second account. The API probe below
+        // creates one test identity and checks provisioning for that identity.
+        await page.getByLabel('First Name', { exact: true }).fill('Gate');
+        await page.getByLabel('Last Name', { exact: true }).fill('Probe');
+        await page.getByLabel('Email Address', { exact: true }).fill(email);
+        await page.getByLabel('Password', { exact: true }).fill(password);
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Profile Details' })).toBeVisible();
+        await page.getByLabel('Birth Month', { exact: true }).selectOption('03');
+        await page.getByLabel('Birth Year', { exact: true }).selectOption('1990');
+        await page.getByLabel('City', { exact: true }).fill('New York');
+        await page.getByLabel('State', { exact: true }).selectOption('NY');
+        await expect(page.getByRole('button', { name: 'Create Free Account' })).toBeDisabled();
+        await page.getByRole('checkbox').check();
+        await expect(page.getByRole('button', { name: 'Create Free Account' })).toBeEnabled();
+        await expect(page.locator('[autocomplete="bday-day"]')).toHaveCount(0);
 
-        // signup.js has firstName + lastName as 2 text inputs side by side.
-        // Use nth-of-type rather than label-text to be robust to copy changes.
-        const textInputs = page.locator('input[type=text]');
-        const inputCount = await textInputs.count();
-
-        // Be defensive — if the form structure changed dramatically, fail
-        // with a clear message rather than a confusing timeout.
-        expect(inputCount, 'Signup form must have at least 4 text inputs (first, last, alias, city)').toBeGreaterThanOrEqual(4);
-
-        // We won't try to fill the entire 12-field form via the UI — that's
-        // brittle. Instead, the previous test confirmed the form RENDERS
-        // (catches the geo-block, missing-file, JS-error class). Now we
-        // exercise the actual signup CALL via the same Supabase REST
-        // endpoint the form would hit, with metadata that mirrors the form.
         const r = await request.post(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/signup`, {
             headers: {
                 apikey: (await page.evaluate(() => (window as any).__NEXT_DATA__?.runtimeConfig?.publicRuntimeConfig?.NEXT_PUBLIC_SUPABASE_ANON_KEY))
@@ -135,6 +142,8 @@ test.describe('Real signup — preview-deploy gate', () => {
                     city: 'NYC',
                     state: 'NY',
                     birth_year: 1990,
+                    birth_month: 3,
+                    age_18_confirmed: true,
                 },
             },
         });

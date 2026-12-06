@@ -10,6 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultSignupNext } from '../src/lib/signupExperience.mjs';
 
+import { signupBirthMonthError, isNewSocialSignup, socialProfileValues } from '../src/lib/signupProfileDetails.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
@@ -19,7 +21,6 @@ const FIELDS = [
   ['email', 'email'],
   ['new-password', 'password'],
   ['bday-month', 'birth-month'],
-  ['bday-day', 'birth-day'],
   ['bday-year', 'birth-year'],
   ['address-level2', 'city'],
   ['address-level1', 'state'],
@@ -34,6 +35,7 @@ test('every signup field has its autocomplete token and every label has htmlFor'
     assert.match(fields, new RegExp(`autoComplete="${token}"`), `${id} is missing autocomplete ${token}`);
     assert.match(fields, new RegExp(`htmlFor=\\{fid\\('${id}'\\)\\}`), `${id} label is not linked`);
   }
+  assert.doesNotMatch(fields, /bday-day|birthDay/, 'birth precision stops at month');
   assert.match(fields, /inputMode="email"/);
   assert.match(fields, /autoCapitalize="none"/);
   assert.match(fields, /autoCorrect="off"/);
@@ -77,5 +79,19 @@ test('Permissions-Policy drops the four unrecognised features', () => {
       assert.ok(!src.includes(`${feature}=`), `${file} still sends ${feature}`);
     }
     assert.match(src, /Permissions-Policy/);
+  }
+});
+
+
+test('birth month rejects underage and malformed values and requires a declaration in the cutoff month', () => {
+  const now = new Date(2026, 5, 17);
+  assert.equal(signupBirthMonthError('06', '2008', true, now), '');
+  assert.ok(signupBirthMonthError('06', '2008', false, now));
+  assert.ok(signupBirthMonthError('07', '2008', true, now));
+  assert.ok(signupBirthMonthError('01', '2009', true, now));
+  assert.equal(signupBirthMonthError('05', '2008', true, now), '');
+  assert.equal(signupBirthMonthError('12', '2007', true, now), '');
+  for (const [month, year] of [['', '2000'], ['13', '2000'], ['00', '1990'], ['03', '2e03']]) {
+    assert.ok(signupBirthMonthError(month, year, true, now));
   }
 });

@@ -77,17 +77,14 @@ const INSET = 'safe-area-inset-top';
 // measuring each control with a simulated 59px Dynamic Island inset.
 // ───────────────────────────────────────────────────────────────────────────
 const CONTRACTS = [
+  // The public landing and account pages share one masthead. The old landing
+  // feature overlay and its top-anchored close button have been removed.
   {
-    file: 'pages/index.js',
-    bar: 'landing page nav (Sign Up / Sign In)',
-    why: 'THE reported bug — both buttons were unreachable under the status bar',
-    must: [`paddingTop: 'calc(12px + env(${INSET}, 0px))'`],
-  },
-  {
-    file: 'pages/index.js',
-    bar: 'landing page feature-overlay backdrop',
-    why: 'its close (x) button is the ONLY way out of the overlay',
-    must: [`paddingTop: 'env(${INSET}, 0px)'`],
+    file: 'styles/glass-bridge.css',
+    bar: 'shared public masthead (Sign In / Home)',
+    why: 'its navigation controls must be reachable below the status bar',
+    rule: /\.bridge-header-inner\s*\{([^{}]*)\}/,
+    must: [`padding: max(5px, env(${INSET}))`],
   },
   {
     file: 'pages/horses/horses.module.css',
@@ -225,8 +222,9 @@ for (const c of CONTRACTS) {
     failures.push(`${c.file} is gone — it held: ${c.bar}\n    ${c.why}`);
     continue;
   }
+  const scope = c.rule ? (text.match(c.rule)?.[1] ?? '') : text;
   for (const needle of c.must) {
-    if (!text.includes(needle)) {
+    if (!scope.includes(needle)) {
       failures.push(
         `${c.file} — ${c.bar}\n` +
         `    lost its status-bar inset. Expected to find:\n` +

@@ -80,7 +80,7 @@ test('link-preview crawlers are not counted as opens', () => {
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('the /i/ page renders a preview card, sets the cookie and puts Create Account first', () => {
+test('the /i/ page preserves the sharing preview and forwards a guest to the signup screen', () => {
     const page = read('pages/i/[code].js');
     assert.match(page, /getServerSideProps/);
     assert.match(page, /og:image/);
@@ -89,8 +89,9 @@ test('the /i/ page renders a preview card, sets the cookie and puts Create Accou
     assert.match(page, /resolveInviteServer\(code, \{ countClick \}\)/);
     assert.ok(page.includes('>Sign Up</a>'));
     assert.ok(page.includes('>Sign In</a>'));
-    assert.match(page, /const loginHref = signupHref\.replace\('\/auth\/signup\?', '\/auth\/login\?'\)/);
-    assert.ok(page.indexOf('>Sign Up</a>') < page.indexOf('>Sign In</a>'));
+    assert.match(page, /const loginHref = signupHref\?\.replace\('\/auth\/signup\?', '\/auth\/login\?'\)/);
+    assert.match(page, /window\.location\.replace\(signupHref\)/);
+    assert.match(page, /signupHref: signupHrefForBinding\(referral\)/);
 });
 
 test('signup carries the invite into the account metadata', () => {
@@ -155,7 +156,8 @@ test('switching between signup and login keeps redirect and invite', () => {
     assert.equal(authSwitchHref('/auth/signup', { ref: ['1253', 'other'] }), '/auth/signup?ref=1253');
     const signup = read('pages/auth/signup.js');
     assert.doesNotMatch(signup, /router\.push\('\/auth\/login'\)/);
-    assert.equal(signup.split("router.push(authSwitchHref('/auth/login', router.query))").length - 1, 4);
+    assert.match(signup, /href=\{authSwitchHref\('\/auth\/login', router\.query\)\}/, 'the visible signup form preserves invite context when switching');
+    assert.match(signup, /const signInToExistingAccount[\s\S]*?router\.push\(authSwitchHref\('\/auth\/login', router\.query\)\)/, 'duplicate and verification paths preserve invite context');
     const login = read('pages/auth/login.js');
     assert.doesNotMatch(login, /router\.push\('\/auth\/signup'\)/);
     assert.match(login, /router\.push\(authSwitchHref\('\/auth\/signup', router\.query\)\)/);

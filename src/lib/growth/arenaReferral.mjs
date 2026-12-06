@@ -13,7 +13,6 @@
  */
 
 export const REFERRAL_BONUS_CHIPS = 1000;
-export const REFERRER_DAILY_CAP = 10;
 export const ARENA_INVITE_STORAGE_KEY = 'sp-arena-friend-invite';
 export const ARENA_INVITE_BANNER = 'Friend Invite: 1,000 Play Chips After Your First Hand';
 export const REFERRER_SOURCE = 'arena_referral_referrer';
@@ -99,25 +98,17 @@ export function sameAccount(left, right) {
 /**
  * Abuse decision for one new account. The database unique key on the new
  * account is the backstop; this is the rule the grant follows.
- *
- * referrerAwardsToday counts pending and rewarded invites opened today.
- * Rejected attempts do not spend the daily cap.
  */
 export function evaluateReferral({
     referrerId,
     refereeId,
     refereeAlreadyClaimed = false,
-    referrerAwardsToday = 0,
-    dailyCap = REFERRER_DAILY_CAP,
 } = {}) {
     if (!UUID_RE.test(String(referrerId || '')) || !UUID_RE.test(String(refereeId || ''))) {
         return { ok: false, reason: 'invalid_account' };
     }
     if (sameAccount(referrerId, refereeId)) return { ok: false, reason: 'self_referral' };
     if (refereeAlreadyClaimed) return { ok: false, reason: 'already_referred' };
-    const cap = Number.isFinite(dailyCap) ? dailyCap : REFERRER_DAILY_CAP;
-    const used = Number.isFinite(referrerAwardsToday) ? referrerAwardsToday : 0;
-    if (used >= cap) return { ok: false, reason: 'daily_cap' };
     return { ok: true, reason: 'accepted' };
 }
 
