@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
+
 test.beforeEach(async ({ context }) => {
   await context.route('**/rest/v1/reddit_start_events*', route => route.fulfill({ status: 204 }));
   await context.addInitScript(() => {
