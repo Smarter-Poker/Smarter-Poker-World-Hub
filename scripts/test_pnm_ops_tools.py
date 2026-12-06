@@ -73,6 +73,8 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"content-type": "text/html"}, "<!doctype html><html><title>Poker Series Guides</title></html>"
                 if "/api/og/passport-card" in url:
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/og/compare-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/hub/poker-near-me/compare?format=md" in url:
                     return 200, {"content-type": "text/markdown; charset=utf-8"}, "# Compare US Poker Rooms Side By Side\n"
                 if "/api/poker/checkins" in url:
@@ -108,6 +110,26 @@ class PnmLiveCanaryTests(unittest.TestCase):
 
         drop_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(drop_nv=True))
         self.assertFalse(drop_report["ok"])
+
+    def test_statistical_scraper_drift_guard_catches_drops_and_null_buyins(self):
+        from scripts import pnm_scraper_drift_guard as drift
+
+        clean = drift.evaluate_tournament_drift(
+            {"NV": 100, "TX": 85},
+            {"NV": 108, "TX": 89},
+            [{"buy_in": 100}, {"buy_in": 200}, {"buy_in": 150}],
+        )
+        self.assertTrue(clean["ok"])
+
+        broken = drift.evaluate_tournament_drift(
+            {"NV": 40, "TX": 85},
+            {"NV": 108, "TX": 89},
+            [{"buy_in": None}, {"buy_in": 0}, {"buy_in": 100}],
+        )
+        self.assertFalse(broken["ok"])
+        kinds = {a["kind"] for a in broken["anomalies"]}
+        self.assertIn("state_count_drop", kinds)
+        self.assertIn("null_buyin_spike", kinds)
 
 
 if __name__ == "__main__":

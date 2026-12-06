@@ -124,6 +124,21 @@ const PrintScheduleButton = dynamic(
   { ssr: false }
 );
 
+const VenueProvenanceDrawer = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueProvenanceDrawer'),
+  { ssr: false }
+);
+
+const CalendarSubscribeMenu = dynamic(
+  () => import('../../../src/components/poker-near-me/CalendarSubscribeMenu'),
+  { ssr: false }
+);
+
+const SkipToMainLink = dynamic(
+  () => import('../../../src/components/poker-near-me/SkipToMainLink'),
+  { ssr: false }
+);
+
 const BestTimeToGoWidget = dynamic(
   () => import('../../../src/components/poker-near-me/BestTimeToGoWidget'),
   { ssr: false }
@@ -2566,6 +2581,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
       {!isIframeMode && (
         <>
+          <SkipToMainLink targetId="main-content" />
           <UniversalHeader
             pageDepth={2}
             onMenuClick={() => setMenuOpen(true)}
@@ -2585,7 +2601,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           onClose={() => setMenuOpen(false)}
       />
 
-      <main className="venue-page" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
+      <main id="main-content" className="venue-page" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         {/* Waiting and failing are states a reader meets, so they are painted
             on the same chassis as the page itself rather than on a bare
             spinner and a red exclamation mark. The live region still
@@ -2638,6 +2654,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <VenueOfflineBanner
                 cachedAt={offlineFallback?.savedAt}
                 isExpired={Boolean(offlineFallback?.expired)}
+                stateCode={venue?.state || null}
                 onRetry={function () { if (typeof window !== 'undefined') window.location.reload(); }}
               />
             )}
@@ -2840,6 +2857,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
               <VenuePersonalStatsBadge venue={venue} />
               <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
+              <VenueProvenanceDrawer venue={venue} scheduleFreshness={venue.schedule_freshness} />
               <VenueActivityTrendsChart venueId={venue.id} venueName={venue.name} />
 
               {/* Action Buttons */}
@@ -2935,13 +2953,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </a>
                 )}
                 {/^\d+$/.test(String(venue?.id || '')) && venue?.venue_type !== 'home_game' && (
-                  <a
-                    href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
-                    className="action-btn"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    Subscribe Schedule (ICS)
-                  </a>
+                  <CalendarSubscribeMenu
+                    webcalHref={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
+                    httpsHref={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
+                    label="Subscribe Schedule (ICS)"
+                    venueId={venue.id}
+                    surface="venue_detail"
+                    buttonClassName="action-btn"
+                  />
                 )}
                 {!locationConflict && (() => {
                   const navLinks = buildVenueNavigationLinks(venue);

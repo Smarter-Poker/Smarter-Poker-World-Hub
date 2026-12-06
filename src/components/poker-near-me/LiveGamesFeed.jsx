@@ -7,6 +7,8 @@ import { normalizeGameName } from './normalize-game';
 import { PAGE_SIZE_LIVE, INITIAL_VISIBLE_LIVE } from './discoveryController';
 import { busEmit } from '../../engine/EventBus';
 import ReportGameModal from './ReportGameModal';
+import useDistanceUnit from '../../hooks/useDistanceUnit';
+import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import {
     buildLiveCashGameEntry,
@@ -227,6 +229,7 @@ function LiveGamesFeed({
     globalFilters = null,
     setGlobalFilters = null
 }) {
+    const distanceUnit = useDistanceUnit();
     // ─── REPORT GAME MODAL STATE ───
     const [reportModalOpen, setReportModalOpen] = useState(false);
     const [reportVenue, setReportVenue] = useState(null);
@@ -1119,7 +1122,7 @@ function LiveGamesFeed({
                             {effectiveLocation && v.latitude && dist < 99999 && (
                                 <span style={{ fontSize: 12, color: '#3fb950', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 3 }}>
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>
-                                    {dist < 1 ? `${(dist * 5280).toFixed(0)} ft` : `${dist.toFixed(1)} mi`}
+                                    {formatDistance(dist, distanceUnit)}
                                 </span>
                             )}
                         </div>

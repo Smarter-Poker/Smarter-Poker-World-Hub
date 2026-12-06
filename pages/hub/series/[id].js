@@ -1831,6 +1831,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                               >
                                 Remind Me
                               </button>
+                              <Link
+                                href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(series?.venue_id || '')}&venue_name=${encodeURIComponent(series?.venue_name || series?.name || '')}&buy_in=${encodeURIComponent(evt.buy_in || '')}&description=${encodeURIComponent(rowEventLabel || '')}`}
+                                className="event-remind-btn"
+                                data-testid={`series-event-log-btn-${i}`}
+                                onClick={(eventObj) => eventObj.stopPropagation()}
+                                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                              >
+                                Log Event
+                              </Link>
                             </div>
                           </td>
                         </tr>

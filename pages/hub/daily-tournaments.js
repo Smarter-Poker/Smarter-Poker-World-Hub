@@ -27,6 +27,9 @@ import NextStartingEventBanner from '../../src/components/poker-near-me/NextStar
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
+import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import { isBrowserOffline } from '../../src/lib/poker-near-me/offlineCache';
 
 function readDailyOfflineCache(key) {
@@ -638,6 +641,7 @@ export default function DailyTournaments() {
                 <div className="space-bg"></div>
                 <div className="space-overlay"></div>
 
+                <SkipToMainLink targetId="main-content" />
                 <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} onBackClick={() => {
                     router.back();
                 }} />
@@ -652,7 +656,7 @@ export default function DailyTournaments() {
                 />
 
                 {/* Page Header — Title left, Search right */}
-                <main aria-labelledby="daily-tournaments-heading">
+                <main id="main-content" aria-labelledby="daily-tournaments-heading">
                 <div className="smarterdesign pnm-sd-top">
                     <PnmImageHeader route="daily-tournaments" titleId="daily-tournaments-heading" />
                 </div>
@@ -894,8 +898,21 @@ export default function DailyTournaments() {
                             <VenueOfflineBanner
                                 cachedAt={offlineDailyFallback.cachedAt}
                                 entityLabel="Daily Schedule"
+                                stateCode={selectedState?.abbr || null}
                                 onRetry={() => refreshTournaments()}
                             />
+                        )}
+                        {(() => {
+                            const holidayWarn = viewerNow ? detectHolidayScheduleWarning(viewerNow) : null;
+                            if (!holidayWarn) return null;
+                            return (
+                                <div data-testid="holiday-schedule-warning" role="note" style={{ marginBottom: '12px', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.35)', background: 'rgba(15, 23, 42, 0.85)', color: '#e0f2fe', fontSize: '13px' }}>
+                                    <strong>{holidayWarn.holiday}:</strong> {holidayWarn.message}
+                                </div>
+                            );
+                        })()}
+                        {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
+                            <TopPicksTonightCard tournaments={sortedTournaments} />
                         )}
                         {error && !loading && !offlineDailyFallback ? (
                             <div className="empty-state error-state" style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
@@ -1780,6 +1797,12 @@ function TournamentCard({ tournament }) {
                         View Details
                     </a>
                 )}
+                <Link
+                    href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(t.venue_id || '')}&venue_name=${encodeURIComponent(t.venue_name || '')}&buy_in=${encodeURIComponent(t.buy_in || '')}&description=${encodeURIComponent(t.tournament_name || '')}`}
+                    legacyBehavior
+                >
+                    <a className="card-link" data-testid="daily-log-tournament-link">Log Tournament</a>
+                </Link>
             </div>
         </div>
     );

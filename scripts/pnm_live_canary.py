@@ -300,6 +300,15 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         {"status": status_cm, "content_type": cm_ct},
     )
 
+    # 15. Phase 6: Dynamic Head-to-Head Compare OG PNG card
+    status_co, hdrs_co, _ = fetch_fn(f"{base}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room")
+    co_ct = str(hdrs_co.get("content-type") or "").lower()
+    record(
+        "compare_og_card",
+        status_co == 200 and ("image/png" in co_ct or not co_ct),
+        {"status": status_co, "content_type": co_ct},
+    )
+
     failed = [c for c in checks if not c["ok"]]
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),
