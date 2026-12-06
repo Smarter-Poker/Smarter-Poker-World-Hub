@@ -307,7 +307,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
   });
 }
 
-test('all 311 Hub page modules own the shared header or inherit the app-root fallback', () => {
+test('all 312 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
   const filesByRoute = new Map(files.map((file) => [pageRoute(file), file]));
   const fallbackBlock = appRoot.match(
@@ -334,7 +334,8 @@ test('all 311 Hub page modules own the shared header or inherit the app-root fal
   // Individual membership and gift product modules inherit the shared store header.
   // Preserve the complete route inventory and the same uncovered/duplicate assertions.
   assert.ok(filesByRoute.has('/hub/daily-rewards/collection'), 'the daily reward collection stays in the shared header inventory');
-  assert.equal(files.length, 311); // Includes the daily reward collection + 4 paginated news/video archive hubs.
+  assert.ok(filesByRoute.has('/hub/daily-rewards'), 'the signed-in member passport stays in the shared header inventory');
+  assert.equal(files.length, 312); // Includes both reward routes and the four paginated news/video archives.
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);

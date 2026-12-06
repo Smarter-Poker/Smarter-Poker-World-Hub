@@ -8,6 +8,7 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { publicAccents } from '../../../src/lib/rewards/profileCosmetics.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 export const PUBLIC_PROFILE_FIELDS = Object.freeze([
@@ -105,6 +106,18 @@ export default async function handler(req, res) {
     }
     if (!isPublicProfileEligible(data)) {
       return res.status(404).json({ success: false, error: 'Profile not found' });
+    }
+
+    if (req.query?.view === 'reward-cosmetics') {
+      const accents = await supabase.rpc('sp_daily_public_profile_cosmetics_v1', { p_user_id: data.id });
+      if (accents.error) {
+        // While the profile function is being rolled out, an undecorated avatar is still accurate.
+        if (accents.error.code === 'PGRST202' && /sp_daily_public_profile_cosmetics_v1/.test(accents.error.message || '')) {
+          return res.status(200).json({ success: true, cosmetics: [] });
+        }
+        return res.status(503).json({ success: false, error: 'Profile Cosmetics Temporarily Unavailable' });
+      }
+      return res.status(200).json({ success: true, cosmetics: publicAccents(accents.data) });
     }
 
     return res.status(200).json({ success: true, profile: publicProfileSnapshot(data) });

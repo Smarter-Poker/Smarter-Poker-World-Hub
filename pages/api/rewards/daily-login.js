@@ -17,6 +17,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { passportAction, hasPassportMigration } from '../../../src/lib/rewards/passportMember.mjs';
 import { safeAward } from '../../../src/lib/rewards/awardGuard';
 
 // ── Service-role client — award_diamonds_v2 is GRANTed to service_role ONLY ──
@@ -204,8 +205,23 @@ export default async function handler(req, res) {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
         if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
-    if (req.method !== 'POST') {
-        return res.status(405).json({ success: false, error: 'Method not allowed' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!['GET', 'POST'].includes(req.method)) {
+        res.setHeader('Allow', 'GET, POST');
+        return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+    }
+    const before = req.method === 'GET' ? req.query?.before : null;
+    if (before != null && (typeof before !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(before))) {
+        return res.status(400).json({ success: false, error: 'Invalid History Date' });
+    }
+    const legacyHistory = req.method === 'GET' && req.query?.legacy === '1';
+    const action = legacyHistory ? 'legacy' : (before ? 'history' : passportAction(req.method, req.body));
+    if (!action) return res.status(400).json({ success: false, error: 'Unknown Passport Action' });
+    const item = req.body?.item;
+    const rewardDate = req.body?.date;
+    const validItem = typeof item === 'string' && /^(?:cosmetic|shelf)-[a-z0-9-]{1,65}$/.test(item);
+    if ((action === 'equip' && !validItem) || (action === 'claim' && (!validItem || typeof rewardDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rewardDate)))) {
+        return res.status(400).json({ success: false, error: 'Choose An Available Item And Reward Date' });
     }
 
     const supabase = getSupabase();
@@ -217,6 +233,34 @@ export default async function handler(req, res) {
     if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
     const userId = authUser.id;
 
+    // The daily program must execute as the member. Never use the service-role
+    // client for this RPC or pass a caller-supplied identity to the database.
+    if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
+    }
+    const member = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+        global: { headers: { Authorization: 'Bearer ' + token } },
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    const { data: passport, error: passportError } = await member.rpc('sp_daily_rewards_v1', {
+        p_lane: 'hub', p_action: action,
+        ...(action === 'claim' ? { p_day: rewardDate, p_item: item } : {}),
+        ...((action === 'history' || legacyHistory) && before ? { p_day: before } : {}),
+        ...(action === 'equip' ? { p_item: item } : {})
+    });
+    if (passportError && hasPassportMigration(passportError)) {
+        return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
+    }
+    if (!passportError && passport?.program === 'daily_v1') {
+        const success = passport.ok !== false;
+        return res.status(success ? 200 : 409).json({ ...passport, success, awarded: 0, diamondsAwarded: 0 });
+    }
+    if (!passportError && passport?.program !== 'legacy') {
+        return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
+    }
+    if (req.method === 'GET' || req.body?.action !== undefined) {
+        return res.status(200).json({ program: 'legacy', success: true, awarded: 0, diamondsAwarded: 0 });
+    }
     const now = new Date();
     const today = chicagoDate(now);
 

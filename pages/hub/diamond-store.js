@@ -4235,7 +4235,7 @@ export default function DiamondStorePage({
                         <div className={shellStyles.casinoDataCard} style={styles.overviewCard}>
                           <h3 style={styles.overviewCardTitle}>Diamond Rewards</h3>
                           <p style={styles.overviewCardText}>
-                            Earn Diamonds Through Daily Logins, Training, Social Engagement, And
+                            Earn Diamonds Through Funded Missions, Training, Social Engagement, And
                             Referrals.
                             <strong style={{ color: SD_CYAN }}>
                               {' '}

@@ -14,7 +14,7 @@
     "dependencyFiles": 618,
     "componentFiles": 154,
     "hookFiles": 17,
-    "ctas": 1190,
+    "ctas": 1191,
     "dialogs": 44,
     "persistenceFiles": 140,
     "realtimeFiles": 8,
@@ -62311,7 +62311,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 1741,
+          "line": 1742,
           "handler": "onClose",
           "destination": null,
           "type": null,
@@ -62321,7 +62321,7 @@
         {
           "element": "button",
           "name": "Buy Diamonds",
-          "line": 1829,
+          "line": 1830,
           "handler": "() => {\n                onClose();\n                onBuyClick?.();\n              }",
           "destination": null,
           "type": "button",
@@ -62331,7 +62331,7 @@
         {
           "element": "button",
           "name": "Send Diamonds To A Friend",
-          "line": 1840,
+          "line": 1841,
           "handler": "() => {\n                setShowTransfer((value) => !value);\n                fetchFriends();\n              }",
           "destination": null,
           "type": "button",
@@ -62339,9 +62339,19 @@
           "wiring": "handler"
         },
         {
+          "element": "a",
+          "name": "World Hub Passport ›",
+          "line": 1869,
+          "handler": null,
+          "destination": "/hub/daily-rewards?from=wallet",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
           "element": "button",
           "name": "Clear",
-          "line": 1882,
+          "line": 1884,
           "handler": "() => setSearchQuery('')",
           "destination": null,
           "type": "button",
@@ -62351,7 +62361,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1917,
+          "line": 1919,
           "handler": "() => handleFilterChange(opt.value)",
           "destination": null,
           "type": "button",
@@ -62361,7 +62371,7 @@
         {
           "element": "button",
           "name": "Stats",
-          "line": 1939,
+          "line": 1941,
           "handler": "() => setShowStats((v) => !v)",
           "destination": null,
           "type": "button",
@@ -62371,7 +62381,7 @@
         {
           "element": "button",
           "name": "Choose A Different Friend",
-          "line": 2016,
+          "line": 2018,
           "handler": "() => {\n                          setTransferRecipient(null);\n                          setFriendSearch('');\n                          setTransferAmount('');\n                          setConfirmTransfer(null);\n                        }",
           "destination": null,
           "type": "button",
@@ -62381,7 +62391,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2037,
+          "line": 2039,
           "handler": "() => {\n                                setTransferRecipient(r);\n                                setFriendSearch('');\n                              }",
           "destination": null,
           "type": "button",
@@ -62391,7 +62401,7 @@
         {
           "element": "button",
           "name": "Clear Search",
-          "line": 2068,
+          "line": 2070,
           "handler": "() => setFriendSearch('')",
           "destination": null,
           "type": "button",
@@ -62401,7 +62411,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2099,
+          "line": 2101,
           "handler": "() => {\n                                    setTransferRecipient(f);\n                                    setFriendSearch('');\n                                  }",
           "destination": null,
           "type": "button",
@@ -62411,7 +62421,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2180,
+          "line": 2182,
           "handler": "handleTransfer",
           "destination": null,
           "type": "button",
@@ -62421,7 +62431,7 @@
         {
           "element": "button",
           "name": "Cancel",
-          "line": 2241,
+          "line": 2243,
           "handler": "() => setConfirmTransfer(null)",
           "destination": null,
           "type": "button",
@@ -62431,7 +62441,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2248,
+          "line": 2250,
           "handler": "handleTransfer",
           "destination": null,
           "type": "button",
@@ -62441,7 +62451,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 2527,
+          "line": 2529,
           "handler": "() => fetchTransactions()",
           "destination": null,
           "type": "button",
@@ -62451,7 +62461,7 @@
         {
           "element": "button",
           "name": "Show Everything",
-          "line": 2574,
+          "line": 2576,
           "handler": "() => {\n                      setSearchQuery('');\n                      setDateRange('all');\n                      try {\n                        localStorage.setItem(DATE_RANGE_CACHE_KEY, 'all');\n                      } catch (_) {\n                        console.warn('[App] Handled exception:', _?.message || _);\n                      }\n                    }",
           "destination": null,
           "type": "button",
@@ -62461,7 +62471,7 @@
         {
           "element": "button",
           "name": "Get Your First Diamonds",
-          "line": 2597,
+          "line": 2599,
           "handler": "() => {\n                          onClose();\n                          onBuyClick?.();\n                        }",
           "destination": null,
           "type": "button",
@@ -62471,7 +62481,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2731,
+          "line": 2733,
           "handler": "async (e) => {\n                              e.stopPropagation();\n                              if (await copyReceiptToClipboard(tx)) {\n                                setCopiedTxId(tx.id);\n                                clearTimeout(copyTimerRef.current);\n                                copyTimerRef.current = setTimeout(() => setCopiedTxId(null), 2000);\n                              }\n                            }",
           "destination": null,
           "type": "button",
@@ -62481,7 +62491,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2754,
+          "line": 2756,
           "handler": "() => fetchTransactions(transactions.length)",
           "destination": null,
           "type": "button",
@@ -62521,7 +62531,7 @@
       "functions": [
         {
           "name": "txConfigFor",
-          "line": 148,
+          "line": 149,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -62529,7 +62539,7 @@
         },
         {
           "name": "getPersistedRecipients",
-          "line": 195,
+          "line": 196,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62537,7 +62547,7 @@
         },
         {
           "name": "persistRecipients",
-          "line": 204,
+          "line": 205,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62545,7 +62555,7 @@
         },
         {
           "name": "parseRateLimitError",
-          "line": 213,
+          "line": 214,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62553,7 +62563,7 @@
         },
         {
           "name": "copyReceiptToClipboard",
-          "line": 254,
+          "line": 255,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62561,7 +62571,7 @@
         },
         {
           "name": "showConfettiAnimation",
-          "line": 270,
+          "line": 271,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62569,7 +62579,7 @@
         },
         {
           "name": "getCachedTransactions",
-          "line": 395,
+          "line": 396,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62577,7 +62587,7 @@
         },
         {
           "name": "setCachedTransactions",
-          "line": 411,
+          "line": 412,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62585,7 +62595,7 @@
         },
         {
           "name": "getCachedBalance",
-          "line": 443,
+          "line": 444,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -62593,7 +62603,7 @@
         },
         {
           "name": "getDateGroup",
-          "line": 457,
+          "line": 458,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62601,7 +62611,7 @@
         },
         {
           "name": "getSkeletonCount",
-          "line": 475,
+          "line": 476,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62609,7 +62619,7 @@
         },
         {
           "name": "useAnimatedCounter",
-          "line": 522,
+          "line": 523,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62617,7 +62627,7 @@
         },
         {
           "name": "StatsBars",
-          "line": 568,
+          "line": 569,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62625,7 +62635,7 @@
         },
         {
           "name": "trendWords",
-          "line": 596,
+          "line": 597,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62633,7 +62643,7 @@
         },
         {
           "name": "DiamondWalletModal",
-          "line": 605,
+          "line": 606,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -62641,7 +62651,7 @@
         },
         {
           "name": "WalletDescription",
-          "line": 237,
+          "line": 238,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62649,7 +62659,7 @@
         },
         {
           "name": "DonutChart",
-          "line": 289,
+          "line": 290,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62657,7 +62667,7 @@
         },
         {
           "name": "SkeletonRow",
-          "line": 483,
+          "line": 484,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -62665,7 +62675,7 @@
         },
         {
           "name": "tick",
-          "line": 544,
+          "line": 545,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62673,7 +62683,7 @@
         },
         {
           "name": "handleBalanceRefresh",
-          "line": 740,
+          "line": 741,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62681,7 +62691,7 @@
         },
         {
           "name": "handleBusEvent",
-          "line": 772,
+          "line": 773,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62689,7 +62699,7 @@
         },
         {
           "name": "handleKeyDown",
-          "line": 1091,
+          "line": 1092,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62697,7 +62707,7 @@
         },
         {
           "name": "sideTotals",
-          "line": 1635,
+          "line": 1636,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62705,7 +62715,7 @@
         },
         {
           "name": "giftLine",
-          "line": 1653,
+          "line": 1654,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -62716,7 +62726,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 1467,
+          "line": 1468,
           "excerpt": "// BALANCE-AUTHORITY: only as a placeholder when we have nothing :",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -62724,7 +62734,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 1877,
+          "line": 1879,
           "excerpt": "placeholder=\"Search Transactions...\"",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -62732,7 +62742,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 2062,
+          "line": 2064,
           "excerpt": "placeholder=\"Type A Friend's Name...\"",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -62740,7 +62750,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 2174,
+          "line": 2176,
           "excerpt": "placeholder=\"Enter Diamond Amount...\"",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -83629,7 +83639,7 @@
       "functions": [
         {
           "name": "applyWorldMenuDeck",
-          "line": 1416,
+          "line": 1417,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83637,7 +83647,7 @@
         },
         {
           "name": "getMenuConfig",
-          "line": 1451,
+          "line": 1452,
           "references": 11,
           "exported": true,
           "defaultExport": false,
@@ -83645,7 +83655,7 @@
         },
         {
           "name": "getMenuConfigForPath",
-          "line": 1489,
+          "line": 1490,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83669,7 +83679,7 @@
         },
         {
           "name": "hasItemWithId",
-          "line": 1364,
+          "line": 1365,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -83677,7 +83687,7 @@
         },
         {
           "name": "worldPrimaryDeck",
-          "line": 1366,
+          "line": 1367,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -83685,7 +83695,7 @@
         },
         {
           "name": "removePrimaryDuplicates",
-          "line": 1395,
+          "line": 1396,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -83699,7 +83709,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 355,
+          "line": 356,
           "excerpt": "// Fallback so the item is never a silent no-op on other pages that",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -135267,11 +135277,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:1741:1",
+      "id": "src/components/store/DiamondWalletModal.jsx:1742:1",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Close",
-      "line": 1741,
+      "line": 1742,
       "handler": "onClose",
       "destination": null,
       "type": null,
@@ -135280,11 +135290,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:1829:2",
+      "id": "src/components/store/DiamondWalletModal.jsx:1830:2",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Buy Diamonds",
-      "line": 1829,
+      "line": 1830,
       "handler": "() => {\n                onClose();\n                onBuyClick?.();\n              }",
       "destination": null,
       "type": "button",
@@ -135293,11 +135303,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:1840:3",
+      "id": "src/components/store/DiamondWalletModal.jsx:1841:3",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Send Diamonds To A Friend",
-      "line": 1840,
+      "line": 1841,
       "handler": "() => {\n                setShowTransfer((value) => !value);\n                fetchFriends();\n              }",
       "destination": null,
       "type": "button",
@@ -135306,11 +135316,24 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:1882:4",
+      "id": "src/components/store/DiamondWalletModal.jsx:1869:4",
+      "file": "src/components/store/DiamondWalletModal.jsx",
+      "element": "a",
+      "name": "World Hub Passport ›",
+      "line": 1869,
+      "handler": null,
+      "destination": "/hub/daily-rewards?from=wallet",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/store/DiamondWalletModal.jsx"
+    },
+    {
+      "id": "src/components/store/DiamondWalletModal.jsx:1884:5",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Clear",
-      "line": 1882,
+      "line": 1884,
       "handler": "() => setSearchQuery('')",
       "destination": null,
       "type": "button",
@@ -135319,11 +135342,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:1917:5",
+      "id": "src/components/store/DiamondWalletModal.jsx:1919:6",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1917,
+      "line": 1919,
       "handler": "() => handleFilterChange(opt.value)",
       "destination": null,
       "type": "button",
@@ -135332,11 +135355,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:1939:6",
+      "id": "src/components/store/DiamondWalletModal.jsx:1941:7",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Stats",
-      "line": 1939,
+      "line": 1941,
       "handler": "() => setShowStats((v) => !v)",
       "destination": null,
       "type": "button",
@@ -135345,11 +135368,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2016:7",
+      "id": "src/components/store/DiamondWalletModal.jsx:2018:8",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Choose A Different Friend",
-      "line": 2016,
+      "line": 2018,
       "handler": "() => {\n                          setTransferRecipient(null);\n                          setFriendSearch('');\n                          setTransferAmount('');\n                          setConfirmTransfer(null);\n                        }",
       "destination": null,
       "type": "button",
@@ -135358,11 +135381,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2037:8",
+      "id": "src/components/store/DiamondWalletModal.jsx:2039:9",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2037,
+      "line": 2039,
       "handler": "() => {\n                                setTransferRecipient(r);\n                                setFriendSearch('');\n                              }",
       "destination": null,
       "type": "button",
@@ -135371,11 +135394,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2068:9",
+      "id": "src/components/store/DiamondWalletModal.jsx:2070:10",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Clear Search",
-      "line": 2068,
+      "line": 2070,
       "handler": "() => setFriendSearch('')",
       "destination": null,
       "type": "button",
@@ -135384,11 +135407,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2099:10",
+      "id": "src/components/store/DiamondWalletModal.jsx:2101:11",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2099,
+      "line": 2101,
       "handler": "() => {\n                                    setTransferRecipient(f);\n                                    setFriendSearch('');\n                                  }",
       "destination": null,
       "type": "button",
@@ -135397,11 +135420,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2180:11",
+      "id": "src/components/store/DiamondWalletModal.jsx:2182:12",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2180,
+      "line": 2182,
       "handler": "handleTransfer",
       "destination": null,
       "type": "button",
@@ -135410,11 +135433,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2241:12",
+      "id": "src/components/store/DiamondWalletModal.jsx:2243:13",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Cancel",
-      "line": 2241,
+      "line": 2243,
       "handler": "() => setConfirmTransfer(null)",
       "destination": null,
       "type": "button",
@@ -135423,11 +135446,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2248:13",
+      "id": "src/components/store/DiamondWalletModal.jsx:2250:14",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2248,
+      "line": 2250,
       "handler": "handleTransfer",
       "destination": null,
       "type": "button",
@@ -135436,11 +135459,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2527:14",
+      "id": "src/components/store/DiamondWalletModal.jsx:2529:15",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 2527,
+      "line": 2529,
       "handler": "() => fetchTransactions()",
       "destination": null,
       "type": "button",
@@ -135449,11 +135472,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2574:15",
+      "id": "src/components/store/DiamondWalletModal.jsx:2576:16",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Show Everything",
-      "line": 2574,
+      "line": 2576,
       "handler": "() => {\n                      setSearchQuery('');\n                      setDateRange('all');\n                      try {\n                        localStorage.setItem(DATE_RANGE_CACHE_KEY, 'all');\n                      } catch (_) {\n                        console.warn('[App] Handled exception:', _?.message || _);\n                      }\n                    }",
       "destination": null,
       "type": "button",
@@ -135462,11 +135485,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2597:16",
+      "id": "src/components/store/DiamondWalletModal.jsx:2599:17",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "Get Your First Diamonds",
-      "line": 2597,
+      "line": 2599,
       "handler": "() => {\n                          onClose();\n                          onBuyClick?.();\n                        }",
       "destination": null,
       "type": "button",
@@ -135475,11 +135498,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2731:17",
+      "id": "src/components/store/DiamondWalletModal.jsx:2733:18",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2731,
+      "line": 2733,
       "handler": "async (e) => {\n                              e.stopPropagation();\n                              if (await copyReceiptToClipboard(tx)) {\n                                setCopiedTxId(tx.id);\n                                clearTimeout(copyTimerRef.current);\n                                copyTimerRef.current = setTimeout(() => setCopiedTxId(null), 2000);\n                              }\n                            }",
       "destination": null,
       "type": "button",
@@ -135488,11 +135511,11 @@
       "effectRef": "src/components/store/DiamondWalletModal.jsx"
     },
     {
-      "id": "src/components/store/DiamondWalletModal.jsx:2754:18",
+      "id": "src/components/store/DiamondWalletModal.jsx:2756:19",
       "file": "src/components/store/DiamondWalletModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2754,
+      "line": 2756,
       "handler": "() => fetchTransactions(transactions.length)",
       "destination": null,
       "type": "button",
@@ -185568,7 +185591,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1467,
+        "line": 1468,
         "excerpt": "// BALANCE-AUTHORITY: only as a placeholder when we have nothing :",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -185577,7 +185600,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1877,
+        "line": 1879,
         "excerpt": "placeholder=\"Search Transactions...\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -185586,7 +185609,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2062,
+        "line": 2064,
         "excerpt": "placeholder=\"Type A Friend's Name...\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -185595,7 +185618,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2174,
+        "line": 2176,
         "excerpt": "placeholder=\"Enter Diamond Amount...\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -186396,7 +186419,7 @@
       {
         "file": "src/config/hamburgerMenus.js",
         "kind": "FALLBACK",
-        "line": 355,
+        "line": 356,
         "excerpt": "// Fallback so the item is never a silent no-op on other pages that",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -193599,7 +193622,7 @@
       {
         "file": "src/config/hamburgerMenus.js",
         "name": "getMenuConfigForPath",
-        "line": 1489,
+        "line": 1490,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -203867,7 +203890,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1467,
+        "line": 1468,
         "excerpt": "// BALANCE-AUTHORITY: only as a placeholder when we have nothing :",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -203876,7 +203899,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1877,
+        "line": 1879,
         "excerpt": "placeholder=\"Search Transactions...\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -203885,7 +203908,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2062,
+        "line": 2064,
         "excerpt": "placeholder=\"Type A Friend's Name...\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -203894,7 +203917,7 @@
       {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2174,
+        "line": 2176,
         "excerpt": "placeholder=\"Enter Diamond Amount...\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -204695,7 +204718,7 @@
       {
         "file": "src/config/hamburgerMenus.js",
         "kind": "FALLBACK",
-        "line": 355,
+        "line": 356,
         "excerpt": "// Fallback so the item is never a silent no-op on other pages that",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -211898,7 +211921,7 @@
       {
         "file": "src/config/hamburgerMenus.js",
         "name": "getMenuConfigForPath",
-        "line": 1489,
+        "line": 1490,
         "references": 1,
         "exported": true,
         "defaultExport": false,
