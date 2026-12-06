@@ -121,14 +121,16 @@ await check('SSR Duel recovery route: GET /hub/training/academy/duel/SP-D-NONEXI
   if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
 });
 
-await check('Programmatic /learn/* contextual Academy bridge: GET /learn/hands/aces', async () => {
-  const res = await fetch(`${BASE}/learn/hands/aces`);
-  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-  const html = await res.text();
-  if (!html.includes('Zero-To-Hero') && !html.includes('/hub/training/academy')) {
-    throw new Error('missing Academy bridge on /learn/hands/aces');
-  }
-});
+for (const handRoute of ['/learn/hands/pocket-aces', '/learn/hands/aces']) {
+  await check(`Programmatic /learn/* contextual Academy bridge: GET ${handRoute}`, async () => {
+    const res = await fetch(`${BASE}${handRoute}`);
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const html = await res.text();
+    if (!html.includes('Zero-To-Hero') && !html.includes('/hub/training/academy')) {
+      throw new Error(`missing Academy bridge on ${handRoute}`);
+    }
+  });
+}
 
 await check('Admin analytics fail-closed guard: GET /api/admin/academy-analytics', async () => {
   const res = await fetch(`${BASE}/api/admin/academy-analytics`);

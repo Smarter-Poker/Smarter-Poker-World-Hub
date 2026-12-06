@@ -67,9 +67,11 @@ const AUTH_ALWAYS_ALLOW = [
   '/go/promo',
   '/go/welcome-back',
   '/promo/welcome-back',
-  // Reddit ad landing. Account creation must stay reachable, same as /auth/.
+  // Reddit ad landing and signup. Account creation must stay reachable, same as /auth/.
   '/start',
   '/start/',
+  '/api/reddit/start-signup',
+  '/api/reddit/claim-welcome-bonus',
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {

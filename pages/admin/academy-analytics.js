@@ -11,16 +11,9 @@ import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
+import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
 
 const DAY_RANGES = [7, 30, 90];
-
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch {
-    return null;
-  }
-}
 
 function formatDateTime(iso) {
   if (!iso) return '-';
@@ -53,7 +46,7 @@ export default function AdminAcademyAnalyticsPage() {
   const [error, setError] = useState(null);
 
   const loadAnalytics = useCallback(async (selectedDays) => {
-    const token = readLocalAccessToken();
+    const token = getAccessToken();
     if (!token) {
       setAuthRequired(true);
       setLoading(false);
@@ -67,9 +60,9 @@ export default function AdminAcademyAnalyticsPage() {
     setError(null);
 
     try {
-      const res = await fetch(`/api/admin/academy-analytics?days=${encodeURIComponent(selectedDays)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await authedFetch(
+        `/api/admin/academy-analytics?days=${encodeURIComponent(selectedDays)}`
+      );
 
       if (res.status === 401) {
         setAuthRequired(true);
@@ -163,6 +156,7 @@ export default function AdminAcademyAnalyticsPage() {
                   <button
                     key={option}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setDays(option)}
                     style={active ? S.rangeBtnActive : S.rangeBtn}
                   >
@@ -311,7 +305,7 @@ export default function AdminAcademyAnalyticsPage() {
                 {topCourses.length === 0 ? (
                   <p style={S.emptyText}>No Course Funnel Events Recorded In This Range.</p>
                 ) : (
-                  <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Top Courses Table">
+                  <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Top Courses Table">
                     <table style={S.table}>
                       <thead>
                         <tr>
@@ -346,7 +340,7 @@ export default function AdminAcademyAnalyticsPage() {
                 {topLabs.length === 0 ? (
                   <p style={S.emptyText}>No Interactive Lab Runs Recorded In This Range.</p>
                 ) : (
-                  <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Interactive Lab Breakdown Table">
+                  <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Interactive Lab Breakdown Table">
                     <table style={S.table}>
                       <thead>
                         <tr>
@@ -380,7 +374,7 @@ export default function AdminAcademyAnalyticsPage() {
               {recentDuels.length === 0 ? (
                 <p style={S.emptyText}>No Signed Friend Duels Created Yet.</p>
               ) : (
-                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Recent Signed Friend Duels Table">
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Recent Signed Friend Duels Table">
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -437,9 +431,10 @@ export default function AdminAcademyAnalyticsPage() {
 const S = {
   page: {
     minHeight: '100vh',
-    padding: 28,
+    padding: 'clamp(14px, 4vw, 28px)',
     maxWidth: 1280,
     margin: '0 auto',
+    boxSizing: 'border-box',
     color: '#EAF4F7',
   },
   header: {
@@ -451,7 +446,7 @@ const S = {
     marginBottom: 24,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 800,
     letterSpacing: '0.14em',
     color: '#38BDF8',
@@ -504,7 +499,7 @@ const S = {
     background: '#06121C',
   },
   rangeBtn: {
-    minHeight: 38,
+    minHeight: 44,
     padding: '0 14px',
     border: 'none',
     background: 'transparent',
@@ -514,7 +509,7 @@ const S = {
     cursor: 'pointer',
   },
   rangeBtnActive: {
-    minHeight: 38,
+    minHeight: 44,
     padding: '0 14px',
     border: 'none',
     background: 'rgba(0, 212, 255, 0.2)',
@@ -524,7 +519,7 @@ const S = {
     cursor: 'pointer',
   },
   refreshBtn: {
-    minHeight: 38,
+    minHeight: 44,
     padding: '0 16px',
     borderRadius: 4,
     border: '1px solid #00D4FF',
@@ -538,7 +533,7 @@ const S = {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 42,
+    minHeight: 44,
     padding: '0 18px',
     borderRadius: 4,
     background: '#00D4FF',
@@ -551,6 +546,7 @@ const S = {
   section: {
     marginBottom: 22,
     padding: 20,
+    minWidth: 0,
   },
   warnBanner: {
     marginBottom: 18,
@@ -575,14 +571,15 @@ const S = {
   },
   kpiGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
     gap: 12,
   },
   statCard: {
     padding: 16,
+    minWidth: 0,
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
@@ -638,9 +635,14 @@ const S = {
   },
   twoColGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
     gap: 20,
     alignItems: 'start',
+  },
+  tableWrap: {
+    overflowX: 'auto',
+    WebkitOverflowScrolling: 'touch',
+    maxWidth: '100%',
   },
   table: {
     width: '100%',
@@ -652,7 +654,7 @@ const S = {
     padding: '10px 12px',
     borderBottom: '1px solid rgba(138, 161, 172, 0.3)',
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
@@ -662,7 +664,7 @@ const S = {
     padding: '10px 12px',
     borderBottom: '1px solid rgba(138, 161, 172, 0.3)',
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
@@ -686,7 +688,7 @@ const S = {
     color: '#F8FAFC',
   },
   cellSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#94A3B8',
     marginTop: 2,
   },
@@ -700,7 +702,7 @@ const S = {
     display: 'inline-block',
     padding: '2px 8px',
     borderRadius: 3,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     background: 'rgba(0, 212, 255, 0.14)',
     border: '1px solid rgba(0, 212, 255, 0.35)',

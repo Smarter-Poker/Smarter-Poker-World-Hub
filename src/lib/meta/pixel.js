@@ -13,10 +13,8 @@
  */
 import { resolveMetaPixelId } from './pixelId.mjs';
 
-const PIXEL_ID = resolveMetaPixelId(process.env.NEXT_PUBLIC_META_PIXEL_ID);
-
 export function metaPixelId() {
-  return PIXEL_ID;
+  return resolveMetaPixelId(process.env.NEXT_PUBLIC_META_PIXEL_ID);
 }
 
 /** True when the visitor's browser asks not to be tracked. */

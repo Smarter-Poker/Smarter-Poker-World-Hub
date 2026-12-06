@@ -79,12 +79,13 @@ export default function AcademyDailyMissionBar({
 
   const step1Href =
     signedInState && safeDueCount > 0 ? '#mistake-vault' : '#daily-hand-of-the-day';
-  const step1Done =
-    signedInState && safeDueCount === 0 && (activeToday || safeCompletedLessons > 0 || resolvedStreak > 0);
+  const step1Done = signedInState
+    ? safeDueCount === 0 && Boolean(activeToday)
+    : Boolean(activeToday);
   const step2Done = hasTodaySignal
     ? Boolean(todayCompleted) || (activeToday && safeCompletedLessons > 0) || safeCompletedLessons >= 100
     : safeCompletedLessons > 0;
-  const step3Done = totalLabRuns > 0;
+  const step3Done = Boolean(labSummary?.labActiveToday);
   const completedStepsCount = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
 
   const resolvedNextLesson = nextLesson || {
@@ -351,12 +352,12 @@ export default function AcademyDailyMissionBar({
               ) : (
                 <Gamepad2 size={13} aria-hidden="true" />
               )}
-              <span>Step 3 (5 Min) · Hands-On Lab / Felt Lab</span>
+              <span>{"Step 3 (5 Min) · Today's Lab"}</span>
             </div>
             <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>
               {firstCourse.labTitle}
               {step3Done
-                ? ` · ${countLabel(totalLabRuns, 'Run')} Logged`
+                ? ` · Completed Today (${countLabel(Math.max(1, totalLabRuns), 'Run')})`
                 : ` · Felt Lab Tier ${targetPhase.feltLabTier}`}
             </div>
           </div>

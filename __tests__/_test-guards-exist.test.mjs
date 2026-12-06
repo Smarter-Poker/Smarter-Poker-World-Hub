@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
 import './club-arena-hud-training-games-stay-real.test.mjs';

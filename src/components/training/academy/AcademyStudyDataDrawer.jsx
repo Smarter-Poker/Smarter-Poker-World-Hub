@@ -109,6 +109,15 @@ export default function AcademyStudyDataDrawer({
   }, []);
 
   useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (!isOpen) return undefined;
     previousFocusRef.current =
       typeof document !== 'undefined' ? document.activeElement : null;
@@ -279,6 +288,7 @@ export default function AcademyStudyDataDrawer({
       }}
     >
       <div
+        className="smarterdesign sd-panel"
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -288,6 +298,7 @@ export default function AcademyStudyDataDrawer({
         style={{
           width: 'min(520px, 100vw)',
           height: '100%',
+          borderRadius: 0,
           background: '#0B1220',
           borderLeft: '1px solid rgba(0, 212, 255, 0.28)',
           display: 'flex',
@@ -348,7 +359,8 @@ export default function AcademyStudyDataDrawer({
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '16px 18px 28px',
+            padding: '16px 18px',
+            paddingBottom: 'max(28px, env(safe-area-inset-bottom, 0px))',
             display: 'grid',
             gap: 18,
             alignContent: 'start',
@@ -538,8 +550,8 @@ export default function AcademyStudyDataDrawer({
                 disabled={loadingStats}
                 aria-label="Refresh Offline Storage Stats"
                 style={{
-                  minHeight: 34,
-                  padding: '0 10px',
+                  minHeight: 44,
+                  padding: '0 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   background: 'rgba(255, 255, 255, 0.04)',
@@ -609,8 +621,8 @@ export default function AcademyStudyDataDrawer({
                       disabled={Boolean(clearingKey)}
                       onClick={() => handleClearPacks(pack.phaseId)}
                       style={{
-                        minHeight: 32,
-                        padding: '0 10px',
+                        minHeight: 44,
+                        padding: '0 12px',
                         borderRadius: 5,
                         border: '1px solid rgba(248, 113, 113, 0.35)',
                         background: 'rgba(248, 113, 113, 0.1)',
@@ -652,7 +664,7 @@ export default function AcademyStudyDataDrawer({
               disabled={Boolean(clearingKey)}
               onClick={() => handleClearPacks(null)}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: '1px solid rgba(248, 113, 113, 0.42)',

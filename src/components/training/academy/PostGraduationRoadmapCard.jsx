@@ -302,33 +302,56 @@ export default function PostGraduationRoadmapCard({
             </span>
           </span>
 
-          <Link
-            href={firstTwentyHref}
-            onClick={() =>
-              prepareClubArenaGraduationHandoff({
-                certificate: certificate || { goalTrack },
-                prefs,
-                arenaTheme,
-              })
-            }
-            style={{
-              minHeight: 44,
-              padding: '0 14px',
-              borderRadius: 6,
-              border: '1px solid rgba(74, 222, 128, 0.45)',
-              background: 'rgba(74, 222, 128, 0.14)',
-              color: '#86EFAC',
-              fontSize: 12.5,
-              fontWeight: 800,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <span>Play Guided First 20 Hands In Club Arena</span>
-            <ExternalLink size={14} aria-hidden="true" />
-          </Link>
+          {isGraduated ? (
+            <a
+              href={firstTwentyHref}
+              onClick={() =>
+                prepareClubArenaGraduationHandoff({
+                  certificate: certificate || { goalTrack },
+                  prefs,
+                  arenaTheme,
+                })
+              }
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(74, 222, 128, 0.45)',
+                background: 'rgba(74, 222, 128, 0.14)',
+                color: '#86EFAC',
+                fontSize: 12.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>Play Guided First 20 Hands In Club Arena</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          ) : (
+            <Link
+              href="/hub/training/academy"
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                background: 'rgba(15, 23, 42, 0.85)',
+                color: '#CBD5E1',
+                fontSize: 12.5,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Lock size={14} aria-hidden="true" />
+              <span>Unlock First 20 Hands At Day 30 Graduation</span>
+            </Link>
+          )}
         </div>
       </div>
 

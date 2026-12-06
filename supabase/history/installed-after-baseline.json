@@ -1117,6 +1117,12 @@
       "sha256": "1b9f2bdee163aef9ff06a4e6a8596040ea1cf964e48e78b4fbe5f6f673a72081",
       "installedVersion": "20261206171701",
       "installedName": "reddit_start_events_service_role_select"
+    },
+    {
+      "path": "supabase/migrations/20261206181000_reddit_welcome_grants.sql",
+      "sha256": "3db32402f7303d503698863d5311c1ec888439043efbc7c9956298a8f8cb6951",
+      "installedVersion": "20261206181000",
+      "installedName": "reddit_welcome_grants"
     }
   ]
 }

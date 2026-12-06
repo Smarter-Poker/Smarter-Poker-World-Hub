@@ -1,6 +1,6 @@
 /**
- * Pure helpers for the /start account form. The normal /auth/signup page does
- * not import this module. No imports, so the browser copy can load as-is.
+ * Pure helpers for the /start and /start/signup flow. The normal /auth/signup
+ * page does not import this module. No imports, so the browser copy can load as-is.
  */
 
 export const START_US_COUNTRY = 'United States';
@@ -29,15 +29,15 @@ export function birthdateError(year, month, day, today = new Date()) {
   const y = Number(year);
   const m = Number(month);
   const d = Number(day);
-  if (!y || !m || !d) return 'Enter your birthday.';
+  if (!y || !m || !d) return 'Enter Your Birthday.';
   const dt = new Date(y, m - 1, d);
   if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
-    return 'Enter a valid birthday.';
+    return 'Enter A Valid Birthday.';
   }
   let age = today.getFullYear() - y;
   const monthDiff = today.getMonth() - (m - 1);
   if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) age -= 1;
-  if (age < 18) return 'You must be 18 or older to create an account.';
+  if (age < 18) return 'You Must Be 18 Or Older To Create An Account.';
   return '';
 }
 
@@ -45,12 +45,25 @@ export function birthdayValue(year, month, day) {
   return `${year}-${pad2(month)}-${pad2(day)}`;
 }
 
-/** Metadata written on the email signUp call, before the profile step. */
-export function emailSignupMetadata({ alias, touch = {}, welcome = {}, email = '' } = {}) {
+/**
+ * Metadata written at /start/signup account creation. Matches normal signup
+ * keys and dismisses the phone-verify interstitial so the account is usable
+ * immediately with no email or phone verification required.
+ */
+export function emailSignupMetadata({
+  alias,
+  touch = {},
+  welcome = {},
+  email = '',
+  nowIso = new Date().toISOString(),
+} = {}) {
   const data = {
     poker_alias: alias,
     phone: null,
     phone_verified: false,
+    phone_prompt_dismissed_at: nowIso,
+    age_confirmed_18_plus: true,
+    terms_accepted_at: nowIso,
     ...touch,
     ...welcome,
   };
@@ -59,7 +72,7 @@ export function emailSignupMetadata({ alias, touch = {}, welcome = {}, email = '
 }
 
 /**
- * Profile fields collected after the account exists. Same keys and shapes as
+ * Profile fields collected later if desired. Same keys and shapes as
  * pages/auth/signup.js: birthday is YYYY-MM-DD, birth_year is an integer,
  * state is null outside the United States, country is the full name.
  */

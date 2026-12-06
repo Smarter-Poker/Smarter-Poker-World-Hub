@@ -36,23 +36,23 @@ export const PRE_SESSION_RITUAL_STORAGE_KEY = 'sp_academy_pre_session_ritual_v1'
 const STAKE_OPTIONS = Object.freeze([
   {
     id: 'club-50-1',
-    label: '$0.50/$1 Club',
-    buyInLabel: '$100 (100BB)',
-    stopLossCap: '$300',
+    label: '0.50/1 Club',
+    buyInLabel: '100 Credits (100BB)',
+    stopLossCap: '300 Credits',
     note: '3 Buy-Ins Max For Club Arena Cash Play',
   },
   {
     id: 'live-1-2',
-    label: '$1/$2 Live',
-    buyInLabel: '$200 (100BB)',
-    stopLossCap: '$600',
+    label: '1/2 Live',
+    buyInLabel: '200 Units (100BB)',
+    stopLossCap: '600 Units',
     note: '3 Buy-Ins Max For Low-Stakes Live No-Limit',
   },
   {
     id: 'live-2-5',
-    label: '$2/$5 Live',
-    buyInLabel: '$500 (100BB)',
-    stopLossCap: '$1,500',
+    label: '2/5 Live',
+    buyInLabel: '500 Units (100BB)',
+    stopLossCap: '1,500 Units',
     note: '3 Buy-Ins Max For Mid-Stakes Live Cash',
   },
   {
@@ -87,7 +87,7 @@ const WARMUP_QUESTIONS = Object.freeze([
     id: 'warmup-pot-odds',
     tag: 'Pot Odds Math',
     prompt:
-      'On the turn, the pot is $100 and Villain bets $50 (you must call $50 into a $200 final pot). What minimum equity do you need to break even?',
+      'On The Turn, The Pot Is 100 Chips And Villain Bets 50 Chips (You Must Call 50 Into A 200-Chip Final Pot). What Minimum Equity Do You Need To Break Even?',
     correctId: '25',
     choices: [
       { id: '20', label: '20%' },
@@ -96,13 +96,13 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: '50', label: '50%' },
     ],
     verdict:
-      'Exact math: $50 to call divided by $200 total final pot equals 25%. A 9-out flush draw (18% on one card) needs implied odds or fold equity.',
+      'Exact Math: 50 To Call Divided By 200 Total Final Pot Equals 25%. A 9-Out Flush Draw (18% On One Card) Needs Implied Odds Or Fold Equity.',
   },
   {
     id: 'warmup-position',
     tag: 'Table Position',
     prompt:
-      'Which seat guarantees acting LAST on the Flop, Turn, and River on every single hand?',
+      'Which Seat Guarantees Acting LAST On The Flop, Turn, And River On Every Single Hand?',
     correctId: 'btn',
     choices: [
       { id: 'utg', label: 'Under The Gun (UTG)' },
@@ -111,13 +111,13 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: 'bb', label: 'Big Blind (BB)' },
     ],
     verdict:
-      'The Button acts last across all three postflop streets, letting you observe every opponent before committing chips.',
+      'The Button Acts Last Across All Three Postflop Streets, Letting You Observe Every Opponent Before Committing Chips.',
   },
   {
     id: 'warmup-rule-of-4',
     tag: 'Rule Of 4 & 2',
     prompt:
-      'You flop a 9-out Nut Flush Draw with two cards still to come (Turn and River). Roughly what is your equity to complete the flush?',
+      'You Flop A 9-Out Nut Flush Draw With Two Cards Still To Come (Turn And River). Roughly What Is Your Equity To Complete The Flush?',
     correctId: '36',
     choices: [
       { id: '18', label: '18%' },
@@ -126,22 +126,22 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: '45', label: '45%' },
     ],
     verdict:
-      'Rule of 4 on the flop: 9 clean flush outs x 4 = roughly 36% equity to hit by the river.',
+      'Rule Of 4 On The Flop: 9 Clean Flush Outs X 4 = Roughly 36% Equity To Hit By The River.',
   },
   {
     id: 'warmup-stop-loss',
     tag: 'Bankroll Discipline',
     prompt:
-      'You hit your 3-buy-in stop-loss after running Kings into Aces and feel irritated. What is the highest-EV next move?',
+      'You Hit Your 3-Buy-In Stop-Loss After Running Kings Into Aces And Feel Irritated. What Is The Highest-EV Next Move?',
     correctId: 'stop',
     choices: [
-      { id: 'move-up', label: 'Move up a stake level to win back losses faster' },
-      { id: 'fourth-bullet', label: 'Reload a 4th buy-in and play looser to recover' },
-      { id: 'stop', label: 'Honor your 3-buy-in stop-loss and end the session cleanly' },
-      { id: 'limp-all', label: 'Limp every hand hoping to flop a disguised monster' },
+      { id: 'move-up', label: 'Move Up A Stake Level To Win Back Losses Faster' },
+      { id: 'fourth-bullet', label: 'Reload A 4th Buy-In And Play Looser To Recover' },
+      { id: 'stop', label: 'Honor Your 3-Buy-In Stop-Loss And End The Session Cleanly' },
+      { id: 'limp-all', label: 'Limp Every Hand Hoping To Flop A Disguised Monster' },
     ],
     verdict:
-      'Honoring your pre-committed 3-buy-in cap protects your bankroll from C-game tilt and saves your chips for a fresh, sharp session.',
+      'Honoring Your Pre-Committed 3-Buy-In Cap Protects Your Bankroll From C-Game Tilt And Saves Your Chips For A Fresh, Sharp Session.',
   },
 ]);
 
@@ -361,7 +361,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
             style={{
-              minHeight: 38,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -494,7 +494,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                 aria-pressed={stopLossLocked}
                 onClick={handleToggleLockStopLoss}
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: stopLossLocked
@@ -634,8 +634,8 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                 type="button"
                 onClick={handleNextWarmupRep}
                 style={{
-                  minHeight: 34,
-                  padding: '0 10px',
+                  minHeight: 44,
+                  padding: '0 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(56, 189, 248, 0.34)',
                   background: '#0B1220',
@@ -793,7 +793,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               <a
                 href="/hub/club-arena"
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 16px',
                   borderRadius: 6,
                   background: isRitualReady ? '#4ADE80' : '#00D4FF',
@@ -813,7 +813,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               <Link
                 href="/hub/bankroll-manager"
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: isRitualReady

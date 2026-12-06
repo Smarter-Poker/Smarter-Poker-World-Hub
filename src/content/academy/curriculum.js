@@ -59,6 +59,182 @@ export const GOAL_TRACKS = Object.freeze([
   },
 ]);
 
+export const GOAL_TRACK_PHASE5_NOTES = Object.freeze({
+  live_cash: Object.freeze({
+    'course-5-1': Object.freeze({
+      courseId: 'course-5-1',
+      courseNumber: '5.1',
+      days: [24, 25],
+      headline: 'Live Cash Focus: Seat Selection & Value Against Loose Callers',
+      callout:
+        'At 1/2 and 1/3 live tables, prioritize taking position on loose-passive callers, isolate limpers to 3 BB + 1 BB per limper, and size value bets up cleanly instead of running multi-street bluffs.',
+      actionHref: '/hub/poker-near-me/lobby',
+      actionLabel: 'Browse Live Rooms Near You',
+    }),
+    'course-5-2': Object.freeze({
+      courseId: 'course-5-2',
+      courseNumber: '5.2',
+      days: [26, 27],
+      headline: 'Live Cash Focus: Short-Buyers & Effective Stack Discipline',
+      callout:
+        'While ICM applies strictly to tournaments, live cash tables frequently feature 20-35 BB short-buyers. Measure every pot by the Effective Stack before committing to speculative set-mines or suited connectors.',
+      actionHref: '/hub/poker-near-me/lobby',
+      actionLabel: 'Check Live Room Stakes',
+    }),
+    'course-5-3': Object.freeze({
+      courseId: 'course-5-3',
+      courseNumber: '5.3',
+      days: [28],
+      headline: 'Live Cash Focus: 3-Buy-In Stop-Loss & Physical Break Cadence',
+      callout:
+        'Stand up and walk away from the table for five minutes every 90 minutes, keep a firm 3-buy-in session stop-loss, and never reload emotionally to chase an unlucky river beat.',
+      actionHref: '/hub/training/session-notes',
+      actionLabel: 'Open Session Notes',
+    }),
+    'course-5-4': Object.freeze({
+      courseId: 'course-5-4',
+      courseNumber: '5.4',
+      days: [29, 30],
+      headline: 'Live Cash Focus: 15-Second Between-Hand Note Taking',
+      callout:
+        'Step back from the table after any 30+ BB decision to jot positions, effective stack, board, and exact bet sizes in Session Notes before memories blur.',
+      actionHref: '/hub/training/session-notes',
+      actionLabel: 'Log A Live Hand',
+    }),
+  }),
+  online_cash: Object.freeze({
+    'course-5-1': Object.freeze({
+      courseId: 'course-5-1',
+      courseNumber: '5.1',
+      days: [24, 25],
+      headline: 'Online Cash Focus: Fast Frequency Tagging & 3-Bet Awareness',
+      callout:
+        'In 6-Max online and Club Arena play-credit rings, tag passive high-VPIP players within two orbits, defend your Big Blind selectively, and respect tight 3-bet ranges out of position.',
+      actionHref: '/hub/club-arena',
+      actionLabel: 'Practice In Club Arena',
+    }),
+    'course-5-2': Object.freeze({
+      courseId: 'course-5-2',
+      courseNumber: '5.2',
+      days: [26, 27],
+      headline: 'Online Cash Focus: 100 BB Chip-EV Precision vs Tournament ICM',
+      callout:
+        'Online cash games have zero payout-jump distortion: every play-credit chip carries linear value, so take every +EV edge without tournament bubble hesitation.',
+      actionHref: '/hub/club-arena',
+      actionLabel: 'Open 6-Max Ring Practice',
+    }),
+    'course-5-3': Object.freeze({
+      courseId: 'course-5-3',
+      courseNumber: '5.3',
+      days: [28],
+      headline: 'Online Cash Focus: Single-Table Focus & Autopilot Guardrails',
+      callout:
+        'Online tables deal 3x faster than live rooms. Start on one table so you read every sizing tell, use your Time Bank on turn/river spots, and end the session immediately if you start snap-clicking.',
+      actionHref: '/hub/training/session-notes',
+      actionLabel: 'Review Session Mindset',
+    }),
+    'course-5-4': Object.freeze({
+      courseId: 'course-5-4',
+      courseNumber: '5.4',
+      days: [29, 30],
+      headline: 'Online Cash Focus: Export & Upload Full Hand Histories',
+      callout:
+        'Export your toughest 2-3 hands after every 60-minute block and run them through Hand History Upload to audit preflop discipline, C-bet sizing, and river folds.',
+      actionHref: '/hub/training/hand-history-upload',
+      actionLabel: 'Upload Hand History',
+    }),
+  }),
+  mtt: Object.freeze({
+    'course-5-1': Object.freeze({
+      courseId: 'course-5-1',
+      courseNumber: '5.1',
+      days: [24, 25],
+      headline: 'Tournament Focus: Attacking Cautious Mid-Stage Stacks',
+      callout:
+        'Identify tight survival-minded stacks as blinds climb in Days 26-30: steal their blinds relentlessly from Cutoff and Button while avoiding unnecessary big-pot collisions with deep aggressive leaders.',
+      actionHref: '/hub/training?category=MTT',
+      actionLabel: 'Open MTT Training Drills',
+    }),
+    'course-5-2': Object.freeze({
+      courseId: 'course-5-2',
+      courseNumber: '5.2',
+      days: [26, 27],
+      headline: 'Tournament Focus: Sub-15 BB Push/Fold & Bubble ICM Mastery',
+      callout:
+        'This is your core MTT power course: switch cleanly to Push/Fold below 12-15 BB with Big Blind Antes, and tighten calling ranges sharply on the money bubble and final-table pay jumps.',
+      actionHref: '/hub/training?category=MTT',
+      actionLabel: 'Drill Push/Fold & ICM',
+    }),
+    'course-5-3': Object.freeze({
+      courseId: 'course-5-3',
+      courseNumber: '5.3',
+      days: [28],
+      headline: 'Tournament Focus: Embracing High MTT Variance Calmly',
+      callout:
+        'Even strong tournament players miss the paid places 75%-85% of entries. Keep 50-100+ tournament buy-ins in your play budget and judge every bustout strictly by decision quality at the stack depth.',
+      actionHref: '/hub/training/session-notes',
+      actionLabel: 'Log MTT Session Review',
+    }),
+    'course-5-4': Object.freeze({
+      courseId: 'course-5-4',
+      courseNumber: '5.4',
+      days: [29, 30],
+      headline: 'Tournament Focus: Record Exact Blind Level, Antes & Payout Stage',
+      callout:
+        'When logging a tournament hand, always write ALL stack sizes at the table, the exact blind + ante level, and how close you were to the bubble or next pay jump.',
+      actionHref: '/hub/training/hand-history-upload',
+      actionLabel: 'Analyze Tournament Hand',
+    }),
+  }),
+  home_game: Object.freeze({
+    'course-5-1': Object.freeze({
+      courseId: 'course-5-1',
+      courseNumber: '5.1',
+      days: [24, 25],
+      headline: 'Home Game Focus: Friendly Table Spirit & Honest Value Betting',
+      callout:
+        'Home games thrive on fun social energy and wide multiway flops. Keep table talk welcoming, skip fancy triple-barrel bluffs against friends who love calling, and bet strong made hands cleanly.',
+      actionHref: '/hub/club-arena',
+      actionLabel: 'Host Or Practice In Club Arena',
+    }),
+    'course-5-2': Object.freeze({
+      courseId: 'course-5-2',
+      courseNumber: '5.2',
+      days: [26, 27],
+      headline: 'Home Game Focus: Fast Blind Clocks & Single-Table Sit-And-Gos',
+      callout:
+        'Kitchen-table tournaments usually jump blinds every 15-20 minutes, pushing everyone under 15 BB quickly. Master clean 10-15 BB Push/Fold ranges to close out heads-up and 3-handed finishes.',
+      actionHref: '/hub/club-arena',
+      actionLabel: 'Practice Short-Stack Endgames',
+    }),
+    'course-5-3': Object.freeze({
+      courseId: 'course-5-3',
+      courseNumber: '5.3',
+      days: [28],
+      headline: 'Home Game Focus: Clear House Rules & Friendly Stakes',
+      callout:
+        'Agree on buy-in caps, rebuy cutoffs, and blind schedules before Hand #1 so everyone stays relaxed and focused on great decisions.',
+      actionHref: '/hub/training/session-notes',
+      actionLabel: 'Open Session Notes',
+    }),
+    'course-5-4': Object.freeze({
+      courseId: 'course-5-4',
+      courseNumber: '5.4',
+      days: [29, 30],
+      headline: 'Home Game Focus: Review Fun Showdowns With Your Group',
+      callout:
+        'Log memorable multiway or river spots right after the game and replay them in Felt Lab or Session Notes to sharpen your reads for next week.',
+      actionHref: '/hub/training/session-notes',
+      actionLabel: 'Save Home-Game Hand',
+    }),
+  }),
+});
+
+export function getGoalTrackPhase5Note(goalTrackId, courseId) {
+  const trackNotes = GOAL_TRACK_PHASE5_NOTES[goalTrackId] || GOAL_TRACK_PHASE5_NOTES.live_cash;
+  return trackNotes?.[courseId] || null;
+}
+
 export const FIVE_PILLARS = Object.freeze([
   { id: 'rules', phaseId: 'phase-1', name: 'Rules & Mechanics', color: '#00D4FF' },
   { id: 'etiquette', phaseId: 'phase-2', name: 'Lingo & Etiquette', color: '#38BDF8' },

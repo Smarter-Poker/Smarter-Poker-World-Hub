@@ -40,6 +40,78 @@ import GraduationCertificateCard from '../../../../../src/components/training/ac
 
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
 
+function buildVerificationMatrixCells(seedText) {
+  const size = 21;
+  const cells = [];
+  let h = 2166136261 >>> 0;
+  const src = String(seedText || 'SMARTER-POKER-VERIFIED');
+  for (let i = 0; i < src.length; i += 1) {
+    h ^= src.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const inFinder = (r, c) =>
+    (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+  const inCenterSeal = (r, c) => r >= 8 && r <= 12 && c >= 8 && c <= 12;
+
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      if (inFinder(r, c) || inCenterSeal(r, c)) continue;
+      if (r === 6 || c === 6) {
+        if ((r + c) % 2 === 0) cells.push({ r, c });
+        continue;
+      }
+      h ^= ((r * 31 + c * 17 + 13) & 0xff) >>> 0;
+      h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
+      if ((h & 3) === 0 || (h & 7) === 3) {
+        cells.push({ r, c });
+      }
+    }
+  }
+  return cells;
+}
+
+function FirstPartyVerificationSeal({ code, verifyUrl }) {
+  const matrixCells = buildVerificationMatrixCells(`${code}|${verifyUrl}`);
+  const renderFinder = (ox, oy) => (
+    <g key={`finder-${ox}-${oy}`}>
+      <rect x={ox} y={oy} width="7" height="7" rx="1" fill="#06101F" />
+      <rect x={ox + 1} y={oy + 1} width="5" height="5" rx="0.6" fill="#FFFFFF" />
+      <rect x={ox + 2} y={oy + 2} width="3" height="3" rx="0.4" fill="#00D4FF" />
+    </g>
+  );
+
+  return (
+    <svg
+      viewBox="0 0 25 25"
+      width="140"
+      height="140"
+      role="img"
+      aria-label={`First-Party Verification Matrix Seal For Certificate ${code}`}
+      style={{ display: 'block', width: 140, height: 140 }}
+    >
+      <rect x="0" y="0" width="25" height="25" rx="1.5" fill="#FFFFFF" />
+      <g transform="translate(2, 2)">
+        {renderFinder(0, 0)}
+        {renderFinder(14, 0)}
+        {renderFinder(0, 14)}
+        <rect x="8" y="8" width="5" height="5" rx="0.8" fill="#06101F" />
+        <rect x="9" y="9" width="3" height="3" rx="0.5" fill="#10B981" />
+        {matrixCells.map(({ r, c }) => (
+          <rect
+            key={`m-${r}-${c}`}
+            x={c + 0.1}
+            y={r + 0.1}
+            width="0.82"
+            height="0.82"
+            rx="0.15"
+            fill="#06101F"
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 export async function getServerSideProps(context) {
   const rawCode = typeof context.params?.code === 'string' ? context.params.code.trim().toUpperCase() : '';
   if (!rawCode || !CODE_RE.test(rawCode)) {
@@ -47,7 +119,7 @@ export async function getServerSideProps(context) {
       props: {
         initialCode: rawCode,
         initialCertificate: null,
-        initialError: rawCode ? 'Invalid certificate code format.' : null,
+        initialError: rawCode ? 'Invalid Certificate Code Format.' : null,
         ssrChecked: Boolean(rawCode),
       },
     };
@@ -81,7 +153,7 @@ export async function getServerSideProps(context) {
         props: {
           initialCode: rawCode,
           initialCertificate: null,
-          initialError: error ? null : 'No verified graduation certificate found.',
+          initialError: error ? null : 'No Verified Graduation Certificate Found.',
           ssrChecked: !error,
         },
       };
@@ -227,7 +299,6 @@ export default function VerifyAcademyCertificatePage({
     ? `&issueYear=${parsedGradDate.getUTCFullYear()}&issueMonth=${parsedGradDate.getUTCMonth() + 1}`
     : '';
   const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=Smarter.Poker+Zero-to-Hero+Poker+Academy+Graduate&organizationName=Smarter.Poker&certUrl=${encodeURIComponent(canonicalVerifyUrl)}&certId=${encodeURIComponent(code)}${linkedInDateSuffix}`;
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(canonicalVerifyUrl)}`;
 
   async function handleShareVerifiedDiploma() {
     if (typeof window === 'undefined') return;
@@ -277,7 +348,16 @@ export default function VerifyAcademyCertificatePage({
       />
 
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
-        <main id="main" style={{ padding: '24px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}>
+        <main
+          id="main"
+          style={{
+            padding: '24px 16px',
+            paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
+            color: '#F1F5F9',
+            display: 'grid',
+            gap: 18,
+          }}
+        >
           <AcademyCourseNav compact />
           <BankrollImageHeader art="training-achievements" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
@@ -310,7 +390,7 @@ export default function VerifyAcademyCertificatePage({
 
           {!loading && certificate && (
             <>
-              <GraduationCertificateCard certificate={certificate} />
+              <GraduationCertificateCard certificate={certificate} publicReadOnlyView />
 
               {/* Keep the common save action visible and group optional sharing routes. */}
               <section
@@ -526,16 +606,10 @@ export default function VerifyAcademyCertificatePage({
                   }}
                 >
                   <div style={{ padding: 6, borderRadius: 6, background: '#FFFFFF', lineHeight: 0 }}>
-                    <img
-                      src={qrCodeUrl}
-                      alt={`Verification QR Code For Certificate ${code}`}
-                      width={140}
-                      height={140}
-                      style={{ display: 'block', width: 140, height: 140 }}
-                    />
+                    <FirstPartyVerificationSeal code={code} verifyUrl={canonicalVerifyUrl} />
                   </div>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
-                    Scan To Verify Credential
+                    First-Party Verification Seal
                   </span>
                 </div>
               </section>
@@ -566,13 +640,13 @@ export default function VerifyAcademyCertificatePage({
               <div style={{ display: 'grid', gap: 6 }}>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#86EFAC', fontWeight: 800, fontSize: 13 }}>
                   <Trophy size={16} aria-hidden="true" />
-                  <span>Club Arena Graduation Bridge</span>
+                  <span>{"King's Club Free Play Tables"}</span>
                 </div>
                 <strong style={{ fontSize: 16, color: '#F8FAFC', lineHeight: 1.35 }}>
-                  Put Your Graduation Skills To Work: Play Free Play-Credit Tables In Club Arena
+                  {"Put Your Graduation Skills To Work At King's Club Free Play Tables"}
                 </strong>
                 <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables.
+                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables In Club Arena.
                 </p>
               </div>
               <a
@@ -591,7 +665,7 @@ export default function VerifyAcademyCertificatePage({
                   justifyContent: 'space-between',
                 }}
               >
-                <span>Play Free Play-Credit Tables In Club Arena</span>
+                <span>{"Open King's Club Free Play Tables"}</span>
                 <ExternalLink size={15} aria-hidden="true" />
               </a>
             </div>
@@ -620,7 +694,7 @@ export default function VerifyAcademyCertificatePage({
                 </p>
               </div>
               <Link
-                href="/hub/poker-academy"
+                href="/hub/training/academy"
                 style={{
                   minHeight: 48,
                   padding: '0 14px',
@@ -635,7 +709,7 @@ export default function VerifyAcademyCertificatePage({
                   justifyContent: 'space-between',
                 }}
               >
-                <span>Start Your Own Free 30-Day Academy</span>
+                <span>Start Your Own Free Zero-To-Hero Course</span>
                 <ExternalLink size={15} aria-hidden="true" />
               </Link>
             </div>

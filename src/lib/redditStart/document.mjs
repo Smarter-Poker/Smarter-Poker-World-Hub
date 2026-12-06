@@ -1,24 +1,14 @@
 /**
- * Server HTML for /start. The response is the document, so the page does not
- * load the shared app shell. Other routes do not call this.
+ * Server HTML for /start (Reddit Landing Page) and /start/signup (Reddit Create
+ * Account Page). The response is the document, so neither page loads the heavy
+ * shared app shell. Other routes do not call this module.
+ *
+ * Every public-facing heading, badge, button, label, and image alt uses Title Case.
  */
 
-import { NON_US_COUNTRIES } from '../countries.js';
 import { START_QUIZ } from './quiz.mjs';
-import { START_US_COUNTRY } from './account.mjs';
 
-const US_STATES = Object.freeze([
-  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA',
-  'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
-  'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT',
-  'VA', 'WA', 'WV', 'WI', 'WY',
-]);
-
-const MONTHS = Object.freeze([
-  ['01', 'January'], ['02', 'February'], ['03', 'March'], ['04', 'April'],
-  ['05', 'May'], ['06', 'June'], ['07', 'July'], ['08', 'August'],
-  ['09', 'September'], ['10', 'October'], ['11', 'November'], ['12', 'December'],
-]);
+export const BONUS_HEADLINE = 'Reddit Welcome Bonus: 30 Days VIP, 500 Diamonds And 25 Chips';
 
 function esc(value) {
   return String(value ?? '')
@@ -30,10 +20,6 @@ function esc(value) {
 
 function jsonForScript(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
-}
-
-function option(value, label) {
-  return `<option value="${esc(value)}">${esc(label)}</option>`;
 }
 
 function quizCard(hand, index) {
@@ -52,8 +38,8 @@ function quizCard(hand, index) {
 
 function socialButtons() {
   return `<div class="social">
-    <button type="button" class="hit google" data-provider="google">Sign up with Google</button>
-    <button type="button" class="hit facebook" data-provider="facebook">Sign up with Facebook</button>
+    <button type="button" class="hit google" data-provider="google">Sign Up With Google</button>
+    <button type="button" class="hit facebook" data-provider="facebook">Sign Up With Facebook</button>
   </div>`;
 }
 
@@ -61,173 +47,144 @@ function openBrowser({ inApp, android, intentUrl, pageUrl }) {
   if (!inApp) return '';
   if (android) {
     return `<div class="browser-help">
-      <a class="hit secondary" id="open-browser" href="${esc(intentUrl)}">Open in your browser</a>
-      <p>Opens this page in Chrome with the same link, so Google and Facebook can use a normal browser.</p>
+      <a class="hit secondary" id="open-browser" href="${esc(intentUrl)}">Open In Your Browser</a>
+      <p>Opens This Page In Chrome With The Same Link, So Google And Facebook Can Use A Normal Browser.</p>
     </div>`;
   }
   return `<div class="browser-help">
-    <p id="copy-steps">This in-app browser cannot finish Google or Facebook sign-up. Copy the link, open Safari, paste it, and go.</p>
-    <label class="field" for="copy-link">Page link</label>
+    <p id="copy-steps">This In-App Browser Cannot Finish Google Or Facebook Sign-Up. Copy The Link, Open Safari, Paste It, And Go.</p>
+    <label class="field" for="copy-link">Page Link</label>
     <input id="copy-link" type="text" readonly value="${esc(pageUrl)}" autocomplete="off">
-    <button type="button" class="hit secondary" id="copy-link-btn">Copy link</button>
+    <button type="button" class="hit secondary" id="copy-link-btn">Copy Link</button>
     <p id="copy-status" role="status" aria-live="polite"></p>
   </div>`;
 }
 
-function emailFields() {
-  return `<div class="email-fields">
-    <label class="field" for="start-email">Email</label>
-    <input id="start-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-    <label class="field" for="start-password">Password</label>
-    <input id="start-password" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="password-hint">
-    <p id="password-hint" class="hint">At least 10 characters. Not a common password. Strength must reach 40.</p>
-    <label class="field" for="start-alias">Poker alias</label>
-    <input id="start-alias" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="20" required aria-describedby="alias-status">
-    <p id="alias-status" class="hint" role="status" aria-live="polite"></p>
-    <label class="check" for="start-age">
-      <input id="start-age" name="age" type="checkbox" required>
-      <span>I confirm that I am 18 or older and I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>
-    </label>
-  </div>`;
-}
-
-function accountForm(opts) {
-  const email = emailFields();
+function signupForm(opts) {
   const social = socialButtons();
   const browser = openBrowser(opts);
-  const create = `<p id="form-error" class="error" role="alert" hidden></p>
-    <button type="submit" class="hit primary" id="create-account">Create account</button>`;
-  const body = opts.inApp
-    ? `${email}${create}${social}${browser}`
-    : `${social}<p class="or">Or use email</p>${email}${create}`;
-  return `<form id="account-form" novalidate>${body}
-    <p class="signin">Already have an account? <a href="/auth/login">Sign in</a></p>
+  return `<form id="account-form" novalidate>
+    <div class="email-fields">
+      <label class="field" for="start-email">Email</label>
+      <input id="start-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <label class="field" for="start-password">Password</label>
+      <input id="start-password" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="password-hint">
+      <p id="password-hint" class="hint">At Least 10 Characters. Strength Must Reach 40.</p>
+      <label class="field" for="start-alias">Poker Alias</label>
+      <input id="start-alias" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="20" required aria-describedby="alias-status">
+      <p id="alias-status" class="hint" role="status" aria-live="polite"></p>
+    </div>
+    <p id="form-error" class="error" role="alert" hidden></p>
+    <button type="submit" class="hit primary" id="create-account">Create Your Free Account</button>
+    <p class="legal">By Creating An Account You Confirm You're 18+ And Agree To The <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> And <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+    <p class="or">Or Continue With</p>
+    ${social}
+    ${browser}
+    <p class="signin">Already Have An Account? <a href="/auth/login">Sign In</a></p>
   </form>`;
 }
 
-function profileForm(now = new Date()) {
-  const yearNow = now.getFullYear();
-  const years = [];
-  for (let y = yearNow - 18; y >= yearNow - 100; y -= 1) years.push(option(String(y), String(y)));
-  const days = [];
-  for (let d = 1; d <= 31; d += 1) days.push(option(String(d).padStart(2, '0'), String(d)));
-  const months = MONTHS.map(([value, label]) => option(value, label)).join('');
-  const states = US_STATES.map((code) => option(code, code)).join('');
-  const countries = NON_US_COUNTRIES.map((name) => option(name, name)).join('');
-  return `<form id="profile-form" hidden novalidate>
-    <h2>Finish your player profile</h2>
-    <p class="sub">Same details as a normal account. You can skip and add them later.</p>
-    <label class="field" for="start-first">First name</label>
-    <input id="start-first" name="given-name" type="text" autocomplete="given-name" required>
-    <label class="field" for="start-last">Last name</label>
-    <input id="start-last" name="family-name" type="text" autocomplete="family-name" required>
-    <fieldset>
-      <legend>Birthday</legend>
-      <label class="field" for="start-month">Month</label>
-      <select id="start-month" name="bday-month" autocomplete="bday-month" required><option value="">Month</option>${months}</select>
-      <label class="field" for="start-day">Day</label>
-      <select id="start-day" name="bday-day" autocomplete="bday-day" required><option value="">Day</option>${days.join('')}</select>
-      <label class="field" for="start-year">Year</label>
-      <select id="start-year" name="bday-year" autocomplete="bday-year" required><option value="">Year</option>${years.join('')}</select>
-    </fieldset>
-    <div class="toggle" role="group" aria-label="Where you play from">
-      <button type="button" class="hit toggle-btn is-on" id="loc-us" aria-pressed="true">United States</button>
-      <button type="button" class="hit toggle-btn" id="loc-out" aria-pressed="false">Outside the US</button>
-    </div>
-    <label class="field" for="start-city">City</label>
-    <input id="start-city" name="city" type="text" autocomplete="address-level2" required>
-    <div id="state-wrap">
-      <label class="field" for="start-state">State</label>
-      <select id="start-state" name="state" autocomplete="address-level1" required><option value="">State</option>${states}</select>
-    </div>
-    <div id="country-wrap" hidden>
-      <label class="field" for="start-country">Country</label>
-      <select id="start-country" name="country" autocomplete="country-name"><option value="">Country</option>${countries}</select>
-    </div>
-    <p id="profile-error" class="error" role="alert" hidden></p>
-    <button type="submit" class="hit primary" id="save-profile">Save and continue</button>
-    <button type="button" class="hit secondary" id="skip-profile">Skip for now</button>
-  </form>`;
+function bonusConfirmationPanel() {
+  return `<div class="panel" id="bonus-panel" hidden>
+    <p class="bonus-badge is-unlocked" id="bonus-status-badge">Reddit Welcome Bonus Activated</p>
+    <h2 id="bonus-heading">Welcome To Smarter.Poker</h2>
+    <p class="sub" id="bonus-summary">Your Account Is Active And Signed In Right Now. No Email Or Phone Verification Needed.</p>
+    <ul class="reward-list" id="bonus-rewards">
+      <li id="reward-vip">30 Days Free VIP Active</li>
+      <li id="reward-diamonds">500 Diamonds Added To Your Balance</li>
+      <li id="reward-chips">25 Chips Added In Kings Club</li>
+    </ul>
+    <a class="hit primary" id="enter-hub" href="/hub/training">Start Training Now</a>
+    <a class="hit secondary" id="enter-arena" href="/hub/club-arena/?join=25450">Open Poker Arena</a>
+  </div>`;
 }
 
 const CSS = `
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #071018; color: #f2f7ff; }
-body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 18px; line-height: 1.4; }
-main { width: min(440px, 100%); margin: 0 auto; padding: 16px 16px 32px; }
-.brand { margin: 0 0 8px; font-size: 14px; letter-spacing: 0.04em; color: #d5e4f2; }
-h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.1; font-weight: 760; color: #f2f7ff; }
-h2 { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: #f2f7ff; }
-.sub, .kicker, .hint, .signin, .browser-help p, .or, legend { color: #d5e4f2; }
-.sub { margin: 0 0 14px; font-size: 18px; }
-.kicker { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: #9fd9ff; }
+body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.38; }
+main { width: min(440px, 100%); margin: 0 auto; padding: 12px 16px 28px; }
+.brand { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: #d5e4f2; }
+.bonus-badge {
+  margin: 0 0 8px; padding: 7px 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
+  color: #dff7e6; background: #0f2c1f; border: 1px solid #2e8b57;
+}
+.bonus-badge.is-unlocked { background: #103824; border-color: #4dc660; color: #e9ffef; }
+h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.12; font-weight: 760; color: #f2f7ff; }
+body.page-signup h1 { font-size: 24px; margin: 0 0 6px; }
+h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.24; color: #f2f7ff; }
+.sub, .kicker, .hint, .signin, .legal, .browser-help p, .or { color: #d5e4f2; }
+.sub { margin: 0 0 10px; font-size: 15px; }
+.kicker { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #9fd9ff; }
 a { color: #9fd9ff; }
-.hit, button, input, select, .choice {
+.hit, button, input, .choice {
   min-height: 44px; font: inherit; color: #f2f7ff;
 }
 .hit, .choice {
   display: flex; align-items: center; width: 100%; margin: 0 0 8px; padding: 10px 14px;
   border-radius: 10px; border: 1px solid #3d5f82; background: #102033; text-align: left;
-  text-decoration: none; cursor: pointer;
+  text-decoration: none; cursor: pointer; font-size: 15px;
 }
-.hit.primary, #take-quiz {
-  justify-content: center; text-align: center; font-weight: 750;
-  border-color: #1d6fd4; background: linear-gradient(180deg, #1d6fd4, #0c4ea8);
+.hit.primary {
+  justify-content: center; text-align: center; font-weight: 750; font-size: 16px;
+  border-color: #1d6fd4; background: linear-gradient(180deg, #1d6fd4, #0c4ea8); color: #f2f7ff;
 }
-.hit.secondary { justify-content: center; background: transparent; }
-.hit.google { justify-content: center; background: #f2f7ff; color: #102033; border-color: #f2f7ff; }
-.hit.facebook { justify-content: center; background: #16324f; }
-.choice.is-right { border-color: #4dc660; }
-.choice.is-wrong { border-color: #ff8a93; }
-.hero { display: block; width: 100%; height: auto; margin: 12px 0; border-radius: 12px; border: 1px solid #24506f; background: #102033; }
-.panel { margin-top: 8px; padding: 14px; border-radius: 14px; border: 1px solid #24506f; background: #0c1826; }
-.field { display: block; margin: 8px 0 4px; font-size: 16px; font-weight: 650; color: #f2f7ff; }
-input, select {
-  width: 100%; margin: 0 0 4px; padding: 10px 12px; border-radius: 10px;
+.hit.secondary { justify-content: center; text-align: center; background: transparent; color: #f2f7ff; }
+.hit.google { justify-content: center; background: #f2f7ff; color: #102033; border-color: #f2f7ff; font-weight: 650; }
+.hit.facebook { justify-content: center; background: #16324f; color: #f2f7ff; font-weight: 650; }
+.choice.is-right { border-color: #4dc660; background: #0f2c1f; }
+.choice.is-wrong { border-color: #ff8a93; background: #2c1318; }
+.hero { display: block; width: 100%; height: auto; margin: 8px 0 10px; border-radius: 12px; border: 1px solid #24506f; background: #102033; }
+.panel { margin-top: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid #24506f; background: #0c1826; }
+body.page-signup .panel { margin-top: 6px; padding: 10px 12px; }
+.field { display: block; margin: 6px 0 3px; font-size: 14px; font-weight: 650; color: #f2f7ff; }
+.email-fields .field:first-child { margin-top: 0; }
+input {
+  width: 100%; margin: 0 0 2px; padding: 9px 12px; border-radius: 10px;
   border: 1px solid #3d5f82; background: #071018;
 }
-.check { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; margin: 8px 0 12px; font-size: 16px; }
-.check input { width: 22px; height: 22px; min-height: 22px; margin-top: 2px; }
-.hint, .error, .explain, .feedback { margin: 4px 0 8px; font-size: 16px; }
-.error { color: #ffb4bc; }
-.explain { color: #f2f7ff; }
-.toggle { display: flex; gap: 8px; }
-.toggle-btn { flex: 1; justify-content: center; }
-.toggle-btn.is-on { border-color: #1d6fd4; background: #12345c; }
-fieldset { margin: 8px 0; padding: 0; border: 0; }
-.signin { font-size: 15px; }
+.hint, .error, .explain, .feedback { margin: 3px 0 6px; font-size: 13px; }
+.hint:empty { display: none; }
+.error { color: #ffb4bc; font-size: 14px; font-weight: 600; }
+.explain { color: #f2f7ff; font-size: 14px; }
+.feedback { font-size: 14px; font-weight: 700; color: #9fd9ff; }
+.legal { margin: 4px 0 10px; font-size: 13px; line-height: 1.35; text-align: center; }
+.or { margin: 10px 0 8px; font-size: 13px; text-align: center; }
+.signin { margin: 10px 0 0; font-size: 14px; text-align: center; }
+.cta-block { margin-top: 10px; }
+.reward-list { margin: 8px 0 14px; padding: 0; list-style: none; }
+.reward-list li {
+  margin: 0 0 6px; padding: 9px 12px; border-radius: 10px; font-size: 15px; font-weight: 650;
+  background: #102033; border: 1px solid #2e8b57; color: #e9ffef;
+}
+.browser-help { margin-top: 10px; padding-top: 10px; border-top: 1px solid #24506f; }
+.browser-help p { margin: 4px 0 8px; font-size: 13px; }
 :focus-visible { outline: 2px solid #9fd9ff; outline-offset: 2px; }
 [hidden] { display: none !important; }
-@media (max-width: 389px) { h1 { font-size: 30px; } }
+@media (max-width: 389px) { h1 { font-size: 24px; } }
 `;
 
-/**
- * @param {object} opts
- * @param {boolean} opts.inApp
- * @param {boolean} opts.android
- * @param {string} opts.intentUrl
- * @param {string} opts.pageUrl
- * @param {string} opts.supabaseUrl
- * @param {string} opts.supabaseKey
- * @param {string} opts.redditPixelId
- * @param {string} opts.metaPixelId
- * @param {Date} [opts.now]
- */
-export function renderStartDocument(opts) {
-  const config = {
+function baseConfig(opts, pageKind) {
+  return {
+    page: pageKind,
     supabaseUrl: opts.supabaseUrl,
     supabaseKey: opts.supabaseKey,
     redditPixelId: opts.redditPixelId || '',
     metaPixelId: opts.metaPixelId || '',
-    usCountry: START_US_COUNTRY,
+    signupHref: opts.signupHref || '/start/signup',
     hands: START_QUIZ.map((hand) => ({
       id: hand.id,
       answerIndex: hand.answerIndex,
       explanation: hand.explanation,
     })),
   };
-  const hands = START_QUIZ.map((hand, index) => quizCard(hand, index)).join('');
+}
+
+function shellHtml({ title, description, bodyClass, mainHtml, config, preloadHero }) {
+  const preload = preloadHero
+    ? '<link rel="preload" as="image" href="/images/reddit-start/bubble-quiz.webp">'
+    : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -235,36 +192,81 @@ export function renderStartDocument(opts) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#071018">
-<title>Study bubble decisions | Smarter.Poker</title>
-<meta name="description" content="Study bubble decisions, then take the quiz. Live Poker Arena with chips. No buy-in necessary.">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23071018'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="/images/reddit-start/bubble-quiz.webp">
+${preload}
 <style>${CSS}</style>
 </head>
-<body class="${opts.inApp ? 'in-app' : 'browser'}">
-<main id="top">
-  <p class="brand">Smarter.Poker</p>
-  <h1>Study bubble decisions</h1>
-  <p class="sub">Take the quiz. Live Poker Arena with chips. Five daily freerolls, every four hours from 8:30 AM CT, each with 3,000 starting chips. No buy-in necessary.</p>
-  <a class="hit primary" id="take-quiz" href="#quiz">Take the free quiz</a>
-  <img class="hero" src="/images/reddit-start/bubble-quiz.webp" width="640" height="334" alt="Academy Check quiz: you are short on chips near the bubble. What matters most in this spot?" fetchpriority="high" decoding="async">
-  <div class="panel" id="quiz">
-    ${hands}
-    <div id="after-quiz" hidden>
-      <button type="button" class="hit secondary" id="next-hand">Try another hand</button>
-      <button type="button" class="hit primary" id="save-result">Save your result and keep training. Create your free account.</button>
-    </div>
-  </div>
-  <div class="panel" id="account-panel" hidden>
-    <h2>Create your free account</h2>
-    ${accountForm(opts)}
-  </div>
-  <div class="panel" id="profile-panel" hidden>
-    ${profileForm(opts.now)}
-  </div>
-</main>
+<body class="${esc(bodyClass)}">
+<main id="top">${mainHtml}</main>
 <script type="application/json" id="start-config">${jsonForScript(config)}</script>
 <script type="module" src="/start/boot.mjs"></script>
 </body>
 </html>`;
+}
+
+/**
+ * Reddit Landing Page (/start): Ad spot quiz hand first, then the CTA to
+ * /start/signup.
+ */
+export function renderStartLandingDocument(opts) {
+  const signupHref = opts.signupHref || '/start/signup';
+  const hands = START_QUIZ.map((hand, index) => quizCard(hand, index)).join('');
+  const mainHtml = `
+  <p class="brand">Smarter.Poker</p>
+  <p class="bonus-badge">${esc(BONUS_HEADLINE)}</p>
+  <h1>Study Bubble Decisions</h1>
+  <p class="sub">Take The Free Quiz. Live Poker Arena With Chips. Five Daily Freerolls, Every Four Hours From 8:30 AM CT, Each With 3,000 Starting Chips. No Buy-In Necessary.</p>
+  <img class="hero" src="/images/reddit-start/bubble-quiz.webp" width="640" height="334" alt="Academy Check Quiz: You Are Short On Chips Near The Bubble. What Matters Most In This Spot?" fetchpriority="high" decoding="async">
+  <div class="panel" id="quiz">
+    ${hands}
+    <div id="after-quiz" hidden>
+      <button type="button" class="hit secondary" id="next-hand">Try Another Hand</button>
+      <a class="hit primary" id="save-result" href="${esc(signupHref)}">Save Your Result &amp; Create Your Free Account</a>
+    </div>
+  </div>
+  <div class="cta-block">
+    <a class="hit primary" id="start-cta" href="${esc(signupHref)}">Create Your Free Account</a>
+    <p class="signin">Already Have An Account? <a href="/auth/login">Sign In</a></p>
+  </div>`;
+
+  return shellHtml({
+    title: 'Study Bubble Decisions | Smarter.Poker',
+    description: 'Study Bubble Decisions, Then Take The Free Quiz. Live Poker Arena With Chips. No Buy-In Necessary.',
+    bodyClass: `${opts.inApp ? 'in-app' : 'browser'} page-landing`,
+    mainHtml,
+    config: baseConfig({ ...opts, signupHref }, 'landing'),
+    preloadHero: true,
+  });
+}
+
+/**
+ * Reddit Create Account Page (/start/signup): Email, Password, Poker Alias
+ * only, Create Account visible without scrolling on iPhone 390x844, email
+ * first with Google and Facebook below, plus bonus confirmation view.
+ */
+export function renderStartSignupDocument(opts) {
+  const mainHtml = `
+  <p class="brand">Smarter.Poker</p>
+  <p class="bonus-badge">${esc(BONUS_HEADLINE)}</p>
+  <h1>Create Your Free Account</h1>
+  <div class="panel" id="account-panel">
+    ${signupForm(opts)}
+  </div>
+  ${bonusConfirmationPanel()}`;
+
+  return shellHtml({
+    title: 'Create Your Free Account | Smarter.Poker',
+    description: 'Create Your Free Smarter.Poker Account And Unlock Your Reddit Welcome Bonus: 30 Days VIP, 500 Diamonds And 25 Chips.',
+    bodyClass: `${opts.inApp ? 'in-app' : 'browser'} page-signup`,
+    mainHtml,
+    config: baseConfig(opts, 'signup'),
+    preloadHero: false,
+  });
+}
+
+/** Backwards-compatible alias for tests or callers importing renderStartDocument. */
+export function renderStartDocument(opts) {
+  return renderStartLandingDocument(opts);
 }

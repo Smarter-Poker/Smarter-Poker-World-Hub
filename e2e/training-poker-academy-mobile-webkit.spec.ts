@@ -6,6 +6,17 @@ test.setTimeout(60000);
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  await context.route('https://placeholder.supabase.co/**', (route) =>
+    route.fulfill({
+      status: 200,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': '*',
+      },
+      contentType: 'application/json',
+      body: JSON.stringify({ status: 'ok' }),
+    })
+  );
 });
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';

@@ -24,7 +24,7 @@ import { useHaptics } from '../../../../hooks/useHaptics';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 import SandboxPokerTable, { TableCard } from '../../../sandbox/SandboxPokerTable';
 
 /**
@@ -34,7 +34,7 @@ import SandboxPokerTable, { TableCard } from '../../../sandbox/SandboxPokerTable
  *      teaching legal actions and WHY Check disappears when facing a bet.
  *   2. Interactive Short-Stack All-In Side-Pot Visualizer showing Main Pot vs Side Pot payout order.
  * Tab B:
- *   Visual Chip-Stack & Pot Counter using Chip.tsx (White $1, Red $5, Green $25, Black $100)
+ *   Visual Chip-Stack & Pot Counter using Chip.tsx (White 1, Red 5, Green 25, Black 100 Chips)
  *   for counting stacks, "how much more to call?", half-pot bets, and min-raise math.
  */
 
@@ -42,56 +42,56 @@ const SIDEPOT_SCENARIOS = [
     {
         id: 'classic-3way',
         board: ['2h', '4s', '7c', '9h', 'Jd'],
-        title: 'Classic Short-Stack All-In ($30 / $100 / $100)',
+        title: 'Classic Short-Stack All-In (30 / 100 / 100 Chips)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 30, hand: ['Ah', 'Ad'], desc: 'Pocket Aces (Best Hand)' },
             { name: 'Seat 2 (Mid Stack)', stack: 100, hand: ['Ks', 'Kc'], desc: 'Pocket Kings (2nd Best)' },
             { name: 'Seat 3 (Big Stack)', stack: 100, hand: ['Qd', 'Qh'], desc: 'Pocket Queens (3rd Best)' },
         ],
         mainPot: 90,
-        mainFormula: '$30 × 3 players = $90',
+        mainFormula: '30 × 3 players = 90 Chips',
         sidePot: 140,
-        sideFormula: '($100 − $30) × 2 players = $140',
+        sideFormula: '(100 − 30) × 2 players = 140 Chips',
         sideWinner: 'Seat 2 (Pocket Kings)',
         mainWinner: 'Seat 1 (Pocket Aces)',
         takeaway:
-            'Seat 1 can only win up to $30 from each opponent ($90 Main Pot). The extra $70 each from Seat 2 and Seat 3 forms a $140 Side Pot that Seat 1 is ineligible to win. Dealers award the Side Pot first (Seat 2 beats Seat 3), then the Main Pot (Seat 1 beats all).',
+            'Seat 1 can only win up to 30 Chips from each opponent (90-Chip Main Pot). The extra 70 Chips each from Seat 2 and Seat 3 forms a 140-Chip Side Pot that Seat 1 is ineligible to win. Dealers award the Side Pot first (Seat 2 beats Seat 3), then the Main Pot (Seat 1 beats all).',
     },
     {
         id: 'squeeze-3way',
         board: ['Jc', '8c', '2c', 'Ad', '5h'],
-        title: 'Short-Stack Doubles, Side Pot Still Bigger ($20 / $75 / $75)',
+        title: 'Short-Stack Doubles, Side Pot Still Bigger (20 / 75 / 75 Chips)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 20, hand: ['Ac', 'Kc'], desc: 'Ace-High Flush (Best Hand)' },
             { name: 'Seat 2 (Covered)', stack: 75, hand: ['Js', 'Jd'], desc: 'Set of Jacks (2nd Best)' },
             { name: 'Seat 3 (Caller)', stack: 75, hand: ['As', 'Qh'], desc: 'Top Pair Aces (3rd Best)' },
         ],
         mainPot: 60,
-        mainFormula: '$20 × 3 players = $60',
+        mainFormula: '20 × 3 players = 60 Chips',
         sidePot: 110,
-        sideFormula: '($75 − $20) × 2 players = $110',
+        sideFormula: '(75 − 20) × 2 players = 110 Chips',
         sideWinner: 'Seat 2 (Set of Jacks)',
         mainWinner: 'Seat 1 (Ace-High Flush)',
         takeaway:
-            'Even though Seat 1 holds the best hand overall, their stack capped the Main Pot at $60. Seat 2 collects the 110-chip side pot after contributing 75 chips to the hand, a net gain of 35 chips.',
+            'Even though Seat 1 holds the best hand overall, their stack capped the Main Pot at 60 Chips. Seat 2 collects the 110-chip side pot after contributing 75 chips to the hand, a net gain of 35 chips.',
     },
     {
         id: 'bigstack-scoop',
         board: ['Ad', '7h', '4s', '2c', '9h'],
-        title: 'Deep Stack Scoops Both Pots ($40 / $120 / $120)',
+        title: 'Deep Stack Scoops Both Pots (40 / 120 / 120 Chips)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 40, hand: ['Ts', 'Th'], desc: 'Pair of Tens (3rd Best)' },
             { name: 'Seat 2 (All-In)', stack: 120, hand: ['Ah', 'Ks'], desc: 'Top Pair Aces (2nd Best)' },
             { name: 'Seat 3 (Big Stack)', stack: 120, hand: ['7c', '7d'], desc: 'Set of Sevens (Best Hand!)' },
         ],
         mainPot: 120,
-        mainFormula: '$40 × 3 players = $120',
+        mainFormula: '40 × 3 players = 120 Chips',
         sidePot: 160,
-        sideFormula: '($120 − $40) × 2 players = $160',
+        sideFormula: '(120 − 40) × 2 players = 160 Chips',
         sideWinner: 'Seat 3 (Set of Sevens)',
         mainWinner: 'Seat 3 (Set of Sevens)',
         takeaway:
-            'When a deeper stack holds the best hand of all three players, they scoop BOTH the $160 Side Pot and the $120 Main Pot ($280 total), eliminating Seat 1 and Seat 2.',
+            'When a deeper stack holds the best hand of all three players, they scoop BOTH the 160-Chip Side Pot and the 120-Chip Main Pot (280 Chips total), eliminating Seat 1 and Seat 2.',
     },
 ];
 
@@ -99,27 +99,27 @@ const CHIP_DRILLS = [
     {
         id: 'count-1',
         type: 'Count the Stack',
-        prompt: 'Count this bet made of Green ($25), Red ($5), and White ($1) chips. What is the total?',
+        prompt: 'Count this bet made of Green (25), Red (5), and White (1) chips. What is the total?',
         stacks: [
             { denom: 25, count: 2 },
             { denom: 5, count: 3 },
             { denom: 1, count: 4 },
         ],
-        options: ['$59', '$64', '$69', '$74'],
-        answer: '$69',
-        explanation: '2 × $25 ($50) + 3 × $5 ($15) + 4 × $1 ($4) = $69.',
+        options: ['59 Chips', '64 Chips', '69 Chips', '74 Chips'],
+        answer: '69 Chips',
+        explanation: '2 × 25 (50) + 3 × 5 (15) + 4 × 1 (4) = 69 Chips.',
     },
     {
         id: 'call-1',
         type: 'How Much More to Call?',
-        prompt: 'You posted the $2 Big Blind (already in front of you). The Hijack raises to $15. How much MORE must you put in to call?',
+        prompt: 'You posted the 2-Chip Big Blind (already in front of you). The Hijack raises to 15 Chips. How much MORE must you put in to call?',
         heroPosted: [{ denom: 1, count: 2 }],
         stacks: [
             { denom: 5, count: 3 },
         ],
-        options: ['$12', '$13', '$15', '$17'],
-        answer: '$13',
-        explanation: 'Your $2 Big Blind is already part of your bet. To match $15 total, you only add $15 − $2 = $13 more.',
+        options: ['12 Chips', '13 Chips', '15 Chips', '17 Chips'],
+        answer: '13 Chips',
+        explanation: 'Your 2-Chip Big Blind is already part of your bet. To match 15 Chips total, you only add 15 − 2 = 13 Chips more.',
     },
     {
         id: 'half-pot-1',
@@ -129,36 +129,36 @@ const CHIP_DRILLS = [
             { denom: 25, count: 2 },
             { denom: 5, count: 4 },
         ],
-        options: ['$25', '$30', '$35', '$40'],
-        answer: '$35',
-        explanation: 'Pot = 2 × $25 ($50) + 4 × $5 ($20) = $70. Half of $70 is $35.',
+        options: ['25 Chips', '30 Chips', '35 Chips', '40 Chips'],
+        answer: '35 Chips',
+        explanation: 'Pot = 2 × 25 (50) + 4 × 5 (20) = 70 Chips. Half of 70 is 35 Chips.',
     },
     {
         id: 'count-2',
         type: 'Count the Stack',
-        prompt: 'A player pushes forward this stack with a Black ($100) chip on bottom. What is the bet size?',
+        prompt: 'A player pushes forward this stack with a Black (100) chip on bottom. What is the bet size?',
         stacks: [
             { denom: 100, count: 1 },
             { denom: 25, count: 3 },
             { denom: 5, count: 2 },
             { denom: 1, count: 3 },
         ],
-        options: ['$178', '$183', '$188', '$193'],
-        answer: '$188',
-        explanation: '1 × $100 ($100) + 3 × $25 ($75) + 2 × $5 ($10) + 3 × $1 ($3) = $188.',
+        options: ['178 Chips', '183 Chips', '188 Chips', '193 Chips'],
+        answer: '188 Chips',
+        explanation: '1 × 100 (100) + 3 × 25 (75) + 2 × 5 (10) + 3 × 1 (3) = 188 Chips.',
     },
     {
         id: 'call-2',
         type: 'How Much More to Call?',
-        prompt: 'You bet $10 on the flop (already on the felt). Your opponent raises to $35. How much MORE do you add to call?',
+        prompt: 'You bet 10 Chips on the flop (already on the felt). Your opponent raises to 35 Chips. How much MORE do you add to call?',
         heroPosted: [{ denom: 5, count: 2 }],
         stacks: [
             { denom: 25, count: 1 },
             { denom: 5, count: 2 },
         ],
-        options: ['$20', '$25', '$30', '$35'],
-        answer: '$25',
-        explanation: 'Your $10 flop bet already counts toward the $35 total. You only need to put in $35 − $10 = $25 more.',
+        options: ['20 Chips', '25 Chips', '30 Chips', '35 Chips'],
+        answer: '25 Chips',
+        explanation: 'Your 10-Chip flop bet already counts toward the 35-Chip total. You only need to put in 35 − 10 = 25 Chips more.',
     },
     {
         id: 'half-pot-2',
@@ -169,21 +169,21 @@ const CHIP_DRILLS = [
             { denom: 25, count: 1 },
             { denom: 5, count: 3 },
         ],
-        options: ['$65', '$70', '$75', '$80'],
-        answer: '$70',
-        explanation: 'Pot = $100 + $25 + (3 × $5 = $15) = $140. Half of $140 is $70.',
+        options: ['65 Chips', '70 Chips', '75 Chips', '80 Chips'],
+        answer: '70 Chips',
+        explanation: 'Pot = 100 + 25 + (3 × 5 = 15) = 140 Chips. Half of 140 is 70 Chips.',
     },
     {
         id: 'min-raise-1',
         type: 'Minimum Legal Re-Raise',
-        prompt: 'Villain bets $10. Another player raises to $30 (a $20 raise increment). What is the MINIMUM legal total for your re-raise?',
+        prompt: 'Villain bets 10 Chips. Another player raises to 30 Chips (a 20-Chip raise increment). What is the MINIMUM legal total for your re-raise?',
         stacks: [
             { denom: 25, count: 1 },
             { denom: 5, count: 1 },
         ],
-        options: ['$40', '$50', '$60', '$45'],
-        answer: '$50',
-        explanation: 'A legal re-raise must match at least the size of the previous raise increment ($30 − $10 = $20). So $30 + $20 = $50 minimum total.',
+        options: ['40 Chips', '50 Chips', '60 Chips', '45 Chips'],
+        answer: '50 Chips',
+        explanation: 'A legal re-raise must match at least the size of the previous raise increment (30 − 10 = 20 Chips). So 30 + 20 = 50 Chips minimum total.',
     },
     {
         id: 'count-3',
@@ -195,17 +195,17 @@ const CHIP_DRILLS = [
             { denom: 5, count: 4 },
             { denom: 1, count: 5 },
         ],
-        options: ['$265', '$270', '$275', '$280'],
-        answer: '$275',
-        explanation: '2 × $100 ($200) + 2 × $25 ($50) + 4 × $5 ($20) + 5 × $1 ($5) = $275.',
+        options: ['265 Chips', '270 Chips', '275 Chips', '280 Chips'],
+        answer: '275 Chips',
+        explanation: '2 × 100 (200) + 2 × 25 (50) + 4 × 5 (20) + 5 × 1 (5) = 275 Chips.',
     },
 ];
 
 const DENOM_META = [
-    { denom: 1, name: 'White', value: '$1' },
-    { denom: 5, name: 'Red', value: '$5' },
-    { denom: 25, name: 'Green', value: '$25' },
-    { denom: 100, name: 'Black', value: '$100' },
+    { denom: 1, name: 'White', value: '1 Chip' },
+    { denom: 5, name: 'Red', value: '5 Chips' },
+    { denom: 25, name: 'Green', value: '25 Chips' },
+    { denom: 100, name: 'Black', value: '100 Chips' },
 ];
 
 const CHIP_TARGET = 5;
@@ -241,7 +241,7 @@ function buildUniqueDollarOptions(correctValue, candidates) {
         }
         step += 5;
     }
-    return shuffleList(pool).map((v) => `$${v}`);
+    return shuffleList(pool).map((v) => `${v} Chips`);
 }
 
 function generateActionOrderQuestion(roundNum) {
@@ -370,11 +370,11 @@ function generateActionOrderQuestion(roundNum) {
             id: `tf-blitz-blind-call-${roundNum}-${sb}-${bb}`,
             category: 'Blind Posting',
             street: 'Preflop',
-            activeSeats: [`$${sb}/$${bb}`, seatName, `Open $${openTotal}`],
-            prompt: `Stakes Are $${sb}/$${bb}. You Already Posted The $${posted} ${seatName}. Hijack Opens To $${openTotal}. How Much MORE Do You Add To Call?`,
+            activeSeats: [`${sb}/${bb} Chips`, seatName, `Open ${openTotal} Chips`],
+            prompt: `Blinds Are ${sb}/${bb} Chips. You Already Posted The ${posted}-Chip ${seatName}. Hijack Opens To ${openTotal} Chips. How Much MORE Do You Add To Call?`,
             options,
-            answer: `$${toCall}`,
-            explanation: `Your live $${posted} ${seatName} already counts toward the $${openTotal} bet, so you only add $${openTotal} - $${posted} = $${toCall} more to call.`,
+            answer: `${toCall} Chips`,
+            explanation: `Your live ${posted}-Chip ${seatName} already counts toward the ${openTotal}-Chip bet, so you only add ${openTotal} - ${posted} = ${toCall} Chips more to call.`,
         };
     }
 
@@ -402,11 +402,11 @@ function generateActionOrderQuestion(roundNum) {
                 id: `tf-blitz-min3bet-${roundNum}-${openAmt}`,
                 category: 'Minimum Raise',
                 street: 'Preflop',
-                activeSeats: [`Blinds $${sb}/$${bb}`, `Open $${openAmt}`],
-                prompt: `At $${sb}/$${bb} NLH, Cutoff Raises To $${openAmt} (A $${raiseInc} Raise Over The $${bb} Big Blind). What Is The MINIMUM Legal Total For Your 3-Bet?`,
+                activeSeats: [`Blinds ${sb}/${bb} Chips`, `Open ${openAmt} Chips`],
+                prompt: `At ${sb}/${bb} Chips NLH, Cutoff Raises To ${openAmt} Chips (A ${raiseInc}-Chip Raise Over The ${bb}-Chip Big Blind). What Is The MINIMUM Legal Total For Your 3-Bet?`,
                 options,
-                answer: `$${min3Bet}`,
-                explanation: `A legal re-raise must match at least the prior raise increment ($${openAmt} - $${bb} = $${raiseInc}). Adding $${raiseInc} onto $${openAmt} makes $${min3Bet} the minimum legal 3-bet.`,
+                answer: `${min3Bet} Chips`,
+                explanation: `A legal re-raise must match at least the prior raise increment (${openAmt} - ${bb} = ${raiseInc} Chips). Adding ${raiseInc} onto ${openAmt} makes ${min3Bet} Chips the minimum legal 3-bet.`,
             };
         }
 
@@ -428,11 +428,11 @@ function generateActionOrderQuestion(roundNum) {
             id: `tf-blitz-minraise-${roundNum}-${initialBet}-${raiseTotal}`,
             category: 'Minimum Raise',
             street,
-            activeSeats: [`Bet $${initialBet}`, `Raise To $${raiseTotal}`],
-            prompt: `On The ${street}, Villain Bets $${initialBet} And Another Player Raises To $${raiseTotal}. What Is The MINIMUM Legal Total For Your Re-Raise?`,
+            activeSeats: [`Bet ${initialBet} Chips`, `Raise To ${raiseTotal} Chips`],
+            prompt: `On The ${street}, Villain Bets ${initialBet} Chips And Another Player Raises To ${raiseTotal} Chips. What Is The MINIMUM Legal Total For Your Re-Raise?`,
             options,
-            answer: `$${minReraise}`,
-            explanation: `The previous raise increment was $${raiseTotal} - $${initialBet} = $${raiseInc}. Your minimum legal re-raise must add at least $${raiseInc} on top of $${raiseTotal}, totaling $${minReraise}.`,
+            answer: `${minReraise} Chips`,
+            explanation: `The previous raise increment was ${raiseTotal} - ${initialBet} = ${raiseInc} Chips. Your minimum legal re-raise must add at least ${raiseInc} on top of ${raiseTotal}, totaling ${minReraise} Chips.`,
         };
     }
 
@@ -458,8 +458,8 @@ function generateActionOrderQuestion(roundNum) {
             id: `tf-blitz-sd-agg-${roundNum}-${aggressor}`,
             category: 'Showdown Order',
             street: 'Showdown',
-            activeSeats: [aggressor, caller, `River Bet $${betSize}`],
-            prompt: `On The River, ${aggressor} Bets $${betSize} And ${caller} Calls. Who Is Required To Table Their Cards FIRST At Showdown?`,
+            activeSeats: [aggressor, caller, `River Bet ${betSize} Chips`],
+            prompt: `On The River, ${aggressor} Bets ${betSize} Chips And ${caller} Calls. Who Is Required To Table Their Cards FIRST At Showdown?`,
             options,
             answer,
             explanation: `At showdown, the last player to make an aggressive action (bet or raise) on the River must show first. Because ${aggressor} bet and ${caller} called, ${aggressor} tables first.`,
@@ -499,10 +499,10 @@ function generateActionOrderQuestion(roundNum) {
     const s2 = deepStacks[Math.floor(Math.random() * deepStacks.length)];
     const mainPot = s1 * 3;
     const sidePot = (s2 - s1) * 2;
-    const answer = `The $${sidePot} Side Pot (Awarded 1st)`;
+    const answer = `The ${sidePot}-Chip Side Pot (Awarded 1st)`;
     const options = shuffleList([
         answer,
-        `The $${mainPot} Main Pot (Awarded 1st)`,
+        `The ${mainPot}-Chip Main Pot (Awarded 1st)`,
         'Both Pots Are Split Equally Before Turning Cards',
         'Excess Chips Above The Short Stack Are Refunded',
     ]);
@@ -510,11 +510,11 @@ function generateActionOrderQuestion(roundNum) {
         id: `tf-blitz-sd-side-${roundNum}-${s1}-${s2}`,
         category: 'Showdown Order',
         street: 'Showdown',
-        activeSeats: [`All-In $${s1}`, `All-In $${s2}`, `All-In $${s2}`],
-        prompt: `Three Players Are All-In For $${s1}, $${s2}, And $${s2}. Which Pot Does The Dealer Award FIRST At Showdown?`,
+        activeSeats: [`All-In ${s1} Chips`, `All-In ${s2} Chips`, `All-In ${s2} Chips`],
+        prompt: `Three Players Are All-In For ${s1}, ${s2}, And ${s2} Chips. Which Pot Does The Dealer Award FIRST At Showdown?`,
         options,
         answer,
-        explanation: `Dealers always resolve the outermost Side Pot FIRST ($${sidePot} between the two $${s2} stacks), then award the $${mainPot} Main Pot last so all three players stay live for the main pot.`,
+        explanation: `Dealers always resolve the outermost Side Pot FIRST (${sidePot} Chips between the two ${s2}-Chip stacks), then award the ${mainPot}-Chip Main Pot last so all three players stay live for the main pot.`,
     };
 }
 
@@ -572,7 +572,7 @@ function VisualChipPile({ stacks }) {
                             padding: '2px 7px',
                         }}
                     >
-                        {group.count} × ${group.denom}
+                        {group.count} × {group.denom} {group.denom === 1 ? 'Chip' : 'Chips'}
                     </span>
                 </div>
             ))}
@@ -584,6 +584,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
+    const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
     const [stackUnit, setStackUnit] = useState('chips');
     const toggleStackUnit = useCallback(() => {
         haptic('light');
@@ -703,6 +704,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const resetWalkthrough = () => {
         walkthroughDecisions.current = { correct: 0, total: 0, streak: 0, best: 0 };
         walkthroughPersistedRef.current = false;
+        completedRef.current = false;
+        setLabCompleted(false);
         haptic('light');
         setStreetStep(0);
         setPot(3);
@@ -972,6 +975,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const handleResetBlitz = () => {
         haptic('light');
         flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+        completedRef.current = false;
+        setLabCompleted(false);
         setBlitzRound(1);
         setBlitzChoice(null);
         setBlitzScore(0);
@@ -1474,6 +1479,12 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     justify-content: center;
                     cursor: pointer;
                 }
+                @media (prefers-reduced-motion: reduce) {
+                    .tf-lab *, .tf-lab *::before, .tf-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
+                }
             ` }} />
 
             <div className="tf-header">
@@ -1627,7 +1638,11 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 heroPosition="BTN"
                                 heroCards={streetStep === 0 ? [] : ['As', 'Kd']}
                                 communityCards={visibleBoard}
-                                deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
+                                deckStyle={resolvedDeckStyle}
+                                tableSkinId={arenaTheme?.tableId}
+                                roomBgId={arenaTheme?.backgroundId}
+                                cardBackId={arenaTheme?.cardsId}
+                                dealerButtonId={arenaTheme?.buttonId}
                                 heroStack={walkAmount(heroStack)}
                                 villains={walkSeats}
                                 street={streetNames[streetStep]}
@@ -1834,7 +1849,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 <strong>Shared Board</strong>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
                                     {currentSidePot.board.map(card => (
-                                        <TableCard key={card} card={card} deckStyle={prefs.fourColorDeck ? '4color' : '2color'} />
+                                        <TableCard key={card} card={card} deckStyle={resolvedDeckStyle} />
                                     ))}
                                 </div>
                             </div>
@@ -1853,11 +1868,11 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                 margin: '4px 0 8px',
                                             }}
                                         >
-                                            All-In: ${p.stack}
+                                            All-In: {p.stack} Chips
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'center', gap: 5 }}>
                                             {p.hand.map((c) => (
-                                                <TableCard key={c} card={c} deckStyle={prefs.fourColorDeck ? '4color' : '2color'} />
+                                                <TableCard key={c} card={c} deckStyle={resolvedDeckStyle} />
                                             ))}
                                         </div>
                                         <div
@@ -1910,7 +1925,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             margin: '4px 0',
                                         }}
                                     >
-                                        {sidePotStage >= 1 ? `$${currentSidePot.mainPot}` : 'Waiting...'}
+                                        {sidePotStage >= 1 ? `${currentSidePot.mainPot} Chips` : 'Waiting...'}
                                     </div>
                                     <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>
                                         {sidePotStage >= 1
@@ -1943,7 +1958,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             margin: '4px 0',
                                         }}
                                     >
-                                        {sidePotStage >= 2 ? `$${currentSidePot.sidePot}` : 'Waiting...'}
+                                        {sidePotStage >= 2 ? `${currentSidePot.sidePot} Chips` : 'Waiting...'}
                                     </div>
                                     <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>
                                         {sidePotStage >= 2

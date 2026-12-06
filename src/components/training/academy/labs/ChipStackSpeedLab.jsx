@@ -50,88 +50,88 @@ const DRILLS = [
     id: 'stack-1',
     mode: 'stack',
     badge: 'Stack Speed Count',
-    prompt: 'You Buy In And Count One Full Stack Of 20 Red ($5) Chips Plus 5 White ($1) Chips. What Is Your Total Stack?',
-    stakes: '$1/$2 Live Cash',
+    prompt: 'You Buy In And Count One Full Stack Of 20 Red (5) Chips Plus 5 White (1) Chips. What Is Your Total Stack?',
+    stakes: '1/2 Live Ring (Play-Credit)',
     stacks: [
-      { denomination: 5, count: 20, label: '1 Full Stack Of 20 Red ($5)' },
-      { denomination: 1, count: 5, label: '5 Loose White ($1)' },
+      { denomination: 5, count: 20, label: '1 Full Stack Of 20 Red (5) = 100 Chips' },
+      { denomination: 1, count: 5, label: '5 Loose White (1) = 5 Chips' },
     ],
     options: [
-      { id: 'a', label: '$105' },
-      { id: 'b', label: '$125' },
-      { id: 'c', label: '$85' },
-      { id: 'd', label: '$205' },
+      { id: 'a', label: '105 Chips' },
+      { id: 'b', label: '125 Chips' },
+      { id: 'c', label: '85 Chips' },
+      { id: 'd', label: '205 Chips' },
     ],
     correctId: 'a',
-    explanation: 'Standard live poker rooms stack chips in barrels of 20. One barrel of $5 red chips always equals $100 (20 x $5). Add 5 white $1 chips for $105 total.',
+    explanation: 'Standard poker rooms stack chips in barrels of 20. One barrel of 5-value red chips always equals 100 chips (20 x 5). Add 5 white 1-value chips for 105 chips total.',
   },
   {
     id: 'stack-2',
     mode: 'stack',
     badge: 'Stack Speed Count',
-    prompt: 'Your Opponent Sits Down With 2 Full Stacks Of Red ($5) Chips And 4 Green ($25) Chips. How Much Do They Have?',
-    stakes: '$1/$3 Live Cash',
+    prompt: 'Your Opponent Sits Down With 2 Full Stacks Of Red (5) Chips And 4 Green (25) Chips. How Many Chips Do They Have?',
+    stakes: '1/3 Live Ring (Play-Credit)',
     stacks: [
-      { denomination: 5, count: 40, label: '2 Barrels Of 20 Red ($5)' },
-      { denomination: 25, count: 4, label: '4 Green ($25)' },
+      { denomination: 5, count: 40, label: '2 Barrels Of 20 Red (5) = 200 Chips' },
+      { denomination: 25, count: 4, label: '4 Green (25) = 100 Chips' },
     ],
     options: [
-      { id: 'a', label: '$250' },
-      { id: 'b', label: '$300' },
-      { id: 'c', label: '$325' },
-      { id: 'd', label: '$275' },
+      { id: 'a', label: '250 Chips' },
+      { id: 'b', label: '300 Chips' },
+      { id: 'c', label: '325 Chips' },
+      { id: 'd', label: '275 Chips' },
     ],
     correctId: 'b',
-    explanation: 'Two full barrels of $5 red chips equal $200 ($100 each). Four green $25 chips equal $100 (4 x $25). $200 + $100 = $300.',
+    explanation: 'Two full barrels of 5-value red chips equal 200 chips (100 each). Four green 25-value chips equal 100 chips (4 x 25). 200 + 100 = 300 chips.',
   },
   {
     id: 'stack-3',
     mode: 'stack',
     badge: 'Stack Speed Count',
-    prompt: 'Count This Live Stack: 1 Black ($100) Chip, 6 Green ($25) Chips, And 10 Red ($5) Chips.',
-    stakes: '$2/$5 Live Cash',
+    prompt: 'Count This Table Stack: 1 Black (100) Chip, 6 Green (25) Chips, And 10 Red (5) Chips.',
+    stakes: '2/5 Live Ring (Play-Credit)',
     stacks: [
-      { denomination: 100, count: 1, label: '1 Black ($100)' },
-      { denomination: 25, count: 6, label: '6 Green ($25)' },
-      { denomination: 5, count: 10, label: 'Half Barrel Of 10 Red ($5)' },
+      { denomination: 100, count: 1, label: '1 Black (100) = 100 Chips' },
+      { denomination: 25, count: 6, label: '6 Green (25) = 150 Chips' },
+      { denomination: 5, count: 10, label: 'Half Barrel Of 10 Red (5) = 50 Chips' },
     ],
     options: [
-      { id: 'a', label: '$250' },
-      { id: 'b', label: '$275' },
-      { id: 'c', label: '$300' },
-      { id: 'd', label: '$350' },
+      { id: 'a', label: '250 Chips' },
+      { id: 'b', label: '275 Chips' },
+      { id: 'c', label: '300 Chips' },
+      { id: 'd', label: '350 Chips' },
     ],
     correctId: 'c',
-    explanation: 'Always count from biggest denomination down: $100 (black) + $150 (6 x $25 green) + $50 (10 x $5 red) = $300.',
+    explanation: 'Always count from biggest denomination down: 100 (black) + 150 (6 x 25 green) + 50 (10 x 5 red) = 300 chips.',
   },
   {
     id: 'stack-4',
     mode: 'stack',
     badge: 'Stack Speed Count',
-    prompt: 'A Player Pushes In 1 Full Barrel Of 20 Green ($25) Chips. How Many Dollars Is One Barrel Of Green Chips?',
-    stakes: '$2/$5 Live Cash',
+    prompt: 'A Player Pushes In 1 Full Barrel Of 20 Green (25) Chips. What Is The Total Value Of One Barrel Of Green Chips?',
+    stakes: '2/5 Live Ring (Play-Credit)',
     stacks: [
-      { denomination: 25, count: 20, label: '1 Full Barrel Of 20 Green ($25)' },
+      { denomination: 25, count: 20, label: '1 Full Barrel Of 20 Green (25) = 500 Chips' },
     ],
     options: [
-      { id: 'a', label: '$250' },
-      { id: 'b', label: '$400' },
-      { id: 'c', label: '$500' },
-      { id: 'd', label: '$1,000' },
+      { id: 'a', label: '250 Chips' },
+      { id: 'b', label: '400 Chips' },
+      { id: 'c', label: '500 Chips' },
+      { id: 'd', label: '1,000 Chips' },
     ],
     correctId: 'c',
-    explanation: 'Memorize the Big 3 casino barrels: 20 x $5 red = $100, 20 x $25 green = $500, and 20 x $100 black = $2,000.',
+    explanation: 'Memorize the Big 3 table barrels: 20 x 5 red = 100 chips, 20 x 25 green = 500 chips, and 20 x 100 black = 2,000 chips.',
   },
   {
     id: 'stack-5',
     mode: 'stack',
     badge: 'Stack Speed Count',
-    prompt: 'Count A Mid-Stage Tournament Stack: 4 Blue ($500) Chips, 10 Black ($100) Chips, And 8 Green ($25) Chips.',
+    prompt: 'Count A Mid-Stage Tournament Stack: 4 Blue (500) Chips, 10 Black (100) Chips, And 8 Green (25) Chips.',
     stakes: 'Tournament (Play-Credit)',
     stacks: [
-      { denomination: 500, count: 4, label: '4 x 500 Chips' },
-      { denomination: 100, count: 10, label: '10 x 100 Chips' },
-      { denomination: 25, count: 8, label: '8 x 25 Chips' },
+      { denomination: 500, count: 4, label: '4 Blue (500) = 2,000 Chips' },
+      { denomination: 100, count: 10, label: '10 Black (100) = 1,000 Chips' },
+      { denomination: 25, count: 8, label: '8 Green (25) = 200 Chips' },
     ],
     options: [
       { id: 'a', label: '3,000 Chips' },
@@ -146,20 +146,20 @@ const DRILLS = [
     id: 'stack-6',
     mode: 'stack',
     badge: 'Stack Speed Count',
-    prompt: 'You Are Ready To Color Up Your Small Chips At The Table: 15 Red ($5) Chips Plus 10 White ($1) Chips. Which Clean Exchange Equals Your Exact Value?',
-    stakes: '$1/$2 Live Cash',
+    prompt: 'You Are Ready To Color Up Your Small Chips At The Table: 15 Red (5) Chips Plus 10 White (1) Chips. Which Clean Exchange Equals Your Exact Value?',
+    stakes: '1/2 Live Ring (Play-Credit)',
     stacks: [
-      { denomination: 5, count: 15, label: '15 Red ($5)' },
-      { denomination: 1, count: 10, label: '10 White ($1)' },
+      { denomination: 5, count: 15, label: '15 Red (5) = 75 Chips' },
+      { denomination: 1, count: 10, label: '10 White (1) = 10 Chips' },
     ],
     options: [
-      { id: 'a', label: '3 Green ($25) + 2 Red ($5) = $85' },
-      { id: 'b', label: '3 Green ($25) + 1 Red ($5) = $80' },
-      { id: 'c', label: '4 Green ($25) = $100' },
-      { id: 'd', label: '2 Green ($25) + 5 Red ($5) = $75' },
+      { id: 'a', label: '3 Green (25) + 2 Red (5) = 85 Chips' },
+      { id: 'b', label: '3 Green (25) + 1 Red (5) = 80 Chips' },
+      { id: 'c', label: '4 Green (25) = 100 Chips' },
+      { id: 'd', label: '2 Green (25) + 5 Red (5) = 75 Chips' },
     ],
     correctId: 'a',
-    explanation: '15 x $5 = $75, plus 10 x $1 = $10 -> $85 total. That exchanges cleanly into three $25 green chips ($75) plus two $5 red chips ($10).',
+    explanation: '15 x 5 = 75, plus 10 x 1 = 10 -> 85 chips total. That exchanges cleanly into three 25-value green chips (75) plus two 5-value red chips (10).',
   },
 
   // ─── MODE 2: BIG BLIND CONVERTER (6) ──────────────────────────────────────
@@ -167,10 +167,10 @@ const DRILLS = [
     id: 'bb-1',
     mode: 'bb',
     badge: 'Big Blind Converter',
-    prompt: 'You Buy Into A $1/$2 Game With $200 (Two Full Barrels Of Red Chips). How Many Big Blinds Is Your Stack?',
-    stakes: '$1/$2 Cash (BB = $2)',
+    prompt: 'You Sit At A 1/2 Ring Game With 200 Chips (Two Full Barrels Of Red Chips). How Many Big Blinds Is Your Stack?',
+    stakes: '1/2 Ring (BB = 2)',
     stacks: [
-      { denomination: 5, count: 40, label: '$200 Total Stack' },
+      { denomination: 5, count: 40, label: '2 Barrels Of 20 Red (5) = 200 Chips' },
     ],
     options: [
       { id: 'a', label: '50 BB' },
@@ -179,17 +179,17 @@ const DRILLS = [
       { id: 'd', label: '75 BB' },
     ],
     correctId: 'b',
-    explanation: 'Divide your total stack by the Big Blind: $200 / $2 = 100 BB. A 100 BB buy-in is the classic deep cash-game standard.',
+    explanation: 'Divide your total stack by the Big Blind: 200 / 2 = 100 BB. A 100 BB buy-in is the classic deep ring-game standard.',
   },
   {
     id: 'bb-2',
     mode: 'bb',
     badge: 'Big Blind Converter',
-    prompt: 'In A $1/$3 Live Game, You Have $180 And Your Opponent Has $450. What Is The Effective Stack In Big Blinds?',
-    stakes: '$1/$3 Cash (BB = $3)',
+    prompt: 'In A 1/3 Ring Game, Your Stack Totals 180 Chips (4 Green 25-Chips + 16 Red 5-Chips) And Your Opponent Covers You With 450 Chips. What Is The Effective Stack In Big Blinds?',
+    stakes: '1/3 Ring (BB = 3)',
     stacks: [
-      { denomination: 25, count: 4, label: 'Your Stack: $180' },
-      { denomination: 5, count: 16, label: 'Opponent Covers You ($450)' },
+      { denomination: 25, count: 4, label: '4 Green (25) = 100 Chips' },
+      { denomination: 5, count: 16, label: '16 Red (5) = 80 Chips' },
     ],
     options: [
       { id: 'a', label: '150 BB' },
@@ -198,7 +198,7 @@ const DRILLS = [
       { id: 'd', label: '45 BB' },
     ],
     correctId: 'c',
-    explanation: 'The Effective Stack is always the SMALLER stack between the players in the hand ($180). Divide by the $3 Big Blind: $180 / $3 = 60 BB.',
+    explanation: 'Your stack is 4 x 25 (100) + 16 x 5 (80) = 180 chips. Because Effective Stack is always the SMALLER stack in the hand (180 vs 450), divide 180 by the 3-chip Big Blind: 180 / 3 = 60 BB.',
   },
   {
     id: 'bb-3',
@@ -207,8 +207,8 @@ const DRILLS = [
     prompt: 'Tournament Blinds Just Jumped To 300/600 (600 BB Ante). You Hold 9,000 Chips. How Many Big Blinds Deep Are You?',
     stakes: 'MTT Level 7 (BB = 600)',
     stacks: [
-      { denomination: 1000, count: 8, label: '8 x 1,000 Chips' },
-      { denomination: 500, count: 2, label: '2 x 500 Chips' },
+      { denomination: 1000, count: 8, label: '8 Cyan (1,000) = 8,000 Chips' },
+      { denomination: 500, count: 2, label: '2 Blue (500) = 1,000 Chips' },
     ],
     options: [
       { id: 'a', label: '10 BB (Danger Zone)' },
@@ -223,10 +223,10 @@ const DRILLS = [
     id: 'bb-4',
     mode: 'bb',
     badge: 'Big Blind Converter',
-    prompt: 'At $2/$5 Cash, A Player Opens To $20. How Many Big Blinds Is Their Preflop Raise?',
-    stakes: '$2/$5 Cash (BB = $5)',
+    prompt: 'At 2/5 Ring Blinds, A Player Opens To 20 Chips. How Many Big Blinds Is Their Preflop Raise?',
+    stakes: '2/5 Ring (BB = 5)',
     stacks: [
-      { denomination: 5, count: 4, label: 'Open Raise: $20' },
+      { denomination: 5, count: 4, label: 'Open Raise: 4 Red (5) = 20 Chips' },
     ],
     options: [
       { id: 'a', label: '2 BB' },
@@ -235,7 +235,7 @@ const DRILLS = [
       { id: 'd', label: '5 BB' },
     ],
     correctId: 'c',
-    explanation: '$20 / $5 Big Blind = 4 BB. Thinking in Big Blinds lets your strategy transfer effortlessly from micro stakes to $2/$5.',
+    explanation: '20 / 5 Big Blind = 4 BB. Thinking in Big Blinds lets your strategy transfer effortlessly across every table stake.',
   },
   {
     id: 'bb-5',
@@ -244,8 +244,8 @@ const DRILLS = [
     prompt: 'You Hold 4,500 Chips At Blinds 250/500 In An MTT. How Many Big Blinds Do You Have, And Which Stack Gear Applies?',
     stakes: 'MTT Bubble (BB = 500)',
     stacks: [
-      { denomination: 1000, count: 4, label: '4 x 1,000 Chips' },
-      { denomination: 500, count: 1, label: '1 x 500 Chip' },
+      { denomination: 1000, count: 4, label: '4 Cyan (1,000) = 4,000 Chips' },
+      { denomination: 500, count: 1, label: '1 Blue (500) = 500 Chips' },
     ],
     options: [
       { id: 'a', label: '9 BB - Push Or Fold Gear' },
@@ -260,11 +260,11 @@ const DRILLS = [
     id: 'bb-6',
     mode: 'bb',
     badge: 'Big Blind Converter',
-    prompt: 'In A $1/$2 Game With A Live $4 Under-The-Gun Straddle, Your $240 Stack Effectively Shrinks From 120 BB Down To How Many Straddle Big Blinds?',
-    stakes: '$1/$2 + $4 UTG Straddle',
+    prompt: 'In A 1/2 Ring Game With A Live 4-Chip Under-The-Gun Straddle, Your 240-Chip Stack Shrinks From 120 BB Down To How Many Straddle Big Blinds?',
+    stakes: '1/2 + 4-Chip UTG Straddle',
     stacks: [
-      { denomination: 25, count: 8, label: '8 Green ($200)' },
-      { denomination: 5, count: 8, label: '8 Red ($40)' },
+      { denomination: 25, count: 8, label: '8 Green (25) = 200 Chips' },
+      { denomination: 5, count: 8, label: '8 Red (5) = 40 Chips' },
     ],
     options: [
       { id: 'a', label: '120 BB' },
@@ -273,7 +273,7 @@ const DRILLS = [
       { id: 'd', label: '40 BB' },
     ],
     correctId: 'c',
-    explanation: 'A $4 live straddle doubles the effective Big Blind to $4, cutting your $240 stack depth in half: $240 / $4 = 60 BB.',
+    explanation: 'A 4-chip live straddle doubles the effective Big Blind to 4 chips, cutting your 240-chip stack depth in half: 240 / 4 = 60 BB.',
   },
 
   // ─── MODE 3: POT & LEGAL RAISE MATH (6) ───────────────────────────────────
@@ -281,113 +281,114 @@ const DRILLS = [
     id: 'pot-1',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'At $1/$2 Cash, UTG Limps ($2), Cutoff Raises To $10, Button Calls $10, Small Blind Folds ($1), Big Blind Calls $10, UTG Folds ($2). What Is The Flop Pot?',
-    stakes: '$1/$2 Cash · 3-Way Flop',
+    prompt: 'At 1/2 Ring Blinds, UTG Limps (2 Chips), Cutoff Raises To 10 Chips, Button Calls 10 Chips, Small Blind Folds (1 Chip), Big Blind Calls 10 Chips, UTG Folds (2 Chips). What Is The Flop Pot?',
+    stakes: '1/2 Ring · 3-Way Flop',
     stacks: [
-      { denomination: 5, count: 6, label: '3 Players x $10 = $30' },
-      { denomination: 1, count: 3, label: 'Dead SB ($1) + Dead UTG Limp ($2)' },
+      { denomination: 5, count: 6, label: '3 Players x 10 = 30 Chips' },
+      { denomination: 1, count: 3, label: 'Dead SB (1) + Dead UTG Limp (2) = 3 Chips' },
     ],
     options: [
-      { id: 'a', label: '$30' },
-      { id: 'b', label: '$33' },
-      { id: 'c', label: '$35' },
-      { id: 'd', label: '$27' },
+      { id: 'a', label: '30 Chips' },
+      { id: 'b', label: '33 Chips' },
+      { id: 'c', label: '35 Chips' },
+      { id: 'd', label: '27 Chips' },
     ],
     correctId: 'b',
-    explanation: 'Never forget dead money! Three active players put in $10 each ($30), plus the folded Small Blind ($1) and folded UTG limp ($2) = $33 in the pot.',
+    explanation: 'Never forget dead chips! Three active players put in 10 chips each (30), plus the folded Small Blind (1) and folded UTG limp (2) = 33 chips in the pot.',
   },
   {
     id: 'pot-2',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'On The Flop, Player A Bets $15. Player B Raises To $40. What Is The Minimum Legal Re-Raise Total For Player C?',
+    prompt: 'On The Flop, Player A Bets 15 Chips. Player B Raises To 40 Chips (15 Call + 25 Raise Increment). What Is The Minimum Legal Re-Raise Total For Player C?',
     stakes: 'Minimum Raise Rule',
     stacks: [
-      { denomination: 5, count: 3, label: 'Original Bet: $15' },
-      { denomination: 25, count: 1, label: 'Raise To: $40 (+$25 Increment)' },
+      { denomination: 5, count: 3, label: 'Original Bet: 3 Red (5) = 15 Chips' },
+      { denomination: 25, count: 1, label: 'Raise Increment: 1 Green (25) = 25 Chips' },
     ],
     options: [
-      { id: 'a', label: '$55' },
-      { id: 'b', label: '$65' },
-      { id: 'c', label: '$80' },
-      { id: 'd', label: '$50' },
+      { id: 'a', label: '55 Chips' },
+      { id: 'b', label: '65 Chips' },
+      { id: 'c', label: '80 Chips' },
+      { id: 'd', label: '50 Chips' },
     ],
     correctId: 'b',
-    explanation: 'The minimum re-raise must match at least the PREVIOUS raise increment, not double the total! $40 - $15 = $25 increment. $40 + $25 = $65 minimum legal re-raise.',
+    explanation: 'The minimum re-raise must match at least the PREVIOUS raise increment, not double the total! 40 - 15 = 25-chip increment. 40 + 25 = 65 chips minimum legal re-raise.',
   },
   {
     id: 'pot-3',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'The Flop Pot Is $60. You Want To Make A Disciplined One-Third (33%) Continuation Bet On A Dry K-7-2 Rainbow Board. How Much Do You Bet?',
+    prompt: 'The Flop Pot Totals 60 Chips (2 Green 25-Chips + 2 Red 5-Chips). You Want To Make A Disciplined One-Third (33%) Continuation Bet On A Dry K-7-2 Rainbow Board. How Many Chips Do You Bet?',
     stakes: 'C-Bet Sizing Math',
     stacks: [
-      { denomination: 25, count: 2, label: 'Flop Pot: $60' },
-      { denomination: 5, count: 2, label: 'Target: 1/3 Pot' },
+      { denomination: 25, count: 2, label: '2 Green (25) = 50 Chips' },
+      { denomination: 5, count: 2, label: '2 Red (5) = 10 Chips' },
     ],
     options: [
-      { id: 'a', label: '$15' },
-      { id: 'b', label: '$20' },
-      { id: 'c', label: '$30' },
-      { id: 'd', label: '$40' },
+      { id: 'a', label: '15 Chips' },
+      { id: 'b', label: '20 Chips' },
+      { id: 'c', label: '30 Chips' },
+      { id: 'd', label: '40 Chips' },
     ],
     correctId: 'b',
-    explanation: 'One-third of $60 is $20 (4 red $5 chips). Small 25%-33% pot bets shine on dry, high-card boards where the preflop raiser holds a strong range advantage.',
+    explanation: 'The pot holds 50 + 10 = 60 chips. One-third of 60 chips is 20 chips (4 red 5-chips). Small 25%-33% pot bets shine on dry, high-card boards where the preflop raiser holds a strong range advantage.',
   },
   {
     id: 'pot-4',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'At $1/$3 Live Cash, Two Players Limp ($3 Each) Before You On The Button. Using The Standard Live Formula (3 BB + 1 BB Per Limper), What Is Your Raise Size?',
-    stakes: '$1/$3 Live Isolation Sizing',
+    prompt: 'At 1/3 Ring Blinds, Two Players Limp (3 Chips Each) Before You On The Button. Using The Standard Isolation Formula (3 BB + 1 BB Per Limper), What Is Your Raise Size?',
+    stakes: '1/3 Isolation Sizing',
     stacks: [
-      { denomination: 5, count: 3, label: '3 BB Base ($9) + 2 Limpers ($6)' },
+      { denomination: 5, count: 3, label: '3 BB Base (9) + 2 Limpers (6) = 15 Chips' },
     ],
     options: [
-      { id: 'a', label: '$9' },
-      { id: 'b', label: '$12' },
-      { id: 'c', label: '$15' },
-      { id: 'd', label: '$21' },
+      { id: 'a', label: '9 Chips' },
+      { id: 'b', label: '12 Chips' },
+      { id: 'c', label: '15 Chips' },
+      { id: 'd', label: '21 Chips' },
     ],
     correctId: 'c',
-    explanation: 'Base 3 BB open ($9) + 1 BB per limper (2 x $3 = $6) = $15 (3 red chips). Sizing up punishes passive limpers and builds heads-up pots in position.',
+    explanation: 'Base 3 BB open (9 chips) + 1 BB per limper (2 x 3 = 6 chips) = 15 chips (3 red chips). Sizing up punishes passive limpers and builds heads-up pots in position.',
   },
   {
     id: 'pot-5',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'On The Turn The Pot Is $100 And Your Opponent Bets $50 (Half Pot). You Decide To Call. How Much Will Be In The River Pot?',
+    prompt: 'On The Turn The Pot Is 100 Chips And Your Opponent Bets 50 Chips (Half Pot). You Match With A 50-Chip Call. How Many Chips Will Be In The River Pot?',
     stakes: 'River Pot Projection',
     stacks: [
-      { denomination: 100, count: 1, label: 'Turn Pot: $100' },
-      { denomination: 25, count: 2, label: 'Villain Bet: $50 + Your Call: $50' },
+      { denomination: 100, count: 1, label: 'Turn Pot: 1 Black (100) = 100 Chips' },
+      { denomination: 25, count: 2, label: 'Villain Bet: 2 Green (25) = 50 Chips' },
+      { denomination: 25, count: 2, label: 'Your Call: 2 Green (25) = 50 Chips' },
     ],
     options: [
-      { id: 'a', label: '$150' },
-      { id: 'b', label: '$175' },
-      { id: 'c', label: '$200' },
-      { id: 'd', label: '$250' },
+      { id: 'a', label: '150 Chips' },
+      { id: 'b', label: '175 Chips' },
+      { id: 'c', label: '200 Chips' },
+      { id: 'd', label: '250 Chips' },
     ],
     correctId: 'c',
-    explanation: 'Starting pot ($100) + opponent bet ($50) + your call ($50) = $200 going to the river. Projecting the next street pot prevents accidental SPR blunders.',
+    explanation: 'Starting pot (100 chips) + opponent bet (50 chips) + your call (50 chips) = 200 chips going to the river. Projecting the next street pot prevents accidental SPR blunders.',
   },
   {
     id: 'pot-6',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'In A $1/$2 Cash Hand, You Face A $12 Bet And Toss A Single Silent $25 Green Chip Across The Line Without Speaking. How Does The Dealer Rule Your Action?',
+    prompt: 'In A 1/2 Ring Hand, You Face A 12-Chip Bet And Toss A Single Silent 25-Value Green Chip Across The Line Without Speaking. How Does The Dealer Rule Your Action?',
     stakes: 'Live One-Chip Rule',
     stacks: [
-      { denomination: 25, count: 1, label: '1 Silent Green ($25) Chip' },
+      { denomination: 25, count: 1, label: '1 Silent Green (25) = 25 Chips' },
     ],
     options: [
-      { id: 'a', label: 'A Binding Call Of $12 (You Get $13 Change)' },
-      { id: 'b', label: 'A Legal Raise To $25' },
-      { id: 'c', label: 'A Minimum Raise To $24' },
+      { id: 'a', label: 'A Binding Call Of 12 Chips (You Get 13 Chips Change)' },
+      { id: 'b', label: 'A Legal Raise To 25 Chips' },
+      { id: 'c', label: 'A Minimum Raise To 24 Chips' },
       { id: 'd', label: 'A Dead Hand Violation' },
     ],
     correctId: 'a',
-    explanation: 'Under official TDA and house rules, a single oversized chip put in silently facing a bet is ALWAYS a Call ($12). Always announce "Raise" verbally BEFORE moving one big chip!',
+    explanation: 'Under official TDA and house rules, a single oversized chip put in silently facing a bet is ALWAYS a Call (12 chips). Always announce "Raise" verbally BEFORE moving one big chip!',
   },
 ];
 
@@ -395,9 +396,9 @@ const VALID_CHIP_MODES = new Set(['all', 'stack', 'bb', 'pot']);
 const CHIPS_PERSONAL_BEST_KEY = 'sp-academy-chips-endless-best';
 
 const BLIND_LEVELS = [
-  { label: '$1/$2 Live Cash', bb: 2 },
-  { label: '$1/$3 Live Cash', bb: 3 },
-  { label: '$2/$5 Live Cash', bb: 5 },
+  { label: '1/2 Play-Credit Ring', bb: 2 },
+  { label: '1/3 Play-Credit Ring', bb: 3 },
+  { label: '2/5 Play-Credit Ring', bb: 5 },
 ];
 
 function generateEndlessChipDrill(roundNum) {
@@ -405,14 +406,14 @@ function generateEndlessChipDrill(roundNum) {
   const stacks = [];
   let total = 0;
 
-  // Higher stakes include more black ($100) and green ($25) chips
+  // Higher stakes include more black (100) and green (25) chips
   const includeBlack = blind.bb >= 5 ? Math.random() < 0.75 : Math.random() < 0.4;
   if (includeBlack) {
-    const blackQty = Math.floor(Math.random() * 4) + 1; // 1-4 black $100 chips
+    const blackQty = Math.floor(Math.random() * 4) + 1; // 1-4 black 100 chips
     stacks.push({
       denomination: 100,
       count: blackQty,
-      label: `${countLabel(blackQty, 'Black ($100) Chip')}`,
+      label: `${countLabel(blackQty, 'Black (100) Chip')}`,
     });
     total += blackQty * 100;
   }
@@ -424,9 +425,9 @@ function generateEndlessChipDrill(roundNum) {
     const greenQty = greenBarrels * 20 + greenLoose;
     const desc = greenBarrels
       ? greenLoose > 0
-        ? `1 Barrel (20) + ${greenLoose} Loose Green ($25)`
-        : '1 Full Barrel Of 20 Green ($25)'
-      : `${greenQty} Loose Green ($25)`;
+        ? `1 Barrel (20) + ${greenLoose} Loose Green (25)`
+        : '1 Full Barrel Of 20 Green (25)'
+      : `${greenQty} Loose Green (25)`;
     stacks.push({
       denomination: 25,
       count: greenQty,
@@ -435,14 +436,14 @@ function generateEndlessChipDrill(roundNum) {
     total += greenQty * 25;
   }
 
-  // Always include red ($5) barrel(s) + optional loose chips
+  // Always include red (5) barrel(s) + optional loose chips
   const redBarrels = Math.floor(Math.random() * 2) + 1; // 1-2 barrels of 20
   const redLoose = Math.random() < 0.65 ? Math.floor(Math.random() * 9) + 1 : 0;
   const redQty = redBarrels * 20 + redLoose;
   const redDesc =
     redLoose > 0
-      ? `${countLabel(redBarrels, 'Barrel')} (${redBarrels * 20}) + ${redLoose} Loose Red ($5)`
-      : `${countLabel(redBarrels, 'Full Barrel')} Of 20 Red ($5)`;
+      ? `${countLabel(redBarrels, 'Barrel')} (${redBarrels * 20}) + ${redLoose} Loose Red (5)`
+      : `${countLabel(redBarrels, 'Full Barrel')} Of 20 Red (5)`;
   stacks.push({
     denomination: 5,
     count: redQty,
@@ -452,11 +453,11 @@ function generateEndlessChipDrill(roundNum) {
 
   const includeWhite = Math.random() < 0.65;
   if (includeWhite) {
-    const whiteQty = Math.floor(Math.random() * 14) + 2; // 2-15 loose $1 chips
+    const whiteQty = Math.floor(Math.random() * 14) + 2; // 2-15 loose 1 chips
     stacks.push({
       denomination: 1,
       count: whiteQty,
-      label: `${whiteQty} Loose White ($1)`,
+      label: `${whiteQty} Loose White (1)`,
     });
     total += whiteQty;
   }
@@ -486,11 +487,11 @@ function generateEndlessChipDrill(roundNum) {
   const options = allValues.map((val, idx) => {
     const id = keys[idx];
     if (val === total) correctId = id;
-    return { id, label: `$${val.toLocaleString('en-US')}` };
+    return { id, label: `${val.toLocaleString('en-US')} Chips` };
   });
 
   const breakdown = stacks
-    .map((s) => `${s.count} x $${s.denomination} = $${(s.count * s.denomination).toLocaleString('en-US')}`)
+    .map((s) => `${s.count} x ${s.denomination} = ${(s.count * s.denomination).toLocaleString('en-US')} Chips`)
     .join(' + ');
   const bbDepth = (total / blind.bb).toFixed(1);
 
@@ -498,12 +499,12 @@ function generateEndlessChipDrill(roundNum) {
     id: `rush-${roundNum}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     mode: 'endless',
     badge: `Casino Chip Rush #${roundNum}`,
-    stakes: `${blind.label} (BB = $${blind.bb})`,
-    prompt: `Count This Live ${blind.label} Stack As Fast As You Can. What Is The Exact Dollar Total?`,
+    stakes: `${blind.label} (BB = ${blind.bb})`,
+    prompt: `Count This ${blind.label} Stack As Fast As You Can. What Is The Exact Chip Total?`,
     stacks,
     options,
     correctId,
-    explanation: `Count biggest denomination down: ${breakdown} = $${total.toLocaleString('en-US')} total (${bbDepth} BB at ${blind.label}).`,
+    explanation: `Count biggest denomination down: ${breakdown} = ${total.toLocaleString('en-US')} Chips total (${bbDepth} BB at ${blind.label}).`,
   };
 }
 
@@ -520,9 +521,13 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
   const [correct, setCorrect] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
-  const [muted, setMuted] = useState(!soundEnabled);
+  const [muted, setMuted] = useState(() => !soundEnabled || Boolean(prefs.soundMuted));
   const [completedSent, setCompletedSent] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    setMuted(!soundEnabled || Boolean(prefs.soundMuted));
+  }, [soundEnabled, prefs.soundMuted]);
 
   // Endless Casino Chip Rush state
   const [rushRound, setRushRound] = useState(1);
@@ -701,6 +706,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
       setRushCorrect(0);
       setRushStreak(0);
       setRushBestStreak(0);
+      setCompletedSent(false);
       setElapsedSec(0);
       return;
     }
@@ -709,6 +715,8 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
     setAnswered(0);
     setCorrect(0);
     setStreak(0);
+    setBestStreak(0);
+    setCompletedSent(false);
     setElapsedSec(0);
   }, [haptic, isEndless, rushAnswered, rushCorrect, rushBestStreak, elapsedSec, persistEndlessChipRun]);
 
@@ -1134,11 +1142,12 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
 
       {/* Quick Barrel Reference Bar */}
       <div style={{ fontSize: 12, color: '#94A3B8', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-        <span>Quick Casino Reference (Barrel Of 20):</span>
-        <strong style={{ color: '#E2E8F0' }}>20 X $1 White = $20</strong>
-        <strong style={{ color: '#FCA5A5' }}>20 X $5 Red = $100</strong>
-        <strong style={{ color: '#86EFAC' }}>20 X $25 Green = $500</strong>
-        <strong style={{ color: '#BAE6FD' }}>20 X $100 Black = $2,000</strong>
+        <span>Quick Table Reference (Barrel Of 20 · 1 / 5 / 25 / 100 / 500 Chips):</span>
+        <strong style={{ color: '#E2E8F0' }}>20 X 1 White = 20 Chips</strong>
+        <strong style={{ color: '#FCA5A5' }}>20 X 5 Red = 100 Chips</strong>
+        <strong style={{ color: '#86EFAC' }}>20 X 25 Green = 500 Chips</strong>
+        <strong style={{ color: '#BAE6FD' }}>20 X 100 Black = 2,000 Chips</strong>
+        <strong style={{ color: '#38BDF8' }}>20 X 500 Blue = 10,000 Chips</strong>
       </div>
     </section>
   );

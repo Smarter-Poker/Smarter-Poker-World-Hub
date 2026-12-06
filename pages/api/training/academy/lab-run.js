@@ -9,15 +9,19 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
-import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
-import { loadAcademyProgressSnapshot } from './progress';
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
+import { createClient } from '../../../../src/lib/supabaseServerClient.js';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
+import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
+import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum.js';
+import { computeUpdatedStreak } from '../../../../src/lib/academy/academyEngine.server.js';
+import { loadAcademyProgressSnapshot } from './progress.js';
 
 import { storePracticeRun, validPracticeRunId } from '../../../../src/lib/academy/storePracticeRun.mjs';
+
+const ACADEMY_ENROLLMENT_COLUMNS =
+  'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
 
 let _supabase = null;
 function getSupabase() {
@@ -57,7 +61,8 @@ function parseIntBound(val, min, max, fallback = min) {
   return Math.max(min, Math.min(max, Math.floor(n)));
 }
 
-export default async function handler(req, res) {
+export function createAcademyLabRunHandler(deps = {}) {
+  return async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -68,15 +73,16 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (deps.rateLimitFn ? !deps.rateLimitFn(req, res, LIMITS.write) : !applyRateLimit(req, res, LIMITS.write)) return;
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
 
-    const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const supabase = deps.supabase || getSupabase();
+    const resolveUser = deps.getUser || getServerUserWithFallback;
+    const { user, error: authError } = await resolveUser(req, supabase);
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
@@ -126,7 +132,8 @@ export default async function handler(req, res) {
       safeMetadata = JSON.parse(serialized);
     }
 
-    const nowIso = new Date().toISOString();
+    const now = deps.now ? new Date(deps.now) : new Date();
+    const nowIso = now.toISOString();
 
     if (body.clientRunId !== undefined && !validPracticeRunId(body.clientRunId)) {
       return res.status(400).json({ success: false, error: 'Invalid practice run ID' });
@@ -145,6 +152,70 @@ export default async function handler(req, res) {
       created_at: nowIso,
     }, body.clientRunId);
     if (!runRow) return res.status(409).json({ success: false, error: 'Practice run ID already used' });
+
+    if (totalCount > 0) {
+      let { data: enrollment, error: enrollErr } = await supabase
+        .from('academy_enrollments')
+        .select(ACADEMY_ENROLLMENT_COLUMNS)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (enrollErr) throw enrollErr;
+
+      if (!enrollment) {
+        const { data: created, error: createErr } = await supabase
+          .from('academy_enrollments')
+          .upsert(
+            {
+              user_id: user.id,
+              current_phase: 1,
+              current_day: 1,
+              highest_unlocked_phase: 1,
+              goal_track: 'live_cash',
+              streak_shields: 1,
+            },
+            { onConflict: 'user_id' }
+          )
+          .select(ACADEMY_ENROLLMENT_COLUMNS)
+          .maybeSingle();
+        if (createErr) throw createErr;
+        enrollment = created;
+      }
+
+      const streakUpdate = computeUpdatedStreak({
+        currentStreak: enrollment?.streak_days || 0,
+        bestStreak: enrollment?.best_streak_days || 0,
+        streakShields: enrollment?.streak_shields ?? 1,
+        lastActivityDate: enrollment?.last_activity_date || null,
+        ...(deps.now ? { todayDate: undefined } : {}),
+      });
+
+      const computedStreak = deps.now
+        ? computeUpdatedStreak({
+            currentStreak: enrollment?.streak_days || 0,
+            bestStreak: enrollment?.best_streak_days || 0,
+            streakShields: enrollment?.streak_shields ?? 1,
+            lastActivityDate: enrollment?.last_activity_date || null,
+            todayDate: new Intl.DateTimeFormat('en-CA', {
+              timeZone: 'America/Chicago',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+            }).format(now),
+          })
+        : streakUpdate;
+
+      const { error: updateEnrollErr } = await supabase
+        .from('academy_enrollments')
+        .update({
+          streak_days: computedStreak.streakDays,
+          best_streak_days: computedStreak.bestStreakDays,
+          streak_shields: computedStreak.streakShields,
+          last_activity_date: computedStreak.lastActivityDate,
+          updated_at: nowIso,
+        })
+        .eq('user_id', user.id);
+      if (updateEnrollErr) throw updateEnrollErr;
+    }
 
     let badgeAwarded = null;
     if (labId === 'felt-lab' && tier === 5 && totalCount >= 10 && accuracyPct >= 80) {
@@ -179,7 +250,8 @@ export default async function handler(req, res) {
       }
     }
 
-    const progress = await loadAcademyProgressSnapshot(supabase, user.id);
+    const loadSnapshot = deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot;
+    const progress = await loadSnapshot(supabase, user.id);
 
     return res.status(200).json({
       success: true,
@@ -195,4 +267,7 @@ export default async function handler(req, res) {
     console.warn('[AcademyLabRun] Error:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+  };
 }
+
+export default createAcademyLabRunHandler();

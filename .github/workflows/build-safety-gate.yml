@@ -213,9 +213,9 @@ jobs:
           NODE_ENV: production
         run: |
           NODE_ENV=test node scripts/ci/run-in-vercelignore-view.mjs -- bash -euo pipefail -c '
-            node --test __tests__/cinematic-intro-playback.test.mjs
-            npm run test:marketplace
-            node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs __tests__/training-poker-academy.law.test.mjs
+            node scripts/run-build-tests-clean-env.mjs -- node --test __tests__/cinematic-intro-playback.test.mjs
+            node scripts/run-build-tests-clean-env.mjs -- npm run test:marketplace
+            node scripts/run-build-tests-clean-env.mjs -- node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs __tests__/training-poker-academy.law.test.mjs
           '
 
       - name: Operational Alert Delivery Contracts
@@ -390,7 +390,7 @@ jobs:
           __tests__/message-notification-sender.test.mjs
 
       - name: "CHECK 24: Training server-authority contracts"
-        run: npm run test:training:phase6-authority
+        run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
 
       - name: Training Featured Lobby Interactions And Catalog
         run: >-

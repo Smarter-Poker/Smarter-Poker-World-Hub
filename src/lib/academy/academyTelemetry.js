@@ -16,6 +16,8 @@ export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
   'exam_submit',
   'offline_pack_save',
   'seo_micro_try',
+  'placement_start',
+  'placement_complete',
 ]);
 
 const ALLOWED_EVENT_SET = new Set(ACADEMY_TELEMETRY_EVENT_TYPES);
@@ -31,10 +33,10 @@ const LAB_IDS = new Set([
   'plo-variant-trap', 'villain-story', 'felt-lab-orbit',
 ]);
 const STRUCTURAL_FIELDS = {
-  phaseId: /^(?:phase-[1-5]|tier_[1-6]|full_orbit|endless_tier6)$/,
+  phaseId: /^(?:phase-[1-5]|placement|tier_[1-6]|full_orbit|endless_tier6|pack_(?:nine-max|multiway|plo|bubble|live-rules))$/,
   courseId: /^course-[1-5]-[1-4]$/,
   lessonId: /^lesson-[1-5]-[1-4]-[1-5]$/,
-  questionId: /^(?:phase-[1-5]|course-[1-5]-[1-4]|capstone)$/,
+  questionId: /^(?:phase-[1-5]|course-[1-5]-[1-4]|capstone|placement)$/,
   result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct)$/,
 };
 
@@ -157,7 +159,7 @@ function retryTime(response) {
 }
 
 async function drainQueue() {
-  if (sending || timer !== null || paused || typeof window.fetch !== 'function' || window.navigator?.onLine === false) return;
+  if (sending || timer !== null || paused || typeof window === 'undefined' || typeof window.fetch !== 'function' || window.navigator?.onLine === false) return;
   refreshQueue();
   if (!queue.pending.length) return;
   const delay = queue.nextAt - Date.now();
@@ -211,9 +213,13 @@ if (typeof window !== 'undefined') {
 }
 
 /** Record a logical event once. Network delivery is independent of React renders. */
-export function recordAcademyFunnelEvent(input = {}) {
+export function recordAcademyFunnelEvent(input = {}, meta = undefined) {
   try {
-    const payload = safePayload(input);
+    const normalizedInput =
+      typeof input === 'string'
+        ? { ...(meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {}), eventType: input }
+        : input;
+    const payload = safePayload(normalizedInput);
     if (!payload) return false;
     if (typeof window === 'undefined') return true;
     updateLocalSessionSummary(payload.eventType, Date.now());
