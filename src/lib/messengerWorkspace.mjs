@@ -799,6 +799,25 @@ export async function getMessengerUnreadSummary(db, userId) {
 }
 
 
+// Every conversation this reader could open that still holds unread messages,
+// by the exact inbox visibility rules the badge counts with (Mark All Read).
+export async function listUnreadMessengerConversationIds(db, userId) {
+    const clubs = await getMessengerClubs(db, userId);
+    const options = { clubs, countsOnly: true, unreadOnly: true, noticeUnreadMap: {} };
+    const ids = new Set();
+    const keep = list => { for (const c of list || []) if (Number(c?.unreadCount || 0) > 0 && c.id) ids.add(c.id); };
+    keep((await getMessengerWorkspace(db, userId, { workspace: 'social' }, options)).conversations);
+    for (let start = 0; start < clubs.length; start += 4) {
+        const batch = await Promise.all(clubs.slice(start, start + 4).map(club =>
+            getMessengerWorkspace(db, userId, { workspace: 'club', clubId: club.id, folder: 'messages' }, { ...options, bothFolders: true })));
+        for (const workspace of batch) {
+            keep(workspace.folders?.messages);
+            keep(workspace.folders?.invoices);
+        }
+    }
+    return [...ids];
+}
+
 export async function authorizeMessengerConversation(db, userId, conversationId) {
     return getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId }, { authorizeOnly: true });
 }
