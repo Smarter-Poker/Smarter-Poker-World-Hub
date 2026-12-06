@@ -816,7 +816,25 @@ jobs:
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-        run: node scripts/qualification/triviaLive.mjs
+          TRIVIA_CROWD_CLIENTS: '100'
+          TRIVIA_CROWD_SECONDS: '300'
+          TRIVIA_CROWD_WAIT_FOR_START: '1'
+        # Nightly mode also runs the crowd rehearsal: 100 anonymous viewers read
+        # the lobby, schedule and live bracket through Round 1 while the test
+        # identity plays it. Both must pass.
+        run: |
+          crowd_rc=0
+          if [ "$TRIVIA_LIVE_MODE" = "nightly" ]; then
+            node scripts/qualification/triviaCrowd.mjs > "$RUNNER_TEMP/trivia-crowd.log" 2>&1 &
+            crowd_pid=$!
+          fi
+          live_rc=0
+          node scripts/qualification/triviaLive.mjs || live_rc=$?
+          if [ -n "${crowd_pid:-}" ]; then
+            wait "$crowd_pid" || crowd_rc=$?
+            cat "$RUNNER_TEMP/trivia-crowd.log"
+          fi
+          exit $(( live_rc + crowd_rc ))
       - name: Retain Trivia Live Evidence
         if: always()
         uses: actions/upload-artifact@v4
