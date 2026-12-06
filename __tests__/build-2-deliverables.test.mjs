@@ -117,3 +117,13 @@ test('PR template includes auth-critical checklist', () => {
     assert.match(src, /signup-hardening/);
     assert.match(src, /docs\/SIGNUP_RUNBOOK\.md/);
 });
+
+
+test('preview credentials are restricted to the HTTPS World Hub project host', async () => {
+    const { trustedSignupPreviewOrigin } = await import('../scripts/preview-signup-origin.mjs');
+    const origin = 'https://hub-vanguard-git-test-smarter-poker.vercel.app';
+    assert.equal(trustedSignupPreviewOrigin(origin + '/'), origin);
+    for (const url of [origin.replace('https:', 'http:'), origin + '.example.org', origin + ':8000', 'https://other.vercel.app', origin.replace('https://', 'https://somebody@')]) {
+        assert.throws(() => trustedSignupPreviewOrigin(url));
+    }
+});
