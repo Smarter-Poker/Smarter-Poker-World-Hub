@@ -1315,6 +1315,7 @@ import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 // 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
 import './hub-background-polling-and-channels.test.mjs';
+import './phase2-egress-pooling-resume.test.mjs';
 // 2026-12-06: Reddit ad landing at /start. The page, quiz, and short signup stay off every other route.
 import './reddit-start-landing.test.mjs';
 // 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
