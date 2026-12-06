@@ -1,6 +1,8 @@
 /** Classify member-facing visits independently of the wallet's read-only presentation. */
 export function isPassportVisit(path, fromWallet = false) {
-  if (fromWallet || !/^\/hub(?:\/|$)/.test(path)) return false;
+  if (fromWallet) return false;
+  if (path === "/") return true;
+  if (!/^\/hub(?:\/|$)/.test(path)) return false;
   return !/^\/hub\/(?:club-arena|admin|operator|wallet|verify-phone)(?:\/|$)/.test(
     path,
   );
