@@ -1126,6 +1126,7 @@ import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
 import './trivia-nightly-noshow-safety-net.test.mjs';
 import './trivia-nightly-entered-alert-prompt.test.mjs';
+import './trivia-email-reminder-and-digest.test.mjs';
 import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
 import './trivia-nightly-retention-screens.test.mjs';

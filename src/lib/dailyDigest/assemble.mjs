@@ -57,6 +57,18 @@ export async function loadSpinsSpend(sb, day, retry = {}) {
 }
 
 /**
+ * Trivia (fn_sp_digest_trivia, Dan 2026-12-06): the evening's Nightly with every
+ * real player's run, no-show outcomes, how reminders reached players, 1v1
+ * matches and the Trivia treasury. A failure never stops the digest.
+ */
+export async function loadTrivia(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_trivia', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/**
  * Free Buy And Guarantee Funding (fn_sp_digest_free_buy_funding, Dan
  * 2026-11-06): required against posted for every guaranteed event and Midway
  * Free Buy of the day. A failure never stops the digest.
@@ -562,6 +574,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const dailyResults = await loadDailyResults(sb, day, withBudget);
     const promoChips = await loadPromoChips(sb, day, withBudget);
     const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
+    const trivia = await loadTrivia(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -569,6 +582,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.free_buy_funding = freeBuyFunding;
     if (digest) digest.house_figures = houseFigures;
     if (digest) digest.daily_results = dailyResults;
+    if (digest) digest.trivia = trivia;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
     // here means a guard was bypassed; it leads the email, not the card.
     if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {

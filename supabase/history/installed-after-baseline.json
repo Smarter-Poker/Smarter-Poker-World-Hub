@@ -1159,6 +1159,18 @@
       "sha256": "68ac0816f27b1c6834bc6b8974b36b57e9c0d3edce504366612ade78d82bb0f3",
       "installedVersion": "20261206203530",
       "installedName": "training_cache_drift_audit_stays_inside_its_time_budget"
+    },
+    {
+      "path": "supabase/migrations/20261206211732_trivia_nightly_email_backup_reminder.sql",
+      "sha256": "c367ad96819fb45892630bd49ddc365e87cd3fc5e0bbfea3dc7dd07a02bae161",
+      "installedVersion": "20261206211732",
+      "installedName": "trivia_nightly_email_backup_reminder"
+    },
+    {
+      "path": "supabase/migrations/20261206212246_trivia_daily_digest_report.sql",
+      "sha256": "a70a7cd590866cdf0f5d36b095e69c3ec4bb43d0d5078692f6ebce282a9d2524",
+      "installedVersion": "20261206212246",
+      "installedName": "trivia_daily_digest_report"
     }
   ]
 }
