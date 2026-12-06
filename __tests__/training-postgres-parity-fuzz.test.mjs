@@ -548,6 +548,7 @@ test('9-max push/fold guard parses UTG+1 and MP+1 before UTG and MP without fals
     seats,
     actions: [{ action: 'call', label: 'Yes1' }, { action: 'fold', label: 'No2' }],
     pot: '12.5',
+    chartNode: 'facing_jam',
     chartDepth: 10,
     chartOpener: 'MP+1',
     tableText: '1 BB ANTE',

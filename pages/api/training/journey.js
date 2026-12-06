@@ -16,8 +16,10 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
+  const _startedAt = Date.now();
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization');
+  res.setHeader('Server-Timing', `app;dur=${Date.now() - _startedAt}`);
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false });
