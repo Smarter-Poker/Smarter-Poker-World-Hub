@@ -68,13 +68,17 @@ async function runBoundedQuery(queryFactory, timeoutMs) {
       reject(error);
     }, timeoutMs);
   });
+  // Prevent unhandled rejection if query finishes before deadline or throws synchronously
+  deadline.catch(() => {});
   try {
     const query = queryFactory();
     if (!query || typeof query.abortSignal !== 'function') {
       throw new TypeError('Training persistence query must support abortSignal');
     }
+    const queryPromise = Promise.resolve(query.abortSignal(controller.signal));
+    queryPromise.catch(() => {});
     return await Promise.race([
-      query.abortSignal(controller.signal),
+      queryPromise,
       deadline,
     ]);
   } finally {

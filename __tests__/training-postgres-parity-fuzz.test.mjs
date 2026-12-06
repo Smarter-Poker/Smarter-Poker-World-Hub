@@ -25,13 +25,35 @@ import {
 import { sealCanonicalTrainingQuestion } from '../tests/helpers/canonicalTrainingPolicyFixture.mjs';
 
 /**
- * Exact PostgreSQL `round(numeric, scale)` semantics: half away from zero.
+ * Exact PostgreSQL `round(numeric, scale)` semantics: BigInt decimal half away from zero
+ * (matches Postgres arbitrary-precision numeric without IEEE-754 ULP drift).
  */
 function pgRound(value, decimals = 0) {
-  const factor = 10 ** decimals;
-  const sign = value < 0 ? -1 : 1;
-  const rounded = (sign * Math.round(Math.abs(value) * factor + Number.EPSILON * factor)) / factor;
-  return rounded === 0 ? 0 : rounded;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  const dec = Math.max(0, Math.trunc(Number(decimals) || 0));
+  const negative = num < 0;
+  const [mantissa, expPart = '0'] = String(Math.abs(num)).toLowerCase().split('e');
+  const exp = Number(expPart);
+  const [wholeRaw, fracRaw = ''] = mantissa.split('.');
+  const digits = (wholeRaw + fracRaw).replace(/^0+/, '') || '0';
+  if (digits === '0') return 0;
+  const shiftedExp = exp - fracRaw.length + dec;
+  let roundedUnits;
+  if (shiftedExp >= 0) {
+    roundedUnits = BigInt(digits) * (10n ** BigInt(shiftedExp));
+  } else {
+    const drop = -shiftedExp;
+    const divisor = 10n ** BigInt(drop);
+    const valBig = BigInt(digits);
+    const quotient = valBig / divisor;
+    const remainder = valBig % divisor;
+    const half = divisor / 2n;
+    roundedUnits = remainder >= half ? quotient + 1n : quotient;
+  }
+  if (roundedUnits === 0n) return 0;
+  const result = Number(`${negative ? '-' : ''}${roundedUnits}e-${dec}`);
+  return Object.is(result, -0) ? 0 : result;
 }
 
 /**

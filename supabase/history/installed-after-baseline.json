@@ -1143,6 +1143,18 @@
       "installedName": "trivia_nightly_horse_field_matches_real_players"
     },
     {
+      "path": "supabase/migrations/20261206210440_trivia_nightly_noshow_safety_net.sql",
+      "sha256": "6ecabf47f36940a1c0ce7d90ef67f2d9c463a0332f3e3ecedd0c9776faa802dd",
+      "installedVersion": "20261206210440",
+      "installedName": "trivia_nightly_noshow_safety_net"
+    },
+    {
+      "path": "supabase/migrations/20261206211458_trivia_nightly_noshow_tables_service_role_revoke.sql",
+      "sha256": "63f89176cb97e8f9099a74eb0ac73f2e1fcbf34ffed4ab8c0ea97aca1aac8626",
+      "installedVersion": "20261206211458",
+      "installedName": "trivia_nightly_noshow_tables_service_role_revoke"
+    },
+    {
       "path": "supabase/migrations/20261206202614_unlimited_arena_player_invites.sql",
       "sha256": "e11e490b4686965adafff3ebb6ad8013bbaab16f5824065a4003390b562fa47f",
       "installedVersion": "20261206210313",

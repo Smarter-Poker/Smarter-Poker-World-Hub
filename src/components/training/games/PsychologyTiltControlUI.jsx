@@ -22,12 +22,15 @@ export default function PsychologyTiltControlUI({
     question,
     onAnswer,
     showFeedback,
+    answerSaveState = 'ready',
     feedbackResult,
     explanation,
     questionNumber,
     totalQuestions,
     level,
     onNextHand,
+    onExit = null,
+    isFocused = true,
 }) {
     const [arenaTheme, setArenaTheme] = useState(null);
     const [arenaAvatarUrl, setArenaAvatarUrl] = useState(null);
@@ -39,10 +42,10 @@ export default function PsychologyTiltControlUI({
         if (cachedAvatar) setArenaAvatarUrl(cachedAvatar);
         fetchClubArenaThemeFromSupabase('6max').then((fresh) => {
             if (alive && fresh) setArenaTheme(fresh);
-        });
+        }).catch(() => {});
         fetchClubArenaAvatarFromSupabase().then((freshAvatar) => {
             if (alive && freshAvatar) setArenaAvatarUrl(freshAvatar);
-        });
+        }).catch(() => {});
         const unsub = onClubArenaThemeChange((nextTheme) => {
             if (!alive) return;
             setArenaTheme(nextTheme);
@@ -102,6 +105,26 @@ export default function PsychologyTiltControlUI({
                 }}
             >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    {typeof onExit === 'function' && (
+                        <button
+                            type="button"
+                            data-psychology-exit-btn="true"
+                            onClick={onExit}
+                            style={{
+                                padding: '5px 10px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(134, 218, 255, 0.42)',
+                                background: 'rgba(10, 24, 41, 0.88)',
+                                color: '#e2e8f0',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            ← Exit
+                        </button>
+                    )}
                     <span
                         style={{
                             width: 24,
@@ -373,9 +396,11 @@ export default function PsychologyTiltControlUI({
                     totalQuestions={totalQuestions}
                     onAnswer={onAnswer}
                     showFeedback={showFeedback}
+                    answerSaveState={answerSaveState}
                     feedbackResult={feedbackResult}
                     explanation={explanation}
                     onNextHand={onNextHand}
+                    isFocused={isFocused}
                 />
             </div>
         </div>

@@ -194,6 +194,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-wave11-wave12',
     'training-postgres-parity-fuzz',
     'training-wave13-wave14',
+    'training-wave15-hardening.law',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(

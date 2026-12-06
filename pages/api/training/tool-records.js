@@ -26,12 +26,21 @@ export default async function handler(req, res) {
   withTiming(res);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization');
+
+  if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST, DELETE');
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+
   const limitGroup = req.method === 'GET' ? LIMITS.read : LIMITS.write;
   if (!applyRateLimit(req, res, limitGroup)) return;
 
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-  const { user, error: authError } = await getServerUserWithFallback(req, getSupabase());
+  const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+  if (authStatus === 503) {
+    return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+  }
   if (authError || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
   try {
@@ -55,16 +64,20 @@ export default async function handler(req, res) {
             code: 'TRAINING_DUEL_TOKEN_INVALID',
           });
         }
+        const escapedDuelId = String(duelPayload.duelId || '').replace(/[\\%_]/g, (ch) => `\\${ch}`);
         const { data: duelRows, error: duelErr } = await getSupabase()
           .from('training_tool_records')
           .select('id, user_id, record_key, data, created_at, updated_at')
           .eq('tool_id', 'async-duel')
-          .ilike('record_key', `${duelPayload.duelId}%`)
+          .like('record_key', `${escapedDuelId}:%`)
           .order('created_at', { ascending: true })
           .limit(20);
         if (duelErr) throw duelErr;
 
-        const participants = Array.isArray(duelRows) ? duelRows : [];
+        const exactDuelPrefix = `${duelPayload.duelId}:`;
+        const participants = (Array.isArray(duelRows) ? duelRows : []).filter(
+          (r) => typeof r?.record_key === 'string' && r.record_key.startsWith(exactDuelPrefix)
+        );
         const allParticipantAttemptIds = Array.from(
           new Set(
             [
@@ -80,7 +93,7 @@ export default async function handler(req, res) {
         if (allParticipantAttemptIds.length > 0) {
           const { data: answers, error: ansErr } = await getSupabase()
             .from('training_answers')
-            .select('attempt_id, user_id, question_id, hand_ordinal, answer_id, is_correct, ev_loss, classification, selected_frequency, optimal_frequency, solver_verified')
+            .select('attempt_id, user_id, question_id, hand_ordinal, answer_id, is_correct, ev_loss, ev_loss_measured, classification, selected_frequency, optimal_frequency, solver_verified')
             .in('attempt_id', allParticipantAttemptIds.slice(0, 10))
             .order('hand_ordinal', { ascending: true })
             .limit(200);
@@ -88,8 +101,14 @@ export default async function handler(req, res) {
           answerRows = Array.isArray(answers) ? answers : [];
         }
 
-        const countAnswersForAttempt = (attId) =>
-          attId ? answerRows.filter((row) => String(row.attempt_id) === String(attId)).length : 0;
+        const countAnswersForAttempt = (attId, participantUserId) =>
+          attId && participantUserId
+            ? answerRows.filter(
+                (row) =>
+                  String(row.attempt_id) === String(attId) &&
+                  String(row.user_id) === String(participantUserId)
+              ).length
+            : 0;
 
         const challengerUserId = String(duelPayload.challengerId || duelPayload.challengerUserId || '');
         const challengerCandidates = participants.filter(
@@ -99,14 +118,15 @@ export default async function handler(req, res) {
               String(r?.data?.role || '') === 'challenger' ||
               String(r?.data?.attemptId || '') === String(duelPayload.challengerAttemptId || ''))
         );
-        // Prefer the challenger attempt that actually has recorded answers (in case minting created a seed attempt first)
+        // Prefer the challenger attempt that actually has recorded answers owned by that participant
         const challengerRecord =
-          challengerCandidates.find((r) => countAnswersForAttempt(r?.data?.attemptId) > 0) ||
+          challengerCandidates.find((r) => countAnswersForAttempt(r?.data?.attemptId, r?.user_id) > 0) ||
           challengerCandidates[0] ||
           participants.find((r) => String(r?.data?.role || '') !== 'opponent') ||
           participants[0] ||
           null;
 
+        const effectiveChallengerUserId = String(challengerRecord?.user_id || challengerUserId || '');
         const challengerAttemptId = String(
           challengerRecord?.data?.attemptId || duelPayload.challengerAttemptId || ''
         );
@@ -117,22 +137,30 @@ export default async function handler(req, res) {
             String(r.data.attemptId) !== challengerAttemptId &&
             (String(r?.data?.role || '') === 'opponent' ||
               (String(r.data.attemptId) !== String(duelPayload.challengerAttemptId || '') &&
-                challengerUserId &&
-                String(r?.user_id || '') !== challengerUserId))
+                effectiveChallengerUserId &&
+                String(r?.user_id || '') !== effectiveChallengerUserId))
         );
         const opponentRecord =
           opponentCandidates.find(
-            (r) => challengerUserId && String(r?.user_id || '') !== challengerUserId && countAnswersForAttempt(r?.data?.attemptId) > 0
+            (r) =>
+              effectiveChallengerUserId &&
+              String(r?.user_id || '') !== effectiveChallengerUserId &&
+              countAnswersForAttempt(r?.data?.attemptId, r?.user_id) > 0
           ) ||
           opponentCandidates.find(
-            (r) => String(r?.data?.role || '') === 'opponent' && countAnswersForAttempt(r?.data?.attemptId) > 0
+            (r) =>
+              String(r?.data?.role || '') === 'opponent' &&
+              countAnswersForAttempt(r?.data?.attemptId, r?.user_id) > 0
           ) ||
-          opponentCandidates.find((r) => countAnswersForAttempt(r?.data?.attemptId) > 0) ||
-          opponentCandidates.find((r) => challengerUserId && String(r?.user_id || '') !== challengerUserId) ||
+          opponentCandidates.find((r) => countAnswersForAttempt(r?.data?.attemptId, r?.user_id) > 0) ||
+          opponentCandidates.find(
+            (r) => effectiveChallengerUserId && String(r?.user_id || '') !== effectiveChallengerUserId
+          ) ||
           opponentCandidates.find((r) => String(r?.data?.role || '') === 'opponent') ||
           opponentCandidates[0] ||
           null;
 
+        const effectiveOpponentUserId = String(opponentRecord?.user_id || '');
         const opponentAttemptId = String(opponentRecord?.data?.attemptId || '');
 
         const requiredHands = Math.max(
@@ -143,10 +171,24 @@ export default async function handler(req, res) {
           (Array.isArray(duelPayload.questionIds) ? duelPayload.questionIds : []).map(String)
         );
 
-        const buildPlayerSummary = (attemptId, fallbackName, roleLabel) => {
-          const rowsForAttempt = attemptId
-            ? answerRows.filter((row) => String(row.attempt_id) === String(attemptId))
-            : [];
+        const measuredEvLossFor = (r) =>
+          r.solver_verified === true &&
+          r.ev_loss_measured === true &&
+          r.ev_loss !== null &&
+          r.ev_loss !== undefined &&
+          Number.isFinite(Number(r.ev_loss))
+            ? Math.max(0, Number(r.ev_loss))
+            : null;
+
+        const buildPlayerSummary = (attemptId, participantUserId, fallbackName, roleLabel) => {
+          const rowsForAttempt =
+            attemptId && participantUserId
+              ? answerRows.filter(
+                  (row) =>
+                    String(row.attempt_id) === String(attemptId) &&
+                    String(row.user_id) === String(participantUserId)
+                )
+              : [];
           const byQuestion = new Map();
           for (const row of rowsForAttempt) {
             const qId = String(row.question_id || '');
@@ -160,39 +202,46 @@ export default async function handler(req, res) {
           const handsAnswered = uniqueAnswers.length;
           const correctCount = uniqueAnswers.filter((r) => Boolean(r.is_correct)).length;
           const totalEvLoss = Number(
-            uniqueAnswers.reduce((sum, r) => sum + (Number(r.ev_loss) || 0), 0).toFixed(2)
+            uniqueAnswers.reduce((sum, r) => sum + (measuredEvLossFor(r) ?? 0), 0).toFixed(2)
           );
           const accuracyPct = handsAnswered > 0
             ? Math.round((correctCount / handsAnswered) * 100)
             : 0;
+          const isSelfParticipant = Boolean(participantUserId && String(participantUserId) === String(user.id));
           return {
             role: roleLabel,
             name: fallbackName,
-            attemptId: attemptId || null,
+            attemptId: isSelfParticipant ? (attemptId || null) : null,
             handsAnswered,
             correctCount,
             accuracyPct,
             totalEvLoss,
             avgEvLoss: handsAnswered > 0 ? Number((totalEvLoss / handsAnswered).toFixed(2)) : 0,
-            grades: uniqueAnswers.map((r) => ({
-              questionId: r.question_id,
-              handOrdinal: r.hand_ordinal,
-              answerId: r.answer_id,
-              isCorrect: Boolean(r.is_correct),
-              evLoss: Number(r.ev_loss) || 0,
-              classification: r.classification || (r.is_correct ? 'best' : 'mistake'),
-              solverVerified: Boolean(r.solver_verified),
-            })),
+            grades: uniqueAnswers.map((r) => {
+              const evLossVal = measuredEvLossFor(r);
+              return {
+                questionId: r.question_id,
+                handOrdinal: r.hand_ordinal,
+                answerId: r.answer_id,
+                isCorrect: Boolean(r.is_correct),
+                evLoss: evLossVal ?? 0,
+                evLossMeasured: evLossVal !== null,
+                classification: r.classification || (r.is_correct ? 'best' : 'mistake'),
+                solverVerified: Boolean(r.solver_verified),
+              };
+            }),
           };
         };
 
         const challengerSummary = buildPlayerSummary(
           challengerAttemptId,
+          effectiveChallengerUserId,
           challengerRecord?.data?.participantName || duelPayload.challengerName || 'Challenger',
           'Challenger'
         );
         const opponentSummary = buildPlayerSummary(
           opponentAttemptId,
+          effectiveOpponentUserId,
           opponentRecord?.data?.participantName || (opponentAttemptId ? 'Opponent' : 'Awaiting Opponent'),
           'Opponent'
         );
@@ -216,6 +265,25 @@ export default async function handler(req, res) {
           status = 'in_progress';
         }
 
+        const sanitizedRecords = participants.map((r) => {
+          const isSelf = String(r.user_id) === String(user.id);
+          const role = String(
+            r?.data?.role || (String(r.user_id) === effectiveChallengerUserId ? 'challenger' : 'opponent')
+          );
+          const participantName = typeof r?.data?.participantName === 'string'
+            ? r.data.participantName.slice(0, 80)
+            : (role === 'challenger' ? 'Challenger' : 'Opponent');
+          return {
+            id: r.id,
+            role,
+            participantName,
+            isSelf,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            ...(isSelf ? { record_key: r.record_key, data: r.data } : {}),
+          };
+        });
+
         return res.status(200).json({
           success: true,
           duelScoreboard: {
@@ -230,8 +298,8 @@ export default async function handler(req, res) {
             challenger: challengerSummary,
             opponent: opponentSummary,
           },
-          records: participants,
-          data: participants,
+          records: sanitizedRecords,
+          data: sanitizedRecords,
         });
       }
 
@@ -283,6 +351,26 @@ export default async function handler(req, res) {
       }
       if (JSON.stringify(data).length > 65536) {
         return res.status(413).json({ success: false, error: 'Tool record is too large' });
+      }
+
+      if (toolId === 'async-duel' && data?.attemptId !== undefined && data?.attemptId !== null && String(data.attemptId).trim() !== '') {
+        const suppliedAttemptId = String(data.attemptId).trim();
+        const { data: ownedAttempt, error: attemptErr } = await getSupabase()
+          .from('training_attempts')
+          .select('id, user_id')
+          .eq('id', suppliedAttemptId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (attemptErr) {
+          return res.status(503).json({ success: false, error: 'Unable to verify duel attempt ownership' });
+        }
+        if (!ownedAttempt) {
+          return res.status(403).json({
+            success: false,
+            error: 'Attempt does not belong to the authenticated player',
+            code: 'DUEL_ATTEMPT_OWNERSHIP_MISMATCH',
+          });
+        }
       }
 
       const now = new Date().toISOString();

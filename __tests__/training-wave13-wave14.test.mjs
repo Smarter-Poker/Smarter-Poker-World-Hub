@@ -194,7 +194,7 @@ test('4. HARDENING LAW: Wave 13 Arena UX, Flagship UI wiring, zero banned colors
 
   assert.match(readText('pages/hub/training.js'), /data-training-workspace-dock="true"/);
   assert.match(readText('pages/hub/training.js'), /data-autopilot-curriculum="true"/);
-  assert.match(readText('pages/hub/training.js'), /application\/ld\+json/);
+  assert.match(readText('pages/hub/training.js'), /jsonLd=|application\/ld\+json/);
   assert.match(readText('pages/hub/training/spot-lab.js'), /data-population-exploit-presets="true"/);
   assert.match(readText('pages/hub/training/spot-lab.js'), /data-spot-lab-equity-cdf="true"/);
   assert.match(readText('pages/hub/training/spot-lab.js'), /data-spot-lab-range-io="true"/);
@@ -205,7 +205,7 @@ test('4. HARDENING LAW: Wave 13 Arena UX, Flagship UI wiring, zero banned colors
   assert.match(readText('pages/hub/training/pvp-lobby.js'), /data-pvp-season-divisions="true"/);
   assert.match(readText('pages/hub/training/study-group.js'), /data-coach-weekly-report="true"/);
   assert.match(readText('pages/hub/training/range-builder.js'), /data-range-string-io="true"/);
-  assert.match(readText('pages/hub/training/academy/index.js'), /application\/ld\+json/);
+  assert.match(readText('pages/hub/training/academy/index.js'), /jsonLd=|application\/ld\+json/);
   const glossarySrc = readText('pages/hub/training/glossary.js');
   assert.match(glossarySrc, /jsonLd=\{GLOSSARY_SEO_META\.jsonLd\}/);
   assert.doesNotMatch(glossarySrc, /<Head>/, 'pages/hub/training/glossary.js must pass JSON-LD through SEOHead, not a bare <Head> block');

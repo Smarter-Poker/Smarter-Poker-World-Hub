@@ -76,32 +76,8 @@ function isServableV31Row(row) {
   return Boolean(read.ok && Array.isArray(read.spot?.servingBlockers) && read.spot.servingBlockers.length === 0);
 }
 
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
-}
-
 export default async function handler(req, res) {
   withTiming(res);
-  attachServerTiming(res);
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -124,12 +100,16 @@ export default async function handler(req, res) {
     if (mode === 'runouts') {
       let resolvedFlopFilter = flopFilter;
       if (!resolvedFlopFilter && artifactId && UUID_RE.test(artifactId)) {
-        const { data: seedRows } = await supabase
+        const { data: seedRows, error: seedErr } = await supabase
           .from('solved_spots_gold')
           .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
           .eq('id', artifactId)
           .eq('quality_status', 'validated')
           .limit(1);
+        if (seedErr) {
+          reportApiError(seedErr, req);
+          return res.status(503).json({ success: false, error: 'Solver store unavailable' });
+        }
         const seedMeta = summarizeTreeNode(Array.isArray(seedRows) ? seedRows[0] : null);
         if (seedMeta?.rootBoard) resolvedFlopFilter = seedMeta.rootBoard;
       }
@@ -352,7 +332,7 @@ export default async function handler(req, res) {
 
       // Secondary bounded same-board mirror fallback when the harvested tree only stored 1 actor
       if (!flipped) {
-        const { data: mirrorRows } = await supabase
+        const { data: mirrorRows, error: mirrorErr } = await supabase
           .from('solved_spots_gold')
           .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
           .eq('quality_status', 'validated')
@@ -360,6 +340,10 @@ export default async function handler(req, res) {
           .eq('street', current.street)
           .order('scenario_hash', { ascending: true })
           .limit(120);
+        if (mirrorErr) {
+          reportApiError(mirrorErr, req);
+          return res.status(503).json({ success: false, error: 'Solver store unavailable' });
+        }
         const mirrorCandidate = (Array.isArray(mirrorRows) ? mirrorRows : [])
           .filter((r) => r && r.id !== current.artifactId && isServableV31Row(r))
           .map(summarizeTreeNode)

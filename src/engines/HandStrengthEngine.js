@@ -13,7 +13,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import { RANK_VALUES } from './DeckEngine';
+import { RANK_VALUES } from './DeckEngine.js';
 
 // ●● Hand Rank Constants ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 

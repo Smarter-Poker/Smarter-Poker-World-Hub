@@ -6,7 +6,7 @@
  * answer keys exposed). Review completions are persisted automatically by
  * `POST /api/training/record-question` whenever the user re-answers a spot.
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { authedFetch, getAccessToken } from '../lib/authUtils';
 
 export default function useSpacedRepetition(gameId = null) {
@@ -14,36 +14,74 @@ export default function useSpacedRepetition(gameId = null) {
   const [clubArenaLeaks, setClubArenaLeaks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const abortRef = useRef(null);
+  const requestSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+    };
+  }, []);
 
   const fetchDueSpots = useCallback(async (overrideGameId = gameId) => {
     const token = getAccessToken?.();
     if (!token) {
-      setReviewSpots([]);
-      setClubArenaLeaks([]);
+      if (mountedRef.current) {
+        setReviewSpots([]);
+        setClubArenaLeaks([]);
+        setError(null);
+        setLoading(false);
+      }
       return [];
     }
-    setLoading(true);
-    setError(null);
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortRef.current = controller;
+    const seq = ++requestSeqRef.current;
+
+    if (mountedRef.current) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const params = new URLSearchParams({ limit: '25' });
       if (overrideGameId) params.set('gameId', String(overrideGameId));
-      const res = await authedFetch(`/api/training/leak-review-queue?${params.toString()}`);
+      const res = await authedFetch(
+        `/api/training/leak-review-queue?${params.toString()}`,
+        controller ? { signal: controller.signal } : {},
+      );
+      if (!mountedRef.current || seq !== requestSeqRef.current) return [];
       if (!res.ok) {
         setReviewSpots([]);
         setClubArenaLeaks([]);
+        setError(`Unable to load review queue (${res.status})`);
         return [];
       }
       const data = await res.json();
+      if (!mountedRef.current || seq !== requestSeqRef.current) return [];
       const spots = Array.isArray(data?.spots) ? data.spots : [];
       const leaks = Array.isArray(data?.clubArenaLeaks) ? data.clubArenaLeaks : [];
       setReviewSpots(spots);
       setClubArenaLeaks(leaks);
       return spots;
     } catch (err) {
+      if (err?.name === 'AbortError' || !mountedRef.current || seq !== requestSeqRef.current) {
+        return [];
+      }
       setError(err?.message || 'Unable to load review queue');
       return [];
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [gameId]);
 

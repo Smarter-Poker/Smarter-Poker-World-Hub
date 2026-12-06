@@ -195,6 +195,38 @@ export async function loadSignups(sb, day, retry = {}) {
 }
 
 /**
+ * Club Commander saves the database rejected that day (2026-12-06). Commander
+ * records every best-effort write that fails in commander_system_log with
+ * action 'write_failed' (its noteWrite guard). Before that guard a rejected
+ * save only reached a server log nobody read, which is how twelve broken
+ * actions went unnoticed. Grouped by the write that failed.
+ */
+export async function loadCommanderFailedSaves(sb, day) {
+    try {
+        const from = `${day}T00:00:00.000Z`;
+        const to = new Date(Date.parse(from) + 86400000).toISOString();
+        const { data, error } = await sb.from('commander_system_log').select('venue_id, details, created_at')
+            .eq('action', 'write_failed').gte('created_at', from).lt('created_at', to).limit(5000);
+        if (error) return { day, error: error.message };
+        const byLabel = {};
+        const venues = new Set();
+        for (const r of data || []) {
+            const label = String(r?.details?.label || 'unknown');
+            byLabel[label] = (byLabel[label] || 0) + 1;
+            if (r.venue_id != null) venues.add(r.venue_id);
+        }
+        const top = Object.entries(byLabel).sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count }));
+        return { day, total: (data || []).length, venue_count: venues.size, top };
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+export function commanderFailedSavesTitle(f) {
+    const n = Number(f?.total) || 0;
+    const names = (f?.top || []).slice(0, 3).map((t) => `${t.label} x${t.count}`);
+    return `Club Commander: ${n} save${n === 1 ? '' : 's'} failed${names.length ? ` (${names.join('; ')}${(f.top || []).length > 3 ? '; more' : ''})` : ''}`;
+}
+
+/**
  * Texts the carrier did not deliver that day (Dan, 2026-11-05). "Sent" only
  * ever meant Twilio accepted a text; the carrier's final result lands in
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
@@ -589,6 +621,18 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             status: 'not_picked_up',
             title: undeliveredTextsTitle(undelivered),
             detail: undelivered,
+            dispatch: false,
+        });
+    }
+    const commanderFailedSaves = await loadCommanderFailedSaves(sb, day);
+    if (digest) digest.commander_failed_saves = commanderFailedSaves;
+    if (digest && commanderFailedSaves && !commanderFailedSaves.error && commanderFailedSaves.total > 0) {
+        pushAttention(digest, {
+            rule: 'commander_saves_failed',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: commanderFailedSavesTitle(commanderFailedSaves),
+            detail: commanderFailedSaves,
             dispatch: false,
         });
     }

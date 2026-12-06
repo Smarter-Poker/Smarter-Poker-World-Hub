@@ -576,7 +576,7 @@ export default function TrainingProgress() {
               variant="locked"
               title="Sign In To View Your Progress"
               message="Track Your Accuracy, Streaks, And Weak Spots Once You Sign In."
-              cta={{ label: 'Sign In', onClick: () => { try { window.location.href = '/auth/login'; } catch (_) { if (typeof console !== "undefined" && console.warn) console.warn(`[progress] swallowed:`, _); /* TRAIN-CATCH-FIX-1 */ } } }}
+              cta={{ label: 'Sign In', onClick: () => { router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`); } }}
             />
           </>
         )}

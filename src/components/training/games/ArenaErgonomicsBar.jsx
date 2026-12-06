@@ -142,12 +142,13 @@ function ArenaErgonomicsBarComponent({
     };
   }, [commuteAudioEnabled, speechSupported]);
 
-  // Escape dismissal & key capture for Custom Hotkey Remap drawer
+  // Escape dismissal & key capture for Custom Hotkey Remap drawer (capture phase so live table hotkeys never misfire)
   useEffect(() => {
     if (!hotkeyDrawerOpen || typeof window === 'undefined') return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         if (capturingField) {
           setCapturingField(null);
         } else {
@@ -157,6 +158,7 @@ function ArenaErgonomicsBarComponent({
       }
       if (capturingField) {
         event.preventDefault();
+        event.stopPropagation();
         const boundKey = event.key === ' ' ? 'Space' : event.key;
         setHotkeys((prev) => {
           const next = { ...prev, [capturingField]: boundKey };
@@ -170,8 +172,8 @@ function ArenaErgonomicsBarComponent({
         setCapturingField(null);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [hotkeyDrawerOpen, capturingField]);
 
   // 60s Reset countdown timer

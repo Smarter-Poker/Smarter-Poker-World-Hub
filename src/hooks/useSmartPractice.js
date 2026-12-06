@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { getSessionToken } from '../lib/authUtils';
+import { authedFetch, getSessionToken } from '../lib/authUtils';
 
 export default function useSmartPractice(gameId) {
     const [recommendation, setRecommendation] = useState(null);
@@ -28,9 +28,12 @@ export default function useSmartPractice(gameId) {
             const params = new URLSearchParams();
             if (gameId) params.set('gameId', gameId);
 
-            const res = await fetch(`/api/training/smart-practice?${params}`, {
-                headers: { 'Authorization': `Bearer ${token}` },
-            });
+            const res = await authedFetch(`/api/training/smart-practice?${params}`);
+            if (!res.ok) {
+                setError(`Failed to load recommendations (${res.status})`);
+                setLoading(false);
+                return;
+            }
             const data = await res.json();
 
             if (data.success) {

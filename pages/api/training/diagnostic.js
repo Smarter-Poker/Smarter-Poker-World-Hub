@@ -41,7 +41,13 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const authResult = await getServerUserWithFallback(req, supabase).catch(() => ({ user: null, status: 401 }));
+    const hasAuthHeader = Boolean(req.headers?.authorization);
+    const authResult = hasAuthHeader
+      ? await getServerUserWithFallback(req, supabase).catch(() => ({ user: null, status: 503 }))
+      : { user: null, status: 401 };
+    if (hasAuthHeader && authResult?.status === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service temporarily unavailable' });
+    }
     const user = authResult?.user || null;
 
     let leakProfile = null;
@@ -74,6 +80,7 @@ export default async function handler(req, res) {
     }
 
     if (!user?.id) {
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
     }
     return res.status(200).json({

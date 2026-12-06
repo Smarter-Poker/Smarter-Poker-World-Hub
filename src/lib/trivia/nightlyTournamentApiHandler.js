@@ -25,6 +25,31 @@ import {
 } from './nightlyTournamentPolicy.mjs';
 import { emitTriviaRealtimeBroadcast } from './realtimeBroadcast.mjs';
 
+/**
+ * Records a player's request to open or view their round (2026-12-06), so a
+ * no-show the platform caused can be told apart from a player who stayed away
+ * (trivia_nightly_noshow_review_v1). Awaited so serverless never drops it;
+ * a failure here never changes the player's answer.
+ */
+async function recordPlayAttempt(sb, action, input, userId, built, outcome) {
+    if (action !== 'play' || !userId || !built?.ok) return;
+    const playAction = typeof input?.action === 'string' ? input.action.trim().toLowerCase() : '';
+    if (playAction !== 'open' && playAction !== 'view') return;
+    const tournamentId = built.args?.p_tournament_id;
+    if (!tournamentId) return;
+    try {
+        const { error } = await sb.rpc('trivia_tournament_record_play_attempt_v1', {
+            p_tournament_id: tournamentId,
+            p_participant_id: userId,
+            p_play_action: playAction,
+            p_outcome: String(outcome || 'unknown').slice(0, 64),
+        });
+        if (error) console.warn('[trivia nightly] play attempt not recorded:', error.message || error);
+    } catch (e) {
+        console.warn('[trivia nightly] play attempt not recorded:', e?.message || e);
+    }
+}
+
 /** Runs one already-gated nightly action. Exported for the legacy entry alias. */
 export async function runNightlyAction(action, req, res, sb) {
     const requestStartMs = Date.now();
@@ -51,10 +76,12 @@ export async function runNightlyAction(action, req, res, sb) {
     res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${totalMs}`);
     if (error) {
         console.warn('[trivia nightly] rpc failed:', action, error.message || error);
+        await recordPlayAttempt(sb, action, input, user?.id, built, 'rpc_error');
         return res.status(500).json({ success: false, error: 'internal_error' });
     }
     if (!data || data.success !== true) {
         const code = normalizeNightlyError(data?.error);
+        await recordPlayAttempt(sb, action, input, user?.id, built, code);
         const body = { success: false, error: code };
         if (data?.opens_at) body.opensAt = data.opens_at;
         if (data?.registration_opens_at) body.registrationOpensAt = data.registration_opens_at;
@@ -70,6 +97,7 @@ export async function runNightlyAction(action, req, res, sb) {
         return res.status(500).json({ success: false, error: 'internal_error' });
     }
     const projected = projectNightlyDto(action, data);
+    await recordPlayAttempt(sb, action, input, user?.id, built, 'ok');
     if (isPublicEdgeCacheable) {
         res.setHeader('Cache-Control', 'public, s-maxage=3, stale-while-revalidate=10');
         res.setHeader('Vary', 'Authorization, Cookie');

@@ -56,10 +56,13 @@ export function pioV31SpotMeta(liteRow) {
   const hasOverbet = specList.some((spec) => spec?.family === 'bet' && Number(spec?.size_value) >= 1.15)
     || (startPotChips > 0 && Number(state.to_call_chips) > startPotChips * 1.1);
   const servableFamily = pioV31ServableFamily(liteRow.scenario_hash, liteRow.game_type);
+  const rakeTuple = Array.isArray(state.utility?.rake) ? state.utility.rake : [0, 0];
+  const rakePct = Number.isFinite(Number(rakeTuple[0])) ? Number(rakeTuple[0]) * 100 : 0;
   return {
     id: liteRow.id,
     dataset: pioV31DatasetOf(liteRow.scenario_hash),
     format: servableFamily?.catalogFormat || servableFamily?.format || null,
+    rakePct,
     wave2Family: context.wave2_family || null,
     wave4Family: context.wave4_family || null,
     wave5Family: context.wave5_family || null,
@@ -142,10 +145,8 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     acceptsSpot: (spot) => spot.street === 'river',
   }),
   'cash-013': Object.freeze({
-    title: 'Check-Raise',
-    // Out of position, checked, now facing a bet with a raise available.
-    acceptsSpot: (spot) => spot.facing && !spot.heroIsInPosition && spot.heroCheckedThisStreet
-      && spot.hasRaise && spot.street !== 'river',
+    title: 'Probe Betting',
+    acceptsSpot: (spot) => spot.nodeRole === 'probe',
   }),
   'cash-014': Object.freeze({
     title: 'Check-Raise Art',
@@ -158,8 +159,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     acceptsSpot: (spot) => spot.dataset === WAVE2 && spot.wave2Family === 'overbet' && spot.hasOverbet,
   }),
   'cash-017': Object.freeze({
-    title: 'Probe Bets',
-    acceptsSpot: (spot) => spot.nodeRole === 'probe',
+    title: 'Rake Awareness',
+    formats: Object.freeze(['cash_raked_wave5', 'cash_raked_wave8']),
+    acceptsSpot: (spot) => spot.rakePct > 0,
   }),
   'cash-018': Object.freeze({
     title: 'Blind vs Blind',

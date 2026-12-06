@@ -32,6 +32,7 @@ import plo6Brain from '../poker-engine/brain/plo6-brain.js';
 import plo8Brain from '../poker-engine/brain/plo8-brain.js';
 import tournamentBrain from '../poker-engine/brain/tournament-brain.js';
 import { buildCustomTrainingArenaHref } from './customTrainingLaunchContract.mjs';
+import { heroIsInPosition } from '../../engines/positionOrder.js';
 import {
   computeLegalBettingBounds,
   normalizeBettingStructure,
@@ -698,8 +699,7 @@ export function evaluateTrainingSpotWithHorseBrain({
   const parsedHero = parseCards(cleanHero);
   const parsedBoard = parseCards(cleanBoard);
   const primarySubset = resolvePrimaryTwoCardSubset(cleanHero);
-  const isIP = ['BTN', 'CO'].includes(String(heroPosition || '').toUpperCase())
-    && !['BTN'].includes(String(villainPosition || '').toUpperCase());
+  const isIP = heroIsInPosition(heroPosition, villainPosition);
 
   // Build legal actions for the brain's decision function
   const maxBetOrRaise = isFixedLimit

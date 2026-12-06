@@ -66,8 +66,13 @@ function countSm2DueSpots(answers, bridgedLeakRows, gameIdFilter = null, nowMs =
         let lastSeenMs = 0;
         for (const row of history) {
             const ts = Date.parse(row.answered_at || '') || nowMs;
-            const evLoss = Number(row.ev_loss);
-            const measuredEvLoss = Number.isFinite(evLoss) ? Math.max(0, evLoss) : 0;
+            const rawMeasuredEv = row.solver_verified === true
+                && row.ev_loss_measured === true
+                && row.ev_loss != null
+                && row.ev_loss !== ''
+                ? Number(row.ev_loss)
+                : NaN;
+            const measuredEvLoss = Number.isFinite(rawMeasuredEv) ? Math.max(0, rawMeasuredEv) : 0;
             const isLeak = row.is_correct === false
                 || ['blunder', 'mistake', 'wrong', 'inaccuracy'].includes(String(row.classification || '').toLowerCase())
                 || measuredEvLoss >= SM2_EV_LEAK_THRESHOLD_BB;
@@ -324,15 +329,22 @@ export default async function handler(req, res) {
         withTiming(res);
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         res.setHeader('Vary', 'Authorization');
-        if (!applyRateLimit(req, res, LIMITS.read)) return;
-
         if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
+        if (!applyRateLimit(req, res, LIMITS.read)) return;
 
         const token = req.headers.authorization?.replace('Bearer ', '');
         if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-        const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+        const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+        if (authStatus === 503) {
+            return res.status(503).json({
+                success: false,
+                unavailable: true,
+                error: 'Authentication service is temporarily unavailable',
+            });
+        }
         const user = authUser;
         if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 

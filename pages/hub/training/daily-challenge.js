@@ -12,11 +12,9 @@
 // TRAIN-CSS-TOKENS-BATCH4-15 - hex sweep batch 4: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-7 - gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
-import { buildTrainingSeoMeta } from '../../../src/lib/training/trainingSeoSchema.mjs';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -160,6 +158,11 @@ export default function DailyChallengePage() {
   const [currentStreak, setCurrentStreak] = useState(0);
   const [spotOfTheDay, setSpotOfTheDay] = useState(null);
   const [spotShareCopied, setSpotShareCopied] = useState(false);
+  const [resultShareStatus, setResultShareStatus] = useState('idle');
+  const resultShareTimerRef = useRef(null);
+  useEffect(() => () => {
+    if (resultShareTimerRef.current) window.clearTimeout(resultShareTimerRef.current);
+  }, []);
   // Signed-out visitors read today's hand (Dan, 2026-10-12: "THEY SHOULD OPEN
   // TO EVERYONE"). The server sends no grading receipt and no answer key to
   // them, so answering is a signed-in action and the page says so.
@@ -504,22 +507,6 @@ export default function DailyChallengePage() {
               : 'Waiting';
   const sourceBadge = trainingSourcePresentation(challenge?.sourceClassification);
 
-  const dailySeoMeta = useMemo(() => buildTrainingSeoMeta({
-    pageKey: 'daily-challenge',
-    title: 'Daily GTO Spot Of The Day Quiz | Smarter.Poker',
-    description: 'Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking.',
-    path: '/hub/training/daily-challenge',
-    spotSummary: {
-      headline: spotOfTheDay?.title || spotOfTheDay?.headline || 'Daily GTO Spot Of The Day',
-      heroPosition: position || spotOfTheDay?.spot?.heroPosition || spotOfTheDay?.heroPosition || '',
-      heroHand: heroHand || spotOfTheDay?.spot?.heroHand || spotOfTheDay?.heroHand || '',
-      board: board.length > 0 ? board : (spotOfTheDay?.spot?.board || spotOfTheDay?.board || ''),
-      street: street || spotOfTheDay?.spot?.street || spotOfTheDay?.street || '',
-      prompt: scenario,
-      options,
-    },
-  }), [board, heroHand, options, position, scenario, spotOfTheDay, street]);
-
   const spotLabHref = spotOfTheDay?.spotLabUrl || '/hub/training/spot-lab';
   const spotArenaHref = spotOfTheDay?.arenaDrillUrl || spotOfTheDay?.arenaUrl || '/hub/training/arena/cash-002?level=1&source=spot-of-the-day';
   const spotPermalink = spotOfTheDay?.permalink
@@ -545,15 +532,6 @@ export default function DailyChallengePage() {
         description="Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking."
         canonical="/hub/training/daily-challenge"
       />
-      <Head>
-        <meta property="og:title" content={dailySeoMeta.title} />
-        <meta property="og:description" content={dailySeoMeta.description} />
-        <meta property="og:image" content={dailySeoMeta.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(dailySeoMeta.jsonLd) }}
-        />
-      </Head>
 
       <main className={styles.shell}>
         <TrainingPageHead slug="training-daily-challenge" nav={<TrainingDailyNav current="/hub/training/daily-challenge" />}>
@@ -858,21 +836,45 @@ export default function DailyChallengePage() {
                             className={styles.shareButton}
                             type="button"
                             data-daily-share-card="true"
-                            onClick={() => {
+                            onClick={async () => {
                               const evVal = typeof feedback?.evLoss === 'number' && Number.isFinite(feedback.evLoss)
                                 ? `-${Math.abs(feedback.evLoss).toFixed(2)} BB EV`
                                 : (resultIsCorrect ? '0.00 BB EV' : 'Mistake');
                               const badge = resultIsCorrect ? '[GTO PASS]' : '[REVIEW]';
                               const shareText = `${badge} Smarter.Poker Daily GTO #${dailyId || 'Today'} | ${evVal} | Streak ${currentStreak || 1} | https://smarter.poker/hub/training/daily-challenge`;
-                              if (typeof navigator !== 'undefined' && navigator.share) {
-                                navigator.share({ title: 'Smarter.Poker Daily GTO', text: shareText }).catch(() => {});
-                              } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                                navigator.clipboard.writeText(shareText).catch(() => {});
+                              try {
+                                if (typeof navigator !== 'undefined' && navigator.share) {
+                                  await navigator.share({ title: 'Smarter.Poker Daily GTO', text: shareText });
+                                  setResultShareStatus('copied');
+                                } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                  await navigator.clipboard.writeText(shareText);
+                                  setResultShareStatus('copied');
+                                } else {
+                                  setResultShareStatus('error');
+                                }
+                              } catch (shareErr) {
+                                if (shareErr?.name === 'AbortError') return;
+                                try {
+                                  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                    await navigator.clipboard.writeText(shareText);
+                                    setResultShareStatus('copied');
+                                  } else {
+                                    setResultShareStatus('error');
+                                  }
+                                } catch {
+                                  setResultShareStatus('error');
+                                }
                               }
+                              if (resultShareTimerRef.current) window.clearTimeout(resultShareTimerRef.current);
+                              resultShareTimerRef.current = window.setTimeout(() => setResultShareStatus('idle'), 2500);
                             }}
                             aria-label="Share Daily GTO Result Card"
                           >
-                            Share Daily GTO Result
+                            {resultShareStatus === 'copied'
+                              ? 'Copied!'
+                              : resultShareStatus === 'error'
+                                ? 'Copy Failed - Try Again'
+                                : 'Share Daily GTO Result'}
                           </button>
                           <button
                             className={styles.shareButton}

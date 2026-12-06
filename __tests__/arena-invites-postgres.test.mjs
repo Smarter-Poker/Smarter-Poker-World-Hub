@@ -30,12 +30,17 @@ test('unlimited distinct Arena referrals, first attribution and first-hand grant
     const run = (tool, args) => execFileSync(join(bin, tool), args, { encoding: 'utf8', env: postgresEnv(), stdio: 'pipe' });
     let started = false;
     let pool;
+    const closedConnections = [];
     try {
         assert.match(run('postgres', ['--version']), /\b17\./);
         run('initdb', ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8']);
         run('pg_ctl', ['-D', data, '-l', join(dir, 'server.log'), '-o', `-c listen_addresses=127.0.0.1 -c unix_socket_directories='' -p ${port}`, '-w', 'start']);
         started = true;
         pool = new pg.Pool({ host: '127.0.0.1', port, user: 'postgres', database: 'postgres', max: 8 });
+        // pg-pool may resolve end() before all idle clients finish their socket close.
+        pool.on('connect', client => {
+            closedConnections.push(new Promise(resolve => client.once('end', resolve)));
+        });
         const value = async (query, params) => Object.values((await pool.query(query, params)).rows[0])[0];
         await pool.query(`
             CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
@@ -80,8 +85,11 @@ test('unlimited distinct Arena referrals, first attribution and first-hand grant
             assert.equal(await value("SELECT has_function_privilege($1, 'public.fn_growth_bind_arena_invite(uuid,text,integer)', 'execute')", [role]), role === 'service_role');
         }
     } finally {
-        if (pool) await pool.end();
-        if (started) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop']);
+        if (pool) {
+            await pool.end();
+            await Promise.all(closedConnections);
+        }
+        if (started) run('pg_ctl', ['-D', data, '-m', 'smart', '-w', 'stop']);
         rmSync(dir, { recursive: true, force: true });
     }
 });

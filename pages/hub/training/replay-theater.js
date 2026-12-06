@@ -15,11 +15,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import {
   handFieldOf,
   heroPositionOf,
@@ -112,7 +113,7 @@ function formatDate(ts) {
 // MISTAKE CARD
 // ═══════════════════════════════════════════════════════════════════════════
 
-function MistakeCard({ mistake, onPractice }) {
+function MistakeCard({ mistake, onPractice, onAskCoach }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -175,15 +176,7 @@ function MistakeCard({ mistake, onPractice }) {
                 <button
                   type="button"
                   className="sd-button"
-                  onClick={() => {
-                    const q = new URLSearchParams({
-                      position: mistake.position || '',
-                      street: mistake.street || '',
-                      action: mistake.yourAction || '',
-                      correct: mistake.correctAction || '',
-                    });
-                    window.location.href = `/hub/training/jarvis?context=mistake&${q.toString()}`;
-                  }}
+                  onClick={() => onAskCoach(mistake)}
                 >
                   Get GTO Coaching
                 </button>
@@ -204,6 +197,7 @@ export default function ReplayTheaterPage() {
   const router = useRouter();
   useTrainingBus('replay-theater');
   const [loading, setLoading] = useState(true);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [mistakes, setMistakes] = useState([]);
   const [filter, setFilter] = useState('all');
   const [streetFilter, setStreetFilter] = useState('all');
@@ -214,10 +208,13 @@ export default function ReplayTheaterPage() {
 
   const fetchData = useCallback(async () => {
     const user = getAuthUser();
-    if (!user?.id) {
+    const token = getAccessToken();
+    if (!user?.id || !token) {
+      setNeedsSignIn(true);
       setLoading(false);
       return;
     }
+    setNeedsSignIn(false);
     setFetchError(null);
     try {
       const res = await authedFetch(`/api/training/get-sessions?limit=200`);
@@ -258,6 +255,17 @@ export default function ReplayTheaterPage() {
       position: mistake.position,
       street: mistake.street.toLowerCase(),
     }, 'replay-theater'));
+  };
+
+  const handleAskCoach = (mistake) => {
+    const q = new URLSearchParams({
+      context: 'mistake',
+      position: mistake.position || '',
+      street: mistake.street || '',
+      action: mistake.yourAction || '',
+      correct: mistake.correctAction || '',
+    });
+    router.push(`/hub/training/jarvis?${q.toString()}`);
   };
 
   const filteredMistakes = mistakes.filter((m) => {
@@ -385,15 +393,22 @@ export default function ReplayTheaterPage() {
           })()}
 
           {/* Mistakes */}
-          {!loading && filteredMistakes.length > 0 && (
+          {!loading && !needsSignIn && filteredMistakes.length > 0 && (
             <div className={at.list}>
               {filteredMistakes.map((m) => (
-                <MistakeCard key={m.id} mistake={m} onPractice={handlePractice} />
+                <MistakeCard key={m.id} mistake={m} onPractice={handlePractice} onAskCoach={handleAskCoach} />
               ))}
             </div>
           )}
 
-          {!loading && filteredMistakes.length === 0 && (
+          {!loading && needsSignIn && (
+            <TrainingSignInPrompt
+              returnPath="/hub/training/replay-theater"
+              message="Sign In To Review And Replay Mistakes From Your Training Sessions."
+            />
+          )}
+
+          {!loading && !needsSignIn && filteredMistakes.length === 0 && (
             <TrainerEmptyState
               variant="complete"
               title="No Mistakes Found"

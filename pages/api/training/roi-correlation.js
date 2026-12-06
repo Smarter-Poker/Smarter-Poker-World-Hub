@@ -23,29 +23,6 @@ function getSupabase() {
   return _supabase;
 }
 
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res?.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res?.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
-}
-
 function mondayUtcIso(dateInput) {
   const d = new Date(dateInput);
   if (Number.isNaN(d.getTime())) return null;
@@ -112,8 +89,7 @@ export default async function handler(req, res) {
   try {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
-    if (typeof res?.end === 'function') withTiming(res);
-    attachServerTiming(res);
+    withTiming(res);
 
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
@@ -123,7 +99,10 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, supabase);
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+    }
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
@@ -134,7 +113,7 @@ export default async function handler(req, res) {
     const [answersRes, ledgerRes] = await Promise.all([
       supabase
         .from('training_answers')
-        .select('answered_at, ev_loss, ev_loss_measured, is_correct')
+        .select('answered_at, ev_loss, ev_loss_measured, solver_verified, is_correct')
         .eq('user_id', user.id)
         .gte('answered_at', windowStartIso)
         .order('answered_at', { ascending: true })
@@ -165,7 +144,14 @@ export default async function handler(req, res) {
       if (!bucket) continue;
       bucket.handsTrained += 1;
       if (row.is_correct === true) bucket.correctCount += 1;
-      if (row.ev_loss_measured === true && Number.isFinite(Number(row.ev_loss))) {
+      if (
+        row.solver_verified === true
+        && row.ev_loss_measured === true
+        && row.ev_loss !== null
+        && row.ev_loss !== undefined
+        && row.ev_loss !== ''
+        && Number.isFinite(Number(row.ev_loss))
+      ) {
         bucket.measuredEvCount += 1;
         bucket.evLossSum += Math.max(0, Number(row.ev_loss));
       }
