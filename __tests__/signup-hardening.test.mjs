@@ -516,13 +516,20 @@ test('social Profile Details only persists an authenticated caller’s validated
     const id = 'new-social-player';
     const account = { id, created_at: new Date().toISOString(), last_sign_in_at: new Date().toISOString(), app_metadata: { provider: 'facebook' } };
     const writes = [];
+    const reads = [];
+    let responseBody;
+    const profileColumns = ['city', 'state', 'country', 'birth_year', 'username'];
     let authenticated = true;
     let profileExists = true;
     let profile = null;
     let failMetadataOnce = false;
     let authStatus = null;
     const db = {
-        auth: { admin: { getUserById: async () => ({ data: { user: account } }), updateUserById: async (id, patch) => {
+        auth: { admin: { getUserById: async lookupId => {
+            assert.equal(lookupId, id);
+            reads.push('account');
+            return { data: { user: account } };
+        }, updateUserById: async (id, patch) => {
             writes.push({ id, patch });
             if (failMetadataOnce) { failMetadataOnce = false; return { error: 'Temporary Failure' }; }
             Object.assign(account.app_metadata, patch.app_metadata);
@@ -530,14 +537,25 @@ test('social Profile Details only persists an authenticated caller’s validated
         } } },
         rpc: async name => ({ data: name === 'check_username_available' }),
         from: table => ({
-            update: value => ({ eq: (key, id) => ({ is: (field, empty) => ({ select: () => ({ maybeSingle: async () => {
+            update: value => ({ eq: (key, ownerId) => ({ is: (field, empty) => ({ select: columns => ({ maybeSingle: async () => {
+                assert.equal(table, 'profiles');
+                assert.equal(key, 'id');
+                assert.equal(ownerId, id);
+                assert.equal(columns, 'id');
                 assert.equal(field, 'birth_year'); assert.equal(empty, null);
                 writes.push({ table, value, key, id });
                 if (!profileExists || profile) return { data: null };
                 profile = { ...value };
-                return { data: profile };
+                return { data: { id } };
             } }) }) }) }),
-            select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile }) }) }),
+            select: columns => ({ eq: (key, ownerId) => ({ maybeSingle: async () => {
+                assert.equal(table, 'profiles');
+                assert.equal(key, 'id');
+                assert.equal(ownerId, id);
+                assert.deepEqual(columns.split(','), profileColumns);
+                reads.push('own profile');
+                return { data: profile };
+            } }) }),
         }),
     };
     const module = { exports: {} };
@@ -557,7 +575,11 @@ test('social Profile Details only persists an authenticated caller’s validated
     } });
     const body = { accountId: id, pokerAlias: 'RiverNorth', birthMonth: '02', birthYear: '1990', ageConfirmed: true, outsideUs: true, country: 'Canada', state: 'NY', city: ' Toronto ' };
     async function post(fields) {
-        const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(data) { this.body = data; } };
+        const res = {
+            setHeader(key, value) { assert.equal(key, 'Cache-Control'); assert.equal(value, 'no-store'); },
+            status(code) { this.code = code; return this; },
+            json(data) { responseBody = data; },
+        };
         await module.exports.default({ method: 'POST', body: { ...body, ...fields } }, res);
         return res.code;
     }
@@ -565,6 +587,8 @@ test('social Profile Details only persists an authenticated caller’s validated
     assert.equal(await post({}), 401);
     authenticated = true;
     assert.equal(await post({ accountId: 'different-player' }), 401);
+    assert.deepEqual(reads, [], 'unauthenticated or mismatched callers must never look up any account or profile');
+    assert.deepEqual(Object.keys(responseBody), ['error']);
     assert.equal(await post({ ageConfirmed: false }), 400);
     assert.equal(await post({ birthYear: String(new Date().getFullYear() - 12) }), 400);
     assert.equal(await post({ country: 'Invalid' }), 400);
@@ -585,6 +609,8 @@ test('social Profile Details only persists an authenticated caller’s validated
     failMetadataOnce = true;
     assert.equal(await post({}), 503);
     assert.equal(await post({ birthYear: '1991' }), 409);
+    assert.deepEqual(Object.keys(responseBody.prior).sort(), [...profileColumns].sort());
+    assert.deepEqual(Object.keys(responseBody).sort(), ['error', 'prior']);
     assert.equal(profile.birth_year, 1990, 'competing submit must respect the first saved values');
     assert.equal(await post({}), 200);
     assert.equal(profile.city, 'Toronto');

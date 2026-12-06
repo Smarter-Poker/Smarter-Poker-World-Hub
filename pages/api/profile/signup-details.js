@@ -93,7 +93,7 @@ export default async function handler(req, res) {
         // submitted year/location in the existing row. A concurrent request may only finish
         // that same profile. The uncollected day is never part of either write.
         const { data: saved, error: profileError } = await db.from('profiles').update(profile)
-            .eq('id', caller.id).is('birth_year', null).select(PROFILE_COLUMNS).maybeSingle();
+            .eq('id', caller.id).is('birth_year', null).select('id').maybeSingle();
         if (profileError?.code === '23505' && /username/i.test(profileError.message || '')) return aliasConflict();
         if (profileError) throw new Error('Profile Save Failed');
         if (!saved) {
