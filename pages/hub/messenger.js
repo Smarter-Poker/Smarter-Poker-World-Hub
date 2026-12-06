@@ -7,6 +7,7 @@
 
 import Head from 'next/head';
 import { invoiceQuestionHref } from '../../src/lib/invoiceDisplay.mjs';
+import { toggleMessageReaction } from '../../src/lib/messengerReactions.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
@@ -2254,32 +2255,24 @@ function MessengerPage() {
     // Handle message reaction
     const handleReaction = async (messageId, emoji) => {
         if (!user) return;
-        // Optimistic UI: immediately toggle the reaction locally
+        // Optimistic UI: immediately toggle the reaction in the canonical
+        // Array<{ reaction, user_id }> shape returned by /api/messenger/get-messages
+        // and consumed by MessageBubble.
         setMessages(prev => prev.map(m => {
             if (!m || m.id !== messageId) return m;
-            const existing = m.reactions || {};
-            const userList = existing[emoji] || [];
-            const hasReacted = userList.includes(user.id);
-            const updated = hasReacted
-                ? userList.filter(id => id !== user.id)
-                : [...userList, user.id];
             return {
                 ...m,
-                reactions: { ...existing, [emoji]: updated },
+                reactions: toggleMessageReaction(m.reactions, emoji, user.id),
             };
         }));
 
         const rollbackReaction = () => {
             setMessages(prev => prev.map(m => {
                 if (!m || m.id !== messageId) return m;
-                const existing = m.reactions || {};
-                const userList = existing[emoji] || [];
-                // Reverse the toggle
-                const wasAdded = userList.includes(user.id);
-                const reverted = wasAdded
-                    ? userList.filter(id => id !== user.id)
-                    : [...userList, user.id];
-                return { ...m, reactions: { ...existing, [emoji]: reverted } };
+                return {
+                    ...m,
+                    reactions: toggleMessageReaction(m.reactions, emoji, user.id),
+                };
             }));
         };
 
