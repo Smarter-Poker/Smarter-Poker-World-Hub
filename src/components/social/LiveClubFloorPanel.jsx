@@ -35,6 +35,7 @@ import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
 import { estimateWaitMinutes } from '../../lib/social/clubLiveSnapshot.mjs';
 import { applyRealtimeFloorDelta } from '../../lib/social/realtimeFloorPatch.mjs';
 import LivePromoTickerBar from './LivePromoTickerBar';
+import PlayerIcmCalculatorModal from './PlayerIcmCalculatorModal';
 
 export default function LiveClubFloorPanel({
   page,
@@ -67,6 +68,11 @@ export default function LiveClubFloorPanel({
   const [interestNotice, setInterestNotice] = useState('');
   const [interestGame, setInterestGame] = useState('PLO');
   const [interestStakes, setInterestStakes] = useState('2/5');
+  const [multiSelectedKeys, setMultiSelectedKeys] = useState([]);
+  const [multiJoinBusy, setMultiJoinBusy] = useState(false);
+  const [multiJoinNotice, setMultiJoinNotice] = useState('');
+  const [icmTournament, setIcmTournament] = useState(null);
+  const [showIcmModal, setShowIcmModal] = useState(false);
   const realtimeDebounceRef = useRef(null);
 
   const effectiveFloor = liveFloorOverride || floorData || {};
@@ -74,6 +80,11 @@ export default function LiveClubFloorPanel({
   const waitlists = Array.isArray(effectiveFloor?.waitlists) ? effectiveFloor.waitlists : [];
   const highHands = Array.isArray(effectiveFloor?.high_hands) ? effectiveFloor.high_hands : [];
   const activeTournaments = Array.isArray(effectiveFloor?.active_tournaments) ? effectiveFloor.active_tournaments : [];
+  const progressiveJackpots = Array.isArray(effectiveFloor?.progressive_jackpots)
+    ? effectiveFloor.progressive_jackpots
+    : Array.isArray(effectiveFloor?.summary?.progressive_jackpots)
+      ? effectiveFloor.summary.progressive_jackpots
+      : [];
   const summary = effectiveFloor?.summary || page?.live_summary || {};
 
   const resolvedVenueId = effectiveFloor?.venue_id || page?.linked_venue_id || summary.venue_id || null;
@@ -100,6 +111,7 @@ export default function LiveClubFloorPanel({
           waitlists: json.waitlists || [],
           summary: json.summary || null,
           high_hands: json.high_hands || [],
+          progressive_jackpots: json.progressive_jackpots || [],
           active_tournaments: json.active_tournaments || [],
           room_open: json.room_open === true,
           source: json.source || null,
@@ -546,11 +558,12 @@ export default function LiveClubFloorPanel({
           )}
         </div>
 
-        {/* Live High Hand Countdown & Tournament Overlay Ticker */}
+        {/* Live High Hand, Progressive Jackpot & Tournament Overlay Ticker */}
         <div style={{ marginTop: 10 }}>
           <LivePromoTickerBar
             highHandTicker={effectiveFloor?.high_hand_ticker || summary?.high_hand_ticker || null}
             tournaments={activeTournaments}
+            progressiveJackpots={progressiveJackpots}
           />
         </div>
 
@@ -1004,6 +1017,130 @@ export default function LiveClubFloorPanel({
           </div>
         </div>
 
+        {/* Multi-Game One-Tap Waitlist Batch Join */}
+        {!compact && resolvedVenueId && games.length >= 2 && (
+          <div
+            data-testid="multi-game-batch-join-bar"
+            style={{
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 10,
+              background: '#0F172A',
+              border: '1px solid #334155',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
+                Multi-Game Quick Waitlist Join
+              </span>
+              {user ? (
+                <button
+                  type="button"
+                  disabled={multiJoinBusy || multiSelectedKeys.length === 0}
+                  onClick={async () => {
+                    if (multiSelectedKeys.length === 0) return;
+                    setMultiJoinBusy(true);
+                    setMultiJoinNotice('');
+                    try {
+                      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+                      if (!token) {
+                        setMultiJoinNotice('Please Sign In To Join Multiple Waitlists.');
+                        return;
+                      }
+                      const payloadGames = multiSelectedKeys.map((k) => {
+                        const [game_type, stakes] = k.split('|');
+                        return { game_type, stakes };
+                      });
+                      const res = await fetch('/api/social/pages/games', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({
+                          action: 'multi_join',
+                          venue_id: resolvedVenueId,
+                          games: payloadGames,
+                        }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (res.ok && json.success) {
+                        setMultiJoinNotice(`Joined ${json.entries?.length || payloadGames.length} Waitlists! Check-In Window: ${json.call_in_window_minutes || 60}m.`);
+                        setMultiSelectedKeys([]);
+                        triggerFloorRefresh();
+                      } else {
+                        setMultiJoinNotice(json.error || 'Could Not Join Selected Lists.');
+                      }
+                    } finally {
+                      setMultiJoinBusy(false);
+                    }
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: multiSelectedKeys.length > 0 ? '#1877F2' : '#334155',
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: multiSelectedKeys.length > 0 ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  {multiJoinBusy ? 'Joining...' : `Join ${multiSelectedKeys.length} Selected Lists`}
+                </button>
+              ) : (
+                <Link href="/auth/login" style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8', textDecoration: 'none' }}>
+                  Sign In For Multi-List Join
+                </Link>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {Array.from(
+                new Map(
+                  games
+                    .filter((g) => g.game_type && g.stakes)
+                    .map((g) => [`${String(g.game_type).toUpperCase()}|${String(g.stakes)}`, g])
+                ).entries()
+              ).slice(0, 8).map(([key, g]) => {
+                const picked = multiSelectedKeys.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setMultiSelectedKeys((prev) =>
+                        prev.includes(key) ? prev.filter((x) => x !== key) : prev.length < 5 ? [...prev, key] : prev
+                      )
+                    }
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: picked ? '1px solid #22D3EE' : '1px solid #334155',
+                      background: picked ? 'rgba(34, 211, 238, 0.2)' : '#1E293B',
+                      color: picked ? '#22D3EE' : '#CBD5E1',
+                    }}
+                  >
+                    {picked ? '✓ ' : '+ '}
+                    {g.stakes} {g.game_type}
+                  </button>
+                );
+              })}
+            </div>
+            {multiJoinNotice && (
+              <div style={{ fontSize: 12, color: '#34D399', fontWeight: 600 }}>{multiJoinNotice}</div>
+            )}
+          </div>
+        )}
+
+        <PlayerIcmCalculatorModal
+          open={showIcmModal}
+          onClose={() => setShowIcmModal(false)}
+          tournament={icmTournament}
+        />
+
         {/* Friends Here Now */}
         {friendsList.length > 0 && (
           <div
@@ -1083,9 +1220,31 @@ export default function LiveClubFloorPanel({
 
           {activeTournaments.length > 0 && (
             <div style={{ background: '#0F172A', borderRadius: 12, border: '1px solid #334155', padding: 14, color: '#F8FAFC' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                <Trophy size={15} color="#22D3EE" />
-                <span style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>Active Tournaments</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Trophy size={15} color="#22D3EE" />
+                  <span style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>Active Tournaments</span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="open-free-icm-calculator"
+                  onClick={() => {
+                    setIcmTournament(activeTournaments[0] || null);
+                    setShowIcmModal(true);
+                  }}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    border: '1px solid #38BDF8',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#38BDF8',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Free ICM Calculator
+                </button>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {activeTournaments.slice(0, 3).map((t) => (
@@ -1233,6 +1392,38 @@ export default function LiveClubFloorPanel({
                             {g.table_number}
                           </span>
                         )}
+                        {g.is_must_move && (
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: 'rgba(34, 211, 238, 0.18)',
+                              border: '1px solid rgba(34, 211, 238, 0.5)',
+                              color: '#22D3EE',
+                              fontSize: 10,
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            Must-Move
+                          </span>
+                        )}
+                        {Array.isArray(g.rule_tags) && g.rule_tags.slice(0, 4).map((tagLabel) => (
+                          <span
+                            key={tagLabel}
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: 'rgba(16, 185, 129, 0.15)',
+                              border: '1px solid rgba(16, 185, 129, 0.4)',
+                              color: '#34D399',
+                              fontSize: 10,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {tagLabel}
+                          </span>
+                        ))}
                       </div>
                       <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                         <span>
