@@ -1196,9 +1196,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       return;
     }
     if (error || isBrowserOffline()) {
+      const ssrVenueId = initialVenue?.id != null ? String(initialVenue.id) : null;
       const candidateKeys = [
         'venue:' + String(routeId),
-        ...(id && String(id) !== String(routeId) ? ['venue:' + String(id)] : []),
+        ...(ssrVenueId && ssrVenueId !== String(routeId) ? ['venue:' + ssrVenueId] : []),
       ];
       for (const k of candidateKeys) {
         const cached = readPnmOfflineCache(k, { allowExpiredWhenOffline: true });
@@ -1208,7 +1209,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
       }
     }
-  }, [routeId, id, liveVenue, error, isGone]);
+  }, [routeId, initialVenue?.id, liveVenue, error, isGone]);
   const venue = liveVenue || offlineFallback?.data || null;
   // Canonical database venue ID used by every sub-API and child widget on the page.
   // Never pass a raw URL slug ("bellagio-poker-room") into integer-keyed sub-APIs.
