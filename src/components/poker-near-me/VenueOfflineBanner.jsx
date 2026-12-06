@@ -4,7 +4,7 @@ import React from 'react';
  * Offline Casino-Mode fallback banner displayed when a room page hydrates
  * from localStorage cache because the network is offline or unreachable.
  */
-export default function VenueOfflineBanner({ cachedAt, isExpired = false, onRetry }) {
+export default function VenueOfflineBanner({ cachedAt, isExpired = false, onRetry, entityLabel = 'Room Details' }) {
   const formattedTime = cachedAt
     ? new Date(cachedAt).toLocaleString('en-US', {
         month: 'short',
@@ -36,7 +36,7 @@ export default function VenueOfflineBanner({ cachedAt, isExpired = false, onRetr
     >
       <div>
         <strong style={{ color: '#38bdf8' }}>Offline Casino Mode:</strong>{' '}
-        Showing Saved Room Details
+        Showing Saved {entityLabel}
         {formattedTime ? ` From ${formattedTime}` : ''}
         {isExpired ? ' (Older Snapshot)' : ''}.
       </div>

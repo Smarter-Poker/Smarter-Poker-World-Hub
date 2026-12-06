@@ -1,14 +1,29 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 export default function IframeModal({ isOpen, url, title, onClose }) {
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKey = (e) => {
+            if (e.key === 'Escape' && onClose) onClose();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [isOpen, onClose]);
+
     if (!isOpen) return null;
 
     return (
-        <div className="discovery-iframe-modal-overlay">
+        <div
+            className="discovery-iframe-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="discovery-iframe-modal-title"
+            onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}
+        >
             <div className="discovery-iframe-modal-container">
                 <div className="discovery-iframe-modal-header">
-                    <h2>{title || 'View Map'}</h2>
-                    <button onClick={onClose} className="discovery-iframe-modal-close" aria-label="Close modal">
+                    <h2 id="discovery-iframe-modal-title">{title || 'View Map'}</h2>
+                    <button type="button" onClick={onClose} className="discovery-iframe-modal-close" aria-label="Close modal">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <line x1="18" y1="6" x2="6" y2="18" />
                             <line x1="6" y1="6" x2="18" y2="18" />

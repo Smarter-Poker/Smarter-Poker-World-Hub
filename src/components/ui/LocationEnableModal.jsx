@@ -160,6 +160,7 @@ export default function LocationEnableModal({
       aria-modal="true"
       aria-labelledby="location-enable-title"
       aria-describedby="location-enable-description"
+      onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}
       style={{
       position: 'fixed', inset: 0, zIndex: 99998,
       background: 'rgba(3,4,8,0.88)',
@@ -169,22 +170,22 @@ export default function LocationEnableModal({
     }}>
       <div className="location-enable-modal__frame" style={{
         width: isMobile ? 'min(420px, 96vw)' : 'min(460px, 94vw)',
-        maxHeight: isMobile ? '70vh' : '90vh',
+        maxHeight: isMobile ? '78vh' : '90vh',
+        overflowX: 'hidden',
         overflowY: 'auto',
         WebkitOverflowScrolling: 'touch',
         background: 'linear-gradient(160deg, rgba(18,24,40,0.98), rgba(10,16,28,0.98))',
         borderRadius: isMobile ? 18 : 22,
-        border: '1.5px solid rgba(148,163,184,0.18)',
-        boxShadow: isMobile ? '0 -8px 40px rgba(0,0,0,0.65), 0 0 30px rgba(212,168,83,0.08)' : '0 24px 72px rgba(0,0,0,0.65), 0 0 40px rgba(212,168,83,0.08)',
-        overflow: 'hidden',
+        border: '1.5px solid rgba(56,189,248,0.24)',
+        boxShadow: isMobile ? '0 -8px 40px rgba(0,0,0,0.65), 0 0 30px rgba(56,189,248,0.1)' : '0 24px 72px rgba(0,0,0,0.65), 0 0 40px rgba(56,189,248,0.1)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
       }}>
         {/* Header */}
         <div className="location-enable-modal__header" style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          padding: isMobile ? '14px 16px' : '20px 24px', borderBottom: '1px solid rgba(148,163,184,0.1)',
-          background: 'linear-gradient(180deg, rgba(212,168,83,0.06), transparent)',
+          padding: isMobile ? '14px 16px' : '20px 24px', borderBottom: '1px solid rgba(148,163,184,0.12)',
+          background: 'linear-gradient(180deg, rgba(56,189,248,0.08), rgba(14,21,36,0.96))',
           position: 'sticky', top: 0, zIndex: 1,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -245,16 +246,16 @@ export default function LocationEnableModal({
 
           {/* Device-specific instructions — ALWAYS show (Safari doesn't support Permissions API for geolocation) */}
           <div className="location-enable-modal__instructions" style={{
-            background: 'rgba(212,168,83,0.05)',
-            border: '1.5px solid rgba(148,163,184,0.12)',
+            background: 'rgba(56,189,248,0.06)',
+            border: '1.5px solid rgba(56,189,248,0.18)',
             borderRadius: 12, padding: '12px 14px',
             marginBottom: 14,
           }}>
             <div style={{
-              fontSize: 11, fontWeight: 700, color: '#d4a853', textTransform: 'uppercase',
-              letterSpacing: '0.8px', marginBottom: 10,
+              fontSize: 12, fontWeight: 700, color: '#7dd3fc',
+              letterSpacing: '0.04em', marginBottom: 10,
             }}>
-              {platformLabel} \U2014 How To Enable
+              {platformLabel} - How To Enable
             </div>
 
             <div style={{ display: 'grid', gap: 8 }}>
@@ -262,13 +263,13 @@ export default function LocationEnableModal({
                 <div key={s.step} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <div style={{
                     minWidth: 22, height: 22, borderRadius: '50%',
-                    background: 'linear-gradient(135deg, rgba(212,168,83,0.2), rgba(212,168,83,0.08))',
-                    border: '1.5px solid rgba(212,168,83,0.3)',
+                    background: 'linear-gradient(135deg, rgba(56,189,248,0.22), rgba(2,132,199,0.1))',
+                    border: '1.5px solid rgba(56,189,248,0.38)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 11, fontWeight: 800, color: '#d4a853',
+                    fontSize: 12, fontWeight: 800, color: '#7dd3fc',
                     flexShrink: 0,
                   }}>{s.step}</div>
-                  <div style={{ fontSize: 12, color: 'rgba(200,214,229,0.75)', lineHeight: 1.45, paddingTop: 2 }}>
+                  <div style={{ fontSize: 12, color: 'rgba(200,214,229,0.85)', lineHeight: 1.45, paddingTop: 2 }}>
                     {s.text}
                   </div>
                 </div>
@@ -283,9 +284,9 @@ export default function LocationEnableModal({
                 className="location-enable-modal__reload"
                 style={{
                   width: '100%', padding: '10px 0', borderRadius: 10, marginTop: 14,
-                  border: '1.5px solid rgba(148,163,184,0.18)',
-                  background: 'rgba(212,168,83,0.08)',
-                  color: '#d4a853', fontSize: 13, fontWeight: 700,
+                  border: '1.5px solid rgba(56,189,248,0.32)',
+                  background: 'rgba(2,132,199,0.16)',
+                  color: '#7dd3fc', fontSize: 13, fontWeight: 700,
                   cursor: 'pointer', fontFamily: 'inherit',
                   transition: 'all 0.2s',
                 }}
@@ -297,8 +298,8 @@ export default function LocationEnableModal({
 
           {/* Divider */}
           <div style={{
-            textAlign: 'center', fontSize: 11, color: '#9fbacc',
-            marginBottom: 16, textTransform: 'uppercase', letterSpacing: '1.5px',
+            textAlign: 'center', fontSize: 12, color: '#9fbacc',
+            marginBottom: 16, letterSpacing: '0.08em',
             display: 'flex', alignItems: 'center', gap: 12,
           }}>
             <div style={{ flex: 1, height: 1, background: 'rgba(200,214,229,0.1)' }} />
@@ -314,9 +315,9 @@ export default function LocationEnableModal({
               className="location-enable-modal__manual"
               style={{
                 width: '100%', padding: '12px 0', borderRadius: 12,
-                border: '1.5px solid rgba(148,163,184,0.15)',
-                background: 'rgba(212,168,83,0.06)',
-                color: 'rgba(200,214,229,0.7)', fontSize: 14, fontWeight: 600,
+                border: '1.5px solid rgba(56,189,248,0.22)',
+                background: 'rgba(56,189,248,0.08)',
+                color: '#cbd5e1', fontSize: 14, fontWeight: 600,
                 cursor: 'pointer', fontFamily: 'inherit',
                 transition: 'all 0.2s',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

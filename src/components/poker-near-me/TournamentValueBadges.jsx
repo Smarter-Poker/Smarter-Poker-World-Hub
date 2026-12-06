@@ -3,31 +3,33 @@ import { computeTournamentValueBadges } from '../../lib/poker-near-me/tournament
 
 const TONE_STYLES = {
   emerald: {
-    border: '1px solid rgba(16, 185, 129, 0.45)',
-    background: 'rgba(16, 185, 129, 0.14)',
+    border: '1px solid rgba(16, 185, 129, 0.5)',
+    background: 'rgba(16, 185, 129, 0.16)',
     color: '#6ee7b7',
   },
   sky: {
-    border: '1px solid rgba(56, 189, 248, 0.45)',
-    background: 'rgba(56, 189, 248, 0.14)',
+    border: '1px solid rgba(56, 189, 248, 0.5)',
+    background: 'rgba(56, 189, 248, 0.16)',
     color: '#7dd3fc',
   },
-  amber: {
-    border: '1px solid rgba(59, 130, 246, 0.48)',
-    background: 'rgba(59, 130, 246, 0.16)',
+  royal: {
+    border: '1px solid rgba(59, 130, 246, 0.55)',
+    background: 'rgba(37, 99, 235, 0.2)',
     color: '#93c5fd',
   },
-  purple: {
-    border: '1px solid rgba(14, 165, 233, 0.48)',
-    background: 'rgba(14, 165, 233, 0.16)',
-    color: '#bae6fd',
+  cyan: {
+    border: '1px solid rgba(6, 182, 212, 0.55)',
+    background: 'rgba(8, 145, 178, 0.2)',
+    color: '#a5f3fc',
   },
   slate: {
-    border: '1px solid rgba(148, 163, 184, 0.35)',
-    background: 'rgba(148, 163, 184, 0.12)',
+    border: '1px solid rgba(148, 163, 184, 0.38)',
+    background: 'rgba(148, 163, 184, 0.14)',
     color: '#cbd5e1',
   },
 };
+TONE_STYLES.amber = TONE_STYLES.royal;
+TONE_STYLES.purple = TONE_STYLES.cyan;
 
 export default function TournamentValueBadges({ tournament, max = 3, style = {} }) {
   const badges = computeTournamentValueBadges(tournament).slice(0, max);

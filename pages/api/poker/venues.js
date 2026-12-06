@@ -702,8 +702,10 @@ export default async function handler(req, res) {
 
           if (id) {
               const sb = getSupabase();
-              const numericId = parseInt(id, 10);
-              const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+              const trimmedId = String(id).trim();
+              const isPureNumericId = /^\d{1,12}$/.test(trimmedId);
+              const numericId = isPureNumericId ? parseInt(trimmedId, 10) : NaN;
+              const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId);
               if (isUuid) {
                   // Phase 41: Native UUID lookup for Home Games (commander_home_groups)
                   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -859,23 +861,44 @@ export default async function handler(req, res) {
                       }
                   }
               } else {
-                  // Non-numeric ID (slug): search by slug/bravo_slug in JSON data
-                  const slug = String(id).toLowerCase();
-                  const jsonVenues = getJsonVenues();
-                  
-                  // Build slug variants: original, pa- stripped, clean
+                  // Non-numeric ID (slug, including numeric-prefix slugs like '101-casino' or '52-social'):
+                  // Query live Supabase poker_venues by exact slug first so retired/suppressed rooms
+                  // never leak and newly added rooms resolve immediately, then fall back to snapshot.
+                  const slug = trimmedId.toLowerCase();
                   const slugVariants = [slug];
                   if (slug.startsWith('pa-')) slugVariants.push(slug.slice(3));
-                  
-                  // Pass 1: Exact slug/bravo_slug match across all variants
+
                   let slugMatch = null;
-                  for (const sv of slugVariants) {
-                      slugMatch = jsonVenues.find(v => 
-                          (v.slug && v.slug.toLowerCase() === sv) || 
-                          (v.bravo_slug && v.bravo_slug.toLowerCase() === sv) ||
-                          (v.name && v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === sv)
-                      );
-                      if (slugMatch) break;
+                  const SINGLE_SLUG_SELECT = `${PUBLIC_VENUE_SELECT},schedule_last_scraped_at`;
+                  try {
+                      const cleanSlugTokens = slugVariants.filter((s) => /^[a-z0-9-]+$/i.test(s)).slice(0, 4);
+                      if (cleanSlugTokens.length > 0) {
+                          const { data: dbSlugRows, error: dbSlugErr } = await applyPublicVenueFilter(
+                              sb.from('poker_venues').select(SINGLE_SLUG_SELECT)
+                          )
+                              // in-list: bounded max 4 slug variants
+                              .in('slug', cleanSlugTokens)
+                              .limit(1);
+                          if (!dbSlugErr && Array.isArray(dbSlugRows) && dbSlugRows.length > 0) {
+                              slugMatch = dbSlugRows[0];
+                          }
+                      }
+                  } catch (slugDbErr) {
+                      console.warn('[venues] Exact slug DB lookup failed, falling back to snapshot:', slugDbErr?.message || slugDbErr);
+                  }
+
+                  const jsonVenues = slugMatch ? [] : getJsonVenues().filter((v) => v && !v.is_suppressed && v.is_active !== false);
+                  
+                  // Pass 1: Exact slug/bravo_slug match across all variants in snapshot fallback
+                  if (!slugMatch) {
+                      for (const sv of slugVariants) {
+                          slugMatch = jsonVenues.find(v => 
+                              (v.slug && v.slug.toLowerCase() === sv) || 
+                              (v.bravo_slug && v.bravo_slug.toLowerCase() === sv) ||
+                              (v.name && v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === sv)
+                          );
+                          if (slugMatch) break;
+                      }
                   }
                   
                   // Pass 2: Normalized name match (decode -amp- → &, strip prefixes)

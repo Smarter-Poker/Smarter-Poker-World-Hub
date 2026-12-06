@@ -29,7 +29,12 @@ function normalizedString(value, maxLength) {
 }
 
 function parseBody(req) {
-  return typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  if (typeof req.body !== 'string') return req.body || {};
+  try {
+    return JSON.parse(req.body || '{}');
+  } catch (_err) {
+    throw Object.assign(new Error('Invalid JSON request body'), { status: 400 });
+  }
 }
 
 function validRevision(value) {
@@ -144,12 +149,17 @@ async function handleGet(req, res, supabase) {
     if (error) throw error;
     venueById = new Map((venues || []).map((venue) => [venue.id, venue]));
   }
-  const issues = stateRows.map((row) => ({
-    ...row,
-    ...venueById.get(row.venue_id),
-    id: row.venue_id,
-    issue_type: row.primary_issue,
-  }));
+  const issues = stateRows.map((row) => {
+    const venue = venueById.get(row.venue_id);
+    return {
+      ...row,
+      ...venue,
+      id: row.venue_id,
+      latitude: venue?.latitude ?? venue?.lat ?? row.latitude ?? null,
+      longitude: venue?.longitude ?? venue?.lng ?? row.longitude ?? null,
+      issue_type: row.primary_issue,
+    };
+  });
   return res.status(200).json({
     success: true,
     summary,
@@ -227,6 +237,7 @@ async function handleEnrichment(req, res, supabase, admin) {
     p_source_url: sourceUrl, p_confidence: confidence, p_reason: reason, p_actor_id: admin.id,
   });
   if (error) return rpcErrorResponse(res, error);
+  try { await syncVenueIntegrityState(supabase, { venueIds: [id] }); } catch (_syncErr) { /* best-effort state sync */ }
   return res.status(200).json({ success: true, result: data });
 }
 
@@ -250,6 +261,7 @@ async function handlePost(req, res, supabase, admin) {
     p_reason: reason, p_actor_id: admin.id,
   });
   if (error) return rpcErrorResponse(res, error);
+  try { await syncVenueIntegrityState(supabase, { venueIds: [id, canonicalId] }); } catch (_syncErr) { /* best-effort state sync */ }
   return res.status(200).json({ success: true, result: data });
 }
 
@@ -271,6 +283,9 @@ export default async function handler(req, res) {
     if (req.method === 'PUT') return handleEnrichment(req, res, supabase, admin);
     return handlePost(req, res, supabase, admin);
   } catch (error) {
+    if (error?.status === 400 && !res.headersSent) {
+      return res.status(400).json({ success: false, error: error.message || 'Invalid request body' });
+    }
     try { reportApiError(error, req); } catch (_reportError) { /* noop */ }
     console.warn('[venue-integrity-admin] error:', error?.message || error);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

@@ -26,16 +26,19 @@ import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityM
 import NextStartingEventBanner from '../../src/components/poker-near-me/NextStartingEventBanner';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../src/components/poker-near-me/TournamentValueBadges';
+import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
+import { isBrowserOffline } from '../../src/lib/poker-near-me/offlineCache';
 
 function readDailyOfflineCache(key) {
-    if (typeof window === 'undefined' || !key) return undefined;
+    if (typeof window === 'undefined' || !key) return null;
     try {
         const raw = window.localStorage?.getItem(`pnm_offline_v1:${key}`);
-        if (!raw) return undefined;
+        if (!raw) return null;
         const parsed = JSON.parse(raw);
-        return parsed?.data || undefined;
+        if (!parsed?.data) return null;
+        return { cachedAt: parsed.cachedAt || Date.now(), data: parsed.data };
     } catch {
-        return undefined;
+        return null;
     }
 }
 
@@ -233,7 +236,16 @@ export default function DailyTournaments() {
     const [calendarMonth, setCalendarMonth] = useState(null);
     const [selectedDate, setSelectedDate] = useState(null); // null = use day-of-week mode
 
-    const urlHydratedRef = useRef(false);
+    const [urlHydrated, setUrlHydrated] = useState(false);
+
+    useEffect(() => {
+        if (!calendarOpen) return undefined;
+        const onKey = (e) => {
+            if (e.key === 'Escape') setCalendarOpen(false);
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [calendarOpen]);
 
     useEffect(() => {
         const now = new Date();
@@ -254,10 +266,11 @@ export default function DailyTournaments() {
     };
     useEffect(() => () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); }, []);
 
-    // Hydrate shareable filter parameters from URL on initial readiness
+    // Hydrate shareable filter parameters from URL on initial readiness.
+    // Using React state (not a ref) guarantees the sync effect below runs
+    // ONLY after hydrated filter state commits, preventing mount clobber.
     useEffect(() => {
-        if (urlHydratedRef.current || !router?.isReady) return;
-        urlHydratedRef.current = true;
+        if (urlHydrated || !router?.isReady) return;
         const q = router.query || {};
         if (typeof q.day === 'string' && (DAYS.includes(q.day) || q.day.toLowerCase() === 'all')) {
             setSelectedDay(q.day.toLowerCase() === 'all' ? 'All' : q.day);
@@ -274,12 +287,18 @@ export default function DailyTournaments() {
             setSearchQuery(q.q.trim());
             setDebouncedSearch(q.q.trim());
         }
-    }, [router?.isReady, router?.query]);
+        setUrlHydrated(true);
+    }, [urlHydrated, router?.isReady, router?.query]);
 
-    // Sync active filters into URL query string for bookmarking & sharing
+    // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
-        if (!urlHydratedRef.current || !router?.isReady || typeof router?.replace !== 'function') return;
+        if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q'];
+        const currentQuery = router.query || {};
         const nextQuery = {};
+        Object.keys(currentQuery).forEach((k) => {
+            if (!OWNED_KEYS.includes(k)) nextQuery[k] = currentQuery[k];
+        });
         if (selectedDay) nextQuery.day = selectedDay;
         if (selectedState?.abbr) nextQuery.state = selectedState.abbr;
         if (selectedType) nextQuery.type = selectedType;
@@ -287,12 +306,12 @@ export default function DailyTournaments() {
         if (minGuaranteed) nextQuery.minGtd = minGuaranteed;
         if (sortBy && sortBy !== 'start_time') nextQuery.sort = sortBy;
         if (debouncedSearch) nextQuery.q = debouncedSearch;
-        const prevStr = JSON.stringify(router.query || {});
-        const nextStr = JSON.stringify(nextQuery);
-        if (prevStr !== nextStr) {
+        const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
+        if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    }, [selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch]);
 
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
@@ -317,8 +336,9 @@ export default function DailyTournaments() {
         return p;
     }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, debouncedSearch, selectedDate, viewerNow]);
 
-    const offlineCacheKey = selectedDay ? `daily_tournaments:${selectedDay.toLowerCase()}` : null;
-    const { data: swrData, error, isLoading: scheduleLoading, isValidating, mutate: refreshTournaments } = useSWR(
+    const offlineCacheKey = selectedDay ? `daily_tournaments:${swrParams.toString()}` : null;
+    const [offlineDailyFallback, setOfflineDailyFallback] = useState(null);
+    const { data: liveSwrData, error, isLoading: scheduleLoading, isValidating, mutate: refreshTournaments } = useSWR(
         selectedDay ? `/api/poker/daily-tournaments?${swrParams}` : null,
         (url) => fetch(url).then(async r => {
             const d = await r.json().catch(() => null);
@@ -335,10 +355,20 @@ export default function DailyTournaments() {
             dedupingInterval: 0,
             // Don’t auto-refetch on window focus (realtime handles updates)
             revalidateOnFocus: false,
-            fallbackData: readDailyOfflineCache(offlineCacheKey),
         }
     );
-    const loading = !selectedDay || scheduleLoading;
+    useEffect(() => {
+        if (!offlineCacheKey || liveSwrData) {
+            if (offlineDailyFallback) setOfflineDailyFallback(null);
+            return;
+        }
+        if (error || isBrowserOffline()) {
+            const cached = readDailyOfflineCache(offlineCacheKey);
+            if (cached?.data) setOfflineDailyFallback(cached);
+        }
+    }, [offlineCacheKey, liveSwrData, error]);
+    const swrData = liveSwrData || offlineDailyFallback?.data || null;
+    const loading = !selectedDay || (scheduleLoading && !swrData);
 
     // [HARDENING] Periodic synchronization for global table/venue changes.
     // Served through the Edge cache (see the DB-load note below) and the
@@ -837,7 +867,7 @@ export default function DailyTournaments() {
                         </select>
 
                         <a
-                            href={`webcal://smarter.poker/api/poker/calendar-feed${selectedState ? `?state=${encodeURIComponent(selectedState.abbr)}` : ''}`}
+                            href={`webcal://smarter.poker/api/poker/calendar-feed?${selectedState ? `state=${encodeURIComponent(selectedState.abbr)}&` : ''}day=${encodeURIComponent((selectedDay || 'all').toLowerCase())}`}
                             className="pnm-filter-select dt-subscribe-link"
                             title="Subscribe In Apple Calendar, Google Calendar, Or Outlook"
                         >
@@ -860,7 +890,14 @@ export default function DailyTournaments() {
 
                     {/* Center - Tournament Cards */}
                     <div className="tournament-feed">
-                        {error && !loading ? (
+                        {!liveSwrData && offlineDailyFallback && (
+                            <VenueOfflineBanner
+                                cachedAt={offlineDailyFallback.cachedAt}
+                                entityLabel="Daily Schedule"
+                                onRetry={() => refreshTournaments()}
+                            />
+                        )}
+                        {error && !loading && !offlineDailyFallback ? (
                             <div className="empty-state error-state" style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
                                 <p>Failed To Load Schedule</p>
                                 <p style={{ fontSize: '13px', opacity: 0.7, marginTop: '8px' }}>{error.message || 'Unknown network collision'}</p>

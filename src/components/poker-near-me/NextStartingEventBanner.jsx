@@ -15,13 +15,17 @@ function safeHttpHref(url) {
  * link, and re-entry / freezeout badge.
  */
 export default function NextStartingEventBanner({ tournaments = [], timeZone = null, title = 'Next Starting Event' }) {
-  const [nowTick, setNowTick] = useState(() => new Date());
+  // Initialize to null on SSR/first render so server HTML and initial client hydration
+  // never diverge on wall-clock ticks (eliminates React #418/#425 hydration warnings).
+  const [nowTick, setNowTick] = useState(null);
 
   useEffect(() => {
+    setNowTick(new Date());
     const timer = setInterval(() => setNowTick(new Date()), 60000);
     return () => clearInterval(timer);
   }, []);
 
+  if (!nowTick) return null;
   const next = findNextStartingTournament(tournaments, timeZone, nowTick);
   if (!next || !next.tournament) return null;
 
