@@ -60,6 +60,14 @@ test('Phase 3 Wave A: searchIntelligence resolves nicknames, airports, metros, Z
   assert.ok(bike.aliasMatched, 'resolves the bike alias');
   assert.match(bike.rewrittenSearch.toLowerCase(), /bicycle/);
 
+  // Every alias target in POKER_ROOM_ALIASES must match at least one real listed room in the directory snapshot
+  const snapRaw = JSON.parse(read('data/poker-venue-directory-snapshot.json'));
+  const snapVenues = Array.isArray(snapRaw) ? snapRaw : (snapRaw.venues || []);
+  for (const target of new Set(Object.values(POKER_ROOM_ALIASES))) {
+    const matched = snapVenues.some((v) => String(v?.name || '').toLowerCase().includes(target.toLowerCase()));
+    assert.ok(matched, `POKER_ROOM_ALIASES target "${target}" must match at least one room in directory snapshot`);
+  }
+
   const ballys = resolvePokerSearchQuery('ballys');
   assert.ok(ballys.aliasMatched, 'resolves ballys rebrand');
   assert.match(ballys.rewrittenSearch.toLowerCase(), /horseshoe/);
@@ -155,6 +163,8 @@ test('Phase 3 Wave A: all poker APIs wire ETag/304, compact venues, parallel eve
   const calFeed = read('pages/api/poker/calendar-feed.js');
   assert.match(calFeed, /series_ids/, 'calendar-feed supports personalized series_ids');
   assert.match(calFeed, /event_ids/, 'calendar-feed supports personalized event_ids');
+  assert.match(calFeed, /fromPokerSeriesRouteId/, 'calendar-feed resolves both tournament_series and namespaced poker_series IDs');
+  assert.match(calFeed, /tournament_series/, 'calendar-feed queries tournament_series parents');
 
   for (const apiPath of [
     'pages/api/poker/promotions.js',
