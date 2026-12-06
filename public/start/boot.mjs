@@ -13,6 +13,7 @@ import { validatePassword, validatePasswordLocal } from './lib/passwordStrength.
 import { uaFamily } from './lib/inAppBrowser.mjs';
 import {
   cleanAlias,
+  emailSignupMetadata,
   isQaEmail,
   oauthAuthorizeUrl,
 } from './lib/account.mjs';
@@ -504,6 +505,40 @@ function bootSignup(config) {
       submit.textContent = 'Creating Your Free Account...';
     }
 
+    async function clientSignup() {
+      const data = emailSignupMetadata({
+        alias,
+        email,
+        touch: signupFirstTouch(),
+        nowIso: new Date().toISOString(),
+      });
+      const created = await authFetch(config, '/auth/v1/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email, password: pw, data }),
+      });
+      let session = created.json && created.json.access_token ? created.json : created.json.session;
+      if (!session?.access_token) {
+        const signed = await authFetch(config, '/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: JSON.stringify({ email, password: pw }),
+        });
+        session = signed.json && signed.json.access_token ? signed.json : null;
+      }
+      if (!session?.access_token) {
+        const message = created.json?.msg
+          || created.json?.error_description
+          || created.json?.message
+          || 'Could Not Create Your Account. Please Try Again.';
+        return { ok: false, error: message };
+      }
+      return {
+        ok: true,
+        session,
+        user: { id: session.user?.id, email, alias },
+        bonus: null,
+      };
+    }
+
     try {
       const response = await fetch('/api/reddit/start-signup', {
         method: 'POST',
@@ -517,8 +552,9 @@ function bootSignup(config) {
           deviceFingerprint: computeDeviceFingerprint(),
         }),
       });
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok || !json.ok || !json.session?.access_token) {
+      let json = await response.json().catch(() => ({}));
+      if (json.error === 'Server Configuration Error') json = await clientSignup();
+      if (!json.ok || !json.session?.access_token) {
         setError('form-error', json.error || 'Could Not Create Your Account. Please Try Again.');
         if (submit) {
           submit.disabled = false;
