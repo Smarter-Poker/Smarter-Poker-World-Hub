@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
+import './messenger-friends-hardening.test.mjs';
 import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';

@@ -443,7 +443,7 @@ function FriendsPage() {
         setFriendSuggestions: (val) => updatePreference('friendSuggestions', val)
     });
 
-    const FRIENDS_CACHE_KEY = 'sp-friends-cache';
+    const getFriendsCacheKey = (uid) => (uid ? `sp-friends-cache:${uid}` : null);
     const FRIENDS_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
     const actionInProgress = useRef(false); // Prevent double-click spam
     const mounted = useRef(true);
@@ -461,12 +461,18 @@ function FriendsPage() {
         }
         setUser(authUser);
 
-        // ── PHASE 1: Cache Hydration (instant render) ──
+        // ── PHASE 1: Account-Scoped Cache Hydration (instant render) ──
+        const cacheKey = getFriendsCacheKey(authUser.id);
         try {
-            const cachedRaw = localStorage.getItem(FRIENDS_CACHE_KEY);
+            const cachedRaw = cacheKey ? localStorage.getItem(cacheKey) : null;
             if (cachedRaw) {
                 const cached = JSON.parse(cachedRaw);
-                if (cached._cachedAt && (Date.now() - cached._cachedAt) < FRIENDS_CACHE_TTL && cached.data) {
+                if (
+                    cached.userId === authUser.id &&
+                    cached._cachedAt &&
+                    (Date.now() - cached._cachedAt) < FRIENDS_CACHE_TTL &&
+                    cached.data
+                ) {
                     const d = cached.data;
                     if (mounted.current) {
                         setFriends(d.friends || []);
@@ -521,12 +527,15 @@ function FriendsPage() {
                 // Suggestions
                 setSuggestions((d.suggestions || []).map(u => ({ ...u, mutualCount: 0 })));
 
-                // Save to cache for next visit
+                // Save to account-scoped cache for next visit
                 try {
-                    localStorage.setItem(FRIENDS_CACHE_KEY, JSON.stringify({
-                        _cachedAt: Date.now(),
-                        data: d,
-                    }));
+                    if (cacheKey) {
+                        localStorage.setItem(cacheKey, JSON.stringify({
+                            userId: authUser.id,
+                            _cachedAt: Date.now(),
+                            data: d,
+                        }));
+                    }
                 } catch { /* quota exceeded */ }
             } else {
                 console.warn('[Friends] API returned', resp.status);
@@ -644,11 +653,14 @@ function FriendsPage() {
     // HANDLERS
     // ═══════════════════════════════════════════════════════════════════════
     
-    // [BugFix] BFCache stale UI prevention: Sync cache on ANY optimistic state mutation
+    // [BugFix] BFCache stale UI prevention: Sync account-scoped cache on ANY optimistic state mutation
     useEffect(() => {
-        if (loading) return;
+        if (loading || !user?.id) return;
+        const cacheKey = getFriendsCacheKey(user.id);
+        if (!cacheKey) return;
         try {
-            localStorage.setItem(FRIENDS_CACHE_KEY, JSON.stringify({
+            localStorage.setItem(cacheKey, JSON.stringify({
+                userId: user.id,
                 _cachedAt: Date.now(),
                 data: {
                     friends,
@@ -663,7 +675,7 @@ function FriendsPage() {
                 }
             }));
         } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-    }, [friends, friendIds, friendRequests, pendingIds, following, followingIds, followers, followerIds, suggestions, loading]);
+    }, [friends, friendIds, friendRequests, pendingIds, following, followingIds, followers, followerIds, suggestions, loading, user?.id]);
 
     const handleFollow = async (userId) => {
         if (!user || actionInProgress.current) return;
@@ -771,8 +783,14 @@ function FriendsPage() {
                 });
                 toast.error('Could not send friend request. Please try again.');
             }
-        } catch (e) { console.warn('[App] Handled exception:', e?.message || e);
-            toast.error('Network error. Please try again.');
+        } catch (e) {
+            console.warn('[App] Handled exception:', e?.message || e);
+            setPendingIds(prev => {
+                const next = new Set(prev);
+                next.delete(friendId);
+                return next;
+            });
+            toast.error('Network Error. Please Try Again.');
         } finally { actionInProgress.current = false; }
     };
 
@@ -806,21 +824,21 @@ function FriendsPage() {
                     setFriendRequests(prev => [...prev, request]);
                     toast.error('Failed to accept friend request.');
                 } else {
-                    // Send "friend_accepted" in-app notification to the requester (parity with Horse engine)
-                    try {
-                        const token = getAccessToken();
-                        fetch('/api/notifications/send', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'x-admin-secret': '' },
-                            body: JSON.stringify({
-                                title: user?.user_metadata?.poker_alias || user?.user_metadata?.username || 'Your Friend',
-                                message: 'accepted your friend request',
-                                externalUserIds: [request.user_id],
-                                url: `https://smarter.poker/hub/user/${user?.user_metadata?.poker_alias || user?.id}`,
-                                data: { type: 'friend_accepted', friend_id: user?.id }
-                            })
-                        }).catch(e => console.warn('[friends] Notification send failed (non-fatal):', e));
-                    } catch (e) { console.warn('[friends] Notification setup error (non-fatal):', e); }
+                    // Insert in-app notification for the requester (same authenticated Supabase path as handleAddFriend)
+                    const accepterName = user?.user_metadata?.poker_alias || user?.user_metadata?.username || 'Your Friend';
+                    const accepterSlug = user?.user_metadata?.poker_alias || user?.user_metadata?.username || user?.id;
+                    supabase.from('notifications').insert({
+                        user_id: request.user_id,
+                        actor_id: user.id,
+                        type: 'friend_accepted',
+                        title: accepterName,
+                        message: 'Accepted Your Friend Request',
+                        action_url: `/hub/user/${accepterSlug}`,
+                        data: { type: 'friend_accepted', friend_id: user?.id },
+                        read: false,
+                    }).then(({ error: notifErr }) => {
+                        if (notifErr) console.warn('[friends] Accept notification insert failed (non-fatal):', notifErr.message);
+                    }).catch(e => console.warn('[friends] Accept notification insert (non-fatal):', e));
                 }
             }).catch(e => console.warn('[friends] Handled exception:', e));
 
@@ -832,7 +850,10 @@ function FriendsPage() {
         if (!user || actionInProgress.current) return;
         actionInProgress.current = true;
 
-        // EAGER STATE SYNCHRONIZATION: Update UI immediately
+        // EAGER STATE SYNCHRONIZATION: Update UI immediately with rollback snapshot
+        const prevFollowers = followers;
+        const prevFollowerIds = new Set(followerIds);
+        const prevFriendRequests = friendRequests;
         const newFollower = request.requester;
         if (newFollower && !followerIds.has(newFollower.id)) {
             setFollowers(prev => [...prev, newFollower]);
@@ -842,18 +863,32 @@ function FriendsPage() {
         busEmit.dataMutated('friends');
         broadcastSyncDebounced('smarter_poker_friends_sync', { action: 'refresh', tabId: BROADCAST_TAB_ID });
 
-        // Fire-and-forget DB updates
+        const rollbackDecline = () => {
+            setFollowers(prevFollowers);
+            setFollowerIds(prevFollowerIds);
+            setFriendRequests(prevFriendRequests);
+            toast.error('Could Not Decline Friend Request. Please Try Again.');
+        };
+
+        // Delete friendship first; roll back UI if the authoritative write fails
         supabase.from('friendships').delete().eq('id', request.id)
             .then(({ error: delErr }) => {
-                if (delErr) console.warn('[friends] Decline: friendship delete failed:', delErr.message);
-            }).catch(e => console.warn('[friends] Handled exception:', e));
-        supabase.from('social_follows').upsert({
-            follower_id: request.user_id,
-            following_id: user.id
-        }, { onConflict: 'follower_id,following_id' })
-            .then(({ error: followErr }) => {
-                if (followErr) console.warn('[friends] Decline: auto-follow upsert failed:', followErr.message);
-            }).catch(e => console.warn('[friends] Handled exception:', e));
+                if (delErr) {
+                    console.warn('[friends] Decline: friendship delete failed:', delErr.message);
+                    rollbackDecline();
+                    return;
+                }
+                supabase.from('social_follows').upsert({
+                    follower_id: request.user_id,
+                    following_id: user.id
+                }, { onConflict: 'follower_id,following_id' })
+                    .then(({ error: followErr }) => {
+                        if (followErr) console.warn('[friends] Decline: auto-follow upsert failed:', followErr.message);
+                    }).catch(e => console.warn('[friends] Handled exception:', e));
+            }).catch(e => {
+                console.warn('[friends] Handled exception:', e);
+                rollbackDecline();
+            });
 
         actionInProgress.current = false;
     };

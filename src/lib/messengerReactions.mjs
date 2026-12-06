@@ -10,6 +10,26 @@
  * reaction on /hub/messenger.
  */
 
+export const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '😡', '🔥', '👏', '🎯', '💎', '♠️', '♥️'];
+
+// Superset of picker reactions and legacy API reactions so UI picker and
+// /api/messenger/react-message share a single authoritative whitelist.
+export const ALLOWED_REACTIONS = new Set([
+    ...REACTION_EMOJIS,
+    '👎',
+    '🎉',
+    '🙏',
+    '🤔',
+    '✅',
+    '💯',
+]);
+
+export function hasUserReacted(raw, emoji, userId) {
+    if (!emoji || userId == null || String(userId).length === 0) return false;
+    const uid = String(userId);
+    return normalizeMessageReactions(raw).some(r => r.reaction === emoji && r.user_id === uid);
+}
+
 export function normalizeMessageReactions(raw) {
     if (Array.isArray(raw)) {
         const out = [];
