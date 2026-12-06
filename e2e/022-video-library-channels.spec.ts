@@ -66,8 +66,13 @@ test.describe('Phase 5 Video Library Channels', () => {
     await expect(page.locator('.vl-card-title')).toHaveCount(30);
     const initial = await page.locator('.vl-card-title').allTextContents();
     expect(new Set(initial).size).toBe(30);
-    await page.getByRole('button', { name: 'Load More Videos', exact: true }).click();
-    await expect(page.locator('.vl-card-title')).toHaveCount(31);
+    // The button is in the first HTML. A click before React binds it does nothing.
+    const titles = page.locator('.vl-card-title');
+    const more = page.getByRole('button', { name: 'Load More Videos', exact: true });
+    await expect(async () => {
+      if ((await titles.count()) < 31 && (await more.count()) > 0) await more.click();
+      await expect(titles).toHaveCount(31, { timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     expect(new Set(await page.locator('.vl-card-title').allTextContents()).size).toBe(31);
     await expect(page.getByRole('button', { name: 'Load More Videos', exact: true })).toHaveCount(0);
     const signIn = page.getByRole('link', { name: 'Sign In To Follow', exact: true });

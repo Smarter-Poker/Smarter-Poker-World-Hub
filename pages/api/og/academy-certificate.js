@@ -58,13 +58,15 @@ const MILESTONE_META = {
 function cleanText(raw, maxLen, fallback) {
   const cleaned = String(raw ?? '')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/[\u0000-\u001F\u007F-\u009F\u2013\u2014]/g, ' ')
-    .replace(/[^\w\s.,?!&:·%+\-\/()'#~]/g, '')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u2013\u2014~]/g, ' ')
+    .replace(/[^\w\s.,?!&:·%+\-\/()'#]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
   return cleaned || fallback;
 }
+
+const SIGNED_DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
 
 export function sanitizeCertificateCode(raw) {
   const cleaned = String(raw ?? '')
@@ -90,9 +92,12 @@ export default async function handler(req) {
       const score = Number.isFinite(parsedDuelScore)
         ? Math.max(0, Math.min(10, Math.min(total, Math.round(parsedDuelScore))))
         : total;
-      const challengerName = cleanText(url.searchParams.get('name'), 32, 'Academy Challenger');
+      const creatorParam = url.searchParams.get('creator') || url.searchParams.get('name');
+      const challengerName = cleanText(creatorParam, 32, 'Academy Challenger');
+      const duelCode = SIGNED_DUEL_CODE_RE.test(duelParam)
+        ? sanitizeCertificateCode(duelParam)
+        : '';
       const duelSeed = cleanText(url.searchParams.get('seed'), 18, '').toUpperCase();
-      const modeHeadline = duelMode === 'floor' ? 'FLOOR RULING' : 'SHOWDOWN';
       const modeBadge = duelMode === 'floor' ? 'TDA FLOOR DUEL' : 'SHOWDOWN JUDGE DUEL';
 
       return new ImageResponse(
@@ -150,7 +155,7 @@ export default async function handler(req) {
                       color: '#38BDF8',
                     }}
                   >
-                    SMARTER.POKER ZERO-TO-HERO FRIEND DUEL
+                    SMARTER.POKER POKER ACADEMY
                   </div>
                   <div
                     style={{
@@ -161,7 +166,7 @@ export default async function handler(req) {
                       marginTop: '2px',
                     }}
                   >
-                    Head-To-Head Poker Challenge
+                    5-HAND POKER DUEL CHALLENGE
                   </div>
                 </div>
               </div>
@@ -173,7 +178,24 @@ export default async function handler(req) {
                   gap: '10px',
                 }}
               >
-                {duelSeed && (
+                {duelCode && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '8px 14px',
+                      backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                      border: '1px solid rgba(0, 212, 255, 0.5)',
+                      color: '#00D4FF',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      letterSpacing: '0.08em',
+                    }}
+                  >
+                    {duelCode}
+                  </div>
+                )}
+                {!duelCode && duelSeed && (
                   <div
                     style={{
                       display: 'flex',
@@ -203,7 +225,7 @@ export default async function handler(req) {
                     letterSpacing: '0.08em',
                   }}
                 >
-                  {modeBadge}
+                  {duelCode ? 'VERIFIED HMAC RECEIPT' : modeBadge}
                 </div>
               </div>
             </div>
@@ -226,19 +248,19 @@ export default async function handler(req) {
                   color: '#4ADE80',
                 }}
               >
-                CHALLENGED BY {challengerName.toUpperCase()}
+                {`${modeBadge}${duelSeed ? ` · SEED ${duelSeed}` : ''}`}
               </div>
               <div
                 style={{
                   display: 'flex',
-                  fontSize: '58px',
+                  fontSize: '56px',
                   fontWeight: 900,
                   color: '#F8FAFC',
                   letterSpacing: '-0.02em',
                   lineHeight: 1.06,
                 }}
               >
-                {`BEAT MY ${score}/${total} ${modeHeadline} SCORE`}
+                {`Beat ${challengerName}'s ${score}/${total}!`}
               </div>
               <div
                 style={{
@@ -304,10 +326,10 @@ export default async function handler(req) {
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                  CHALLENGER
+                  {duelCode ? 'VERIFIED DUEL CODE' : 'CHALLENGER'}
                 </div>
                 <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
-                  {challengerName}
+                  {duelCode || challengerName}
                 </div>
               </div>
 
@@ -324,15 +346,15 @@ export default async function handler(req) {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  padding: '10px 20px',
+                  padding: '10px 18px',
                   backgroundColor: 'rgba(0, 212, 255, 0.16)',
                   border: '1px solid #00D4FF',
                   color: '#F8FAFC',
-                  fontSize: '17px',
+                  fontSize: '15px',
                   fontWeight: 900,
                 }}
               >
-                Play Free At Smarter.Poker
+                Play Free At Smarter.Poker/Hub/Training/Academy
               </div>
             </div>
           </div>
@@ -568,7 +590,7 @@ export default async function handler(req) {
                   STUDY SCHEDULE
                 </div>
                 <div style={{ display: 'flex', fontSize: '17px', color: '#E2E8F0', fontWeight: 800 }}>
-                  {cleanText(`${matchedPhase.daysLabel} · ~${matchedCourse.estMinutes} Min`, 32, '30-Day Track')}
+                  {cleanText(`${matchedPhase.daysLabel} · ${matchedCourse.estMinutes} Min`, 32, '30-Day Track')}
                 </div>
               </div>
 

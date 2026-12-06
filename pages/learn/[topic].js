@@ -30,6 +30,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 import { firstThatFits, fitMetaDescription } from '../../src/lib/seo/titleFit.js';
 import {
   LEARN_PATH,
@@ -370,6 +371,7 @@ export default function LessonPage({ lesson, related, glossary, cta }) {
             </p>
           </section>
 
+          <AcademyContextualBridge topic="general" />
           <SmarterAccountUnlockGate
             variant={lesson.category === 'Preflop' ? 'solver-matrix' : 'study-deck'}
             context={`learn-topic-${lesson.slug}`}

@@ -6,6 +6,7 @@
  */
 
 import Head from 'next/head';
+import { invoiceQuestionHref } from '../../src/lib/invoiceDisplay.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
@@ -329,6 +330,11 @@ function MessengerPage() {
     const { ownedPages, switchToPersonal, switchToClub } = useActiveIdentity();
     const [clubAccess, setClubAccess] = useState({ userId: null, clubs: [] });
     const [workspaceSelection, setWorkspaceSelection] = useState({ clubId: null, folder: 'messages' });
+    // The combined inbox folds an issuer's per-club invoice threads into one
+    // row; a read from it reads them all (see /api/messenger/mark-read).
+    const combinedInboxRef = useRef(true);
+    combinedInboxRef.current = !workspaceSelection.clubId;
+    const [markingAllRead, setMarkingAllRead] = useState(false);
     const [inboxError, setInboxError] = useState(null);
     const [pendingConversationId, setPendingConversationId] = useState(null);
     const clubDrawerOpen = !!workspaceSelection.clubId;
@@ -867,6 +873,7 @@ function MessengerPage() {
     const lastHandledUid = useRef(null);
     const [composeFocus, setComposeFocus] = useState(false);
     const deepLinkDraftRef = useRef(null);
+    const [questionChoices, setQuestionChoices] = useState(null);
     useEffect(() => {
         if (!user?.id) return;
         const { compose, uid } = router.query;
@@ -918,13 +925,21 @@ function MessengerPage() {
             const token = getAccessToken();
             const response = await authedFetch('/api/messenger/get-conversations', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ workspace: 'resolve', conversationId }),
+                body: JSON.stringify(controls.invoiceId ? { workspace: 'invoice-question', invoiceId: controls.invoiceId, conversationId } : { workspace: 'resolve', conversationId }),
             });
             const result = await response.json();
             if (workspaceRef.current !== requestScope || controls.isCurrent?.() === false) return;
-            if (!response.ok || !result.success || result.conversation?.id !== conversationId
+            if (controls.invoiceId && response.ok && result.success && result.question?.invoiceId === controls.invoiceId
+                && Array.isArray(result.question.choices) && result.question.choices.length > 1) {
+                controls.onResolved?.();
+                setQuestionChoices({ actor: accountId, ...result.question });
+                return;
+            }
+            const target = result.conversation?.id;
+            if (!response.ok || !result.success || !target || (conversationId && target !== conversationId)
+                || (controls.invoiceId && (result.question?.invoiceId !== controls.invoiceId || !result.question.text || !result.question.messageId))
                 || !Array.isArray(result.clubs) || !Array.isArray(result.conversations)
-                || !result.conversations.some(conversation => conversation.id === conversationId)
+                || !result.conversations.some(conversation => conversation.id === target)
                 || !['messages', 'invoices'].includes(result.folder)) {
                 throw new Error(result.error || 'Conversation Unavailable');
             }
@@ -933,16 +948,30 @@ function MessengerPage() {
             setWorkspaceSelection({ clubId: result.clubId, folder: result.folder });
             setConversations(result.conversations);
             setPendingConversationId(result.conversation.id);
-            if (draftText) deepLinkDraftRef.current = { actorId: accountId, conversationId, text: draftText.slice(0, 2000) };
+            if (controls.invoiceId) {
+                setQuestionChoices(null);
+                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
+                explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
+            } else if (draftText) deepLinkDraftRef.current = { actorId: accountId, conversationId, text: draftText.slice(0, 2000) };
         } catch (error) {
-            if (workspaceRef.current === requestScope && controls.isCurrent?.() !== false) setToast({ type: 'error', message: error.message });
+            if (workspaceRef.current === requestScope && controls.isCurrent?.() !== false) {
+                if (controls.invoiceId) setQuestionChoices({ actor: accountId, invoiceId: controls.invoiceId, error: error.message });
+                else setToast({ type: 'error', message: error.message });
+            }
         }
     };
     useMessengerConversationLink({
-        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation, draft: router.query.draft,
+        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation, draft: router.query.draft, invoiceId: router.query.askInvoice,
         resolve: (...args) => resolveConversationRef.current(...args),
     });
     const lastHandledConvLink = useRef(null);
+    // ?recipientId=...&suggest=... (Club Arena's Add Chips, owner 2026-12-05):
+    // the suggested message waits as ghost writing in that person's thread.
+    const linkSuggestion = useMemo(() => {
+        const { recipientId, suggest } = router.query;
+        if (typeof recipientId !== 'string' || typeof suggest !== 'string' || !suggest.trim()) return null;
+        return { recipientId, text: suggest.trim().slice(0, 200) };
+    }, [router.query]);
     useEffect(() => {
         if (!user?.id) return;
         const { conversation, recipientId } = router.query;
@@ -966,6 +995,7 @@ function MessengerPage() {
         const url = new URL(window.location.href);
         url.searchParams.delete('conversation');
         url.searchParams.delete('draft');
+        url.searchParams.delete('askInvoice');
         window.history.replaceState(null, '', url.pathname + url.search);
     }, [pendingConversationId, conversations, workspaceKey]);
 
@@ -1597,7 +1627,9 @@ function MessengerPage() {
                 const readResponse = await authedFetch('/api/messenger/mark-read', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
-                    body: JSON.stringify({ conversationId, throughMessageId }),
+                    // The combined inbox shows one row per invoice issuer; reading
+                    // it reads that issuer's other per-club threads too.
+                    body: JSON.stringify({ conversationId, throughMessageId, ...(combinedInboxRef.current ? { includeIssuerThreads: true } : {}) }),
                 });
                 let receipt = null;
                 try { receipt = await readResponse.json(); } catch { /* unreadable body is a failed receipt */ }
@@ -1945,7 +1977,13 @@ function MessengerPage() {
         if (selectionSequence !== restoreSequenceRef.current || scope !== workspaceRef.current || activeConversationRef.current?.id !== conversation.id) return;
         const linkedDraft = deepLinkDraftRef.current;
         if (linkedDraft?.actorId === user.id && linkedDraft.conversationId === conversation.id) {
-            if (!continuity.state(conversation.id).draft.text) editContinuity(conversation.id, 'draft', { text: linkedDraft.text, replyToId: null });
+            const saved = continuity.state(conversation.id).draft;
+            if (linkedDraft.messageId) {
+                const prefix = linkedDraft.text + ' ';
+                const text = saved.text.startsWith(prefix) ? saved.text : prefix + saved.text;
+                if (text.length <= 2000) editContinuity(conversation.id, 'draft', { text, replyToId: saved.replyToId || linkedDraft.messageId });
+                else setToast({ type: 'info', message: 'Invoice Opened. Your Existing Draft Was Kept.' });
+            } else if (!saved.text) editContinuity(conversation.id, 'draft', { text: linkedDraft.text, replyToId: null });
             else setToast({ type: 'info', message: 'Your Existing Draft Was Kept.' });
             deepLinkDraftRef.current = null;
         }
@@ -2950,6 +2988,30 @@ function MessengerPage() {
         );
     }
 
+    // MARK ALL READ (owner, 2026-12-05). Clears every thread the Messages badge
+    // counts, invoice threads included, in one acknowledged request.
+    const markAllConversationsRead = async () => {
+        if (markingAllRead || !user?.id) return;
+        setMarkingAllRead(true);
+        try {
+            const response = await authedFetch('/api/messenger/mark-all-read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
+                body: '{}',
+            });
+            let receipt = null;
+            try { receipt = await response.json(); } catch { /* unreadable body is a failed receipt */ }
+            if (!response.ok || receipt?.success !== true) throw new Error(receipt?.error || 'Read Status Could Not Be Saved');
+            loadConversationsRef.current?.(user.id, { invalidate: true });
+            if (refreshUnread) refreshUnread();
+            broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+        } catch (error) {
+            setToast({ type: 'error', message: readFailureMessage(error) });
+        } finally {
+            setMarkingAllRead(false);
+        }
+    };
+
     const continuityButtonStyle = { minHeight: 44, border: `1px solid ${C.border}`, borderRadius: 8, background: C.card, color: C.blue, padding: '8px 12px', cursor: 'pointer', fontSize: 13, fontWeight: 600 };
     const otherUser = activeConversation?.otherUser;
 
@@ -3153,6 +3215,12 @@ function MessengerPage() {
                                     fontSize: 12, fontWeight: 700, padding: '0 6px',
                                 }}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</div>
                             )}
+                            {totalUnreadCount > 0 && (
+                                <button type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
+                                    aria-label="Mark All Messages As Read" style={{ ...continuityButtonStyle, opacity: markingAllRead ? 0.6 : 1 }}>
+                                    {markingAllRead ? 'Marking...' : 'Mark All Read'}
+                                </button>
+                            )}
                         </div>
                         <button
                             onClick={() => {
@@ -3186,6 +3254,11 @@ function MessengerPage() {
                         theme={C}
                     />
 
+                    {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
+                        {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
+                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
+                            style={{ display: 'block', padding: '8px 0', color: C.blue }}>{choice.label}</a>)}
+                    </section>}
                     <ClubArenaWorkspace clubs={joinedClubs} open={clubDrawerOpen}
                         clubId={workspaceSelection.clubId} folder={workspaceSelection.folder} theme={C}
                         unreadCounts={workspaceUnread?.key === workspaceKey ? workspaceUnread.counts : messengerUnread?.clubs?.[workspaceSelection.clubId]}
@@ -4029,7 +4102,8 @@ function MessengerPage() {
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
                                 <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
-                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })} theme={C} />
+                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })}
+                                    suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
 
                                 {showUserInfo && !activeConversation.isJarvis && (() => {
                                     const sharedMedia = extractSharedThreadMedia(messages);

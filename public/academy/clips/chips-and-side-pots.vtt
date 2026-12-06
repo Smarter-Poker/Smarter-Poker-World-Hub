@@ -1,0 +1,40 @@
+WEBVTT
+
+00:00:00.160 --> 00:00:03.872
+Three chips worth five and two worth one total seventeen.
+
+00:00:03.872 --> 00:00:06.471
+Read the denomination before counting the stack.
+
+00:00:07.160 --> 00:00:10.600
+Start a new example, with no other money in the pot. A
+
+00:00:10.600 --> 00:00:13.753
+puts in ten, B puts in thirty, and C pushes fifty.
+
+00:00:14.410 --> 00:00:17.534
+Take ten from each player. That makes a main pot of
+
+00:00:17.534 --> 00:00:19.806
+thirty. All three players are eligible for it.
+
+00:00:20.493 --> 00:00:23.442
+B and C each matched twenty more. Those forty form a
+
+00:00:23.442 --> 00:00:25.318
+separate side pot. A cannot win it.
+
+00:00:25.993 --> 00:00:29.226
+The last twenty from C had no caller. Return those twenty
+
+00:00:29.226 --> 00:00:32.166
+to C. The two pots hold seventy chips in total.
+
+00:00:32.827 --> 00:00:36.041
+In a different hand, you bet eight into twenty on the
+
+00:00:36.041 --> 00:00:38.963
+river. The last opponent folds. You get the eight back
+
+00:00:38.963 --> 00:00:40.424
+and win the original twenty.

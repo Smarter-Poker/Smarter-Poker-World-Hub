@@ -1,5 +1,12 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { savePendingPhoneVerification, readPendingPhoneVerification, clearPendingPhoneVerification } from '../../src/lib/pendingPhoneVerification.mjs';
+import {
+    COUNTRY_CODES,
+    normalizePhone,
+    isValidPhoneE164,
+    formatPhoneDisplay,
+    splitStoredPhone,
+} from '../../src/lib/phoneVerification.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — VERIFY PHONE / CLAIM WELCOME PACKAGE
    /hub/verify-phone
@@ -151,7 +158,8 @@ function phoneChallengeStorage() {
     try { return sessionStorage; } catch { return null; }
 }
 
-function formatPhone(value) {
+function formatPhone(value, countryCode = '+1') {
+    if (typeof formatPhoneDisplay === 'function') return formatPhoneDisplay(value, countryCode);
     const cleaned = String(value || '').replace(/\D/g, '').slice(0, 10);
     if (cleaned.length <= 3) return cleaned;
     if (cleaned.length <= 6) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
@@ -227,6 +235,11 @@ export default function VerifyPhonePage() {
     const [profileChecked, setProfileChecked] = useState(false);
     const [alreadyVerified, setAlreadyVerified] = useState(false);
 
+    const [countryCode, setCountryCode] = useState('+1');
+    const countryCodeRef = useRef('+1');
+    countryCodeRef.current = countryCode;
+    const [channel, setChannel] = useState('sms'); // 'sms' | 'call' | 'whatsapp'
+    const [whatsappEnabled, setWhatsappEnabled] = useState(false);
     const [phone, setPhone] = useState('');
     const [code, setCode] = useState('');
     const [stage, setStage] = useState('phone'); // 'phone' | 'code' | 'done'
@@ -236,13 +249,35 @@ export default function VerifyPhonePage() {
     const [result, setResult] = useState(null);
     const codeRef = useRef(null);
 
+    // Discover configured OTP channels (SMS + Voice Call are always on; WhatsApp activates automatically when configured).
+    useEffect(() => {
+        if (typeof fetch !== 'function') return undefined;
+        let cancelled = false;
+        fetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' })
+            .then((r) => (r && r.ok ? r.json() : null))
+            .then((info) => {
+                if (!cancelled && info?.channels) {
+                    setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                }
+            })
+            .catch(() => { /* best-effort capability check */ });
+        return () => { cancelled = true; };
+    }, []);
+
     // A tab reload, auth refresh or application remount must not discard an
     // in-flight ten-minute SMS challenge. Scope recovery to this account.
     useEffect(() => {
         if (!user?.id) return;
         const pending = readPendingPhoneVerification(phoneChallengeStorage(), user.id);
         if (pending) {
-            setPhone(pending.phone);
+            if (typeof splitStoredPhone === 'function' && String(pending.phone || '').startsWith('+')) {
+                const split = splitStoredPhone(pending.phone);
+                setCountryCode(split.countryCode);
+                countryCodeRef.current = split.countryCode;
+                setPhone(split.localPhone);
+            } else {
+                setPhone(pending.phone);
+            }
             setStage('code');
             setCooldown(Math.max(0, Math.ceil((pending.sentAt + RESEND_COOLDOWN_S * 1000 - Date.now()) / 1000)));
         }
@@ -311,6 +346,12 @@ export default function VerifyPhonePage() {
     }, [cooldown]);
 
     const digits = phone.replace(/\D/g, '');
+    const normalizedPhone = typeof normalizePhone === 'function'
+        ? normalizePhone(phone, countryCode)
+        : (digits.length === 10 ? '+1' + digits : '+' + digits);
+    const phoneValid = typeof isValidPhoneE164 === 'function'
+        ? isValidPhoneE164(normalizedPhone)
+        : digits.length === 10;
 
     const deliveryWatch = useRef(0);
     const watchCodeDelivery = useCallback((messageId) => {
@@ -335,23 +376,44 @@ export default function VerifyPhonePage() {
     }, []);
     useEffect(() => () => { deliveryWatch.current += 1; }, []);
 
-    const sendCode = useCallback(async () => {
-        if (busy || cooldown > 0) return;
-        if (digits.length !== 10) {
-            setError('Please Enter A Valid 10-Digit US Mobile Number');
+    const sendCode = useCallback(async (overrideChannel) => {
+        const activeChannel = typeof overrideChannel === 'string' ? overrideChannel : channel;
+        if (busy || (cooldown > 0 && typeof overrideChannel !== 'string')) return;
+        if (!phoneValid) {
+            setError(
+                countryCode === '+1'
+                    ? 'Please Enter A Valid 10-Digit US/Canada Number, Or Pick Your Country Code'
+                    : 'Please Enter A Valid International Phone Number'
+            );
             return;
         }
+        if (typeof overrideChannel === 'string') setChannel(overrideChannel);
         setBusy(true);
         setError('');
         try {
+            const payloadPhone =
+                countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
+                    ? digits
+                    : normalizedPhone;
             const res = await authedFetch('/api/sms/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: digits }),
+                body: JSON.stringify({
+                    phone: payloadPhone,
+                    countryCode,
+                    channel: activeChannel,
+                }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok || !data.success) throw new Error(data.error || 'Failed To Send Code');
-            savePendingPhoneVerification(phoneChallengeStorage(), user.id, digits);
+            if (!res.ok || !data.success) {
+                if (data.suggestedChannel) setCooldown(0);
+                throw new Error(data.error || 'Failed To Send Code');
+            }
+            const storedDest =
+                countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
+                    ? digits
+                    : normalizedPhone;
+            savePendingPhoneVerification(phoneChallengeStorage(), user.id, storedDest);
             setStage('code');
             setCode('');
             setCooldown(RESEND_COOLDOWN_S);
@@ -359,19 +421,19 @@ export default function VerifyPhonePage() {
             // answer lands in sms_delivery_receipts; on a refusal the player is
             // told at once and may send a new code without waiting out the timer.
             if (data.messageId) watchCodeDelivery(data.messageId);
-            try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome }); } catch (_e) { /* best-effort */ }
+            try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
             setTimeout(() => codeRef.current?.focus(), 50);
         } catch (err) {
             setError(err.message || 'Failed To Send Code');
         } finally {
             setBusy(false);
         }
-    }, [busy, cooldown, digits, isWelcome, user?.id]);
+    }, [busy, cooldown, digits, phone, countryCode, channel, normalizedPhone, phoneValid, isWelcome, user?.id, watchCodeDelivery]);
 
     const verifyCode = useCallback(async () => {
         if (busy) return;
-        if (code.length !== 4) {
-            setError('Please Enter The 4-Digit Code');
+        if (!/^\d{4,6}$/.test(code)) {
+            setError('Please Enter The Verification Code');
             return;
         }
         setBusy(true);
@@ -389,11 +451,17 @@ export default function VerifyPhonePage() {
                     deviceId = getOrCreateClubArenaDeviceId();
                 }
             } catch (_promoReadErr) { /* non-blocking; server also checks user_metadata */ }
+            const activeDial = countryCodeRef.current || '+1';
+            const verifyPhone =
+                activeDial === '+1' && digits.length === 10
+                    ? digits
+                    : (typeof normalizePhone === 'function' ? normalizePhone(digits, activeDial) : '+' + digits);
             const res = await authedFetch('/api/sms/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    phone: digits,
+                    phone: verifyPhone,
+                    countryCode: activeDial,
                     code,
                     ...(promoToken ? { promoToken } : {}),
                     ...(deviceId ? { deviceId } : {}),
@@ -539,7 +607,22 @@ export default function VerifyPhonePage() {
             )}
             <VerificationConsole checking={checking} alreadyVerified={alreadyVerified} stage={stage}
                 busy={busy} error={error} phone={phone} digits={digits} code={code} codeRef={codeRef}
-                cooldown={cooldown} formatPhone={formatPhone} sendCode={sendCode} verifyCode={verifyCode}
+                cooldown={cooldown} formatPhone={(val) => formatPhone(val, countryCode)}
+                countryCode={countryCode} countryCodes={COUNTRY_CODES}
+                onCountryCodeChange={(event) => {
+                    const nextCode = event.target.value;
+                    setCountryCode(nextCode);
+                    countryCodeRef.current = nextCode;
+                    setError('');
+                }}
+                channel={channel}
+                onChannelChange={(nextChannel) => { setChannel(nextChannel); setError(''); }}
+                whatsappEnabled={whatsappEnabled}
+                phoneValid={phoneValid}
+                normalizedPhone={normalizedPhone}
+                sendCode={() => sendCode()}
+                sendViaChannel={(altChannel) => sendCode(altChannel)}
+                verifyCode={verifyCode}
                 skip={skip} goHub={goHub} doneLead={doneLead} vipDays={vipDays}
                 welcomeDiamonds={welcomeDiamonds} bonusDiamonds={bonusDiamonds} promoChips={promoChips} packageStatus={packageStatus}
                 continueLabel={
@@ -548,7 +631,11 @@ export default function VerifyPhonePage() {
                         : (nextPath ? 'Continue' : undefined)
                 }
                 onPhoneChange={(event) => { setPhone(event.target.value); setError(''); }}
-                onCodeChange={(event) => { setCode(event.target.value.replace(/\D/g, '').slice(0, 4)); setError(''); }}
+                onCodeChange={(event) => {
+                    const maxLen = channel === 'whatsapp' ? 6 : 4;
+                    setCode(event.target.value.replace(/\D/g, '').slice(0, maxLen));
+                    setError('');
+                }}
                 changePhone={() => { if (!busy) { clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
             />
         </>

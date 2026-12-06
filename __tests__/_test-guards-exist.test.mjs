@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
+import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
@@ -244,6 +245,7 @@ import './events-calendar-ssr-fallback.test.mjs';
 import './fallback-menu-safety.test.mjs';
 import './settings-single-entry.test.mjs';
 import './footer-follows-the-reader-not-a-rail.test.mjs';
+import './footer-anchoring-rule-needs-anchoring.test.mjs';
 import './the-shell-artwork-is-in-the-server-html.law.test.mjs';
 import './global-header-approved.test.mjs';
 import './global-header-profile-frame-law.test.mjs';
@@ -890,6 +892,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
+    '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -958,6 +961,8 @@ import './messenger-calls-live-safety.test.mjs';
 import './messenger-one-row-per-issuer.law.test.mjs';
 import './messenger-calls-device-safety.test.mjs';
 import './messenger-typed-text-is-white.law.test.mjs';
+import './messenger-add-chips-suggestion.test.mjs';
+import './messenger-issuer-row-reads-every-thread.test.mjs';
 import './digest-figures-carry-separators.test.mjs';
 // 2026-11-28: the Poker News header has no seal and sets its title first.
 import './news-header-title-first.test.mjs';
@@ -1281,6 +1286,16 @@ import './meta-pixel-is-outside-the-first-party-js-budget.test.mjs';
 // 2026-12-03: mobile signup friction and the six /learn strategy guides.
 import './signup-mobile-friction-20261203.test.mjs';
 import './learn-guides-in-sitemap-20261203.test.mjs';
+// 2026-12-03: Wave 3 — synthetic club filtering, canonical slug resolution,
+// High Hand / tournament overlay tickers, Wall-TV board, incremental Realtime
+// delta patching, player rewards/self-exclusion, and live triangle canary.
+import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
+// 2026-12-03: GSC sitemap-indexing hygiene (zero-noindex sitemap contract,
+// /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
+// and dynamic sitemap empty-on-failure 503 guard).
+import './sitemap-indexing-hygiene-20261203.law.test.mjs';
+// 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
+import './international-phone-verification.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

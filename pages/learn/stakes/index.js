@@ -16,6 +16,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   POKER_STAKES,
   MOVE_UP_READINESS_CHECKLIST,
@@ -312,6 +313,7 @@ export default function PokerStakesIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="stakes" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context="learn-stakes-index"

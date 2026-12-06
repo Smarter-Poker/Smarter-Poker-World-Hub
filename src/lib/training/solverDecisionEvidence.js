@@ -11,6 +11,7 @@
 import {
   gradeCanonicalPolicyDecision,
   isSolverEvidenceClassification,
+  roundMeasuredEvLoss,
   sourceClassificationForQuestion,
 } from './cacheTruthContract.mjs';
 
@@ -227,7 +228,7 @@ export function gradeSolverDecision(question, selectedAnswer) {
     ? readActionEV(question?.evData, frequencyGrade.optimalAction)
     : null;
   const measuredEVLoss = selectedEV !== null && optimalEV !== null
-    ? Math.max(0, optimalEV - selectedEV)
+    ? roundMeasuredEvLoss(optimalEV, selectedEV)
     : null;
   const solverVerified = isVerifiedSolverQuestion(question);
 
@@ -238,7 +239,7 @@ export function gradeSolverDecision(question, selectedAnswer) {
     isCorrect: GOOD_CLASSIFICATIONS.has(frequencyGrade.classification),
     selectedFrequency: frequencyGrade.selectedFrequency,
     optimalFrequency: frequencyGrade.optimalFrequency,
-    evLoss: measuredEVLoss === null ? null : +measuredEVLoss.toFixed(3),
+    evLoss: measuredEVLoss,
     evLossMeasured: measuredEVLoss !== null,
     optimalAction: frequencyGrade.optimalAction,
     // Grouped answers use ids such as grouped_medium which deliberately do

@@ -235,7 +235,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         try {
             // Transient failures retry quietly (the receipt is idempotent);
             // a refusal or a failure that outlasts every retry is shown.
-            const saved = await persistReadWithRetry(() => request('mark-read', { conversationId: id, throughMessageId: boundary.last }),
+            const saved = await persistReadWithRetry(() => request('mark-read', { conversationId: id, throughMessageId: boundary.last, includeIssuerThreads: true }),
                 { stillWanted: () => current() && document.visibilityState === 'visible' });
             if (!saved.ok) {
                 // Nothing advanced: readThrough, badges and the receipt stay as
@@ -412,7 +412,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 const payableInvoice = !message.is_deleted && isDockPayableInvoice(message);
                 return <div key={message.id} data-message-id={message.id} className={`dock-message ${own ? 'dock-own' : ''}`}>
                     <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
-                        {message.is_deleted ? <em>Message Removed</em> : payableInvoice ? <DockInvoiceCard meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
+                        {message.is_deleted ? <em>Message Removed</em> : payableInvoice ? <DockInvoiceCard conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
                             : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
                             : media?.kind === 'audio' ? <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<audio src={media.url} controls /></>

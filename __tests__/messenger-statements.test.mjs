@@ -66,8 +66,13 @@ test('payment API uses verified receiving actor, keeps operation identity and re
     await handler({method:'POST',body:{action:'record',userId:'forged',payments:[payment]}},res);
     assert.equal(status,200);assert.equal(calls[0].args.p_user,'verified');assert.deepEqual(calls[0].args.p_items,[payment]);
     for(const amount of [0,-1,0.001,NaN,Infinity]) { await handler({method:'POST',body:{action:'record',payments:[{...payment,amount}]}},res);assert.equal(status,400); }
-    failure={code:'40001',message:'Invoice changed'};
-    await handler({method:'POST',body:{action:'record',payments:[payment]}},res);assert.equal(status,409);
+    for (const code of ['PT409', '40001', '23505']) {
+        failure = { code, message: 'Invoice changed' };
+        const before = calls.length;
+        await handler({ method:'POST', body:{ action:'record', payments:[payment] } }, res);
+        assert.equal(status, 409);
+        assert.equal(calls.length, before + 1);
+    }
     failure={code:'42501',message:'Not authorized'};
     await handler({method:'POST',body:{action:'status',invoiceId:payment.invoice_id}},res);assert.equal(status,403);
 });
@@ -85,6 +90,16 @@ test('all three club statement and legacy designs distinguish player results, ra
     for (const variant of ['overview', 'ledger', 'compact']) for (const legacy of [false, true]) {
         const html = clubHtml(clubDetails, variant, legacy);
         for (const text of ['Players Lost', '7,896.86', 'Cash Rake', '4,830.99', 'Tournament Rake', '323.82', 'Total Rake', '5,154.81', 'Full Weekly Net · Club Owes Union', '4,511.16', 'Invoice Unpaid · Club Owes Union', '1,253.62', 'Not An Additional Payment Request']) assert.ok(html.includes(text), `${variant}/${legacy}: ${text}`);
+    }
+});
+test('saved and delivered prospective statements collect only player results after rakeback', () => {
+    const collection = { version: 1, basis: 'player_result_plus_rakeback', player_win_loss: -236896.42,
+        rakeback_credit: 197480.26, net_before_advances: 39416.16 };
+    const details = { ...clubDetails, settlement: { ...clubDetails.settlement, weekly_collection: collection, remaining: 39000 }};
+    for (const delivered of [false, true]) {
+        const html = clubHtml(details, 'ledger', delivered);
+        for (const figure of ['236,896.42', '197,480.26', '39,416.16', '39,000.00']) assert.ok(html.includes(figure), figure);
+        assert.doesNotMatch(html, /Full Weekly Net|4,511.16|ECO/);
     }
 });
 test('winning clubs and even weeks use explicit result conventions, never the ECO sign', () => {

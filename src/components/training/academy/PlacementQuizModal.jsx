@@ -9,6 +9,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
+import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -65,6 +67,8 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   const [result, setResult] = useState(null);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -82,7 +86,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose?.();
+        closeRef.current?.();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -121,7 +125,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         prev.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -212,18 +216,22 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         paddingTop: 'calc(16px + env(safe-area-inset-top, 0px))',
         boxSizing: 'border-box',
       }}
-      onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose?.();
-      }}
     >
+      <button
+        type="button"
+        className={styles.backdropDismiss}
+        aria-hidden="true"
+        tabIndex={-1}
+        aria-label="Close Placement Check"
+        onClick={onClose}
+      />
       <div
+        className={`smarterdesign sd-panel ${styles.dialog}`}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="placement-quiz-modal-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(680px, 100%)',
           maxHeight: '90vh',
@@ -240,13 +248,14 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Compass size={20} color="#00D4FF" aria-hidden="true" />
             <h2 id="placement-quiz-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              60-Second Placement Check
+              Find Your Starting Chapter
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close placement modal"
+            className={styles.dialogClose}
+              aria-label="Close Placement Check"
             style={{
               minWidth: 44,
               minHeight: 44,
@@ -267,7 +276,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         {loading && (
           <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
             <Loader2 size={24} aria-hidden="true" />
-            <p style={{ marginTop: 8 }}>Loading 6 Diagnostic Questions...</p>
+            <p style={{ marginTop: 8 }}>Loading Your Questions…</p>
           </div>
         )}
 
@@ -278,7 +287,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
               Sign In Free To Take The 60-Second Server-Graded Placement Check And Automatically Unlock Phase 2 Or Phase 3 Based On Your Score.
             </p>
             <Link
-              href="/auth/login?redirect=/hub/training/academy"
+              href="/auth/login?redirect=/hub/poker-academy"
               style={{
                 minHeight: 46,
                 padding: '0 18px',
@@ -309,7 +318,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         {!loading && !error && !result && questions.length > 0 && (
           <div style={{ display: 'grid', gap: 16 }}>
             <p style={{ margin: 0, fontSize: 13.5, color: '#94A3B8' }}>
-              Answer 6 Quick Questions So We Can Place You At The Exact Phase That Fits Your Current Poker Knowledge.
+              Answer These Questions To Find A Starting Chapter. If You Are New To Poker, You Can Skip This Check And Start With Chapter 1.
             </p>
             {questions.map((q, idx) => (
               <div
@@ -321,6 +330,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                   border: '1px solid rgba(148,163,184,0.16)',
                 }}
               >
+                <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
                   {idx + 1}. {q.prompt}
                 </div>
@@ -331,6 +341,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
                         style={{
                           minHeight: 44,

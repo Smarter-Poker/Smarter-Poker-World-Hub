@@ -1,12 +1,42 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { formatInvoiceAmount, invoiceReceiptLine, paidHistoryDetail, paidHistoryHeadline } from '../../lib/invoiceDisplay.mjs';
+import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 export const PAID_HISTORY_PAGE = 25;
 
+function HistoryReceipt({ item, onChanged }) {
+    const [open, setOpen] = useState(false);
+    const [invoice, setInvoice] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const [revision, setRevision] = useState(0);
+    useEffect(() => {
+        if (!open) return;
+        let active = true;
+        setInvoice(null); setFailed(false);
+        receivablesRequest({ action: 'status', invoiceId: item.invoice_id }).then(({ ok, data }) => {
+            if (!active) return;
+            if (!ok || !data?.success || !data.invoice?.receipts?.some(receipt => receipt.receipt_id === item.receipt_id)) throw new Error();
+            setInvoice(data.invoice);
+        }).catch(() => { if (active) setFailed(true); });
+        return () => { active = false; };
+    }, [item.invoice_id, item.receipt_id, open, revision]);
+    if (!item.receipt_id) return null;
+    return <div>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}
+            style={{ background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer', padding: '5px 0', textDecoration: 'underline' }}>
+            {open ? 'Hide Receipt Details' : 'Receipt Details'}
+        </button>
+        {open && (failed ? <span role="alert">Receipt Unavailable. <button type="button" onClick={() => setRevision(n => n + 1)}>Retry</button></span>
+            : invoice ? <InvoiceReceiptDetails expanded row={invoice} selectedReceipt={item.receipt_id} request={receivablesRequest}
+                onChanged={() => { setRevision(n => n + 1); onChanged(); }} />
+            : <span role="status">Loading Receipt...</span>)}
+    </div>;
+}
+
 // Every Mark As Paid for this workspace, newest first, with who marked it and
 // when (Chicago time), so nobody argues later about whether it was paid.
-export default function PaidHistory({ clubId, theme: C, refreshSignal = 0 }) {
+export default function PaidHistory({ clubId, theme: C, refreshSignal = 0, onChanged = null }) {
     const [open, setOpen] = useState(false);
     const [rows, setRows] = useState([]);
     const [total, setTotal] = useState(null);
@@ -56,6 +86,7 @@ export default function PaidHistory({ clubId, theme: C, refreshSignal = 0 }) {
                 </div>
                 <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, overflowWrap: 'anywhere' }}>{invoiceReceiptLine(row)}</div>
                 {paidHistoryDetail(row) && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2, overflowWrap: 'anywhere' }}>{paidHistoryDetail(row)}</div>}
+                <HistoryReceipt item={row} onChanged={() => { if (onChanged) onChanged(); else void load(); }} />
             </li>)}</ul>
             {cursor && <button type="button" style={{ ...link, marginTop: 6 }} disabled={loading} onClick={() => void load({ more: true })}>{loading ? 'Loading...' : 'Show More'}</button>}
         </>}

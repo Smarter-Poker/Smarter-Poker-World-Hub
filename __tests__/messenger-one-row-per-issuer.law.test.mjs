@@ -50,3 +50,16 @@ test('Jarvis is not in Messenger: no sidebar row and no ?chat=jarvis deep link',
     const config = readFileSync(new URL('../next.config.js', import.meta.url), 'utf8');
     assert.doesNotMatch(config, /chat=jarvis/);
 });
+
+test('a renamed club uses its current name without retitling a union conversation', () => {
+    const scope = { id: 'club', name: 'KINGS CLUB' };
+    const thread = { scope_id: scope.id, recipient_id: ME, recipient_visible: true };
+    const accounting = new Map([
+        ['club-thread', { ...thread, issuer_type: 'club', issuer_id: scope.id }],
+        ['union-thread', { ...thread, issuer_type: 'union', issuer_id: 'union' }],
+    ]);
+    const rows = [{ id: 'club-thread', title: 'SHARK CLUB Accounting' }, { id: 'union-thread', title: 'Midway Union Accounting' }];
+    const selected = selectWorkspaceConversations(rows, accounting, ME, scope, 'invoices');
+    assert.deepEqual(selected.map(row => row.title), ['KINGS CLUB Accounting', 'Midway Union Accounting']);
+    assert.equal(rows[0].title, 'SHARK CLUB Accounting');
+});

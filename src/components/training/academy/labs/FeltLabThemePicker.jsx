@@ -108,8 +108,8 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
           aria-label="Close Table Look Picker"
           onClick={onClose}
           style={{
-            minHeight: 36,
-            minWidth: 36,
+            minHeight: 44,
+            minWidth: 44,
             padding: '4px 10px',
             borderRadius: 6,
             border: '1px solid rgba(148, 163, 184, 0.35)',

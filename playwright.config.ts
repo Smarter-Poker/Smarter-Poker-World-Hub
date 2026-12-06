@@ -255,11 +255,23 @@ export default defineConfig({
     {
       // Zero-to-Hero Poker Academy public + mocked-auth Chromium E2E suite.
       name: 'academy-chromium',
-      testMatch: /training-poker-academy\.spec\.ts$/,
+      testMatch: /(?:training-poker-academy|012-academy-home-first-step|033-academy-felt-lab-mobile-first-step)\.spec\.ts$/,
       fullyParallel: true,
       retries: 1,
       use: {
         ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      // Zero-to-Hero Poker Academy Mobile Safari / WebKit (iPhone 13) smoke suite.
+      name: 'academy-mobile-webkit',
+      testMatch: /training-poker-academy-mobile-webkit\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: {
+        ...devices['iPhone 13'],
         serviceWorkers: 'block',
         storageState: { cookies: [], origins: [] },
       },

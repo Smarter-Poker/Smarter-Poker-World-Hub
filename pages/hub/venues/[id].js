@@ -4296,6 +4296,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       }
                       style={{
                         padding: '5px 11px',
+                        minHeight: 44,
                         borderRadius: 999,
                         border: active ? '1px solid #22C55E' : '1px solid #334155',
                         background: active ? 'rgba(34, 197, 94, 0.18)' : '#1E293B',
@@ -4579,6 +4580,53 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 gameFormat="live"
                 compact
               />
+            </div>
+
+            <div style={{ margin: '0 0 18px' }}>
+              <Link
+                href="/hub/training/academy?walkthrough=1"
+                data-venue-academy-walkthrough="true"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '14px 16px',
+                  borderRadius: 6,
+                  background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(11, 18, 32, 0.94) 68%, rgba(56, 189, 248, 0.08) 100%)',
+                  border: '1px solid rgba(56, 189, 248, 0.34)',
+                  color: '#F8FAFC',
+                  textDecoration: 'none',
+                  minHeight: 48,
+                }}
+              >
+                <span style={{ display: 'grid', gap: 2, flex: '1 1 240px', minWidth: 0 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.05em', color: '#00D4FF' }}>
+                    Zero-To-Hero Poker Academy {'\u00B7'} Live Room Prep
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.35, color: '#F8FAFC' }}>
+                    First Time Playing Live? Take The 2-Min Casino Walkthrough &amp; Rack-To-Seat Checklist {'\u2192'}
+                  </span>
+                </span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    background: 'rgba(0, 212, 255, 0.16)',
+                    border: '1px solid rgba(0, 212, 255, 0.42)',
+                    color: '#BAE6FD',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Open Walkthrough
+                </span>
+              </Link>
             </div>
 
             <VenueMobileActionBar
@@ -6385,7 +6433,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .venue-row-report {
           display: inline-flex;
           align-items: center;
-          min-height: 32px;
+          min-height: 44px;
           margin-left: 8px;
           padding: 0 8px;
           background: none;
@@ -6600,7 +6648,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .bravo-live-updated {
           font-size:12px;
-          color: rgba(255, 255, 255, 0.4);
+          color: #86daff;
           font-style: italic;
         }
         .bravo-live-games-grid {

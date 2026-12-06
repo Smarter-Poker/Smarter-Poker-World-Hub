@@ -269,6 +269,13 @@ export function useHideOnScroll(enabled, resetKey) {
     // first flick counts. Any other scroller is seeded by settleOne at the
     // position its first event reports - see the note there; seeding a panel
     // at 0 when it is already scrolled invents travel nobody performed.
+    // Scroll anchoring can adjust a scroller that is already away from its
+    // start. From the top, growth and the reader's first swipe can coincide.
+    // Only consider matching movement and growth when anchoring is possible.
+    const browserAnchorsScroll =
+      typeof window.CSS === 'undefined' ||
+      typeof window.CSS.supports !== 'function' ||
+      window.CSS.supports('overflow-anchor', 'auto');
     const seed = (source, y) => {
       travel.set(source, { last: y, anchor: y, direction: 0, height: contentHeightOf(source) });
     };
@@ -350,7 +357,14 @@ export function useHideOnScroll(enabled, resetKey) {
       const moved = y - state.last;
       const grew = height - previousHeight;
       state.height = height;
-      if (previousHeight > 0 && grew !== 0 && moved !== 0 && Math.abs(moved - grew) <= 1) {
+      if (
+        browserAnchorsScroll &&
+        state.last > 0 &&
+        previousHeight > 0 &&
+        grew !== 0 &&
+        moved !== 0 &&
+        Math.abs(moved - grew) <= 1
+      ) {
         state.last = y;
         state.anchor = y;
         state.direction = 0;

@@ -25,6 +25,7 @@
  */
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { CLUB_ARENA_SEAT_LAYOUTS as ARENA_SEAT_RINGS, clubArenaChipPosition, clubArenaDealerPosition, seatPodPx } from '../../lib/training/clubArenaTableGeometry.mjs';
 import { RotateCcw, Pencil, X as XIcon, Check, Minus, Plus, Sparkles } from 'lucide-react';
 import { T, F, R, Z, usePrefersReducedMotion } from './paTokens';
 import {
@@ -130,18 +131,22 @@ const FOUR_COLOR_SUIT = { s: '#111827', h: '#C81E2B', d: '#0F52BA', c: '#16794B'
 const TWO_COLOR_SUIT = { s: '#111827', h: '#C81E2B', d: '#C81E2B', c: '#111827' };
 const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
+export const WinningCardsContext = React.createContext(null);
+
 export function TableCard({ card, style = {}, deckStyle = '4color' }) {
     // Tier 0: Club Arena 4-color WebP deck (/hub/club-arena/cards/4color/...) or 2-color (/cards/...)
     // Tier 1: World Hub bundled PNG deck (/cards/...)
     // Tier 2: Crisp typography fallback
     const [fallbackTier, setFallbackTier] = useState(0);
     const raw = typeof card === 'string' ? card.trim() : '';
+    const winningCards = React.useContext(WinningCardsContext);
+    const winning = winningCards?.includes(raw);
 
     useEffect(() => { setFallbackTier(0); }, [raw, deckStyle]);
 
     if (!raw) return null;
 
-    const rankChar = raw[0]?.toUpperCase();
+    const rankChar = raw.slice(0, -1).toUpperCase().replace(/^10$/, 'T');
     const suitChar = raw[raw.length - 1]?.toLowerCase();
     const suitName = SUIT_MAP[suitChar];
     const rankName = RANK_MAP[rankChar];
@@ -157,6 +162,7 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
         overflow: 'hidden', border: '1px solid rgba(15, 23, 42, 0.24)',
         boxSizing: 'border-box',
         ...style,
+        ...(winningCards && (winning ? { outline: '3px solid #b3e8ff', outlineOffset: 1 } : { opacity: 0.42 })),
     };
 
     if (showTextFallback) {
@@ -169,8 +175,8 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
                 color: suitColor,
                 fontWeight: 900, lineHeight: 1,
                 fontFamily: "'Inter',-apple-system,sans-serif",
-            }} aria-label={raw} data-arena-card={raw}>
-                <span style={{ fontSize: Math.max(12, Math.round(h * 0.34)) }}>{rankChar || '?'}</span>
+            }} aria-label={raw} data-arena-card={raw} data-winning-card={winning}>
+                <span style={{ fontSize: Math.max(12, Math.round(h * 0.34)) }}>{rankChar === 'T' ? '10' : rankChar || '?'}</span>
                 <span style={{ fontSize: Math.max(12, Math.round(h * 0.28)) }}>{SUIT_SYMBOL[suitChar] || '?'}</span>
             </span>
         );
@@ -180,7 +186,7 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
         ? (resolveArenaCardUrl(suitName, rankName, deckStyle) || `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`)
         : `/cards/${suitName}_${rankName}.png`;
     return (
-        <span style={{ ...wrapperStyle, display: 'inline-block' }} data-arena-card={raw}>
+        <span style={{ ...wrapperStyle, display: 'inline-block' }} data-arena-card={raw} data-winning-card={winning}>
             <img
                 src={imagePath}
                 alt={raw}
@@ -201,11 +207,11 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
     );
 }
 
-function ArenaCardBackFan({ cardBackUrl, w = 22, h = 31, side = 'right', count = 2 }) {
+function ArenaCardBackFan({ cardBackUrl, w = 22, h = 31, side = 'right', count = 2, avatarSize }) {
     const [useFallback, setUseFallback] = useState(false);
     useEffect(() => { setUseFallback(false); }, [cardBackUrl]);
     const src = useFallback ? '/cards/back.webp' : (cardBackUrl || resolveArenaCardBackUrl());
-    const cardCount = Math.max(2, Math.min(4, count));
+    const cardCount = Math.max(2, Math.min(6, count));
     const cardStyle = (rot, ml) => ({
         width: w, height: h, borderRadius: 3, overflow: 'hidden',
         border: '1px solid rgba(201, 223, 240, 0.45)',
@@ -218,10 +224,11 @@ function ArenaCardBackFan({ cardBackUrl, w = 22, h = 31, side = 'right', count =
     return (
         <span
             aria-hidden="true"
+            data-arena-card-backs="true"
             style={{
                 position: 'absolute',
-                top: 4,
-                ...(side === 'left' ? { right: 'calc(100% - 6px)' } : { left: 'calc(100% - 6px)' }),
+                top: avatarSize * 0.58,
+                [side]: `calc(50% - ${avatarSize * 0.57}px)`,
                 display: 'inline-flex',
                 alignItems: 'center',
                 pointerEvents: 'none',
@@ -229,8 +236,7 @@ function ArenaCardBackFan({ cardBackUrl, w = 22, h = 31, side = 'right', count =
             }}
         >
             {Array.from({ length: cardCount }).map((_, idx) => {
-                const spread = cardCount === 2 ? [-9, 9] : [-12, -4, 4, 12];
-                const rot = spread[idx] ?? 0;
+                const rot = (idx / (cardCount - 1) - 0.5) * (cardCount === 2 ? 18 : 24);
                 const ml = idx === 0 ? 0 : -Math.round(w * (cardCount > 2 ? 0.58 : 0.42));
                 return (
                     <span key={idx} style={cardStyle(rot, ml)}>
@@ -295,42 +301,21 @@ function ArenaChipStackIcon({ size = 16 }) {
 // Hero at slot 0 (bottom-center on the rail), villains distributed on the
 // rail completely clear of the community board band (y: 38..54%).
 // ═══════════════════════════════════════════════════════════════════════════
-const ARENA_SEAT_RINGS = {
-    2: [
-        { x: 50, y: 86, dealer: { x: 35, y: 74 }, chip: { x: 50, y: 72 }, cardSide: 'right' },
-        { x: 50, y: 12, dealer: { x: 64, y: 23 }, chip: { x: 50, y: 24 }, cardSide: 'right' },
-    ],
-    3: [
-        { x: 50, y: 86, dealer: { x: 35, y: 74 }, chip: { x: 50, y: 72 }, cardSide: 'right' },
-        { x: 17, y: 23, dealer: { x: 30, y: 31 }, chip: { x: 31, y: 28 }, cardSide: 'right' },
-        { x: 83, y: 23, dealer: { x: 70, y: 31 }, chip: { x: 69, y: 28 }, cardSide: 'left' },
-    ],
-    4: [
-        { x: 50, y: 86, dealer: { x: 35, y: 74 }, chip: { x: 50, y: 72 }, cardSide: 'right' },
-        { x: 14, y: 67, dealer: { x: 29, y: 64 }, chip: { x: 32, y: 64 }, cardSide: 'right' },
-        { x: 50, y: 12, dealer: { x: 64, y: 23 }, chip: { x: 50, y: 24 }, cardSide: 'right' },
-        { x: 86, y: 67, dealer: { x: 71, y: 64 }, chip: { x: 68, y: 64 }, cardSide: 'left' },
-    ],
-    5: [
-        { x: 50, y: 86, dealer: { x: 35, y: 74 }, chip: { x: 50, y: 72 }, cardSide: 'right' },
-        { x: 14, y: 68, dealer: { x: 29, y: 65 }, chip: { x: 32, y: 65 }, cardSide: 'right' },
-        { x: 22, y: 18, dealer: { x: 34, y: 27 }, chip: { x: 35, y: 25 }, cardSide: 'right' },
-        { x: 78, y: 18, dealer: { x: 66, y: 27 }, chip: { x: 65, y: 25 }, cardSide: 'left' },
-        { x: 86, y: 68, dealer: { x: 71, y: 65 }, chip: { x: 68, y: 65 }, cardSide: 'left' },
-    ],
-    6: [
-        { x: 50, y: 86, dealer: { x: 35, y: 74 }, chip: { x: 50, y: 72 }, cardSide: 'right' },
-        { x: 14, y: 68, dealer: { x: 29, y: 65 }, chip: { x: 32, y: 65 }, cardSide: 'right' },
-        { x: 14, y: 24, dealer: { x: 29, y: 31 }, chip: { x: 31, y: 29 }, cardSide: 'right' },
-        { x: 50, y: 12, dealer: { x: 64, y: 23 }, chip: { x: 50, y: 24 }, cardSide: 'right' },
-        { x: 86, y: 24, dealer: { x: 71, y: 31 }, chip: { x: 69, y: 29 }, cardSide: 'left' },
-        { x: 86, y: 68, dealer: { x: 71, y: 65 }, chip: { x: 68, y: 65 }, cardSide: 'left' },
-    ],
-};
-
-function getArenaSeatRing(maxSeats) {
-    const clamped = Math.max(2, Math.min(6, maxSeats));
-    return ARENA_SEAT_RINGS[clamped] || ARENA_SEAT_RINGS[6];
+function getArenaSeatRing(maxSeats, tableWidth) {
+    const count = Math.max(2, Math.min(9, maxSeats));
+    const scaler = { w: tableWidth, h: tableWidth * (count > 6 ? 1000 : 960) / 605 };
+    // The embedded table owns both the room and the skin. Place the measured
+    // Arena rail (and its chip / button coordinates) within its seat-safe frame.
+    const project = ({ x, y }) => ({ x: 50 + (x - 50) * 0.79, y: 12 + (y - 5) * 74 / 95 });
+    return ARENA_SEAT_RINGS[count].map((seat, index) => {
+        const pod = seatPodPx(tableWidth, index === 0);
+        return {
+            ...project(seat),
+            chip: project(clubArenaChipPosition(seat, scaler, pod)),
+            dealer: project(clubArenaDealerPosition(seat, scaler, pod)),
+            cardSide: seat.x < 50 ? 'left' : 'right',
+        };
+    });
 }
 
 function actionBadgeTone(label) {
@@ -424,7 +409,7 @@ function BoardCardItem({ card, i, onRemove, onTap, w, h, editMode, reduce, deckS
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleTap(); }
                 if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); handleRemove(); }
             }}
-            initial={reduce ? { opacity: 0 } : { y: -14, opacity: 0, scale: 0.65 }}
+            initial={reduce ? false : { y: -14, opacity: 0, scale: 0.65 }}
             animate={reduce ? { opacity: 1 } : { y: 0, opacity: 1, scale: 1 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 200, damping: 16, delay: i * 0.05 }}
             style={{ position: 'relative', cursor: readOnly ? 'default' : 'pointer', ...NO_SELECT }}
@@ -454,7 +439,7 @@ function HeroCardItem({ card, i, totalCards, onRemove, onTap, w, h, editMode, re
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleTap(); }
                 if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); handleRemove(); }
             }}
-            initial={reduce ? { opacity: 0 } : { y: 14, opacity: 0, scale: 0.85 }}
+            initial={reduce ? false : { y: 14, opacity: 0, scale: 0.85 }}
             animate={reduce ? { opacity: 1 } : { y: 0, opacity: 1, scale: 1 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 18, delay: 0.08 + i * 0.06 }}
             style={{
@@ -522,6 +507,7 @@ export default function SandboxPokerTable({
     communityCards = [],
     pot = 0,
     heroPosition = 'BTN',
+    dealerPosition = 'BTN',
     heroStack = 100,
     villains = [],
     street = 'flop',
@@ -558,6 +544,9 @@ export default function SandboxPokerTable({
     onSwipeLeft,
     onSwipeRight,
     readOnly = false,
+    diagramOnly = false,
+    showDiagramPot = false,
+    renderSeatLabel = null,
     selectedBetPreset = null,
     onSelectBetPreset = null,
     stakesDisplay = 'bb',
@@ -615,12 +604,16 @@ export default function SandboxPokerTable({
     }, []);
 
     const u = tw / BASE_WIDTH;
-    const isPlo = variant === 'plo4' || variant === 'plo5' || variant === 'plo6';
-    const expectedHeroCardCount = variant === 'plo6' ? 6 : variant === 'plo5' ? 5 : variant === 'plo4' ? 4 : 2;
+    const isPlo = ['plo', 'plo4', 'plo5', 'plo6', 'plo8'].includes(variant);
+    const expectedHeroCardCount = variant === 'plo6' ? 6 : variant === 'plo5' ? 5 : isPlo ? 4 : 2;
     const heroCardScale = heroCards.length >= 5 ? 0.72 : heroCards.length >= 4 ? 0.80 : 1;
 
     // Club Arena ratios: villain avatar ~15.8% of table width, hero ~17.5%, board cards fit 5 across felt
-    const villainAvatarSize = Math.round(clamp(54 * u, 42, 66));
+    const fullRing = (villains?.length || 0) > 5;
+    const villainAvatarSize = Math.round(fullRing ? clamp(38 * u, 30, 44) : clamp(54 * u, 42, 66));
+    const seatPlateWidth = (isHero) => Math.round(fullRing && !isHero
+        ? clamp(65 * u, 56, 78)
+        : clamp(isHero ? 96 * u : 90 * u, 82, 114));
     const heroAvatarSize = Math.round(clamp(62 * u, 48, 76));
     const boardW = Math.round(clamp(38 * u, 30, 44));
     const boardH = Math.round(boardW * 1.4);
@@ -630,7 +623,7 @@ export default function SandboxPokerTable({
     const villainList = villains || [];
     const totalSeats = 1 + villainList.length;
     const maxSeats = Math.max(totalSeats, 2);
-    const seatRing = useMemo(() => getArenaSeatRing(maxSeats), [maxSeats]);
+    const seatRing = useMemo(() => getArenaSeatRing(maxSeats, tw), [maxSeats, tw]);
 
     const seatArr = useMemo(() => [
         {
@@ -645,8 +638,9 @@ export default function SandboxPokerTable({
             key: `villain_${i}`,
             villainIndex: i,
             name: v.position || `V${i + 1}`,
-            displayName: v.position || `V${i + 1}`,
-            stack: Number(v.stack) || 100,
+            displayName: v.displayName || v.position || `V${i + 1}`,
+            isOpen: Boolean(v.isOpen),
+            stack: v.stack != null && Number.isFinite(Number(v.stack)) ? Number(v.stack) : 100,
             archetype: v.archetype?.name || 'GTO Neutral',
             isHero: false,
             folded: Boolean(v.folded || lookupSeatMap(foldedSeats, `villain_${i}`, villainList.length)),
@@ -716,8 +710,8 @@ export default function SandboxPokerTable({
     const resolvedDealerButton = honorArenaLock
         ? arenaTheme.dealerButton
         : resolveArenaDealerButton(dealerButtonId || arenaTheme?.buttonId, arenaTheme?.themeId);
-    const dealerSeatIndex = seatArr.findIndex((s) => String(s.name || '').toUpperCase() === 'BTN');
-    const dealerSlot = dealerSeatIndex >= 0 ? seatRing[dealerSeatIndex] : seatRing[0];
+    const dealerSeatIndex = seatArr.findIndex((s) => String(s.name || '').toUpperCase() === dealerPosition);
+    const dealerSlot = dealerSeatIndex >= 0 ? seatRing[dealerSeatIndex] : diagramOnly ? null : seatRing[0];
 
     // Active acting seat & stack for Action Panel
     const activeSeat = seatArr.find((s) => isSeatKeyMatch(s.key, activeActorKey, villainList.length)) || seatArr[0];
@@ -754,14 +748,14 @@ export default function SandboxPokerTable({
         facingBetBb: callAmount,
         stakesDisplay,
     });
-    const liveStatusAnnouncement = `${streetLabel.charAt(0).toUpperCase() + streetLabel.slice(1)}, Pot ${potDisplayText}${activeSeat ? `, Turn ${activeSeat.displayName}` : ''}${callAmount > 0 ? `, Facing ${callDisplayText}` : ''}${hasEquity ? `, Win Chance ${equityValue.toFixed(1)} Percent` : ''}`;
+    const liveStatusAnnouncement = `${streetLabel.charAt(0).toUpperCase() + streetLabel.slice(1)}, Pot ${potDisplayText}${activeActorKey && activeSeat ? `, Turn ${activeSeat.displayName}` : ''}${callAmount > 0 ? `, Facing ${callDisplayText}` : ''}${hasEquity ? `, Win Chance ${equityValue.toFixed(1)} Percent` : ''}`;
 
     const heroPodShiftLeft = heroCards.length >= 5 ? 36 : heroCards.length >= 4 ? 40 : null;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
             {/* Accessible screen-reader live region for pot, street, and equity updates */}
-            <div
+            {!diagramOnly && <div
                 className="pa-vh"
                 role="status"
                 aria-live="polite"
@@ -778,7 +772,7 @@ export default function SandboxPokerTable({
                 }}
             >
                 {liveStatusAnnouncement}
-            </div>
+            </div>}
 
             {/* Prominent Top-Of-Table Quick Start Guide Banner (Non-Blocking Above Felt) */}
             {!readOnly && showCoachMarks && (
@@ -868,7 +862,7 @@ export default function SandboxPokerTable({
                     width: '100%',
                     maxWidth: 'min(100%, 420px)',
                     margin: '0 auto',
-                    aspectRatio: '605 / 960',
+                    aspectRatio: fullRing ? '605 / 1000' : '605 / 960',
                     overflow: 'hidden',
                     zIndex: 0,
                     isolation: 'isolate',
@@ -925,26 +919,9 @@ export default function SandboxPokerTable({
                 </picture>
 
                 {/* Authentic Club Arena felt brand lettermark */}
-                <div
-                    aria-hidden="true"
-                    style={{
-                        position: 'absolute',
-                        top: '36.5%',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        zIndex: 1,
-                        pointerEvents: 'none',
-                        color: 'rgba(255, 255, 255, 0.14)',
-                        fontSize: Math.max(12, Math.round(13 * u)),
-                        fontWeight: 900,
-                        letterSpacing: '0.24em',
-                        textTransform: 'uppercase',
-                        whiteSpace: 'nowrap',
-                        fontFamily: "'Rajdhani', 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif",
-                    }}
-                >
-                    SMARTER.POKER
-                </div>
+                <img src="/images/academy/arena-felt-wordmark.webp" data-arena-wordmark="true" alt="" aria-hidden="true"
+                    style={{ position: 'absolute', top: '53%', left: '50%', transform: 'translateX(-50%)',
+                        width: '39%', height: 'auto', opacity: 0.62, zIndex: 1, pointerEvents: 'none' }} />
 
                 {/* Reset & Edit Corner Controls (44x44 metallic bezels, hidden in readOnly mode) */}
                 {!readOnly && onReset && (
@@ -995,10 +972,10 @@ export default function SandboxPokerTable({
                 )}
 
                 {/* Club Arena Pot Capsule positioned ABOVE the community cards (PotDisplay.css 1:1) */}
-                <div
+                {(!diagramOnly || showDiagramPot) && (<div
                     style={{
                         position: 'absolute',
-                        top: '29.5%',
+                        top: streetBets && Object.values(streetBets).some((amount) => amount > 0) ? '35%' : '29.5%',
                         left: '50%',
                         transform: 'translate(-50%, -50%)',
                         zIndex: Z.felt,
@@ -1085,7 +1062,7 @@ export default function SandboxPokerTable({
                             </span>
                         </motion.div>
                     )}
-                </div>
+                </div>)}
 
                 {/* Club Arena Community Board Lane centered at 45.5% across the felt */}
                 {communityCards.length > 0 ? (
@@ -1095,7 +1072,7 @@ export default function SandboxPokerTable({
                             position: 'absolute', top: '45.5%', left: '50%',
                             transform: 'translate(-50%, -50%)', display: 'flex', alignItems: 'center',
                             gap: Math.max(3, Math.round(4 * u)), zIndex: Z.felt,
-                            maxWidth: '90%',
+                            width: boardW * 5 + 4 * Math.max(3, Math.round(4 * u)), maxWidth: '90%',
                         }}
                     >
                         {communityCards.map((cardVal, i) => (
@@ -1159,8 +1136,8 @@ export default function SandboxPokerTable({
                 ) : null}
 
                 {/* Street / SPR / Equity + Pot Odds / MDF HUD capsule cleanly below the community board */}
-                <div style={{
-                    position: 'absolute', top: '57%', left: '50%',
+                {!diagramOnly && (<div style={{
+                    position: 'absolute', top: '61%', left: '50%',
                     transform: 'translate(-50%, -50%)', zIndex: 5, textAlign: 'center',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                     pointerEvents: 'none',
@@ -1224,7 +1201,7 @@ export default function SandboxPokerTable({
                             {equityLabel}
                         </div>
                     )}
-                </div>
+                </div>)}
 
                 {/* Club Arena Dealer Button (`D`) ON THE FELT inboard of BTN seat */}
                 {dealerSlot?.dealer && (
@@ -1262,14 +1239,21 @@ export default function SandboxPokerTable({
                     const betAmt = Number(lookupSeatMap(streetBets, seat.key, villainList.length) || 0);
                     const chipPos = seatRing[idx]?.chip;
                     if (!(betAmt > 0) || !chipPos) return null;
+                    // Wager labels have variable width. On the upper side rails
+                    // anchor their outer edge clear of the player's nameplate.
+                    const upperSide = seatRing[idx].y < 31 && seatRing[idx].x !== 50;
+                    const leftSide = seatRing[idx].x < 50;
+                    const chipLeft = upperSide
+                        ? `calc(${seatRing[idx].x}% ${leftSide ? '+' : '-'} ${seatPlateWidth(seat.isHero) / 2 + 4}px)`
+                        : `${chipPos.x}%`;
                     return (
                         <div
                             key={`bet-wrap-${seat.key}`}
                             style={{
                                 position: 'absolute',
-                                top: `${chipPos.y}%`,
-                                left: `${chipPos.x}%`,
-                                transform: 'translate(-50%, -50%)',
+                                top: `${upperSide ? seatRing[idx].y : chipPos.y}%`,
+                                left: chipLeft,
+                                transform: upperSide ? `translate(${leftSide ? 0 : -100}%, -50%)` : 'translate(-50%, -50%)',
                                 zIndex: Z.felt,
                                 pointerEvents: 'none',
                             }}
@@ -1306,8 +1290,16 @@ export default function SandboxPokerTable({
                 {/* Club Arena Stacked Seat Pods (Avatar ON TOP + Frosted Plate BELOW, 1:1 SeatSlot.css) */}
                 {seatArr.slice(0, seatRing.length).map((seat, idx) => {
                     const slot = seatRing[idx];
+                    if (seat.isOpen) return (
+                        <span key={seat.key} data-arena-seat="open" style={{
+                            position: 'absolute', left: `${slot.x}%`, top: `${slot.y}%`,
+                            transform: 'translate(-50%, -50%)', padding: '4px 7px',
+                            border: '1px solid #687b8e', borderRadius: 8,
+                            background: '#101e2c', color: '#c5d4e3', fontSize: 12,
+                        }}>Open Seat</span>
+                    );
                     const avSize = seat.isHero ? heroAvatarSize : villainAvatarSize;
-                    const plateMinW = Math.round(clamp(seat.isHero ? 96 * u : 90 * u, 82, 114));
+                    const plateMinW = seatPlateWidth(seat.isHero);
                     const isTurn = !seat.folded && isSeatKeyMatch(seat.key, activeActorKey, villainList.length);
                     const seatActionLabel = lookupSeatMap(seatActions, seat.key, villainList.length);
                     const badgeText = seat.folded ? 'FOLDED' : (seatActionLabel ? String(seatActionLabel).toUpperCase() : null);
@@ -1336,7 +1328,7 @@ export default function SandboxPokerTable({
                             }}
                         >
                             <motion.div
-                                initial={reduce ? { opacity: 0 } : { scale: 0.7, opacity: 0 }}
+                                initial={reduce ? false : { scale: 0.7, opacity: 0 }}
                                 animate={reduce ? { opacity: 1 } : { scale: 1, opacity: 1 }}
                                 transition={reduce ? { duration: 0 } : { delay: idx * 0.05 }}
                                 role={canTapVillain ? 'button' : undefined}
@@ -1366,16 +1358,17 @@ export default function SandboxPokerTable({
                                             cards={seatShowdownCards}
                                             w={Math.round(clamp(25 * u, 21, 30))}
                                             h={Math.round(clamp(35 * u, 29, 42))}
-                                            side={slot.cardSide}
+                                            side={slot.x > 50 ? 'left' : 'right'}
                                             deckStyle={deckStyle}
                                         />
-                                    ) : (
+                                    ) : !seat.folded && (
                                         <ArenaCardBackFan
                                             cardBackUrl={resolvedCardBackUrl}
+                                            avatarSize={avSize}
                                             w={Math.round(clamp(18 * u, 15, 22))}
                                             h={Math.round(clamp(25 * u, 21, 31))}
                                             side={slot.cardSide}
-                                            count={isPlo ? 4 : 2}
+                                            count={expectedHeroCardCount}
                                         />
                                     )
                                 )}
@@ -1414,7 +1407,7 @@ export default function SandboxPokerTable({
                                 </div>
 
                                 {/* Overlapping Dark Frosted Nameplate Pill BELOW avatar (SeatSlot.css .seat__info) */}
-                                <div style={{
+                                {renderSeatLabel ? renderSeatLabel(idx) : (<div style={{
                                     position: 'relative',
                                     zIndex: 3,
                                     width: '100%',
@@ -1440,7 +1433,7 @@ export default function SandboxPokerTable({
                                     }}>
                                         {seat.displayName}
                                     </div>
-                                    {seat.isHero && !readOnly && typeof onTapHeroStack === 'function' ? (
+                                    {!diagramOnly && (seat.isHero && !readOnly && typeof onTapHeroStack === 'function' ? (
                                         <button
                                             type="button"
                                             data-no-swipe="true"
@@ -1474,8 +1467,8 @@ export default function SandboxPokerTable({
                                         }}>
                                             {formatStakeAmount(seat.stack, stakesDisplay)}
                                         </div>
-                                    )}
-                                    {!seat.isHero && seat.archetype && (
+                                    ))}
+                                    {!diagramOnly && !seat.isHero && seat.archetype && (
                                         <div style={{
                                             fontSize: 12, fontWeight: 600, lineHeight: 1.15, marginTop: 1,
                                             color: '#9EB4C8',
@@ -1506,7 +1499,7 @@ export default function SandboxPokerTable({
                                             </span>
                                         </div>
                                     )}
-                                </div>
+                                </div>)}
 
                                 {/* Club Arena Hero Hole Cards: directly to the RIGHT of Hero pod (supports 2, 4, 5, 6 cards) */}
                                 {seat.isHero && (
@@ -1556,7 +1549,7 @@ export default function SandboxPokerTable({
                                                 WebkitTapHighlightColor: 'transparent',
                                             }}
                                         >
-                                            {Array.from({ length: Math.min(expectedHeroCardCount, 4) }).map((_, cIdx) => (
+                                            {Array.from({ length: expectedHeroCardCount }).map((_, cIdx) => (
                                                 <span key={cIdx} style={{
                                                     display: 'flex', width: heroW, height: heroH, borderRadius: 6,
                                                     border: '2px dashed rgba(99,231,255,0.52)',

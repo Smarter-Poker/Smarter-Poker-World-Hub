@@ -33,6 +33,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
 import { estimateWaitMinutes } from '../../lib/social/clubLiveSnapshot.mjs';
+import { applyRealtimeFloorDelta } from '../../lib/social/realtimeFloorPatch.mjs';
+import LivePromoTickerBar from './LivePromoTickerBar';
 
 export default function LiveClubFloorPanel({
   page,
@@ -61,6 +63,10 @@ export default function LiveClubFloorPanel({
   const [bankrollBusy, setBankrollBusy] = useState(false);
   const [bankrollNotice, setBankrollNotice] = useState('');
   const [fetchedFriends, setFetchedFriends] = useState(null);
+  const [interestBusy, setInterestBusy] = useState(false);
+  const [interestNotice, setInterestNotice] = useState('');
+  const [interestGame, setInterestGame] = useState('PLO');
+  const [interestStakes, setInterestStakes] = useState('2/5');
   const realtimeDebounceRef = useRef(null);
 
   const effectiveFloor = liveFloorOverride || floorData || {};
@@ -135,14 +141,32 @@ export default function LiveClubFloorPanel({
       }, 350);
     };
 
+    const handleRealtimeDelta = (tableName) => (payload) => {
+      let needsRefresh = false;
+      setLiveFloorOverride((prev) => {
+        const base = prev || floorData;
+        if (!base) {
+          needsRefresh = true;
+          return prev;
+        }
+        const { floor: nextFloor, needsFullRefresh } = applyRealtimeFloorDelta(base, {
+          ...payload,
+          table: tableName,
+        });
+        if (needsFullRefresh) needsRefresh = true;
+        return nextFloor;
+      });
+      if (needsRefresh) scheduleRealtimeRefresh();
+    };
+
     const chName = `live-club-floor:${resolvedVenueId || resolvedPageId}:${compact ? 'compact' : 'full'}`;
     let ch = supabase.channel(chName);
     if (resolvedVenueId) {
       ch = ch
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_high_hands', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_tables'))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_table_sessions'))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_waitlist'))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_high_hands', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_high_hands'));
     }
     if (resolvedPageId) {
       ch = ch
@@ -155,7 +179,47 @@ export default function LiveClubFloorPanel({
       if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
       supabase.removeChannel(ch);
     };
-  }, [resolvedVenueId, resolvedPageId, compact, triggerFloorRefresh]);
+  }, [resolvedVenueId, resolvedPageId, compact, triggerFloorRefresh, floorData]);
+
+  const handleSignalInterest = async () => {
+    if (!resolvedVenueId) return;
+    if (!user) {
+      setInterestNotice('Sign In To Request A Game Tonight.');
+      return;
+    }
+    setInterestBusy(true);
+    setInterestNotice('');
+    try {
+      const token = (await getFreshAccessToken()) || getAccessToken();
+      if (!token) {
+        setInterestNotice('Sign In To Request A Game Tonight.');
+        return;
+      }
+      const res = await fetch('/api/social/pages/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'signal_interest',
+          venue_id: resolvedVenueId,
+          game_type: interestGame,
+          stakes: interestStakes,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setInterestNotice(json?.error || 'Could Not Record Interest.');
+      } else {
+        setInterestNotice(
+          `${json.interest_count} Player${json.interest_count === 1 ? '' : 's'} Interested In ${json.stakes} ${json.game_type}${json.ready_to_launch ? ' - Ready To Launch' : ''}`
+        );
+        triggerFloorRefresh();
+      }
+    } catch {
+      setInterestNotice('Network Error Recording Interest.');
+    } finally {
+      setInterestBusy(false);
+    }
+  };
 
   // Load existing alert watch status when signed in
   useEffect(() => {
@@ -481,6 +545,96 @@ export default function LiveClubFloorPanel({
             </div>
           )}
         </div>
+
+        {/* Live High Hand Countdown & Tournament Overlay Ticker */}
+        <div style={{ marginTop: 10 }}>
+          <LivePromoTickerBar
+            highHandTicker={effectiveFloor?.high_hand_ticker || summary?.high_hand_ticker || null}
+            tournaments={activeTournaments}
+          />
+        </div>
+
+        {/* Player-Driven Interest List ("Request A Game Tonight") & Waitlist Fairness */}
+        {resolvedVenueId && (
+          <div
+            data-testid="interest-signal-bar"
+            style={{
+              marginTop: 10,
+              padding: '8px 10px',
+              borderRadius: 8,
+              background: '#0B1324',
+              border: '1px solid #334155',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#22D3EE' }}>Request A Game Tonight</span>
+              <select
+                aria-label="Requested Game Type"
+                value={interestGame}
+                onChange={(e) => setInterestGame(e.target.value)}
+                style={{ padding: '4px 6px', borderRadius: 6, background: '#1E293B', border: '1px solid #334155', color: '#F8FAFC', fontSize: 11, fontWeight: 700 }}
+              >
+                <option value="PLO">PLO</option>
+                <option value="NLH">NLH</option>
+                <option value="MIXED">Mixed</option>
+                <option value="BIGO">Big O</option>
+              </select>
+              <select
+                aria-label="Requested Stakes"
+                value={interestStakes}
+                onChange={(e) => setInterestStakes(e.target.value)}
+                style={{ padding: '4px 6px', borderRadius: 6, background: '#1E293B', border: '1px solid #334155', color: '#F8FAFC', fontSize: 11, fontWeight: 700 }}
+              >
+                <option value="1/2">$1/2</option>
+                <option value="1/3">$1/3</option>
+                <option value="2/5">$2/5</option>
+                <option value="5/10">$5/10</option>
+              </select>
+              <button
+                type="button"
+                disabled={interestBusy}
+                onClick={handleSignalInterest}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: '#1877F2',
+                  color: '#FFFFFF',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {interestBusy ? 'Saving...' : 'Signal Interest'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: '#94A3B8' }}>
+              {effectiveFloor?.waitlist_fairness && (
+                <span>
+                  Queue Transparency: {effectiveFloor.waitlist_fairness.checked_in_priority_pct}% Checked-In Priority
+                </span>
+              )}
+              <a
+                href={`/display/${encodeURIComponent(String(page?.slug || page?.canonical_slug || page?.id || resolvedVenueId))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: '#34D399', fontWeight: 700, textDecoration: 'none' }}
+              >
+                Wall TV Board
+              </a>
+            </div>
+            {interestNotice && (
+              <div style={{ width: '100%', fontSize: 11, color: '#34D399', fontWeight: 700 }}>
+                {interestNotice}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Game/Stakes Pills + ETA + Friends Playing Here */}
         {(gamesSummary.length > 0 || friendsList.length > 0) && (

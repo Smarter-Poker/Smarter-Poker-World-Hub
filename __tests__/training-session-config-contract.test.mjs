@@ -10,7 +10,8 @@ import {
 } from '../src/lib/training/sessionConfigContract.mjs';
 import { isCustomTrainerConfig } from '../src/lib/training/trainerConfigMode.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
-import { resolvePresetForGame } from '../src/lib/training/trainingPresets.mjs';
+import { loadResumableTrainingSession, resolvePresetForGame, saveResumableTrainingSession, trainingLobbyReplayFocus } from '../src/lib/training/trainingPresets.mjs';
+import { generateCuratedPokerConceptBatch } from '../src/lib/training/curatedPokerConcepts.js';
 
 const ROOT = process.cwd();
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -84,6 +85,61 @@ test('every catalog preset keeps signed catalog delivery with its default oppone
   const arena = read('pages/hub/training/arena/[gameId].js');
   assert.match(arena, /if \(!startsWithPreset\) return customLaunch\.config/);
   assert.match(arena, /\.\.\.resolvePresetForGame\(game\),\s*\.\.\.customLaunch\.config,\s*configType: 'catalog-preset'/);
+});
+
+test('the fixed-seat math presets launch from the seats on all 60 authored questions', () => {
+  for (const [gameId, heroPosition, villainPosition, oldSeat, family, stack] of [
+    ['mtt-023', 'BTN', 'BB', 'CO', 'mtt_9max_icm', 60],
+    ['cash-016', 'BB', 'CO', 'BTN', 'hu_cash', 100],
+  ]) {
+    const preset = resolvePresetForGame(gameId);
+    assert.equal(preset.heroPosition, heroPosition, gameId);
+    assert.equal(preset.villainPosition, villainPosition, gameId);
+    const questions = generateCuratedPokerConceptBatch({
+      gameId, level: 1, count: 60, positions: [preset.heroPosition],
+      gameConfig: { id: gameId, sourceOfTruth: 'PioSOLVER', pioGameType: family, pioStackDepth: stack, variant: preset.variant },
+    });
+    assert.equal(new Set(questions.map(q => q.id)).size, 60, gameId);
+    for (const { scenario } of questions) {
+      assert.equal(scenario.heroPosition, preset.heroPosition, gameId);
+      assert.equal(scenario.villainPosition, preset.villainPosition, gameId);
+    }
+    // The server must be able to distinguish an explicit target from catalog defaults.
+    const override = resolvePresetForGame(gameId, { heroPosition: oldSeat });
+    assert.equal(normalizeTrainingSessionConfig(override).heroPosition, oldSeat, gameId);
+  }
+});
+
+test('lobby Play Again migrates old automatic math seats and preserves explicit drill targets', (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const entries = new Map();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: {
+    localStorage: { getItem: key => entries.get(key), setItem: (key, value) => entries.set(key, value) },
+  } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'window', original);
+    else delete globalThis.window;
+  });
+  for (const [gameId, oldSeat, authoredSeat] of [['mtt-023', 'CO', 'BTN'], ['cash-016', 'BTN', 'BB']]) {
+    entries.set('sp-train-last-resumable-session-test', JSON.stringify({ gameId, heroPosition: oldSeat, scope: 'full', targetStreet: 'flop' }));
+    const previous = loadResumableTrainingSession('test');
+    const focus = trainingLobbyReplayFocus(previous);
+    assert.equal(focus.heroPosition, authoredSeat);
+    assert.equal(focus.targetStreet, undefined);
+    assert.equal(previous.preset.heroPosition, oldSeat);
+
+    const positions = `${oldSeat},${authoredSeat}`;
+    saveResumableTrainingSession({ gameId, heroPosition: oldSeat, targetPositions: positions, scope: 'street', targetStreet: 'turn' }, 'test');
+    const targeted = trainingLobbyReplayFocus(loadResumableTrainingSession('test'));
+    assert.equal(targeted.position, positions);
+    assert.equal(targeted.targetStreet, 'turn');
+
+    saveResumableTrainingSession({ gameId, heroPosition: oldSeat, targetPositions: oldSeat, scope: 'full' }, 'test');
+    const explicitSeat = trainingLobbyReplayFocus(loadResumableTrainingSession('test'));
+    assert.equal(explicitSeat.position, oldSeat);
+    assert.equal(explicitSeat.targetStreet, undefined);
+  }
+  assert.match(read('src/components/training/lobby/TrainingLobbyHeader.jsx'), /onPlayGame\(primaryGame, trainingLobbyReplayFocus\(continueTarget\)\)/);
 });
 
 test('direct difficulty selection always produces an engine-visible config', () => {

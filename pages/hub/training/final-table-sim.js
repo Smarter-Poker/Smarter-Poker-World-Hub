@@ -3,6 +3,7 @@
 // global header), so it mounts UniversalHeader itself, as blind-defense does.
 import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 
 export default function FinalTableSimPage() {
   return (
@@ -13,7 +14,10 @@ export default function FinalTableSimPage() {
         description="Play Final Table Spots And Review Each Decision Before The Next Hand."
         gameId="final-table-sim"
         gameHref="/hub/training/arena/final-table-sim?level=1&source=final-table-sim"
+        canonical="/hub/training/final-table-sim"
+        indexable={true}
       />
+      <HubPageSummary page="training-final-table-sim" />
     </>
   );
 }

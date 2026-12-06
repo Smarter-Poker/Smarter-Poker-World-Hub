@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_STAKES,
@@ -339,6 +340,7 @@ export default function PokerStakeDetailPage({ stake, otherStakes = [] }) {
           label={stake.name || stake.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="stakes" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-stake-${stake.slug}`}
