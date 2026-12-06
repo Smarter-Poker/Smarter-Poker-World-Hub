@@ -137,7 +137,7 @@ export default function handler(req) {
             )}
           </div>
           <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: '#7dd3fc' }}>
-            smarter.poker/hub/poker-near-me
+            Smarter.Poker Live Poker Rooms
           </div>
         </div>
       </div>
