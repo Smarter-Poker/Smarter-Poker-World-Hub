@@ -1384,7 +1384,7 @@ export const DAILY_HANDS = Object.freeze([
           {
             id: 'bet25',
             label: 'Bet 25% Pot (4BB)',
-            feedback: 'Sharp tournament sizing! At SPR ~1.2, a small 1/4-pot bet keeps all worse Aces, Nines, and pairs calling while setting up an easy turn jam.',
+            feedback: 'Sharp tournament sizing! At About 1.2 SPR, a small 1/4-pot bet keeps all worse Aces, Nines, and pairs calling while setting up an easy turn jam.',
           },
           {
             id: 'allin',
@@ -1394,7 +1394,7 @@ export const DAILY_HANDS = Object.freeze([
           {
             id: 'fold',
             label: 'Check-Fold',
-            feedback: 'You flopped Top Pair Top Kicker in a 3-bet pot with ~1.2 SPR - play for stacks!',
+            feedback: 'You flopped Top Pair Top Kicker in a 3-bet pot with About 1.2 SPR - play for stacks!',
           },
         ],
       },
@@ -1402,7 +1402,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Turn',
         potLabel: '23.3BB Pot',
         board: ['Ad', '9c', '4s', '2d'],
-        prompt: 'Cutoff calls your 4BB flop bet and checks the 2d turn. You have 14.5BB left (~62% pot).',
+        prompt: 'Cutoff calls your 4BB flop bet and checks the 2d turn. You have 14.5BB left (About 62% Pot).',
         optimalId: 'jam',
         choices: [
           {
@@ -1431,10 +1431,28 @@ export const DAILY_HANDS = Object.freeze([
   },
 ]);
 
-function getUtcDayContext(nowMs = Date.now()) {
-  const dayNumber = Math.floor(nowMs / 86400000);
-  const dateObj = new Date(dayNumber * 86400000);
-  const dateKey = dateObj.toISOString().slice(0, 10);
+function getChicagoDateKey(nowMs = Date.now()) {
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(nowMs));
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+  } catch {
+    // Fallback to UTC ISO slice if Intl timeZone is unavailable
+  }
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+function getChicagoDayContext(nowMs = Date.now()) {
+  const dateKey = getChicagoDateKey(nowMs);
+  const [year, month, day] = dateKey.split('-').map((n) => Number(n));
+  const dayNumber =
+    Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)
+      ? Math.floor(Date.UTC(year, month - 1, day) / 86400000)
+      : Math.floor(nowMs / 86400000);
   const handIndex = ((dayNumber % DAILY_HANDS.length) + DAILY_HANDS.length) % DAILY_HANDS.length;
   const puzzleNumber = Math.max(1, dayNumber - PUZZLE_EPOCH_OFFSET);
   return { dayNumber, dateKey, handIndex, puzzleNumber };
@@ -1464,7 +1482,7 @@ function saveDailyEntry(dateKey, entry) {
 export default function AcademyDailyHandCard() {
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme();
-  const [dayCtx, setDayCtx] = useState(() => getUtcDayContext());
+  const [dayCtx, setDayCtx] = useState(() => getChicagoDayContext());
   const [streetIdx, setStreetIdx] = useState(0);
   const [picks, setPicks] = useState([null, null, null]);
   const [isReplay, setIsReplay] = useState(false);
@@ -1475,7 +1493,7 @@ export default function AcademyDailyHandCard() {
   const hand = DAILY_HANDS[dayCtx.handIndex] || DAILY_HANDS[0];
 
   useEffect(() => {
-    const freshCtx = getUtcDayContext();
+    const freshCtx = getChicagoDayContext();
     setDayCtx(freshCtx);
     const savedMap = loadSavedDailyMap();
     const todaySaved = savedMap[freshCtx.dateKey];
@@ -1607,7 +1625,7 @@ export default function AcademyDailyHandCard() {
           >
             <Calendar size={14} aria-hidden="true" />
             <span>
-              Daily Academy Hand #{dayCtx.puzzleNumber} · {dayCtx.dateKey} UTC · {hand.level}
+              Daily Academy Hand #{dayCtx.puzzleNumber} · {dayCtx.dateKey} CT · {hand.level}
             </span>
           </div>
           <h2
@@ -1696,7 +1714,8 @@ export default function AcademyDailyHandCard() {
 
       <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
         <AcademyHandDiagram hero={hand.heroCards} heroPosition={hand.heroSeat}
-          board={activeStreet.board} acting theme={arenaTheme} fourColorDeck={prefs.fourColorDeck}
+          board={activeStreet.board} acting theme={arenaTheme}
+          fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck}
           opponents={activeStreet.board.length ? hand.postflopOpponents : hand.preflopOpponents} />
         <strong>{activeStreet.potLabel}</strong>
 

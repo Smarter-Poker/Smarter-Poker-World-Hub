@@ -32,6 +32,9 @@ import {
   requiredEquity,
   stackToPot,
 } from '../learn/pokerMath.js';
+import { DUEL_CODE_RE, normalizeDuelCode } from './duelContract.mjs';
+
+export { DUEL_CODE_RE, normalizeDuelCode };
 
 export const LEITNER_INTERVAL_DAYS = Object.freeze({
   1: 1,
@@ -417,11 +420,17 @@ export function computeNextRecommendedLesson({ completedLessonIds = new Set(), h
   return ALL_LESSONS[ALL_LESSONS.length - 1] || null;
 }
 
+export function chicagoCalendarYear(date = new Date()) {
+  return Number(chicagoDateString(date).slice(0, 4));
+}
+
 /**
  * Generate a deterministic-format, verifiable Graduation Certificate code
- * (e.g., SP-Z2H-2026-A9F4C2) using cryptographic randomness.
+ * (e.g., SP-Z2H-2026-A9F4C2) using cryptographic randomness in America/Chicago.
  */
-export function generateCertificateCode(year = new Date().getUTCFullYear()) {
+export function generateCertificateCode(yearOrDate = chicagoCalendarYear()) {
+  const year =
+    yearOrDate instanceof Date ? chicagoCalendarYear(yearOrDate) : yearOrDate;
   const token = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `SP-Z2H-${year}-${token}`;
 }
@@ -1395,12 +1404,31 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
 }
 
 /**
- * Summarize completed Interactive Lab & Felt Lab runs into personal-best records
- * and Tier 1-5 clearance state.
+ * Summarize completed Interactive Lab & Felt Lab runs into personal-best records,
+ * Tier 1-5 clearance state, and whether any lab was played today in America/Chicago.
  */
-export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
+export function summarizeAcademyLabRuns(labRuns = [], milestonesOrNow = [], maybeNow = undefined) {
+  let milestones = [];
+  let now = maybeNow;
+  if (Array.isArray(milestonesOrNow)) {
+    milestones = milestonesOrNow;
+  } else if (milestonesOrNow !== undefined && milestonesOrNow !== null) {
+    now = milestonesOrNow;
+  }
+
+  const parsedNow =
+    now instanceof Date
+      ? now
+      : now !== undefined && now !== null
+        ? new Date(now)
+        : new Date();
+  const todayChicago = Number.isNaN(parsedNow.getTime())
+    ? chicagoDateString(new Date())
+    : chicagoDateString(parsedNow);
+
   const bestByLab = {};
   const clearedTiers = new Set();
+  let labActiveToday = false;
 
   for (const run of labRuns || []) {
     const labId = String(run.lab_id || '').trim();
@@ -1409,6 +1437,18 @@ export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
     const total = Number(run.total_count || 0);
     const streak = Number(run.best_streak || 0);
     const tier = run.tier != null ? Number(run.tier) : null;
+
+    if (!labActiveToday && run.created_at) {
+      const rawCreated = String(run.created_at).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawCreated)) {
+        if (rawCreated === todayChicago) labActiveToday = true;
+      } else {
+        const createdDate = new Date(rawCreated);
+        if (!Number.isNaN(createdDate.getTime()) && chicagoDateString(createdDate) === todayChicago) {
+          labActiveToday = true;
+        }
+      }
+    }
 
     const prev = bestByLab[labId];
     if (
@@ -1440,6 +1480,7 @@ export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
 
   return {
     totalLabRuns: Array.isArray(labRuns) ? labRuns.length : 0,
+    labActiveToday: Boolean(labActiveToday),
     bestByLab,
     feltLabTiersCleared: [...clearedTiers].sort((a, b) => a - b),
     feltLabChampion: hasChampionMilestone || clearedTiers.has(5),

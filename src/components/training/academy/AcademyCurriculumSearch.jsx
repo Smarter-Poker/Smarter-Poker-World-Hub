@@ -34,7 +34,7 @@ const QUICK_CHIPS = Object.freeze([
 
 const GROUP_CAP = 6;
 
-export default function AcademyCurriculumSearch() {
+export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
   const [query, setQuery] = useState('');
   const trimmed = query.trim();
   const normalized = trimmed.toLowerCase();
@@ -142,13 +142,13 @@ export default function AcademyCurriculumSearch() {
             placeholder="Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)..."
             style={{
               width: '100%',
-              minHeight: 42,
+              minHeight: 44,
               padding: '0 12px 0 36px',
               borderRadius: 6,
               background: '#040D18',
               border: '1px solid rgba(0, 212, 255, 0.35)',
               color: '#F8FAFC',
-              fontSize: 13,
+              fontSize: 16,
               fontWeight: 600,
               outline: 'none',
               boxSizing: 'border-box',
@@ -162,7 +162,7 @@ export default function AcademyCurriculumSearch() {
             onClick={() => setQuery('')}
             aria-label="Clear Search Query"
             style={{
-              minHeight: 42,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -195,8 +195,8 @@ export default function AcademyCurriculumSearch() {
               onClick={() => setQuery(active ? '' : chip)}
               aria-pressed={active}
               style={{
-                minHeight: 32,
-                padding: '4px 10px',
+                minHeight: 44,
+                padding: '4px 12px',
                 borderRadius: 6,
                 border: active
                   ? '1px solid #00D4FF'
@@ -283,6 +283,7 @@ export default function AcademyCurriculumSearch() {
                         key={lesson.id}
                         href={`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`}
                         style={{
+                          minHeight: 44,
                           padding: '10px 12px',
                           borderRadius: 6,
                           background: '#06101F',
@@ -341,6 +342,7 @@ export default function AcademyCurriculumSearch() {
                         key={course.id}
                         href={`/hub/training/academy/${course.phaseId}/${course.id}`}
                         style={{
+                          minHeight: 44,
                           padding: '10px 12px',
                           borderRadius: 6,
                           background: '#06101F',
@@ -398,15 +400,21 @@ export default function AcademyCurriculumSearch() {
                     }}
                   >
                     {results.lingo.map((item) => (
-                      <div
+                      <button
                         key={item.slug}
+                        type="button"
+                        onClick={() => onOpenLingoTerm?.(item)}
                         style={{
+                          minHeight: 44,
                           padding: '10px 12px',
                           borderRadius: 6,
                           background: '#06101F',
-                          border: '1px solid rgba(96, 165, 250, 0.28)',
+                          border: '1px solid rgba(96, 165, 250, 0.34)',
                           display: 'grid',
                           gap: 4,
+                          textAlign: 'left',
+                          cursor: typeof onOpenLingoTerm === 'function' ? 'pointer' : 'default',
+                          color: '#F8FAFC',
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
@@ -424,10 +432,16 @@ export default function AcademyCurriculumSearch() {
                             {item.category}
                           </span>
                         </div>
-                        <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                        <p data-preserve-case="true" style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
                           {item.shortDef}
                         </p>
-                      </div>
+                        {typeof onOpenLingoTerm === 'function' && (
+                          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <span>Open In Poker Glossary</span>
+                            <ArrowRight size={12} aria-hidden="true" />
+                          </span>
+                        )}
+                      </button>
                     ))}
                   </div>
                 </div>

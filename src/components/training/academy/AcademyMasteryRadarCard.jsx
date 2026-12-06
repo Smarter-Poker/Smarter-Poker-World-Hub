@@ -67,12 +67,69 @@ function getSeverityStyle(severity) {
   };
 }
 
+const RADAR_AXES = Object.freeze([
+  { id: 'rules', label: 'Rules', shortLabel: 'Rules' },
+  { id: 'etiquette', label: 'Lingo & Etiquette', shortLabel: 'Lingo & Etiquette' },
+  { id: 'preflop_math', label: 'Preflop & Math', shortLabel: 'Preflop & Math' },
+  { id: 'postflop', label: 'Postflop Tactics', shortLabel: 'Postflop Tactics' },
+  { id: 'winning_mindset', label: 'Exploits & Mindset', shortLabel: 'Exploits & Mindset' },
+]);
+
+const RADAR_CX = 180;
+const RADAR_CY = 152;
+const RADAR_MAX_R = 96;
+const RADAR_RINGS = Object.freeze([25, 50, 85, 100]);
+
+function radarVertex(axisIndex, pct, radiusScale = RADAR_MAX_R) {
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  const angleRad = ((-90 + axisIndex * 72) * Math.PI) / 180;
+  const r = (clamped / 100) * radiusScale;
+  return {
+    x: Number((RADAR_CX + r * Math.cos(angleRad)).toFixed(2)),
+    y: Number((RADAR_CY + r * Math.sin(angleRad)).toFixed(2)),
+  };
+}
+
+function buildPentagonPoints(pct) {
+  return RADAR_AXES.map((_, idx) => {
+    const pt = radarVertex(idx, pct);
+    return `${pt.x},${pt.y}`;
+  }).join(' ');
+}
+
 export default function AcademyMasteryRadarCard({ progress = null }) {
   const arenaTheme = useClubArenaTableTheme();
 
   const pillarFreshness = useMemo(
     () => computePillarFreshness(progress),
     [progress]
+  );
+
+  const radarData = useMemo(() => {
+    const byId = new Map();
+    for (const p of pillarFreshness) {
+      const key = String(p.pillarId || p.id || '').toLowerCase();
+      byId.set(key, p);
+    }
+    return RADAR_AXES.map((axis, idx) => {
+      const match = byId.get(axis.id) || pillarFreshness[idx] || null;
+      const scorePct = Math.max(0, Math.min(100, Math.round(Number(match?.scorePct) || 0)));
+      const vertex = radarVertex(idx, scorePct);
+      const outer = radarVertex(idx, 100);
+      const labelPos = radarVertex(idx, 124);
+      return {
+        ...axis,
+        scorePct,
+        vertex,
+        outer,
+        labelPos,
+      };
+    });
+  }, [pillarFreshness]);
+
+  const livePolygonPoints = useMemo(
+    () => radarData.map((d) => `${d.vertex.x},${d.vertex.y}`).join(' '),
+    [radarData]
   );
 
   const behavioralLeaks = useMemo(
@@ -107,6 +164,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
 
   return (
     <section
+      id="pillars-h"
       aria-labelledby="mastery-radar-heading"
       style={{
         padding: 20,
@@ -185,14 +243,169 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
         </span>
       </div>
 
-      {/* 5-Pillar Freshness & Decay Grid */}
+      {/* 5-Axis SVG Pentagon Radar + 5-Pillar Freshness & Decay Grid */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))',
-          gap: 10,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+          gap: 16,
+          alignItems: 'stretch',
         }}
       >
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: 'rgba(6, 12, 24, 0.84)',
+            border: '1px solid rgba(0, 212, 255, 0.26)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <svg
+            viewBox="0 0 360 304"
+            role="img"
+            aria-label="5-Axis Mastery Pentagon Radar Across Rules, Lingo And Etiquette, Preflop And Math, Postflop Tactics, And Exploits And Mindset"
+            style={{ width: '100%', maxWidth: 360, height: 'auto', display: 'block', overflow: 'visible' }}
+          >
+            {/* Concentric Grid Pentagons at 25%, 50%, 85% (Graduation Target), 100% */}
+            {RADAR_RINGS.map((ringPct) => {
+              const isGradRing = ringPct === 85;
+              return (
+                <polygon
+                  key={`ring-${ringPct}`}
+                  points={buildPentagonPoints(ringPct)}
+                  fill={ringPct === 100 ? 'rgba(15, 23, 42, 0.45)' : 'none'}
+                  stroke={isGradRing ? '#10B981' : 'rgba(148, 163, 184, 0.26)'}
+                  strokeWidth={isGradRing ? '1.6' : '1'}
+                  strokeDasharray={isGradRing ? '5 4' : undefined}
+                />
+              );
+            })}
+
+            {/* Axis Spokes */}
+            {radarData.map((axis) => (
+              <line
+                key={`spoke-${axis.id}`}
+                x1={RADAR_CX}
+                y1={RADAR_CY}
+                x2={axis.outer.x}
+                y2={axis.outer.y}
+                stroke="rgba(148, 163, 184, 0.28)"
+                strokeWidth="1"
+              />
+            ))}
+
+            {/* Ring Scale Labels */}
+            <text x={RADAR_CX + 4} y={RADAR_CY - RADAR_MAX_R * 0.5 + 3} fill="#94A3B8" fontSize="9" fontWeight="700">
+              50%
+            </text>
+            <text x={RADAR_CX + 4} y={RADAR_CY - RADAR_MAX_R * 0.85 - 3} fill="#10B981" fontSize="9.5" fontWeight="800">
+              85% Pass
+            </text>
+
+            {/* Live Mastery Filled Polygon */}
+            <polygon
+              points={livePolygonPoints}
+              fill="rgba(0, 212, 255, 0.22)"
+              stroke="#00D4FF"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+
+            {/* Vertex Nodes & Axis Labels */}
+            {radarData.map((axis, idx) => {
+              const anchor =
+                idx === 0
+                  ? 'middle'
+                  : idx === 1 || idx === 2
+                    ? 'start'
+                    : 'end';
+              const dx = idx === 1 || idx === 2 ? 4 : idx === 3 || idx === 4 ? -4 : 0;
+              const dy = idx === 0 ? -6 : idx === 2 || idx === 3 ? 10 : 2;
+              return (
+                <g key={`node-${axis.id}`}>
+                  <circle
+                    cx={axis.vertex.x}
+                    cy={axis.vertex.y}
+                    r="4.5"
+                    fill="#00D4FF"
+                    stroke="#06101F"
+                    strokeWidth="1.8"
+                  />
+                  <text
+                    x={axis.labelPos.x + dx}
+                    y={axis.labelPos.y + dy}
+                    textAnchor={anchor}
+                    fill="#F8FAFC"
+                    fontSize="10.5"
+                    fontWeight="800"
+                  >
+                    {axis.shortLabel}
+                  </text>
+                  <text
+                    x={axis.labelPos.x + dx}
+                    y={axis.labelPos.y + dy + 13}
+                    textAnchor={anchor}
+                    fill={axis.scorePct >= 85 ? '#10B981' : '#00D4FF'}
+                    fontSize="10"
+                    fontWeight="800"
+                  >
+                    {axis.scorePct}%
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: 12,
+              fontSize: 11.5,
+              color: '#CBD5E1',
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: 3,
+                  background: 'rgba(0, 212, 255, 0.35)',
+                  border: '1.5px solid #00D4FF',
+                }}
+              />
+              <span>Live Mastery Polygon</span>
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 14,
+                  height: 0,
+                  borderTop: '2px dashed #10B981',
+                }}
+              />
+              <span style={{ color: '#86EFAC' }}>85% Graduation Ring</span>
+            </span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+            gap: 10,
+          }}
+        >
         {pillarFreshness.map((pillar) => {
           const hasStarted = pillar.scorePct > 0 || pillar.daysSinceActivity !== null;
           const isDecayed =
@@ -300,7 +513,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                 <Link
                   href={pillar.refresherHref}
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: '0 10px',
                     borderRadius: 6,
                     background: 'rgba(56, 189, 248, 0.16)',
@@ -316,13 +529,14 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                   }}
                 >
                   <Zap size={12} aria-hidden="true" />
-                  <span>90-Sec Refresher →</span>
+                  <span>90-Sec Refresher</span>
+                  <ArrowRight size={12} aria-hidden="true" />
                 </Link>
               ) : (
                 <Link
                   href={pillar.refresherHref}
                   style={{
-                    minHeight: 34,
+                    minHeight: 44,
                     padding: '0 10px',
                     borderRadius: 6,
                     background: 'rgba(255, 255, 255, 0.04)',
@@ -344,6 +558,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* Plain-English Leak Pattern Diagnosis */}
@@ -448,7 +663,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                   <Link
                     href={leak.reviewHref}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 10px',
                       borderRadius: 6,
                       background: 'rgba(0, 212, 255, 0.12)',
@@ -547,7 +762,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                 style={{
                   width: 12,
                   height: 12,
-                  borderRadius: '50%',
+                  borderRadius: 4,
                   background:
                     arenaTheme?.feltGradient ||
                     'linear-gradient(135deg, #166534 0%, #14532d 100%)',
@@ -563,7 +778,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
           </div>
         </div>
 
-        <Link
+        <a
           href="/hub/club-arena"
           style={{
             minHeight: 46,
@@ -582,7 +797,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
         >
           <span>Launch Club Arena</span>
           <ArrowRight size={15} aria-hidden="true" />
-        </Link>
+        </a>
       </div>
     </section>
   );

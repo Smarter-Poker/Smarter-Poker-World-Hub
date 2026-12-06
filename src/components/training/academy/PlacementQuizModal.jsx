@@ -17,6 +17,9 @@ import Link from 'next/link';
 import { X, Compass, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { authedFetch, getAccessToken, getAuthUser } from '../../../lib/authUtils';
 import { getLessonMetaById } from '../../../content/academy/curriculum';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
+import AcademyLessonCard from './AcademyLessonCard';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -57,7 +60,91 @@ function resolvePlacementAxis(item, idx) {
   );
 }
 
+function parsePlacementCard(code) {
+  const s = String(code || '').trim();
+  if (s.length === 3 && s.startsWith('10')) {
+    return { rank: 'T', suit: (s[2] || 's').toLowerCase() };
+  }
+  return {
+    rank: (s[0] || 'A').toUpperCase(),
+    suit: (s[1] || 's').toLowerCase(),
+  };
+}
+
+function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) {
+  if (!visual) return null;
+  const cardGroups = [
+    { label: 'Hero Hand', cards: visual.heroCards },
+    { label: 'Board', cards: visual.board },
+    { label: 'Opponent Hand', cards: visual.villainCards },
+  ].filter((g) => Array.isArray(g.cards) && g.cards.length > 0);
+  const hasMeta = Boolean(
+    visual.heroPosition || visual.pot != null || visual.bet != null || visual.caption
+  );
+  if (cardGroups.length === 0 && !hasMeta) return null;
+
+  return (
+    <div
+      style={{
+        marginBottom: 10,
+        padding: 10,
+        borderRadius: 6,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.22)',
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 12,
+        alignItems: 'center',
+      }}
+    >
+      {cardGroups.map((group) => (
+        <div key={group.label} style={{ display: 'grid', gap: 4 }}>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+            {group.label}
+          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {group.cards.map((cardCode, idx) => {
+              const { rank, suit } = parsePlacementCard(cardCode);
+              return (
+                <AcademyLessonCard
+                  key={`${cardCode}-${idx}`}
+                  rank={rank}
+                  suit={suit}
+                  fourColorDeck={fourColorDeck}
+                  colorBlindDeck={colorBlindDeck}
+                  size="small"
+                />
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {hasMeta && (
+        <div style={{ fontSize: 12.5, color: '#CBD5E1', display: 'grid', gap: 3 }}>
+          {visual.heroPosition && (
+            <div>
+              <strong style={{ color: '#00D4FF' }}>Seat:</strong> {visual.heroPosition}
+            </div>
+          )}
+          {visual.pot != null && (
+            <div>
+              <strong style={{ color: '#F8FAFC' }}>Pot:</strong> {visual.pot}
+            </div>
+          )}
+          {visual.bet != null && (
+            <div>
+              <strong style={{ color: '#F8FAFC' }}>Facing Bet:</strong> {visual.bet}
+            </div>
+          )}
+          {visual.caption && <div style={{ color: '#94A3B8' }}>{visual.caption}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
+  const [prefs] = useAcademyPrefs();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
@@ -65,10 +152,20 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
+  const questionRefs = useRef([]);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -141,6 +238,10 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
     }
     setNeedsSignIn(false);
     setLoading(true);
+    recordAcademyFunnelEvent('placement_start', {
+      phaseId: 'placement',
+      questionId: 'placement',
+    });
     authedFetch('/api/training/academy/assessment?type=placement&targetId=placement')
       .then(async (res) => {
         if (res.status === 401) {
@@ -154,11 +255,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         if (data?.success && Array.isArray(data.questions)) {
           setQuestions(data.questions);
         } else {
-          setError(data?.error || 'Could not load placement questions.');
+          setError(data?.error || 'Could Not Load Placement Questions.');
         }
       })
       .catch(() => {
-        if (active) setError('Could not load placement questions.');
+        if (active) setError('Could Not Load Placement Questions.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -189,13 +290,22 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
       });
       const data = await res.json();
       if (data?.success) {
+        const unlockedPhase = Math.max(
+          1,
+          Math.min(5, Number(data.placementResult?.unlockedPhase) || 1)
+        );
+        recordAcademyFunnelEvent('placement_complete', {
+          phaseId: `phase-${unlockedPhase}`,
+          questionId: 'placement',
+          result: 'complete',
+        });
         setResult(data);
         onCompleted?.(data);
       } else {
-        setError(data?.error || 'Could not grade placement check.');
+        setError(data?.error || 'Could Not Grade Placement Check.');
       }
     } catch {
-      setError('Network error while grading placement check.');
+      setError('Network Error While Grading Placement Check.');
     } finally {
       setSubmitting(false);
     }
@@ -214,6 +324,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         justifyContent: 'center',
         padding: 16,
         paddingTop: 'calc(16px + env(safe-area-inset-top, 0px))',
+        paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
         boxSizing: 'border-box',
       }}
     >
@@ -276,7 +387,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         {loading && (
           <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
             <Loader2 size={24} aria-hidden="true" />
-            <p style={{ marginTop: 8 }}>Loading Your Questions…</p>
+            <p style={{ marginTop: 8 }}>Loading Your Questions...</p>
           </div>
         )}
 
@@ -320,48 +431,119 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
             <p style={{ margin: 0, fontSize: 13.5, color: '#94A3B8' }}>
               Answer These Questions To Find A Starting Chapter. If You Are New To Poker, You Can Skip This Check And Start With Chapter 1.
             </p>
-            {questions.map((q, idx) => (
-              <div
-                key={q.id}
-                style={{
-                  padding: 14,
-                  borderRadius: 8,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(148,163,184,0.16)',
-                }}
-              >
-                <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
-                  {idx + 1}. {q.prompt}
+            {questions.map((q, idx) => {
+              const selectedOptionId = answers[q.id];
+              const axisLabel = resolvePlacementAxis({ questionId: q.id, conceptTag: q.conceptTag }, idx);
+              return (
+                <div
+                  key={q.id}
+                  ref={(el) => {
+                    questionRefs.current[idx] = el;
+                  }}
+                  style={{
+                    padding: 14,
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid rgba(148,163,184,0.16)',
+                  }}
+                >
+                  <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                      Axis {idx + 1} · {axisLabel}
+                    </span>
+                    {selectedOptionId && (
+                      <span style={{ fontSize: 11.5, fontWeight: 800, color: '#86EFAC' }}>
+                        Selection Saved
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
+                    {idx + 1}. {q.prompt}
+                  </div>
+                  <PlacementQuestionVisual
+                    visual={q.visual}
+                    fourColorDeck={Boolean(prefs?.fourColorDeck)}
+                    colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
+                  />
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {q.options.map((opt) => {
+                      const selected = selectedOptionId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
+                          style={{
+                            minHeight: 44,
+                            padding: '8px 12px',
+                            borderRadius: 8,
+                            border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
+                            background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.02)',
+                            color: '#F1F5F9',
+                            fontSize: 13,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedOptionId && (
+                    <div
+                      style={{
+                        marginTop: 10,
+                        padding: '10px 12px',
+                        borderRadius: 6,
+                        background: 'rgba(0, 212, 255, 0.08)',
+                        border: '1px solid rgba(0, 212, 255, 0.28)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <span data-preserve-case="true" style={{ fontSize: 12.5, color: '#CBD5E1', flex: '1 1 220px' }}>
+                        {q.explanation ||
+                          `Recorded For ${axisLabel}. Full Right/Wrong Breakdown Appears Immediately After Grading.`}
+                      </span>
+                      {idx < questions.length - 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            questionRefs.current[idx + 1]?.scrollIntoView?.({
+                              behavior: 'smooth',
+                              block: 'center',
+                            })
+                          }
+                          style={{
+                            minHeight: 44,
+                            padding: '0 12px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(0, 212, 255, 0.45)',
+                            background: '#06101F',
+                            color: '#BAE6FD',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <span>Next Question</span>
+                          <ArrowRight size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div style={{ display: 'grid', gap: 8 }}>
-                  {q.options.map((opt) => {
-                    const selected = answers[q.id] === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
-                        style={{
-                          minHeight: 44,
-                          padding: '8px 12px',
-                          borderRadius: 8,
-                          border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
-                          background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.02)',
-                          color: '#F1F5F9',
-                          fontSize: 13,
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+              );
+            })}
 
             <button
               type="button"
@@ -457,11 +639,17 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                             <span>{item.isCorrect ? 'Passed' : 'Study Recommended'}</span>
                           </span>
                         </div>
+                        {item.explanation && (
+                          <p data-preserve-case="true" style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                            {item.explanation}
+                          </p>
+                        )}
                         {!item.isCorrect && reviewHref && (
                           <Link
                             href={reviewHref}
                             onClick={onClose}
                             style={{
+                              minHeight: 44,
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: 4,

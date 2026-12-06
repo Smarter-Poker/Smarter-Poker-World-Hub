@@ -10,6 +10,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -27,11 +28,16 @@ import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import ChallengeFriendDuelCard from '../../../../../src/components/training/academy/ChallengeFriendDuelCard';
+import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import { shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 
-const DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,16}$/i;
+const ChallengeFriendDuelCard = dynamic(
+  () => import('../../../../../src/components/training/academy/ChallengeFriendDuelCard'),
+  { ssr: false }
+);
+
+const DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
 const DUEL_SELECT_COLUMNS =
   'duel_code, creator_name, mode, seed, score, total, signature, rematch_count, best_challenger_score, best_challenger_name, created_at, updated_at';
 
@@ -217,6 +223,7 @@ export default function AcademyDuelChallengePage({
 
       <HubPageShell className="training" maxWidth={940} header={<UniversalHeader />}>
         <main id="main" style={S.main}>
+          <AcademyCourseNav compact />
           <div style={S.topBar}>
             <Link href="/hub/training/academy" style={S.backLink}>
               <ArrowLeft size={16} aria-hidden="true" />
@@ -390,7 +397,8 @@ export default function AcademyDuelChallengePage({
 
 const S = {
   main: {
-    padding: '24px 16px 64px',
+    padding: '24px 16px',
+    paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
     color: '#F8FAFC',
     display: 'grid',
     gap: 20,

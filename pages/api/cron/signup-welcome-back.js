@@ -63,7 +63,7 @@ async function handler(req, res) {
         // turn a good welcome-back run red, and the receipts make it resumable.
         let relaunch = null;
         try {
-            relaunch = await runRelaunchNotice(sb, { sendEmail: sendBulkEmail, sendSms, log: (m) => console.log(m), deadline: startedAt + 270000 });
+            relaunch = await runRelaunchNotice(sb, { sendEmail: sendBulkEmail, sendSms, log: (m) => console.log(m), deadline: startedAt + 220_000 });
         } catch (e) {
             relaunch = { error: String(e?.message || e) };
             console.error('[tournament-relaunch]', relaunch.error);
@@ -72,28 +72,10 @@ async function handler(req, res) {
         // Owner announcements. Same rule: resumable, never turns the run red.
         let announcements = null;
         try {
-            announcements = await runPlayerAnnouncements(sb, { sendEmail: sendBulkEmail, sendSms, log: (m) => console.log(m), deadline: startedAt + 285000 });
+            announcements = await runPlayerAnnouncements(sb, { sendEmail: sendBulkEmail, sendSms, log: (m) => console.log(m), deadline: startedAt + 245_000 });
         } catch (e) {
             announcements = { error: String(e?.message || e) };
             console.error('[player-announcements]', announcements.error);
-        }
-
-        // Daily player retention lifecycle triggers (16:00 UTC, max once per 20h).
-        // Isolated try/catch: never turns signup-welcome-back red.
-        let lifecycle = null;
-        try {
-            if (new Date().getUTCHours() === 16) {
-                lifecycle = await runLifecycleRetention(sb, {
-                    dryRun: false,
-                    dailyGate: true,
-                    deadline: startedAt + 290_000,
-                });
-            } else {
-                lifecycle = { skipped: true, reason: 'outside_16h_utc_window' };
-            }
-        } catch (e) {
-            lifecycle = { error: String(e?.message || e) };
-            console.error('[lifecycle-retention]', lifecycle.error);
         }
 
         // Idempotent Day-0 organic activation welcome drip + Phase B Day-1 behavioral
@@ -144,12 +126,30 @@ async function handler(req, res) {
                 day25VipMinHours: 576,
                 day25VipMaxHours: 696,
                 reminderLeadHours: 24,
-                deadline: startedAt + 295_000,
+                deadline: startedAt + 265_000,
                 log: (m) => console.log(m),
             });
         } catch (e) {
             organicDrip = { error: String(e?.message || e) };
             console.error('[organic-welcome-drip]', organicDrip.error);
+        }
+
+        // Daily player retention lifecycle triggers (16:00 UTC, max once per 20h).
+        // Isolated try/catch: never turns signup-welcome-back red.
+        let lifecycle = null;
+        try {
+            if (new Date().getUTCHours() === 16) {
+                lifecycle = await runLifecycleRetention(sb, {
+                    dryRun: false,
+                    dailyGate: true,
+                    deadline: startedAt + 290_000,
+                });
+            } else {
+                lifecycle = { skipped: true, reason: 'outside_16h_utc_window' };
+            }
+        } catch (e) {
+            lifecycle = { error: String(e?.message || e) };
+            console.error('[lifecycle-retention]', lifecycle.error);
         }
 
         // Poker Academy evening reminders (2026-12-05): a streak that ends
@@ -164,7 +164,7 @@ async function handler(req, res) {
                 notify,
                 cap: 500,
                 dryRun: req.query?.academyDry === '1',
-                deadline: startedAt + 285_000,
+                deadline: startedAt + 292_000,
                 log: (m) => console.log(m),
             });
         } catch (e) {

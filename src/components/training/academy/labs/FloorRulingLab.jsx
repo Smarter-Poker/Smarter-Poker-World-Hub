@@ -39,32 +39,32 @@ const RULINGS = [
     {
         id: 'one-chip-rule',
         ruleRef: 'TDA Rule 45 · Oversized Chip',
-        venue: '$1/$3 Casino Cash Game',
+        venue: '1/3 Chips Live Table',
         title: 'The Silent One-Chip Rule',
         incident:
-            'Seat 2 bets $15 on the flop. Seat 4 says NOTHING and tosses a single $100 black chip silently across the betting line.',
+            'Seat 2 bets 15 Chips on the flop. Seat 4 says NOTHING and tosses a single 100-Chip black chip silently across the betting line.',
         options: [
-            'Call of $15 - dealer returns $85 in change',
-            'Raise to $100 automatically because a $100 chip entered the pot',
-            'Minimum raise to $30 with $70 change returned',
+            'Call of 15 Chips - dealer returns 85 Chips in change',
+            'Raise to 100 Chips automatically because a 100-Chip black chip entered the pot',
+            'Minimum raise to 30 Chips with 70 Chips change returned',
             'Seat 4 is forced to fold because they did not announce an amount',
         ],
         answerIndex: 0,
         rationale:
             'Under the universal One-Chip Rule (TDA Rule 45 and virtually every live cardroom), tossing a single oversized chip without first announcing "raise" is ALWAYS a CALL.',
         etiquette:
-            'Always verbalize "Raise to $100" BEFORE dropping a single large chip so there is zero ambiguity.',
+            'Always verbalize "Raise to 100" BEFORE dropping a single large chip so there is zero ambiguity.',
     },
     {
         id: 'string-bet',
         ruleRef: 'TDA Rule 42 · Forward Motion',
-        venue: '$2/$5 Live Cash Game',
+        venue: '2/5 Chips Live Table',
         title: 'The String Raise',
         incident:
-            'Facing a $25 bet, Seat 6 says nothing, pushes $25 forward to match the bet, then pauses and reaches back to their stack to grab $50 more to raise.',
+            'Facing a 25-Chip bet, Seat 6 says nothing, pushes 25 Chips forward to match the bet, then pauses and reaches back to their stack to grab 50 Chips more to raise.',
         options: [
-            'Only the first motion ($25 call) stands; the extra $50 must be pulled back',
-            'The full $75 raise stands because Seat 6 intended to raise',
+            'Only the first motion (25-Chip call) stands; the extra 50 Chips must be pulled back',
+            'The full 75-Chip raise stands because Seat 6 intended to raise',
             'Seat 6\'s hand is declared dead for a string bet',
             'The pot is frozen and split evenly between active players',
         ],
@@ -72,37 +72,37 @@ const RULINGS = [
         rationale:
             'Without a clear prior verbal declaration ("Raise"), all chips for a bet or raise must enter the pot in ONE continuous forward motion. Going back for more chips is a string bet designed to gauge opponent reactions.',
         etiquette:
-            'Either state the full amount out loud first ("Raise to $75") or cut out the entire chip stack behind the line and push it in one motion.',
+            'Either state the full amount out loud first ("Raise to 75") or cut out the entire chip stack behind the line and push it in one motion.',
     },
     {
         id: 'verbal-binding',
         ruleRef: 'TDA Rule 41 · Verbal Declarations',
-        venue: '$1/$2 Casino Cash Game',
+        venue: '1/2 Chips Live Table',
         title: 'Verbal Is Binding + Single Chip',
         incident:
-            'Facing a $20 bet, Seat 3 clearly says "Raise!" and then drops a single $100 black chip onto the felt without stating a smaller number.',
+            'Facing a 20-Chip bet, Seat 3 clearly says "Raise!" and then drops a single 100-Chip black chip onto the felt without stating a smaller number.',
         options: [
-            'Raise to $100 - saying "Raise" overrides the silent one-chip call rule',
-            'Still just a $20 call because only one chip crossed the line',
-            'Seat 3 may choose any raise size from $40 to $100 after seeing Seat 4 react',
-            'Seat 3 must forfeit the $100 chip as a dead penalty',
+            'Raise to 100 Chips - saying "Raise" overrides the silent one-chip call rule',
+            'Still just a 20-Chip call because only one chip crossed the line',
+            'Seat 3 may choose any raise size from 40 to 100 Chips after seeing Seat 4 react',
+            'Seat 3 must forfeit the 100-Chip black chip as a dead penalty',
         ],
         answerIndex: 0,
         rationale:
-            'Verbal declarations in turn are binding. Once Seat 3 announces "Raise" and puts out a single oversized chip with no smaller amount stated, the raise stands for the full value of that chip ($100).',
+            'Verbal declarations in turn are binding. Once Seat 3 announces "Raise" and puts out a single oversized chip with no smaller amount stated, the raise stands for the full value of that chip (100 Chips).',
         etiquette:
-            'State both the action AND exact total ("Raise to $60") if you intend to raise with a $100 chip for less than its face value.',
+            'State both the action AND exact total ("Raise to 60") if you intend to raise with a 100-Chip black chip for less than its face value.',
     },
     {
         id: 'out-of-turn',
         ruleRef: 'TDA Rule 53 · Action Out of Turn',
-        venue: 'Daily $150 Casino Tournament',
+        venue: 'Daily Live Tournament',
         title: 'Acting Out of Turn',
         incident:
-            'On the turn, it is Seat 3\'s turn to act, but Seat 5 jumps ahead and loudly announces "Bet $40." The dealer pauses and backs action up to Seat 3, who then CHECKS.',
+            'On the turn, it is Seat 3\'s turn to act, but Seat 5 jumps ahead and loudly announces "Bet 40." The dealer pauses and backs action up to Seat 3, who then CHECKS.',
         options: [
-            'Seat 5\'s $40 bet stands as binding because Seat 3\'s check did not change action',
-            'Seat 5 gets to pull the $40 back and choose freely since they spoke early',
+            'Seat 5\'s 40-Chip bet stands as binding because Seat 3\'s check did not change action',
+            'Seat 5 gets to pull the 40 Chips back and choose freely since they spoke early',
             'Seat 5 is forced to fold their hand immediately',
             'The turn card is reshuffled and re-dealt because action was interrupted',
         ],
@@ -115,7 +115,7 @@ const RULINGS = [
     {
         id: 'unprotected-muck',
         ruleRef: 'TDA Rule 65 · Protecting Hands',
-        venue: '$1/$3 Live Cash Game',
+        venue: '1/3 Chips Live Table',
         title: 'Unprotected Cards Touched the Muck',
         incident:
             'Seat 1 sets Pocket Aces face-down near the betting line with no chip protector. Thinking Seat 1 folded, the dealer sweeps them into the muck pile where they mix indistinguishably with folded cards.',
@@ -134,10 +134,10 @@ const RULINGS = [
     {
         id: 'showdown-order',
         ruleRef: 'TDA Rule 16 · Showdown Order',
-        venue: '$2/$5 Casino Cash Game',
+        venue: '2/5 Chips Live Table',
         title: 'Who Shows First at Showdown?',
         incident:
-            'On the river, Seat 7 (Button) bets $60 and Seat 2 (Big Blind) calls. Both players stare at each other waiting for the other to table their cards first.',
+            'On the river, Seat 7 (Button) bets 60 Chips and Seat 2 (Big Blind) calls. Both players stare at each other waiting for the other to table their cards first.',
         options: [
             'Seat 7 must show first - the last aggressor on the final betting street shows first',
             'Seat 2 must show first because Big Blind is first left of the Button',
@@ -153,7 +153,7 @@ const RULINGS = [
     {
         id: 'cards-speak',
         ruleRef: 'TDA Rule 13 · Cards Speak',
-        venue: '$1/$2 Live Cash Game',
+        venue: '1/2 Chips Live Table',
         title: '"Cards Speak" vs Misread Hand',
         incident:
             'Board: 9♥ 8♥ 5♣ 2♥ K♦. At showdown, Seat 2 tables 7♥ 6♥ face-up and sighs "Just a missed draw, seven high." Seat 4 tables A♣ K♣ (Pair of Kings) and reaches for the pot - before the dealer spots Seat 2\'s Straight!',
@@ -172,7 +172,7 @@ const RULINGS = [
     {
         id: 'show-one-show-all',
         ruleRef: 'Standard Cardroom Rule · Show One, Show All',
-        venue: '$1/$3 Live Cash Game',
+        venue: '1/3 Chips Live Table',
         title: 'Show One, Show All',
         incident:
             'Everyone folds to Seat 8\'s turn bet. Before sliding their cards to the muck, Seat 8 flashes the A♠ privately ONLY to their friend sitting in Seat 9.',
@@ -191,10 +191,10 @@ const RULINGS = [
     {
         id: 'hidden-big-chips',
         ruleRef: 'TDA Rule 25 · Visible High Denominations',
-        venue: '$300 Weekend Tournament',
+        venue: 'Weekend Live Tournament',
         title: 'Hidden Big Chips Behind Small Chips',
         incident:
-            'Seat 5 stacks two purple $500 chips hidden directly behind tall stacks of $25 green chips. Seat 1 shoves thinking Seat 5 is short-stacked, only for Seat 5 to snap-call and pull out the hidden $1,000.',
+            'Seat 5 stacks two 500-Chip purple chips hidden directly behind tall stacks of 25-Chip green chips. Seat 1 shoves thinking Seat 5 is short-stacked, only for Seat 5 to snap-call and pull out the hidden 1,000 Chips.',
         options: [
             'Rule violation - highest denomination chips MUST remain clearly visible in front or on top',
             'Legal strategy - opponents should ask for an exact count every hand',
@@ -210,10 +210,10 @@ const RULINGS = [
     {
         id: 'angle-pump-check',
         ruleRef: 'TDA Rule 70 · Ethical Play / Angle Shooting',
-        venue: '$2/$5 Casino Cash Game',
+        venue: '2/5 Chips Live Table',
         title: 'The Forward-Motion Pump Fake',
         incident:
-            'Heads-up on the river, Seat 4 thrusts a tall handful of $25 chips over the betting line, pauses to watch if Seat 6 flinches toward their cards, then pulls them back saying "Haha, just checking."',
+            'Heads-up on the river, Seat 4 thrusts a tall handful of 25-Chip green chips over the betting line, pauses to watch if Seat 6 flinches toward their cards, then pulls them back saying "Haha, just checking."',
         options: [
             'Floor warning and possible binding bet ruling - deliberate forward-motion fakes are illegal angle shoots',
             'Clever live-poker gamesmanship that is completely encouraged',
@@ -229,10 +229,10 @@ const RULINGS = [
     {
         id: 'uncapped-rake',
         ruleRef: 'Bankroll Protection · Game Integrity',
-        venue: 'Private $1/$2 Home Game',
+        venue: 'Private 1/2-Chip Home Game',
         title: 'Predatory Uncapped Home-Game Rake',
         incident:
-            'You arrive at an unfamiliar $1/$2 private game and notice the host takes 10% out of EVERY pot with NO CAP - pulling $35 out of a single $350 all-in pot!',
+            'You arrive at an unfamiliar 1/2-Chip private game and notice the host takes 10% out of EVERY pot with NO CAP - pulling 35 Chips out of a single 350-Chip all-in pot!',
         options: [
             'Politely decline and leave - uncapped 10% rake makes the game mathematically unbeatable',
             'Stay and play tighter; 10% uncapped is standard in casinos',
@@ -241,14 +241,14 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'Standard regulated casinos cap rake around $5-$7 per hand. An uncapped 10% rake pulls hundreds of dollars off the table every hour, draining every player\'s stack faster than even a world-class pro can overcome.',
+            'Standard regulated rooms cap rake around 2.5 to 3.5 BB per hand (5-7 Chips at 1/2). An uncapped 10% rake pulls hundreds of chips off the table every hour, draining every player\'s stack faster than even a world-class pro can overcome.',
         etiquette:
             'Always ask the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
     },
     {
         id: 'one-player-hand',
         ruleRef: 'TDA Rule 68 · One Player to a Hand',
-        venue: '$1/$3 Casino Cash Game',
+        venue: '1/3 Chips Live Table',
         title: 'One Player to a Hand',
         incident:
             'Facing a massive river all-in, Seat 2 peels their cards up to show their friend standing on the rail behind them and whispers, "Should I call with Top Pair?"',
@@ -270,53 +270,53 @@ const VERBAL_REHEARSAL_SPOTS = [
     {
         id: 'verbal-1',
         ruleRef: 'TDA Rule 41 & 45 · Oversized Chip Raise',
-        venue: '$1/$3 Live Cash · Flop',
-        title: 'Raise To $45 With A Single $100 Black Chip',
+        venue: '1/3 Chips Live · Flop',
+        title: 'Raise To 45 Chips With A Single 100-Chip Black Chip',
         incident:
-            'Villain bets $15 on the flop. You hold a single $100 black chip in your hand and want to make the total raise $45. What MUST you say BEFORE touching or moving the chip?',
+            'Villain bets 15 Chips on the flop. You hold a single 100-Chip black chip in your hand and want to make the total raise 45 Chips. What MUST you say BEFORE touching or moving the chip?',
         options: [
-            '"Raise to 45" clearly BEFORE moving the $100 chip across the line',
-            'Say nothing and toss the $100 chip in, then tell the dealer "45"',
+            '"Raise to 45" clearly BEFORE moving the 100-Chip black chip across the line',
+            'Say nothing and toss the 100-Chip black chip in, then tell the dealer "45"',
             'Say "I call your 15 and raise 30 more" while reaching into your stack',
-            'Say "Raise" without a number and toss the $100 chip forward',
+            'Say "Raise" without a number and toss the 100-Chip black chip forward',
         ],
         answerIndex: 0,
         rationale:
-            'Stating "Raise to 45" BEFORE moving the single $100 chip locks in the exact $45 raise and instructs the dealer to give $55 change. Saying nothing makes it a $15 call; saying only "Raise" makes it a $100 raise.',
+            'Stating "Raise to 45" BEFORE moving the single 100-Chip black chip locks in the exact 45-Chip raise and instructs the dealer to give 55 Chips change. Saying nothing makes it a 15-Chip call; saying only "Raise" makes it a 100-Chip raise.',
         etiquette:
             'Voice first, chips second! One crisp phrase ("Raise to 45") eliminates both string-bet rulings and accidental one-chip calls.',
     },
     {
         id: 'verbal-2',
         ruleRef: 'TDA Rule 41 · Binding Call Declaration',
-        venue: '$2/$5 Live Cash · Turn',
-        title: 'Clean Call Facing A $25 Bet With Change Needed',
+        venue: '2/5 Chips Live · Turn',
+        title: 'Clean Call Facing A 25-Chip Bet With Change Needed',
         incident:
-            'Action is on you facing a $25 bet. You only have $100 black chips left in front of you and want to simply CALL $25 with zero confusion at the table.',
+            'Action is on you facing a 25-Chip bet. You only have 100-Chip black chips left in front of you and want to simply CALL 25 Chips with zero confusion at the table.',
         options: [
-            '"Call" clearly BEFORE placing a single $100 chip in front of you',
-            '"I see your 25 and stay in" while stacking two $100 chips',
+            '"Call" clearly BEFORE placing a single 100-Chip black chip in front of you',
+            '"I see your 25 and stay in" while stacking two 100-Chip black chips',
             '"Check-call" and tap the felt twice before tossing chips',
-            '"Raise" then clarify you meant just the $25 bet',
+            '"Raise" then clarify you meant just the 25-Chip bet',
         ],
         answerIndex: 0,
         rationale:
-            'Announcing "Call" cleanly before moving a single $100 chip removes all doubt so the dealer immediately pulls $25 and returns $75 change without pausing the table.',
+            'Announcing "Call" cleanly before moving a single 100-Chip black chip removes all doubt so the dealer immediately pulls 25 Chips and returns 75 Chips change without pausing the table.',
         etiquette:
             'Never say "I see your bet" (Hollywood phrasing confuses dealers) and never drop two oversized chips when intending to call.',
     },
     {
         id: 'verbal-3',
         ruleRef: 'TDA Rule 41 · All-In Declaration',
-        venue: '$1/$2 Live Cash · Turn',
-        title: 'Moving Your Remaining $73 Short Stack All-In',
+        venue: '1/2 Chips Live · Turn',
+        title: 'Moving Your Remaining 73-Chip Short Stack All-In',
         incident:
-            'Facing a $20 turn bet, you have $73 remaining across mixed $25, $5, and $1 chips and decide to commit your entire stack. What is the cleanest binding phrase?',
+            'Facing a 20-Chip turn bet, you have 73 Chips remaining across mixed 25, 5, and 1-Chip denominations and decide to commit your entire stack. What is the cleanest binding phrase?',
         options: [
             '"All-in" clearly BEFORE sliding your chips forward',
-            'Push one stack of $25 chips first, then reach back for the rest',
+            'Push one stack of 25-Chip greens first, then reach back for the rest',
             'Say "I put you all-in" even though villain covers your stack',
-            'Silently drop a single $25 chip and point at your remaining stack',
+            'Silently drop a single 25-Chip green chip and point at your remaining stack',
         ],
         answerIndex: 0,
         rationale:
@@ -327,26 +327,26 @@ const VERBAL_REHEARSAL_SPOTS = [
     {
         id: 'verbal-4',
         ruleRef: 'TDA Rule 42 · Avoiding Multi-Stack String Bets',
-        venue: '$1/$2 Live Cash · Flop',
-        title: 'Raising To $35 Using Mixed Chip Denominations',
+        venue: '1/2 Chips Live · Flop',
+        title: 'Raising To 35 Chips Using Mixed Chip Denominations',
         incident:
-            'Villain bets $10 on the flop. You want to raise to $35 using one $25 green chip and two $5 red chips sitting in different stacks behind your rail.',
+            'Villain bets 10 Chips on the flop. You want to raise to 35 Chips using one 25-Chip green chip and two 5-Chip red chips sitting in different stacks behind your rail.',
         options: [
-            '"Raise to 35" BEFORE gathering the $25 green and two $5 red chips',
-            'Push $10 out first to match the bet, then go back for $25 more',
+            '"Raise to 35" BEFORE gathering the 25-Chip green and two 5-Chip red chips',
+            'Push 10 Chips out first to match the bet, then go back for 25 Chips more',
             'Say "Call 10, raise 25" in two separate phrases',
-            'Slide the $25 chip across the line first, then toss two $5 chips',
+            'Slide the 25-Chip green chip across the line first, then toss two 5-Chip red chips',
         ],
         answerIndex: 0,
         rationale:
-            'Declaring "Raise to 35" upfront lets you assemble the $35 cleanly from multiple stacks without risking a string-bet penalty. Saying "Call" first locks you into a call!',
+            'Declaring "Raise to 35" upfront lets you assemble the 35 Chips cleanly from multiple stacks without risking a string-bet penalty. Saying "Call" first locks you into a call!',
         etiquette:
             'Never utter the word "Call" if you plan to raise - in live cardrooms, the first binding action word spoken stands.',
     },
     {
         id: 'verbal-5',
         ruleRef: 'TDA Rule 41 · First To Act Check',
-        venue: '$1/$3 Live Cash · Flop',
+        venue: '1/3 Chips Live · Flop',
         title: 'Checking Cleanly Out Of Position',
         incident:
             'You defended the Big Blind and are first to act on the flop with zero bet in front of you. You want to pass action cleanly without risking an accidental forward motion.',
@@ -365,29 +365,29 @@ const VERBAL_REHEARSAL_SPOTS = [
     {
         id: 'verbal-6',
         ruleRef: 'TDA Rule 41 · Full Face-Value Oversized Raise',
-        venue: '$2/$5 Live Cash · Preflop',
-        title: '3-Betting To $100 With One Black Chip',
+        venue: '2/5 Chips Live · Preflop',
+        title: '3-Betting To 100 Chips With One Black Chip',
         incident:
-            'Cutoff opens to $20. On the Button with Pocket Kings, you want to 3-bet to exactly $100 using one $100 black chip. What is the sharpest verbal phrase?',
+            'Cutoff opens to 20 Chips. On the Button with Pocket Kings, you want to 3-bet to exactly 100 Chips using one 100-Chip black chip. What is the sharpest verbal phrase?',
         options: [
-            '"Raise to 100" BEFORE placing the $100 chip across the line',
-            'Toss the $100 chip silently hoping the dealer reads it as a 3-bet',
+            '"Raise to 100" BEFORE placing the 100-Chip black chip across the line',
+            'Toss the 100-Chip black chip silently hoping the dealer reads it as a 3-bet',
             'Say "Make it 80 more" without clarifying the total',
             'Say "Re-raise" while keeping the chip hidden in your palm',
         ],
         answerIndex: 0,
         rationale:
-            'Always state the TOTAL amount ("Raise to 100") before moving your single chip. "80 more" creates unnecessary arithmetic confusion and a silent single chip is ruled a $20 call.',
+            'Always state the TOTAL amount ("Raise to 100") before moving your single chip. "80 more" creates unnecessary arithmetic confusion and a silent single chip is ruled a 20-Chip call.',
         etiquette:
             'State totals ("Raise to 100"), not increments ("80 more"), so every seat and the dealer instantly agree on the exact wager.',
     },
     {
         id: 'verbal-7',
         ruleRef: 'TDA Rule 41 & 65 · Clean Fold Release',
-        venue: '$1/$3 Live Cash · River',
-        title: 'Surrendering Facing A $40 River Bet',
+        venue: '1/3 Chips Live · River',
+        title: 'Surrendering Facing A 40-Chip River Bet',
         incident:
-            'On the river, Villain bets $40 and your draw missed. You decide to fold cleanly without exposing your cards or slowing down the table.',
+            'On the river, Villain bets 40 Chips and your draw missed. You decide to fold cleanly without exposing your cards or slowing down the table.',
         options: [
             '"Fold" and slide both cards face-down gently toward the dealer',
             'Toss your cards face-up into the middle of the live pot',
@@ -403,15 +403,15 @@ const VERBAL_REHEARSAL_SPOTS = [
     {
         id: 'verbal-8',
         ruleRef: 'TDA Rule 41 · Opening Bet From Multiple Stacks',
-        venue: '$2/$5 Live Cash · River',
-        title: 'Leading $65 For Value On The River',
+        venue: '2/5 Chips Live · River',
+        title: 'Leading 65 Chips For Value On The River',
         incident:
-            'Pot is $90 on the river and action is on you first. You want to lead out for $65 using two $25 green chips and three $5 red chips. What should you say first?',
+            'Pot is 90 Chips on the river and action is on you first. You want to lead out for 65 Chips using two 25-Chip green chips and three 5-Chip red chips. What should you say first?',
         options: [
             '"Bet 65" clearly BEFORE cutting out the green and red chips',
             '"Raise 65" even though nobody has bet on the river yet',
-            'Slide two $25 chips out first, pause, then add three $5 chips',
-            'Say "Sixty-five" while tossing a single $5 chip to hold your spot',
+            'Slide two 25-Chip green chips out first, pause, then add three 5-Chip red chips',
+            'Say "Sixty-five" while tossing a single 5-Chip red chip to hold your spot',
         ],
         answerIndex: 0,
         rationale:
@@ -425,7 +425,7 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'slow-roll-nuts',
         ruleRef: 'Live Table Etiquette · Showdown Integrity',
-        venue: '$1/$3 Live Cash · River Showdown',
+        venue: '1/3 Chips Live · River Showdown',
         title: 'Slow-Rolling The Nuts',
         incident:
             'Seat 6 moves all-in on the river and turns over a King-high flush. Seat 2 holds the Ace-high nut flush, pauses for 20 seconds shaking their head and sighing "Nice hand, you got me," before smiling and tabling the winning Ace-high flush.',
@@ -444,10 +444,10 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'forward-motion-pump-fake',
         ruleRef: 'TDA Rule 42 & Angle-Shoot Protection',
-        venue: '$2/$5 Live Cash · Turn Action',
+        venue: '2/5 Chips Live · Turn Action',
         title: 'The Forward-Motion Pump Fake',
         incident:
-            'On the turn, Seat 3 grabs a tall stack of $25 green chips, thrusts their hand forward over the betting line to see if Seat 5 flinches toward their cards, then pulls the stack back and says "Just kidding, I check."',
+            'On the turn, Seat 3 grabs a tall stack of 25-Chip green chips, thrusts their hand forward over the betting line to see if Seat 5 flinches toward their cards, then pulls the stack back and says "Just kidding, I check."',
         options: [
             'Classic angle-shoot: Floor can enforce a binding bet for deliberate forward motion and issue a formal warning or penalty',
             'Legal mind game: chips only count once they physically bounce on the felt',
@@ -463,10 +463,10 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'splashing-the-pot',
         ruleRef: 'TDA Rule 48 · Clean Chip Placement',
-        venue: '$1/$2 Live Cash · Multiway Flop',
+        venue: '1/2 Chips Live · Multiway Flop',
         title: 'Splashing The Pot',
         incident:
-            'Seat 4 announces a call of a $25 bet and tosses a loose handful of red and white chips directly into the center pile so they scatter and mix with the existing pot before the dealer can count them.',
+            'Seat 4 announces a call of a 25-Chip bet and tosses a loose handful of red and white chips directly into the center pile so they scatter and mix with the existing pot before the dealer can count them.',
         options: [
             'Etiquette violation (splashing the pot): place chips neatly in front of your own cards so the dealer can verify the exact amount first',
             'Correct speed play: throwing chips straight into the middle saves the dealer time',
@@ -482,7 +482,7 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'folded-cards-multiway-talk',
         ruleRef: 'TDA Rule 68 · One Player To A Hand',
-        venue: '$1/$3 Live Cash · 3-Way Turn',
+        venue: '1/3 Chips Live · 3-Way Turn',
         title: 'Talking About Folded Cards Multiway',
         incident:
             'Two players remain active on a 9-8-7-6 board while a third player has already folded preflop. The folded player blurts out, "Man, I folded a Ten! I would have flopped the nuts!" while the river bet is still pending.',
@@ -501,14 +501,14 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'string-bet-angling',
         ruleRef: 'TDA Rule 46 · Single Motion Or Verbal First',
-        venue: '$2/$5 Live Cash · River Value Spot',
+        venue: '2/5 Chips Live · River Value Spot',
         title: 'String-Bet Angling For A Reaction',
         incident:
-            'Facing a $40 river bet, Seat 1 silently sets $40 forward, studies Seat 7 face for two seconds, then reaches back to their stack for $120 more to "raise" after seeing Seat 7 look uncomfortable.',
+            'Facing a 40-Chip river bet, Seat 1 silently sets 40 Chips forward, studies Seat 7 face for two seconds, then reaches back to their stack for 120 Chips more to "raise" after seeing Seat 7 look uncomfortable.',
         options: [
-            'Illegal string bet / angle-shoot: without a prior verbal "Raise," the first silent motion locks in a Call of $40 only',
-            'Legal raise to $160 because Seat 1 still had chips in their hand',
-            'Floor lets Seat 7 choose whether to face the $40 call or $160 raise',
+            'Illegal string bet / angle-shoot: without a prior verbal "Raise," the first silent motion locks in a Call of 40 Chips only',
+            'Legal raise to 160 Chips because Seat 1 still had chips in their hand',
+            'Floor lets Seat 7 choose whether to face the 40-Chip call or 160-Chip raise',
             'Seat 1 is allowed one extra reach-back per orbit in cash games',
         ],
         answerIndex: 0,
@@ -520,7 +520,7 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'show-one-show-all-etiquette',
         ruleRef: 'House & TDA Standard · Show One, Show All',
-        venue: '$1/$2 Live Cash · Uncalled Bluff',
+        venue: '1/2 Chips Live · Uncalled Bluff',
         title: 'Showing Your Hand To Just One Neighbor',
         incident:
             'Everyone folds to Seat 8 river bluff. Before mucking, Seat 8 tilts their cards privately to show their friend in Seat 7, then tries to slide them face-down into the muck so nobody else at the table sees.',
@@ -784,6 +784,8 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
 
     const handleReset = () => {
         haptic('light');
+        completedRef.current = false;
+        setCompletedBanner(false);
         if (isEtiquette) {
             setEtiquetteIdx(0);
             setEtiquetteChoice(null);
@@ -865,7 +867,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     background: var(--sp-bg, #0B1220);
                     color: var(--sp-text-primary, #F1F5F9);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 16px;
                     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                 }
@@ -892,7 +894,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-icon-box {
                     width: 40px;
                     height: 40px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: rgba(56, 189, 248, 0.14);
                     border: 1px solid rgba(56, 189, 248, 0.4);
                     color: #38BDF8;
@@ -916,7 +918,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     align-items: center;
                     gap: 5px;
                     padding: 6px 10px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                     font-size: 0.78rem;
@@ -926,7 +928,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-icon-btn {
                     min-width: 44px;
                     min-height: 44px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #CBD5E1;
@@ -947,13 +949,13 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 }
                 .fr-progress-track {
                     height: 6px;
-                    border-radius: 999px;
+                    border-radius: 4px;
                     background: var(--sp-surface-2, #18233C);
                     overflow: hidden;
                 }
                 .fr-progress-fill {
                     height: 100%;
-                    border-radius: 999px;
+                    border-radius: 4px;
                     background: linear-gradient(90deg, #38BDF8, #4ADE80);
                     transition: width 0.25s ease;
                 }
@@ -963,7 +965,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     gap: 8px;
                     padding: 10px 14px;
                     margin-bottom: 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
@@ -973,7 +975,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-incident-card {
                     background: linear-gradient(135deg, #111A2E 0%, #172136 100%);
                     border: 1px solid rgba(59, 130, 246, 0.4);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     padding: 16px;
                     margin-bottom: 14px;
                 }
@@ -990,7 +992,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     align-items: center;
                     gap: 6px;
                     padding: 4px 10px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: rgba(59, 130, 246, 0.16);
                     border: 1px solid rgba(59, 130, 246, 0.45);
                     color: #93C5FD;
@@ -1025,7 +1027,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-opt-btn {
                     min-height: 50px;
                     padding: 12px 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #F1F5F9;
@@ -1056,7 +1058,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-ruling-box {
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     padding: 14px;
                 }
                 .fr-ruling-box.ok {
@@ -1068,7 +1070,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-etiquette {
                     margin-top: 10px;
                     padding: 10px 12px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: rgba(0, 212, 255, 0.08);
                     border: 1px solid rgba(0, 212, 255, 0.28);
                     font-size: 0.83rem;
@@ -1155,6 +1157,12 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     border-radius: 8px;
                     background: #06101F;
                     border: 1px solid rgba(0, 212, 255, 0.35);
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .fr-lab *, .fr-lab *::before, .fr-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
                 }
             ` }} />
 
@@ -1271,7 +1279,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                             disabled={verbalDone}
                             onClick={() => setTimerPaused((p) => !p)}
                             style={{
-                                minHeight: 36,
+                                minHeight: 44,
                                 padding: '4px 10px',
                                 borderRadius: 6,
                                 border: '1px solid #283654',
@@ -1300,7 +1308,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                 }
                             }}
                             style={{
-                                minHeight: 36,
+                                minHeight: 44,
                                 padding: '4px 10px',
                                 borderRadius: 6,
                                 border: '1px solid #283654',

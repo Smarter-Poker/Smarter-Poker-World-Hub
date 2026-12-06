@@ -55,8 +55,8 @@ export default function AcademyFoundationPractice() {
           opponents={id === 'check' ? ['BTN'] : ['BB']} theme={theme} opponentFolded={id === 'uncalled'}
           opponentCards={showOpponent ? drill.opponent : undefined} winningCards={winningCards} />
         <div className="decision">
-          <p className="eyebrow">{id === 'fold' && replay && answer === 'fold' ? 'Possible River After a Fold' :
-            ({0: 'Before the Flop', 3: 'Flop', 4: 'Turn', 5: 'River'})[board.length]} · {pot} Chips {result && id === 'fold' && answer === 'fold' ? 'Awarded' : 'in the Pot'}</p>
+          <p className="eyebrow">{id === 'fold' && replay && answer === 'fold' ? 'Possible River After A Fold' :
+            ({0: 'Before The Flop', 3: 'Flop', 4: 'Turn', 5: 'River'})[board.length]} · {pot} Chips {result && id === 'fold' && answer === 'fold' ? 'Awarded' : 'In The Pot'}</p>
           {!result ? <>
             <p data-preserve-case="true">{compare ? 'Whose five cards win this pot?' : drill.prompt}</p>
             <div className="choices" aria-label="Practice decisions">
@@ -72,11 +72,11 @@ export default function AcademyFoundationPractice() {
               {replay && id === 'fold' && <p data-preserve-case="true">{answer === 'fold' ?
                 'In a real hand the river stays undealt after a fold. This example river would have made your flush. You could not know that when you chose.' :
                 'This river gives you a flush. Their aces lose. Winning this time does not improve the price you were offered.'}</p>}
-              {winningCards && <p><strong>Winning Five</strong><br />{winningCards.map(cardName).join(', ')}.</p>}
+              {winningCards && <p data-preserve-case="true"><strong>Winning Five</strong><br />{winningCards.map(cardName).join(', ')}.</p>}
             </div>
             <div className="choices">
               {id === 'fold' && !replay && <Link href={href(id, 'replay', answer)} scroll={false} className="sd-button sd-primary">
-                {answer === 'fold' ? 'Explore a Possible River' : 'Reveal the River'}</Link>}
+                {answer === 'fold' ? 'Explore A Possible River' : 'Reveal The River'}</Link>}
               <Link href={href(id)} scroll={false} className="sd-button">Replay This Decision</Link>
               {nextId && <Link href={href(nextId)} className="sd-button">Next Guided Hand</Link>}
             </div>

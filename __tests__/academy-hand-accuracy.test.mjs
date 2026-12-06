@@ -174,7 +174,7 @@ test('chip drills and split pots conserve actual contributed chips', () => {
     if (drill.heroPosted) answer -= stackValue(drill.heroPosted);
     else if (drill.type === 'Half-Pot Bet Sizing') answer /= 2;
     else if (drill.type === 'Minimum Legal Re-Raise') answer = value + (value - 10);
-    assert.equal(drill.answer, '$' + answer, drill.id);
+    assert.equal(drill.answer, answer + ' Chips', drill.id);
   }
   for (const d of DRILLS) {
     const value = stackValue(d.stacks);
@@ -258,8 +258,11 @@ test('curated raise, pot-size and oversized-chip answers match the exercise pric
     'pot-4': (3 + 2) * 3, 'pot-5': 100 + 50 * 2, 'pot-6': 12,
   };
   for (const d of DRILLS.filter(d => d.mode === 'pot')) {
-    const amounts = d.options.find(o => o.id === d.correctId).label.match(/\$([\d,]+)/g);
-    assert.equal(Number(amounts[0].slice(1).replaceAll(',', '')), potAnswers[d.id], d.id);
-    if (d.id === 'pot-6') assert.equal(amounts[1], '$' + (25 - potAnswers[d.id]));
+    const amounts = d.options
+      .find(o => o.id === d.correctId)
+      .label.match(/([\d,]+)\s*Chips/gi)
+      .map(token => Number(token.replace(/\s*Chips/i, '').replaceAll(',', '')));
+    assert.equal(amounts[0], potAnswers[d.id], d.id);
+    if (d.id === 'pot-6') assert.equal(amounts[1], 25 - potAnswers[d.id]);
   }
 });

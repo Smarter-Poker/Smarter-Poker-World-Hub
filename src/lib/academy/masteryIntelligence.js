@@ -86,10 +86,60 @@ const LAB_REMEDIAL_MAP = Object.freeze({
   },
 });
 
+function chicagoDateString(dateOrMs = Date.now()) {
+  const d = dateOrMs instanceof Date ? dateOrMs : new Date(Number(dateOrMs));
+  if (Number.isNaN(d.getTime())) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Chicago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+function toChicagoCalendarDate(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const ms = Date.parse(trimmed);
+    if (Number.isFinite(ms) && ms > 0) return chicagoDateString(ms);
+    return null;
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return chicagoDateString(value);
+  }
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return chicagoDateString(value);
+  }
+  return null;
+}
+
+function diffChicagoCalendarDays(fromDateStr, toDateStr) {
+  if (!fromDateStr || !toDateStr) return 0;
+  const fromNoonUtc = Date.parse(`${fromDateStr}T12:00:00Z`);
+  const toNoonUtc = Date.parse(`${toDateStr}T12:00:00Z`);
+  if (!Number.isFinite(fromNoonUtc) || !Number.isFinite(toNoonUtc)) return 0;
+  return Math.max(0, Math.round((toNoonUtc - fromNoonUtc) / MS_PER_DAY));
+}
+
 function parseTimestampMs(value) {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
   if (typeof value === 'string' && value.trim()) {
-    const ms = Date.parse(value.trim());
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const noonUtc = Date.parse(`${trimmed}T12:00:00Z`);
+      return Number.isFinite(noonUtc) ? noonUtc : null;
+    }
+    const ms = Date.parse(trimmed);
     if (Number.isFinite(ms) && ms > 0) return ms;
   }
   return null;
@@ -160,7 +210,10 @@ export function computePillarFreshness(progress, nowMs = Date.now()) {
       ? progress.bestScoresByTarget
       : {};
   const dueReviews = Array.isArray(progress?.dueReviews) ? progress.dueReviews : [];
-  const enrollmentLastMs = parseTimestampMs(progress?.enrollment?.lastActivityDate);
+  const enrollmentLastDate = toChicagoCalendarDate(
+    progress?.enrollment?.lastActivityDate || progress?.lastActivityDate
+  );
+  const todayChicagoDate = chicagoDateString(safeNow);
 
   return FIVE_PILLARS.map((pillar) => {
     const phaseNum = PHASE_NUMBER_BY_ID.get(pillar.phaseId) || 1;
@@ -176,27 +229,32 @@ export function computePillarFreshness(progress, nowMs = Date.now()) {
     const scorePct = Math.max(0, Math.min(100, Math.round(Number(rawScore) || 0)));
 
     let lastActivityMs = null;
+    let lastActivityChicagoDate = null;
 
     for (const attempt of recentAttempts) {
       if (extractPhaseNumberFromTarget(attempt?.targetId) === phaseNum) {
-        const ts = parseTimestampMs(attempt?.gradedAt || attempt?.graded_at);
+        const rawGradedAt = attempt?.gradedAt || attempt?.graded_at;
+        const ts = parseTimestampMs(rawGradedAt);
         if (ts && (!lastActivityMs || ts > lastActivityMs)) {
           lastActivityMs = ts;
+          lastActivityChicagoDate = toChicagoCalendarDate(rawGradedAt);
         }
       }
     }
 
     for (const [targetId, entry] of Object.entries(bestScores)) {
       if (extractPhaseNumberFromTarget(targetId) === phaseNum) {
-        const ts = parseTimestampMs(entry?.gradedAt || entry?.graded_at);
+        const rawGradedAt = entry?.gradedAt || entry?.graded_at;
+        const ts = parseTimestampMs(rawGradedAt);
         if (ts && (!lastActivityMs || ts > lastActivityMs)) {
           lastActivityMs = ts;
+          lastActivityChicagoDate = toChicagoCalendarDate(rawGradedAt);
         }
       }
     }
 
-    if (!lastActivityMs && scorePct > 0 && enrollmentLastMs) {
-      lastActivityMs = enrollmentLastMs;
+    if (!lastActivityChicagoDate && scorePct > 0 && enrollmentLastDate) {
+      lastActivityChicagoDate = enrollmentLastDate;
     }
 
     const dueReviewCount = dueReviews.filter((item) => {
@@ -204,15 +262,15 @@ export function computePillarFreshness(progress, nowMs = Date.now()) {
       return typeof lessonId === 'string' && lessonId.startsWith(phasePrefix);
     }).length;
 
-    const hasProgress = scorePct > 0 || phaseCompletedCount > 0 || Boolean(lastActivityMs);
+    const hasProgress =
+      scorePct > 0 || phaseCompletedCount > 0 || Boolean(lastActivityChicagoDate);
 
     let daysSinceActivity = null;
     let freshnessPct = 0;
     if (hasProgress) {
-      daysSinceActivity =
-        lastActivityMs !== null
-          ? Math.max(0, Math.floor((safeNow - lastActivityMs) / MS_PER_DAY))
-          : 0;
+      daysSinceActivity = lastActivityChicagoDate
+        ? diffChicagoCalendarDays(lastActivityChicagoDate, todayChicagoDate)
+        : 0;
       const decayDays = Math.max(0, daysSinceActivity - 3);
       const timeDecay = Math.round(decayDays * 3.5);
       const duePenalty = dueReviewCount * 8;
@@ -450,8 +508,13 @@ export function buildAcademyStudyDataExport(progress = null) {
   const rawLab = progress?.labSummary && typeof progress.labSummary === 'object'
     ? progress.labSummary
     : {};
+  const resolvedTotalLabRuns = Number(rawLab.totalLabRuns ?? rawLab.totalRuns ?? 0);
+  const safeTotalRuns = Number.isFinite(resolvedTotalLabRuns)
+    ? Math.max(0, Math.floor(resolvedTotalLabRuns))
+    : 0;
   const labSummary = {
-    totalRuns: Number(rawLab.totalRuns || 0),
+    totalLabRuns: safeTotalRuns,
+    totalRuns: safeTotalRuns,
     feltLabTiersCleared: Array.isArray(rawLab.feltLabTiersCleared)
       ? rawLab.feltLabTiersCleared.filter((t) => Number.isFinite(Number(t))).map(Number)
       : [],

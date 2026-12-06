@@ -9,17 +9,26 @@ import ts from 'typescript';
 
 import { resolveArenaCardUrl } from '../src/lib/clubArenaCardUrl.js';
 import {
+  ACADEMY_GUEST_PROGRESS_KEY,
   ACADEMY_PREFS_KEY,
   CLUB_ARENA_TABLE_SETTINGS_KEY,
   DEFAULT_ACADEMY_PREFS,
+  buildDeterministicGuestLabRunId,
   getSuitPalette,
   loadAcademyPrefs,
+  loadGuestProgress,
+  recordGuestFeltLabHand,
+  recordGuestLessonPreview,
   resolveAcademyDeckStyle,
   saveAcademyPrefs,
+  subscribeAcademyPrefs,
+  syncGuestProgressToAccount,
 } from '../src/lib/academy/academyPrefs.js';
 import {
   ACADEMY_GRADUATION_HANDOFF_KEY,
+  DEFAULT_CLUB_ARENA_HANDOFF_PATH,
   DIAMOND_ARENA_FIRST_TWENTY_PATH,
+  buildClubArenaFirstTwentyHref,
   buildDiamondArenaFirstTwentyHref,
   prepareClubArenaGraduationHandoff,
 } from '../src/lib/academy/graduationHandoff.mjs';
@@ -54,15 +63,27 @@ function withMockWindowStorage(initial, fn) {
   const prevWindow = globalThis.window;
   const storage = createMemoryStorage(initial);
   const events = [];
+  const listeners = new Map();
   globalThis.window = {
     localStorage: storage,
+    addEventListener(type, cb) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(cb);
+    },
+    removeEventListener(type, cb) {
+      listeners.get(type)?.delete(cb);
+    },
     dispatchEvent(evt) {
       events.push(evt);
+      const set = listeners.get(evt?.type);
+      if (set) {
+        for (const cb of [...set]) cb(evt);
+      }
       return true;
     },
   };
   try {
-    return fn({ storage, events });
+    return fn({ storage, events, listeners });
   } finally {
     if (prevWindow === undefined) {
       delete globalThis.window;
@@ -201,23 +222,156 @@ test('bidirectional club-arena-table-settings sync carries into Academy and writ
       const reloaded = loadAcademyPrefs();
       assert.equal(reloaded.colorBlindDeck, false);
 
-      // 4. Non-deck updates (e.g. fontSize) do not clobber club-arena-table-settings
+      // 4. Non-deck updates (e.g. fontSize) do not clobber club-arena-table-settings or bump deckStyleUpdatedAt
+      const academyBeforeFont = JSON.parse(storage.getItem(ACADEMY_PREFS_KEY));
       saveAcademyPrefs({ fontSize: 'lg' });
       const arenaUntouched = JSON.parse(storage.getItem(CLUB_ARENA_TABLE_SETTINGS_KEY));
+      const academyAfterFont = JSON.parse(storage.getItem(ACADEMY_PREFS_KEY));
       assert.equal(arenaUntouched.colorBlindDeck, true);
+      assert.equal(academyAfterFont.deckStyleUpdatedAt, academyBeforeFont.deckStyleUpdatedAt);
+
+      // 5. Newer deckStyleUpdatedAt in club-arena-table-settings overrides stale Academy deck prefs on load
+      const newerTs = Number(academyAfterFont.deckStyleUpdatedAt || Date.now()) + 5000;
+      storage.setItem(
+        CLUB_ARENA_TABLE_SETTINGS_KEY,
+        JSON.stringify({
+          ...arenaUntouched,
+          fourColorDeck: true,
+          colorBlindDeck: true,
+          deckStyleUpdatedAt: newerTs,
+        })
+      );
+      const adoptedFromNewerArena = loadAcademyPrefs();
+      assert.equal(adoptedFromNewerArena.colorBlindDeck, true);
+      assert.equal(adoptedFromNewerArena.fourColorDeck, true);
+
+      // 6. Clicking 4-Color Deck (fourColorDeck in patch without colorBlindDeck) exits color-blind mode cleanly
+      const exitedColorBlind = saveAcademyPrefs({ fourColorDeck: true });
+      assert.equal(exitedColorBlind.fourColorDeck, true);
+      assert.equal(exitedColorBlind.colorBlindDeck, false);
+      assert.equal(resolveAcademyDeckStyle(exitedColorBlind), '4color');
+
+      // 7. Cross-tab storage event on club-arena-table-settings syncs immediately into sp_academy_prefs_v1
+      const observedChanges = [];
+      const unsubscribe = subscribeAcademyPrefs((next) => observedChanges.push(next));
+      const crossTabPayload = JSON.stringify({
+        fourColorDeck: false,
+        colorBlindDeck: true,
+        deckStyleUpdatedAt: Date.now() + 10_000,
+      });
+      storage.setItem(CLUB_ARENA_TABLE_SETTINGS_KEY, crossTabPayload);
+      globalThis.window.dispatchEvent({
+        type: 'storage',
+        key: CLUB_ARENA_TABLE_SETTINGS_KEY,
+        newValue: crossTabPayload,
+      });
+      unsubscribe();
+
+      assert.equal(observedChanges.length, 1);
+      assert.equal(observedChanges[0].colorBlindDeck, true);
+      assert.equal(observedChanges[0].fourColorDeck, false);
+      const syncedInAcademyStorage = JSON.parse(storage.getItem(ACADEMY_PREFS_KEY));
+      assert.equal(syncedInAcademyStorage.colorBlindDeck, true);
+      assert.equal(syncedInAcademyStorage.fourColorDeck, false);
     }
   );
 });
 
-test('buildDiamondArenaFirstTwentyHref and prepareClubArenaGraduationHandoff preserve active progress idempotently', () => {
-  assert.equal(DIAMOND_ARENA_FIRST_TWENTY_PATH, '/hub/club-arena/clubs/diamond-arena');
+test('syncGuestProgressToAccount enforces in-flight mutex, drops 400/403 lessons, sends labCompleted:false, and syncs deterministic Felt Lab run', async () => {
+  const prevWindow = globalThis.window;
+  const storage = createMemoryStorage({
+    'smarter-poker-auth': JSON.stringify({ user: { id: 'user-sync-42' } }),
+  });
+  globalThis.window = { localStorage: storage, dispatchEvent: () => true };
+
+  try {
+    recordGuestLessonPreview('lesson-1-1-1');
+    recordGuestLessonPreview('lesson-bad-400');
+    recordGuestLessonPreview('lesson-locked-403');
+    recordGuestFeltLabHand({ correct: true });
+    recordGuestFeltLabHand({ correct: false });
+    recordGuestFeltLabHand({ correct: true });
+
+    const beforeSync = loadGuestProgress();
+    assert.equal(beforeSync.feltLabHandsPlayed, 3);
+    assert.equal(beforeSync.feltLabHandsCorrect, 2);
+
+    const calls = [];
+    let releaseFirstFetch;
+    const gate = new Promise((resolve) => {
+      releaseFirstFetch = resolve;
+    });
+
+    const authedFetchFn = async (url, options = {}) => {
+      const parsedBody = JSON.parse(options.body || '{}');
+      calls.push({ url, body: parsedBody });
+      if (calls.length === 1) {
+        await gate;
+      }
+      if (url === '/api/training/academy/lesson-complete') {
+        if (parsedBody.lessonId === 'lesson-bad-400') return { ok: false, status: 400 };
+        if (parsedBody.lessonId === 'lesson-locked-403') return { ok: false, status: 403 };
+        return { ok: true, status: 200 };
+      }
+      if (url === '/api/training/academy/lab-run') {
+        return { ok: true, status: 200 };
+      }
+      return { ok: false, status: 404 };
+    };
+
+    const p1 = syncGuestProgressToAccount({ authedFetchFn });
+    const p2 = syncGuestProgressToAccount({ authedFetchFn });
+    releaseFirstFetch();
+    const [res1, res2] = await Promise.all([p1, p2]);
+
+    assert.deepEqual(res1, res2, 'concurrent callers must share the in-flight guestSyncPromise mutex');
+    assert.equal(res1.syncedLessons, 1);
+    assert.equal(res1.discardedLessonsCount, 2);
+    assert.equal(res1.failedLessonsCount, 0);
+    assert.equal(res1.syncedLabRun, true);
+    assert.match(
+      res1.clientRunId,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    );
+    assert.equal(
+      res1.clientRunId,
+      buildDeterministicGuestLabRunId('user-sync-42', beforeSync.sessionId)
+    );
+    assert.equal(storage.getItem(ACADEMY_GUEST_PROGRESS_KEY), null, '400/403 lessons must not keep guest storage alive');
+
+    const lessonCalls = calls.filter((c) => c.url === '/api/training/academy/lesson-complete');
+    assert.equal(lessonCalls.length, 3);
+    for (const lc of lessonCalls) {
+      assert.deepEqual(Object.keys(lc.body).sort(), ['labCompleted', 'lessonId']);
+      assert.equal(lc.body.labCompleted, false);
+    }
+
+    const labCalls = calls.filter((c) => c.url === '/api/training/academy/lab-run');
+    assert.equal(labCalls.length, 1);
+    assert.equal(labCalls[0].body.totalCount, 3);
+    assert.equal(labCalls[0].body.correctCount, 2);
+    assert.equal(labCalls[0].body.clientRunId, res1.clientRunId);
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+});
+
+test('buildClubArenaFirstTwentyHref (and alias buildDiamondArenaFirstTwentyHref) targets open kings-club with deck param and preserves active progress idempotently', () => {
+  assert.equal(DEFAULT_CLUB_ARENA_HANDOFF_PATH, '/hub/club-arena/clubs/kings-club');
+  assert.equal(DIAMOND_ARENA_FIRST_TWENTY_PATH, '/hub/club-arena/clubs/kings-club');
+  assert.equal(buildDiamondArenaFirstTwentyHref, buildClubArenaFirstTwentyHref);
   assert.equal(
-    buildDiamondArenaFirstTwentyHref({ goalTrack: 'mtt', certificateCode: 'SP-GRAD-2026' }),
-    '/hub/club-arena/clubs/diamond-arena?academy=first20&track=mtt&cert=SP-GRAD-2026'
+    buildClubArenaFirstTwentyHref({
+      goalTrack: 'mtt',
+      certificateCode: 'SP-GRAD-2026',
+      deckStyle: 'colorblind',
+    }),
+    '/hub/club-arena/clubs/kings-club?academy=first20&track=mtt&cert=SP-GRAD-2026&deck=colorblind'
   );
   assert.equal(
     buildDiamondArenaFirstTwentyHref({}),
-    '/hub/club-arena/clubs/diamond-arena?academy=first20&track=live_cash'
+    '/hub/club-arena/clubs/kings-club?academy=first20&track=live_cash&deck=4color'
   );
 
   withMockWindowStorage(

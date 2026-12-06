@@ -37,18 +37,18 @@ import {
   XCircle,
 } from 'lucide-react';
 import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
-import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import { TableCard } from '../../../../../src/components/sandbox/SandboxPokerTable';
+import { TableCard } from '../../../../../src/components/sandbox/TableCard';
 import {
   resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../../../src/lib/academy/academyPrefs';
+import { saveAcademyProgressCache } from '../../../../../src/lib/academy/offlineCache';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   ACADEMY_PHASES,
@@ -57,12 +57,20 @@ import {
   ALL_LESSONS,
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
-import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+const GraduationCertificateCard = dynamic(
+  () => import('../../../../../src/components/training/academy/GraduationCertificateCard'),
+  { ssr: false }
+);
+const AcademySpotReport = dynamic(
+  () => import('../../../../../src/components/training/academy/AcademySpotReport'),
+  { ssr: false }
+);
 
 const AcademyTransferCheck = dynamic(() => import('../../../../../src/components/training/academy/AcademyTransferCheck'));
 
@@ -444,6 +452,9 @@ export default function AcademyExamPage() {
       });
       const data = await res.json();
       if (data?.success) {
+        if (data.progress && authUser?.id) {
+          saveAcademyProgressCache(data.progress, authUser.id);
+        }
         setGradedPayload(data);
         const passed = Boolean(data.graded?.passed);
         const phaseMatch = /^phase-([1-5])$/.exec(String(resolved?.targetId || ''));
@@ -480,10 +491,10 @@ export default function AcademyExamPage() {
           if (certData?.success && certData.certificate) setCertificate(certData.certificate);
         }
       } else {
-        setError(data?.error || 'Could not grade assessment.');
+        setError(data?.error || 'Could Not Grade Assessment.');
       }
     } catch {
-      setError('We could not confirm that this attempt was graded.');
+      setError('We Could Not Confirm That This Attempt Was Graded.');
     } finally {
       setSubmitting(false);
     }
@@ -502,7 +513,13 @@ export default function AcademyExamPage() {
         <main
           id="main"
           data-training-authority={ACADEMY_PROVENANCE.authority}
-          style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
+          style={{
+            padding: '20px 16px',
+            paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
+            color: '#F1F5F9',
+            display: 'grid',
+            gap: 18,
+          }}
         >
           <AcademyCourseNav compact />
           {authUser?.id && !needsSignIn && (
@@ -845,6 +862,7 @@ export default function AcademyExamPage() {
                               <Link
                                 href={item.courseHref}
                                 style={{
+                                  minHeight: 44,
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: 5,
@@ -1059,9 +1077,19 @@ export default function AcademyExamPage() {
                             {reviewMeta && (
                               <Link
                                 href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
-                                style={{ color: '#00D4FF', fontWeight: 700, fontSize: 12.5 }}
+                                style={{
+                                  minHeight: 44,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  color: '#00D4FF',
+                                  fontWeight: 700,
+                                  fontSize: 12.5,
+                                  textDecoration: 'none',
+                                }}
                               >
-                                Review Lesson: {reviewMeta.title} →
+                                <span>Review Lesson: {reviewMeta.title}</span>
+                                <ArrowRight size={13} aria-hidden="true" />
                               </Link>
                             )}
                           </div>
