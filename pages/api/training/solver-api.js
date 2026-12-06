@@ -11,6 +11,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { heroIsInPosition } from '../../../src/engines/positionOrder';
@@ -182,6 +183,7 @@ export default async function handler(req, res) {
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
+      if (!applyRateLimit(req, res, LIMITS.write)) return;
 
       // Body size guard — board/position data is bounded
       const bodySize = JSON.stringify(req.body || {}).length;

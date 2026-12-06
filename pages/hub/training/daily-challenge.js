@@ -11,10 +11,12 @@
 // TRAIN-CATCH-FIX-1 - replaced silent catch blocks with console.warn-backed handlers
 // TRAIN-CSS-TOKENS-BATCH4-15 - hex sweep batch 4: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-7 - gradient hex routed to rgba(var(--sp-*-rgb), 1)
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { buildTrainingSeoMeta } from '../../../src/lib/training/trainingSeoSchema.mjs';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -156,6 +158,8 @@ export default function DailyChallengePage() {
   const [completionPending, setCompletionPending] = useState(false);
   const [completedDays, setCompletedDays] = useState([]);
   const [currentStreak, setCurrentStreak] = useState(0);
+  const [spotOfTheDay, setSpotOfTheDay] = useState(null);
+  const [spotShareCopied, setSpotShareCopied] = useState(false);
   // Signed-out visitors read today's hand (Dan, 2026-10-12: "THEY SHOULD OPEN
   // TO EVERYONE"). The server sends no grading receipt and no answer key to
   // them, so answering is a signed-in action and the page says so.
@@ -274,6 +278,23 @@ export default function DailyChallengePage() {
       challengeAbortRef.current?.abort();
     };
   }, [fetchChallenge]);
+
+  // Fetch public CDN-cached Daily GTO Spot Of The Day
+  useEffect(() => {
+    const ctrl = new AbortController();
+    authedFetch('/api/training/spot-of-the-day', {
+      signal: ctrl.signal,
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!ctrl.signal.aborted && json?.success) {
+          setSpotOfTheDay(json);
+        }
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
 
   // Bus listener
   useEffect(() => {
@@ -483,6 +504,40 @@ export default function DailyChallengePage() {
               : 'Waiting';
   const sourceBadge = trainingSourcePresentation(challenge?.sourceClassification);
 
+  const dailySeoMeta = useMemo(() => buildTrainingSeoMeta({
+    pageKey: 'daily-challenge',
+    title: 'Daily GTO Spot Of The Day Quiz | Smarter.Poker',
+    description: 'Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking.',
+    path: '/hub/training/daily-challenge',
+    spotSummary: {
+      headline: spotOfTheDay?.title || spotOfTheDay?.headline || 'Daily GTO Spot Of The Day',
+      heroPosition: position || spotOfTheDay?.spot?.heroPosition || spotOfTheDay?.heroPosition || '',
+      heroHand: heroHand || spotOfTheDay?.spot?.heroHand || spotOfTheDay?.heroHand || '',
+      board: board.length > 0 ? board : (spotOfTheDay?.spot?.board || spotOfTheDay?.board || ''),
+      street: street || spotOfTheDay?.spot?.street || spotOfTheDay?.street || '',
+      prompt: scenario,
+      options,
+    },
+  }), [board, heroHand, options, position, scenario, spotOfTheDay, street]);
+
+  const spotLabHref = spotOfTheDay?.spotLabUrl || '/hub/training/spot-lab';
+  const spotArenaHref = spotOfTheDay?.arenaDrillUrl || spotOfTheDay?.arenaUrl || '/hub/training/arena/cash-002?level=1&source=spot-of-the-day';
+  const spotPermalink = spotOfTheDay?.permalink
+    || spotOfTheDay?.shareUrl
+    || (typeof window !== 'undefined' ? `${window.location.origin}${spotLabHref}` : `https://smarter.poker${spotLabHref}`);
+
+  const handleCopySpotPermalink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(spotPermalink);
+      }
+      setSpotShareCopied(true);
+      window.setTimeout(() => setSpotShareCopied(false), 2500);
+    } catch {
+      setSpotShareCopied(false);
+    }
+  };
+
   return (
     <>
       <SEOHead
@@ -490,6 +545,15 @@ export default function DailyChallengePage() {
         description="Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking."
         canonical="/hub/training/daily-challenge"
       />
+      <Head>
+        <meta property="og:title" content={dailySeoMeta.title} />
+        <meta property="og:description" content={dailySeoMeta.description} />
+        <meta property="og:image" content={dailySeoMeta.ogImage} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(dailySeoMeta.jsonLd) }}
+        />
+      </Head>
 
       <main className={styles.shell}>
         <TrainingPageHead slug="training-daily-challenge" nav={<TrainingDailyNav current="/hub/training/daily-challenge" />}>
@@ -500,6 +564,61 @@ export default function DailyChallengePage() {
         </TrainingPageHead>
 
         <div className={styles.commandDeck}>
+
+          {/* Daily GTO Spot Of The Day Card */}
+          <section
+            data-spot-of-the-day="true"
+            aria-labelledby="spot-of-the-day-heading"
+            className="sd-panel"
+            style={{
+              display: 'grid',
+              gap: 10,
+              padding: '14px 16px',
+              marginBottom: 14,
+              background: 'rgba(15, 23, 42, 0.84)',
+              border: '1px solid rgba(56, 189, 248, 0.32)',
+              borderRadius: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'grid', gap: 3 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Featured Solver Spot {spotOfTheDay?.dateCST ? `· ${spotOfTheDay.dateCST} CST` : ''}
+                </span>
+                <h2 id="spot-of-the-day-heading" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+                  Daily GTO Spot Of The Day
+                </h2>
+                <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
+                  {spotOfTheDay?.headline || spotOfTheDay?.title || spotOfTheDay?.spot?.title || 'Inspect Today\'s Featured PioSOLVER Decision Tree Across Spot Lab And Arena.'}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Link
+                  href={spotLabHref}
+                  className="sd-button sd-primary"
+                  style={{ textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+                >
+                  Open In Spot Lab
+                </Link>
+                <Link
+                  href={spotArenaHref}
+                  className="sd-button"
+                  style={{ textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+                >
+                  Drill In Arena
+                </Link>
+                <button
+                  type="button"
+                  className="sd-button"
+                  data-share-spot-permalink="true"
+                  onClick={handleCopySpotPermalink}
+                  style={{ fontSize: 12, fontWeight: 700 }}
+                >
+                  {spotShareCopied ? 'Share Link Copied' : 'Copy Share Link'}
+                </button>
+              </div>
+            </div>
+          </section>
 
           <section className={styles.metrics} aria-label="Daily Challenge Status">
             <div><span>Current Run</span><strong>{currentStreak}</strong><small>Day Streak</small></div>
