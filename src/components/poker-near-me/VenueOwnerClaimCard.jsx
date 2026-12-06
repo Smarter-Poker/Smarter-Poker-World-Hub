@@ -7,14 +7,56 @@ import Link from 'next/link';
  */
 export default function VenueOwnerClaimCard({ venue }) {
   const [showEmbedPreview, setShowEmbedPreview] = useState(false);
+  const [embedTheme, setEmbedTheme] = useState('dark');
+  const [embedView, setEmbedView] = useState('both');
+  const [embedWidth, setEmbedWidth] = useState('100%');
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
 
   if (!venue || venue.venue_type === 'home_game') return null;
   const slugOrId = venue.slug || venue.id;
   if (!slugOrId) return null;
 
-  const embedPath = `/embed/poker-venue/${encodeURIComponent(String(slugOrId))}`;
+  const embedParams = new URLSearchParams();
+  if (embedTheme !== 'dark') embedParams.set('theme', embedTheme);
+  if (embedView !== 'both') embedParams.set('view', embedView);
+  const qs = embedParams.toString();
+  const embedPath = `/embed/poker-venue/${encodeURIComponent(String(slugOrId))}${qs ? `?${qs}` : ''}`;
+  const fullEmbedUrl = `https://smarter.poker${embedPath}`;
+  const safeTitle = String(venue.name || 'Poker Room').replace(/"/g, '&quot;');
+  const embedSnippet = `<iframe src="${fullEmbedUrl}" width="${embedWidth}" height="460" style="border:0;border-radius:12px;" loading="lazy" title="${safeTitle} Live Poker Schedule"></iframe>`;
+
+  const handleCopyEmbed = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(embedSnippet);
+      }
+      setCopiedEmbed(true);
+      setTimeout(() => setCopiedEmbed(false), 3000);
+      fetch('/api/poker/search-telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_type: 'embed_copy',
+          surface: 'venue_detail',
+          venue_id: Number.isInteger(Number(venue.id)) ? Number(venue.id) : undefined,
+          target: `${embedTheme}_${embedView}`,
+        }),
+      }).catch(() => {});
+    } catch {
+      setCopiedEmbed(false);
+    }
+  };
 
   const handleScrollToClaim = () => {
+    fetch('/api/poker/search-telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_type: 'claim_click',
+        surface: 'venue_detail',
+        venue_id: Number.isInteger(Number(venue.id)) ? Number(venue.id) : undefined,
+      }),
+    }).catch(() => {});
     if (typeof document === 'undefined') return;
     const target = document.getElementById('venue-contributions-section');
     if (target) {
@@ -122,10 +164,127 @@ export default function VenueOwnerClaimCard({ venue }) {
       </div>
 
       {showEmbedPreview && (
-        <div style={{ marginTop: '14px', borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '14px' }}>
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '8px' }}>
-            Live Embed Preview ({embedPath})
+        <div
+          data-testid="venue-embed-configurator"
+          style={{ marginTop: '14px', borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '14px' }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', marginBottom: '12px' }}>
+            <div role="group" aria-label="Embed Theme" style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#cbd5e1' }}>Theme:</span>
+              {[['dark', 'Dark'], ['light', 'Light']].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={embedTheme === val ? 'true' : 'false'}
+                  onClick={() => setEmbedTheme(val)}
+                  style={{
+                    minHeight: '44px',
+                    minWidth: '44px',
+                    padding: '0 12px',
+                    borderRadius: '8px',
+                    border: embedTheme === val ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                    background: embedTheme === val ? '#0369a1' : 'rgba(15, 23, 42, 0.72)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Embed View" style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#cbd5e1' }}>View:</span>
+              {[['both', 'Both'], ['cash', 'Cash Games'], ['tournaments', 'Tournaments']].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={embedView === val ? 'true' : 'false'}
+                  onClick={() => setEmbedView(val)}
+                  style={{
+                    minHeight: '44px',
+                    minWidth: '44px',
+                    padding: '0 12px',
+                    borderRadius: '8px',
+                    border: embedView === val ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                    background: embedView === val ? '#0369a1' : 'rgba(15, 23, 42, 0.72)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Embed Width" style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#cbd5e1' }}>Width:</span>
+              {[['100%', '100%'], ['420px', '420px'], ['640px', '640px']].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={embedWidth === val ? 'true' : 'false'}
+                  onClick={() => setEmbedWidth(val)}
+                  style={{
+                    minHeight: '44px',
+                    minWidth: '44px',
+                    padding: '0 12px',
+                    borderRadius: '8px',
+                    border: embedWidth === val ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                    background: embedWidth === val ? '#0369a1' : 'rgba(15, 23, 42, 0.72)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyEmbed}
+              data-testid="copy-embed-code-btn"
+              style={{
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                border: '1px solid #38bdf8',
+                background: '#0369a1',
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                marginLeft: 'auto',
+              }}
+            >
+              {copiedEmbed ? 'Embed Code Copied' : 'Copy Embed Code'}
+            </button>
           </div>
+          <div role="status" aria-live="polite" style={{ fontSize: '12px', color: '#cbd5e1', marginBottom: '8px' }}>
+            {copiedEmbed ? 'Embed Code Copied To Clipboard.' : `Live Embed Preview (${embedPath})`}
+          </div>
+          <textarea
+            readOnly
+            aria-label="Embed HTML Code"
+            value={embedSnippet}
+            rows={2}
+            style={{
+              width: '100%',
+              marginBottom: '12px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(148, 163, 184, 0.35)',
+              background: '#0b1220',
+              color: '#e2e8f0',
+              fontFamily: 'monospace',
+              fontSize: '12px',
+              resize: 'none',
+            }}
+          />
           <iframe
             src={embedPath}
             title={`${venue.name || 'Poker Room'} Live Embed Preview`}
@@ -135,7 +294,7 @@ export default function VenueOwnerClaimCard({ venue }) {
             style={{
               border: '1px solid rgba(56, 189, 248, 0.25)',
               borderRadius: '10px',
-              background: '#0b1220',
+              background: embedTheme === 'light' ? '#ffffff' : '#0b1220',
             }}
           />
         </div>

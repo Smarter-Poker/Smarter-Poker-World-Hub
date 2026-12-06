@@ -4633,3 +4633,36 @@ export function renderFactsLedgerMarkdown() {
   ].join('\n');
 }
 
+
+
+export function renderVenueCompareMarkdown(venues = [], { isCustomComparison = false } = {}) {
+  const list = Array.isArray(venues) ? venues : [];
+  const names = list.map((v) => v?.name).filter(Boolean);
+  const title = isCustomComparison && names.length >= 2
+    ? `Compare Poker Rooms: ${names.join(' vs ')}`
+    : 'Compare US Poker Rooms Side By Side';
+  const lines = [
+    `# ${title}`,
+    '',
+    'Canonical URL: https://smarter.poker/hub/poker-near-me/compare',
+    '',
+    '| Poker Room | Location | Tables | Trust Score | Fee Model | Profile |',
+    '| --- | --- | --- | --- | --- | --- |',
+  ];
+  for (const v of list) {
+    const loc = [v.city, v.state].filter(Boolean).join(', ') || 'US';
+    const tables = v.poker_tables ? `${v.poker_tables}` : 'Unpublished';
+    const trust = v.trust_score ? `${v.trust_score}/5` : 'N/A';
+    const st = String(v.state || '').toUpperCase();
+    const vt = String(v.venue_type || '').toLowerCase();
+    const feeModel = st === 'TX' && (vt === 'poker_club' || vt === 'card_room')
+      ? 'Time-Charge Club'
+      : vt === 'charity'
+        ? 'Charity Room'
+        : 'Pot-Rake Room';
+    const profileUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(v.slug || v.id)}`;
+    lines.push(`| ${v.name || 'Poker Room'} | ${loc} | ${tables} | ${trust} | ${feeModel} | ${profileUrl} |`);
+  }
+  lines.push('', 'Source: Smarter.Poker Verified Poker Room Directory (https://smarter.poker)');
+  return `${lines.join('\n')}\n`;
+}

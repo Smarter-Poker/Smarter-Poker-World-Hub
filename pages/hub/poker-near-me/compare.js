@@ -7,7 +7,12 @@ import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import {
   buildVenueNavigationLinks,
   buildWebcalFeedUrl,
+  computeEntriesToCover,
+  computeOverlayIndicator,
+  computeStartingStackBBs,
+  describeLateRegWindow,
   describeVenueVisitorRules,
+  estimateTournamentDuration,
   extractVenueAmenities,
   findNextStartingTournament,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
@@ -105,6 +110,7 @@ export default function PokerRoomComparePage({
   const [userCoords, setUserCoords] = useState(null);
   const [gpsStatus, setGpsStatus] = useState('idle');
   const [sortByNearest, setSortByNearest] = useState(false);
+  const [compareMode, setCompareMode] = useState('rooms');
   const shareTimerRef = useRef(null);
   const pickerRef = useRef(null);
 
@@ -471,6 +477,42 @@ export default function PokerRoomComparePage({
             {metricsLoading ? ' · Updating Live Metrics...' : ''}
           </div>
 
+          <div
+            role="tablist"
+            aria-label="Comparison Mode"
+            data-testid="pnm-compare-mode-tabs"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}
+          >
+            {[
+              ['rooms', 'Compare Rooms & Fee Models'],
+              ['tournaments', 'Compare Tournament Structures'],
+            ].map(([modeKey, modeLabel]) => {
+              const active = compareMode === modeKey;
+              return (
+                <button
+                  key={modeKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={active ? 'true' : 'false'}
+                  onClick={() => setCompareMode(modeKey)}
+                  style={{
+                    minHeight: '44px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.3)',
+                    background: active ? '#0369a1' : 'rgba(15, 23, 42, 0.85)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {modeLabel}
+                </button>
+              );
+            })}
+          </div>
+
           {enrichedVenues.length >= 2 && (
             <nav className="pnm-cmp-jump-bar" aria-label="Jump To Room Card">
               {enrichedVenues.map(({ v }) => (
@@ -594,6 +636,20 @@ export default function PokerRoomComparePage({
                           </dd>
                         </div>
                         <div className="pnm-cmp-metric-row">
+                          <dt>Fee &amp; Rake Model</dt>
+                          <dd>
+                            {(() => {
+                              const st = String(v.state || '').toUpperCase();
+                              const vt = String(v.venue_type || '').toLowerCase();
+                              if (st === 'TX' && (vt === 'poker_club' || vt === 'card_room')) {
+                                return 'Time-Charge Club (Hourly Seat Fee, 0% Pot Rake)';
+                              }
+                              if (vt === 'charity') return 'Charity Room (Published Event / Seat Rules)';
+                              return 'Pot-Rake Room (Standard Table Rake; Check Floor For Cap)';
+                            })()}
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
                           <dt>Room Type &amp; Features</dt>
                           <dd>
                             {rules?.badge || v.venue_type || 'Poker Room'}
@@ -601,6 +657,67 @@ export default function PokerRoomComparePage({
                           </dd>
                         </div>
                       </dl>
+                      {compareMode === 'tournaments' && (
+                        <div
+                          data-testid={`compare-tournaments-${v.id}`}
+                          style={{
+                            marginTop: '12px',
+                            paddingTop: '12px',
+                            borderTop: '1px solid rgba(148, 163, 184, 0.2)',
+                          }}
+                        >
+                          <div style={{ fontSize: '12px', fontWeight: 700, color: '#7dd3fc', marginBottom: '8px' }}>
+                            Tournament Structure Breakdown
+                          </div>
+                          {tourneys.length === 0 ? (
+                            <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1' }}>
+                              No Daily Tournaments Published For This Room.
+                            </p>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              {tourneys.slice(0, 3).map((t, idx) => {
+                                const cover = computeEntriesToCover(t.guaranteed, t.buy_in);
+                                const stackInfo = computeStartingStackBBs(t.starting_stack ?? t.starting_chips);
+                                const dur = estimateTournamentDuration(t);
+                                const overlay = computeOverlayIndicator(t);
+                                const lateReg = describeLateRegWindow(t);
+                                return (
+                                  <div
+                                    key={t.id || idx}
+                                    style={{
+                                      padding: '10px 12px',
+                                      borderRadius: '10px',
+                                      background: 'rgba(15, 23, 42, 0.72)',
+                                      border: '1px solid rgba(56, 189, 248, 0.22)',
+                                      fontSize: '12px',
+                                      color: '#e2e8f0',
+                                    }}
+                                  >
+                                    <div style={{ fontWeight: 700, color: '#ffffff', marginBottom: '4px' }}>
+                                      {t.tournament_name || t.name || 'Daily Tournament'}
+                                    </div>
+                                    <div style={{ color: '#cbd5e1', lineHeight: 1.5 }}>
+                                      {[
+                                        t.buy_in ? `$${Number(t.buy_in).toLocaleString()} Buy-In` : null,
+                                        t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()} GTD` : null,
+                                        cover ? `${cover.entries} To Cover` : null,
+                                        stackInfo ? `${stackInfo.bbs} BB Start` : null,
+                                        dur ? dur.label : null,
+                                        lateReg ? `Late Reg: ${lateReg}` : null,
+                                      ].filter(Boolean).join(' · ')}
+                                    </div>
+                                    {overlay && (
+                                      <div style={{ marginTop: '4px', color: '#6ee7b7', fontWeight: 700 }}>
+                                        {overlay.label}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="pnm-cmp-actions">
@@ -623,7 +740,7 @@ export default function PokerRoomComparePage({
                         </a>
                       )}
                       <Link
-                        href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(v.name || '')}`}
+                        href={`/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(v.id || '')}&venue_name=${encodeURIComponent(v.name || '')}`}
                         className="pnm-cmp-secondary-btn"
                       >
                         Log Session
@@ -993,10 +1110,27 @@ export async function getServerSideProps(context) {
   const queryStr = Array.isArray(rawQuery) ? rawQuery.join(',') : (rawQuery || '');
   const requested = queryStr ? resolveCompareVenues(queryStr, allVenues) : [];
   const hadUnknownParam = Boolean(queryStr.trim()) && requested.length === 0;
+  const finalVenues = requested.length > 0 ? requested : defaultVenues;
+  const acceptHeader = String(context.req?.headers?.accept || '');
+  const reqUrl = String(context.req?.url || '');
+  const wantsMarkdown =
+    acceptHeader.includes('text/markdown') ||
+    context.query?.format === 'md' ||
+    reqUrl.includes('format=md');
+  if (wantsMarkdown) {
+    const { renderVenueCompareMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
+    const md = renderVenueCompareMarkdown(finalVenues, { isCustomComparison: requested.length > 0 });
+    context.res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    context.res.setHeader('Vary', 'Accept');
+    context.res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+    context.res.write(md);
+    context.res.end();
+    return { props: {} };
+  }
   context.res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
   return {
     props: {
-      initialVenues: requested.length > 0 ? requested : defaultVenues,
+      initialVenues: finalVenues,
       defaultVenues,
       hadUnknownParam,
       isCustomComparison: requested.length > 0,

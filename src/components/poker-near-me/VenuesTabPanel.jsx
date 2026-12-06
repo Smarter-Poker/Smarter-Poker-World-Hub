@@ -118,11 +118,33 @@ export default function VenuesTabPanel({
 
     if (safeVenues.length === 0 && !venueLoading && !loading) {
         return (
-            <div className="empty-state">
+            <div className="empty-state" data-testid="pnm-zero-room-fallback">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
                 <p>No Venues Found Matching Your Criteria</p>
-                <p style={{ fontSize: 13, opacity: 0.5, marginTop: 4 }}>Try A Different City, Adjust Filters, Or Use GPS</p>
-                <button onClick={clearFilters}>Clear All Filters</button>
+                <p style={{ fontSize: 13, opacity: 0.72, marginTop: 4 }}>Try A Different City, Adjust Filters, Or Explore Nearby Home Games And Club Arena</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 12 }}>
+                    <button type="button" onClick={clearFilters} style={{ minHeight: 44 }}>Clear All Filters</button>
+                    <a
+                        href="/hub/home-games"
+                        style={{
+                            minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px',
+                            borderRadius: 8, border: '1px solid #38bdf8', background: '#0369a1',
+                            color: '#ffffff', fontWeight: 700, fontSize: 13, textDecoration: 'none',
+                        }}
+                    >
+                        Browse Home Games
+                    </a>
+                    <a
+                        href="/hub/club-arena"
+                        style={{
+                            minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px',
+                            borderRadius: 8, border: '1px solid rgba(148, 163, 184, 0.35)', background: 'rgba(15, 23, 42, 0.85)',
+                            color: '#e2e8f0', fontWeight: 600, fontSize: 13, textDecoration: 'none',
+                        }}
+                    >
+                        Play Online In Club Arena
+                    </a>
+                </div>
             </div>
         );
     }

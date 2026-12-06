@@ -27,7 +27,12 @@ const ALLOWED_EVENTS = new Set([
   'hub_preset_selected',
   'compare_opened',
   'embed_copied',
+  'embed_copy',
   'itinerary_shared',
+  'directions_click',
+  'calendar_subscribe',
+  'claim_click',
+  'bankroll_prefill',
 ]);
 
 export default async function handler(req, res) {
@@ -61,6 +66,12 @@ export default async function handler(req, res) {
 
   const gameFamily = typeof body.game_family === 'string' ? body.game_family.slice(0, 20) : null;
   const stateCode = typeof body.state_code === 'string' ? body.state_code.toUpperCase().slice(0, 2) : null;
+  const parsedVenueId = body.venue_id !== null && body.venue_id !== undefined && /^\d{1,12}$/.test(String(body.venue_id).trim())
+    ? Number(String(body.venue_id).trim())
+    : null;
+  const safeTarget = typeof body.target === 'string'
+    ? body.target.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || null
+    : null;
 
   // Structured first-party log (picked up by Vercel runtime logs without external telemetry SDKs)
   console.info(JSON.stringify({
@@ -71,6 +82,8 @@ export default async function handler(req, res) {
     result_count: resultCount,
     game_family: gameFamily,
     state_code: stateCode,
+    venue_id: parsedVenueId,
+    target: safeTarget,
     ts: new Date().toISOString(),
   }));
 

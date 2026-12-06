@@ -253,6 +253,18 @@ export default defineConfig({
       },
     },
     {
+      // Phase 5 Poker Near Me offline cache, embed configurator, compare 2.0, and passport OG smoke.
+      name: 'pnm-offline-recovery',
+      testMatch: /pnm-offline-recovery\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
       // Zero-to-Hero Poker Academy public + mocked-auth Chromium E2E suite.
       name: 'academy-chromium',
       testMatch: /(?:training-poker-academy|012-academy-home-first-step|033-academy-felt-lab-mobile-first-step)\.spec\.ts$/,

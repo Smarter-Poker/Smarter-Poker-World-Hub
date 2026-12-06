@@ -619,10 +619,14 @@ export default function PokerNearMeLocationPage({
         </section>
 
         {directoryCount === 0 && (
-          <section className="pnm-empty-state" aria-labelledby="pnm-empty-title">
+          <section className="pnm-empty-state" aria-labelledby="pnm-empty-title" data-testid="pnm-location-zero-room-fallback">
             <h2 id="pnm-empty-title">No Venue Profiles Found Yet</h2>
-            <p>Try The Live Map Or A Nearby State While The Directory Expands.</p>
-            <Link href="/hub/poker-near-me/map">Explore The Map</Link>
+            <p>Try The Live Map, Browse Local Home Games, Or Play Online In Club Arena While The Directory Expands.</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '12px' }}>
+              <Link href="/hub/poker-near-me/map">Explore The Map</Link>
+              <Link href="/hub/home-games">Browse Home Games</Link>
+              <Link href="/hub/club-arena">Play Online In Club Arena</Link>
+            </div>
           </section>
         )}
       </main>

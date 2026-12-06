@@ -282,6 +282,24 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
     sg_ok = status_sg == 200 and bool(body_sg)
     record("poker_series_guides", sg_ok, {"status": status_sg})
 
+    # 13. Phase 5: Dynamic Poker Passport OG PNG card
+    status_pp, hdrs_pp, _ = fetch_fn(f"{base}/api/og/passport-card?rooms=5&states=3&badges=2&statesList=NV,TX,FL")
+    pp_ct = str(hdrs_pp.get("content-type") or "").lower()
+    record(
+        "passport_og_card",
+        status_pp == 200 and ("image/png" in pp_ct or not pp_ct),
+        {"status": status_pp, "content_type": pp_ct},
+    )
+
+    # 14. Phase 5: Compare page ?format=md AI-readable markdown parity
+    status_cm, hdrs_cm, body_cm = fetch_fn(f"{base}/hub/poker-near-me/compare?format=md")
+    cm_ct = str(hdrs_cm.get("content-type") or "").lower()
+    record(
+        "compare_markdown",
+        status_cm == 200 and bool(body_cm) and ("text/markdown" in cm_ct or not cm_ct),
+        {"status": status_cm, "content_type": cm_ct},
+    )
+
     failed = [c for c in checks if not c["ok"]]
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),
