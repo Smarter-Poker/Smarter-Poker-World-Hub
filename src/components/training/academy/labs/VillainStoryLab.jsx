@@ -596,7 +596,7 @@ export default function VillainStoryLab({
   const [localSound, setLocalSound] = useState(soundEnabled);
 
   const [spotIdx, setSpotIdx] = useState(0);
-  const [activeStreetIdx, setActiveStreetIdx] = useState(0);
+  const [activeStreetIdx, setActiveStreetIdx] = useState(3);
   const [choiceId, setChoiceId] = useState(null);
   const [score, setScore] = useState(0);
   const [answered, setAnswered] = useState(0);
@@ -680,7 +680,7 @@ export default function VillainStoryLab({
   const handleNextSpot = () => {
     if (spotIdx + 1 < VILLAIN_STORY_SPOTS.length) {
       setSpotIdx((i) => i + 1);
-      setActiveStreetIdx(0);
+      setActiveStreetIdx(3);
       setChoiceId(null);
     } else {
       setFinished(true);
@@ -689,7 +689,7 @@ export default function VillainStoryLab({
 
   const handleRestart = () => {
     setSpotIdx(0);
-    setActiveStreetIdx(0);
+    setActiveStreetIdx(3);
     setChoiceId(null);
     setScore(0);
     setAnswered(0);
@@ -716,7 +716,7 @@ export default function VillainStoryLab({
       if ((e.key === 'Enter' || e.key === 'ArrowRight') && activeStreetIdx < 3) {
         e.preventDefault();
         setActiveStreetIdx((idx) => Math.min(3, idx + 1));
-      } else if (activeStreetIdx === 3 && e.key in idxMap && STORY_VERDICT_OPTIONS[idxMap[e.key]]) {
+      } else if (e.key in idxMap && STORY_VERDICT_OPTIONS[idxMap[e.key]]) {
         e.preventDefault();
         handlePickVerdict(STORY_VERDICT_OPTIONS[idxMap[e.key]].id);
       }
@@ -1059,7 +1059,7 @@ export default function VillainStoryLab({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    <span>Reveal Next Street ({spot.streets[activeStreetIdx + 1]?.label})</span>
+                    <span>Advance To {spot.streets[activeStreetIdx + 1]?.label}</span>
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>
                 )}
@@ -1230,7 +1230,7 @@ export default function VillainStoryLab({
                     gap: 8,
                   }}
                 >
-                  <span>Reveal Next Street: {spot.streets[activeStreetIdx + 1]?.label}</span>
+                  <span>Advance To {spot.streets[activeStreetIdx + 1]?.label}</span>
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
               )}
@@ -1238,12 +1238,11 @@ export default function VillainStoryLab({
               <div
                 role="group"
                 aria-label="Villain Story Verdict Choices"
-                style={{ display: 'grid', gap: 10, opacity: activeStreetIdx < 3 && choiceId === null ? 0.58 : 1 }}
+                style={{ display: 'grid', gap: 10 }}
               >
                 {STORY_VERDICT_OPTIONS.map((opt, idx) => {
                   const picked = choiceId === opt.id;
                   const right = opt.id === spot.correctId;
-                  const lockedBeforeRiver = activeStreetIdx < 3 && choiceId === null;
                   let border = '1px solid #283654';
                   let bg = '#111A2E';
                   if (choiceId !== null) {
@@ -1259,7 +1258,7 @@ export default function VillainStoryLab({
                     <button
                       key={opt.id}
                       type="button"
-                      disabled={choiceId !== null || lockedBeforeRiver}
+                      disabled={choiceId !== null}
                       onClick={() => handlePickVerdict(opt.id)}
                       style={{
                         minHeight: 54,
@@ -1269,7 +1268,7 @@ export default function VillainStoryLab({
                         background: bg,
                         color: '#F8FAFC',
                         textAlign: 'left',
-                        cursor: choiceId !== null || lockedBeforeRiver ? 'not-allowed' : 'pointer',
+                        cursor: choiceId !== null ? 'not-allowed' : 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',

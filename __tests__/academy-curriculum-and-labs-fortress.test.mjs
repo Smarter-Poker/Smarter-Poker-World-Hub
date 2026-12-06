@@ -513,8 +513,8 @@ test('7. #SMARTERDESIGN & runtime interaction guards hold across all Builder 3 o
     path.join(ROOT, 'src/components/training/academy/labs/VillainStoryLab.jsx'),
     'utf8'
   );
-  assert.match(villainSrc, /const \[activeStreetIdx,\s*setActiveStreetIdx\]\s*=\s*useState\(0\)/);
-  assert.match(villainSrc, /Reveal Next Street/);
+  assert.match(villainSrc, /const \[activeStreetIdx,\s*setActiveStreetIdx\]\s*=\s*useState\(3\)/);
+  assert.match(villainSrc, /Advance To \{spot\.streets/);
 
   const matrixSrc = fs.readFileSync(
     path.join(ROOT, 'src/components/training/academy/labs/HandMatrixTierLab.jsx'),

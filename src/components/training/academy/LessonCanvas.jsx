@@ -1128,27 +1128,6 @@ export default function LessonCanvas({
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              className="sd-button"
-              disabled={activeIdeaIdx >= (lesson.sections || []).length - 1}
-              onClick={() =>
-                setLearnSectionIndex((i) => Math.min((lesson.sections || []).length - 1, i + 1))
-              }
-              style={{
-                minHeight: 44,
-                padding: '0 12px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                cursor:
-                  activeIdeaIdx >= (lesson.sections || []).length - 1 ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <span>Next Idea</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </button>
           </div>
         </div>
       )}
@@ -1515,7 +1494,7 @@ export default function LessonCanvas({
           </div>
           {selectedQuickIdx !== null && (
             <div role="status" data-preserve-case="true" className={styles.feedback}>
-              <strong>{selectedQuickIdx === lesson.quickCheck.answerIndex ? 'That’s Right.' : 'Let’s Look At The Answer.'}</strong>
+              <strong>{selectedQuickIdx === lesson.quickCheck.answerIndex ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>
               <span>{renderTextWithCardPills(lesson.quickCheck.feedback, fourColorDeck, 'qc-fb', colorBlindDeck)}</span>
             </div>
           )}

@@ -14,7 +14,7 @@
     "dependencyFiles": 619,
     "componentFiles": 154,
     "hookFiles": 17,
-    "ctas": 1217,
+    "ctas": 1216,
     "dialogs": 44,
     "persistenceFiles": 140,
     "realtimeFiles": 8,
@@ -71042,7 +71042,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 64,
+          "line": 51,
           "handler": null,
           "destination": "firstTableLessonHref(skill.id)",
           "type": null,
@@ -71052,7 +71052,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 72,
+          "line": 59,
           "handler": null,
           "destination": "next ? firstTableLessonHref(next.id) : firstTableFreePlayHref()",
           "type": null,
@@ -71062,7 +71062,7 @@
         {
           "element": "link",
           "name": "Try Free Play",
-          "line": 75,
+          "line": 62,
           "handler": null,
           "destination": "firstTableFreePlayHref(next?.id)",
           "type": null,
@@ -71109,24 +71109,8 @@
           "namedFunctionExpression": false
         },
         {
-          "name": "checkAndOpen",
-          "line": 13,
-          "references": 4,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "handleHash",
-          "line": 23,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
           "name": "handleCustom",
-          "line": 26,
+          "line": 13,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -71738,19 +71722,9 @@
           "wiring": "handler"
         },
         {
-          "element": "button",
-          "name": "Next Idea",
-          "line": 1132,
-          "handler": "() =>\n                setLearnSectionIndex((i) => Math.min((lesson.sections || []).length - 1, i + 1))",
-          "destination": null,
-          "type": "button",
-          "disabled": "activeIdeaIdx >= (lesson.sections || []).length - 1",
-          "wiring": "handler"
-        },
-        {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1327,
+          "line": 1306,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,\n            path: 'first-table' } }",
           "type": null,
@@ -71760,7 +71734,7 @@
         {
           "element": "link",
           "name": "Practice This Spot At The Table",
-          "line": 1334,
+          "line": 1313,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
           "type": null,
@@ -71770,7 +71744,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1492,
+          "line": 1471,
           "handler": "() => handleSelectQuick(idx)",
           "destination": null,
           "type": "button",
@@ -71780,7 +71754,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1528,
+          "line": 1507,
           "handler": "completionAction.onSave",
           "destination": null,
           "type": "button",
@@ -71790,7 +71764,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1569,
+          "line": 1548,
           "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
           "destination": null,
           "type": "button",
@@ -71800,7 +71774,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1606,
+          "line": 1585,
           "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
           "destination": null,
           "type": "button",
@@ -71810,7 +71784,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1647,
+          "line": 1626,
           "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
           "destination": null,
           "type": "button",
@@ -71820,7 +71794,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1688,
+          "line": 1667,
           "handler": "() => setActiveLingo(isSelected ? null : item)",
           "destination": null,
           "type": "button",
@@ -71830,7 +71804,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1795,
+          "line": 1774,
           "handler": "handleSaveLessonNote",
           "destination": null,
           "type": "button",
@@ -71840,7 +71814,7 @@
         {
           "element": "button",
           "name": "Delete Note",
-          "line": 1819,
+          "line": 1798,
           "handler": "handleDeleteLessonNote",
           "destination": null,
           "type": "button",
@@ -71850,7 +71824,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1852,
+          "line": 1831,
           "handler": "() => {\n          const sectionCount = (lesson.sections || []).length;\n          if (step === 0 && learnSectionIndex + 1 < sectionCount) {\n            setLearnSectionIndex((index) => index + 1);\n          } else {\n            setStep(step + 1);\n          }\n          stepRef.current?.focus();\n          stepRef.current?.scrollIntoView({ block: 'start' });\n        }",
           "destination": null,
           "type": "button",
@@ -72093,7 +72067,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 1777,
+          "line": 1756,
           "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -73813,8 +73787,8 @@
         {
           "element": "button",
           "name": "Replay This Hand",
-          "line": 3822,
-          "handler": "() => {\n                          setCoachWhyOpen(false);\n                          handleReplayCurrentHand();\n                        }",
+          "line": 3823,
+          "handler": "() => {\n                            setCoachWhyOpen(false);\n                            handleReplayCurrentHand();\n                          }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -73823,7 +73797,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3853,
+          "line": 3855,
           "handler": "() => {\n                          const summaryText = buildHandSummaryText();\n                          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {\n                            navigator.clipboard\n                              .writeText(summaryText)\n                              .then(() => setCopiedHandLog(true))\n                              .catch(() => {});\n                          } else {\n                            setCopiedHandLog(true);\n                          }\n                        }",
           "destination": null,
           "type": "button",
@@ -73833,7 +73807,7 @@
         {
           "element": "button",
           "name": "Analyze In Personal Assistant",
-          "line": 3889,
+          "line": 3891,
           "handler": "handleAnalyzeInPersonalAssistant",
           "destination": null,
           "type": "button",
@@ -73843,7 +73817,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3911,
+          "line": 3913,
           "handler": "handleSaveToSessionNotes",
           "destination": null,
           "type": "button",
@@ -73853,7 +73827,7 @@
         {
           "element": "link",
           "name": "View Session Notes",
-          "line": 3939,
+          "line": 3941,
           "handler": null,
           "destination": "/hub/training/session-notes",
           "type": null,
@@ -73863,7 +73837,7 @@
         {
           "element": "link",
           "name": "Open Hand History Analyzer",
-          "line": 3961,
+          "line": 3963,
           "handler": null,
           "destination": "/hub/training/hand-history-upload",
           "type": null,
@@ -73873,7 +73847,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 3987,
+          "line": 3989,
           "handler": "() => {\n                            setCopiedHandLog(false);\n                            setSavedToNotes(false);\n                            setCoachWhyOpen(false);\n                            handleContinueAfterHand();\n                          }",
           "destination": null,
           "type": "button",
@@ -73882,7 +73856,7 @@
         },
         {
           "element": "button",
-          "name": "Replay Street-By-Street",
+          "name": "Replay This Hand",
           "line": 4014,
           "handler": "() => {\n                              if (streetSnapshots.length > 0) {\n                                setReplayScrubberOpen((prev) => !prev);\n                              } else {\n                                handleReplayCurrentHand();\n                              }\n                            }",
           "destination": null,
@@ -77300,7 +77274,7 @@
         },
         {
           "element": "button",
-          "name": "Reveal Next Street ( )",
+          "name": "Advance To",
           "line": 1043,
           "handler": "() => setActiveStreetIdx((idx) => Math.min(3, idx + 1))",
           "destination": null,
@@ -77320,7 +77294,7 @@
         },
         {
           "element": "button",
-          "name": "Reveal Next Street:",
+          "name": "Advance To",
           "line": 1214,
           "handler": "() => setActiveStreetIdx((idx) => Math.min(3, idx + 1))",
           "destination": null,
@@ -77331,17 +77305,17 @@
         {
           "element": "button",
           "name": "[ ]",
-          "line": 1259,
+          "line": 1258,
           "handler": "() => handlePickVerdict(opt.id)",
           "destination": null,
           "type": "button",
-          "disabled": "choiceId !== null || lockedBeforeRiver",
+          "disabled": "choiceId !== null",
           "wiring": "handler"
         },
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1381,
+          "line": 1380,
           "handler": "handleNextSpot",
           "destination": null,
           "type": "button",
@@ -77351,7 +77325,7 @@
         {
           "element": "button",
           "name": "Replay All 8 Spots",
-          "line": 1433,
+          "line": 1432,
           "handler": "handleRestart",
           "destination": null,
           "type": "button",
@@ -77361,7 +77335,7 @@
         {
           "element": "link",
           "name": "Test Reads In The Felt Lab",
-          "line": 1454,
+          "line": 1453,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -139793,11 +139767,11 @@
       "effectRef": "src/components/training/academy/FirstSessionChecklist.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstTablePath.jsx:64:1",
+      "id": "src/components/training/academy/FirstTablePath.jsx:51:1",
       "file": "src/components/training/academy/FirstTablePath.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 64,
+      "line": 51,
       "handler": null,
       "destination": "firstTableLessonHref(skill.id)",
       "type": null,
@@ -139806,11 +139780,11 @@
       "effectRef": "src/components/training/academy/FirstTablePath.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstTablePath.jsx:72:2",
+      "id": "src/components/training/academy/FirstTablePath.jsx:59:2",
       "file": "src/components/training/academy/FirstTablePath.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 72,
+      "line": 59,
       "handler": null,
       "destination": "next ? firstTableLessonHref(next.id) : firstTableFreePlayHref()",
       "type": null,
@@ -139819,11 +139793,11 @@
       "effectRef": "src/components/training/academy/FirstTablePath.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstTablePath.jsx:75:3",
+      "id": "src/components/training/academy/FirstTablePath.jsx:62:3",
       "file": "src/components/training/academy/FirstTablePath.jsx",
       "element": "link",
       "name": "Try Free Play",
-      "line": 75,
+      "line": 62,
       "handler": null,
       "destination": "firstTableFreePlayHref(next?.id)",
       "type": null,
@@ -140157,24 +140131,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1132:10",
-      "file": "src/components/training/academy/LessonCanvas.jsx",
-      "element": "button",
-      "name": "Next Idea",
-      "line": 1132,
-      "handler": "() =>\n                setLearnSectionIndex((i) => Math.min((lesson.sections || []).length - 1, i + 1))",
-      "destination": null,
-      "type": "button",
-      "disabled": "activeIdeaIdx >= (lesson.sections || []).length - 1",
-      "wiring": "handler",
-      "effectRef": "src/components/training/academy/LessonCanvas.jsx"
-    },
-    {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1327:11",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1306:10",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1327,
+      "line": 1306,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,\n            path: 'first-table' } }",
       "type": null,
@@ -140183,11 +140144,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1334:12",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1313:11",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "Practice This Spot At The Table",
-      "line": 1334,
+      "line": 1313,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
       "type": null,
@@ -140196,11 +140157,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1492:13",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1471:12",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1492,
+      "line": 1471,
       "handler": "() => handleSelectQuick(idx)",
       "destination": null,
       "type": "button",
@@ -140209,11 +140170,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1528:14",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1507:13",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1528,
+      "line": 1507,
       "handler": "completionAction.onSave",
       "destination": null,
       "type": "button",
@@ -140222,11 +140183,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1569:15",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1548:14",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1569,
+      "line": 1548,
       "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
       "destination": null,
       "type": "button",
@@ -140235,11 +140196,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1606:16",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1585:15",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1606,
+      "line": 1585,
       "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
       "destination": null,
       "type": "button",
@@ -140248,11 +140209,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1647:17",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1626:16",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1647,
+      "line": 1626,
       "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
       "destination": null,
       "type": "button",
@@ -140261,11 +140222,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1688:18",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1667:17",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1688,
+      "line": 1667,
       "handler": "() => setActiveLingo(isSelected ? null : item)",
       "destination": null,
       "type": "button",
@@ -140274,11 +140235,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1795:19",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1774:18",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1795,
+      "line": 1774,
       "handler": "handleSaveLessonNote",
       "destination": null,
       "type": "button",
@@ -140287,11 +140248,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1819:20",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1798:19",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Delete Note",
-      "line": 1819,
+      "line": 1798,
       "handler": "handleDeleteLessonNote",
       "destination": null,
       "type": "button",
@@ -140300,11 +140261,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1852:21",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1831:20",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1852,
+      "line": 1831,
       "handler": "() => {\n          const sectionCount = (lesson.sections || []).length;\n          if (step === 0 && learnSectionIndex + 1 < sectionCount) {\n            setLearnSectionIndex((index) => index + 1);\n          } else {\n            setStep(step + 1);\n          }\n          stepRef.current?.focus();\n          stepRef.current?.scrollIntoView({ block: 'start' });\n        }",
       "destination": null,
       "type": "button",
@@ -141431,12 +141392,12 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3822:22",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3823:22",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Replay This Hand",
-      "line": 3822,
-      "handler": "() => {\n                          setCoachWhyOpen(false);\n                          handleReplayCurrentHand();\n                        }",
+      "line": 3823,
+      "handler": "() => {\n                            setCoachWhyOpen(false);\n                            handleReplayCurrentHand();\n                          }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -141444,11 +141405,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3853:23",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3855:23",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3853,
+      "line": 3855,
       "handler": "() => {\n                          const summaryText = buildHandSummaryText();\n                          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {\n                            navigator.clipboard\n                              .writeText(summaryText)\n                              .then(() => setCopiedHandLog(true))\n                              .catch(() => {});\n                          } else {\n                            setCopiedHandLog(true);\n                          }\n                        }",
       "destination": null,
       "type": "button",
@@ -141457,11 +141418,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3889:24",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3891:24",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "Analyze In Personal Assistant",
-      "line": 3889,
+      "line": 3891,
       "handler": "handleAnalyzeInPersonalAssistant",
       "destination": null,
       "type": "button",
@@ -141470,11 +141431,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3911:25",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3913:25",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3911,
+      "line": 3913,
       "handler": "handleSaveToSessionNotes",
       "destination": null,
       "type": "button",
@@ -141483,11 +141444,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3939:26",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3941:26",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "link",
       "name": "View Session Notes",
-      "line": 3939,
+      "line": 3941,
       "handler": null,
       "destination": "/hub/training/session-notes",
       "type": null,
@@ -141496,11 +141457,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3961:27",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3963:27",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "link",
       "name": "Open Hand History Analyzer",
-      "line": 3961,
+      "line": 3963,
       "handler": null,
       "destination": "/hub/training/hand-history-upload",
       "type": null,
@@ -141509,11 +141470,11 @@
       "effectRef": "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3987:28",
+      "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:3989:28",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 3987,
+      "line": 3989,
       "handler": "() => {\n                            setCopiedHandLog(false);\n                            setSavedToNotes(false);\n                            setCoachWhyOpen(false);\n                            handleContinueAfterHand();\n                          }",
       "destination": null,
       "type": "button",
@@ -141525,7 +141486,7 @@
       "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:4014:29",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
-      "name": "Replay Street-By-Street",
+      "name": "Replay This Hand",
       "line": 4014,
       "handler": "() => {\n                              if (streetSnapshots.length > 0) {\n                                setReplayScrubberOpen((prev) => !prev);\n                              } else {\n                                handleReplayCurrentHand();\n                              }\n                            }",
       "destination": null,
@@ -143436,7 +143397,7 @@
       "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1043:5",
       "file": "src/components/training/academy/labs/VillainStoryLab.jsx",
       "element": "button",
-      "name": "Reveal Next Street ( )",
+      "name": "Advance To",
       "line": 1043,
       "handler": "() => setActiveStreetIdx((idx) => Math.min(3, idx + 1))",
       "destination": null,
@@ -143462,7 +143423,7 @@
       "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1214:7",
       "file": "src/components/training/academy/labs/VillainStoryLab.jsx",
       "element": "button",
-      "name": "Reveal Next Street:",
+      "name": "Advance To",
       "line": 1214,
       "handler": "() => setActiveStreetIdx((idx) => Math.min(3, idx + 1))",
       "destination": null,
@@ -143472,24 +143433,24 @@
       "effectRef": "src/components/training/academy/labs/VillainStoryLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1259:8",
+      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1258:8",
       "file": "src/components/training/academy/labs/VillainStoryLab.jsx",
       "element": "button",
       "name": "[ ]",
-      "line": 1259,
+      "line": 1258,
       "handler": "() => handlePickVerdict(opt.id)",
       "destination": null,
       "type": "button",
-      "disabled": "choiceId !== null || lockedBeforeRiver",
+      "disabled": "choiceId !== null",
       "wiring": "handler",
       "effectRef": "src/components/training/academy/labs/VillainStoryLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1381:9",
+      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1380:9",
       "file": "src/components/training/academy/labs/VillainStoryLab.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1381,
+      "line": 1380,
       "handler": "handleNextSpot",
       "destination": null,
       "type": "button",
@@ -143498,11 +143459,11 @@
       "effectRef": "src/components/training/academy/labs/VillainStoryLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1433:10",
+      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1432:10",
       "file": "src/components/training/academy/labs/VillainStoryLab.jsx",
       "element": "button",
       "name": "Replay All 8 Spots",
-      "line": 1433,
+      "line": 1432,
       "handler": "handleRestart",
       "destination": null,
       "type": "button",
@@ -143511,11 +143472,11 @@
       "effectRef": "src/components/training/academy/labs/VillainStoryLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1454:11",
+      "id": "src/components/training/academy/labs/VillainStoryLab.jsx:1453:11",
       "file": "src/components/training/academy/labs/VillainStoryLab.jsx",
       "element": "link",
       "name": "Test Reads In The Felt Lab",
-      "line": 1454,
+      "line": 1453,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -187316,7 +187277,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1777,
+        "line": 1756,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -205728,7 +205689,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1777,
+        "line": 1756,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",

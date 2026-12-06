@@ -3819,36 +3819,38 @@ export default function FeltLabPracticeTable({
                   const isBeginnerVerdictTier = !isPackMode && !isOrbitMode && tier <= 2;
                   const secondaryTools = (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCoachWhyOpen(false);
-                          handleReplayCurrentHand();
-                        }}
-                        style={{
-                          minHeight: 44,
-                          padding: '0 14px',
-                          borderRadius: 6,
-                          border:
-                            currentHandMistakes.length > 0
-                              ? '1px solid #00D4FF'
-                              : '1px solid rgba(56, 189, 248, 0.45)',
-                          background:
-                            currentHandMistakes.length > 0
-                              ? 'rgba(0, 212, 255, 0.16)'
-                              : 'rgba(56, 189, 248, 0.1)',
-                          color: currentHandMistakes.length > 0 ? '#00D4FF' : '#BAE6FD',
-                          fontSize: 13,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <RotateCcw size={14} aria-hidden="true" />
-                        <span>Replay This Hand</span>
-                      </button>
+                      {!isBeginnerVerdictTier && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoachWhyOpen(false);
+                            handleReplayCurrentHand();
+                          }}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 14px',
+                            borderRadius: 6,
+                            border:
+                              currentHandMistakes.length > 0
+                                ? '1px solid #00D4FF'
+                                : '1px solid rgba(56, 189, 248, 0.45)',
+                            background:
+                              currentHandMistakes.length > 0
+                                ? 'rgba(0, 212, 255, 0.16)'
+                                : 'rgba(56, 189, 248, 0.1)',
+                            color: currentHandMistakes.length > 0 ? '#00D4FF' : '#BAE6FD',
+                            fontSize: 13,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <RotateCcw size={14} aria-hidden="true" />
+                          <span>Replay This Hand</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -4001,8 +4003,6 @@ export default function FeltLabPracticeTable({
                                 : 'View End-Of-Orbit Scorecard'
                               : isEndlessTier
                               ? 'Next Procedural Hand'
-                              : isBeginnerVerdictTier && handIdx + 1 < matchLength
-                              ? `Deal Next Hand (${handIdx + 2} Of ${matchLength})`
                               : handIdx + 1 < matchLength
                               ? `Deal Hand ${handIdx + 2} Of ${matchLength}`
                               : 'View Jarvis Coaching Scorecard'}
@@ -4038,7 +4038,7 @@ export default function FeltLabPracticeTable({
                             }}
                           >
                             <RotateCcw size={14} aria-hidden="true" />
-                            <span>Replay Street-By-Street</span>
+                            <span>Replay This Hand</span>
                           </button>
                         )}
 

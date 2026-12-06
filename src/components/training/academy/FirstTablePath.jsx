@@ -10,29 +10,16 @@ export default function FirstTablePath({ confirmedLessons, signedIn }) {
   const sectionRef = useRef(null);
 
   useEffect(() => {
-    function checkAndOpen(explicitTarget = '') {
-      const hashTarget = typeof window !== 'undefined' ? window.location.hash.slice(1) : '';
-      const target = explicitTarget || hashTarget;
-      if (target === 'first-table') {
+    function handleCustom(event) {
+      if (event?.detail === 'first-table') {
         setOpen(true);
         requestAnimationFrame(() => {
           sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
         });
       }
     }
-    function handleHash() {
-      checkAndOpen('');
-    }
-    function handleCustom(event) {
-      if (event?.detail === 'first-table') {
-        checkAndOpen('first-table');
-      }
-    }
-    checkAndOpen('');
-    window.addEventListener('hashchange', handleHash);
     window.addEventListener('sp-academy-open-anchor', handleCustom);
     return () => {
-      window.removeEventListener('hashchange', handleHash);
       window.removeEventListener('sp-academy-open-anchor', handleCustom);
     };
   }, []);
