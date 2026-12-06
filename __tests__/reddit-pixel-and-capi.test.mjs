@@ -2,7 +2,7 @@ import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolveRedditPixelId, REDDIT_PIXEL_ID_PLACEHOLDER } from '../src/lib/reddit/pixelId.mjs';
-import { buildSignUpPayload, sendRedditSignUp, redditCapiEnabled } from '../src/lib/reddit/conversionsApi.mjs';
+import { buildSignUpPayload, describeSignUpProbe, isQaSignupEmail, sendRedditSignUp, redditCapiEnabled } from '../src/lib/reddit/conversionsApi.mjs';
 import { parseFirstTouch } from '../src/lib/acquisition/firstTouch.mjs';
 
 const REDDIT_ENV_KEYS = [
@@ -88,8 +88,35 @@ describe('reddit pixel and conversions API', { concurrency: 1 }, () => {
     assert.equal(e.metadata.conversion_id, 'conv-12345678');
     assert.equal(e.click_id, 'abc123');
     assert.equal(e.event_at, 1700000000000);
+    assert.equal(e.user.ip_address, '1.2.3.4');
+    assert.equal(e.user.user_agent, 'UA');
     assert.match(e.user.email, /^[a-f0-9]{64}$/);
     assert.equal(buildSignUpPayload({ conversionId: 'bad' }), null);
+  });
+
+  test('a probe describes the SignUp body and does not include the hash or token', () => {
+    process.env.REDDIT_CAPI_TOKEN = 'tok';
+    process.env.REDDIT_PIXEL_ID = 'a2_testpixel01';
+    const probe = describeSignUpProbe({
+      conversionId: 'conv-12345678',
+      email: 'a@b.co',
+      clickId: 'abc123',
+      clientIp: '1.2.3.4',
+      userAgent: 'UA',
+    });
+    assert.equal(probe.ok, true);
+    assert.equal(probe.sent, false);
+    assert.equal(probe.dryRun, true);
+    assert.equal(probe.ready, true);
+    assert.equal(probe.conversionId, 'conv-12345678');
+    assert.equal(probe.hasClickId, true);
+    assert.equal(probe.hasEmailHash, true);
+    assert.equal(probe.hasIp, true);
+    assert.equal(probe.hasUserAgent, true);
+    assert.equal(probe.trackingType, 'SIGN_UP');
+    assert.equal(JSON.stringify(probe).includes('tok'), false);
+    assert.equal(isQaSignupEmail(' StartQA@smarter-poker-qa.invalid '), true);
+    assert.equal(isQaSignupEmail('player@example.com'), false);
   });
 
   test('CAPI posts to the v3 endpoint with a bearer token when configured', async () => {
@@ -100,7 +127,6 @@ describe('reddit pixel and conversions API', { concurrency: 1 }, () => {
     assert.equal(r.sent, true);
     assert.equal(seen.url, 'https://ads-api.reddit.com/api/v3/pixels/a2_testpixel01/conversion_events');
     assert.equal(seen.init.headers.Authorization, 'Bearer tok');
-    delete process.env.REDDIT_CAPI_TOKEN; delete process.env.REDDIT_PIXEL_ID;
   });
 
   test('first touch keeps the Reddit click id (rdt_cid) with its case', () => {
