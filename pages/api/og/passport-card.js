@@ -132,7 +132,7 @@ export default function handler(req) {
               ))
             ) : (
               <div style={{ display: 'flex', fontSize: 22, color: '#94a3b8' }}>
-                Track 520+ Verified US Poker Rooms Live
+                Track Live US Poker Rooms Across Every State
               </div>
             )}
           </div>
