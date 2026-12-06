@@ -15,6 +15,8 @@ import { supabase } from '../../lib/supabase';
 import ClubWaitlistModal from './ClubWaitlistModal';
 import LivePromoTickerBar from './LivePromoTickerBar';
 
+const LIVE_CLUBS_REALTIME_THROTTLE_MS = 15000;
+
 export default function LiveClubsFeedStrip() {
   const [clubs, setClubs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,8 +24,10 @@ export default function LiveClubsFeedStrip() {
   const [showOffline, setShowOffline] = useState(false);
   const mountedRef = useRef(true);
   const debounceRef = useRef(null);
+  const lastFetchAtRef = useRef(0);
 
   const fetchLiveClubs = useCallback(async () => {
+    lastFetchAtRef.current = Date.now();
     try {
       const res = await fetch('/api/social/live-clubs?limit=10', { cache: 'no-store' });
       if (!res.ok) return;
@@ -40,14 +44,49 @@ export default function LiveClubsFeedStrip() {
 
   useEffect(() => {
     mountedRef.current = true;
+    let dirtyWhileHidden = false;
     fetchLiveClubs();
-    const poll = setInterval(fetchLiveClubs, 25000);
+
+    const poll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        return;
+      }
+      fetchLiveClubs();
+    }, 25000);
 
     const scheduleRefresh = () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        return;
+      }
+      if (debounceRef.current) return;
+      const delay = Math.max(1200, LIVE_CLUBS_REALTIME_THROTTLE_MS - (Date.now() - lastFetchAtRef.current));
       debounceRef.current = setTimeout(() => {
-        if (mountedRef.current) fetchLiveClubs();
-      }, 1200);
+        debounceRef.current = null;
+        if (!mountedRef.current) return;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyWhileHidden = true;
+          return;
+        }
+        fetchLiveClubs();
+      }, delay);
+    };
+
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
+      if (dirtyWhileHidden && mountedRef.current) {
+        dirtyWhileHidden = false;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        fetchLiveClubs();
+      }
     };
 
     const channel = supabase
@@ -58,10 +97,20 @@ export default function LiveClubsFeedStrip() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games' }, scheduleRefresh)
       .subscribe();
 
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
     return () => {
       mountedRef.current = false;
       clearInterval(poll);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       supabase.removeChannel(channel);
     };
   }, [fetchLiveClubs]);

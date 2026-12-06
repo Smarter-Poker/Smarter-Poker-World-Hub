@@ -345,9 +345,11 @@ export default function SocialPagesHub({ initialPages = [] }) {
         pagesRef.current = pages;
     }, [pages]);
 
+    const lastLiveSnapshotAtRef = useRef(0);
     const refreshLiveSnapshots = useCallback(async () => {
         const ids = (pagesRef.current || []).map(p => p.id).filter(Boolean).slice(0, 50);
         if (ids.length === 0) return;
+        lastLiveSnapshotAtRef.current = Date.now();
         try {
             const res = await fetch(`/api/social/live-clubs?page_ids=${encodeURIComponent(ids.join(','))}`, { cache: 'no-store' });
             if (!res.ok) return;
@@ -363,9 +365,38 @@ export default function SocialPagesHub({ initialPages = [] }) {
     }, []);
 
     useEffect(() => {
+        const REALTIME_THROTTLE_MS = 15000;
+        let dirtyWhileHidden = false;
         const schedule = () => {
-            if (liveDebounceRef.current) clearTimeout(liveDebounceRef.current);
-            liveDebounceRef.current = setTimeout(() => refreshLiveSnapshots(), 1200);
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                if (liveDebounceRef.current) {
+                    clearTimeout(liveDebounceRef.current);
+                    liveDebounceRef.current = null;
+                }
+                return;
+            }
+            if (liveDebounceRef.current) return;
+            const delay = Math.max(1200, REALTIME_THROTTLE_MS - (Date.now() - lastLiveSnapshotAtRef.current));
+            liveDebounceRef.current = setTimeout(() => {
+                liveDebounceRef.current = null;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                    dirtyWhileHidden = true;
+                    return;
+                }
+                refreshLiveSnapshots();
+            }, delay);
+        };
+        const onVisibilityChange = () => {
+            if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
+            if (dirtyWhileHidden) {
+                dirtyWhileHidden = false;
+                if (liveDebounceRef.current) {
+                    clearTimeout(liveDebounceRef.current);
+                    liveDebounceRef.current = null;
+                }
+                refreshLiveSnapshots();
+            }
         };
         const ch = supabase
             .channel('social-pages-directory-live')
@@ -374,10 +405,25 @@ export default function SocialPagesHub({ initialPages = [] }) {
             .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist' }, schedule)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games' }, schedule)
             .subscribe();
-        const poll = setInterval(refreshLiveSnapshots, 30000);
+        const poll = setInterval(() => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                return;
+            }
+            refreshLiveSnapshots();
+        }, 30000);
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibilityChange);
+        }
         return () => {
             clearInterval(poll);
-            if (liveDebounceRef.current) clearTimeout(liveDebounceRef.current);
+            if (liveDebounceRef.current) {
+                clearTimeout(liveDebounceRef.current);
+                liveDebounceRef.current = null;
+            }
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+            }
             supabase.removeChannel(ch);
         };
     }, [refreshLiveSnapshots]);

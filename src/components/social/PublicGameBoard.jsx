@@ -39,10 +39,13 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
   const [actionMsg, setActionMsg] = useState('');
   const [followStatus, setFollowStatus] = useState(null); // null = not checked, 'none' | 'pending' | 'approved'
   const [followLoading, setFollowLoading] = useState(true);
-  // Timer tick for live countdown clocks
+  // Timer tick for live countdown clocks (paused while hidden)
   const [timerTick, setTimerTick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setTimerTick((p) => p + 1), 1000);
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setTimerTick((p) => p + 1);
+    }, 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -91,19 +94,57 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
     setLoading(false);
   }, [pageId]);
 
+  const dirtyGamesRef = useRef(false);
   useEffect(() => {
+    dirtyGamesRef.current = false;
     checkFollowStatus();
     fetchGames();
-    const interval = setInterval(fetchGames, 20000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyGamesRef.current = true;
+        return;
+      }
+      fetchGames();
+    }, 20000);
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
+      if (dirtyGamesRef.current) {
+        dirtyGamesRef.current = false;
+        fetchGames();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [pageId, fetchGames]);
 
   // Supabase Realtime updates for Commander tables/sessions/waitlist & social games/seats
   useEffect(() => {
     if (!pageId) return;
     const schedule = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyGamesRef.current = true;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        return;
+      }
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => fetchGames(), 600);
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyGamesRef.current = true;
+          return;
+        }
+        fetchGames();
+      }, 600);
     };
     let ch = supabase
       .channel(`public-game-board:${pageId}`)
@@ -118,7 +159,10 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
     }
     ch.subscribe();
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
       supabase.removeChannel(ch);
     };
   }, [pageId, commanderVenueId, fetchGames]);

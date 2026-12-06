@@ -69,11 +69,11 @@ export default function VenueOwnerClaimCard({ venue }) {
             type="button"
             onClick={handleScrollToClaim}
             style={{
-              minHeight: '40px',
-              padding: '8px 14px',
+              minHeight: '44px',
+              padding: '10px 16px',
               borderRadius: '8px',
               border: '1px solid #38bdf8',
-              background: '#0284c7',
+              background: '#0369a1',
               color: '#ffffff',
               fontSize: '13px',
               fontWeight: 700,
@@ -87,8 +87,8 @@ export default function VenueOwnerClaimCard({ venue }) {
             onClick={() => setShowEmbedPreview((prev) => !prev)}
             aria-expanded={showEmbedPreview}
             style={{
-              minHeight: '40px',
-              padding: '8px 14px',
+              minHeight: '44px',
+              padding: '10px 16px',
               borderRadius: '8px',
               border: '1px solid rgba(56, 189, 248, 0.4)',
               background: 'rgba(15, 23, 42, 0.72)',
@@ -103,10 +103,10 @@ export default function VenueOwnerClaimCard({ venue }) {
           <Link
             href="/features/club-commander"
             style={{
-              minHeight: '40px',
+              minHeight: '44px',
               display: 'inline-flex',
               alignItems: 'center',
-              padding: '8px 14px',
+              padding: '10px 16px',
               borderRadius: '8px',
               border: '1px solid rgba(148, 163, 184, 0.35)',
               background: 'transparent',

@@ -4627,7 +4627,7 @@ export default function FeltLabPracticeTable({
                   </div>
                 </div>
               </div>
-              <Link
+              <a
                 href="/hub/club-arena"
                 style={{
                   minHeight: 44,
@@ -4646,7 +4646,7 @@ export default function FeltLabPracticeTable({
               >
                 <span>Open Club Arena</span>
                 <ChevronRight size={15} aria-hidden="true" />
-              </Link>
+              </a>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
