@@ -269,44 +269,33 @@ export function alignQuestionToCanonicalPolicy(question) {
 }
 
 function decimalShiftBy(value, shift) {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num === 0) return 0;
-  const [mantissa, expPart = '0'] = String(num).toLowerCase().split('e');
-  const shifted = Number(`${mantissa}e${Number(expPart) + shift}`);
-  return Object.is(shifted, -0) ? 0 : shifted;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return 0;
+  const [m, e = '0'] = String(n).toLowerCase().split('e');
+  const s = Number(`${m}e${Number(e) + shift}`);
+  return Object.is(s, -0) ? 0 : s;
 }
 
-/**
- * Exact decimal half-away-from-zero rounding matching Postgres `round(numeric, n)`
- * across all magnitudes and signs (no binary IEEE-754 ULP drift on midpoints like
- * 35.855, 0.145, 128.005, or negative .xx5).
- */
 export function roundHalfAwayFromZero(value, decimals = 2) {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num === 0) return 0;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return 0;
   const dec = Math.max(0, Math.trunc(Number(decimals) || 0));
-  const negative = num < 0;
-  const [mantissa, expPart = '0'] = String(Math.abs(num)).toLowerCase().split('e');
-  const exp = Number(expPart);
-  const [wholeRaw, fracRaw = ''] = mantissa.split('.');
-  const digits = (wholeRaw + fracRaw).replace(/^0+/, '') || '0';
-  if (digits === '0') return 0;
-  const shiftedExp = exp - fracRaw.length + dec;
-  let roundedUnits;
-  if (shiftedExp >= 0) {
-    roundedUnits = BigInt(digits) * (10n ** BigInt(shiftedExp));
+  const [m, e = '0'] = String(Math.abs(n)).toLowerCase().split('e');
+  const [w, f = ''] = m.split('.');
+  const d = (w + f).replace(/^0+/, '') || '0';
+  if (d === '0') return 0;
+  const shift = Number(e) - f.length + dec;
+  let u;
+  if (shift >= 0) {
+    u = BigInt(d) * (10n ** BigInt(shift));
   } else {
-    const drop = -shiftedExp;
-    const divisor = 10n ** BigInt(drop);
-    const valBig = BigInt(digits);
-    const quotient = valBig / divisor;
-    const remainder = valBig % divisor;
-    const half = divisor / 2n;
-    roundedUnits = remainder >= half ? quotient + 1n : quotient;
+    const div = 10n ** BigInt(-shift);
+    const v = BigInt(d);
+    u = (v / div) + ((v % div) >= (div / 2n) ? 1n : 0n);
   }
-  if (roundedUnits === 0n) return 0;
-  const result = Number(`${negative ? '-' : ''}${roundedUnits}e-${dec}`);
-  return Object.is(result, -0) ? 0 : result;
+  if (u === 0n) return 0;
+  const r = Number(`${n < 0 ? '-' : ''}${u}e-${dec}`);
+  return Object.is(r, -0) ? 0 : r;
 }
 
 function policyDistribution(policy) {

@@ -15,18 +15,7 @@ function getSupabase() {
   return supabase;
 }
 
-let _timingLoader = null;
-async function attachJourneyTiming(res) {
-  try {
-    if (!_timingLoader) _timingLoader = import('../../../src/utils/trainingApiUtils');
-    const mod = await _timingLoader;
-    if (typeof mod?.withTiming === 'function') {
-      mod.withTiming(res);
-      return;
-    }
-  } catch {
-    _timingLoader = null;
-  }
+function withTiming(res) {
   const startedAt = Date.now();
   let applied = false;
   const apply = () => {
@@ -40,6 +29,10 @@ async function attachJourneyTiming(res) {
     const origJson = res.json.bind(res);
     res.json = (...args) => { apply(); return origJson(...args); };
   }
+  if (typeof res?.send === 'function') {
+    const origSend = res.send.bind(res);
+    res.send = (...args) => { apply(); return origSend(...args); };
+  }
   if (typeof res?.end === 'function') {
     const origEnd = res.end.bind(res);
     res.end = (...args) => { apply(); return origEnd(...args); };
@@ -47,7 +40,7 @@ async function attachJourneyTiming(res) {
 }
 
 export default async function handler(req, res) {
-  await attachJourneyTiming(res);
+  withTiming(res);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization');
   if (req.method !== 'POST') {

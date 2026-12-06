@@ -39918,8 +39918,7 @@
         "src/lib/serverAuth.js",
         "src/lib/supabaseServerClient.js",
         "src/lib/training/trainingJourneyContract.mjs",
-        "src/lib/training/trainingPersistence.mjs",
-        "src/utils/trainingApiUtils.js"
+        "src/lib/training/trainingPersistence.mjs"
       ],
       "links": [],
       "apiReferences": [],
@@ -39964,8 +39963,8 @@
           "namedFunctionExpression": false
         },
         {
-          "name": "attachJourneyTiming",
-          "line": 19,
+          "name": "withTiming",
+          "line": 18,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -39973,7 +39972,7 @@
         },
         {
           "name": "handler",
-          "line": 49,
+          "line": 42,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -39981,8 +39980,8 @@
         },
         {
           "name": "apply",
-          "line": 32,
-          "references": 3,
+          "line": 21,
+          "references": 4,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -106939,7 +106938,7 @@
         },
         {
           "name": "roundHalfAwayFromZero",
-          "line": 284,
+          "line": 279,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -106947,7 +106946,7 @@
         },
         {
           "name": "policyDistribution",
-          "line": 312,
+          "line": 301,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -106955,7 +106954,7 @@
         },
         {
           "name": "decimalParts",
-          "line": 326,
+          "line": 315,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -106963,7 +106962,7 @@
         },
         {
           "name": "roundMeasuredEvLoss",
-          "line": 334,
+          "line": 323,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -106971,7 +106970,7 @@
         },
         {
           "name": "gradeCanonicalPolicyDecision",
-          "line": 351,
+          "line": 340,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -121657,10 +121656,6 @@
     {
       "from": "pages/api/training/journey.js",
       "to": "src/lib/training/trainingPersistence.mjs"
-    },
-    {
-      "from": "pages/api/training/journey.js",
-      "to": "src/utils/trainingApiUtils.js"
     },
     {
       "from": "pages/api/training/leaderboard.js",
@@ -150224,8 +150219,7 @@
         "src/lib/supabaseRetry.js",
         "src/lib/supabaseServerClient.js",
         "src/lib/training/trainingJourneyContract.mjs",
-        "src/lib/training/trainingPersistence.mjs",
-        "src/utils/trainingApiUtils.js"
+        "src/lib/training/trainingPersistence.mjs"
       ],
       "apiReferences": [],
       "persistence": [
@@ -191828,7 +191822,7 @@
       {
         "file": "pages/api/training/journey.js",
         "name": "handler",
-        "line": 49,
+        "line": 42,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -210272,7 +210266,7 @@
       {
         "file": "pages/api/training/journey.js",
         "name": "handler",
-        "line": 49,
+        "line": 42,
         "references": 1,
         "exported": true,
         "defaultExport": true,
