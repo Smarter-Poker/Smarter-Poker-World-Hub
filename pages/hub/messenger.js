@@ -58,7 +58,8 @@ import { dockFailureText } from '../../src/components/messenger/dock/dockState.m
 // God-Mode Stack
 import { useMessengerStore } from '../../src/stores/messengerStore';
 import { useOneSignal } from '../../src/contexts/OneSignalContext';
-import { useUnreadCount } from '../../src/hooks/useUnreadCount';
+import { useUnreadCount, UNREAD_IDLE_AFTER_MS } from '../../src/hooks/useUnreadCount';
+import { announceMessengerActivity } from '../../src/lib/messenger/refreshGate.mjs';
 import { useCall } from '../../src/components/calls/CallProvider';
 import { isOnline } from '../../src/utils/authGuard';
 import { usePresence, refreshPresence } from '../../src/hooks/usePresence';
@@ -632,6 +633,7 @@ function MessengerPage() {
     // Global unread count for header badge - refresh after reading messages
     const { refreshUnread, messengerUnread } = useUnreadCount();
     const [workspaceUnread, setWorkspaceUnread] = useState(null);
+    const loadedWorkspaceUnreadRef = useRef({ key: null, byConv: new Map(), counts: null, noticeBoardUnread: null });
     const [incomingRead, setIncomingRead] = useState(null);
     // Owner rule 2026-10-24: a message notification must put that thread at
     // the top right away. The header snapshot updates on the notification's
@@ -748,6 +750,7 @@ function MessengerPage() {
         historyWindowRef.current = { conversationId: null, hasNewer: false };
         pendingScrollRef.current = null;
         lastVisibleReadRef.current = null;
+        loadedWorkspaceUnreadRef.current = { key: null, byConv: new Map(), counts: null, noticeBoardUnread: null };
         setReplyToMessage(null);
         if (user?.id) { setLoading(true); loadConversationsRef.current?.(user.id); }
     }, [workspaceKey]);
@@ -773,10 +776,19 @@ function MessengerPage() {
             }
         };
         // visibilitychange and focus arrive together on a tab return; one
-        // reload serves both (each was a forced inbox read).
+        // reload serves both (each was a forced inbox read). Only wake on
+        // focus when returning from an actually hidden tab so Alt-Tab while
+        // the tab stayed visible never fires a 35-query inbox refresh.
         let lastWakeAt = 0;
-        const onVisibility = () => {
+        let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        const onVisibility = (event) => {
+            if (document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
             if (document.visibilityState !== 'visible' || !isOnline()) return;
+            if (event?.type === 'focus' && !wasHidden) return;
+            wasHidden = false;
             const now = Date.now();
             if (now - lastWakeAt < 1000) return;
             lastWakeAt = now;
@@ -1233,13 +1245,40 @@ function MessengerPage() {
     // Refresh the same authorized workspace used for initial loading.
     useEffect(() => {
         if (!user?.id) return;
-        // Hidden tabs skip the poll (2026-12-05): nothing is on screen, and
-        // returning to the tab already reloads the inbox (goOnline below).
-        const timer = setInterval(() => {
+        // Hidden tabs skip the poll (2026-12-05), and tabs idle > 10 minutes
+        // pause polling until the next user input (matching useUnreadCount).
+        const inputEvents = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+        let lastInputAt = Date.now();
+        let missedWhileIdle = false;
+        const pollTick = () => {
             if (document.visibilityState === 'hidden') return;
+            if (Date.now() - lastInputAt > UNREAD_IDLE_AFTER_MS) {
+                missedWhileIdle = true;
+                return;
+            }
             loadConversationsRef.current?.(user.id);
-        }, 30000);
-        return () => clearInterval(timer);
+        };
+        const onInput = () => {
+            lastInputAt = Date.now();
+            if (missedWhileIdle) {
+                missedWhileIdle = false;
+                pollTick();
+            }
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+                lastInputAt = Date.now();
+                missedWhileIdle = false;
+            }
+        };
+        const timer = setInterval(pollTick, 30000);
+        document.addEventListener('visibilitychange', onVisible);
+        for (const type of inputEvents) window.addEventListener(type, onInput, { passive: true });
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisible);
+            for (const type of inputEvents) window.removeEventListener(type, onInput);
+        };
     }, [workspaceKey]);
 
     // Load this account's block list once, so the conversation menu can offer
@@ -1603,9 +1642,30 @@ function MessengerPage() {
             const result = await resp.json();
             if (!current()) return;
             if (!resp.ok || !result.success || !Array.isArray(result.conversations)) throw new Error(result.error || 'Inbox Unavailable');
-            const previous = new Map(conversationsRef.current.map(c => [c.id, c.unreadCount]));
-            if (result.conversations.some(c => previous.has(c.id) && c.unreadCount > previous.get(c.id) && c.id !== activeConversationRef.current?.id)) {
+            const prevSnapshot = loadedWorkspaceUnreadRef.current;
+            const hadPreviousForWorkspace = prevSnapshot.key === requestKey;
+            const previous = prevSnapshot.byConv;
+            if (hadPreviousForWorkspace && result.conversations.some(c => (c.unreadCount || 0) > (previous.get(c.id) || 0) && c.id !== activeConversationRef.current?.id)) {
                 if (preferencesRef.current.messageSounds !== false) playMessageSound();
+            }
+            const nextByConv = new Map(result.conversations.map(c => [c.id, Number(c.unreadCount) || 0]));
+            const convUnreadChanged = hadPreviousForWorkspace && (
+                [...nextByConv.entries()].some(([id, cnt]) => (previous.get(id) || 0) !== cnt)
+                || [...previous.entries()].some(([id, cnt]) => !nextByConv.has(id) && cnt > 0)
+            );
+            const countsChanged = hadPreviousForWorkspace && (
+                Number(result.unreadCounts?.messages || 0) !== Number(prevSnapshot.counts?.messages || 0)
+                || Number(result.unreadCounts?.invoices || 0) !== Number(prevSnapshot.counts?.invoices || 0)
+                || Number(result.noticeBoardUnread || 0) !== Number(prevSnapshot.noticeBoardUnread || 0)
+            );
+            loadedWorkspaceUnreadRef.current = {
+                key: requestKey,
+                byConv: nextByConv,
+                counts: result.unreadCounts || null,
+                noticeBoardUnread: result.noticeBoardUnread ?? null,
+            };
+            if (convUnreadChanged || countsChanged) {
+                announceMessengerActivity();
             }
             setConnectionStatus('connected');
             setClubAccess({ userId, clubs: Array.isArray(result.clubs) ? result.clubs : [] });
@@ -1679,6 +1739,7 @@ function MessengerPage() {
             //  Immediately refresh global unread count to clear header badge
             if (workspaceRef.current !== requestScope) return false;
             if (refreshUnread) refreshUnread();
+            else announceMessengerActivity();
             // DEEP SWEEP FIX: Push native global unread sync event to clear badges on other tabs
             broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
             return true;
@@ -3016,6 +3077,7 @@ function MessengerPage() {
             if (!response.ok || receipt?.success !== true) throw new Error(receipt?.error || 'Read Status Could Not Be Saved');
             loadConversationsRef.current?.(user.id, { invalidate: true });
             if (refreshUnread) refreshUnread();
+            else announceMessengerActivity();
             broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
         } catch (error) {
             setToast({ type: 'error', message: readFailureMessage(error) });

@@ -790,7 +790,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <Link
+              <a
                 href="/hub/club-arena"
                 style={{
                   minHeight: 42,
@@ -808,7 +808,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               >
                 <span>Sit At Club Arena Tables</span>
                 <ArrowRight size={14} aria-hidden="true" />
-              </Link>
+              </a>
 
               <Link
                 href="/hub/bankroll-manager"

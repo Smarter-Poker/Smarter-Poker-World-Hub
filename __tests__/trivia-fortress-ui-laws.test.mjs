@@ -160,7 +160,7 @@ test('Fortress Law P1-5 & P1-7: Tournaments preserves deep-link tabs on desktop,
     assert.match(clubNightsPanel, /\.trim\(\)\.toUpperCase\(\)/);
     assert.match(clubNightsPanel, /data-invited-match=\{isInvitedMatch \? 'true' : undefined\}/);
     assert.match(clubNightsPanel, /data-club-invite-notice=\{invitedClubCode\}/);
-    assert.match(clubNightsPanel, /router\.push\('\/hub\/club-arena'\)/);
+    assert.match(clubNightsPanel, /window\.location\.assign\('\/hub\/club-arena'\)/);
 });
 
 test('Fortress Law P1-8: TriviaConsoleDialog stabilizes focus trap & scroll lock with onCloseRef, [open]-only effect, and cancelAnimationFrame', () => {

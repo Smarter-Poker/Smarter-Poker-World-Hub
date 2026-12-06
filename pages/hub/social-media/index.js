@@ -52,7 +52,7 @@ import { supabase } from '../../../src/lib/supabase';
 import { subscribeSocialAuthority } from '../../../src/lib/socialAuthorityBroadcast.mjs';
 import { eventBus, EventType, busEmit } from '../../../src/engine/EventBus';
 import { getAuthUser, ensureAuthReady } from '../../../src/lib/authUtils';
-import { useUnreadCount } from '../../../src/hooks/useUnreadCount';
+import { useUnreadCount, MESSENGER_ACTIVITY_EVENT } from '../../../src/hooks/useUnreadCount';
 import { StoriesBar } from '../../../src/components/social/Stories';
 import { ReelsFeedCarousel } from '../../../src/components/social/ReelsFeedCarousel';
 import ReelPublicationRecoveryBanner from '../../../src/components/reels/ReelPublicationRecoveryBanner';
@@ -189,9 +189,17 @@ const SOCIAL_SCHEMA = hubProductSchema({
 // typing events want.
 let _typingSendChannel = null;
 function getTypingChannel() {
-  if (!_typingSendChannel || _typingSendChannel.state === 'closed' || _typingSendChannel.state === 'errored') {
-    _typingSendChannel = supabase.channel('social-feed');
+  if (_typingSendChannel && _typingSendChannel.state !== 'closed' && _typingSendChannel.state !== 'errored') {
+    return _typingSendChannel;
   }
+  if (_typingSendChannel) {
+    try { supabase.removeChannel(_typingSendChannel); } catch { /* already removed */ }
+    _typingSendChannel = null;
+  }
+  const existing = typeof supabase.getChannels === 'function'
+    ? supabase.getChannels().find((ch) => ch.topic === 'realtime:social-feed' || ch.topic === 'social-feed')
+    : null;
+  _typingSendChannel = existing || supabase.channel('social-feed');
   return _typingSendChannel;
 }
 
@@ -4346,8 +4354,11 @@ function SocialMediaPage() {
         }
       )
       .subscribe();
-    const typingChannel = supabase
-      .channel('social-feed')
+    if (_typingSendChannel && (_typingSendChannel.state === 'closed' || _typingSendChannel.state === 'errored')) {
+      try { supabase.removeChannel(_typingSendChannel); } catch { /* already removed */ }
+      _typingSendChannel = null;
+    }
+    const typingChannel = (_typingSendChannel || supabase.channel('social-feed'))
       .on('broadcast', { event: 'typing' }, (payload) => {
         const p = payload?.payload;
         if (p) {
@@ -4365,6 +4376,7 @@ function SocialMediaPage() {
         }
       })
       .subscribe();
+    _typingSendChannel = typingChannel;
 
     // ── Bus Listeners: cross-page + horse engine reactive hydration ──
     // (Phase 26/27/28: Horse Engine emits masterBus events when commenting/liking)
@@ -4400,9 +4412,10 @@ function SocialMediaPage() {
     return () => {
       realtimeActive = false;
       supabase.removeChannel(feedChannel);
-      if (_typingSendChannel === typingChannel) {
-        _typingSendChannel = null;
+      if (_typingSendChannel && _typingSendChannel !== typingChannel) {
+        supabase.removeChannel(_typingSendChannel);
       }
+      _typingSendChannel = null;
       supabase.removeChannel(typingChannel);
       unsubMasterBus.forEach((unsub) => unsub());
     };
@@ -6399,44 +6412,17 @@ function SocialMediaPage() {
     }
   };
 
-  // 📡 Supabase Realtime: Forward incoming messages to the global EventBus
-  // (Messenger page handles all rendering — this just keeps unread counts fresh)
-  //
-  // NOTE: previous version filtered by `receiver_id=eq.${user.id}`, but
-  // social_messages has NO receiver_id column (schema is conversation-based:
-  // sender_id + conversation_id only). That bogus filter caused Postgres
-  // realtime to emit "invalid column for filter receiver_id" errors at
-  // ~4/min in prod logs and the subscription never fired any events.
-  // Membership gating is handled inside the handler via sender_id check
-  // and downstream by Messenger page (it knows which conversations belong
-  // to the user). A proper RLS-bound realtime filter is a future
-  // optimization; for now subscribing to all INSERTs and filtering in JS
-  // is the correct shape given the conversation-based schema.
+  // Forward incoming messenger activity from the existing MessengerDockHost
+  // listener (MESSENGER_ACTIVITY_EVENT) onto EventBus without opening a
+  // duplicate unfiltered social_messages Postgres WAL subscription here.
   useEffect(() => {
-    if (!user?.id) return;
-    const channel = supabase
-      .channel(`social-media-realtime-${user.id}-${Math.random().toString(36).slice(2, 8)}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'social_messages' },
-        (payload) => {
-          const newMsg = payload.new;
-          if (!newMsg) return;
-          const convId = newMsg.conversation_id;
-          if (newMsg.sender_id !== user.id) {
-            // Fire global event bus so unread badges update
-            eventBus.emit(
-              EventType.MESSAGE_RECEIVED,
-              { conversationId: convId, senderId: newMsg.sender_id },
-              'SocialMedia'
-            );
-          }
-        }
-      )
-      .subscribe();
-
+    if (!user?.id || typeof window === 'undefined') return undefined;
+    const onMessengerActivity = () => {
+      eventBus.emit(EventType.MESSAGE_RECEIVED, { userId: user.id }, 'SocialMedia');
+    };
+    window.addEventListener(MESSENGER_ACTIVITY_EVENT, onMessengerActivity);
     return () => {
-      supabase.removeChannel(channel);
+      window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onMessengerActivity);
     };
   }, [user?.id]);
 
@@ -6819,7 +6805,7 @@ function SocialMediaPage() {
             <span style={{ fontSize: 15, fontWeight: 500, color: '#1c1e21' }}>Friends</span>
           </Link>
           {/* Club Arena - Purple columns SVG (fallback) */}
-          <Link prefetch={false}
+          <a
             href="/hub/club-arena"
             onClick={() => setSidebarOpen(false)}
             style={{
@@ -6840,7 +6826,7 @@ function SocialMediaPage() {
               <ellipse cx="12" cy="20" rx="10" ry="2" fill="#ddd6fe" opacity="0.5" />
             </svg>
             <span style={{ fontSize: 15, fontWeight: 500, color: '#1c1e21' }}>Club Arena</span>
-          </Link>
+          </a>
           {/* Diamond Store - Custom AI icon */}
           <Link prefetch={false}
             href="/hub/diamond-store"

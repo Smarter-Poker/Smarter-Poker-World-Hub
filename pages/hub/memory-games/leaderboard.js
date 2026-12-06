@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { ArrowRight, Archive, ShieldOff, Swords } from 'lucide-react';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import PreflopSubpageShell from '../../../src/components/memory-games/PreflopSubpageShell';
@@ -67,9 +66,9 @@ export default function MemoryGamesLeaderboard() {
             <p>
               Club Arena Uses Server-Owned Game State For Competitive Play. Range Lab Remains A Free Local Study Tool Until A Sealed Ranked Mode Is Released.
             </p>
-            <Link href="/hub/club-arena" className="preflop-subpage-primary-cta">
+            <a href="/hub/club-arena" className="preflop-subpage-primary-cta">
               Open Club Arena <ArrowRight size={16} aria-hidden />
-            </Link>
+            </a>
           </div>
         </section>
       </PreflopSubpageShell>
