@@ -135,10 +135,14 @@ test('the checker refuses the replacement that caused the incident', () => {
 
 test('every migration after the cutoff pins or declares new each function it replaces', () => {
   const dir = new URL('../supabase/migrations/', import.meta.url);
-  const governed = readdirSync(dir)
-    .filter((file) => /^\d{14}_.*\.sql$/.test(file) && file.slice(0, 14) > LAW_STARTS_AFTER)
-    .sort();
-  for (const file of governed) {
+  const migrations = readdirSync(dir).filter((file) => /^\d{14}_.*\.sql$/.test(file)).sort();
+  // 1,400+ versioned migrations existed when this law was written. A read that
+  // finds far fewer is a moved directory, not a clean repository.
+  assert.ok(migrations.length >= 1000, `only ${migrations.length} migrations were found`);
+  assert.ok(migrations.some((file) => file.startsWith('20261206203317_')), 'the incident repair is among them');
+  for (const file of migrations) {
+    // Versions reserved before the law are immutable installed history.
+    if (file.slice(0, 14) <= LAW_STARTS_AFTER) continue;
     const problems = unpinnedReplacements(readFileSync(new URL(file, dir), 'utf8'));
     assert.deepEqual(
       problems,
