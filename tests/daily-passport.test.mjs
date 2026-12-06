@@ -19,6 +19,7 @@ test("wallet reads and old wallet posts never issue passport attendance", () => 
 
 test("separates qualifying Hub foregrounds from Arena, operators and wallet reads", () => {
   for (const p of [
+    "/",
     "/hub",
     "/hub/training",
     "/hub/daily-rewards",
@@ -26,7 +27,7 @@ test("separates qualifying Hub foregrounds from Arena, operators and wallet read
   ])
     assert.ok(isPassportVisit(p));
   for (const p of [
-    "/",
+    "/auth/login",
     "/hub/club-arena",
     "/hub/club-arena/foo",
     "/hub/admin",
@@ -36,6 +37,7 @@ test("separates qualifying Hub foregrounds from Arena, operators and wallet read
   ])
     assert.equal(isPassportVisit(p), false);
   assert.equal(isPassportVisit("/hub/daily-rewards", true), false);
+  assert.equal(isPassportVisit("/", true), false);
 });
 
 test("Chicago reward dates cross midnight during both DST offsets", () => {
