@@ -56,9 +56,10 @@ function getSupabase() {
   return _supabase;
 }
 
-// Upper bound on the scraper_metrics scan used to discover which sources are
-// instrumented. The table holds ~1.2k rows in production.
-const SOURCE_SCAN_CAP = 5000;
+// Upper bound on the ordered scraper_metrics scan used to discover recently
+// active sources; supplemented by per-daemon heartbeat probes so low-frequency
+// (24h / 72h) daemons are never evicted by high-frequency 15-minute slices.
+const SOURCE_SCAN_CAP = 1000;
 
 // Daemons that are OFF ON PURPOSE, with the reason a human needs to read.
 // These are never scored and never counted as a fault.
@@ -77,19 +78,20 @@ function disabledReason(id) {
 const NOT_INSTRUMENTED_REASON =
   'Not instrumented. This daemon writes no rows into scraper_metrics, so there is no heartbeat to score. Its status is unknown-by-design rather than unhealthy, and it is excluded from the dead count. Add a scraper_metrics write to its cycle loop to bring it under monitoring.';
 
-// Daemon display metadata
+// Daemon display metadata, cadence thresholds, and persisted output tables
 const DAEMON_META = [
-  { id: 'bravo',                      label: 'Bravo Live Scraper',        type: 'live',       interval: '15 min'    },
-  { id: 'bravo-simulator',            label: 'Modeled Cash Activity',     type: 'model',      interval: '15 min'    },
-  { id: 'pokeratlas',                 label: 'PokerAtlas Live Scraper',    type: 'live',       interval: '15 min'    },
-  { id: 'series-scraper',             label: 'Series Scraper',             type: 'tournament', interval: 'KeepAlive' },
-  { id: 'tournament-schedule-daemon', label: 'Tournament Schedule',        type: 'tournament', interval: 'KeepAlive' },
-  { id: 'pokeratlas-tournaments',     label: 'PokerAtlas Tournaments',     type: 'tournament', interval: 'Interval'  },
-  { id: 'charity-scraper',            label: 'Charity Scraper',            type: 'charity',    interval: '72 hours'  },
-  { id: 'completeness-scraper',       label: 'Completeness Scraper',       type: 'tournament', interval: '6 hours'   },
+  { id: 'bravo',                      label: 'Bravo Live Scraper',        type: 'live',       interval: '15 min' },
+  { id: 'bravo-simulator',            label: 'Modeled Cash Activity',     type: 'model',      interval: '15 min',   healthyMinutes: 30,   deadMinutes: 60,   dataTable: 'venue_live_tables',       timestampCol: 'scrape_timestamp' },
+  { id: 'pokeratlas',                 label: 'PokerAtlas Live Scraper',   type: 'live',       interval: '15 min',   healthyMinutes: 30,   deadMinutes: 60,   dataTable: 'venue_live_tables',       timestampCol: 'scrape_timestamp' },
+  { id: 'series-scraper',             label: 'Series Scraper',            type: 'tournament', interval: '6 hours',  healthyMinutes: 420,  deadMinutes: 900,  dataTable: 'poker_series',            timestampCol: 'scrape_timestamp' },
+  { id: 'tournament-schedule-daemon', label: 'Tournament Schedule',       type: 'tournament', interval: '24 hours', healthyMinutes: 1800, deadMinutes: 2880, dataTable: 'venue_daily_tournaments', timestampCol: 'scrape_timestamp' },
+  { id: 'tour-scraper',               label: 'Poker Tour Scraper',        type: 'tour',       interval: '72 hours', healthyMinutes: 4500, deadMinutes: 8640, dataTable: 'tour_source_registry',    timestampCol: 'last_checked_at' },
+  { id: 'pokeratlas-tournaments',     label: 'PokerAtlas Tournaments',    type: 'tournament', interval: '24 hours', healthyMinutes: 1800, deadMinutes: 2880 },
+  { id: 'charity-scraper',            label: 'Charity Scraper',           type: 'charity',    interval: '72 hours', healthyMinutes: 4500, deadMinutes: 8640 },
+  { id: 'completeness-scraper',       label: 'Completeness Scraper',      type: 'tournament', interval: '6 hours',  healthyMinutes: 420,  deadMinutes: 900 },
   // scraper-watchdog (the Mac launchd job) was retired 2026-10-17: see
   // docs/changelog/2026-10-17-printful-status-and-the-retired-scraper-watchdog.md
-  { id: 'memory-watchdog',            label: 'Memory Watchdog',            type: 'monitor',    interval: '5 min'     },
+  { id: 'memory-watchdog',            label: 'Memory Watchdog',           type: 'monitor',    interval: '5 min',    healthyMinutes: 15,   deadMinutes: 30 },
 ];
 
 /**
@@ -128,7 +130,8 @@ async function readHeartbeat(source) {
       console.warn('[scraper-health] scraper_metrics read failed for', source, error.message || error);
       return null;
     }
-    if (!data) return null;
+    if (!data || Array.isArray(data) || typeof data !== 'object') return null;
+    if (!data.cycle_start && !data.created_at && data.source === undefined) return null;
 
     return {
       status: (data.errors || 0) > 0 ? 'errors' : 'ok',
@@ -154,26 +157,37 @@ async function readHeartbeat(source) {
   }
 }
 
-// Latest live-table write timestamp for a source (data freshness, not liveness).
-async function readLastSave(source) {
+// Latest persisted output timestamp for a daemon's own target table (data freshness, not liveness).
+async function readLastSave(daemonMeta) {
+  const source = typeof daemonMeta === 'string' ? daemonMeta : daemonMeta?.id;
+  const dataTable = typeof daemonMeta === 'object' ? daemonMeta?.dataTable : null;
+  const timestampCol = typeof daemonMeta === 'object' ? daemonMeta?.timestampCol : null;
+  if (!dataTable || !timestampCol) return null;
+
   try {
     let query = getSupabase()
-      .from('venue_live_tables')
-      .select('scrape_timestamp');
-    if (source === 'bravo-simulator') {
-      query = query.eq('source', 'bravo').like('scrape_batch_id', 'sim-%');
-    } else {
-      query = query.eq('source', source);
+      .from(dataTable)
+      .select(timestampCol)
+      .not(timestampCol, 'is', null);
+    if (dataTable === 'venue_live_tables') {
+      if (source === 'bravo-simulator') {
+        query = query.eq('source', 'bravo').like('scrape_batch_id', 'sim-%');
+      } else {
+        query = query.eq('source', source);
+      }
+    } else if (dataTable === 'venue_daily_tournaments' || dataTable === 'tour_source_registry') {
+      query = query.eq('is_active', true);
     }
     const { data, error } = await query
-      .order('scrape_timestamp', { ascending: false })
+      .order(timestampCol, { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error) {
-      console.warn('[scraper-health] venue_live_tables read failed for', source, error.message || error);
+      console.warn(`[scraper-health] ${dataTable} read failed for`, source, error.message || error);
       return null;
     }
-    return data?.scrape_timestamp || null;
+    if (!data || Array.isArray(data) || typeof data !== 'object') return null;
+    return data[timestampCol] || null;
   } catch (err) {
     console.warn('[scraper-health] last-save lookup threw for', source, err?.message || err);
     return null;
@@ -183,9 +197,9 @@ async function readLastSave(source) {
 /**
  * Which sources actually publish telemetry. PostgREST cannot express
  * SELECT DISTINCT and this project has aggregate functions disabled
- * (`source.count()` returns PGRST123), so the source column is pulled and
- * de-duplicated here. Returns null — not an empty set — when the read fails,
- * so a broken query is never mistaken for "nothing is instrumented".
+ * (`source.count()` returns PGRST123), so the source column is pulled from
+ * the most recent rows and de-duplicated here. Returns null — not an empty set —
+ * when the read fails, so a broken query is never mistaken for "nothing is instrumented".
  */
 async function readInstrumentedSources() {
   try {
@@ -193,7 +207,8 @@ async function readInstrumentedSources() {
       .from('scraper_metrics')
       .select('source')
       .not('source', 'is', null)
-      .limit(SOURCE_SCAN_CAP);
+      .order('cycle_start', { ascending: false })
+      .limit(1000);
 
     if (error) {
       console.warn('[scraper-health] scraper_metrics source scan failed:', error.message || error);
@@ -246,9 +261,24 @@ export default async function handler(req, res) {
   }
 
   // Which daemons actually report telemetry, discovered rather than assumed.
+  // Also probe each non-disabled DAEMON_META entry directly so a 24h or 72h
+  // daemon is never evicted from `instrumentedSet` by 1,000+ 15-minute rows.
   const instrumented = await readInstrumentedSources();
   const scanFailed = instrumented === null;
   const instrumentedSet = instrumented || new Set();
+  const preloadedHeartbeats = new Map();
+
+  if (!scanFailed) {
+    const metaProbes = await Promise.all(
+      DAEMON_META
+        .filter((d) => !disabledReason(d.id))
+        .map(async (d) => [d.id, await readHeartbeat(d.id)]),
+    );
+    for (const [id, hb] of metaProbes) {
+      preloadedHeartbeats.set(id, hb);
+      if (hb) instrumentedSet.add(id);
+    }
+  }
 
   // Anything writing scraper_metrics that has no DAEMON_META entry is still
   // shown, so a newly instrumented scraper appears without a code change.
@@ -257,7 +287,7 @@ export default async function handler(req, res) {
     ...DAEMON_META,
     ...[...instrumentedSet]
       .filter(id => !knownIds.has(id))
-      .map(id => ({ id, label: id, type: 'unclassified', interval: 'unknown' })),
+      .map(id => ({ id, label: id, type: 'unclassified', interval: 'unknown', healthyMinutes: 30, deadMinutes: 60 })),
   ];
 
   // Score only what can be scored. A disabled daemon is never read, and an
@@ -265,7 +295,10 @@ export default async function handler(req, res) {
   const scored = meta.filter(d => !disabledReason(d.id) && instrumentedSet.has(d.id));
 
   const readings = await Promise.all(scored.map(async (d) => {
-    const [heartbeat, lastSave] = await Promise.all([readHeartbeat(d.id), readLastSave(d.id)]);
+    const heartbeatPromise = preloadedHeartbeats.has(d.id)
+      ? Promise.resolve(preloadedHeartbeats.get(d.id))
+      : readHeartbeat(d.id);
+    const [heartbeat, lastSave] = await Promise.all([heartbeatPromise, readLastSave(d)]);
     return [d.id, { heartbeat, lastSave }];
   }));
   const byId = new Map(readings);
@@ -275,13 +308,15 @@ export default async function handler(req, res) {
     const heartbeat = reading.heartbeat;
     const hbStaleMin = staleness(heartbeat?.timestamp);
     const dbStaleMin = staleness(reading.lastSave);
+    const daemonHealthyMin = Number.isFinite(d.healthyMinutes) ? d.healthyMinutes : 30;
+    const daemonDeadMin = Number.isFinite(d.deadMinutes) ? d.deadMinutes : 60;
 
     // DISABLED         = off on purpose. Not a fault, never scored.
     // NOT_INSTRUMENTED = writes no scraper_metrics row. No signal, so no
     //                    verdict. Never counts as dead.
-    // HEALTHY          = heartbeat < 25min (one 15min cycle + 10min buffer)
-    // WARNING          = 25-45min (missed one cycle)
-    // DEAD             = >45min. Reachable ONLY when the daemon is genuinely
+    // HEALTHY          = heartbeat within daemon's cadence healthyMinutes
+    // WARNING          = between healthyMinutes and deadMinutes
+    // DEAD             = >deadMinutes. Reachable ONLY when the daemon is genuinely
     //                    instrumented and its heartbeat is genuinely stale.
     // UNKNOWN          = instrumented, but the heartbeat read came back empty
     //                    or the source scan itself failed.
@@ -303,11 +338,11 @@ export default async function handler(req, res) {
         heartbeat,
         heartbeatStaleMinutes: hbStaleMin,
         dataStaleMinutes: dbStaleMin,
-        healthyMinutes: 25,
-        deadMinutes: 45,
+        healthyMinutes: daemonHealthyMin,
+        deadMinutes: daemonDeadMin,
       });
-      status = classification.status;
-      statusReason = classification.reason;
+      status = classification?.status || 'unknown';
+      statusReason = classification?.reason || heartbeat.status_reason || null;
     } else {
       status = 'unknown';
       statusReason = 'This source appears in scraper_metrics but its latest cycle row could not be read.';
@@ -318,6 +353,8 @@ export default async function handler(req, res) {
       label: d.label,
       type: d.type,
       interval: d.interval,
+      healthyMinutes: daemonHealthyMin,
+      deadMinutes: daemonDeadMin,
       status,
       statusReason,
       instrumented: !offByPolicy && instrumentedSet.has(d.id),
@@ -370,8 +407,8 @@ export default async function handler(req, res) {
     totalCount: daemons.length,
     // Bravo is off by policy, so it has no freshness to report.
     bravoFresh: null,
-    pokeratlasFresh: paStaleMin !== null && paStaleMin <= 25,
-    dataFresh: paDbStaleMin !== null && paDbStaleMin <= 25,
+    pokeratlasFresh: paStaleMin !== null && paStaleMin <= (paDaemon?.healthyMinutes || 30),
+    dataFresh: paDbStaleMin !== null && paDbStaleMin <= (paDaemon?.healthyMinutes || 30),
   };
 
   const noticeParts = [];

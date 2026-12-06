@@ -12,10 +12,23 @@
  * Designed for the Futuristic Metal UI system.
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 import { busEmit, EventType } from '../../engine/EventBus';
 import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
+import { parseScraperStatusReason } from '../../lib/poker-near-me/scraperMetrics';
 const AUTO_REFRESH_MS = 30000;
+
+const BADGE_TONES = {
+  danger: { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.35)' },
+  warn: { color: '#9fd8ff', bg: 'rgba(159,216,255,0.1)', border: 'rgba(159,216,255,0.35)' },
+  info: { color: '#79c0ff', bg: 'rgba(121,192,255,0.08)', border: 'rgba(121,192,255,0.28)' },
+};
+
+function formatAlertTypeLabel(type) {
+  const clean = String(type || 'alert').trim().replace(/_/g, ' ');
+  return clean.replace(/\b([a-z])/g, (_, ch) => ch.toUpperCase());
+}
 
 const STATUS_COLORS = {
   healthy: { color: '#3fb950', bg: 'rgba(63,185,80,0.08)', border: 'rgba(63,185,80,0.3)', label: 'Healthy' },
@@ -72,6 +85,9 @@ function SourcePanel({ name, data }) {
   const statusCfg = STATUS_COLORS[data.status] || STATUS_COLORS.unknown;
   const liveCountKnown = data.live_count_known !== false;
   const modeled = data.data_mode === 'estimated';
+  const parsedReason = data.coverage && Array.isArray(data.coverage.badges)
+    ? data.coverage
+    : parseScraperStatusReason(data.status_reason || data.metric_status_reason);
   return (
     <div style={{
       padding: '16px 20px', borderRadius: 12,
@@ -85,6 +101,7 @@ function SourcePanel({ name, data }) {
           <div style={{ fontSize: 15, fontWeight: 800, color: '#e0e8f0', letterSpacing: '0.5px' }}>{name}</div>
           <div style={{ fontSize: 12, color: '#9fbacc', marginTop: 2 }}>
             Last Scrape: {data.last_scrape ? new Date(data.last_scrape).toLocaleTimeString() : 'Never'}
+            {data.cycle_minutes_ago != null ? ` · Cycle ${data.cycle_minutes_ago}m Ago` : ''}
           </div>
         </div>
         <StatusBadge status={data.status} />
@@ -92,7 +109,10 @@ function SourcePanel({ name, data }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <StatCard label="Minutes Ago" value={data.minutes_ago ?? '-'} color={statusCfg.color} />
         <StatCard label="Venues" value={data.venues ?? 0} />
-        <StatCard label={data.data_mode === 'catalog' ? 'Catalog Games' : 'Records'} value={data.catalog_games ?? data.records ?? 0} />
+        <StatCard label={data.data_mode === 'catalog' ? 'Batch Games' : 'Records'} value={data.catalog_games ?? data.records ?? 0} />
+        {typeof data.total_records === 'number' && (
+          <StatCard label="Active Rows" value={data.total_records.toLocaleString()} color="#79c0ff" />
+        )}
         <StatCard label={modeled ? 'Est. Tables' : 'Live Tables'} value={liveCountKnown ? (data.tables_running ?? 0) : 'Unknown'} color={liveCountKnown ? (modeled ? '#7dbad8' : '#3fb950') : '#d8e4ec'} />
         <StatCard label={modeled ? 'Est. Waiting' : 'Waiting'} value={liveCountKnown ? (data.players_waiting ?? 0) : 'Unknown'} color={liveCountKnown ? (modeled ? '#7dbad8' : '#ffffff') : '#d8e4ec'} />
       </div>
@@ -100,11 +120,22 @@ function SourcePanel({ name, data }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
           <span style={{ color: '#9fbacc', fontSize: 12 }}>Latest Cycle</span>
           <StatusBadge status={data.effective_run_status || data.run_status} />
-          {data.status_reason && (
-            <span style={{ color: 'rgba(216,228,236,0.65)', fontSize: 12 }}>
-              {String(data.status_reason).replace(/_/g, ' ')}
+          {parsedReason.primaryReason && (
+            <span style={{ color: 'rgba(216,228,236,0.75)', fontSize: 12 }}>
+              {parsedReason.primaryReason}
             </span>
           )}
+          {parsedReason.badges.map((badge) => {
+            const tone = BADGE_TONES[badge.tone] || BADGE_TONES.info;
+            return (
+              <span key={badge.key} style={{
+                padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 700,
+                color: tone.color, background: tone.bg, border: `1px solid ${tone.border}`,
+              }}>
+                {badge.label}
+              </span>
+            );
+          })}
         </div>
       )}
       {data.batch_id && (
@@ -123,6 +154,8 @@ export default function ScraperHealthDashboard() {
   const [lastChecked, setLastChecked] = useState(null);
   const [autoRefresh, setAutoRefresh] = useState(false); // Disabled by default
   const [metrics, setMetrics] = useState(null);
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [metricsError, setMetricsError] = useState(null);
   const [showMetrics, setShowMetrics] = useState(false);
   const [showAlertHistory, setShowAlertHistory] = useState(false);
   // 'checking' | 'allowed' | 'denied' — this dashboard exposes internal
@@ -155,17 +188,23 @@ export default function ScraperHealthDashboard() {
   }, []);
 
   const fetchMetrics = useCallback(async () => {
+    setMetricsLoading(true);
     try {
       const token = await getFreshAccessToken();
-      if (!token) return;
+      if (!token) throw new Error('Administrator Session Expired');
       const res = await fetch(`/api/poker/scraper-metrics?hours=24&_t=${Date.now()}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`Metrics HTTP ${res.status}`);
       const data = await res.json();
       setMetrics(data);
-    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+      setMetricsError(null);
+    } catch (err) {
+      setMetricsError(err?.message || 'Metrics Unavailable');
+    } finally {
+      setMetricsLoading(false);
+    }
   }, []);
 
   // Admin gate — the pod is registered in POD_FEATURES with no role check, so
@@ -258,8 +297,8 @@ export default function ScraperHealthDashboard() {
           border: '1.5px solid rgba(148,163,184,0.15)', color: 'rgba(200,214,229,0.6)', fontSize: 13,
         }}>
           {access === 'checking'
-            ? 'Checking access...'
-            : 'Scraper Health is an internal operations view and is restricted to administrators.'}
+            ? 'Checking Access...'
+            : 'Scraper Health Is An Internal Operations View And Is Restricted To Administrators.'}
         </div>
       </div>
     );
@@ -369,10 +408,37 @@ export default function ScraperHealthDashboard() {
                       <div style={{ fontSize: 12, color: '#94a3b8' }}>
                         {col.hours_ago != null ? `Updated ${col.hours_ago}h Ago` : 'Timestamp Pending'}
                         {col[countKey] != null ? ` · ${Number(col[countKey]).toLocaleString()} ${countLabel}` : ''}
+                        {col.tours_tracked != null ? ` · ${Number(col.tours_tracked).toLocaleString()} Tracked` : ''}
                       </div>
+                      {Array.isArray(col.tours_in_error) && col.tours_in_error.length > 0 && (
+                        <div style={{ marginTop: 4, fontSize: 11, color: '#9fd8ff', fontWeight: 600 }}>
+                          Error Tours: {col.tours_in_error.join(', ')}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {/* DIRECTORY HYGIENE SUMMARY */}
+          {health?.directory_hygiene && (
+            <div data-testid="directory-hygiene-summary" style={{ marginTop: 14, padding: '14px 18px', borderRadius: 12, background: 'rgba(13,17,23,0.7)', border: '1px solid rgba(121,192,255,0.16)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#e0e8f0' }}>Directory Hygiene</span>
+                <Link href="/admin/venue-integrity" style={{ fontSize: 12, fontWeight: 700, color: '#79c0ff', textDecoration: 'none' }}>
+                  Open Venue Integrity
+                </Link>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <StatCard label="Listed Rooms" value={health.directory_hygiene.total_venues ?? 0} color="#79c0ff" />
+                <StatCard label="Missing Logo" value={health.directory_hygiene.missing_logo ?? 0} />
+                <StatCard label="Missing Hours" value={health.directory_hygiene.missing_hours ?? 0} />
+                <StatCard label="Missing Stakes" value={health.directory_hygiene.missing_stakes ?? 0} />
+                <StatCard label="Missing Phone" value={health.directory_hygiene.missing_phone ?? 0} />
+                <StatCard label="Missing Website" value={health.directory_hygiene.missing_website ?? 0} />
+                <StatCard label="Missing Tables" value={health.directory_hygiene.missing_tables ?? 0} />
               </div>
             </div>
           )}
@@ -388,12 +454,25 @@ export default function ScraperHealthDashboard() {
             <span style={{ color: '#00d4ff', fontSize: 12 }}>{showMetrics ? 'Hide' : 'Show'}</span>
           </button>
 
-          {showMetrics && metrics && (
+          {showMetrics && (
             <div style={{ marginTop: 8, padding: '16px 20px', borderRadius: 12, background: 'rgba(13,17,23,0.7)', border: '1px solid rgba(0,212,255,0.1)' }}>
+              {metricsLoading && !metrics && (
+                <div style={{ color: '#9fbacc', fontSize: 12, textAlign: 'center', padding: 12 }}>
+                  Loading 24H Performance Metrics...
+                </div>
+              )}
+              {metricsError && !metrics && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, color: '#ef4444', fontSize: 12 }}>
+                  <span>Metrics Unavailable: {metricsError}</span>
+                  <button type="button" onClick={fetchMetrics} style={{ minHeight: 36, padding: '4px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.25)', color: '#ffffff' }}>
+                    Retry Metrics
+                  </button>
+                </div>
+              )}
               {/* The metrics API always returns an empty `bravo` bucket, which
                   rendered a "Real-Time Engine" card of 0 cycles / 0 records for
                   a source that no longer exists. Skip buckets with no cycles. */}
-              {['bravo', 'bravo_simulator', 'pokeratlas'].map(source => {
+              {metrics && ['bravo', 'bravo_simulator', 'pokeratlas', 'tournament_schedule', 'series_scraper', 'tour_scraper'].map(source => {
                 const src = metrics[source];
                 if (!src) return null;
                 const s = src.summary;
@@ -404,9 +483,16 @@ export default function ScraperHealthDashboard() {
                   ? 'Real-Time Engine'
                   : source === 'bravo_simulator'
                     ? 'Saved-Data Model Engine'
-                    : 'Catalog Engine';
+                    : source === 'tournament_schedule'
+                      ? 'Daily Tournament Collector'
+                      : source === 'series_scraper'
+                        ? 'Tournament Series Collector'
+                        : source === 'tour_scraper'
+                          ? 'Poker Tour Collector'
+                          : 'Catalog Engine';
+                const parsedMetricReason = parseScraperStatusReason(s.current_effective_reason);
                 return (
-                  <div key={source} style={{ marginBottom: source === 'pokeratlas' ? 0 : 16 }}>
+                  <div key={source} style={{ marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#e0e8f0' }}>
                         {sourceLabel}
@@ -421,9 +507,22 @@ export default function ScraperHealthDashboard() {
                       <StatCard label="Progress" value={s.progress_cycles || 0} color="#00d4ff" />
                       <StatCard label="Maintenance" value={s.maintenance_cycles || 0} color="#7dbad8" />
                     </div>
-                    {s.current_effective_reason && (
-                      <div style={{ marginBottom: 10, padding: '8px 10px', border: '1px solid rgba(170,184,196,0.18)', borderRadius: 4, color: 'rgba(216,228,236,0.75)', fontSize: 12 }}>
-                        Latest Status: {String(s.current_effective_reason).replace(/_/g, ' ')}
+                    {(parsedMetricReason.primaryReason || parsedMetricReason.badges.length > 0) && (
+                      <div style={{ marginBottom: 10, padding: '8px 10px', border: '1px solid rgba(170,184,196,0.18)', borderRadius: 6, color: 'rgba(216,228,236,0.75)', fontSize: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                        {parsedMetricReason.primaryReason && (
+                          <span>Latest Status: {parsedMetricReason.primaryReason}</span>
+                        )}
+                        {parsedMetricReason.badges.map((badge) => {
+                          const tone = BADGE_TONES[badge.tone] || BADGE_TONES.info;
+                          return (
+                            <span key={badge.key} style={{
+                              padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 700,
+                              color: tone.color, background: tone.bg, border: `1px solid ${tone.border}`,
+                            }}>
+                              {badge.label}
+                            </span>
+                          );
+                        })}
                       </div>
                     )}
                     {hist.length > 1 && (
@@ -481,7 +580,7 @@ export default function ScraperHealthDashboard() {
                         </div>
                         <div>
                           <div style={{ color: '#e0e8f0', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
-                            {ev.source} <span style={{ color: color, fontSize: 12, padding: '2px 6px', background: isRecovery ? 'rgba(63,185,80,0.1)' : 'rgba(239,68,68,0.1)', borderRadius: 4, marginLeft: 6 }}>{ev.type}</span>
+                            {ev.source} <span style={{ color: color, fontSize: 12, padding: '2px 6px', background: isRecovery ? 'rgba(63,185,80,0.1)' : 'rgba(239,68,68,0.1)', borderRadius: 4, marginLeft: 6 }}>{formatAlertTypeLabel(ev.type)}</span>
                           </div>
                           <div style={{ color: 'rgba(200,214,229,0.8)', fontSize: 12, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{ev.message}</div>
                         </div>

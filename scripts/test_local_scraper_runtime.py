@@ -1323,6 +1323,56 @@ class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
         self.assertIn("'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid())", source)
         self.assertIn('scripts/operational_alerts.py', runtime.COMPONENTS['tours'][0])
 
+    def test_installed_runner_starts_with_python3_shebang(self):
+        source_first_line = Path(runtime.__file__).read_text().splitlines()[0]
+        self.assertEqual(source_first_line, '#!/usr/bin/env python3')
+
+    def test_run_marker_reads_coverage_heartbeats_over_4kb_and_rejects_over_64kb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            logs = state / 'pokeratlas-logs'
+            logs.mkdir()
+            large_hb = {
+                'daemon': 'pokeratlas',
+                'runtime_run_id': 'run-large',
+                'release_revision': 'a' * 40,
+                'status': 'ok',
+                'padding': 'x' * 12000,
+            }
+            payload_bytes = runtime.json_bytes(large_hb)
+            self.assertGreater(len(payload_bytes), 4096)
+            self.assertLess(len(payload_bytes), runtime.MAX_RUN_MARKER_BYTES)
+            runtime.atomic_write(logs / 'heartbeat.json', payload_bytes)
+            parsed = runtime.pokeratlas_run_marker(state, 'run-large', 'heartbeat.json')
+            self.assertIsNotNone(parsed)
+            self.assertEqual(parsed['release_revision'], 'a' * 40)
+
+            oversized = dict(large_hb, padding='y' * (runtime.MAX_RUN_MARKER_BYTES + 100))
+            runtime.atomic_write(logs / 'heartbeat.json', runtime.json_bytes(oversized))
+            self.assertIsNone(runtime.pokeratlas_run_marker(state, 'run-large', 'heartbeat.json'))
+
+    def test_collector_run_marker_reads_all_component_heartbeats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            cases = [
+                ('pokeratlas', state / 'pokeratlas-logs' / 'heartbeat.json', 'pokeratlas'),
+                ('tournaments', state / 'tournament-logs' / 'heartbeat.json', 'tournament-schedule-daemon'),
+                ('series', state / 'tournament-logs' / 'series_heartbeat.json', 'poker-series-scraper'),
+                ('tours', state / 'tour-logs' / 'heartbeat.json', 'tour-stealth-scraper'),
+            ]
+            for component, hb_path, daemon_id in cases:
+                hb_path.parent.mkdir(parents=True, exist_ok=True)
+                runtime.atomic_write(hb_path, runtime.json_bytes({
+                    'daemon': daemon_id,
+                    'runtime_run_id': f'run-{component}',
+                    'release_revision': 'f' * 40,
+                    'pid': 1234,
+                }))
+                found = runtime.collector_run_marker(component, state, f'run-{component}')
+                self.assertIsNotNone(found, component)
+                self.assertEqual(found['release_revision'], 'f' * 40)
+                self.assertIsNone(runtime.collector_run_marker(component, state, 'other-run'))
+
 
 if __name__ == '__main__':
     unittest.main()

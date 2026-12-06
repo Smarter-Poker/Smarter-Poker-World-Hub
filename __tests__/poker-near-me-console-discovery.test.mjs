@@ -211,8 +211,8 @@ test('the live games feed controls print on plates and keep their handlers', () 
   assert.match(liveGames, /aria-busy=\{isRefreshing\}/);
   assert.match(liveGames, /onChange=\{\(e\) => handleSearchInput\(e\.target\.value\)\}/);
   assert.match(liveGames, /onClick=\{handleClearSearch\}/);
-  assert.match(liveGames, /aria-label="Search live venues"/);
-  assert.match(liveGames, /aria-label="Clear search"/);
+  assert.match(liveGames, /aria-label="Search Live Venues"/);
+  assert.match(liveGames, /aria-label="Clear Search"/);
 });
 
 test('the daily tournaments card action is a painted plate', () => {

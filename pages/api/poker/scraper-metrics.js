@@ -53,25 +53,31 @@ export default async function handler(req, res) {
       // the model or live engine out of one shared 500-row result window.
       .order('cycle_start', { ascending: false })
       .limit(500);
-    const [bravoResult, simulatorResult, pokeratlasResult] = await Promise.all([
+    const [
+      bravoResult,
+      simulatorResult,
+      pokeratlasResult,
+      tournamentScheduleResult,
+      seriesScraperResult,
+      tourScraperResult,
+    ] = await Promise.all([
       fetchSourceMetrics('bravo'),
       fetchSourceMetrics('bravo-simulator'),
       fetchSourceMetrics('pokeratlas'),
+      fetchSourceMetrics('tournament-schedule-daemon'),
+      fetchSourceMetrics('series-scraper'),
+      fetchSourceMetrics('tour-scraper'),
     ]);
-    const error = bravoResult.error || simulatorResult.error || pokeratlasResult.error;
+    const error = bravoResult.error
+      || simulatorResult.error
+      || pokeratlasResult.error
+      || tournamentScheduleResult.error
+      || seriesScraperResult.error
+      || tourScraperResult.error;
 
     if (error) {
-      // Table may not exist yet
-      console.warn('scraper_metrics query failed:', error.message);
-      return res.status(200).json({
-        period_hours: hours,
-        since,
-        contract_version: '2026-09-06.2',
-        bravo: buildScraperMetricBucket([]),
-        bravo_simulator: buildScraperMetricBucket([]),
-        pokeratlas: buildScraperMetricBucket([]),
-        message: 'Metrics table not available yet',
-      });
+      console.warn('scraper_metrics query failed:', error.message || error);
+      return res.status(503).json({ error: 'Metrics unavailable' });
     }
 
     return res.status(200).json({
@@ -81,6 +87,9 @@ export default async function handler(req, res) {
       bravo: buildScraperMetricBucket(bravoResult.data || []),
       bravo_simulator: buildScraperMetricBucket(simulatorResult.data || []),
       pokeratlas: buildScraperMetricBucket(pokeratlasResult.data || []),
+      tournament_schedule: buildScraperMetricBucket(tournamentScheduleResult.data || []),
+      series_scraper: buildScraperMetricBucket(seriesScraperResult.data || []),
+      tour_scraper: buildScraperMetricBucket(tourScraperResult.data || []),
     });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
