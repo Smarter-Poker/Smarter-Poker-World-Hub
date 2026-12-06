@@ -223,7 +223,7 @@ function projectFormat(value) {
 
 function projectViewer(value) {
     return value == null ? null : pick(value, ['entered', 'entrantId', 'entryReference', 'entryState',
-        'freeEntry', 'firstNightlyFree']);
+        'freeEntry', 'firstNightlyFree', 'seatTicket']);
 }
 
 function projectTournament(value) {

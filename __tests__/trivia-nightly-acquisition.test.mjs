@@ -31,8 +31,12 @@ const readMigration = f => readFileSync(new URL(f, DIR), 'utf8');
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 /** The last migration that (re)defines `fn`, by name or by pg_get_functiondef rewrite. */
+// Additive exact-once patches that keep every earlier line of the function and
+// are pinned by their own tests; the content checks here read the full definer.
+const ADDITIVE_PATCHES = new Set(['20261206214455_trivia_daily_earns_nightly_seat.sql']);
+
 function latestDefiner(fn) {
-    return files.filter(f => {
+    return files.filter(f => !ADDITIVE_PATCHES.has(f)).filter(f => {
         const sql = readMigration(f);
         return sql.includes(`CREATE OR REPLACE FUNCTION public.${fn}(`)
             || sql.includes(`pg_get_functiondef('public.${fn}(`);

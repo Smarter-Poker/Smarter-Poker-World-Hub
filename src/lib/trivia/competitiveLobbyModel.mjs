@@ -53,6 +53,7 @@ function sanitizeTournamentInstance(raw) {
             entryState: safeString(raw.viewer.entryState, 40),
             freeEntry: raw.viewer.freeEntry === true,
             firstNightlyFree: raw.viewer.firstNightlyFree === true,
+            seatTicket: raw.viewer.seatTicket === true,
         }
         : null;
     const prizePoolBasis = raw.prizePoolBasis === 'projected' || raw.prizePoolBasis === 'actual'
