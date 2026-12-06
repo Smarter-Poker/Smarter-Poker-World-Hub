@@ -625,7 +625,7 @@ export default function PokerNearMeLocationPage({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '12px' }}>
               <Link href="/hub/poker-near-me/map">Explore The Map</Link>
               <Link href="/hub/home-games">Browse Home Games</Link>
-              <Link href="/hub/club-arena">Play Online In Club Arena</Link>
+              <a href="/hub/club-arena">Play Online In Club Arena</a>
             </div>
           </section>
         )}
