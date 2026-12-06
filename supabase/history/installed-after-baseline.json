@@ -1137,6 +1137,12 @@
       "installedName": "training_cache_soft_quarantine_and_fast_drift_audit"
     },
     {
+      "path": "supabase/migrations/20261206204312_trivia_nightly_horse_field_matches_real_players.sql",
+      "sha256": "772e9516080cc2d4a4145cdb090eca01f73cfcc143400255699295df6c9b06f8",
+      "installedVersion": "20261206204312",
+      "installedName": "trivia_nightly_horse_field_matches_real_players"
+    },
+    {
       "path": "supabase/migrations/20261206202614_unlimited_arena_player_invites.sql",
       "sha256": "e11e490b4686965adafff3ebb6ad8013bbaab16f5824065a4003390b562fa47f",
       "installedVersion": "20261206210313",
