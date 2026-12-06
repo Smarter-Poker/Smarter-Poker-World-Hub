@@ -519,17 +519,9 @@ export function resolveArenaCardBackUrl(cardsId) {
   return `${CARD_BACK_BASE}/${id}.webp`;
 }
 
-/**
- * Resolve a playing card artwork URL for either Club Arena's 4-color WebP deck
- * or the classic 2-color bundled PNG deck (spades/clubs black, hearts/diamonds red).
- */
-export function resolveArenaCardUrl(suitName, rankName, deckStyle = '4color') {
-  if (!suitName || !rankName) return null;
-  if (deckStyle === '2color') {
-    return `/cards/${suitName}_${rankName}.png`;
-  }
-  return `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`;
-}
+// Lives in ./clubArenaCardUrl.js so card-only surfaces can import it without
+// this whole catalog. Re-exported so existing imports keep working.
+export { resolveArenaCardUrl } from './clubArenaCardUrl.js';
 
 const GUEST_THEME_ROWS_KEY = 'ca_user_theme_rows:guest';
 

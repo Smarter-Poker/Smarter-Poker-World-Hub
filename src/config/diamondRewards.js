@@ -183,7 +183,8 @@ export const REWARDS = {
     icon: 'Target',
     gate: 'free',
     serverOnly: true,
-    verifyNote: 'Only The Daily Mission Settlement Can Release This Fixed Award From Two Verified, Unpaid Tasks.',
+    // Mirrors 20261205234210_member_daily_rewards_share_one_journal.sql.
+    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Fixed Award From Two Verified, Unpaid Tasks. The SQL Multiplier Is 1x.',
   },
 
   daily_trivia_challenge: {

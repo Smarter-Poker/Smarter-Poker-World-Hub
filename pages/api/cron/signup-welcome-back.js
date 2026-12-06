@@ -41,6 +41,7 @@ import { runPlayerAnnouncements } from '../../../src/lib/playerAnnouncements/not
 import { runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
 import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRunner.mjs';
 import { notify } from '../../../src/lib/notify';
+import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -151,6 +152,26 @@ async function handler(req, res) {
             console.error('[organic-welcome-drip]', organicDrip.error);
         }
 
+        // Poker Academy evening reminders (2026-12-05): a streak that ends
+        // tonight or Mistake Vault cards that are due. Acts only from 17:00 to
+        // 21:59 America/Chicago, at most one reminder per player per Academy
+        // day, at most 500 per run. Rides this schedule because CLAUDE.md
+        // section 11 forbids a new one. `?academyDry=1` counts without sending.
+        // Isolated try/catch: never turns signup-welcome-back red.
+        let academyReminders = null;
+        try {
+            academyReminders = await runAcademyRetentionReminders(sb, {
+                notify,
+                cap: 500,
+                dryRun: req.query?.academyDry === '1',
+                deadline: startedAt + 285_000,
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            academyReminders = { error: String(e?.message || e) };
+            console.error('[academy-reminders]', academyReminders.error);
+        }
+
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -159,9 +180,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

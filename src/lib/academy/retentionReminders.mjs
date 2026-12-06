@@ -1,0 +1,269 @@
+/**
+ * Poker Academy retention reminders: selection and copy.
+ *
+ * PURE. No IO, no clock of its own: every function takes rows and `now` and
+ * returns plain data, so the rules below are unit tested directly
+ * (__tests__/academy-retention-reminders.test.mjs). The reads and the sends
+ * live in ./retentionReminderRunner.mjs, which rides the existing hourly
+ * /api/cron/signup-welcome-back job (CLAUDE.md section 11 forbids a new
+ * scheduled trigger).
+ *
+ * WHO IS REMINDED
+ *   A player with an Academy enrollment who has not graduated, has not studied
+ *   today, studied within the last REVIEW_RECENCY_DAYS days, and either
+ *     (a) holds a streak that ends tonight, or
+ *     (b) has Mistake Vault review cards due.
+ *
+ * THE ACADEMY DAY IS AMERICA/CHICAGO. academyEngine.server.js stamps
+ * academy_enrollments.last_activity_date and rolls the streak on that calendar
+ * (chicagoDateString, computeUpdatedStreak), so "today" and "tonight" here must
+ * be the same calendar or the reminder would describe a deadline the engine
+ * does not use. The enrollment row stores no player timezone.
+ *
+ * WHEN A STREAK ENDS TONIGHT. The engine forgives exactly one missed day when
+ * the player holds a Streak Shield:
+ *   last studied yesterday, no shield        -> ends tonight
+ *   last studied two days ago, shield held   -> ends tonight (shield covers
+ *                                               yesterday only)
+ *   last studied yesterday, shield held      -> safe tonight, so no streak
+ *                                               claim is made; due cards can
+ *                                               still earn a review reminder
+ *
+ * OPT-IN. A reminder is built only for a player who has an active push
+ * subscription (they enabled push on a device) and whom the platform push gate
+ * allows for the `academy_reminder` type right now: master switch, mute all,
+ * the per-type toggle, legacy switches and quiet hours all apply. A player in
+ * quiet hours is skipped this hour and looked at again on the next run.
+ *
+ * ONCE PER DAY. A player who already has an Academy reminder notification
+ * stamped with today's Academy date is never selected again.
+ *
+ * HORSES ARE PLAYERS (CLAUDE.md 10.5). Nothing here reads or filters on the
+ * horse flag: a horse with an enrollment is selected by the same rules.
+ */
+
+import { countLabel } from '../format/countLabel.mjs';
+import { gateDecision } from '../push/push-gate.js';
+
+export const ACADEMY_REMINDER_TYPE = 'academy_reminder';
+export const ACADEMY_REMINDER_SOURCE = 'academy_retention_reminder';
+export const ACADEMY_REMINDER_URL = '/hub/poker-academy';
+export const ACADEMY_TIME_ZONE = 'America/Chicago';
+
+/** Hard ceiling on reminders built in one run; the rest wait for the next run. */
+export const DEFAULT_RUN_CAP = 500;
+
+/**
+ * A player who has not opened the Academy for longer than this is not chased
+ * about due cards. Without it a player who walked away with cards in the vault
+ * would be pushed every evening for ever.
+ */
+export const REVIEW_RECENCY_DAYS = 7;
+
+/** Evening send window, Academy time: first hour and last hour, inclusive. */
+export const REMINDER_WINDOW_START_HOUR = 17;
+export const REMINDER_WINDOW_END_HOUR = 21;
+
+/** YYYY-MM-DD on the Academy calendar. */
+export function academyDateString(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: ACADEMY_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+/** Hour of day, 0 to 23, on the Academy calendar. */
+export function academyHour(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', {
+    timeZone: ACADEMY_TIME_ZONE,
+    hour: 'numeric',
+    hour12: false,
+  }).format(now));
+  if (!Number.isFinite(hour)) return -1;
+  return hour === 24 ? 0 : hour;
+}
+
+/** True during the evening hours a "tonight" reminder is honest and useful. */
+export function isReminderWindow(now = new Date()) {
+  const hour = academyHour(now);
+  return hour >= REMINDER_WINDOW_START_HOUR && hour <= REMINDER_WINDOW_END_HOUR;
+}
+
+export function shiftIsoDate(isoDate, deltaDays) {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+function wholeNumber(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function dateOnly(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
+}
+
+/**
+ * Does this enrollment's streak end if the player does not study today?
+ * Mirrors computeUpdatedStreak in academyEngine.server.js.
+ */
+export function streakEndsTonight(enrollment, today) {
+  const streakDays = wholeNumber(enrollment?.streak_days);
+  const last = dateOnly(enrollment?.last_activity_date);
+  if (streakDays < 1 || !last) return false;
+  const shields = wholeNumber(enrollment?.streak_shields);
+  if (last === shiftIsoDate(today, -1)) return shields === 0;
+  if (last === shiftIsoDate(today, -2)) return shields > 0;
+  return false;
+}
+
+/** user_id -> number of due, unmastered Mistake Vault cards as of `now`. */
+export function countDueCards(dueRows, now = new Date()) {
+  const nowMs = now.getTime();
+  const counts = new Map();
+  for (const row of Array.isArray(dueRows) ? dueRows : []) {
+    const userId = typeof row?.user_id === 'string' ? row.user_id : '';
+    if (!userId || row.mastered_at) continue;
+    const dueMs = Date.parse(row.next_review_at);
+    if (!Number.isFinite(dueMs) || dueMs > nowMs) continue;
+    counts.set(userId, (counts.get(userId) || 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * Players already reminded on `today`, read from their notification rows.
+ * A row counts when it is an Academy reminder stamped with today's Academy
+ * date, whatever hour it was written.
+ */
+export function remindedUserIds(notificationRows, today) {
+  const done = new Set();
+  for (const row of Array.isArray(notificationRows) ? notificationRows : []) {
+    if (!row?.user_id || row.type !== ACADEMY_REMINDER_TYPE) continue;
+    if (row.data?.reminder_date === today) done.add(row.user_id);
+  }
+  return done;
+}
+
+function dueSentence(dueCount) {
+  const label = countLabel(dueCount, 'review card');
+  return `${label} ${dueCount === 1 ? 'is' : 'are'} due.`;
+}
+
+/** Title and body for one reminder. No emoji, no dashes. */
+export function buildReminderMessage({ streakAtRisk, streakDays, dueCount }) {
+  const due = wholeNumber(dueCount);
+  const streak = wholeNumber(streakDays);
+  if (streakAtRisk) {
+    const keep = `Three minutes keeps your ${streak} day streak.`;
+    return {
+      title: 'Your Poker Academy Streak Ends Tonight',
+      body: due > 0 ? `${dueSentence(due)} ${keep}` : `Study today to stay on track. ${keep}`,
+    };
+  }
+  return {
+    title: due === 1 ? 'A Poker Academy Review Card Is Due' : 'Poker Academy Review Cards Are Due',
+    body: `${dueSentence(due)} A short review now keeps ${due === 1 ? 'it' : 'them'} fresh.`,
+  };
+}
+
+/**
+ * Choose who is reminded and build each reminder.
+ *
+ * @param {object} input
+ *   enrollments        academy_enrollments rows (user_id, streak_days,
+ *                      streak_shields, last_activity_date, graduated_at)
+ *   dueRows            academy_review_queue rows (user_id, next_review_at,
+ *                      mastered_at)
+ *   gateContext        Map user_id -> { prefs, legacy } from loadGateContext
+ *   subscribedUserIds  Set/array of user ids with an active push subscription
+ *   alreadyReminded    Set/array of user ids reminded today (remindedUserIds)
+ *   now                Date
+ *   cap                most reminders to return
+ * @returns {{ reminders: object[], today: string, eligible: number,
+ *             deferred: number, skipped: Record<string, number> }}
+ *   `eligible` counts everyone who qualified; `deferred` is how many of them
+ *   the cap pushed to a later run.
+ */
+export function selectAcademyReminders({
+  enrollments,
+  dueRows,
+  gateContext,
+  subscribedUserIds,
+  alreadyReminded,
+  now = new Date(),
+  cap = DEFAULT_RUN_CAP,
+} = {}) {
+  const today = academyDateString(now);
+  const oldestActivity = shiftIsoDate(today, -REVIEW_RECENCY_DAYS);
+  const dueCounts = countDueCards(dueRows, now);
+  const subscribed = subscribedUserIds instanceof Set ? subscribedUserIds : new Set(subscribedUserIds || []);
+  const reminded = alreadyReminded instanceof Set ? alreadyReminded : new Set(alreadyReminded || []);
+  const gates = gateContext instanceof Map ? gateContext : new Map();
+  const skipped = {
+    graduated: 0,
+    studied_today: 0,
+    inactive: 0,
+    nothing_due: 0,
+    already_reminded: 0,
+    no_push_subscription: 0,
+    push_not_allowed: 0,
+  };
+  const seen = new Set();
+  const eligible = [];
+
+  // Driven by enrollment rows, so a player with no enrollment is never reached
+  // even if review rows exist for them.
+  for (const row of Array.isArray(enrollments) ? enrollments : []) {
+    const userId = typeof row?.user_id === 'string' ? row.user_id : '';
+    if (!userId || seen.has(userId)) continue;
+    seen.add(userId);
+
+    if (row.graduated_at) { skipped.graduated += 1; continue; }
+    const last = dateOnly(row.last_activity_date);
+    if (last && last >= today) { skipped.studied_today += 1; continue; }
+    if (!last || last < oldestActivity) { skipped.inactive += 1; continue; }
+
+    const streakAtRisk = streakEndsTonight(row, today);
+    const dueCount = dueCounts.get(userId) || 0;
+    if (!streakAtRisk && dueCount === 0) { skipped.nothing_due += 1; continue; }
+
+    if (reminded.has(userId)) { skipped.already_reminded += 1; continue; }
+    if (!subscribed.has(userId)) { skipped.no_push_subscription += 1; continue; }
+    const gate = gateDecision(gates.get(userId) || { prefs: null, legacy: null }, ACADEMY_REMINDER_TYPE, { now });
+    if (!gate.allowed) { skipped.push_not_allowed += 1; continue; }
+
+    const streakDays = wholeNumber(row.streak_days);
+    eligible.push({
+      userId,
+      kind: streakAtRisk ? 'streak' : 'review',
+      streakAtRisk,
+      streakDays,
+      dueCount,
+      reminderDate: today,
+      url: ACADEMY_REMINDER_URL,
+      tag: `academy-reminder:${today}`,
+      ...buildReminderMessage({ streakAtRisk, streakDays, dueCount }),
+    });
+  }
+
+  // A streak that ends tonight outranks a review that can wait a day, so the
+  // cap never spends its room on the less urgent reminder first.
+  eligible.sort((a, b) => {
+    if (a.streakAtRisk !== b.streakAtRisk) return a.streakAtRisk ? -1 : 1;
+    return a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0;
+  });
+
+  const room = Math.max(0, Math.floor(Number(cap) || 0));
+  const reminders = eligible.slice(0, room);
+  return {
+    reminders,
+    today,
+    eligible: eligible.length,
+    deferred: eligible.length - reminders.length,
+    skipped,
+  };
+}

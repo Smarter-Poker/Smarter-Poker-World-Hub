@@ -534,12 +534,12 @@ export const PHASE_5_LESSONS = Object.freeze({
       {
         heading: 'Seat-By-Seat Push/Fold Intuition (<12BB)',
         paragraphs: [
-          'You do not need to memorize every single Nash chart cell on Day 27 - master these four seat anchors for a about 10BB stack with antes:',
+          'You do not need to memorize every single Nash chart cell on Day 27 - master these four seat anchors for a about 10BB stack with antes. Each hand list below is the full shoving range for its seat:',
         ],
         bullets: [
-          'Early Position (UTG, 8 players behind): Tight (about 12%-16%) - 55+, A9s+, ATo+, KTs+, KQo, QJs.',
-          'Hijack / Cutoff (3-4 players behind): Medium-Wide (about 24%-34%) - 22+, A2s+, A7o+, K8s+, KTo+, Q9s+, J9s+, T9s.',
-          'Button (Only 2 blinds left): Very Wide (about 42%-52%) - 22+, A2+, K2s+, K7o+, Q5s+, Q9o+, J7s+, T8s+, 98s, 87s.',
+          'Early Position (UTG, 8 players behind): Tight (about 12%-16%) - 33+, A7s+, ATo+, KTs+, KQo, QTs+, JTs.',
+          'Hijack / Cutoff (3-4 players behind): Medium-Wide (about 24%-34%) - 22+, A2s+, A2o+, K5s+, KTo+, Q9s+, QTo+, J9s+, JTo, T9s.',
+          'Button (Only 2 blinds left): Very Wide (about 42%-52%) - 22+, A2s+, A2o+, K2s+, K2o+, Q2s+, Q8o+, J5s+, J9o+, T7s+, T9o, 97s+, 86s+, 76s, 65s.',
           'Small Blind (Only 1 blind left!): Ultra-Wide (about 60%-75%!) - almost any Ace, King, Queen, pair, suited card, or connected offsuit hand!',
         ],
         tableHighlight: {

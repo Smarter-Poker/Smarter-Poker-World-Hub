@@ -2,9 +2,10 @@ import React from 'react';
 import { History, ChevronLeft, ChevronRight } from 'lucide-react';
 import { TableCard } from '../../../sandbox/SandboxPokerTable';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
-function ReplayCard({ rank, suit, fourColorDeck }) {
-  return <TableCard card={rank + suit} deckStyle={fourColorDeck ? '4color' : '2color'} />;
+function ReplayCard({ rank, suit, deckStyle = '4color' }) {
+  return <TableCard card={rank + suit} deckStyle={deckStyle} />;
 }
 
 export default function FeltLabReplayScrubber({
@@ -15,11 +16,21 @@ export default function FeltLabReplayScrubber({
   onSelectIdx,
   villainName = 'Opponent',
   formatAmount,
-  fourColorDeck = true,
+  fourColorDeck,
+  colorBlindDeck,
+  deckStyle,
 }) {
+  const [prefs] = useAcademyPrefs();
   if (!Array.isArray(streetSnapshots) || streetSnapshots.length === 0) {
     return null;
   }
+
+  const resolvedDeckStyle =
+    deckStyle ||
+    resolveAcademyDeckStyle({
+      fourColorDeck: fourColorDeck !== undefined ? fourColorDeck : prefs.fourColorDeck,
+      colorBlindDeck: colorBlindDeck !== undefined ? colorBlindDeck : prefs.colorBlindDeck,
+    });
 
   const clampedIdx = Math.max(0, Math.min(streetSnapshots.length - 1, activeIdx));
   const activeSnapshot = streetSnapshots[clampedIdx] || streetSnapshots[0];
@@ -227,8 +238,7 @@ export default function FeltLabReplayScrubber({
                     key={`snap-${activeSnapshot.street}-${c.rank}${c.suit}`}
                     rank={c.rank}
                     suit={c.suit}
-
-                    fourColorDeck={fourColorDeck}
+                    deckStyle={resolvedDeckStyle}
                   />
                 ))
               )}

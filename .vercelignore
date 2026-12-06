@@ -208,6 +208,7 @@ _legacy_sql/
 # ── Misc tooling ──────────────────────────────────────────────
 /eslint-plugin-smarter-poker/
 /scripts/horse-solver-v31/
+/scripts/qualification/
 /scripts/trivia-art/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs

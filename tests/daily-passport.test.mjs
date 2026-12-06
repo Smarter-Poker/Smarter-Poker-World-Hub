@@ -84,6 +84,9 @@ test("recognition inscriptions follow the actual receipt and every later earned 
 test("mission settlement is documented once and excluded from browser claims", async () => {
   const { getReward, listRewards } = await import("../src/config/diamondRewards.js");
   assert.equal(listRewards().filter((r) => r.key === "daily_v1_mission").length, 1);
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/config/diamondRewards.js", import.meta.url), "utf8");
+  assert.equal([...source.matchAll(/^  daily_v1_mission: \{/gm)].length, 1);
   const mission = getReward("daily_v1_mission");
   assert.equal(mission.diamonds, 4);
   assert.equal(mission.maxPerDay, 1);
