@@ -5,8 +5,35 @@ import {
   ARENA_CONTROL_CATALOG,
   saveClubArenaThemeOverride,
 } from '../../../../lib/clubArenaTheme';
+import {
+  resolveAcademyDeckStyle,
+  useAcademyPrefs,
+} from '../../../../lib/academy/academyPrefs';
+
+const DECK_STYLE_OPTIONS = Object.freeze([
+  Object.freeze({
+    id: '4color',
+    label: '4-Color Standard',
+    patch: Object.freeze({ fourColorDeck: true, colorBlindDeck: false }),
+    swatches: Object.freeze(['#111827', '#C81E2B', '#0F52BA', '#16794B']),
+  }),
+  Object.freeze({
+    id: '2color',
+    label: '2-Color Classic',
+    patch: Object.freeze({ fourColorDeck: false, colorBlindDeck: false }),
+    swatches: Object.freeze(['#111827', '#C81E2B', '#C81E2B', '#111827']),
+  }),
+  Object.freeze({
+    id: 'colorblind',
+    label: 'Color-Blind Safe',
+    patch: Object.freeze({ fourColorDeck: true, colorBlindDeck: true }),
+    swatches: Object.freeze(['#0F172A', '#DC2626', '#1D4ED8', '#0D9488']),
+  }),
+]);
 
 export default function FeltLabThemePicker({ arenaTheme, onClose }) {
+  const [prefs, updatePrefs] = useAcademyPrefs();
+  const activeDeckStyle = resolveAcademyDeckStyle(prefs);
   const activeTableId = arenaTheme?.tableId || 'classic_green';
   const activeButtonId =
     arenaTheme?.buttonId || arenaTheme?.actionControls?.themeKey || 'classic-white';
@@ -17,6 +44,10 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
 
   const handleSelectControls = (buttonId) => {
     saveClubArenaThemeOverride({ buttonId });
+  };
+
+  const handleSelectDeckStyle = (patch) => {
+    updatePrefs(patch);
   };
 
   return (
@@ -127,6 +158,91 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
           <X size={15} aria-hidden="true" />
           <span>Close</span>
         </button>
+      </div>
+
+      {/* 3-Way Card Deck Style Control */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 800,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            color: '#94A3B8',
+          }}
+        >
+          Card Deck Style (3)
+        </span>
+        <div
+          className="sp-fl-tp-ctrl-grid"
+          role="group"
+          aria-label="Card Deck Style"
+        >
+          {DECK_STYLE_OPTIONS.map((opt) => {
+            const selected = activeDeckStyle === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => handleSelectDeckStyle(opt.patch)}
+                style={{
+                  minHeight: 44,
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  border: selected
+                    ? '1px solid #00D4FF'
+                    : '1px solid rgba(148, 163, 184, 0.28)',
+                  background: selected ? 'rgba(0, 212, 255, 0.14)' : '#0B1220',
+                  color: selected ? '#F8FAFC' : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      display: 'inline-grid',
+                      gridTemplateColumns: 'repeat(2, 8px)',
+                      gap: 2,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {opt.swatches.map((hex, sIdx) => (
+                      <span
+                        key={`${opt.id}-${sIdx}`}
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 2,
+                          background: hex,
+                          border: '1px solid rgba(255, 255, 255, 0.35)',
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <span
+                    style={{
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {opt.label}
+                  </span>
+                </span>
+                {selected && <Check size={14} color="#00D4FF" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 8 Real Club Arena Table Skins */}

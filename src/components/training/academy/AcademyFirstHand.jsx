@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { FIRST_HAND } from '../../../content/academy/firstHand';
-import { resolveArenaCardUrl } from '../../../lib/clubArenaTheme';
+import { resolveArenaCardUrl } from '../../../lib/clubArenaCardUrl.js';
 import styles from './AcademyCourse.module.css';
 
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };

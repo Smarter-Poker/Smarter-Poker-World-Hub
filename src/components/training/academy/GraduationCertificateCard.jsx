@@ -13,6 +13,12 @@ import Link from 'next/link';
 import { Award, Check, Copy, ExternalLink, Printer, ShieldCheck, Trophy } from 'lucide-react';
 import { GOAL_TRACKS } from '../../../content/academy/curriculum';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import {
+  buildDiamondArenaFirstTwentyHref,
+  prepareClubArenaGraduationHandoff,
+} from '../../../lib/academy/graduationHandoff.mjs';
 
 const DIPLOMA_PRINT_CSS = `
 @media print {
@@ -45,11 +51,17 @@ const DIPLOMA_PRINT_CSS = `
 
 export default function GraduationCertificateCard({ certificate }) {
   const [copied, setCopied] = useState(false);
+  const [prefs] = useAcademyPrefs();
+  const arenaTheme = useClubArenaTableTheme('NLH');
 
   if (!certificate?.code) return null;
 
   const verifyPath = `/hub/training/academy/verify/${certificate.code}`;
   const track = GOAL_TRACKS.find((t) => t.id === certificate.goalTrack) || GOAL_TRACKS[0];
+  const firstTwentyHref = buildDiamondArenaFirstTwentyHref({
+    goalTrack: track.id,
+    certificateCode: certificate.code,
+  });
   const gradDate = certificate.graduatedAt
     ? new Date(certificate.graduatedAt).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -219,15 +231,22 @@ export default function GraduationCertificateCard({ certificate }) {
         </Link>
 
         <Link
-          href="/hub/club-arena"
+          href={firstTwentyHref}
+          onClick={() =>
+            prepareClubArenaGraduationHandoff({
+              certificate: { ...certificate, goalTrack: track.id },
+              prefs,
+              arenaTheme,
+            })
+          }
           style={{
             minHeight: 44,
             padding: '0 16px',
             borderRadius: 8,
-            border: '1px solid rgba(74, 222, 128, 0.4)',
-            background: 'rgba(74, 222, 128, 0.12)',
+            border: '1px solid rgba(74, 222, 128, 0.45)',
+            background: 'rgba(74, 222, 128, 0.14)',
             color: '#86EFAC',
-            fontWeight: 700,
+            fontWeight: 800,
             fontSize: 13,
             textDecoration: 'none',
             display: 'inline-flex',
@@ -235,7 +254,8 @@ export default function GraduationCertificateCard({ certificate }) {
             gap: 6,
           }}
         >
-          <span>Play Practice Table In Club Arena</span>
+          <span>Start First 20 Hands In Club Arena</span>
+          <ExternalLink size={14} aria-hidden="true" />
         </Link>
       </div>
     </div>

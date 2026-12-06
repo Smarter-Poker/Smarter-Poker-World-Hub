@@ -1,12 +1,13 @@
 /**
  * FELT LAB PRACTICE PACKS
  * ===========================================================================
- * Pure data and pure functions (no React). Four extra sets of scripted hands
+ * Pure data and pure functions (no React). Five extra sets of scripted hands
  * for the beginner Felt Lab, played on the same shared table as Guided Hands:
- *   nine-max  9-Max Live Ring (nine seats, full-ring positions)
- *   multiway  Multiway And Straddle Pots (several opponents, limps, a straddle)
- *   plo       4-Card PLO (exactly two hole cards, pot-limit sizing)
- *   bubble    Tournament Bubble (short stacks, antes, push or fold)
+ *   nine-max    9-Max Live Ring (nine seats, full-ring positions)
+ *   multiway    Multiway And Straddle Pots (several opponents, limps, a straddle)
+ *   plo         4-Card PLO (exactly two hole cards, pot-limit sizing)
+ *   bubble      Tournament Bubble (short stacks, antes, push or fold)
+ *   live-rules  Live Casino Rules And Etiquette (spoken raises, string bets, turns, showdown)
  *
  * Every amount is in chips. A hand keeps the Guided Hands shape (hero, villain,
  * board, streets) and adds a few optional fields:
@@ -79,6 +80,20 @@ export const PRACTICE_PACKS = [
       { term: 'Ante', meaning: 'A small forced bet that goes into the pot before the cards are dealt. Here the big blind pays one ante of 200 chips for the whole table.' },
       { term: 'Big blinds', meaning: 'Tournament stacks are counted in big blinds. A stack of 2000 chips with a big blind of 200 is 10 big blinds.' },
       { term: 'Push', meaning: 'To bet all of your chips at once. This is also called going all-in.' },
+    ],
+  },
+  {
+    id: 'live-rules',
+    shortLabel: 'Live Rules',
+    title: 'Live Casino Rules And Etiquette',
+    tableLabel: '6-Seat Live Room Table',
+    summary:
+      'In a live cardroom, spoken words and chip motions follow official rules. Practice announcing raises, acting in turn, protecting your cards and showing both cards at showdown.',
+    terms: [
+      { term: 'One chip rule', meaning: 'Silently putting out one large chip when facing a bet counts as a call unless you announce raise first.' },
+      { term: 'String bet', meaning: 'Reaching back for a second stack of chips without saying raise first. Only your first motion counts.' },
+      { term: 'Acting in turn', meaning: 'Waiting until every player ahead of you has completed their action before you speak or move chips.' },
+      { term: 'Cards speak', meaning: 'At showdown, turning both private cards face up lets the dealer award the true best five card hand.' },
     ],
   },
 ];
@@ -1641,11 +1656,387 @@ const BUBBLE_HANDS = [
   }),
 ];
 
+// ============================================================================
+// PACK 5: LIVE CASINO RULES AND ETIQUETTE (blinds 1 and 2 chips, 200 chip stacks)
+// ============================================================================
+
+function liveRulesHand(hand) {
+  return {
+    pack: 'live-rules',
+    variant: 'nlh',
+    seats: SIX_SEATS,
+    bigBlind: 2,
+    startingStack: 200,
+    blinds: RING_BLINDS,
+    buttonPos: 'BTN',
+    processOverResultsNote: null,
+    ...hand,
+  };
+}
+
+const LIVE_RULES_HANDS = [
+  liveRulesHand({
+    id: 'lr-1',
+    title: 'The Silent One-Chip Call Rule',
+    heroPos: 'CO',
+    villainId: 'pete',
+    villainPos: 'HJ',
+    hero: cards('As Ks'),
+    villain: cards('Ac Qs'),
+    board: cards('Ad 9c 4h 7s 2d'),
+    result: { winner: 'hero' },
+    streets: {
+      preflop: {
+        pot: 9,
+        heroPosted: 0,
+        villainPosted: 6,
+        facingBet: 6,
+        raiseSize: 18,
+        villainActionText:
+          'Welcome to a live cardroom table. Pete raises to 6 chips. Watch out for the one chip rule: if you silently toss out a single 25 chip without speaking, the dealer must rule it a call of 6 and return change. To raise with one large chip, announce raise and your total before moving the chip. You hold ace and king of spades.',
+        goodActions: ['raise'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good raise. Announcing raise to 18 before moving your chip makes your intention clear and builds the pot with a premium hand.',
+        feedbackBad:
+          'Ace and king of spades is a premium hand. Announce a raise first instead of silently tossing one chip, which only calls 6.',
+      },
+      flop: {
+        facingBet: 0,
+        betSize: 16,
+        villainActionText:
+          'Pete calls your declared raise. The flop is ace of diamonds, nine of clubs, four of hearts. You have top pair with the best side card. Pete checks to you.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good value bet. When nobody has bet yet on a postflop street, even one silent chip is a bet, and announcing your amount keeps the table clear.',
+        feedbackBad:
+          'You flopped top pair with a king kicker. Bet cleanly so weaker aces pay to continue.',
+      },
+      turn: {
+        facingBet: 0,
+        betSize: 34,
+        villainActionText: 'Pete calls. The turn is the seven of spades. Pete checks again.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good bet. State your amount clearly and set the chips neatly in front of your cards so the dealer can verify the count.',
+        feedbackBad:
+          'Your ace with a king kicker is still ahead of Pete and his weaker pairs. Keep betting for value.',
+      },
+      river: {
+        facingBet: 0,
+        betSize: 56,
+        villainActionText: 'Pete calls. The river is the two of diamonds. Pete checks to you one last time.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Pete calls with ace and queen. Your king kicker wins a big pot built by a clear spoken raise.',
+        feedbackBad:
+          'Pete calls too often with weaker aces. One clear final value bet earns 56 more chips.',
+      },
+    },
+  }),
+  liveRulesHand({
+    id: 'lr-2',
+    title: 'String Bet Versus One Verbal Total',
+    heroPos: 'BTN',
+    villainId: 'mike',
+    villainPos: 'CO',
+    hero: cards('Ah Qd'),
+    villain: cards('As Jd'),
+    board: cards('Ad Qs 7c 3h 9d'),
+    result: { winner: 'hero' },
+    streets: {
+      preflop: {
+        pot: 9,
+        heroPosted: 0,
+        villainPosted: 6,
+        facingBet: 6,
+        raiseSize: 18,
+        villainActionText:
+          'Mike raises to 6 chips from the cutoff. You are on the button with ace of hearts and queen of diamonds.',
+        goodActions: ['call', 'raise'],
+        villainResponseOnAggro: 'call',
+        feedbackGood: 'Good choice. Ace and queen plays well in position against an active raiser.',
+        feedbackBad: 'Ace and queen on the button is far too strong to fold against Mike. Call or raise.',
+      },
+      flop: {
+        facingBet: 10,
+        raiseSize: 30,
+        villainActionText:
+          'The flop is ace of diamonds, queen of spades, seven of clubs. You have top two pair: aces and queens. Mike bets 10 chips. In a live game, never push out 10 chips and reach back silently for more: that is a string bet and counts only as a call. Never say I call and raise either. Say raise to 30 first, then count out the chips.',
+        goodActions: ['raise'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good raise. Saying raise to 30 before touching your stack prevents a string bet and builds the pot with top two pair.',
+        feedbackBad:
+          'You flopped top two pair against an active bettor. Announce raise to 30 in one clear statement so you get full value.',
+      },
+      turn: {
+        facingBet: 0,
+        betSize: 40,
+        villainActionText: 'Mike calls your flop raise. The turn is the three of hearts. Mike checks to you.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good bet. Move all 40 chips forward in one clean motion or announce 40 before your hand crosses the line.',
+        feedbackBad:
+          'Top two pair is still far ahead on a safe turn card. Keep betting in one clean motion.',
+      },
+      river: {
+        facingBet: 0,
+        betSize: 60,
+        villainActionText: 'Mike calls again. The river is the nine of diamonds. Mike checks.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Mike calls with ace and jack. Announcing your flop raise properly won a much larger pot than a string bet call.',
+        feedbackBad:
+          'Mike holds a weaker ace and will pay off one last clear bet. Bet 60 chips for value.',
+      },
+    },
+  }),
+  liveRulesHand({
+    id: 'lr-3',
+    title: 'Short All-In Reopen Check',
+    heroPos: 'HJ',
+    villainId: 'sam',
+    villainPos: 'BTN',
+    villainStack: 11,
+    others: [{ id: 'pete', pos: 'BB', cards: cards('Kd Td'), preflopBet: 11, foldsOn: null }],
+    hero: cards('Jc Jd'),
+    villain: cards('As 9d'),
+    board: cards('Jh 7c 4s 2d 8h'),
+    result: { winner: 'hero' },
+    streets: {
+      preflop: {
+        pot: 31,
+        heroPosted: 8,
+        villainPosted: 11,
+        facingBet: 3,
+        pushOrFold: true,
+        facingAllIn: true,
+        villainActionText:
+          'You raised to 8 chips, an increase of 6 over the big blind of 2. Sam pushes all-in on the button for his last 11 chips, only 3 more. Pete calls 11 in the big blind. Under live Rule 47, a short all-in smaller than the full minimum raise of 6 does not reopen raising for a player who already acted. You may only call 3 more chips or fold with your two jacks.',
+        goodActions: ['call'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good call. Because Sam pushed for less than a full raise of 6, betting is not reopened to you, and paying 3 chips into a 31 chip pot with two jacks is an easy call.',
+        feedbackBad:
+          'Two jacks only owes 3 more chips into a 31 chip pot. Even though Rule 47 stops you from re-raising Pete before the flop, never fold two jacks for 3 chips.',
+      },
+    },
+  }),
+  liveRulesHand({
+    id: 'lr-4',
+    title: 'Wait Your Turn On The Button',
+    heroPos: 'BTN',
+    villainId: 'pete',
+    villainPos: 'HJ',
+    others: [{ id: 'mike', pos: 'CO', cards: cards('9s 8d'), preflopBet: 2, foldsOn: 'flop' }],
+    hero: cards('Qd Qh'),
+    villain: cards('Kc Jc'),
+    board: cards('Js 7d 3c 5h 2s'),
+    result: { winner: 'hero' },
+    streets: {
+      preflop: {
+        pot: 7,
+        heroPosted: 0,
+        villainPosted: 2,
+        facingBet: 2,
+        raiseSize: 10,
+        villainActionText:
+          'Pete limps for 2 chips in the hijack, and Mike pauses to think in the cutoff. Never grab chips or speak out of turn while Mike is still deciding: acting early gives him free information, and if he only calls, your premature action stays binding. Once Mike limps for 2, action reaches your button seat cleanly. You hold two queens.',
+        goodActions: ['raise'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good patience and good raise. Waiting until Mike finished his turn kept your strong hand disguised before raising to 10.',
+        feedbackBad:
+          'Wait calmly for your turn, then raise to 10 with two queens to isolate the limpers in position.',
+      },
+      flop: {
+        facingBet: 0,
+        betSize: 14,
+        villainActionText:
+          'Mike folds and Pete calls. During a live hand, one player to a hand applies: folded players keep quiet about what they threw away. The flop is jack of spades, seven of diamonds, three of clubs. Pete checks to you.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good value bet. Your queens beat every card on the board, and Pete calls with any jack.',
+        feedbackBad:
+          'Your pair of queens is an overpair. Bet cleanly in position so Pete pays with a pair of jacks.',
+      },
+      turn: {
+        facingBet: 0,
+        betSize: 30,
+        villainActionText:
+          'Pete calls. The turn is the five of hearts. Let Pete complete his check tap before you reach for chips. Pete checks.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good bet. Letting your opponent finish checking before you touch your stack keeps the action orderly.',
+        feedbackBad:
+          'The five changes nothing. Bet 30 chips for value against weaker pairs.',
+      },
+      river: {
+        facingBet: 0,
+        betSize: 54,
+        villainActionText: 'Pete calls again. The river is the two of spades. Pete checks to you.',
+        goodActions: ['bet'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Pete calls with king and jack for a pair of jacks. Acting in turn and betting three streets won a clean pot.',
+        feedbackBad:
+          'Pete will call one final bet with his pair of jacks. Bet 54 chips to collect full value.',
+      },
+    },
+  }),
+  liveRulesHand({
+    id: 'lr-5',
+    title: 'Protect Your Cards And Guard The Muck',
+    heroPos: 'BB',
+    villainId: 'mike',
+    villainPos: 'BTN',
+    hero: cards('Ac Js'),
+    villain: cards('Qh Td'),
+    board: cards('Jc 9s 4d 2c 5h'),
+    result: { winner: 'hero' },
+    streets: {
+      preflop: {
+        pot: 9,
+        heroPosted: 2,
+        villainPosted: 6,
+        facingBet: 4,
+        raiseSize: 20,
+        villainActionText:
+          'You sit in the big blind right beside the dealer muck pile, with 2 chips already posted. Always place a chip on top of your private cards so the dealer never mistakes them for a fold. Mike raises to 6 chips on the button. You hold ace of clubs and jack of spades. It costs 4 more chips to call.',
+        goodActions: ['call', 'raise'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good defense. Keeping a chip on your cards protects your hand while you play ace and jack against a button raise.',
+        feedbackBad:
+          'Ace and jack is much too strong to fold in the big blind for 4 more chips against a button raise.',
+      },
+      flop: {
+        facingBet: 8,
+        raiseSize: 26,
+        villainActionText:
+          'The flop is jack of clubs, nine of spades, four of diamonds. You have top pair with the best kicker. You check. Mike bets 8 chips.',
+        goodActions: ['call', 'raise'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good play. Against an aggressive player like Mike, calling keeps all of his bluffs and draws in the pot.',
+        feedbackBad:
+          'You hold top pair with an ace kicker. Never fold this flop to a standard bet.',
+      },
+      turn: {
+        facingBet: 20,
+        raiseSize: 60,
+        villainActionText:
+          'The turn is the two of clubs. Keep your cards safely under a chip behind the betting line while you decide. You check. Mike bets 20 chips.',
+        goodActions: ['call'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good call. A blank two changed nothing, and Mike keeps firing with straight draws.',
+        feedbackBad:
+          'Calling is best here: raising folds out Mike when he is bluffing, and folding gives up top pair with top kicker.',
+      },
+      river: {
+        facingBet: 44,
+        raiseSize: 110,
+        villainActionText:
+          'The river is the five of hearts. Every straight draw missed. You check. Mike bets 44 chips, then says he made a straight before you act. Keep your cards protected, ignore table talk, and ask the dealer to confirm the 44 chip bet if anything is unclear.',
+        goodActions: ['call'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good call. Never fold or muck because of an opponent speech. Keep your cards protected until the dealer pushes you the pot: Mike missed his straight draw with queen high.',
+        feedbackBad:
+          'Never let table talk push you off a strong bluff catcher, and never release your cards until you see a winning hand tabled. Call 44 chips.',
+      },
+    },
+  }),
+  liveRulesHand({
+    id: 'lr-6',
+    title: 'Showdown Order And Tabling Both Cards',
+    heroPos: 'BTN',
+    villainId: 'sam',
+    villainPos: 'CO',
+    hero: cards('Kh Qh'),
+    villain: cards('Ac 8c'),
+    board: cards('Ah 8h 4d Jc Th'),
+    result: { winner: 'hero' },
+    streets: {
+      preflop: {
+        pot: 9,
+        heroPosted: 0,
+        villainPosted: 6,
+        facingBet: 6,
+        raiseSize: 18,
+        villainActionText:
+          'Keep your chips stacked in neat columns of 20 with large chips visible in front so everyone can read stacks clearly. Sam raises to 6 chips from the cutoff. You are on the button with king and queen of hearts.',
+        goodActions: ['call', 'raise'],
+        villainResponseOnAggro: 'call',
+        feedbackGood: 'Good play. Two suited high cards on the button play smoothly against a cutoff open.',
+        feedbackBad: 'King and queen of hearts on the button is too strong to fold for 6 chips.',
+      },
+      flop: {
+        facingBet: 8,
+        raiseSize: 26,
+        villainActionText:
+          'The flop is ace of hearts, eight of hearts, four of diamonds. Track the pot street by street in your head, because in live No-Limit Hold\'em the dealer does not count the pot for you. You have four hearts for a strong flush draw. Sam bets 8 chips.',
+        goodActions: ['call', 'raise'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good continue. Nine hearts complete your flush, and acting last lets you realize your draw cleanly.',
+        feedbackBad:
+          'Four hearts with king and queen high is too strong a flush draw to fold for 8 chips.',
+      },
+      turn: {
+        facingBet: 16,
+        raiseSize: 48,
+        villainActionText:
+          'The turn is the jack of clubs. Now any heart makes a flush and any ten makes a straight. Sam bets 16 chips.',
+        goodActions: ['call'],
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Good call. Twelve cards on the river give you a straight or a flush, and 16 chips is a fair price.',
+        feedbackBad:
+          'With twelve river cards making a straight or flush, calling 16 chips in position is profitable.',
+      },
+      river: {
+        facingBet: 30,
+        raiseSize: 90,
+        villainActionText:
+          'The river is the ten of hearts. You have both a straight and an ace high flush, the best possible flush because the ace of hearts is on the board. Sam bets 30 chips. At showdown, always turn both private cards face up so cards speak and the dealer awards your true five card hand.',
+        goodActions: ['raise', 'call'],
+        goodIntent: 'value',
+        villainResponseOnAggro: 'call',
+        feedbackGood:
+          'Great finish. Sam calls and claims two pair, aces and eights. Turning both of your hearts face up promptly lets the dealer read your ace high flush and push you the pot.',
+        feedbackBad:
+          'You hold the best possible flush. Never fold, and always table both hole cards promptly at showdown so cards speak.',
+      },
+    },
+  }),
+];
+
 const PACK_HANDS = {
   'nine-max': NINE_MAX_HANDS,
   multiway: MULTIWAY_HANDS,
   plo: PLO_HANDS,
   bubble: BUBBLE_HANDS,
+  'live-rules': LIVE_RULES_HANDS,
 };
 
 /** The hands of a pack. `startHandId` rotates the list so that hand is dealt first. */
@@ -1664,6 +2055,12 @@ export const LESSON_SPOT_MAP = Object.freeze({
   'lesson-1-4-1': { packId: 'nine-max', handId: 'nm-1', note: 'See all nine seats and practice folding from the first seat.' },
   'lesson-1-4-4': { packId: 'nine-max', handId: 'nm-3', note: 'Play the button when everyone folds to you.' },
   'lesson-2-1-2': { packId: 'multiway', handId: 'mw-1', note: 'See the blinds and a limp, then choose your first bet.' },
+  'lesson-2-2-1': { packId: 'live-rules', handId: 'lr-1', note: 'Practice announcing a raise first so one large chip is never ruled a call.' },
+  'lesson-2-2-2': { packId: 'live-rules', handId: 'lr-2', note: 'State one clear raise total on the flop instead of reaching back for a second stack.' },
+  'lesson-2-2-3': { packId: 'live-rules', handId: 'lr-3', note: 'See how a short all-in below the minimum raise affects your legal options.' },
+  'lesson-2-3-1': { packId: 'live-rules', handId: 'lr-4', note: 'Wait for every player ahead to finish acting, then raise from the button.' },
+  'lesson-2-3-3': { packId: 'live-rules', handId: 'lr-5', note: 'Keep your cards protected under a chip and never fold to table talk.' },
+  'lesson-2-4-3': { packId: 'live-rules', handId: 'lr-6', note: 'Track the pot street by street and table both cards face up at showdown.' },
   'lesson-2-4-4': { packId: 'multiway', handId: 'mw-3', note: 'Play a pot with a straddle, an optional extra blind.' },
   'lesson-3-1-4': { packId: 'nine-max', handId: 'nm-6', note: 'Practice letting go when one pair is second best.' },
   'lesson-3-2-1': { packId: 'nine-max', handId: 'nm-2', note: 'Be the first player to raise with a strong pair.' },

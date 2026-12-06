@@ -29,7 +29,6 @@ import {
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
-import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   recordGuestLessonPreview,
@@ -62,7 +61,6 @@ import AcademyCourseNav from '../../../../../src/components/training/academy/Aca
 import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../../../src/lib/academy/firstTablePath.mjs';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
-import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
@@ -71,6 +69,19 @@ const FirstSessionChecklist = dynamic(
   () => import('../../../../../src/components/training/academy/FirstSessionChecklist'),
   { ssr: false }
 );
+
+// The tutor sits inside a closed <details> at the foot of the lesson, so it is
+// loaded after the lesson has painted instead of in the page's first script.
+const JarvisBeginnerTutor = dynamic(
+  () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
+  { ssr: false }
+);
+
+// The static page wrapper. This is exactly what PageTransition renders for
+// `disableInitialAnimation` (an ordinary div, so server-rendered lesson text is
+// never held at opacity 0). It is written here because importing PageTransition
+// also imports framer-motion, which this page would then ship without using.
+const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 
 const COURSE_PLAYER_STYLES = `
   .sp-academy-course-main button:focus-visible,
@@ -698,7 +709,7 @@ export default function AcademyCoursePlayerPage({
   }
 
   return (
-    <PageTransition disableInitialAnimation>
+    <div className="" style={STATIC_PAGE_STYLE}>
       <SEOHead
         title={`Course ${course.number}: ${course.title} | Poker Academy`}
         description={courseDescription}
@@ -1316,7 +1327,7 @@ export default function AcademyCoursePlayerPage({
         </main>
       </HubPageShell>
 
-    </PageTransition>
+    </div>
   );
 }
 
