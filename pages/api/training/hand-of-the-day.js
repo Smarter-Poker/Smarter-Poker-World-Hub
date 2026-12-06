@@ -874,10 +874,16 @@ export default async function handler(req, res) {
       return servePublicDailyQuestion(res);
     }
     const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
-    if (authError || !user?.id) {
-      return res.status(authStatus === 503 ? 503 : 401).json({
+    if (authStatus === 503) {
+      return res.status(503).json({
         success: false,
-        error: authStatus === 503 ? 'Authentication service temporarily unavailable' : 'Invalid token',
+        error: 'Authentication service temporarily unavailable',
+      });
+    }
+    if (authError || !user?.id) {
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid token',
       });
     }
 

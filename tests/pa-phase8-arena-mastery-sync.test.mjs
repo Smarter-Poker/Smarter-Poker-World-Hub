@@ -84,7 +84,7 @@ test('Deliverable 1A: Training Arena [gameId].js wires handleComplete to idempot
   assert.match(arenaSrc, /if \(!accessToken\) return null/);
 
   // Submits exact body contract to POST /api/assistant/leaks/review
-  assert.match(arenaSrc, /fetch\('\/api\/assistant\/leaks\/review'/);
+  assert.match(arenaSrc, /(?:authedF|f)etch\('\/api\/assistant\/leaks\/review'/);
   assert.match(arenaSrc, /correct:\s*Number\(results\.questionsCorrect\)/);
   assert.match(arenaSrc, /total:\s*Number\(results\.questionsAnswered\)/);
   assert.match(arenaSrc, /operationId:\s*`arena:\$\{resolvedSessionId \|\| gameId\}:\$\{results\.level \|\| level\}:\$\{results\.questionsAnswered\}:\$\{results\.questionsCorrect\}`/);

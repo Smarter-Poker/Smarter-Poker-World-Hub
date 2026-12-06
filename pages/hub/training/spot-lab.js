@@ -517,8 +517,8 @@ export default function SpotLabPage() {
   return (
     <>
       <SEOHead
-        title={SPOT_LAB_SEO_META.title || 'Pro Spot & Range Lab'}
-        description={SPOT_LAB_SEO_META.description || 'Explore Side-By-Side Node-Lock Exploit Diffs, Audited Board-Texture Aggregates, And Interactive Paint-The-Range Drills Backed By PioSOLVER 3.8.0.'}
+        title="Pro Spot & Range Lab"
+        description="Explore Side-By-Side Node-Lock Exploit Diffs, Audited Board-Texture Aggregates, And Interactive Paint-The-Range Drills Backed By PioSOLVER 3.8.0."
         canonical="/hub/training/spot-lab"
         ogImage={SPOT_LAB_SEO_META.ogImage}
         jsonLd={SPOT_LAB_SEO_META.jsonLd}

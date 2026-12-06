@@ -15,7 +15,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
-import { buildTrainingSeoMeta } from '../../../src/lib/training/trainingSeoSchema.mjs';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -508,22 +507,6 @@ export default function DailyChallengePage() {
               : 'Waiting';
   const sourceBadge = trainingSourcePresentation(challenge?.sourceClassification);
 
-  const dailySeoMeta = useMemo(() => buildTrainingSeoMeta({
-    pageKey: 'daily-challenge',
-    title: 'Daily GTO Spot Of The Day Quiz | Smarter.Poker',
-    description: 'Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking.',
-    path: '/hub/training/daily-challenge',
-    spotSummary: {
-      headline: spotOfTheDay?.title || spotOfTheDay?.headline || 'Daily GTO Spot Of The Day',
-      heroPosition: position || spotOfTheDay?.spot?.heroPosition || spotOfTheDay?.heroPosition || '',
-      heroHand: heroHand || spotOfTheDay?.spot?.heroHand || spotOfTheDay?.heroHand || '',
-      board: board.length > 0 ? board : (spotOfTheDay?.spot?.board || spotOfTheDay?.board || ''),
-      street: street || spotOfTheDay?.spot?.street || spotOfTheDay?.street || '',
-      prompt: scenario,
-      options,
-    },
-  }), [board, heroHand, options, position, scenario, spotOfTheDay, street]);
-
   const spotLabHref = spotOfTheDay?.spotLabUrl || '/hub/training/spot-lab';
   const spotArenaHref = spotOfTheDay?.arenaDrillUrl || spotOfTheDay?.arenaUrl || '/hub/training/arena/cash-002?level=1&source=spot-of-the-day';
   const spotPermalink = spotOfTheDay?.permalink
@@ -545,11 +528,9 @@ export default function DailyChallengePage() {
   return (
     <>
       <SEOHead
-        title={dailySeoMeta.title || 'Daily Poker Hand Challenge'}
-        description={dailySeoMeta.description || 'Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking.'}
+        title="Daily Poker Hand Challenge"
+        description="Solve The Daily Poker Hand Of The Day Challenge On Smarter.Poker With Signed Delivery, Server Solver Grading, And Verified Consecutive Streak Tracking."
         canonical="/hub/training/daily-challenge"
-        ogImage={dailySeoMeta.ogImage}
-        jsonLd={dailySeoMeta.jsonLd}
       />
 
       <main className={styles.shell}>

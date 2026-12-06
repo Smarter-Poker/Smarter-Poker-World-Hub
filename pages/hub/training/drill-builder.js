@@ -576,7 +576,7 @@ export default function DrillBuilderPage() {
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
                   Launched From Position Mastery
                 </span>
                 <span style={{ fontSize: 14, color: '#E4E6EB', fontWeight: 600 }}>

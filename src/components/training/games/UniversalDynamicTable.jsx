@@ -3451,6 +3451,9 @@ function UniversalDynamicTable({
         }
     }, [questionNumber, question?.gameId]);
 
+    const [showMistakeReview, setShowMistakeReview] = React.useState(false);
+    const [mistakeReviewIndex, setMistakeReviewIndex] = React.useState(0);
+
     // WCAG Escape closes topmost overlay first (MistakeReview -> HotkeyModal -> MatrixOverlay -> Peek Table)
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
@@ -3888,8 +3891,6 @@ function UniversalDynamicTable({
             }
         }
     }, [showFeedback, moveClassification, question, questionNumber, heroCards, boardCards, heroPosition, selectedAnswer, evLoss, evLossMeasured, explanation, gameId, street, trainerConfig?.variant]);
-    const [showMistakeReview, setShowMistakeReview] = React.useState(false);
-    const [mistakeReviewIndex, setMistakeReviewIndex] = React.useState(0);
 
     // ═══ HORSE BRAIN SPOT EVALUATION, RUNOUT WHAT-IF EXPLORER & SESSION MISTAKE REPLAY ═══
     const activeNormalizedStreet = useMemo(() => {

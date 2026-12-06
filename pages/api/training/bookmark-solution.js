@@ -38,7 +38,7 @@ export default async function handler(req, res) {
         }
 
         // Rate limit both read and write operations
-        if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+        if (!applyRateLimit(req, res, ['POST', 'DELETE'].includes(req.method) ? LIMITS.write : LIMITS.read)) return;
 
         // Auth check — JWT only (no x-user-id fallback — prevents IDOR)
         const authHeader = req.headers.authorization;

@@ -130,7 +130,7 @@ function PillarRadarChart({ axes }) {
               </text>
               <title>
                 {axis.accuracyPct !== null
-                  ? `${axis.label}: ${axis.accuracyPct}% Accuracy (${axis.hands} Hands)`
+                  ? `${axis.label}: ${axis.accuracyPct}% Accuracy (${countLabel(axis.hands, 'Hand')})`
                   : `${axis.label}: Not Tested Yet (0 Hands)`}
               </title>
             </g>
@@ -172,10 +172,10 @@ function PillarRadarChart({ axes }) {
               key={axis.id}
               title={`${axis.label} Has 0 Tested Hands`}
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 padding: '3px 8px',
-                borderRadius: 999,
+                borderRadius: 6,
                 background: 'rgba(148, 163, 184, 0.14)',
                 border: '1px solid rgba(148, 163, 184, 0.35)',
                 color: '#cbd5e1',

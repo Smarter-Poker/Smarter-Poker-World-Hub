@@ -1214,8 +1214,8 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={ACADEMY_SEO_META.title || 'Poker Academy | Learn Texas Hold’em'}
-        description={ACADEMY_SEO_META.description || 'Learn Texas Hold’em from your first two cards. Follow short lessons, see how a hand unfolds, and try your decisions at a guided practice table.'}
+        title="Poker Academy | Learn Texas Hold’em"
+        description="Learn Texas Hold’em from your first two cards. Follow short lessons, see how a hand unfolds, and try your decisions at a guided practice table."
         canonical="/hub/poker-academy"
         ogImage={dynamicDuelOgImage || ACADEMY_SEO_META.ogImage}
         jsonLd={[

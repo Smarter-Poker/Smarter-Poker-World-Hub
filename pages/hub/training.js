@@ -105,16 +105,8 @@ const FirstRunPlacementModal = dynamic(
   { ssr: false }
 );
 import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/wave13Engines.mjs';
-import { buildTrainingSeoMeta } from '../../src/lib/training/trainingSeoSchema.mjs';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
-
-const TRAINING_HUB_SEO_META = buildTrainingSeoMeta({
-  pageKey: 'training-hub',
-  title: 'Free GTO Poker Training And Leak Detection | Smarter.Poker',
-  description: 'Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling.',
-  path: '/hub/training',
-});
 
 const TRAINING_WORKSPACES = Object.freeze([
   { id: 'arena', label: 'Arena', subtitle: 'Live GTO Drills', href: '/hub/training/arena/cash-002?level=1' },
@@ -654,11 +646,10 @@ export default function TrainingPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={TRAINING_HUB_SEO_META.title || 'Free GTO Poker Training And Leak Detection'}
-        description={TRAINING_HUB_SEO_META.description || 'Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling.'}
+        title="Free GTO Poker Training And Leak Detection"
+        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling."
         canonical="/hub/training"
-        ogImage={TRAINING_HUB_SEO_META.ogImage}
-        jsonLd={[TRAINING_SCHEMA, TRAINING_HUB_SEO_META.jsonLd].filter(Boolean)}
+        jsonLd={TRAINING_SCHEMA}
       >
         <link
           rel="preload"

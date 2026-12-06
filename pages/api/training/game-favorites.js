@@ -34,15 +34,19 @@ function getSupabase() {
 export default async function handler(req, res) {
   try {
     withTiming(res);
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('Vary', 'Authorization');
+    if (typeof res.setHeader === 'function') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Authorization');
+    }
 
     if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
-      res.setHeader('Allow', 'GET, POST, DELETE');
+      if (typeof res.setHeader === 'function') {
+        res.setHeader('Allow', 'GET, POST, DELETE');
+      }
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+    if (!applyRateLimit(req, res, req.method === 'GET' ? (LIMITS.read || LIMITS.write) : LIMITS.write)) return;
 
     const authHeader = req.headers.authorization;
     let userId = null;
@@ -70,8 +74,10 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
-      res.setHeader('Cache-Control', 'private, no-store');
-      res.setHeader('Vary', 'Authorization');
+      if (typeof res.setHeader === 'function') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Vary', 'Authorization');
+      }
 
       const { data, error } = await getSupabase()
         .from('training_game_favorites')
