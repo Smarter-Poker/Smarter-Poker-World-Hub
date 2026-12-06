@@ -11,7 +11,6 @@
 
 // TRAIN-CSS-TOKENS-BATCH5-17 — hex sweep batch 5: literals routed to --sp-* tokens
 import React, { useState, useEffect } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -167,16 +166,9 @@ export default function GlossaryPage() {
         title="Glossary Study Tool: Search And Save Terms"
         description="Search, Filter And Save The Smarter.Poker Poker Glossary While You Train. Every Definition Links To Its Full Entry In The Poker Glossary."
         canonical="/glossary"
+        ogImage={GLOSSARY_SEO_META.ogImage}
+        jsonLd={GLOSSARY_SEO_META.jsonLd}
       />
-      <Head>
-        <meta property="og:title" content={GLOSSARY_SEO_META.title} />
-        <meta property="og:description" content={GLOSSARY_SEO_META.description} />
-        <meta property="og:image" content={GLOSSARY_SEO_META.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(GLOSSARY_SEO_META.jsonLd) }}
-        />
-      </Head>
       <div className={st.shell}>
         <TrainingPageHead slug="training-glossary" />
         <div className={st.page}>

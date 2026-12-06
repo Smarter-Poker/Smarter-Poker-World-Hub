@@ -206,7 +206,9 @@ test('4. HARDENING LAW: Wave 13 Arena UX, Flagship UI wiring, zero banned colors
   assert.match(readText('pages/hub/training/study-group.js'), /data-coach-weekly-report="true"/);
   assert.match(readText('pages/hub/training/range-builder.js'), /data-range-string-io="true"/);
   assert.match(readText('pages/hub/training/academy/index.js'), /application\/ld\+json/);
-  assert.match(readText('pages/hub/training/glossary.js'), /application\/ld\+json/);
+  const glossarySrc = readText('pages/hub/training/glossary.js');
+  assert.match(glossarySrc, /jsonLd=\{GLOSSARY_SEO_META\.jsonLd\}/);
+  assert.doesNotMatch(glossarySrc, /<Head>/, 'pages/hub/training/glossary.js must pass JSON-LD through SEOHead, not a bare <Head> block');
   if (fs.existsSync(path.join(ROOT, 'e2e/training-wave13-interactive.spec.ts'))) {
     assert.match(readText('e2e/training-wave13-interactive.spec.ts'), /data-training-workspace-dock/);
   }

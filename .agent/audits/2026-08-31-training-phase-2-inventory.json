@@ -49025,7 +49025,7 @@
         {
           "element": "link",
           "name": "Launch Lingo Decoder Course",
-          "line": 187,
+          "line": 179,
           "handler": null,
           "destination": "/hub/training/academy/phase-2/course-2-1?tab=lab",
           "type": null,
@@ -49035,7 +49035,7 @@
         {
           "element": "a",
           "name": "Full Entry:",
-          "line": 271,
+          "line": 263,
           "handler": "(e) => e.stopPropagation()",
           "destination": "glossaryTermPath(t.slug)",
           "type": null,
@@ -49075,7 +49075,7 @@
       "functions": [
         {
           "name": "StarToggleIcon",
-          "line": 46,
+          "line": 45,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49083,7 +49083,7 @@
         },
         {
           "name": "GlossaryPage",
-          "line": 85,
+          "line": 84,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -49091,7 +49091,7 @@
         },
         {
           "name": "toggleFavorite",
-          "line": 130,
+          "line": 129,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49104,7 +49104,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 195,
+          "line": 187,
           "excerpt": "placeholder=\"Search Terms...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -131238,11 +131238,11 @@
       "effectRef": "pages/hub/training/focus-timer.js"
     },
     {
-      "id": "pages/hub/training/glossary.js:187:1",
+      "id": "pages/hub/training/glossary.js:179:1",
       "file": "pages/hub/training/glossary.js",
       "element": "link",
       "name": "Launch Lingo Decoder Course",
-      "line": 187,
+      "line": 179,
       "handler": null,
       "destination": "/hub/training/academy/phase-2/course-2-1?tab=lab",
       "type": null,
@@ -131251,11 +131251,11 @@
       "effectRef": "pages/hub/training/glossary.js"
     },
     {
-      "id": "pages/hub/training/glossary.js:271:2",
+      "id": "pages/hub/training/glossary.js:263:2",
       "file": "pages/hub/training/glossary.js",
       "element": "a",
       "name": "Full Entry:",
-      "line": 271,
+      "line": 263,
       "handler": "(e) => e.stopPropagation()",
       "destination": "glossaryTermPath(t.slug)",
       "type": null,
@@ -184807,7 +184807,7 @@
       {
         "file": "pages/hub/training/glossary.js",
         "kind": "PLACEHOLDER",
-        "line": 195,
+        "line": 187,
         "excerpt": "placeholder=\"Search Terms...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -190416,7 +190416,7 @@
       {
         "file": "pages/hub/training/glossary.js",
         "name": "GlossaryPage",
-        "line": 85,
+        "line": 84,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -203077,7 +203077,7 @@
       {
         "file": "pages/hub/training/glossary.js",
         "kind": "PLACEHOLDER",
-        "line": 195,
+        "line": 187,
         "excerpt": "placeholder=\"Search Terms...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -208686,7 +208686,7 @@
       {
         "file": "pages/hub/training/glossary.js",
         "name": "GlossaryPage",
-        "line": 85,
+        "line": 84,
         "references": 1,
         "exported": true,
         "defaultExport": true,
