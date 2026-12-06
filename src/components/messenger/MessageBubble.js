@@ -17,10 +17,9 @@ import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimen
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
 import { reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
-import { groupMessageReactions, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
+import { REACTION_EMOJIS, groupMessageReactions, hasUserReacted, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
 
 const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
-const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '😡', '🔥', '👏', '🎯', '💎', '♠️', '♥️'];
 const linkPreviewCache = {}; // Module-level cache for link previews
 
 function formatMessageTime(timestamp) {
@@ -1456,23 +1455,49 @@ export function MessageBubble({
                 {reactions.length > 0 && (
                     <div style={{
                         position: 'absolute',
-                        bottom: -10,
+                        bottom: -12,
                         [isOwn ? 'left' : 'right']: 10,
-                        background: C.card,
-                        borderRadius: 12,
-                        padding: '2px 6px',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        border: `1px solid ${C.border}`,
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
-                        fontSize: 12,
+                        gap: 4,
+                        zIndex: 2,
                     }}>
-                        {Object.entries(groupedReactions || {}).map(([emoji, count]) => (
-                            <span key={emoji} style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                {emoji}{count > 1 && <span style={{ fontSize: 10, color: C.textSec }}>{count}</span>}
-                            </span>
-                        ))}
+                        {Object.entries(groupedReactions || {}).map(([emoji, count]) => {
+                            const reacted = hasUserReacted(reactions, emoji, currentUserId);
+                            return (
+                                <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleReaction(emoji);
+                                    }}
+                                    aria-pressed={reacted}
+                                    aria-label={reacted ? `Remove ${emoji} Reaction` : `Add ${emoji} Reaction`}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 3,
+                                        background: reacted ? 'rgba(0, 132, 255, 0.16)' : C.card,
+                                        border: `1px solid ${reacted ? C.blue : C.border}`,
+                                        borderRadius: 12,
+                                        padding: '2px 6px',
+                                        boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
+                                        fontSize: 12,
+                                        lineHeight: 1.2,
+                                        color: reacted ? C.blue : C.text,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <span>{emoji}</span>
+                                    {count > 1 && (
+                                        <span style={{ fontSize: 10, fontWeight: reacted ? 700 : 500, color: reacted ? C.blue : C.textSec }}>
+                                            {count}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
                     </div>
                 )}
             </div>

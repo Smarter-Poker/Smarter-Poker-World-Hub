@@ -7,6 +7,7 @@
  */
 
 import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../../src/lib/messengerDisplayName.mjs';
+import { messengerPreviewText } from '../../../src/lib/messengerPreview.mjs';
 import { listUserConversationIds, selectInBatches } from '../../../src/lib/inBatches.mjs';
 import { createRefreshGate, documentIsHidden } from '../../../src/lib/messenger/refreshGate.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -16,12 +17,14 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../../src/lib/supabase';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
-import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
 
 export default function MessageRequests() {
     const [user, setUser] = useState(null);
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [actionError, setActionError] = useState('');
     const [processing, setProcessing] = useState(null);
     const router = useRouter();
     const loadRequestsRef = useRef(null);
@@ -72,6 +75,7 @@ export default function MessageRequests() {
     }, [user?.id]);
 
     const loadRequests = async () => {
+        setLoadError('');
         try {
             const authUser = getAuthUser();
             setUser(authUser);
@@ -87,6 +91,7 @@ export default function MessageRequests() {
             const { data: convIds, error: participationError } = await listUserConversationIds(supabase, authUser.id);
             if (participationError) {
                 console.warn('Error fetching conversations:', participationError);
+                setLoadError('Could Not Load Message Requests. Please Try Again.');
                 setRequests([]);
                 setLoading(false);
                 return;
@@ -110,6 +115,7 @@ export default function MessageRequests() {
 
             if (error) {
                 console.warn('Error fetching requests:', error);
+                setLoadError('Could Not Load Message Requests. Please Try Again.');
                 setRequests([]);
                 setLoading(false);
                 return;
@@ -144,6 +150,7 @@ export default function MessageRequests() {
             setLoading(false);
         } catch (error) {
             console.warn('Error loading requests:', error);
+            setLoadError('Could Not Load Message Requests. Please Try Again.');
             setLoading(false);
         }
     };
@@ -151,6 +158,7 @@ export default function MessageRequests() {
 
     const handleAccept = async (requestId) => {
         if (!user) return;
+        setActionError('');
         setProcessing(requestId);
 
         // EAGER STATE SYNCHRONIZATION: Remove from list immediately (BFCache-safe)
@@ -159,22 +167,19 @@ export default function MessageRequests() {
 
         // Route through API (service role) — no UPDATE RLS policy on social_conversations
         try {
-            const token = getAccessToken();
-            const resp = await fetch('/api/messenger/request-action', {
+            const resp = await authedFetch('/api/messenger/request-action', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ requestId, action: 'accept' }),
             });
-            const result = await resp.json();
+            const result = await resp.json().catch(() => ({}));
             if (!resp.ok || !result.success) {
                 setRequests(prevRequests);
-                alert('Failed to accept request');
+                setActionError('Failed To Accept Request. Please Try Again.');
             }
         } catch (e) {
             setRequests(prevRequests);
+            setActionError('Failed To Accept Request. Please Try Again.');
             console.warn('Error accepting request:', e);
         } finally {
             setProcessing(null);
@@ -183,28 +188,26 @@ export default function MessageRequests() {
 
     const handleAcceptAndOpen = async (requestId) => {
         if (!user) return;
+        setActionError('');
         setProcessing(requestId);
 
         try {
-            const token = getAccessToken();
-            const resp = await fetch('/api/messenger/request-action', {
+            const resp = await authedFetch('/api/messenger/request-action', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ requestId, action: 'accept' }),
             });
-            const result = await resp.json();
+            const result = await resp.json().catch(() => ({}));
 
             if (!resp.ok || !result.success) {
-                alert('Failed to accept request');
+                setActionError('Failed To Accept Request. Please Try Again.');
                 return;
             }
 
             // Navigate to messenger — the conversation will now appear in the inbox
             router.push('/hub/messenger');
         } catch (e) {
+            setActionError('Failed To Accept Request. Please Try Again.');
             console.warn('Error accepting request:', e);
         } finally {
             setProcessing(null);
@@ -213,6 +216,7 @@ export default function MessageRequests() {
 
     const handleDecline = async (requestId) => {
         if (!user) return;
+        setActionError('');
         setProcessing(requestId);
 
         // EAGER STATE SYNCHRONIZATION: Remove from list immediately (BFCache-safe)
@@ -220,23 +224,20 @@ export default function MessageRequests() {
         setRequests(prev => prev.filter(r => r.id !== requestId));
 
         try {
-            const token = getAccessToken();
-            const resp = await fetch('/api/messenger/request-action', {
+            const resp = await authedFetch('/api/messenger/request-action', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ requestId, action: 'decline' }),
             });
-            const result = await resp.json();
+            const result = await resp.json().catch(() => ({}));
 
             if (!resp.ok || !result.success) {
                 setRequests(prevRequests);
-                alert('Failed to decline request');
+                setActionError('Failed To Decline Request. Please Try Again.');
             }
         } catch (e) {
             setRequests(prevRequests);
+            setActionError('Failed To Decline Request. Please Try Again.');
             console.warn('Error declining request:', e);
         } finally {
             setProcessing(null);
@@ -289,6 +290,28 @@ export default function MessageRequests() {
                         Accept To Start Chatting Or Decline To Remove.
                     </p>
 
+                    {actionError && (
+                        <div role="alert" style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                            padding: '12px 16px', marginBottom: 20, borderRadius: 10,
+                            background: 'rgba(255, 71, 87, 0.14)', border: '1px solid rgba(255, 71, 87, 0.35)',
+                            color: '#ff8a95', fontSize: 14,
+                        }}>
+                            <span>{actionError}</span>
+                            <button
+                                type="button"
+                                onClick={() => setActionError('')}
+                                style={{
+                                    background: 'transparent', border: '1px solid rgba(255, 138, 149, 0.4)',
+                                    borderRadius: 6, color: '#ff8a95', padding: '4px 10px', fontSize: 12,
+                                    fontWeight: 600, cursor: 'pointer',
+                                }}
+                            >
+                                Dismiss
+                            </button>
+                        </div>
+                    )}
+
                     {loading ? (
                         <div style={styles.loadingContainer}>
                             <div style={styles.spinner}>
@@ -308,6 +331,22 @@ export default function MessageRequests() {
                             <Link href="/auth/login" style={styles.inboxLink}>
                                 Sign In
                             </Link>
+                        </div>
+                    ) : loadError ? (
+                        <div role="alert" style={styles.emptyState}>
+                            <h2 style={styles.emptyTitle}>Unable To Load Requests</h2>
+                            <p style={styles.emptyText}>{loadError}</p>
+                            <button
+                                type="button"
+                                onClick={() => { setLoading(true); loadRequests(); }}
+                                style={{
+                                    padding: '10px 24px', borderRadius: 24, border: 'none',
+                                    background: '#0084FF', color: '#FFFFFF', fontWeight: 600,
+                                    cursor: 'pointer', fontSize: 14,
+                                }}
+                            >
+                                Try Again
+                            </button>
                         </div>
                     ) : requests.length === 0 ? (
                         <div style={styles.emptyState}>
@@ -353,12 +392,18 @@ export default function MessageRequests() {
                                             </div>
                                         )}
                                         <div style={styles.senderInfo}>
-                                            <Link
-                                                href={`/hub/user/${request.sender?.username || ''}`}
-                                                style={{ ...styles.senderName, textDecoration: 'none', color: 'inherit' }}
-                                            >
-                                                {request.sender?.display_name || request.sender?.username}
-                                            </Link>
+                                            {request.sender?.username ? (
+                                                <Link
+                                                    href={`/hub/user/${encodeURIComponent(request.sender.username)}`}
+                                                    style={{ ...styles.senderName, textDecoration: 'none', color: 'inherit' }}
+                                                >
+                                                    {request.sender?.display_name || request.sender.username}
+                                                </Link>
+                                            ) : (
+                                                <span style={styles.senderName}>
+                                                    {request.sender?.display_name || 'Member'}
+                                                </span>
+                                            )}
                                             {request.sender?.username && (
                                                 <div style={{ fontSize: 12, color: '#6b7280', marginTop: 1 }}>
                                                     @{request.sender.username}
@@ -372,7 +417,7 @@ export default function MessageRequests() {
 
                                     {request.last_message_preview && (
                                         <div style={styles.messagePreview}>
-                                            "{request.last_message_preview.slice(0, 100)}{request.last_message_preview.length > 100 ? '...' : ''}"
+                                            "{messengerPreviewText(request.last_message_preview, 100)}"
                                         </div>
                                     )}
 
