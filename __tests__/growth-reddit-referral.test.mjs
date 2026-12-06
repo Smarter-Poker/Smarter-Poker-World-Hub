@@ -89,14 +89,13 @@ test('a reddit account qualifies once from metadata and nobody else does', () =>
     assert.equal(REDDIT_WELCOME_BANNER, 'Start with 25 free chips. Grow those chips to 1,000 through play to earn a 2,500-chip bonus.');
 });
 
-test('a play-chip grant pays once and a retry does not disburse again', async () => {
+test('an arena referral grant pays once and a retry does not disburse again', async () => {
     const store = memoryStore();
     const claim = {
         userId: FRIEND,
-        amount: REDDIT_WELCOME_CHIPS,
-        source: 'reddit_welcome',
-        idempotencyKey: redditGrantKey(FRIEND),
-        note: 'Reddit welcome grant of 25 play chips',
+        amount: REFERRAL_BONUS_CHIPS,
+        source: 'arena_referral_referee',
+        idempotencyKey: referralGrantKeys(REFERRER, FRIEND).referee,
     };
     const first = await settleGrant(store, claim);
     const second = await settleGrant(store, claim);
@@ -107,7 +106,18 @@ test('a play-chip grant pays once and a retry does not disburse again', async ()
     assert.equal(second.duplicate, true);
     assert.equal(store.calls, 1);
     assert.equal(store.rows.size, 1);
-    assert.equal(store.rows.get(claim.idempotencyKey).amount, 25);
+    assert.equal(store.rows.get(claim.idempotencyKey).amount, REFERRAL_BONUS_CHIPS);
+});
+
+test('Reddit uses the shared signup receipt and cannot fund a second grant', () => {
+    const installed = readFileSync(new URL('../supabase/migrations/20261206044126_reddit_signup_single_award.sql', import.meta.url), 'utf8');
+    const welcome = installed.split('$function$;')[0];
+    assert.match(welcome, /v_award := public\.fn_ca_signup_bonus\(p_user\)/);
+    assert.doesNotMatch(welcome, /fn_promo_disburse|fn_growth_apply_play_grant/);
+    assert.match(welcome, /\(v_award->>'amount'\)::numeric, 0\) > 25/);
+    assert.match(installed, /growth_no_separate_reddit_signup_payment CHECK \(source <> 'reddit_welcome'\)/);
+    assert.match(installed, /signup_award_maximum_25 CHECK \(status <> 'awarded'.*amount <= 25/);
+    assert.match(installed, /VALIDATE CONSTRAINT signup_award_maximum_25/);
 });
 
 test('a grant that cannot find a club wallet stays pending and retries the same row', async () => {
@@ -208,7 +218,6 @@ test('signup, the arena card, and the migration wire the offer without a cash va
     assert.match(sql, /daily_cap/);
     assert.match(sql, /reddit_founder/);
     assert.match(sql, /fn_sp_player_has_played/);
-    assert.match(sql, /2500/);
     assert.match(sql, /1000/);
     assert.match(sql, /growth_reddit_welcome/);
     assert.doesNotMatch(sql, /1 chip = \$1/i);
