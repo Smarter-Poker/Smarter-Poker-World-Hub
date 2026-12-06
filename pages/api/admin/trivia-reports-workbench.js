@@ -66,11 +66,11 @@ export default async function handler(req, res) {
                 new Set(rawReports.map((r) => String(r?.question_id || '').trim()).filter((id) => UUID_RE.test(id))),
             );
             const questionById = new Map();
-            if (questionIds.length > 0) {
+            for (let start = 0; start < questionIds.length; start += 50) {
                 const { data: qRows } = await client
                     .from('trivia_questions')
                     .select('id, question, options, correct_index, explanation, category, difficulty')
-                    .in('id', questionIds);
+                    .in('id', questionIds.slice(start, start + 50));
                 for (const row of Array.isArray(qRows) ? qRows : []) {
                     if (row?.id) questionById.set(row.id, row);
                 }
