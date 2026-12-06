@@ -15,6 +15,10 @@ export default function NightlyReminderButton({
     signedIn = false,
     entered = false,
     onSignIn,
+    // Optional wording for a reminder aimed at a later event (the knocked-out
+    // "Remind Me Tomorrow"); the toggle and its contract are unchanged.
+    offLabel = '',
+    onLabel = '',
 }) {
     const [optedIn, setOptedIn] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -173,8 +177,8 @@ export default function NightlyReminderButton({
         : pending
             ? 'Updating Alert'
             : effectiveOptedIn
-                ? '7:57 PM CT Reminder On'
-                : 'Remind Me At 7:57 PM CT';
+                ? (onLabel || '7:57 PM CT Reminder On')
+                : (offLabel || 'Remind Me At 7:57 PM CT');
 
     const effectiveStatusNote = statusNote
         || (signedIn && entered

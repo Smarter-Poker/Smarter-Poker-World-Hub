@@ -18,6 +18,7 @@ import useTriviaRealtimeSync, { computeJitteredPollDelay } from '../../../src/ho
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlyEnteredAlertPrompt from '../../../src/components/trivia/tournaments/NightlyEnteredAlertPrompt';
+import NightlyKnockedOutNextSteps, { NightlyPvpShortcut } from '../../../src/components/trivia/tournaments/NightlyKnockedOutNextSteps';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
 import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
@@ -84,6 +85,8 @@ import {
     shouldAutoOpenRound,
     pendingAfterTournamentContextSupersession,
     isTournamentActionCurrent,
+    knockedOutNextSteps,
+    nightlyPvpShortcutVisible,
     formatCountdown,
     secondsUntil,
     tournamentConnectedPollDelay,
@@ -1502,6 +1505,24 @@ function TournamentPageExperience({ user, authLoading }) {
         && isSettledOrEliminated
         && !['registration', 'scheduled', 'held'].includes(tournament?.state),
     );
+    // A finished run (knocked out, paid or settled) gets one-tap next steps:
+    // the reminder for the next Nightly from the schedule already read, the
+    // live bracket, the share card and a 1v1.
+    const knockedOutSteps = useMemo(
+        () => (signedIn ? knockedOutNextSteps({ viewState, myRun, tournament, instances: scheduleInstances, nowMs }) : null),
+        [myRun, nowMs, scheduleInstances, signedIn, tournament, viewState],
+    );
+    const followBracket = useCallback(() => {
+        const liveRound = Number(summary?.currentRound) || 0;
+        const finalRound = Number(
+            summary?.field?.rounds
+            || tournament?.format?.rounds
+            || (tournament?.bracketCapacity ? Math.round(Math.log2(tournament.bracketCapacity)) : 8),
+        ) || 8;
+        setDetailsOpen(false);
+        selectRound(['live', 'settling'].includes(tournament?.state) && liveRound > 0 ? liveRound : finalRound);
+        setActiveTab('bracket');
+    }, [selectRound, summary?.currentRound, summary?.field?.rounds, tournament?.bracketCapacity, tournament?.format?.rounds, tournament?.state]);
     const entryDialogAction = tournamentEntryDialogAction(dialogError?.code);
     const terminalDialog = entryDialogAction === 'diamonds';
     const dialogPrimaryAction = entryDialogAction === 'diamonds'
@@ -1857,6 +1878,16 @@ function TournamentPageExperience({ user, authLoading }) {
                                     />
                                 ) : null}
                                 {viewState === 'entered' ? <NightlyEnteredAlertPrompt tournamentId={tournamentId} /> : null}
+                                {knockedOutSteps ? (
+                                    <NightlyKnockedOutNextSteps
+                                        steps={knockedOutSteps}
+                                        signedIn={signedIn}
+                                        onSignIn={signIn}
+                                        onFollowBracket={followBracket}
+                                        onShare={canShareResult ? () => setShareCardOpen(true) : null}
+                                    />
+                                ) : null}
+                                {!knockedOutSteps && nightlyPvpShortcutVisible(viewState) ? <NightlyPvpShortcut /> : null}
                                 {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab} data-details-open={detailsOpen ? 'true' : 'false'}>
                                     <TournamentEventLedger

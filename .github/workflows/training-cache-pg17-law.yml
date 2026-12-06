@@ -3,6 +3,7 @@ name: Training Cache PG17 Migration Law
 # Ephemeral PostgreSQL 17 migration round-trip law test for training_question_cache.
 # Verifies soft-quarantine preservation, re-insert counter hydration, snapshot-recovery
 # counter sync, and 26-hour fast drift audit detection against real Postgres 17.
+# Also proves a bulk seed is audited in bounded calls (incident 46645774, 20261206203317).
 # pull_request only: no schedule (World Hub CLAUDE.md section 11).
 on:
   pull_request:
@@ -54,4 +55,4 @@ jobs:
       - name: Run PG17 migration law round-trip assertions
         run: node scripts/ci/run-training-cache-pg17-law.mjs
       - name: Run training cache law unit tests
-        run: node --test __tests__/training-cache-reinsert-hydrates-event-counters.law.test.mjs __tests__/a-bulk-quarantine-never-stalls-the-training-audit.law.test.mjs
+        run: node --test __tests__/training-cache-reinsert-hydrates-event-counters.law.test.mjs __tests__/a-bulk-quarantine-never-stalls-the-training-audit.law.test.mjs __tests__/training-cache-drift-audit-stays-inside-its-time-budget.law.test.mjs
