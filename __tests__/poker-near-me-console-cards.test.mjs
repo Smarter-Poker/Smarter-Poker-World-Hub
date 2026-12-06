@@ -108,7 +108,7 @@ test('every venue card action stays wired and keyboard operable', () => {
   assert.match(card, /aria-pressed=\{!!isFavorited\}/);
   assert.match(card, /safeHref\('https:\/\/' \+ venue\.website\)/);
   assert.match(card, /target="_blank" rel="noopener noreferrer" className="vc3-icon-btn"/);
-  assert.match(card, /href=\{'tel:' \+ venue\.phone\}/);
+  assert.match(card, /href=\{'tel:' \+ String\(venue\.phone\)\.replace\(\/\[\^0-9\+\]\/g, ''\)\}/);
   assert.match(card, /PokerNearMeConsoleIcon name="phone"/);
   assert.match(card, /openNativeMaps\(\{ address: \[venue\.address, venue\.name, venue\.city, venue\.state\]/);
   assert.match(card, /aria-label=\{`Get directions to/);

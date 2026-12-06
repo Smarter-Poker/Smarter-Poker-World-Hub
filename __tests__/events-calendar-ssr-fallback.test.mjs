@@ -25,6 +25,8 @@ async function calendarHarness() {
     swr: () => ({ data: { events: [], success: true }, mutate() {}, isLoading: false }),
     'next/dynamic': () => () => null,
     '../../src/hooks/useVenueRealtime': () => {},
+    '../../src/hooks/useDistanceUnit': () => 'mi',
+    '../../src/lib/poker-near-me/constants.mjs': await import('../src/lib/poker-near-me/constants.mjs'),
     '../../src/hooks/useAccessibleDialog': () => ({ dialogRef: { current: null }, initialFocusRef: { current: null } }),
     '../../src/components/poker-near-me/PokerNearMeConsole': { PokerNearMePanelShell: passthrough, PokerNearMeConsoleIcon: () => null },
     '../../src/data/city-coordinates': await import('../src/data/city-coordinates.js'),

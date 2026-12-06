@@ -6,6 +6,7 @@
 
 const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'directions_click',
+  'call_waitlist',
   'calendar_subscribe',
   'embed_copy',
   'claim_click',
@@ -31,15 +32,19 @@ export function trackPnmAttribution(eventType, { surface = 'venue_detail', venue
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       const blob = new Blob([body], { type: 'application/json' });
-      return navigator.sendBeacon('/api/poker/search-telemetry', blob);
+      const sent = navigator.sendBeacon('/api/poker/search-telemetry', blob);
+      if (sent) return true;
     }
-    fetch('/api/poker/search-telemetry', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-    }).catch(() => {});
-    return true;
+    if (typeof fetch === 'function') {
+      fetch('/api/poker/search-telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      }).catch(() => {});
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

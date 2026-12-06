@@ -69,12 +69,14 @@ export function writeDistanceUnit(unit) {
 }
 
 export function milesToKm(miles) {
+  if (miles === null || miles === undefined || miles === '' || typeof miles === 'boolean') return null;
   const n = Number(miles);
   if (!Number.isFinite(n) || n < 0) return null;
   return n * MILES_TO_KM;
 }
 
 export function formatDistance(miles, unit = 'mi') {
+  if (miles === null || miles === undefined || miles === '' || typeof miles === 'boolean') return '';
   const n = Number(miles);
   if (!Number.isFinite(n) || n < 0) return '';
   const u = normalizeDistanceUnit(unit);

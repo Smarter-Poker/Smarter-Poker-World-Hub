@@ -21,6 +21,8 @@ import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poke
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
+import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
 
 const MAX_COMPARE_ROOMS = 4;
 const DEFAULT_COMPARE_IDS = ['1828', '2499', '1832'];
@@ -105,6 +107,7 @@ export default function PokerRoomComparePage({
   isCustomComparison = false,
 }) {
   const router = useRouter();
+  const distanceUnit = useDistanceUnit();
   const [selectedVenues, setSelectedVenues] = useState(initialVenues);
   const [catalog, setCatalog] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -581,7 +584,7 @@ export default function PokerRoomComparePage({
                           </h2>
                           <p className="pnm-cmp-room-loc">
                             {[v.city, v.state].filter(Boolean).join(', ')}
-                            {distMi !== null ? ` · ${distMi} Mi (~${driveMin} Min)` : ''}
+                            {distMi !== null ? ` · ${formatDistance(distMi, distanceUnit) || `${distMi} mi`} (~${driveMin} Min)` : ''}
                           </p>
                         </div>
                         <button
@@ -687,7 +690,7 @@ export default function PokerRoomComparePage({
                                 const stackInfo = computeStartingStackBBs(t.starting_stack ?? t.starting_chips);
                                 const dur = estimateTournamentDuration(t);
                                 const overlay = computeOverlayIndicator(t);
-                                const lateReg = describeLateRegWindow(t);
+                                const lateReg = describeLateRegWindow(t, v.timezone);
                                 return (
                                   <div
                                     key={t.id || idx}
@@ -710,7 +713,7 @@ export default function PokerRoomComparePage({
                                         cover ? `${cover.entries} To Cover` : null,
                                         stackInfo ? `${stackInfo.bbs} BB Start` : null,
                                         dur ? dur.label : null,
-                                        lateReg ? `Late Reg: ${lateReg}` : null,
+                                        lateReg?.label ? `Late Reg: ${lateReg.label}` : null,
                                       ].filter(Boolean).join(' · ')}
                                     </div>
                                     {overlay && (

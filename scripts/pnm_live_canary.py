@@ -51,6 +51,8 @@ def _http_get_json(url: str, timeout: float = 15.0) -> tuple[int, dict[str, str]
         except Exception:
             body = raw[:500]
         return exc.code, headers, body
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return 0, {}, {"error": str(exc)}
 
 
 def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json) -> dict[str, Any]:
@@ -201,11 +203,15 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
     plo_venues = body_plo.get("venues") if isinstance(body_plo, dict) and isinstance(body_plo.get("venues"), list) else []
     non_plo_leaks = 0
     for v in plo_venues:
+        if not isinstance(v, dict):
+            continue
         for g in (v.get("games") or []):
+            if not isinstance(g, dict):
+                continue
             fam = ((g.get("canonical") or {}).get("family") or "").upper()
             if fam not in ("PLO", "PLO8", "BIG_O", "LIMIT_OMAHA"):
                 non_plo_leaks += 1
-    record("live_tables_plo_filter", status_plo == 200 and len(plo_venues) <= 5 and non_plo_leaks == 0, {
+    record("live_tables_plo_filter", status_plo == 200 and 1 <= len(plo_venues) <= 5 and non_plo_leaks == 0, {
         "status": status_plo,
         "venues": len(plo_venues),
         "non_plo_leaks": non_plo_leaks,
@@ -222,8 +228,6 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
     })
 
     # 9. Major-market daily tournament anomaly guard (NV, TX, FL, CA must not drop to 0)
-    state_counts = body.get("stateCounts") if isinstance(body, dict) and isinstance(body.get("stateCounts"), dict) else {}
-    # Note: reuse daily_tournaments body fetched in step 5 via explicit compact check
     status_dt_c, hdrs_dt_c, body_dt_c = fetch_fn(f"{base}/api/poker/daily-tournaments?day=all&compact=1")
     dt_c_counts = body_dt_c.get("stateCounts") if isinstance(body_dt_c, dict) and isinstance(body_dt_c.get("stateCounts"), dict) else {}
     missing_markets = [st for st in ("NV", "TX", "FL", "CA") if int(dt_c_counts.get(st) or 0) <= 0]
@@ -284,28 +288,28 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
 
     # 13. Phase 5: Dynamic Poker Passport OG PNG card
     status_pp, hdrs_pp, _ = fetch_fn(f"{base}/api/og/passport-card?rooms=5&states=3&badges=2&statesList=NV,TX,FL")
-    pp_ct = str(hdrs_pp.get("content-type") or "").lower()
+    pp_ct = str((hdrs_pp or {}).get("content-type") or "").lower()
     record(
         "passport_og_card",
-        status_pp == 200 and ("image/png" in pp_ct or not pp_ct),
+        status_pp == 200 and "image/png" in pp_ct,
         {"status": status_pp, "content_type": pp_ct},
     )
 
     # 14. Phase 5: Compare page ?format=md AI-readable markdown parity
     status_cm, hdrs_cm, body_cm = fetch_fn(f"{base}/hub/poker-near-me/compare?format=md")
-    cm_ct = str(hdrs_cm.get("content-type") or "").lower()
+    cm_ct = str((hdrs_cm or {}).get("content-type") or "").lower()
     record(
         "compare_markdown",
-        status_cm == 200 and bool(body_cm) and ("text/markdown" in cm_ct or not cm_ct),
+        status_cm == 200 and bool(body_cm) and "text/markdown" in cm_ct,
         {"status": status_cm, "content_type": cm_ct},
     )
 
     # 15. Phase 6: Dynamic Head-to-Head Compare OG PNG card
     status_co, hdrs_co, _ = fetch_fn(f"{base}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room")
-    co_ct = str(hdrs_co.get("content-type") or "").lower()
+    co_ct = str((hdrs_co or {}).get("content-type") or "").lower()
     record(
         "compare_og_card",
-        status_co == 200 and ("image/png" in co_ct or not co_ct),
+        status_co == 200 and "image/png" in co_ct,
         {"status": status_co, "content_type": co_ct},
     )
 

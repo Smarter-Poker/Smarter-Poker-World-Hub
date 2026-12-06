@@ -16,6 +16,22 @@ export default function VenueProvenanceDrawer({ venue, scheduleFreshness = null,
   const [open, setOpen] = useState(false);
   if (!venue) return null;
 
+  const formatScheduleFreshness = () => {
+    if (!scheduleFreshness) return fmtTimestamp(venue.updated_at);
+    if (scheduleFreshness.label) return scheduleFreshness.label;
+    const verified = scheduleFreshness.verified_at ? fmtTimestamp(scheduleFreshness.verified_at) : null;
+    if (scheduleFreshness.status === 'current') {
+      return verified && verified !== 'Not Published' ? `Current (${verified})` : 'Current Schedule';
+    }
+    if (scheduleFreshness.status === 'stale' || scheduleFreshness.status === 'not_current') {
+      return verified && verified !== 'Not Published' ? `Needs Refresh (${verified})` : 'Needs Floor Verification';
+    }
+    if (scheduleFreshness.status === 'verified_empty') {
+      return verified && verified !== 'Not Published' ? `No Daily Events (${verified})` : 'No Daily Events';
+    }
+    return verified || fmtTimestamp(venue.updated_at);
+  };
+
   const rows = [
     {
       field: 'Live Cash Tables',
@@ -25,7 +41,7 @@ export default function VenueProvenanceDrawer({ venue, scheduleFreshness = null,
     {
       field: 'Daily Tournaments',
       source: 'Published Room Schedule',
-      updated: scheduleFreshness?.label || (scheduleFreshness?.status === 'current' ? 'Current Schedule' : fmtTimestamp(venue.updated_at)),
+      updated: formatScheduleFreshness(),
     },
     {
       field: 'Hours, Phone & Address',

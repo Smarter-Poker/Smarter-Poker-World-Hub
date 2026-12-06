@@ -1,6 +1,39 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
+const DEFAULT_ORIGIN = 'https://smarter.poker';
+
+export function resolveAbsoluteCalendarUrls(webcalHref, httpsHref) {
+  const origin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : DEFAULT_ORIGIN;
+
+  const normalizeAbsolute = (raw, targetProtocol) => {
+    if (!raw || typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (/^webcal:\/\//i.test(trimmed)) {
+      return targetProtocol === 'webcal'
+        ? trimmed
+        : trimmed.replace(/^webcal:\/\//i, 'https://');
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      return targetProtocol === 'webcal'
+        ? trimmed.replace(/^https?:\/\//i, 'webcal://')
+        : trimmed;
+    }
+    const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    const absHttps = `${origin}${path}`;
+    return targetProtocol === 'webcal'
+      ? absHttps.replace(/^https?:\/\//i, 'webcal://')
+      : absHttps;
+  };
+
+  const resolvedWebcal = normalizeAbsolute(webcalHref || httpsHref, 'webcal');
+  const resolvedHttps = normalizeAbsolute(httpsHref || webcalHref, 'https');
+  return { resolvedWebcal, resolvedHttps };
+}
+
 /**
  * Android-Safe 3-Option Calendar Subscribe Menu.
  * Provides Apple Calendar (webcal://), Google Calendar (?cid=), and direct .ics Download
@@ -16,11 +49,27 @@ export default function CalendarSubscribeMenu({
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus?.();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const items = menuRef.current ? Array.from(menuRef.current.querySelectorAll('[role="menuitem"]')) : [];
+        if (items.length === 0) return;
+        e.preventDefault();
+        const idx = items.indexOf(document.activeElement);
+        const nextIdx = e.key === 'ArrowDown'
+          ? (idx + 1) % items.length
+          : (idx <= 0 ? items.length - 1 : idx - 1);
+        items[nextIdx]?.focus?.();
+      }
     };
     const onOutside = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {
@@ -36,8 +85,8 @@ export default function CalendarSubscribeMenu({
   }, [open]);
 
   if (!webcalHref && !httpsHref) return null;
-  const resolvedWebcal = webcalHref || httpsHref.replace(/^https?:\/\//i, 'webcal://');
-  const resolvedHttps = httpsHref || webcalHref.replace(/^webcal:\/\//i, 'https://');
+  const { resolvedWebcal, resolvedHttps } = resolveAbsoluteCalendarUrls(webcalHref, httpsHref);
+  if (!resolvedWebcal && !resolvedHttps) return null;
   const googleCalUrl = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(resolvedWebcal)}`;
 
   const handleTrack = (provider) => {
@@ -48,32 +97,35 @@ export default function CalendarSubscribeMenu({
   return (
     <div ref={wrapRef} data-testid="calendar-subscribe-menu" style={{ position: 'relative', display: 'inline-block' }}>
       <button
+        ref={triggerRef}
         type="button"
         className={buttonClassName || undefined}
         aria-haspopup="menu"
         aria-expanded={open ? 'true' : 'false'}
         onClick={() => setOpen((prev) => !prev)}
-        style={
-          buttonClassName
-            ? undefined
-            : {
-                minHeight: '44px',
-                padding: '0 14px',
-                borderRadius: '8px',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                background: 'rgba(15, 23, 42, 0.85)',
-                color: '#e0f2fe',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }
-        }
+        style={{
+          minHeight: '44px',
+          padding: '0 14px',
+          borderRadius: '8px',
+          border: '1px solid rgba(56, 189, 248, 0.45)',
+          background: 'rgba(15, 23, 42, 0.88)',
+          color: '#e0f2fe',
+          fontSize: '13px',
+          fontWeight: 600,
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '6px',
+          whiteSpace: 'nowrap',
+        }}
       >
         {label}
       </button>
 
       {open && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label="Calendar Subscription Options"
           style={{

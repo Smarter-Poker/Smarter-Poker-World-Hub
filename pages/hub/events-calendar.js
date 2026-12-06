@@ -39,6 +39,8 @@ import useAccessibleDialog from '../../src/hooks/useAccessibleDialog';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import useDistanceUnit from '../../src/hooks/useDistanceUnit';
+import { formatDistance } from '../../src/lib/poker-near-me/constants.mjs';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -249,6 +251,7 @@ async function fetchCalendarData(url) {
 
 /* ───── Event Card Component ───── */
 const EventCard = memo(function EventCard({ event, todayKey }) {
+  const distanceUnit = useDistanceUnit();
   const sourceLabel = SOURCE_LABELS[event.source] || SOURCE_LABELS.daily;
   const dateIsToday = event.event_date === todayKey;
 
@@ -327,7 +330,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           )}
           {event.distance_mi != null && (
             <span className="ev-meta-item ev-distance">
-              {event.distance_mi < 1 ? '<1' : Math.round(event.distance_mi)} Mi
+              {formatDistance(event.distance_mi, distanceUnit) || `${event.distance_mi < 1 ? '<1' : Math.round(event.distance_mi)} mi`}
             </span>
           )}
           {event.recurrence_label && (

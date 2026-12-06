@@ -279,7 +279,7 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const trust = trustLevel(Number(venue?.trust_score));
   const detailPath = escapeHtml(venueDetailPath(venue));
   const address = encodeURIComponent(`${venue?.address || ''} ${venue?.name || ''} ${venue?.city || ''} ${venue?.state || ''}`.trim());
-  const phone = venue?.phone ? String(venue.phone).replace(/[^0-9+\-.() ]/g, '') : '';
+  const phone = venue?.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
   const distance = Number.isFinite(venue?._distanceMi)
     ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}</span>`
     : '';

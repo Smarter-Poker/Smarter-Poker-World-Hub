@@ -16,6 +16,7 @@ export default function VenueMobileActionBar({
   if (!venue) return null;
   const navLinks = !locationConflict ? buildVenueNavigationLinks(venue) : null;
   const phoneDigits = venue.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
+  const hasValidPhone = phoneDigits.replace(/\D/g, '').length >= 7;
   const bankrollHref = venue.name
     ? `/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(venue.id || '')}&venue_name=${encodeURIComponent(venue.name)}`
     : null;
@@ -49,13 +50,13 @@ export default function VenueMobileActionBar({
           {navLinks.uber ? 'Uber' : 'Lyft'}
         </a>
       )}
-      {phoneDigits && (
+      {hasValidPhone && (
         <a
           href={`tel:${phoneDigits}`}
           className="venue-mobile-sticky-btn"
           title="Call Poker Floor For Live Waitlist Call-In"
           data-testid="call-waitlist-btn"
-          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'call_waitlist' })}
+          onClick={() => trackPnmAttribution('call_waitlist', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'call_waitlist' })}
         >
           Call Waitlist
         </a>

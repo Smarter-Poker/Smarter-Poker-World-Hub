@@ -7,9 +7,12 @@ import {
   clearSavedHomeMarket,
 } from '../../lib/poker-near-me/homeMarket.mjs';
 import {
+  PNM_DISTANCE_UNIT_EVENT,
+  PNM_DISTANCE_UNIT_STORAGE_KEY,
   readDistanceUnit,
   writeDistanceUnit,
 } from '../../lib/poker-near-me/constants.mjs';
+import { PNM_HOME_MARKET_EVENT } from '../../lib/poker-near-me/personalRanker.mjs';
 
 /**
  * Saved Home Market & One-Tap Travel Mode Bar for the Poker Near Me lobby.
@@ -24,6 +27,27 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
   useEffect(() => {
     setSavedHome(readSavedHomeMarket());
     setDistanceUnit(readDistanceUnit());
+    const onUnitChanged = (e) => {
+      if (e?.detail?.unit) setDistanceUnit(e.detail.unit === 'km' ? 'km' : 'mi');
+      else setDistanceUnit(readDistanceUnit());
+    };
+    const onMarketChanged = () => setSavedHome(readSavedHomeMarket());
+    const onStorage = (e) => {
+      if (!e || e.key === null || e.key === PNM_DISTANCE_UNIT_STORAGE_KEY) {
+        setDistanceUnit(readDistanceUnit());
+      }
+      if (!e || e.key === null || e.key === 'sp_pnm_home_market_v1') {
+        setSavedHome(readSavedHomeMarket());
+      }
+    };
+    window.addEventListener(PNM_DISTANCE_UNIT_EVENT, onUnitChanged);
+    window.addEventListener(PNM_HOME_MARKET_EVENT, onMarketChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(PNM_DISTANCE_UNIT_EVENT, onUnitChanged);
+      window.removeEventListener(PNM_HOME_MARKET_EVENT, onMarketChanged);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   const handleUnitChange = (unit) => {
