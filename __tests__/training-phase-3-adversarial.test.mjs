@@ -112,9 +112,9 @@ test('secondary Training calculators and builders expose names for every audited
       'Question ${index + 1} Explanation',
     ],
     'pages/hub/training/risk-analyzer.js': [
-      'Expected Return Percentage',
+      'True Win Rate In BB Per 100 Hands',
       'Standard Deviation',
-      'Simulation Sample Size',
+      'Dedicated Bankroll In Big Blinds',
     ],
   };
 

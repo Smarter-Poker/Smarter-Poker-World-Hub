@@ -19,7 +19,6 @@ import { CHAPTER_NAMES as PHASE_NAMES, courseContinuation } from '../../../../sr
 import FirstTablePath from '../../../../src/components/training/academy/FirstTablePath';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -1215,29 +1214,17 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="Poker Academy | Learn Texas Hold’em"
-        description="Learn Texas Hold’em from your first two cards. Follow short lessons, see how a hand unfolds, and try your decisions at a guided practice table."
+        title={ACADEMY_SEO_META.title || 'Poker Academy | Learn Texas Hold’em'}
+        description={ACADEMY_SEO_META.description || 'Learn Texas Hold’em from your first two cards. Follow short lessons, see how a hand unfolds, and try your decisions at a guided practice table.'}
         canonical="/hub/poker-academy"
-        ogImage={dynamicDuelOgImage || undefined}
-        jsonLd={ACADEMY_COURSE_SCHEMA}
+        ogImage={dynamicDuelOgImage || ACADEMY_SEO_META.ogImage}
+        jsonLd={[
+          ACADEMY_COURSE_SCHEMA,
+          ACADEMY_SEO_META.jsonLd,
+          ACADEMY_CURRICULUM_ITEMLIST_SCHEMA,
+          ACADEMY_FAQ_SCHEMA,
+        ].filter(Boolean)}
       />
-      <Head>
-        <meta property="og:title" content={ACADEMY_SEO_META.title} />
-        <meta property="og:description" content={ACADEMY_SEO_META.description} />
-        <meta property="og:image" content={dynamicDuelOgImage || ACADEMY_SEO_META.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_SEO_META.jsonLd) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_CURRICULUM_ITEMLIST_SCHEMA) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_FAQ_SCHEMA) }}
-        />
-      </Head>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <style dangerouslySetInnerHTML={{ __html: ACADEMY_COMMAND_CSS }} />

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { formatCoachDossierCsv, formatCoachDossierJson } from '../../../lib/training/wave9Logic.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
@@ -41,6 +41,28 @@ export default function ArenaHotkeyModal({
   onClose,
   sessionDossier,
 }) {
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return undefined;
+    previousFocusRef.current = document.activeElement;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && typeof onClose === 'function') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const hands = Array.isArray(sessionDossier?.hands) ? sessionDossier.hands : [];
@@ -62,6 +84,11 @@ export default function ArenaHotkeyModal({
       role="dialog"
       aria-modal="true"
       aria-label="Pro Grinder Hotkeys And Session Export"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && typeof onClose === 'function') {
+          onClose();
+        }
+      }}
       style={{
         position: 'fixed',
         inset: 0,

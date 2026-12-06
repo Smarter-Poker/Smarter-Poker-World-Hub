@@ -120,7 +120,7 @@ export default function RiskAnalyzerPage() {
                 <strong className={at.ice}>{winRate} BB</strong>
               </span>
               <input
-                aria-label="Expected Return Percentage"
+                aria-label="True Win Rate In BB Per 100 Hands"
                 type="range"
                 className={at.range}
                 min="-5"
@@ -157,7 +157,7 @@ export default function RiskAnalyzerPage() {
                 <strong className={at.ice}>{bankroll} BBs</strong>
               </span>
               <input
-                aria-label="Simulation Sample Size"
+                aria-label="Dedicated Bankroll In Big Blinds"
                 type="range"
                 className={at.range}
                 min="500"

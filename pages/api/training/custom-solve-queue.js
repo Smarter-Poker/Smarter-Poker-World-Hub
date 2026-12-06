@@ -78,8 +78,16 @@ export default async function handler(req, res) {
     const potType = sanitizeParam(body.potType, 16).toLowerCase() || 'srp';
     const rawBoard = Array.isArray(body.boardCards || body.board) ? (body.boardCards || body.board) : [];
     const boardCards = rawBoard.map((c) => String(c || '').trim()).filter(Boolean);
-    const rakePct = Math.min(0.1, Math.max(0, Number(body.rakePct || 0)));
-    const rakeCapBb = Math.min(10, Math.max(0, Number(body.rakeCapBb || 0)));
+    const rawRakePct = body.rakePct === undefined || body.rakePct === null || body.rakePct === '' ? 0 : Number(body.rakePct);
+    const rawRakeCapBb = body.rakeCapBb === undefined || body.rakeCapBb === null || body.rakeCapBb === '' ? 0 : Number(body.rakeCapBb);
+    if (!Number.isFinite(rawRakePct) || rawRakePct < 0 || rawRakePct > 0.1) {
+      return res.status(400).json({ success: false, error: 'rakePct must be a finite number between 0 and 0.1' });
+    }
+    if (!Number.isFinite(rawRakeCapBb) || rawRakeCapBb < 0 || rawRakeCapBb > 10) {
+      return res.status(400).json({ success: false, error: 'rakeCapBb must be a finite number between 0 and 10' });
+    }
+    const rakePct = rawRakePct;
+    const rakeCapBb = rawRakeCapBb;
 
     if (!VALID_POSITIONS.has(heroPosition) || !VALID_POSITIONS.has(villainPosition) || heroPosition === villainPosition) {
       return res.status(400).json({ success: false, error: 'Distinct valid heroPosition and villainPosition are required' });

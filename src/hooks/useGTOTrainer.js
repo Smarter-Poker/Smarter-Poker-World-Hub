@@ -45,92 +45,61 @@ import {
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 
-const RECORD_OUTBOX_STORAGE_KEY = 'sp_training_record_outbox';
+const RECORD_OUTBOX_STORAGE_PREFIX = 'sp_training_record_outbox';
 const RECORD_OUTBOX_MAX_ENTRIES = 25;
+const getOutboxStorageKey = (uid) => (typeof uid === 'string' && uid.trim() ? `${RECORD_OUTBOX_STORAGE_PREFIX}:${uid.trim()}` : null);
 
-function readFailedAnswerOutbox() {
-  if (typeof sessionStorage === 'undefined') return [];
+function readFailedAnswerOutbox(userId = null) {
+  const key = getOutboxStorageKey(userId);
+  if (typeof sessionStorage === 'undefined' || !key) return [];
   try {
-    const raw = sessionStorage.getItem(RECORD_OUTBOX_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item) => item && typeof item === 'object' && item.submissionId);
-    }
-    if (parsed && typeof parsed === 'object') {
-      return Object.values(parsed).filter((item) => item && typeof item === 'object' && item.submissionId);
-    }
-    return [];
-  } catch (_) {
-    return [];
-  }
+    const parsed = JSON.parse(sessionStorage.getItem(key) || '[]');
+    const list = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? Object.values(parsed) : []);
+    return list.filter((it) => it && typeof it === 'object' && it.submissionId && String(it.userId || '') === String(userId));
+  } catch (_) { return []; }
 }
 
-function writeFailedAnswerOutbox(entries) {
-  if (typeof sessionStorage === 'undefined') return;
+function writeFailedAnswerOutbox(entries, userId = null) {
+  const key = getOutboxStorageKey(userId);
+  if (typeof sessionStorage === 'undefined' || !key) return;
   try {
     const valid = (Array.isArray(entries) ? entries : [])
-      .filter((item) => item && typeof item === 'object' && item.submissionId)
+      .filter((it) => it && typeof it === 'object' && it.submissionId && String(it.userId || '') === String(userId))
       .slice(-RECORD_OUTBOX_MAX_ENTRIES);
-    if (valid.length === 0) {
-      sessionStorage.removeItem(RECORD_OUTBOX_STORAGE_KEY);
-    } else {
-      sessionStorage.setItem(RECORD_OUTBOX_STORAGE_KEY, JSON.stringify(valid));
-    }
-  } catch (_) {
-    /* ignore storage quota errors */
-  }
+    if (valid.length === 0) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(valid));
+  } catch (_) { /* ignore storage quota errors */ }
 }
 
-export function enqueueFailedAnswerOutbox(submissionPayload) {
-  if (!submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) {
-    return [];
-  }
-  const existing = readFailedAnswerOutbox();
-  const deduped = existing.filter(
-    (entry) => String(entry.submissionId) !== String(submissionPayload.submissionId),
-  );
+export function enqueueFailedAnswerOutbox(submissionPayload, explicitUserId = null) {
+  const ownerId = explicitUserId || submissionPayload?.userId || null;
+  if (!ownerId || !submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) return [];
   const next = [
-    ...deduped,
-    {
-      ...submissionPayload,
-      queuedAt: Date.now(),
-    },
+    ...readFailedAnswerOutbox(ownerId).filter((e) => String(e.submissionId) !== String(submissionPayload.submissionId)),
+    { ...submissionPayload, userId: ownerId, queuedAt: Date.now() },
   ].slice(-RECORD_OUTBOX_MAX_ENTRIES);
-  writeFailedAnswerOutbox(next);
+  writeFailedAnswerOutbox(next, ownerId);
   return next;
 }
 
-export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch) {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { flushed: 0, remaining: readFailedAnswerOutbox().length };
-  }
-  const queue = readFailedAnswerOutbox();
+export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, activeUserId = null) {
+  if (!activeUserId) return { flushed: 0, remaining: 0 };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { flushed: 0, remaining: readFailedAnswerOutbox(activeUserId).length };
+  const queue = readFailedAnswerOutbox(activeUserId);
   if (queue.length === 0) return { flushed: 0, remaining: 0 };
-
   const remaining = [];
   let flushed = 0;
-
   for (const item of queue) {
+    if (String(item.userId || '') !== String(activeUserId)) continue;
     try {
       const response = await trainingFetchFn('/api/training/record-question', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(item),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item),
       });
-      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
-        flushed += 1;
-      } else {
-        remaining.push(item);
-      }
-    } catch (_) {
-      remaining.push(item);
-    }
+      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) flushed += 1;
+      else remaining.push(item);
+    } catch (_) { remaining.push(item); }
   }
-
-  writeFailedAnswerOutbox(remaining);
+  writeFailedAnswerOutbox(remaining, activeUserId);
   return { flushed, remaining: remaining.length };
 }
 
@@ -309,6 +278,7 @@ function createDeliveryFamilyKey(gameId, level, trainerConfig) {
     artifactId: String(trainerConfig?.artifactId || '').trim() || null,
     holding: String(trainerConfig?.holding || '').trim() || null,
     drillPackToken: String(trainerConfig?.drillPackToken || '').trim() || null,
+    exploitPreset: String(trainerConfig?.exploitPreset || trainerConfig?.preset || '').trim().toLowerCase() || null,
     custom: isCustomTrainerConfig(trainerConfig) ? {
       gameType: String(trainerConfig?.gameType || 'cash').toLowerCase(),
       stackDepth: Number(trainerConfig?.stackDepth) || 100,
@@ -551,7 +521,7 @@ export default function useGTOTrainer(
   // the same ordinal, continuation, or completion operation.
   const [transitionError, setTransitionError] = useState(null);
   const [transitionRetrying, setTransitionRetrying] = useState(false);
-  const [outboxPendingCount, setOutboxPendingCount] = useState(() => readFailedAnswerOutbox().length);
+  const [outboxPendingCount, setOutboxPendingCount] = useState(0);
   const singleQuestionPrefetchRef = useRef(null);
   const trainingSessionIdRef = useRef(null);
   const trainingSessionGameIdRef = useRef(null);
@@ -1868,7 +1838,7 @@ export default function useGTOTrainer(
             if (!serverEvidence || !payload?.feedback || typeof serverEvidence.isCorrect !== 'boolean') {
               throw new Error('The Training server did not return an authoritative verdict and feedback reveal.');
             }
-            void flushFailedAnswerOutbox(trainingFetch).then((flushedRes) => {
+            void flushFailedAnswerOutbox(trainingFetch, userId).then((flushedRes) => {
               if (flushedRes && typeof flushedRes.remaining === 'number') {
                 setOutboxPendingCount(flushedRes.remaining);
               }
@@ -1903,15 +1873,15 @@ export default function useGTOTrainer(
           await new Promise(resolve => setTimeout(resolve, 250 * (2 ** attempt)));
         }
       } catch (err) {
-        if (lastNetworkFailure) {
-          const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
+        if (lastNetworkFailure && userId) {
+          const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload, userId);
           setOutboxPendingCount(nextOutbox.length);
         }
         console.warn('[Training] Answer evidence was not persisted:', err?.message || err);
         return { ok: false, error: err?.message || 'Answer persistence failed' };
       }
     },
-    [userId, gameId, selectedLevel]
+    [userId, gameId, selectedLevel, trainerConfig?.variant, trainerConfig?.bettingStructure, trainerConfig?.format]
   );
 
   const isPendingAnswerEntryActive = useCallback((entry) => Boolean(
@@ -2034,7 +2004,15 @@ export default function useGTOTrainer(
 
       if (Number(publicQuestion?._retryCount) > 0 && publicQuestion?.correctAnswer) {
         const retryCorrectAnswer = publicQuestion.correctAnswer;
-        const retryFrequencies = publicQuestion.gtoFrequencies || publicQuestion.frequencies || lastGTOFrequencies || {};
+        const rawRetryFrequencies = publicQuestion.gtoFrequencies || publicQuestion.frequencies || lastGTOFrequencies || {};
+        const numericValues = Object.values(rawRetryFrequencies).map(Number).filter(Number.isFinite);
+        const maxRawFreq = numericValues.length > 0 ? Math.max(...numericValues) : 0;
+        const isUnitScale = maxRawFreq > 0 && maxRawFreq <= 1.0001;
+        const retryFrequencies = {};
+        for (const [k, v] of Object.entries(rawRetryFrequencies)) {
+          const num = Number(v);
+          retryFrequencies[k] = Number.isFinite(num) ? (isUnitScale ? Math.round(num * 1000) / 10 : num) : 0;
+        }
         const selectedFreq = Number(retryFrequencies?.[selectedOptionId]);
         const optimalFreq = Number(retryFrequencies?.[retryCorrectAnswer]);
         const isRetryCorrect = String(selectedOptionId) === String(retryCorrectAnswer)
@@ -2589,7 +2567,6 @@ export default function useGTOTrainer(
         setCorrectCount((prev) => prev + 1);
         setStreak((prev) => {
           const newStreak = prev + 1;
-          if (newStreak > bestStreak) setBestStreak(newStreak);
           if (newStreak % 5 === 0) {
             try { trainingSounds.play('streak'); } catch (_) { /* non-critical audio */ }
           }
@@ -3083,7 +3060,7 @@ export default function useGTOTrainer(
     }
 
     try {
-      const flushedRes = await flushFailedAnswerOutbox(trainingFetch);
+      const flushedRes = await flushFailedAnswerOutbox(trainingFetch, userId);
       if (flushedRes && typeof flushedRes.remaining === 'number') {
         setOutboxPendingCount(flushedRes.remaining);
       }
@@ -3181,6 +3158,9 @@ export default function useGTOTrainer(
     const pendingPersistence = pendingAnswerPersistenceRef.current;
 
     if (options && typeof options === 'object' && options.retry === true) {
+      if (pendingPersistence) {
+        await Promise.resolve(persistPendingAnswer(pendingPersistence)).catch(() => {});
+      }
       pendingAnswerPersistenceRef.current = null;
       setAnswerSaveError(null);
       setTransitionError(null);
@@ -3206,9 +3186,6 @@ export default function useGTOTrainer(
       setShowFeedback(false);
       setFeedbackResult(null);
       setLastSelectedAction(null);
-      if (pendingPersistence) {
-        await Promise.resolve(persistPendingAnswer(pendingPersistence)).catch(() => {});
-      }
       return;
     }
 
@@ -3829,9 +3806,18 @@ export default function useGTOTrainer(
     loading, normalizedExternalSessionId, showFeedback, trainingSessionId, transitionError]);
 
   useEffect(() => {
+    setBestStreak((prev) => (streak > prev ? streak : prev));
+  }, [streak]);
+
+  useEffect(() => {
+    setOutboxPendingCount(readFailedAnswerOutbox(userId).length);
+  }, [userId]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleOnlineFlush = () => {
-      void flushFailedAnswerOutbox(trainingFetch).then((res) => {
+      if (!userId) return;
+      void flushFailedAnswerOutbox(trainingFetch, userId).then((res) => {
         if (res && typeof res.remaining === 'number') {
           setOutboxPendingCount(res.remaining);
         }
@@ -3839,7 +3825,7 @@ export default function useGTOTrainer(
     };
     window.addEventListener('online', handleOnlineFlush);
     return () => window.removeEventListener('online', handleOnlineFlush);
-  }, []);
+  }, [userId]);
 
   const getSessionGrade = useCallback(() => {
     try {

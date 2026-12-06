@@ -93,8 +93,10 @@ export default async function handler(req, res) {
                 }
             }
             checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';
-            const cacheFloorHealthy = slo.gamesBelowFloor.length === 0
-                && (slo.minQuestionsPerSolverGame === null || slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame);
+            const cacheFloorHealthy = !perGameRes.error
+                && slo.minQuestionsPerSolverGame !== null
+                && slo.gamesBelowFloor.length === 0
+                && slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame;
             checks.cacheFloor = cacheFloorHealthy ? 'ok' : 'degraded';
             if (probeRes.error) {
                 checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
@@ -109,8 +111,10 @@ export default async function handler(req, res) {
         }
 
         const latencyMs = Date.now() - start;
-        const cacheFloorOk = slo.gamesBelowFloor.length === 0
-            && (slo.minQuestionsPerSolverGame === null || slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame);
+        const cacheFloorOk = checks.cacheFloor === 'ok'
+            && slo.minQuestionsPerSolverGame !== null
+            && slo.gamesBelowFloor.length === 0
+            && slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame;
         const overallStatus = checks.supabase === 'ok' && checks.solverStore === 'ok' && cacheFloorOk ? 'ok' : 'degraded';
 
         const observability = {

@@ -95,13 +95,15 @@ async function resolveVerifiedParticipantAttempt(supabase, {
   roomCreatedAt,
   maxScore,
   lockedQuestionIds,
+  isCaller = false,
 }) {
   let attemptId = preferredAttemptId && UUID_RE.test(preferredAttemptId) ? preferredAttemptId : null;
+  let attemptStatus = null;
 
   if (attemptId) {
     const { data: ownedAttempt, error: ownedErr } = await supabase
       .from('training_attempts')
-      .select('id, user_id, game_id, status')
+      .select('id, user_id, game_id, started_at, status')
       .eq('id', attemptId)
       .eq('user_id', participantId)
       .maybeSingle();
@@ -112,6 +114,16 @@ async function resolveVerifiedParticipantAttempt(supabase, {
     if (ownedAttempt.game_id && String(ownedAttempt.game_id) !== String(gameId)) {
       return { error: new Error('Attempt game does not match this PvP room'), status: 400, code: 'PVP_ATTEMPT_GAME_MISMATCH' };
     }
+    const roomCreatedMs = roomCreatedAt ? Date.parse(roomCreatedAt) : NaN;
+    const attemptStartedMs = ownedAttempt.started_at ? Date.parse(ownedAttempt.started_at) : NaN;
+    if (Number.isFinite(roomCreatedMs) && (!Number.isFinite(attemptStartedMs) || attemptStartedMs < roomCreatedMs - 5000)) {
+      return {
+        error: new Error('Attempt started before this PvP match room was created'),
+        status: 400,
+        code: 'PVP_ATTEMPT_PRECEDES_ROOM',
+      };
+    }
+    attemptStatus = ownedAttempt.status || null;
   } else {
     let q = supabase
       .from('training_attempts')
@@ -126,6 +138,7 @@ async function resolveVerifiedParticipantAttempt(supabase, {
     const { data: latestAttempts, error: latestErr } = await q;
     if (latestErr) return { error: latestErr, status: 503 };
     attemptId = Array.isArray(latestAttempts) && latestAttempts[0]?.id ? latestAttempts[0].id : null;
+    attemptStatus = Array.isArray(latestAttempts) && latestAttempts[0]?.status ? latestAttempts[0].status : null;
   }
 
   if (!attemptId) {
@@ -155,6 +168,16 @@ async function resolveVerifiedParticipantAttempt(supabase, {
   const uniqueAnswers = [...deduped.values()].slice(0, maxScore);
   if (uniqueAnswers.length === 0) {
     return { verified: false, attemptId, score: null, evLoss: null, answeredCount: 0 };
+  }
+  if (uniqueAnswers.length < maxScore && attemptStatus !== 'completed') {
+    if (isCaller) {
+      return {
+        error: new Error(`Complete all ${maxScore} hands before settling this ranked PvP match (${uniqueAnswers.length}/${maxScore} answered)`),
+        status: 400,
+        code: 'PVP_ATTEMPT_INCOMPLETE',
+      };
+    }
+    return { verified: false, attemptId, score: null, evLoss: null, answeredCount: uniqueAnswers.length };
   }
 
   const score = uniqueAnswers.filter((r) => r.is_correct === true).length;
@@ -187,11 +210,12 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const { user } = await getServerUserWithFallback(req, supabase).catch(() => ({ user: null, status: 401 }));
+    const { user, status: authStatus } = await getServerUserWithFallback(req, supabase).catch(() => ({ user: null, status: 503 }));
 
     if (req.method === 'GET') {
-      if (!user?.id) {
-        res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30');
+      const hasAuthHeader = typeof req.headers?.authorization === 'string' && /^Bearer\s+\S/i.test(req.headers.authorization);
+      if (hasAuthHeader && authStatus === 503) {
+        return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
       }
 
       const [openRes, lbRes, myRatingRes, myMatchesRes] = await Promise.all([
@@ -224,6 +248,13 @@ export default async function handler(req, res) {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
+      const readErr = openRes.error || lbRes.error || myRatingRes.error || myMatchesRes.error;
+      if (readErr) {
+        reportApiError(readErr, req);
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(503).json({ success: false, error: 'PvP match lobby is temporarily unavailable' });
+      }
+
       const rawOpenRooms = openRes.data || [];
       const rawLeaderboard = lbRes.data || [];
       const rawMyMatches = myMatchesRes.data || [];
@@ -243,12 +274,17 @@ export default async function handler(req, res) {
       const profileMap = new Map();
       const profileIds = [...profileIdSet].slice(0, 100);
       if (profileIds.length > 0) {
-        const { data: profileRows } = await supabase
+        const { data: profileRows, error: profileErr } = await supabase
           .from('profiles')
           .select('id, username, avatar_url')
           // in-list: bounded to <= 100 distinct players from paginated match rows
           .in('id', profileIds.slice(0, 100))
           .limit(100);
+        if (profileErr) {
+          reportApiError(profileErr, req);
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(503).json({ success: false, error: 'PvP player profiles are temporarily unavailable' });
+        }
         for (const p of profileRows || []) {
           if (p?.id) profileMap.set(String(p.id), p);
         }
@@ -284,6 +320,11 @@ export default async function handler(req, res) {
         };
       });
 
+      if (!user?.id) {
+        res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30');
+        if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
+      }
+
       return res.status(200).json({
         success: true,
         authenticated: Boolean(user?.id),
@@ -296,6 +337,9 @@ export default async function handler(req, res) {
       });
     }
 
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+    }
     if (!user?.id) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
@@ -474,6 +518,7 @@ export default async function handler(req, res) {
           roomCreatedAt: room.created_at,
           maxScore,
           lockedQuestionIds,
+          isCaller: true,
         }),
         resolveVerifiedParticipantAttempt(supabase, {
           participantId: isChallenger ? room.opponent_id : room.challenger_id,
@@ -482,6 +527,7 @@ export default async function handler(req, res) {
           roomCreatedAt: room.created_at,
           maxScore,
           lockedQuestionIds,
+          isCaller: false,
         }),
       ]);
 

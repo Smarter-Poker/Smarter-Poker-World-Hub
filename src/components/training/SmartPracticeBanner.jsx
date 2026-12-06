@@ -107,8 +107,9 @@ function RecommendationCard({ rec, isPrimary = false, onStart }) {
                 </div>
             )}
 
-            {isPrimary && (
+            {isPrimary ? (
                 <motion.button
+                    type="button"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => onStart?.(rec)}
@@ -116,6 +117,27 @@ function RecommendationCard({ rec, isPrimary = false, onStart }) {
                 >
                     Start Smart Practice →
                 </motion.button>
+            ) : (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                    <button
+                        type="button"
+                        data-smart-practice-alt-start="true"
+                        onClick={() => onStart?.(rec)}
+                        style={{
+                            padding: '5px 12px',
+                            borderRadius: 6,
+                            border: `1px solid ${color}60`,
+                            background: 'rgba(0, 212, 255, 0.1)',
+                            color,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            letterSpacing: 0.4,
+                        }}
+                    >
+                        Start
+                    </button>
+                </div>
             )}
         </motion.div>
     );
@@ -172,12 +194,23 @@ export default function SmartPracticeBanner({ gameId, onStartSmartPractice }) {
             {alternatives.length > 0 && (
                 <>
                     <button
+                        type="button"
+                        aria-expanded={showAlts}
                         onClick={() => setShowAlts(!showAlts)}
                         style={styles.altsToggle}
                     >
-                        {showAlts ? 'Hide' : `${alternatives.length} more suggestion${alternatives.length > 1 ? 's' : ''}`}
-                        <span style={{ transform: showAlts ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', display: 'inline-block' }}>
-
+                        {showAlts ? 'Hide Suggestions' : `${alternatives.length} More Suggestion${alternatives.length > 1 ? 's' : ''}`}
+                        <span
+                            aria-hidden="true"
+                            style={{
+                                transform: showAlts ? 'rotate(180deg)' : 'rotate(0deg)',
+                                transition: 'transform 0.2s',
+                                display: 'inline-block',
+                                fontSize: 12,
+                                lineHeight: 1,
+                            }}
+                        >
+                            ▾
                         </span>
                     </button>
 

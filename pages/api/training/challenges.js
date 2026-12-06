@@ -7,6 +7,7 @@
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -54,6 +55,7 @@ export default async function handler(req, res) {
           });
       }
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
       if (!applyRateLimit(req, res, LIMITS.read)) return;
@@ -64,8 +66,10 @@ export default async function handler(req, res) {
       // ●● Auth: verify JWT identity ●●
       const token = req.headers.authorization?.replace('Bearer ', '');
       if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-      const { data: authData, error: authErr } = await supabase.auth['getUser'](token);
-      const user = authData?.user;
+      const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
+      if (authStatus === 503) {
+          return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+      }
       if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
       const userId = user.id; // From JWT, not request
 
@@ -143,6 +147,7 @@ export default async function handler(req, res) {
           }
       }
 
+      res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   } catch (err) {

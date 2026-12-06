@@ -56,10 +56,14 @@ export default async function handler(req, res) {
       if (!applyRateLimit(req, res, LIMITS.read)) return;
 
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'GET only' });
       }
 
       const gameId = sanitizeParam(req.query.gameId, 100);
+      if (!gameId) {
+          return res.status(400).json({ success: false, error: 'gameId is required' });
+      }
 
       // Auth: require JWT, use authenticated user ID (not query param)
       const token = req.headers.authorization?.replace('Bearer ', '');
@@ -67,11 +71,14 @@ export default async function handler(req, res) {
           return res.status(401).json({ success: false, error: 'Auth required' });
       }
 
-      const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+      const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
     const authData = { user: authUser };
       const user = authData?.user;
       if (authErr || !user) {
-          return res.status(401).json({ success: false, error: 'Invalid token' });
+          return res.status(authStatus === 503 ? 503 : 401).json({
+              success: false,
+              error: authStatus === 503 ? 'Authentication service temporarily unavailable' : 'Invalid token',
+          });
       }
 
       const userId = user.id; // From JWT, not query param

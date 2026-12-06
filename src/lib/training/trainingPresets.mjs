@@ -634,9 +634,8 @@ export function loadTrainingPreferences(gameId, userId = null) {
   const defaultPreset = resolvePresetForGame(gameId);
   if (typeof window === 'undefined' || !gameId) return defaultPreset;
   try {
-    const scopedKey = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : null;
-    const raw = (scopedKey && window.localStorage.getItem(scopedKey))
-      || window.localStorage.getItem(`${PREFS_KEY_PREFIX}${gameId}`);
+    const key = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : `${PREFS_KEY_PREFIX}${gameId}`;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return defaultPreset;
     const parsed = JSON.parse(raw);
     return resolvePresetForGame(gameId, parsed);
@@ -662,10 +661,8 @@ export function saveTrainingPreferences(gameId, prefs = {}, userId = null) {
       handSelection: resolved.handSelection,
       updatedAt: new Date().toISOString(),
     });
-    window.localStorage.setItem(`${PREFS_KEY_PREFIX}${gameId}`, payload);
-    if (userId) {
-      window.localStorage.setItem(`${PREFS_KEY_PREFIX}${userId}-${gameId}`, payload);
-    }
+    const key = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : `${PREFS_KEY_PREFIX}${gameId}`;
+    window.localStorage.setItem(key, payload);
   } catch (_) {
     /* ignore storage errors */
   }
@@ -675,10 +672,8 @@ export function saveTrainingPreferences(gameId, prefs = {}, userId = null) {
 export function resetTrainingPreferences(gameId, userId = null) {
   if (typeof window !== 'undefined' && gameId) {
     try {
-      window.localStorage.removeItem(`${PREFS_KEY_PREFIX}${gameId}`);
-      if (userId) {
-        window.localStorage.removeItem(`${PREFS_KEY_PREFIX}${userId}-${gameId}`);
-      }
+      const key = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : `${PREFS_KEY_PREFIX}${gameId}`;
+      window.localStorage.removeItem(key);
     } catch (_) {
       /* ignore */
     }
@@ -715,7 +710,6 @@ export function saveResumableTrainingSession(sessionInfo = {}, userId = null) {
     }
     const key = userId ? `${RESUME_KEY}-${userId}` : RESUME_KEY;
     window.localStorage.setItem(key, JSON.stringify(record));
-    window.localStorage.setItem(RESUME_KEY, JSON.stringify(record));
     return record;
   } catch (_) {
     return null;
@@ -726,7 +720,7 @@ export function loadResumableTrainingSession(userId = null) {
   if (typeof window === 'undefined') return null;
   try {
     const key = userId ? `${RESUME_KEY}-${userId}` : RESUME_KEY;
-    const raw = window.localStorage.getItem(key) || window.localStorage.getItem(RESUME_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.gameId) return null;
@@ -1239,7 +1233,7 @@ export function buildSessionStudyDossierMarkdown(input = {}) {
   const leakReceiptHref = String(input.leakReceiptHref || '/hub/training/arena/cash-002?level=1');
 
   const markdown = [
-    `# Smarter.Poker Session Study Dossier — ${gameName}`,
+    `# Smarter.Poker Session Study Dossier - ${gameName}`,
     `- **Format & Variant**: ${format} · ${variant}`,
     `- **Verified Score**: ${gtowScore >= 0 ? `+${gtowScore}` : gtowScore} GTOW Score · ${accuracyPct}% Accuracy (${handsPlayed} Hands)`,
     `- **Top Strength**: ${topStrength}`,
@@ -1352,7 +1346,7 @@ export function evaluateTiltAndDecisionPacingGuard(recentDecisions = []) {
     tiltTriggered,
     fastMistakeCount,
     pacingStatus: tiltTriggered
-      ? 'TILT & PACING ALERT: 2 Fast Suboptimal Snap-Clicks (<2.2s) — Pause 5s & Verify Range Before Acting'
+      ? 'TILT & PACING ALERT: 2 Fast Suboptimal Snap-Clicks (<2.2s) - Pause 5s & Verify Range Before Acting'
       : 'Optimal Decision Cadence: Deliberate GTO Pacing Active',
     recommendedCadenceSeconds: 4.5,
   });

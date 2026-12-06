@@ -290,6 +290,7 @@ export default function TrainingArenaPage() {
             const studyMode = ['adaptive', 'strict_rng'].includes(rawStudyMode)
                 ? rawStudyMode
                 : (sharedDrillPack?.studyMode || null);
+            const exploitPreset = typeof router.query.preset === 'string' ? router.query.preset.trim() : '';
             const rawPackQuery = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
             const drillPackToken = rawPackQuery && !rawPackQuery.startsWith('sp1.') ? rawPackQuery : (sharedDrillPack?.drillPackToken || null);
             const matchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
@@ -299,7 +300,7 @@ export default function TrainingArenaPage() {
             const shotClockSec = matchCode
                 ? (Number.isFinite(rawShotClock) && rawShotClock >= 5 && rawShotClock <= 60 ? rawShotClock : 15)
                 : null;
-            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !drillPackToken && !matchCode) {
+            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !exploitPreset && !drillPackToken && !matchCode) {
                 return { config: null, error: null };
             }
             return {
@@ -336,6 +337,7 @@ export default function TrainingArenaPage() {
                     ...(artifactId ? { artifactId } : {}),
                     ...(holding ? { holding } : {}),
                     ...(studyMode ? { studyMode } : {}),
+                    ...(exploitPreset ? { exploitPreset } : {}),
                     ...(drillPackToken ? { drillPackToken } : {}),
                     ...(matchCode ? { matchCode, shotClockSec: shotClockSec || 15 } : {}),
                 },
@@ -500,7 +502,7 @@ export default function TrainingArenaPage() {
             });
 
             try {
-                const res = await fetch('/api/assistant/leaks/review', {
+                const res = await authedFetch('/api/assistant/leaks/review', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

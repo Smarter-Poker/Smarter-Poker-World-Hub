@@ -248,11 +248,18 @@
 .metricValue[data-tone='down'] { color: #ff7a86 !important; }
 
 /* ── Results table: one grid, columns sized by their content ──────── */
+.tableWrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .table {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) repeat(4, auto);
   column-gap: clamp(8px, 2.4vw, 18px);
-  min-width: 0;
+  min-width: 440px;
   font-variant-numeric: tabular-nums;
 }
 

@@ -16,7 +16,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import { RANK_VALUES, parseCard } from './DeckEngine';
+import { RANK_VALUES, parseCard } from './DeckEngine.js';
 
 // ●● Texture Types ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
@@ -123,28 +123,39 @@ export function analyzeHeight(board) {
  * @returns {{ connectivity: string, gaps: number[], straightPossible: boolean, straightDraws: number }}
  */
 export function analyzeConnectivity(board) {
-    const values = [...new Set(board.map(c => RANK_VALUES[c[0]] || 0))].sort((a, b) => a - b);
+    const uniqueHigh = [...new Set(board.map(c => RANK_VALUES[c[0]] || 0))].sort((a, b) => a - b);
+    const hasAce = uniqueHigh.includes(14);
+    const windowValues = hasAce ? [1, ...uniqueHigh] : uniqueHigh;
 
-    // Add ace-low (A=1) if ace present
-    if (values.includes(14)) values.unshift(1);
+    const computeGaps = (vals) => {
+        const g = [];
+        for (let i = 1; i < vals.length; i++) {
+            g.push(vals[i] - vals[i - 1]);
+        }
+        const maxGap = g.length > 0 ? Math.max(...g) : 0;
+        const avgGap = g.length > 0 ? g.reduce((a, b) => a + b, 0) / g.length : 0;
+        return { gaps: g, maxGap, avgGap };
+    };
 
-    // Count gaps between consecutive unique values
-    const gaps = [];
-    for (let i = 1; i < values.length; i++) {
-        gaps.push(values[i] - values[i - 1]);
+    let bestGapStats = computeGaps(uniqueHigh);
+    if (hasAce) {
+        const uniqueLow = [1, ...uniqueHigh.filter(v => v !== 14)].sort((a, b) => a - b);
+        const lowStats = computeGaps(uniqueLow);
+        if (lowStats.avgGap < bestGapStats.avgGap || (lowStats.avgGap === bestGapStats.avgGap && lowStats.maxGap < bestGapStats.maxGap)) {
+            bestGapStats = lowStats;
+        }
     }
 
     // Check for straight draws (any 3+ cards within 5-card window)
     let straightDraws = 0;
     let straightPossible = false;
     for (let startVal = 1; startVal <= 10; startVal++) {
-        const inWindow = values.filter(v => v >= startVal && v <= startVal + 4).length;
+        const inWindow = windowValues.filter(v => v >= startVal && v <= startVal + 4).length;
         if (inWindow >= 3) straightDraws++;
         if (inWindow >= 5) straightPossible = true;
     }
 
-    const maxGap = gaps.length > 0 ? Math.max(...gaps) : 0;
-    const avgGap = gaps.length > 0 ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+    const { gaps, maxGap, avgGap } = bestGapStats;
 
     let connectivity;
     if (avgGap <= 2 && maxGap <= 3) connectivity = CONNECTIVITY.CONNECTED;

@@ -15,11 +15,41 @@ function getSupabase() {
   return supabase;
 }
 
+let _timingLoader = null;
+async function attachJourneyTiming(res) {
+  try {
+    if (!_timingLoader) _timingLoader = import('../../../src/utils/trainingApiUtils');
+    const mod = await _timingLoader;
+    if (typeof mod?.withTiming === 'function') {
+      mod.withTiming(res);
+      return;
+    }
+  } catch {
+    _timingLoader = null;
+  }
+  const startedAt = Date.now();
+  let applied = false;
+  const apply = () => {
+    if (applied || res?.headersSent || typeof res?.setHeader !== 'function') return;
+    applied = true;
+    const ms = Math.max(0, Date.now() - startedAt);
+    res.setHeader('X-Response-Time', `${ms}ms`);
+    res.setHeader('Server-Timing', `app;dur=${ms}`);
+  };
+  if (typeof res?.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => { apply(); return origJson(...args); };
+  }
+  if (typeof res?.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => { apply(); return origEnd(...args); };
+  }
+}
+
 export default async function handler(req, res) {
-  const _startedAt = Date.now();
+  await attachJourneyTiming(res);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization');
-  res.setHeader('Server-Timing', `app;dur=${Date.now() - _startedAt}`);
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false });
@@ -31,7 +61,8 @@ export default async function handler(req, res) {
 
   try {
     const client = getSupabase();
-    const { user, error } = await getServerUserWithFallback(req, client);
+    const { user, error, status: authStatus } = await getServerUserWithFallback(req, client);
+    if (authStatus === 503) return res.status(503).json({ ok: false });
     if (error || !user?.id) return res.status(401).json({ ok: false });
     // Authentication protects this write. Journey analysis groups by the
     // random launch ID and has no need for a persistent player identifier.

@@ -15,6 +15,7 @@ export default async function handler(req, res) {
       withTiming(res);
       if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
       if (req.method !== 'POST') {
+          res.setHeader('Allow', 'POST');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 

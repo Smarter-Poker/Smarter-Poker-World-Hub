@@ -293,10 +293,10 @@ test('3. Matrix-grounded Ask Jarvis Q&A derives answers strictly from solver mat
 
 test('4. Diagnostic bb/100 leak index and PvP Elo K=32 math are exact', () => {
   const lp = computeLeakIndexFromAnswers([
-    { game_id: 'cash-002', is_correct: true, ev_loss: 0, hero_position: 'BTN', street: 'flop' },
-    { game_id: 'cash-002', is_correct: false, ev_loss: 0.4, hero_position: 'BB', street: 'turn' },
-    { game_id: 'cash-007', is_correct: false, ev_loss: 0.6, hero_position: 'BB', street: 'turn' },
-    { game_id: 'cash-007', is_correct: true, ev_loss: 0, hero_position: 'BTN', street: 'flop' },
+    { game_id: 'cash-002', is_correct: true, ev_loss: 0, ev_loss_measured: true, solver_verified: true, hero_position: 'BTN', street: 'flop' },
+    { game_id: 'cash-002', is_correct: false, ev_loss: 0.4, ev_loss_measured: true, solver_verified: true, hero_position: 'BB', street: 'turn' },
+    { game_id: 'cash-007', is_correct: false, ev_loss: 0.6, ev_loss_measured: true, solver_verified: true, hero_position: 'BB', street: 'turn' },
+    { game_id: 'cash-007', is_correct: true, ev_loss: 0, ev_loss_measured: true, solver_verified: true, hero_position: 'BTN', street: 'flop' },
   ]);
   assert.equal(lp.totalHands, 4);
   assert.equal(lp.accuracyPct, 50);

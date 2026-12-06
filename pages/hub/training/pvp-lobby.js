@@ -591,8 +591,8 @@ export default function PvPLobbyPage() {
                           const oppCorrect = Boolean(oppGrade?.isCorrect);
                           const hasChalEv = chalGrade?.evLoss !== null && chalGrade?.evLoss !== undefined && String(chalGrade.evLoss).trim() !== '' && Number.isFinite(Number(chalGrade.evLoss));
                           const hasOppEv = oppGrade?.evLoss !== null && oppGrade?.evLoss !== undefined && String(oppGrade.evLoss).trim() !== '' && Number.isFinite(Number(oppGrade.evLoss));
-                          const chalEvLoss = hasChalEv ? Number(Number(chalGrade.evLoss).toFixed(2)) : (chalCorrect ? 0 : 0.65);
-                          const oppEvLoss = hasOppEv ? Number(Number(oppGrade.evLoss).toFixed(2)) : (oppCorrect ? 0 : 0.65);
+                          const chalEvLoss = hasChalEv ? Number(Number(chalGrade.evLoss).toFixed(2)) : (chalCorrect ? 0 : null);
+                          const oppEvLoss = hasOppEv ? Number(Number(oppGrade.evLoss).toFixed(2)) : (oppCorrect ? 0 : null);
                           const chalAction = String(chalGrade?.selectedAction || chalGrade?.answerId || chalGrade?.classification || (chalCorrect ? 'Best Line' : 'Suboptimal'));
                           const oppAction = String(oppGrade?.selectedAction || oppGrade?.answerId || oppGrade?.classification || (oppCorrect ? 'Best Line' : 'Suboptimal'));
 
@@ -601,9 +601,9 @@ export default function PvPLobbyPage() {
                             handWinner = 'Challenger';
                           } else if (oppCorrect && !chalCorrect) {
                             handWinner = 'Opponent';
-                          } else if (chalEvLoss < oppEvLoss) {
+                          } else if (chalEvLoss !== null && oppEvLoss !== null && chalEvLoss < oppEvLoss) {
                             handWinner = 'Challenger';
-                          } else if (oppEvLoss < chalEvLoss) {
+                          } else if (chalEvLoss !== null && oppEvLoss !== null && oppEvLoss < chalEvLoss) {
                             handWinner = 'Opponent';
                           }
 
@@ -617,12 +617,12 @@ export default function PvPLobbyPage() {
                               <td>
                                 <span className={`${s.cellMain} ${chalCorrect ? s.up : s.down}`}>{chalCorrect ? 'Correct' : 'Mistake'}</span>
                                 <span className={s.cellSub}>{chalAction}</span>
-                                <span className={s.cellSub}>-{chalEvLoss} BB</span>
+                                <span className={s.cellSub}>{chalEvLoss !== null ? `-${chalEvLoss} BB` : 'N/A'}</span>
                               </td>
                               <td>
                                 <span className={`${s.cellMain} ${oppCorrect ? s.up : s.down}`}>{oppCorrect ? 'Correct' : 'Mistake'}</span>
                                 <span className={s.cellSub}>{oppAction}</span>
-                                <span className={s.cellSub}>-{oppEvLoss} BB</span>
+                                <span className={s.cellSub}>{oppEvLoss !== null ? `-${oppEvLoss} BB` : 'N/A'}</span>
                               </td>
                               <td className={handWinner === 'Tie' ? undefined : s.ice}>{handWinner}</td>
                             </tr>

@@ -62,10 +62,11 @@ function PillarRadarChart({ axes }) {
 
   const rings = [0.25, 0.5, 0.75, 1];
   const dataPoints = axes.map((axis, i) => {
-    const pct = axis.accuracyPct !== null ? Math.max(8, Math.min(100, Number(axis.accuracyPct))) : 15;
+    const pct = axis.accuracyPct !== null ? Math.max(8, Math.min(100, Number(axis.accuracyPct))) : 0;
     return pointAt(i, pct / 100);
   });
   const polygonStr = dataPoints.map((pt) => `${pt.x},${pt.y}`).join(' ');
+  const untestedAxes = axes.filter((axis) => axis.accuracyPct === null);
 
   return (
     <div
@@ -125,8 +126,13 @@ function PillarRadarChart({ axes }) {
                 fontSize="10"
                 fontWeight="700"
               >
-                {axis.accuracyPct !== null ? `${axis.accuracyPct}%` : 'Pending'}
+                {axis.accuracyPct !== null ? `${axis.accuracyPct}%` : 'Not Tested Yet'}
               </text>
+              <title>
+                {axis.accuracyPct !== null
+                  ? `${axis.label}: ${axis.accuracyPct}% Accuracy (${axis.hands} Hands)`
+                  : `${axis.label}: Not Tested Yet (0 Hands)`}
+              </title>
             </g>
           );
         })}
@@ -144,12 +150,42 @@ function PillarRadarChart({ axes }) {
             cx={pt.x}
             cy={pt.y}
             r="4"
-            fill={axes[i].accuracyPct !== null && axes[i].accuracyPct >= 75 ? '#22c55e' : '#38bdf8'}
+            fill={axes[i].accuracyPct === null ? '#64748b' : axes[i].accuracyPct >= 75 ? '#22c55e' : '#38bdf8'}
             stroke="#0f172a"
             strokeWidth="1.5"
-          />
+          >
+            <title>
+              {axes[i].accuracyPct !== null
+                ? `${axes[i].label}: ${axes[i].accuracyPct}%`
+                : `${axes[i].label}: Not Tested Yet`}
+            </title>
+          </circle>
         ))}
       </svg>
+      {untestedAxes.length > 0 && (
+        <div
+          data-untested-pillars="true"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}
+        >
+          {untestedAxes.map((axis) => (
+            <span
+              key={axis.id}
+              title={`${axis.label} Has 0 Tested Hands`}
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: 999,
+                background: 'rgba(148, 163, 184, 0.14)',
+                border: '1px solid rgba(148, 163, 184, 0.35)',
+                color: '#cbd5e1',
+              }}
+            >
+              {axis.label}: Not Tested Yet
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -239,13 +275,12 @@ export default function DiagnosticPage() {
         ? Number(st.accuracyPct)
         : apiP?.accuracyPct !== undefined && apiP?.accuracyPct !== null
           ? Number(apiP.accuracyPct)
-          : pillar.id === 'icm' && lp?.accuracyPct !== null && lp?.accuracyPct !== undefined
-            ? Number(lp.accuracyPct)
-            : null;
+          : null;
+      const handsCount = Number(st?.hands || apiP?.hands || 0);
       return {
         ...pillar,
-        accuracyPct: acc,
-        hands: Number(st?.hands || 0),
+        accuracyPct: handsCount > 0 || acc !== null ? acc : null,
+        hands: handsCount,
       };
     });
   }, [lp, data?.pillars]);

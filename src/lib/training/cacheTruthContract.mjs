@@ -241,7 +241,11 @@ export function alignQuestionToCanonicalPolicy(question) {
     throw new Error('Question options do not match the canonical policy action set');
   }
   const best = actions.reduce((winner, action) => (
-    !winner || action.frequency > winner.frequency ? action : winner
+    !winner
+    || action.frequency > winner.frequency
+    || (action.frequency === winner.frequency && upper(action.id) < upper(winner.id))
+      ? action
+      : winner
   ), null);
   const bestOption = optionByPolicyId.get(upper(best?.id));
   const gtoFrequencies = Object.fromEntries(actions.map((action) => {
@@ -264,6 +268,47 @@ export function alignQuestionToCanonicalPolicy(question) {
   });
 }
 
+function decimalShiftBy(value, shift) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  const [mantissa, expPart = '0'] = String(num).toLowerCase().split('e');
+  const shifted = Number(`${mantissa}e${Number(expPart) + shift}`);
+  return Object.is(shifted, -0) ? 0 : shifted;
+}
+
+/**
+ * Exact decimal half-away-from-zero rounding matching Postgres `round(numeric, n)`
+ * across all magnitudes and signs (no binary IEEE-754 ULP drift on midpoints like
+ * 35.855, 0.145, 128.005, or negative .xx5).
+ */
+export function roundHalfAwayFromZero(value, decimals = 2) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  const dec = Math.max(0, Math.trunc(Number(decimals) || 0));
+  const negative = num < 0;
+  const [mantissa, expPart = '0'] = String(Math.abs(num)).toLowerCase().split('e');
+  const exp = Number(expPart);
+  const [wholeRaw, fracRaw = ''] = mantissa.split('.');
+  const digits = (wholeRaw + fracRaw).replace(/^0+/, '') || '0';
+  if (digits === '0') return 0;
+  const shiftedExp = exp - fracRaw.length + dec;
+  let roundedUnits;
+  if (shiftedExp >= 0) {
+    roundedUnits = BigInt(digits) * (10n ** BigInt(shiftedExp));
+  } else {
+    const drop = -shiftedExp;
+    const divisor = 10n ** BigInt(drop);
+    const valBig = BigInt(digits);
+    const quotient = valBig / divisor;
+    const remainder = valBig % divisor;
+    const half = divisor / 2n;
+    roundedUnits = remainder >= half ? quotient + 1n : quotient;
+  }
+  if (roundedUnits === 0n) return 0;
+  const result = Number(`${negative ? '-' : ''}${roundedUnits}e-${dec}`);
+  return Object.is(result, -0) ? 0 : result;
+}
+
 function policyDistribution(policy) {
   if (!policy || typeof policy !== 'object') return {};
   const actionIds = new Set((policy.actions || []).filter((action) => action?.legal !== false)
@@ -273,7 +318,7 @@ function policyDistribution(policy) {
     const key = upper(id);
     const frequency = finite(value);
     if (!key || !actionIds.has(key) || frequency === null || frequency < 0) continue;
-    normalized[key] = frequency * 100;
+    normalized[key] = decimalShiftBy(frequency, 2);
   }
   return normalized;
 }
@@ -322,7 +367,9 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
   }
 
   const optimal = entries.reduce((best, [id, frequency]) => (
-    !best || frequency > best.frequency ? { id, frequency } : best
+    !best || frequency > best.frequency || (frequency === best.frequency && id < best.id)
+      ? { id, frequency }
+      : best
   ), null);
   let classification;
   if (selectedFrequency >= optimal.frequency - 1e-9) classification = 'best';
@@ -356,8 +403,8 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
     solverSource: policy?.sourceArtifact?.system || null,
     classification,
     isCorrect: classification === 'best' || classification === 'correct',
-    selectedFrequency: +selectedFrequency.toFixed(2),
-    optimalFrequency: +optimal.frequency.toFixed(2),
+    selectedFrequency: roundHalfAwayFromZero(selectedFrequency, 2),
+    optimalFrequency: roundHalfAwayFromZero(optimal.frequency, 2),
     optimalAction: optimal.id.toLowerCase(),
     evLoss: measuredEVLoss,
     evLossMeasured: measuredEVLoss !== null,
@@ -374,6 +421,7 @@ export default {
   gradeCanonicalPolicyDecision,
   isAuditableTrainingDistribution,
   isSolverEvidenceClassification,
+  roundHalfAwayFromZero,
   sourceClassificationForQuestion,
   trainingSourcePresentation,
   withTrainingSourceClassification,

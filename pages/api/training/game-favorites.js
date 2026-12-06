@@ -34,20 +34,27 @@ function getSupabase() {
 export default async function handler(req, res) {
   try {
     withTiming(res);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
 
     if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
       res.setHeader('Allow', 'GET, POST, DELETE');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (req.method === 'POST' || req.method === 'DELETE') {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
-    }
+    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
 
     const authHeader = req.headers.authorization;
     let userId = null;
     if (authHeader?.startsWith('Bearer ')) {
-      const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+      const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+      if (authStatus === 503) {
+        return res.status(503).json({
+          success: false,
+          error: 'Authentication service is temporarily unavailable. Please retry.',
+          retryable: true,
+        });
+      }
       if (!authErr && authUser?.id) userId = authUser.id;
     }
 

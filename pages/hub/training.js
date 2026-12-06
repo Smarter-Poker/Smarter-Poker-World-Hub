@@ -24,7 +24,6 @@
  * Author: redesign generated 2026-05-06
  */
 
-import Head from 'next/head';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -655,19 +654,12 @@ export default function TrainingPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="Free GTO Poker Training And Leak Detection"
-        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling."
+        title={TRAINING_HUB_SEO_META.title || 'Free GTO Poker Training And Leak Detection'}
+        description={TRAINING_HUB_SEO_META.description || 'Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling.'}
         canonical="/hub/training"
-        jsonLd={TRAINING_SCHEMA}
-      />
-      <Head>
-        <meta property="og:title" content={TRAINING_HUB_SEO_META.title} />
-        <meta property="og:description" content={TRAINING_HUB_SEO_META.description} />
-        <meta property="og:image" content={TRAINING_HUB_SEO_META.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(TRAINING_HUB_SEO_META.jsonLd) }}
-        />
+        ogImage={TRAINING_HUB_SEO_META.ogImage}
+        jsonLd={[TRAINING_SCHEMA, TRAINING_HUB_SEO_META.jsonLd].filter(Boolean)}
+      >
         <link
           rel="preload"
           as="image"
@@ -675,7 +667,7 @@ export default function TrainingPage() {
           imageSrcSet="/images/training/approved-chrome/640/mtt-001.avif 640w, /images/training/approved-chrome/960/mtt-001.avif 960w, /images/training/approved-chrome/mtt-001.avif 1440w"
           imageSizes="(max-width: 600px) 88vw, (max-width: 1000px) 46vw, 400px"
         />
-      </Head>
+      </SEOHead>
 
       <GlobalStyle />
 
