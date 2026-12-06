@@ -1171,6 +1171,12 @@
       "sha256": "a70a7cd590866cdf0f5d36b095e69c3ec4bb43d0d5078692f6ebce282a9d2524",
       "installedVersion": "20261206212246",
       "installedName": "trivia_daily_digest_report"
+    },
+    {
+      "path": "supabase/migrations/20261206212935_trivia_daily_digest_report_question_reports.sql",
+      "sha256": "b3e32c7c7f44ef0a8d1d8c731fbf191112f2eb7af7acb4b06c32d9b75e70d0ee",
+      "installedVersion": "20261206212935",
+      "installedName": "trivia_daily_digest_report_question_reports"
     }
   ]
 }

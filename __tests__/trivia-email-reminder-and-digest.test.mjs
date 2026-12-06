@@ -23,7 +23,7 @@ test('the email claim reaches only real inboxes of entrants with no device alert
 
 test('both migrations are recorded as installed', () => {
     const history = JSON.parse(read('supabase/history/installed-after-baseline.json'));
-    for (const [v, n] of [['20261206211732', 'trivia_nightly_email_backup_reminder'], ['20261206212246', 'trivia_daily_digest_report']]) {
+    for (const [v, n] of [['20261206211732', 'trivia_nightly_email_backup_reminder'], ['20261206212246', 'trivia_daily_digest_report'], ['20261206212935', 'trivia_daily_digest_report_question_reports']]) {
         const entry = history.files.find((f) => f.installedVersion === v);
         assert.ok(entry, v);
         assert.equal(entry.installedName, n);
@@ -43,12 +43,13 @@ test('the Trivia card names every real player and every no-show outcome', () => 
         real_players: [{ name: 'KingFish', payout: 0, funding: 'player_wallet', no_show: false, entry_fee: 100, final_rank: 120, out_in_round: 2 }],
         no_shows: [{ name: 'Late Player', cause: 'system', action: 'refunded', amount: 100 }],
         reminders: { push_sent: 3, push_no_device: 2, emails_sent: 2, emails_failed: 0 },
-        pvp: { matches: 1, completed: 1, stakes_total: 10 }, treasury: 100038 } });
+        pvp: { matches: 1, completed: 1, stakes_total: 10 }, treasury: 100038, reports_today: 2, open_reports: 3 } });
     assert.equal(title, 'Trivia');
     const labels = rows.map((r) => r[0]);
     assert.ok(labels.includes('Player: KingFish'));
     assert.ok(labels.includes('No-Show: Late Player'));
     assert.deepEqual(rows.find((r) => r[0] === 'Reminders').slice(0, 2), ['Reminders', '3 Device Pushes, 2 Emails']);
+    assert.deepEqual(rows.find((r) => r[0] === 'Questions Reported').slice(0, 2), ['Questions Reported', '2 Today, 3 Awaiting Review']);
     assert.deepEqual(triviaRows({ trivia: { error: 'x' } })[0][1][0][0], 'Report Unavailable');
     assert.deepEqual(triviaRows({}), []);
 });

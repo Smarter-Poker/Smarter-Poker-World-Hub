@@ -1711,6 +1711,8 @@ export function triviaRows(digest) {
     }
     const pvp = r.pvp || {};
     rows.push(['1v1 Matches', `${fmtInt(pvp.matches)} Played`, `${fmtInt(pvp.completed)} completed; ${fmtNum(pvp.stakes_total)} Diamonds staked`]);
+    rows.push(['Questions Reported', `${fmtInt(r.reports_today ?? 0)} Today, ${fmtInt(r.open_reports ?? 0)} Awaiting Review`,
+        'One valid report takes a question out of play until it is reviewed']);
     rows.push(['Trivia Treasury', `${fmtNum(r.treasury)} Diamonds`, 'Topped up by the Mint when under 60,000']);
     return [['Trivia', rows]];
 }
