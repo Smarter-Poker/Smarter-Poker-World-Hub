@@ -8,6 +8,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizeMessengerConversation } from '../../../src/lib/messengerWorkspace.mjs';
+import { markIssuerSiblingThreads } from '../../../src/lib/messengerIssuerReads.mjs';
 
 // Use service role to bypass RLS
 let _supabase = null;
@@ -37,7 +38,7 @@ export default async function handler(req, res) {
       if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
       const userId = user.id; // From JWT, NOT body
-      const { conversationId, throughMessageId } = req.body || {};
+      const { conversationId, throughMessageId, includeIssuerThreads } = req.body || {};
 
       if (!conversationId) {
           return res.status(400).json({ success: false, error: 'conversationId required' });
@@ -73,7 +74,18 @@ export default async function handler(req, res) {
               return res.status(503).json({ success: false, error: 'Read Status Could Not Be Saved' });
           }
 
-          return res.json({ success: true, marked: receipt.marked, readThrough: receipt.readThrough });
+          // ONE ROW, ONE READ (owner, 2026-12-05). The combined inbox and dock
+          // show one row per invoice issuer (collapseIssuerThreads), carrying the
+          // unread total of every per-club thread that issuer sent this reader.
+          // Opening the row read only the thread it opened, so the others kept
+          // the Messages badge lit after the owner had read the invoice. When the
+          // row came from a combined view, reading it reads its sibling threads.
+          let issuerThreadsMarked = 0;
+          if (includeIssuerThreads === true) {
+              issuerThreadsMarked = await markIssuerSiblingThreads(getSupabase(), userId, conversationId);
+          }
+
+          return res.json({ success: true, marked: receipt.marked, readThrough: receipt.readThrough, issuerThreadsMarked });
 
       } catch (error) {
           console.warn('[MARK-READ] Error:', error);
