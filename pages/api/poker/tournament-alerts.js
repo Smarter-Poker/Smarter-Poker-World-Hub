@@ -182,7 +182,20 @@ try {
                       .map(d => d.toLowerCase().trim())
                       .filter(Boolean);
 
+                  const venueFilterTokens = Array.isArray(prefs.venues_filter)
+                      ? prefs.venues_filter.map(v => String(v || '').trim().toLowerCase()).filter(Boolean)
+                      : [];
+
                   let matches = servableTournaments.filter(t => {
+                      // Optional venue filter (supports venue IDs or venue names)
+                      if (venueFilterTokens.length > 0) {
+                          const tVid = t.venue_id != null ? String(t.venue_id).trim().toLowerCase() : '';
+                          const tVname = String(t.venue_name || '').trim().toLowerCase();
+                          const matchedVenue = venueFilterTokens.some(tok =>
+                              (tVid && tVid === tok) || (tVname && tVname.includes(tok))
+                          );
+                          if (!matchedVenue) return false;
+                      }
                       // Game type (stored in preferred_formats)
                       const gameTypes = prefs.game_types || [];
                       if (gameTypes.length > 0) {

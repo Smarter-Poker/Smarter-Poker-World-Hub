@@ -36,6 +36,8 @@ import { hubCollectionSchema } from '../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import useAccessibleDialog from '../../src/hooks/useAccessibleDialog';
+import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
+import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -712,12 +714,14 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   );
 
   const [offlineFallbackData, setOfflineFallbackData] = useState(null);
-  const urlHydratedRef = useRef(false);
+  const [offlineFallbackMeta, setOfflineFallbackMeta] = useState(null);
+  const [urlHydrated, setUrlHydrated] = useState(false);
 
-  // Hydrate shareable filter query parameters on initial route readiness
+  // Hydrate shareable filter query parameters on initial route readiness.
+  // Using React state (not a ref) guarantees the sync effect below runs
+  // ONLY after hydrated filter state commits, preventing mount clobber.
   useEffect(() => {
-    if (urlHydratedRef.current || !router?.isReady) return;
-    urlHydratedRef.current = true;
+    if (urlHydrated || !router?.isReady) return;
     const q = router.query || {};
     if (typeof q.dateRange === 'string' && DATE_RANGES.some((r) => r.key === q.dateRange)) setDateRange(q.dateRange);
     if (typeof q.eventType === 'string' && EVENT_TYPES.some((t) => t.key === q.eventType)) setEventType(q.eventType);
@@ -726,12 +730,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (typeof q.minGuaranteed === 'string' && /^\d+$/.test(q.minGuaranteed)) setMinGuaranteed(q.minGuaranteed);
     if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
     if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
-  }, [router?.isReady, router?.query]);
+    setUrlHydrated(true);
+  }, [urlHydrated, router?.isReady, router?.query]);
 
-  // Keep active non-default filters shareable in the URL bar without full reload
+  // Keep active non-default filters shareable in the URL bar without clobbering unknown params
   useEffect(() => {
-    if (!urlHydratedRef.current || typeof router?.replace !== 'function') return;
+    if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
+    const OWNED_KEYS = ['dateRange', 'eventType', 'gameType', 'buyInTier', 'minGuaranteed', 'sort', 'q'];
+    const currentQuery = router.query || {};
     const nextQuery = {};
+    Object.keys(currentQuery).forEach((k) => {
+      if (!OWNED_KEYS.includes(k)) nextQuery[k] = currentQuery[k];
+    });
     if (dateRange && dateRange !== 'week') nextQuery.dateRange = dateRange;
     if (eventType && eventType !== 'all') nextQuery.eventType = eventType;
     if (gameType && gameType !== 'all') nextQuery.gameType = gameType;
@@ -739,12 +749,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (minGuaranteed) nextQuery.minGuaranteed = minGuaranteed;
     if (sortBy && sortBy !== 'date') nextQuery.sort = sortBy;
     if (deferredSearchQuery) nextQuery.q = deferredSearchQuery;
-    const prevStr = JSON.stringify(router.query || {});
-    const nextStr = JSON.stringify(nextQuery);
-    if (prevStr !== nextStr) {
+    const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
+    if (changed) {
       router.replace({ pathname: '/hub/events-calendar', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
     }
-  }, [dateRange, eventType, gameType, buyInTier, minGuaranteed, sortBy, deferredSearchQuery, router]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlHydrated, dateRange, eventType, gameType, buyInTier, minGuaranteed, sortBy, deferredSearchQuery]);
 
   const { data: apiData, error, isLoading: loading, mutate } = useSWR(
     apiUrl,
@@ -755,6 +765,10 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   // Offline cache write + read fallback for travel / poor-signal poker rooms
   useEffect(() => {
     if (apiData?.success && Array.isArray(apiData.events) && apiData.events.length > 0) {
+      if (offlineFallbackData) {
+        setOfflineFallbackData(null);
+        setOfflineFallbackMeta(null);
+      }
       try {
         localStorage.setItem('pnm_offline_v1:events_calendar', JSON.stringify({
           cachedAt: Date.now(),
@@ -766,7 +780,10 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         const raw = localStorage.getItem('pnm_offline_v1:events_calendar');
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed?.data?.events) setOfflineFallbackData(parsed.data);
+          if (parsed?.data?.events) {
+            setOfflineFallbackData(parsed.data);
+            setOfflineFallbackMeta({ cachedAt: parsed.cachedAt || Date.now() });
+          }
         }
       } catch { /* ignore */ }
     }
@@ -1204,6 +1221,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             </select>
           </div>
 
+          <div className="ec-filter-group">
+            <label className="ec-filter-label">&nbsp;</label>
+            <PrintScheduleButton label="Print Schedule" />
+          </div>
+
           {/* Clear all (only if active filters) */}
           {activeFilterCount > 0 && (
             <div className="ec-filter-group ec-filter-group--clear">
@@ -1219,14 +1241,22 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
 
         {/* ── Content ── */}
         <div className="ec-content">
-          {loading && (
+          {!apiData && offlineFallbackData && (
+            <VenueOfflineBanner
+              cachedAt={offlineFallbackMeta?.cachedAt}
+              entityLabel="Events Calendar"
+              onRetry={() => mutate()}
+            />
+          )}
+
+          {loading && !offlineFallbackData && (
             <PokerNearMePanelShell as="section" className="ec-loading" bodyClassName="ec-state__body" role="status" aria-live="polite" aria-busy="true">
               <PokerNearMeConsoleIcon name="calendar" className="ec-state-icon" />
               <p>Finding Tournaments...</p>
             </PokerNearMePanelShell>
           )}
 
-          {error && !loading && (
+          {error && !loading && !offlineFallbackData && (
             <PokerNearMePanelShell as="section" className="ec-error" bodyClassName="ec-state__body" role="alert">
               <PokerNearMeConsoleIcon name="alert" className="ec-state-icon" />
               <p>Failed To Load Events</p>
@@ -1236,7 +1266,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           )}
 
           {/* ── MAP VIEW ── */}
-          {!loading && !error && viewMode === 'map' && (
+          {(!loading || Boolean(offlineFallbackData)) && (!error || Boolean(offlineFallbackData)) && viewMode === 'map' && (
             <div className="ec-map-view">
               <VenueMap 
                 venues={mapEvents}
@@ -1252,7 +1282,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           )}
 
           {/* ── LIST VIEW ── */}
-          {!loading && !error && viewMode === 'list' && (
+          {(!loading || Boolean(offlineFallbackData)) && (!error || Boolean(offlineFallbackData)) && viewMode === 'list' && (
             <div className="ec-list">
               {dateGroups.order.length === 0 ? (
                 <PokerNearMePanelShell as="section" className="ec-empty" bodyClassName="ec-state__body">
@@ -1293,7 +1323,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           )}
 
           {/* ── CALENDAR VIEW ── */}
-          {!loading && !error && viewMode === 'calendar' && (
+          {(!loading || Boolean(offlineFallbackData)) && (!error || Boolean(offlineFallbackData)) && viewMode === 'calendar' && (
             <PokerNearMePanelShell as="section" className="ec-calendar" bodyClassName="ec-calendar__body">
               <div className="ec-month-nav">
                 <button type="button" className="ec-nav-btn" onClick={goToPrevMonth} aria-label="Previous Month"><PokerNearMeConsoleIcon name="back" className="ec-control-icon" /><span>Previous</span></button>

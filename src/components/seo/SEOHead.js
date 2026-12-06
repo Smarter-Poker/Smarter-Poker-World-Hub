@@ -126,6 +126,24 @@ if (schemas && schemas.organization) {
  * through SEOHead carries an absolute Google Rich Results compliant `image`
  * (defaulting to the page's resolved Open Graph image when omitted).
  */
+/**
+ * Clamp oversized meta descriptions cleanly at a sentence or word boundary so
+ * Google SERP snippets never truncate mid-word (leaving <= 165-char descriptions
+ * untouched and preserving full-length descriptions inside JSON-LD).
+ */
+export function clampMetaDescription(raw, maxLen = 160) {
+  if (typeof raw !== 'string') return raw;
+  const clean = raw.replace(/[—–]/g, '-').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length <= maxLen + 5) return clean;
+  const candidate = clean.slice(0, maxLen - 3);
+  const lastSentenceEnd = Math.max(candidate.lastIndexOf('. '), candidate.lastIndexOf('! '), candidate.lastIndexOf('? '));
+  if (lastSentenceEnd >= 100) {
+    return candidate.slice(0, lastSentenceEnd + 1).trim();
+  }
+  const wordCut = candidate.replace(/\s+\S*$/, '').replace(/[,;:\-]+$/, '').trim();
+  return `${wordCut || candidate.trim()}...`;
+}
+
 const ARTICLE_SCHEMA_TYPES = new Set(['Article', 'NewsArticle', 'TechArticle', 'BlogPosting']);
 
 function toAbsoluteMediaUrl(url) {
@@ -780,8 +798,11 @@ export default function SEOHead(props) {
       )
     : props.jsonLd;
 
+  const resolvedDescription =
+    typeof props.description === 'string' ? clampMetaDescription(props.description) : props.description;
+
   return (
-    <SharedSEOHead {...props} ogImage={ogImage} jsonLd={normalizedJsonLd}>
+    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={normalizedJsonLd}>
       {imageMetadata.type && <meta key="og-image-type" property="og:image:type" content={imageMetadata.type} />}
       {imageMetadata.width && <meta key="og-image-width" property="og:image:width" content={String(imageMetadata.width)} />}
       {imageMetadata.height && <meta key="og-image-height" property="og:image:height" content={String(imageMetadata.height)} />}

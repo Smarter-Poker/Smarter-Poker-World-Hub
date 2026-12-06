@@ -28,12 +28,18 @@ function enrichGamesWithVenue(games) {
   }));
 }
 
+function liveGameDedupKey(g) {
+  return `${String(g?.venue_id ?? '')}::${String(g?.game_type || '').trim().toUpperCase()}::${String(g?.stakes || '').trim().replace(/^\$/, '')}`;
+}
+
 
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
 try {
-    if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
+    if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
+    } else if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
 
@@ -139,10 +145,10 @@ try {
           );
           const reportedGames = enrichGamesWithVenue(data);
           // Dedup by normalized (venue_id, game_type, stakes) with Commander live authoritative
-          const seenKeys = new Set(cmdGames.map((g) => `${g.venue_id}::${String(g.game_type || '').toUpperCase()}::${String(g.stakes || '').replace(/^\$/, '')}`));
+          const seenKeys = new Set(cmdGames.map((g) => liveGameDedupKey(g)));
           const merged = [
             ...cmdGames,
-            ...reportedGames.filter((g) => !seenKeys.has(`${g.venue_id}::${String(g.game_type || '').toUpperCase()}::${String(g.stakes || '').replace(/^\$/, '')}`)),
+            ...reportedGames.filter((g) => !seenKeys.has(liveGameDedupKey(g))),
           ];
 
           return res.status(200).json({ success: true, games: merged });
@@ -185,11 +191,13 @@ try {
           const cmdHomeGames = filterByType(cmdBridge.homeGamesFlat);
           const reported = enrichGamesWithVenue(data);
 
-          const seenVenueIds = new Set(cmdGames.map((g) => String(g.venue_id)));
+          // Dedup user reports against authoritative Commander games by (venue_id, game_type, stakes)
+          // rather than suppressing unrelated game types/stakes at the same Commander venue.
+          const seenKeys = new Set(cmdGames.map((g) => liveGameDedupKey(g)));
           const merged = [
             ...cmdGames,
             ...cmdHomeGames,
-            ...reported.filter((g) => !seenVenueIds.has(String(g.venue_id))),
+            ...reported.filter((g) => !seenKeys.has(liveGameDedupKey(g))),
           ].slice(0, maxRows);
 
           const grouped = {};

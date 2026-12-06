@@ -306,12 +306,13 @@ export default function HomeGamesPage() {
         gameType: 'all',
         selectedState: 'all',
     });
-    const urlHydratedRef = useRef(false);
+    const [urlHydrated, setUrlHydrated] = useState(false);
 
-    // Hydrate shareable filter parameters from URL on initial readiness
+    // Hydrate shareable filter parameters from URL on initial readiness.
+    // Using React state (not a ref) guarantees the sync effect below runs
+    // ONLY after the hydrated filter state commits, preventing mount clobber.
     useEffect(() => {
-        if (urlHydratedRef.current || !router?.isReady) return;
-        urlHydratedRef.current = true;
+        if (urlHydrated || !router?.isReady) return;
         const q = router.query || {};
         const nextFilters = {
             radius: typeof q.radius === 'string' && q.radius ? q.radius : 'Any',
@@ -323,23 +324,30 @@ export default function HomeGamesPage() {
         setFilters(nextFilters);
         if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
         if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
-    }, [router?.isReady, router?.query]);
+        setUrlHydrated(true);
+    }, [urlHydrated, router?.isReady, router?.query]);
 
-    // Sync active home-game filters into URL query string (shallow)
+    // Sync active home-game filters into URL query string (shallow),
+    // preserving unrelated query params (utm_*, ref, etc.).
     useEffect(() => {
-        if (!urlHydratedRef.current || !router?.isReady || typeof router?.replace !== 'function') return;
+        if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
+        const OWNED_KEYS = ['state', 'game', 'radius', 'sort', 'q'];
+        const currentQuery = router.query || {};
         const nextQuery = {};
+        Object.keys(currentQuery).forEach((k) => {
+            if (!OWNED_KEYS.includes(k)) nextQuery[k] = currentQuery[k];
+        });
         if (filters.selectedState && filters.selectedState !== 'all') nextQuery.state = filters.selectedState;
         if (filters.gameType && filters.gameType !== 'all') nextQuery.game = filters.gameType;
         if (filters.radius && filters.radius !== 'Any') nextQuery.radius = filters.radius;
         if (sortBy && sortBy !== 'default') nextQuery.sort = sortBy;
         if (searchQuery.trim()) nextQuery.q = searchQuery.trim();
-        const prevStr = JSON.stringify(router.query || {});
-        const nextStr = JSON.stringify(nextQuery);
-        if (prevStr !== nextStr) {
+        const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
+        if (changed) {
             router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    }, [filters.selectedState, filters.gameType, filters.radius, sortBy, searchQuery, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urlHydrated, filters.selectedState, filters.gameType, filters.radius, sortBy, searchQuery]);
 
     // Load home games from the unified public discovery API. This hits
     // /api/public/home-games/discover which joins commander_home_groups

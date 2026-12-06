@@ -29,7 +29,8 @@ export default async function handler(req, res) {
 
       try {
           if (req.method === 'GET') {
-              res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+              // Default to private, no-store until DB queries succeed so 400/500 responses never cache on CDN
+              res.setHeader('Cache-Control', 'private, no-store');
               return await handleGet(req, res);
           }
 
@@ -88,6 +89,7 @@ async function handleGet(req, res) {
 
         const leaderboard = computeLeaderboard(data);
 
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
         return sendJsonWithEtag(req, res, { success: true, data: { results: data, leaderboard } }, { prefix: 'res-s' });
     }
 
@@ -105,6 +107,7 @@ async function handleGet(req, res) {
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
         return sendJsonWithEtag(req, res, { success: true, data }, { prefix: 'res-t' });
     }
 
@@ -154,6 +157,7 @@ async function handleGet(req, res) {
         // Merge & deduplicate by id
         const merged = deduplicateById([...winnerRows, ...(jsonRows || [])]);
 
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
         return sendJsonWithEtag(req, res, { success: true, data: merged }, { prefix: 'res-p' });
     }
 
@@ -173,6 +177,7 @@ async function handleGet(req, res) {
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
         return sendJsonWithEtag(req, res, { success: true, data }, { prefix: 'res-l' });
     }
 

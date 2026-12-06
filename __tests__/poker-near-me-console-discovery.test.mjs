@@ -26,6 +26,7 @@ function dailyHydrationFixture() {
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
+    '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false },
     '../../src/lib/venueCount.mjs': venueCount,
     '../../src/lib/home-games/locationUtils': locationUtils,
     '../../src/hooks/useVenueRealtime': () => {},
@@ -211,8 +212,8 @@ test('the live games feed controls print on plates and keep their handlers', () 
   assert.match(liveGames, /aria-busy=\{isRefreshing\}/);
   assert.match(liveGames, /onChange=\{\(e\) => handleSearchInput\(e\.target\.value\)\}/);
   assert.match(liveGames, /onClick=\{handleClearSearch\}/);
-  assert.match(liveGames, /aria-label="Search live venues"/);
-  assert.match(liveGames, /aria-label="Clear search"/);
+  assert.match(liveGames, /aria-label="Search Live Venues"/);
+  assert.match(liveGames, /aria-label="Clear Search"/);
 });
 
 test('the daily tournaments card action is a painted plate', () => {

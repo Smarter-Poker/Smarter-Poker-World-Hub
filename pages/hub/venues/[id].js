@@ -119,6 +119,11 @@ const VenueOwnerClaimCard = dynamic(
   { ssr: false }
 );
 
+const PrintScheduleButton = dynamic(
+  () => import('../../../src/components/poker-near-me/PrintScheduleButton'),
+  { ssr: false }
+);
+
 const BestTimeToGoWidget = dynamic(
   () => import('../../../src/components/poker-near-me/BestTimeToGoWidget'),
   { ssr: false }
@@ -1191,10 +1196,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       return;
     }
     if (error || isBrowserOffline()) {
-      const cached = readPnmOfflineCache('venue:' + String(routeId), { allowExpiredWhenOffline: true });
-      if (cached && cached.data) setOfflineFallback(cached);
+      const ssrVenueId = initialVenue?.id != null ? String(initialVenue.id) : null;
+      const candidateKeys = [
+        'venue:' + String(routeId),
+        ...(ssrVenueId && ssrVenueId !== String(routeId) ? ['venue:' + ssrVenueId] : []),
+      ];
+      for (const k of candidateKeys) {
+        const cached = readPnmOfflineCache(k, { allowExpiredWhenOffline: true });
+        if (cached && cached.data) {
+          setOfflineFallback(cached);
+          break;
+        }
+      }
     }
-  }, [routeId, liveVenue, error, isGone]);
+  }, [routeId, initialVenue?.id, liveVenue, error, isGone]);
   const venue = liveVenue || offlineFallback?.data || null;
   // Canonical database venue ID used by every sub-API and child widget on the page.
   // Never pass a raw URL slug ("bellagio-poker-room") into integer-keyed sub-APIs.
@@ -1261,7 +1276,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       subtitle: [venue.city, venue.state].filter(Boolean).join(', '),
       kind: 'venue',
     });
-    writePnmOfflineCache('venue:' + String(venue.id || id), {
+    const offlinePayload = {
       id: venue.id,
       slug: venue.slug || null,
       name: venue.name,
@@ -1278,6 +1293,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       hours_weekday: venue.hours_weekday,
       hours_weekend: venue.hours_weekend,
       daily_tournaments: venue.daily_tournaments || [],
+    };
+    const cacheKeys = new Set([
+      'venue:' + String(venue.id || id),
+      ...(venue.slug ? ['venue:' + String(venue.slug)] : []),
+      ...(routeId ? ['venue:' + String(routeId)] : []),
+    ]);
+    cacheKeys.forEach(function (cacheKey) {
+      writePnmOfflineCache(cacheKey, offlinePayload);
     });
     capturePokerNearMeEvent('deep_route_viewed', {
       route_family: 'venue',
@@ -2441,7 +2464,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 300);
   };
-  var authUserForRole = getAuthUser();
+  var [clientAuthUser, setClientAuthUser] = useState(null);
+  useEffect(function () {
+    setClientAuthUser(getAuthUser());
+  }, []);
+  var authUserForRole = clientAuthUser;
   var canPostOfficialUpdate = Boolean(
     authUserForRole && (
       authUserForRole.role === 'admin' ||
@@ -2847,7 +2874,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </svg>
                   {stakeAlertEnabled ? 'Live Stake Alerts On' : 'Alert Me For Live Stakes'}
                 </button>
-                {venue.venue_type === 'home_game' && venue.owner_id && (getAuthUser()?.id !== venue.owner_id) && (
+                {venue.venue_type === 'home_game' && venue.owner_id && (clientAuthUser?.id !== venue.owner_id) && (
                   <>
                     <button
                       className="action-btn"
@@ -3512,7 +3539,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
-                <h2 className="section-title">Daily Tournament Schedule</h2>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
+                  <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
+                  <PrintScheduleButton label="Print Schedule" />
+                </div>
                 <NextStartingEventBanner
                   tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
                   timeZone={venueZone}
@@ -3596,7 +3626,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* No tournaments fallback */}
             {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0) && venue.has_tournaments && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
-                <h2 className="section-title">Daily Tournament Schedule</h2>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
+                  <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
+                  <PrintScheduleButton label="Print Schedule" />
+                </div>
                 <div className="empty-tournaments">
                   <p>{venueScheduleFreshnessCopy(venue.schedule_freshness, { readError: Boolean(venue.schedule_read_error) }).emptyMessage}</p>
                   {venue.poker_atlas_url && (
@@ -4560,7 +4593,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
-            {venue.venue_type !== 'home_game' && venueContributionAccess?.is_claimed === false && (
+            {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} />
             )}
             {venue.venue_type !== 'home_game' && (
@@ -4812,11 +4845,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
 
         .venue-page {
-          min-height: 100vh; padding-bottom: 70px;
+          min-height: 100vh;
           background: linear-gradient(180deg, #030712 0%, #0f172a 100%);
           font-family: 'Rajdhani', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           color: #e2e8f0;
-          padding-bottom: 60px;
+          padding-bottom: 72px;
+        }
+        @media (max-width: 768px) {
+          .venue-page {
+            padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+          }
         }
 
         /* Loading State */

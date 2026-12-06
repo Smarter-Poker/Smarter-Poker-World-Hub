@@ -88,10 +88,12 @@ export async function fetchVideoArchivePage({
     const start = (safePage - 1) * pageSize;
     const slice = curated.slice(start, start + pageSize).map((v) => {
       const channel = getVideoChannel(v);
+      const vid = String(v.youtube_video_id || v.id || '');
       return {
-        id: String(v.youtube_video_id || v.id || ''),
+        id: vid,
         title: String(v.title || '').replace(/[—–]/g, '-').trim(),
         href: watchPath(v),
+        thumbnail: vid ? `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/mqdefault.jpg` : null,
         channelName: channel?.name || v.source_name || 'Poker Video',
         type: v.type || 'tournament',
         published_at: v.published_at || null,

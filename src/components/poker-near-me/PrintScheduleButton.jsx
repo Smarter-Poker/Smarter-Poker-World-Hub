@@ -24,11 +24,12 @@ export default function PrintScheduleButton({
         className={`pnm-print-schedule-btn ${className}`.trim()}
         aria-label={label}
         style={{
-          minHeight: '38px',
+          minHeight: '44px',
+          minWidth: '44px',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
-          padding: '6px 12px',
+          padding: '10px 14px',
           borderRadius: '8px',
           border: '1px solid rgba(148, 163, 184, 0.35)',
           background: 'rgba(15, 23, 42, 0.72)',
@@ -58,17 +59,26 @@ export default function PrintScheduleButton({
         <span>{label}</span>
       </button>
       <style jsx global>{`
+        .pnm-print-schedule-btn:focus-visible {
+          outline: 2px solid #38bdf8;
+          outline-offset: 2px;
+        }
         @media print {
-          header,
+          body > div > header,
+          .sp-header,
+          .universal-header,
           nav,
           footer,
           .pnm-print-schedule-btn,
+          .pnm-mobile-action-bar,
+          [data-testid="pnm-mobile-action-bar"],
           .no-print,
           .pnm-family-nav,
           .ec-map-view-controls,
           .ec-filter-bar,
           .ec-day-selector,
-          .ec-location-strip {
+          .ec-location-strip,
+          .pnm-top-filters {
             display: none !important;
           }
           body {

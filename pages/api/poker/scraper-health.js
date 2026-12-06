@@ -24,6 +24,7 @@ import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json
 import {
   classifyScraperHealth,
   fetchAllRows,
+  parseScraperStatusReason,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import {
   authorizePokerOpsRead,
@@ -209,7 +210,9 @@ export default async function handler(req, res) {
           records_attempted: latestMetric?.records_attempted ?? null,
           records_saved: latestMetric?.records_saved ?? null,
           records_rejected: latestMetric?.records_rejected ?? null,
-          status_reason: checkpoint.reason,
+          metric_status_reason: latestMetric?.status_reason || null,
+          status_reason: checkpoint.reason || latestMetric?.status_reason || null,
+          coverage: parseScraperStatusReason(latestMetric?.status_reason),
         };
         continue;
       }
@@ -244,37 +247,78 @@ export default async function handler(req, res) {
         issues.push(`${sourceKey}: ${classification.reason}`);
       }
 
-      if (status !== 'dead' && !isHealthyCheckpoint && records < 10) {
+      const activeCatalogCount = typeof totalRecords === 'number' ? totalRecords : records;
+      const lowRowAnomaly = isCatalogSource
+        ? (records < 10 && activeCatalogCount < 10)
+        : (records < 10);
+
+      if (status !== 'dead' && !isHealthyCheckpoint && lowRowAnomaly) {
         // The old rule also fired on `records > 5000`. That ceiling was measured
         // against EVERY live row for the source, so as venue coverage expanded
         // the endpoint would permanently report 'anomaly' and return HTTP 503 —
         // paging whatever external monitor watches it, forever, over growth.
         // Only the low side (a batch that produced almost nothing) is a real
-        // scraper failure signal.
+        // scraper failure signal. For multi-slice catalog sweeps (`pokeratlas`),
+        // Slice #1 of a new sweep_batch_id holds only one slice while prior
+        // slices remain active in `venue_live_tables`, so require the active
+        // catalog itself to be depleted before raising an anomaly.
         status = 'anomaly';
         issues.push(`${sourceKey}: anomaly detected structurally compromised table counts (${records} rows)`);
       } else if (status !== 'dead' && !isHealthyCheckpoint) {
-        // Completeness floor: alert if venues drop below ~60% of trailing median
+        // Completeness floor: for single-batch sources (`bravo_simulator`),
+        // compare `venues` against 60% of trailing `venues_with_data` median;
+        // for multi-slice catalog sources (`pokeratlas`), check active catalog
+        // row count across `venue_live_tables` rather than penalizing a sparse
+        // regional 9-minute slice.
         try {
           const { data: metricsData } = await supabase
             .from('scraper_metrics')
-            .select('venues_scraped')
+            .select('venues_scraped, venues_with_data, records_saved')
             .eq('source', metricSource)
             .lte('cycle_start', nowIso)
             .not('venues_scraped', 'is', null)
             .order('cycle_start', { ascending: false })
             .limit(15);
-          
+
           if (metricsData && metricsData.length > 0) {
-            const trailingVenues = metricsData.map(m => m.venues_scraped).sort((a, b) => a - b);
-            const medianVenues = trailingVenues[Math.floor(trailingVenues.length / 2)];
-            const floor = Math.round(medianVenues * 0.6);
-            if (venues < floor) {
-              status = 'anomaly';
-              issues.push(`${sourceKey}: anomaly detected poor completeness (${venues} venues vs trailing median ${medianVenues})`);
+            if (isCatalogSource) {
+              const trailingSaved = metricsData
+                .map((m) => Number(m.records_saved))
+                .filter((v) => Number.isFinite(v) && v > 0)
+                .sort((a, b) => a - b);
+              if (trailingSaved.length > 0) {
+                const medianSaved = trailingSaved[Math.floor(trailingSaved.length / 2)];
+                if (medianSaved >= 50 && activeCatalogCount < 50) {
+                  status = 'anomaly';
+                  issues.push(`${sourceKey}: anomaly detected poor catalog completeness (${activeCatalogCount} active rows vs trailing slice median ${medianSaved})`);
+                }
+              }
+            } else {
+              const trailingVenues = metricsData
+                .map((m) => {
+                  const withData = Number(m.venues_with_data);
+                  if (Number.isFinite(withData) && withData > 0) return withData;
+                  const scraped = Number(m.venues_scraped);
+                  return Number.isFinite(scraped) && scraped > 0 ? scraped : null;
+                })
+                .filter((v) => v !== null)
+                .sort((a, b) => a - b);
+              if (trailingVenues.length > 0) {
+                const medianVenues = trailingVenues[Math.floor(trailingVenues.length / 2)];
+                const floor = Math.round(medianVenues * 0.6);
+                const venuesWithData = Number.isFinite(Number(latestMetric?.venues_with_data)) && Number(latestMetric.venues_with_data) > 0
+                  ? Math.min(venues, Number(latestMetric.venues_with_data))
+                  : venues;
+                if (venuesWithData < floor) {
+                  status = 'anomaly';
+                  issues.push(`${sourceKey}: anomaly detected poor completeness (${venuesWithData} venues vs trailing median ${medianVenues})`);
+                }
+              }
             }
           }
-        } catch (_) { /* ignore metrics failure */ }
+        } catch (metricsErr) {
+          console.warn('[scraper-health] completeness check failed:', metricsErr?.message || metricsErr);
+        }
       }
 
       health[sourceKey] = {
@@ -297,7 +341,9 @@ export default async function handler(req, res) {
         records_attempted: latestMetric?.records_attempted ?? null,
         records_saved: latestMetric?.records_saved ?? null,
         records_rejected: latestMetric?.records_rejected ?? null,
-        status_reason: classification.reason,
+        metric_status_reason: latestMetric?.status_reason || null,
+        status_reason: classification.reason || latestMetric?.status_reason || null,
+        coverage: parseScraperStatusReason(latestMetric?.status_reason),
       };
     }
 

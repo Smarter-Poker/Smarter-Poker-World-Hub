@@ -42,6 +42,12 @@ export default function ActiveWaitlistPill() {
   const [cashOut, setCashOut] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
 
   const resolveToken = async () => {
     try {
@@ -87,6 +93,14 @@ export default function ActiveWaitlistPill() {
   if (!user?.id || entries.length === 0) return null;
 
   const primary = entries[0];
+  const callInMinsLeft = (() => {
+    if (!primary || primary.checked_in_at || !primary.created_at) return null;
+    const createdMs = Date.parse(primary.created_at);
+    if (!Number.isFinite(createdMs)) return null;
+    const windowMs = (Number(primary.call_in_window_minutes) || 60) * 60 * 1000;
+    const leftMin = Math.max(0, Math.ceil((createdMs + windowMs - nowMs) / 60000));
+    return leftMin;
+  })();
 
   const handleAction = async (entry, action) => {
     const token = await resolveToken();
@@ -239,6 +253,7 @@ export default function ActiveWaitlistPill() {
               <Clock size={11} color="#22D3EE" />
               <span>
                 {primary.estimated_wait_minutes > 0 ? `Est. ${primary.estimated_wait_minutes}m Wait` : 'Seat Ready Soon'}
+                {callInMinsLeft !== null ? ` · Check-In ${callInMinsLeft}m Left` : ''}
                 {entries.length > 1 ? ` · +${entries.length - 1} More` : ''}
               </span>
             </div>

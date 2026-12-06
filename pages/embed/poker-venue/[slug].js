@@ -36,7 +36,11 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
   }, [initialSlug, loading, liveGames.length, tournaments.length]);
 
   useEffect(() => {
-    if (!initialSlug) return;
+    if (!initialSlug) {
+      setError('Poker Room Not Specified.');
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -245,7 +249,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
         }
         .pnm-embed-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
           gap: 12px;
         }
         .pnm-embed-card {

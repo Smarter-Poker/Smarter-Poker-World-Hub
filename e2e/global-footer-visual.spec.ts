@@ -107,6 +107,7 @@ const dynamicSamples: Record<string, string> = {
   itemId: 'sample',
   mode: 'cash',
   orderId: 'sample',
+  page: '2',
   pageId: 'sample',
   pnmTab: 'venues',
   productId: 'card-protector-gold',
@@ -141,6 +142,8 @@ const reachableRouteOverrides: Record<string, string> = {
   '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
   '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
   '/hub/series/[id]': '/hub/series/468',
+  '/hub/news/archive/[page]': '/hub/news/archive/2',
+  '/hub/video-library/archive/[page]': '/hub/video-library/archive/2',
 };
 
 // These legacy pages are still physical Pages Router routes, but their
@@ -161,6 +164,14 @@ const redirectOwnedRoutes: Record<string, { pathname: string; level: string }> =
 const VIDEO_WATCH_SOURCE_ROUTE = '/hub/video-library/watch/[videoId]/[[...slug]]';
 const VIDEO_CHANNEL_SOURCE_ROUTE = '/hub/video-library/channels/[channelId]';
 const VIDEO_PLAYER_SOURCE_ROUTE = '/hub/video-library/players/[playerId]';
+const NEWS_ARCHIVE_PAGE_SOURCE_ROUTE = '/hub/news/archive/[page]';
+const VIDEO_ARCHIVE_PAGE_SOURCE_ROUTE = '/hub/video-library/archive/[page]';
+
+async function archivePageFooterSample(request: APIRequestContext, basePath: string): Promise<string> {
+  const response = await request.get(basePath, { failOnStatusCode: false, timeout: 30_000 });
+  const html = await response.text().catch(() => '');
+  return html.includes(`${basePath}/2`) ? `${basePath}/2` : `${basePath}/1`;
+}
 
 async function channelFooterSample(request: APIRequestContext): Promise<string> {
   const response = await request.get('/api/video-library/channels');
@@ -503,13 +514,19 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     const channelRoute = await channelFooterSample(request);
     const playerRoute = await playerFooterSample(request);
     const cityWeekendSample = await cityWeekendFooterSample(request);
+    const newsArchivePageRoute = await archivePageFooterSample(request, '/hub/news/archive');
+    const videoArchivePageRoute = await archivePageFooterSample(request, '/hub/video-library/archive');
     for (let offset = 0; offset < routeMatrix.length; offset += 8) {
       const batch = routeMatrix.slice(offset, offset + 8);
       await Promise.all(
         batch.map(async ({ sourceRoute, reachableRoute, world }) => {
           const sampledRoute = sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && cityWeekendSample.path
             ? cityWeekendSample.path
-            : sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
+            : sourceRoute === NEWS_ARCHIVE_PAGE_SOURCE_ROUTE
+              ? newsArchivePageRoute
+              : sourceRoute === VIDEO_ARCHIVE_PAGE_SOURCE_ROUTE
+                ? videoArchivePageRoute
+                : sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
           const channelSampledRoute = sourceRoute === VIDEO_CHANNEL_SOURCE_ROUTE ? channelRoute : sampledRoute;
           const response = await request.get(sourceRoute === VIDEO_PLAYER_SOURCE_ROUTE ? playerRoute : channelSampledRoute, {
             failOnStatusCode: false,

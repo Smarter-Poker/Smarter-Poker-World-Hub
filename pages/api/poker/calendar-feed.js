@@ -4,6 +4,8 @@
  * Live subscribable RFC 5545 (.ics) poker tournament calendar feed for:
  *   - A single venue:     /api/poker/calendar-feed?venue_id=1828
  *   - A trip / watchlist: /api/poker/calendar-feed?venue_ids=1828,2499&start=2026-12-01&end=2026-12-15
+ *   - A series itinerary: /api/poker/calendar-feed?series_ids=468&event_ids=1,2
+ *   - A state / day feed: /api/poker/calendar-feed?state=NV&day=today
  *
  * Apple Calendar, Google Calendar, and Outlook can subscribe directly to this
  * URL so schedule updates stay automatically synchronized.
@@ -122,6 +124,8 @@ export default async function handler(req, res) {
   const rawVenueIds = Array.isArray(req.query.venue_ids) ? req.query.venue_ids[0] : req.query.venue_ids;
   const rawSeriesIds = Array.isArray(req.query.series_ids) ? req.query.series_ids[0] : req.query.series_ids;
   const rawEventIds = Array.isArray(req.query.event_ids) ? req.query.event_ids[0] : req.query.event_ids;
+  const rawState = Array.isArray(req.query.state) ? req.query.state[0] : req.query.state;
+  const rawDay = Array.isArray(req.query.day) ? req.query.day[0] : req.query.day;
   const rawStart = Array.isArray(req.query.start) ? req.query.start[0] : req.query.start;
   const rawEnd = Array.isArray(req.query.end) ? req.query.end[0] : req.query.end;
 
@@ -136,18 +140,37 @@ export default async function handler(req, res) {
     ? String(rawSeriesIds).split(',').map((s) => s.trim()).filter(Boolean)
     : [];
 
+  const stateToken = rawState ? String(rawState).trim().toUpperCase() : '';
+  const dayToken = rawDay ? String(rawDay).trim().toLowerCase() : '';
+
   const eventFilterSet = rawEventIds
     ? new Set(String(rawEventIds).split(',').map((s) => s.trim()).filter(Boolean).slice(0, 80))
     : null;
 
   const hasVenueMode = idTokens.length > 0;
   const hasSeriesMode = !hasVenueMode && seriesTokens.length > 0;
+  const hasStateOrDayMode = !hasVenueMode && !hasSeriesMode && (Boolean(stateToken) || Boolean(dayToken));
 
-  if (!hasVenueMode && !hasSeriesMode) {
+  if (!hasVenueMode && !hasSeriesMode && !hasStateOrDayMode) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(400).json({
       success: false,
-      error: `Provide 1 to ${MAX_VENUE_IDS} numeric venue_id or venue_ids values, or series_ids`,
+      error: `Provide 1 to ${MAX_VENUE_IDS} numeric venue_id or venue_ids values, series_ids, state, or day`,
+    });
+  }
+  if (stateToken && !/^[A-Z]{2}$/.test(stateToken)) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({
+      success: false,
+      error: 'state must be a 2-letter US state code',
+    });
+  }
+  const VALID_DAYS = new Set(['all', 'today', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'daily']);
+  if (dayToken && !VALID_DAYS.has(dayToken)) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({
+      success: false,
+      error: 'day must be all, today, daily, or a weekday name',
     });
   }
   if (hasVenueMode && (idTokens.length > MAX_VENUE_IDS || idTokens.some((t) => !/^\d{1,9}$/.test(t)))) {
@@ -339,16 +362,40 @@ export default async function handler(req, res) {
   const venueIds = [...new Set(idTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, MAX_VENUE_IDS);
   try {
     const sb = getSupabase();
-    const { data: venues, error: vErr } = await sb
-      .from('poker_venues')
-      .select('id, name, address, city, state, timezone, is_active, is_suppressed')
-      .in('id', venueIds.slice(0, MAX_VENUE_IDS));
-    if (vErr) throw vErr;
+    let activeVenues = [];
+    if (hasStateOrDayMode) {
+      let stateQuery = sb
+        .from('poker_venues')
+        .select('id, name, address, city, state, timezone, is_active, is_suppressed, has_tournaments')
+        .eq('is_active', true)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .is('canonical_venue_id', null)
+        .eq('has_tournaments', true);
+      if (stateToken) {
+        stateQuery = stateQuery.eq('state', stateToken);
+      }
+      const { data: stateVenues, error: svErr } = await stateQuery
+        .order('id', { ascending: true })
+        .limit(MAX_VENUE_IDS);
+      if (svErr) throw svErr;
+      activeVenues = (stateVenues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
+      if (activeVenues.length === 0) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(404).json({ success: false, error: 'No active tournament venues found for that filter' });
+      }
+    } else {
+      const { data: venues, error: vErr } = await sb
+        .from('poker_venues')
+        .select('id, name, address, city, state, timezone, is_active, is_suppressed')
+        // in-list: bounded max MAX_VENUE_IDS (12) venue IDs
+        .in('id', venueIds.slice(0, MAX_VENUE_IDS));
+      if (vErr) throw vErr;
 
-    const activeVenues = (venues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
-    if (activeVenues.length === 0) {
-      res.setHeader('Cache-Control', 'private, no-store');
-      return res.status(404).json({ success: false, error: 'No active venues found' });
+      activeVenues = (venues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
+      if (activeVenues.length === 0) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(404).json({ success: false, error: 'No active venues found' });
+      }
     }
     const venuesById = new Map(activeVenues.map((v) => [Number(v.id), v]));
     const activeIds = activeVenues.map((v) => Number(v.id));
@@ -359,24 +406,36 @@ export default async function handler(req, res) {
     const todayIso = new Date().toISOString().slice(0, 10);
     const startBound = rawStart ? String(rawStart).trim() : todayIso;
     const endBound = rawEnd ? String(rawEnd).trim() : null;
+    const weekdayName = dayToken && dayToken !== 'all' && dayToken !== 'today' ? dayToken : null;
 
     const qualified = qualifyVenueTournamentRows(rows || []).filter((t) => {
       const d = t.event_date ? String(t.event_date).slice(0, 10) : null;
       if (!d) return false;
       if (d < startBound) return false;
       if (endBound && d > endBound) return false;
+      if (dayToken === 'today' && d !== todayIso) return false;
+      if (weekdayName) {
+        const dow = String(t.day_of_week || '').trim().toLowerCase();
+        if (dow && dow !== 'daily' && dow !== weekdayName) return false;
+      }
       return true;
     });
 
     qualified.sort((a, b) => String(a.event_date || '').localeCompare(String(b.event_date || '')) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
 
-    const calName = activeVenues.length === 1
-      ? `${activeVenues[0].name} Poker Schedule`
-      : `Smarter.Poker Trip Schedule (${activeVenues.length} Rooms)`;
+    const calName = hasStateOrDayMode
+      ? (stateToken
+        ? `Smarter.Poker ${stateToken} Daily Tournaments`
+        : 'Smarter.Poker Featured Daily Tournaments')
+      : (activeVenues.length === 1
+        ? `${activeVenues[0].name} Poker Schedule`
+        : `Smarter.Poker Trip Schedule (${activeVenues.length} Rooms)`);
     const etagHash = crypto
       .createHash('sha256')
       .update(JSON.stringify({
         calName,
+        stateToken: stateToken || null,
+        dayToken: dayToken || null,
         startBound,
         endBound,
         ids: activeIds,

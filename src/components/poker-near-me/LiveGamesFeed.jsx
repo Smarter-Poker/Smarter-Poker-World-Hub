@@ -135,7 +135,7 @@ function SourceBadge({ source, dataMode }) {
                 fontSize: 12, letterSpacing: '0.3px', color: '#d8e4ec',
                 background: 'rgba(170,184,196,0.1)', border: '1px solid rgba(170,184,196,0.28)',
                 padding: '2px 6px', borderRadius: 4, fontWeight: 800,
-            }} title="Game listing only; current table count is unknown">
+            }} title="Game Listing Only; Current Table Count Is Unknown">
                 Catalog
             </span>
         );
@@ -150,7 +150,7 @@ function SourceBadge({ source, dataMode }) {
                 padding: '2px 6px',
                 borderRadius: 4,
                 fontWeight: 800,
-            }} title="Modeled from qualified saved observations, not a current live report">
+            }} title="Modeled From Qualified Saved Observations, Not A Current Live Report">
                 Estimated
             </span>
         );
@@ -161,7 +161,7 @@ function SourceBadge({ source, dataMode }) {
                 fontSize: 12, letterSpacing: '0.3px', color: LGF_ADVISORY.inkSoft,
                 background: LGF_ADVISORY.well, border: `1px solid ${LGF_ADVISORY.edge}`,
                 padding: '2px 6px', borderRadius: 4, fontWeight: 800,
-            }} title="Observed and modeled rows are shown together">
+            }} title="Observed And Modeled Rows Are Shown Together">
                 OBSERVED + ESTIMATED
             </span>
         );
@@ -776,14 +776,36 @@ function LiveGamesFeed({
             list = list.filter(v => venueHasStakes(v.games || [], filterStakes));
         }
 
-        // 5. Sort
+        // 5. Sort (null-safe for unknown catalog counts; falls back from distance to
+        //    activity order when no location is active so live rooms surface first)
+        const compareByActivity = (a, b) => {
+            const aKnown = a.totalTables !== null && a.totalTables !== undefined;
+            const bKnown = b.totalTables !== null && b.totalTables !== undefined;
+            const aTables = aKnown ? Number(a.totalTables || 0) : -1;
+            const bTables = bKnown ? Number(b.totalTables || 0) : -1;
+            const aActive = aTables > 0 ? 3 : (aKnown && Number(a.totalWait || 0) > 0) ? 2 : aKnown ? 1 : 0;
+            const bActive = bTables > 0 ? 3 : (bKnown && Number(b.totalWait || 0) > 0) ? 2 : bKnown ? 1 : 0;
+            if (bActive !== aActive) return bActive - aActive;
+            if (bTables !== aTables) return bTables - aTables;
+            const waitDiff = Number(b.totalWait || 0) - Number(a.totalWait || 0);
+            if (waitDiff !== 0) return waitDiff;
+            return (b.trust_score || 0) - (a.trust_score || 0);
+        };
         list.sort((a, b) => {
             if (filterSort === 'tables') {
-                if (b.totalTables !== a.totalTables) return b.totalTables - a.totalTables;
-                return b.totalWait - a.totalWait;
+                return compareByActivity(a, b);
             }
-            if (filterSort === 'distance') return calcDist(a) - calcDist(b);
-            if (filterSort === 'trust') return (b.trust_score || 0) - (a.trust_score || 0);
+            if (filterSort === 'distance') {
+                if (!effectiveLocation) return compareByActivity(a, b);
+                const distDiff = calcDist(a) - calcDist(b);
+                if (distDiff !== 0) return distDiff;
+                return compareByActivity(a, b);
+            }
+            if (filterSort === 'trust') {
+                const trustDiff = (b.trust_score || 0) - (a.trust_score || 0);
+                if (trustDiff !== 0) return trustDiff;
+                return compareByActivity(a, b);
+            }
             return 0;
         });
 
@@ -893,14 +915,14 @@ function LiveGamesFeed({
                             {g.players_waiting > 0 && <span style={{ color: '#ffffff', fontSize: 12 }}>{g.players_waiting} Waiting</span>}
                             {g.observation_kind === 'catalog' || g.live_count_known === false ? (
                                 <span style={{ color: '#d8e4ec', fontWeight: 600, whiteSpace: 'nowrap', fontSize: 12 }}>
-                                    {g.runs || 'Live count unknown'}
+                                    {g.runs || 'Live Count Unknown'}
                                 </span>
                             ) : isPASource ? (
                                 <span style={{ color: '#ffffff', fontWeight: 600, whiteSpace: 'nowrap', fontSize: 12 }}>
                                     {g.runs || `Est. ${g.tables_running}`}
                                 </span>
                             ) : (
-                                <span style={{ color: '#3fb950', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.tables_running} {g.tables_running === 1 ? 'table' : 'tables'}</span>
+                                <span style={{ color: '#3fb950', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.tables_running} {g.tables_running === 1 ? 'Table' : 'Tables'}</span>
                             )}
                         </div>
                     </div>
@@ -914,7 +936,7 @@ function LiveGamesFeed({
                         aria-expanded={isExpanded}
                         style={{ marginTop: 6 }}
                     >
-                        {isExpanded ? 'Show Less' : `Show All ${venueGames.length} Games (+${hiddenCount} more)`}
+                        {isExpanded ? 'Show Less' : `Show All ${venueGames.length} Games (+${hiddenCount} More)`}
                     </button>
                 )}
             </div>
@@ -1003,7 +1025,7 @@ function LiveGamesFeed({
                 data-detail-state={detailId ? 'resolved' : 'unavailable'}
                 role={canNavigateToDetail ? 'link' : undefined}
                 tabIndex={canNavigateToDetail ? 0 : undefined}
-                aria-label={canNavigateToDetail ? `View ${v.name || 'venue'} details` : undefined}
+                aria-label={canNavigateToDetail ? `View ${v.name || 'Venue'} Details` : undefined}
                 style={{
                     position: 'relative',
                     background: 'linear-gradient(160deg, rgba(16,24,36,0.95) 0%, rgba(10,16,26,0.98) 100%)', 
@@ -1114,7 +1136,7 @@ function LiveGamesFeed({
                         ) : v._hasPublishedActivity && isModelled ? (
                             /* Modelled counts: no pulsing "live" dot, no "Running" claim. */
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                                title="Modeled from qualified saved observations, not a current live report">
+                                title="Modeled From Qualified Saved Observations, Not A Current Live Report">
                                 {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Estimated
                             </span>
                         ) : v._hasPublishedActivity && isMixed ? (
@@ -1304,23 +1326,49 @@ function LiveGamesFeed({
                 handleSelectSuggestion / handleClearSearch were written for — and which was
                 never bound to any input — is now rendered, so the single-venue drill-down
                 (`selectedVenue`) is reachable again. */}
-            <div style={{ marginBottom: 12, padding: '0 16px' }}>
-                <div style={{ position: 'relative', maxWidth: 420, marginLeft: 'auto' }}>
+            <div style={{ marginBottom: 12, padding: '0 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div data-testid="live-games-sort-bar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} role="group" aria-label="Sort Live Venues">
+                    {[
+                        ['distance', 'Nearest'],
+                        ['tables', 'Most Tables'],
+                        ['trust', 'Trust Score'],
+                    ].map(([key, label]) => {
+                        const active = filterSort === key;
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                onClick={() => setInternalFilterSort(key)}
+                                aria-pressed={active ? 'true' : 'false'}
+                                style={{
+                                    minHeight: 36, padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                                    cursor: 'pointer', fontFamily: 'inherit',
+                                    background: active ? 'rgba(53,189,244,0.16)' : 'rgba(255,255,255,0.04)',
+                                    border: active ? '1px solid rgba(53,189,244,0.45)' : '1px solid rgba(255,255,255,0.1)',
+                                    color: active ? '#eaf6ff' : '#9fbacc',
+                                }}
+                            >
+                                {label}
+                            </button>
+                        );
+                    })}
+                </div>
+                <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 420, marginLeft: 'auto' }}>
                     <input
                         type="search"
                         value={searchQuery}
                         onChange={(e) => handleSearchInput(e.target.value)}
                         onFocus={() => { if (searchSuggestions.length > 0) setShowSuggestions(true); }}
                         onBlur={() => { setTimeout(() => setShowSuggestions(false), 150); }}
-                        placeholder="Search venues..."
-                        aria-label="Search live venues"
+                        placeholder="Search Venues..."
+                        aria-label="Search Live Venues"
                         className="lgf-search-input"
                     />
                     {(searchQuery || selectedVenue) && (
                         <button
                             type="button"
                             onClick={handleClearSearch}
-                            aria-label="Clear search"
+                            aria-label="Clear Search"
                             className="lgf-search-clear"
                         >
                             ×
@@ -1461,11 +1509,11 @@ function LiveGamesFeed({
                                 venues={mergedVenues.filter(v => v.latitude && v.longitude)}
                                 userLocation={effectiveLocation}
                                 radiusMiles={filterRadius}
-                                mapEyebrow="Cash game signal grid"
+                                mapEyebrow="Cash Game Signal Grid"
                                 mapTitle="Where Games Usually Run"
                                 mapDetail={globalStats.dataMode === 'live'
-                                    ? 'Current verified reports · select a room for table details'
-                                    : 'Historical estimates are labeled · select a room for source details'}
+                                    ? 'Current Verified Reports · Select A Room For Table Details'
+                                    : 'Historical Estimates Are Labeled · Select A Room For Source Details'}
                             />
                         </div>
                     )}
