@@ -106,20 +106,40 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
       }
       fetchGames();
     }, 20000);
+    let hiddenAt = 0;
     const onVisibilityChange = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
-      if (dirtyGamesRef.current) {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if (dirtyGamesRef.current || wasAway) {
         dirtyGamesRef.current = false;
+        fetchGames();
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted) {
+        dirtyGamesRef.current = false;
+        hiddenAt = 0;
         fetchGames();
       }
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
     return () => {
       clearInterval(interval);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
       }
     };
   }, [pageId, fetchGames]);

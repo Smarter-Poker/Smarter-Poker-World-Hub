@@ -144,6 +144,7 @@ export default async function handler(req, res) {
               .from(BUCKET)
               .upload(storagePath, fileBuffer, {
                   contentType: mimeType,
+                  cacheControl: '31536000',
                   upsert: true,
               });
 

@@ -85786,7 +85786,7 @@
       },
       "persistenceWrites": {
         "localStorage": 1,
-        "sessionStorage": 0,
+        "sessionStorage": 2,
         "inserts": 1,
         "updates": 3,
         "deletes": 0,
@@ -85833,7 +85833,7 @@
         },
         {
           "name": "refreshUser",
-          "line": 106,
+          "line": 111,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85841,7 +85841,7 @@
         },
         {
           "name": "ensureUserProfile",
-          "line": 120,
+          "line": 125,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -85849,7 +85849,7 @@
         },
         {
           "name": "handleVipChange",
-          "line": 299,
+          "line": 366,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85857,7 +85857,7 @@
         },
         {
           "name": "handleProfileUpdate",
-          "line": 318,
+          "line": 390,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85865,7 +85865,7 @@
         },
         {
           "name": "loadAvatar",
-          "line": 433,
+          "line": 505,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -85873,7 +85873,7 @@
         },
         {
           "name": "selectPresetAvatar",
-          "line": 475,
+          "line": 547,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85881,7 +85881,7 @@
         },
         {
           "name": "createCustomAvatar",
-          "line": 497,
+          "line": 569,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85889,7 +85889,7 @@
         },
         {
           "name": "setActiveAvatar",
-          "line": 509,
+          "line": 581,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85897,7 +85897,7 @@
         },
         {
           "name": "setAvatarCosmetics",
-          "line": 570,
+          "line": 642,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85906,14 +85906,14 @@
         {
           "name": "current",
           "line": 80,
-          "references": 33,
+          "references": 34,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "handleFocus",
-          "line": 407,
+          "line": 479,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85921,7 +85921,7 @@
         },
         {
           "name": "dismissWelcomeModal",
-          "line": 596,
+          "line": 668,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85932,7 +85932,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 93,
+          "line": 98,
           "excerpt": "// Only the user-bound, expiring server proof is an offline fallback.",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -85941,7 +85941,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 129,
+          "line": 144,
           "excerpt": "// Fallback: try getSession() if no session was passed",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -85949,7 +85949,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 230,
+          "line": 284,
           "excerpt": "// No session from Supabase — try direct localStorage fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -85957,7 +85957,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 234,
+          "line": 288,
           "excerpt": "console.debug('[AvatarContext] INITIAL_SESSION empty but found user in localStorage fallback:', fallbackUser.email);",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -85965,7 +85965,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 272,
+          "line": 339,
           "excerpt": "// Fallback timeout: if INITIAL_SESSION never fires (edge case), mark as initialized after 5s",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -85973,7 +85973,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 276,
+          "line": 343,
           "excerpt": "console.warn('[AvatarContext] Fallback: marking initialized after timeout');",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -85981,7 +85981,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 442,
+          "line": 514,
           "excerpt": "// NO ACTIVE CUSTOM/PRESET: Fallback to uploaded profile photo",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -129539,7 +129539,7 @@
       "file": "src/contexts/AvatarContext.jsx",
       "writes": {
         "localStorage": 1,
-        "sessionStorage": 0,
+        "sessionStorage": 2,
         "inserts": 1,
         "updates": 3,
         "deletes": 0,
@@ -152396,7 +152396,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -152821,7 +152821,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -153241,7 +153241,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -153779,7 +153779,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -154254,7 +154254,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -154707,7 +154707,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -155077,7 +155077,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -156131,7 +156131,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -156634,7 +156634,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -157182,7 +157182,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -157636,7 +157636,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -158003,7 +158003,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -159823,7 +159823,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -161389,7 +161389,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -162180,7 +162180,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -162602,7 +162602,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -162989,7 +162989,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -164366,7 +164366,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -165035,7 +165035,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -165346,7 +165346,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -165703,7 +165703,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -168543,7 +168543,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -169010,7 +169010,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -169439,7 +169439,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -170002,7 +170002,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -170370,7 +170370,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -170767,7 +170767,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -171451,7 +171451,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -173287,7 +173287,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -177566,7 +177566,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -177840,7 +177840,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -178235,7 +178235,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -178981,7 +178981,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -179816,7 +179816,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -180531,7 +180531,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -180663,7 +180663,7 @@
           "file": "src/contexts/AvatarContext.jsx",
           "writes": {
             "localStorage": 1,
-            "sessionStorage": 0,
+            "sessionStorage": 2,
             "inserts": 1,
             "updates": 3,
             "deletes": 0,
@@ -187912,7 +187912,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 93,
+        "line": 98,
         "excerpt": "// Only the user-bound, expiring server proof is an offline fallback.",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -187922,7 +187922,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 129,
+        "line": 144,
         "excerpt": "// Fallback: try getSession() if no session was passed",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -187931,7 +187931,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 230,
+        "line": 284,
         "excerpt": "// No session from Supabase — try direct localStorage fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -187940,7 +187940,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 234,
+        "line": 288,
         "excerpt": "console.debug('[AvatarContext] INITIAL_SESSION empty but found user in localStorage fallback:', fallbackUser.email);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -187949,7 +187949,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 272,
+        "line": 339,
         "excerpt": "// Fallback timeout: if INITIAL_SESSION never fires (edge case), mark as initialized after 5s",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -187958,7 +187958,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 276,
+        "line": 343,
         "excerpt": "console.warn('[AvatarContext] Fallback: marking initialized after timeout');",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -187967,7 +187967,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 442,
+        "line": 514,
         "excerpt": "// NO ACTIVE CUSTOM/PRESET: Fallback to uploaded profile photo",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -199262,6 +199262,7 @@
         "externalReferenceFiles": [
           "__tests__/events-calendar-ssr-fallback.test.mjs",
           "__tests__/horses-navigation-does-not-trigger-player-writes.test.mjs",
+          "__tests__/phase2-egress-pooling-resume.test.mjs",
           "pages/hub/events-calendar.js",
           "src/contexts/AvatarContext.jsx"
         ]
@@ -206327,7 +206328,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 93,
+        "line": 98,
         "excerpt": "// Only the user-bound, expiring server proof is an offline fallback.",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -206337,7 +206338,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 129,
+        "line": 144,
         "excerpt": "// Fallback: try getSession() if no session was passed",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -206346,7 +206347,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 230,
+        "line": 284,
         "excerpt": "// No session from Supabase — try direct localStorage fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -206355,7 +206356,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 234,
+        "line": 288,
         "excerpt": "console.debug('[AvatarContext] INITIAL_SESSION empty but found user in localStorage fallback:', fallbackUser.email);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -206364,7 +206365,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 272,
+        "line": 339,
         "excerpt": "// Fallback timeout: if INITIAL_SESSION never fires (edge case), mark as initialized after 5s",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -206373,7 +206374,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 276,
+        "line": 343,
         "excerpt": "console.warn('[AvatarContext] Fallback: marking initialized after timeout');",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -206382,7 +206383,7 @@
       {
         "file": "src/contexts/AvatarContext.jsx",
         "kind": "FALLBACK",
-        "line": 442,
+        "line": 514,
         "excerpt": "// NO ACTIVE CUSTOM/PRESET: Fallback to uploaded profile photo",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -217677,6 +217678,7 @@
         "externalReferenceFiles": [
           "__tests__/events-calendar-ssr-fallback.test.mjs",
           "__tests__/horses-navigation-does-not-trigger-player-writes.test.mjs",
+          "__tests__/phase2-egress-pooling-resume.test.mjs",
           "pages/hub/events-calendar.js",
           "src/contexts/AvatarContext.jsx"
         ]

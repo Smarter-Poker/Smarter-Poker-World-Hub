@@ -126,6 +126,7 @@ export default async function handler(req, res) {
         const maxCount = Math.max(...hours.map(h => h.count), 1);
         const peakHour = hours.reduce((max, h) => h.count > max.count ? h : max, hours[0]);
 
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
         return res.status(200).json({
             success: true,
             hours,
