@@ -119,6 +119,8 @@ export default async function handler(req, res) {
 
   const rawVenueId = Array.isArray(req.query.venue_id) ? req.query.venue_id[0] : req.query.venue_id;
   const rawVenueIds = Array.isArray(req.query.venue_ids) ? req.query.venue_ids[0] : req.query.venue_ids;
+  const rawSeriesIds = Array.isArray(req.query.series_ids) ? req.query.series_ids[0] : req.query.series_ids;
+  const rawEventIds = Array.isArray(req.query.event_ids) ? req.query.event_ids[0] : req.query.event_ids;
   const rawStart = Array.isArray(req.query.start) ? req.query.start[0] : req.query.start;
   const rawEnd = Array.isArray(req.query.end) ? req.query.end[0] : req.query.end;
 
@@ -129,11 +131,36 @@ export default async function handler(req, res) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  if (idTokens.length === 0 || idTokens.length > MAX_VENUE_IDS || idTokens.some((t) => !/^\d{1,9}$/.test(t))) {
+  const seriesTokens = rawSeriesIds
+    ? String(rawSeriesIds).split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
+
+  const eventFilterSet = rawEventIds
+    ? new Set(String(rawEventIds).split(',').map((s) => s.trim()).filter(Boolean).slice(0, 80))
+    : null;
+
+  const hasVenueMode = idTokens.length > 0;
+  const hasSeriesMode = !hasVenueMode && seriesTokens.length > 0;
+
+  if (!hasVenueMode && !hasSeriesMode) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({
+      success: false,
+      error: `Provide 1 to ${MAX_VENUE_IDS} numeric venue_id or venue_ids values, or series_ids`,
+    });
+  }
+  if (hasVenueMode && (idTokens.length > MAX_VENUE_IDS || idTokens.some((t) => !/^\d{1,9}$/.test(t)))) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(400).json({
       success: false,
       error: `Provide 1 to ${MAX_VENUE_IDS} numeric venue_id or venue_ids values`,
+    });
+  }
+  if (hasSeriesMode && (seriesTokens.length > 6 || seriesTokens.some((t) => !/^\d{1,9}$/.test(t)))) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({
+      success: false,
+      error: 'Provide 1 to 6 numeric series_ids values',
     });
   }
   if (rawStart && !ISO_DATE_RE.test(String(rawStart).trim())) {
@@ -143,6 +170,99 @@ export default async function handler(req, res) {
   if (rawEnd && !ISO_DATE_RE.test(String(rawEnd).trim())) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(400).json({ success: false, error: 'end must be YYYY-MM-DD' });
+  }
+
+  if (hasSeriesMode) {
+    const seriesIds = [...new Set(seriesTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, 6);
+    try {
+      const sb = getSupabase();
+      const { data: seriesRows, error: sErr } = await sb
+        .from('poker_series')
+        .select('id, series_uid, series_name, venue_name, city, state, start_date, end_date, is_suppressed')
+        // in-list: bounded max 6 series IDs
+        .in('id', seriesIds.slice(0, 6));
+      if (sErr) throw sErr;
+      const activeSeries = (seriesRows || []).filter((s) => !s.is_suppressed);
+      if (activeSeries.length === 0) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(404).json({ success: false, error: 'No active series found' });
+      }
+      const seriesUids = activeSeries.map((s) => s.series_uid).filter(Boolean).slice(0, 6);
+      let rawEvts = [];
+      if (seriesUids.length > 0) {
+        const { data: evRows, error: evErr } = await sb
+          .from('poker_events')
+          .select('id, event_number, event_name, start_date, start_time, buy_in, guarantee, game_type, series_uid, venue_name')
+          // in-list: bounded max 6 series UIDs
+          .in('series_uid', seriesUids.slice(0, 6))
+          .order('start_date', { ascending: true })
+          .limit(300);
+        if (evErr) throw evErr;
+        rawEvts = Array.isArray(evRows) ? evRows : [];
+      }
+      const seriesByUid = new Map(activeSeries.map((s) => [String(s.series_uid), s]));
+      const venuesById = new Map();
+      const normalized = rawEvts
+        .filter((ev) => {
+          if (!eventFilterSet || eventFilterSet.size === 0) return true;
+          const idMatch = ev.id != null && eventFilterSet.has(String(ev.id));
+          const numMatch = ev.event_number != null && eventFilterSet.has(String(ev.event_number));
+          return idMatch || numMatch;
+        })
+        .map((ev, idx) => {
+          const parent = seriesByUid.get(String(ev.series_uid)) || activeSeries[0];
+          const synthVenueId = Number(parent.id) || (idx + 1);
+          if (!venuesById.has(synthVenueId)) {
+            venuesById.set(synthVenueId, {
+              id: synthVenueId,
+              name: ev.venue_name || parent.venue_name || parent.series_name || 'Poker Series',
+              city: parent.city || '',
+              state: parent.state || '',
+              timezone: 'America/New_York',
+            });
+          }
+          return {
+            id: ev.id || `series-${parent.id}-${ev.event_number || idx}`,
+            venue_id: synthVenueId,
+            event_date: ev.start_date ? String(ev.start_date).slice(0, 10) : (parent.start_date ? String(parent.start_date).slice(0, 10) : null),
+            start_time: ev.start_time || null,
+            buy_in: ev.buy_in ?? null,
+            guaranteed: ev.guarantee ?? null,
+            game_type: ev.game_type || 'NLH',
+            tournament_name: ev.event_name || `${parent.series_name} Event ${ev.event_number || idx + 1}`,
+          };
+        })
+        .filter((ev) => Boolean(ev.event_date));
+
+      const calName = activeSeries.length === 1
+        ? `${activeSeries[0].series_name} Itinerary`
+        : `Smarter.Poker Series Itinerary (${activeSeries.length} Series)`;
+      const etagHash = crypto
+        .createHash('sha256')
+        .update(JSON.stringify({
+          calName,
+          seriesIds,
+          eventFilter: eventFilterSet ? [...eventFilterSet].sort() : null,
+          events: normalized.slice(0, MAX_EVENTS).map((t) => [t.id, t.event_date, t.start_time, t.buy_in, t.guaranteed, t.tournament_name]),
+        }))
+        .digest('hex')
+        .slice(0, 24);
+      const etag = `W/"cal-s-${etagHash}"`;
+      res.setHeader('ETag', etag);
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=7200');
+      if (req.headers['if-none-match'] === etag) {
+        return res.status(304).end();
+      }
+      const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: normalized });
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-itinerary.ics"');
+      return res.status(200).send(ics);
+    } catch (err) {
+      console.warn('[calendar-feed] Series itinerary error:', err?.message || err);
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(503).json({ success: false, error: 'Calendar feed temporarily unavailable' });
+    }
   }
 
   const venueIds = [...new Set(idTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, MAX_VENUE_IDS);

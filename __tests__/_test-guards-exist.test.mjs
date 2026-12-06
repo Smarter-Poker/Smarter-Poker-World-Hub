@@ -72,6 +72,7 @@ import './pnm-round5-hardening.law.test.mjs';
 import './pnm-forensic-hardening.law.test.mjs';
 import './pnm-r6-complete-hardening.law.test.mjs';
 import './pnm-phase2-every-page-hardening.law.test.mjs';
+import './pnm-phase3-speed-search-ux-hardening.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';

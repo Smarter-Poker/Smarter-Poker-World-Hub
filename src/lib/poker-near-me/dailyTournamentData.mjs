@@ -348,7 +348,7 @@ export function isValidIsoMonth(value) {
  */
 export async function fetchAllRows(
   buildQuery,
-  { pageSize = DAILY_TOURNAMENT_PAGE_SIZE, maxRows = DAILY_TOURNAMENT_MAX_ROWS } = {},
+  { pageSize = DAILY_TOURNAMENT_PAGE_SIZE, maxRows = DAILY_TOURNAMENT_MAX_ROWS, concurrency = 1 } = {},
 ) {
   if (typeof buildQuery !== 'function') throw new TypeError('buildQuery must be a function');
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) {
@@ -358,18 +358,47 @@ export async function fetchAllRows(
     throw new RangeError('maxRows must be an integer at least as large as pageSize');
   }
 
+  const waveSize = Number.isInteger(concurrency) && concurrency > 1 ? Math.min(concurrency, 6) : 1;
   const rows = [];
   let pagesFetched = 0;
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const upper = Math.min(offset + pageSize, maxRows) - 1;
-    const { data, error } = await buildQuery().range(offset, upper);
-    pagesFetched += 1;
-    if (error) return { rows: [], error, truncated: false, pagesFetched };
 
-    const page = Array.isArray(data) ? data : [];
-    rows.push(...page);
-    if (page.length < upper - offset + 1) {
-      return { rows, error: null, truncated: false, pagesFetched };
+  if (waveSize === 1) {
+    for (let offset = 0; offset < maxRows; offset += pageSize) {
+      const upper = Math.min(offset + pageSize, maxRows) - 1;
+      const { data, error } = await buildQuery().range(offset, upper);
+      pagesFetched += 1;
+      if (error) return { rows: [], error, truncated: false, pagesFetched };
+
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < upper - offset + 1) {
+        return { rows, error: null, truncated: false, pagesFetched };
+      }
+    }
+    return { rows, error: null, truncated: true, pagesFetched };
+  }
+
+  for (let baseOffset = 0; baseOffset < maxRows; baseOffset += pageSize * waveSize) {
+    const waveRanges = [];
+    for (let i = 0; i < waveSize; i += 1) {
+      const offset = baseOffset + i * pageSize;
+      if (offset >= maxRows) break;
+      const upper = Math.min(offset + pageSize, maxRows) - 1;
+      waveRanges.push({ offset, upper, expected: upper - offset + 1 });
+    }
+    const results = await Promise.all(
+      waveRanges.map(({ offset, upper }) => buildQuery().range(offset, upper)),
+    );
+    pagesFetched += results.length;
+
+    for (let i = 0; i < results.length; i += 1) {
+      const { data, error } = results[i] || {};
+      if (error) return { rows: [], error, truncated: false, pagesFetched };
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < waveRanges[i].expected) {
+        return { rows, error: null, truncated: false, pagesFetched };
+      }
     }
   }
 

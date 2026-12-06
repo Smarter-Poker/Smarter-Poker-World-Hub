@@ -39,6 +39,14 @@ const FILTERS = [
   ['stale', 'Stale sources'],
 ];
 
+const MISSING_FIELD_FILTERS = [
+  ['all', 'All Missing Fields'],
+  ['photo', 'Missing Photo'],
+  ['phone', 'Missing Phone'],
+  ['website', 'Missing Website'],
+  ['hours', 'Missing Hours'],
+];
+
 function readAccessToken() {
   try {
     return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
@@ -85,6 +93,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
     ? { loading: false, error: '', ...previewQueue }
     : { loading: true, error: '', summary: null, issues: [], recentCorrections: [], recentEnrichments: [], recentRetirements: [], pagination: null, generatedAt: null });
   const [status, setStatus] = useState('all');
+  const [missingFieldFilter, setMissingFieldFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(formFromIssue(null));
@@ -139,13 +148,27 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
 
   const visibleIssues = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!previewQueue) return state.issues;
-    return state.issues.filter((issue) => {
-      if (status !== 'all' && !(issue.issue_types || [issue.issue_type]).includes(status)) return false;
-      if (!term) return true;
-      return [issue.id, issue.name, issue.address, issue.city, issue.state].some((value) => String(value ?? '').toLowerCase().includes(term));
+    const base = !previewQueue
+      ? state.issues
+      : state.issues.filter((issue) => {
+          if (status !== 'all' && !(issue.issue_types || [issue.issue_type]).includes(status)) return false;
+          if (!term) return true;
+          return [issue.id, issue.name, issue.address, issue.city, issue.state].some((value) => String(value ?? '').toLowerCase().includes(term));
+        });
+    if (missingFieldFilter === 'all') return base;
+    return base.filter((issue) => {
+      const fields = Array.isArray(issue?.missing_fields)
+        ? issue.missing_fields.map((f) => String(f || '').toLowerCase())
+        : [];
+      if (missingFieldFilter === 'photo') {
+        return fields.some((f) => f.includes('photo') || f.includes('logo') || f.includes('image')) || (!issue.profile_photo_url && !issue.cover_photo_url && !issue.logo_url);
+      }
+      if (missingFieldFilter === 'phone') return fields.includes('phone') || !issue.phone;
+      if (missingFieldFilter === 'website') return fields.includes('website') || !issue.website;
+      if (missingFieldFilter === 'hours') return fields.some((f) => f.includes('hour')) || (!issue.hours && !issue.hours_weekday);
+      return true;
     });
-  }, [previewQueue, search, state.issues, status]);
+  }, [previewQueue, search, state.issues, status, missingFieldFilter]);
 
   function selectIssue(issue) {
     setSelected(issue);
@@ -334,6 +357,23 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
             <button type="button" className={styles.refresh} onClick={() => loadQueue({ preserveSelection: true })} disabled={state.loading}>Reload Queue</button>
             {!previewQueue && <button type="button" className={styles.refresh} onClick={refreshIndex} disabled={saving}>Rescan Registry</button>}
           </div>
+          {(status === 'all' || status === 'incomplete') && (
+            <div className={styles.toolbar} style={{ marginTop: '-6px' }} role="group" aria-label="Filter by missing directory fields">
+              <div className={styles.segmented}>
+                {MISSING_FIELD_FILTERS.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={missingFieldFilter === value ? styles.activeSegment : ''}
+                    onClick={() => setMissingFieldFilter(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <a className={styles.refresh} href="/admin/venue-reports?tab=hygiene">Open Hygiene Audit ↗</a>
+            </div>
+          )}
 
           {state.error && <div className={styles.error} role="alert">{state.error}</div>}
           {notice && <div className={styles.notice} role="status">{notice}</div>}
