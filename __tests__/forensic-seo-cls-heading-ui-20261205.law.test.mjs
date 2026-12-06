@@ -167,3 +167,15 @@ test('Law 5: Phase 6 Forensic CLS & UI Live Canary validates all 3 production ch
   assert.equal(res.passed, 3);
   assert.equal(res.total, 3);
 });
+
+test('Law 6: PrintScheduleButton meets 44px touch target and footer visual spec maps archive [page] routes cleanly', () => {
+  const printBtn = read('src/components/poker-near-me/PrintScheduleButton.jsx');
+  assert.match(printBtn, /minHeight:\s*['"]44px['"]/, 'PrintScheduleButton must enforce >= 44px touch target height');
+  assert.doesNotMatch(printBtn, /minHeight:\s*['"]38px['"]/, 'PrintScheduleButton must not regress to 38px height');
+
+  const footerSpec = read('e2e/global-footer-visual.spec.ts');
+  assert.match(footerSpec, /page:\s*['"]2['"]/, 'global-footer-visual.spec.ts must provide numeric page sample');
+  assert.match(footerSpec, /['"]\/hub\/news\/archive\/\[page\]['"]:\s*['"]\/hub\/news\/archive\/2['"]/);
+  assert.match(footerSpec, /['"]\/hub\/video-library\/archive\/\[page\]['"]:\s*['"]\/hub\/video-library\/archive\/2['"]/);
+  assert.match(footerSpec, /async function archivePageFooterSample\(/);
+});
