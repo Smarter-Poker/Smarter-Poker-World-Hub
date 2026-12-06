@@ -129,7 +129,7 @@ function SourcePanel({ name, data }) {
             const tone = BADGE_TONES[badge.tone] || BADGE_TONES.info;
             return (
               <span key={badge.key} style={{
-                padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 700,
+                padding: '2px 8px', borderRadius: 5, fontSize: 12, fontWeight: 700,
                 color: tone.color, background: tone.bg, border: `1px solid ${tone.border}`,
               }}>
                 {badge.label}
@@ -411,7 +411,7 @@ export default function ScraperHealthDashboard() {
                         {col.tours_tracked != null ? ` · ${Number(col.tours_tracked).toLocaleString()} Tracked` : ''}
                       </div>
                       {Array.isArray(col.tours_in_error) && col.tours_in_error.length > 0 && (
-                        <div style={{ marginTop: 4, fontSize: 11, color: '#9fd8ff', fontWeight: 600 }}>
+                        <div style={{ marginTop: 4, fontSize: 12, color: '#9fd8ff', fontWeight: 600 }}>
                           Error Tours: {col.tours_in_error.join(', ')}
                         </div>
                       )}
@@ -516,7 +516,7 @@ export default function ScraperHealthDashboard() {
                           const tone = BADGE_TONES[badge.tone] || BADGE_TONES.info;
                           return (
                             <span key={badge.key} style={{
-                              padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 700,
+                              padding: '2px 8px', borderRadius: 5, fontSize: 12, fontWeight: 700,
                               color: tone.color, background: tone.bg, border: `1px solid ${tone.border}`,
                             }}>
                               {badge.label}
