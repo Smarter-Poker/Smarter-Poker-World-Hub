@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { lessonHasFeltSpot } from '../../src/components/training/academy/labs/feltLabSpotLessons.js';
 import { expect } from '@playwright/test';
 import { ALL_COURSES, ALL_LESSONS, getPhaseById } from '../../src/content/academy/curriculum.js';
 import { getTransferExample } from '../../src/content/academy/transferExamples.js';
@@ -184,6 +185,13 @@ export async function exerciseLesson(page, meta, record, verifiedWidgets = new S
   await disclosure.locator('summary').tap();
   await learnIdeasAndStartPractice(reader, lesson);
   await expect(steps.getByRole('button', { name: 'Practice', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if (lessonHasFeltSpot(meta.id)) {
+    // A lesson with a matching practice-pack hand offers it from its practice step.
+    const spot = reader.getByRole('link', { name: 'Practice This Spot At The Table', exact: true });
+    await expect(spot).toBeVisible();
+    assert.match(await spot.getAttribute('href'), new RegExp('spot=' + meta.id + '$'));
+    record.tableSpotLink = true;
+  }
   const widget = reader.locator('[aria-label="Lesson activities" i] section[aria-label]').first();
   await expect(widget).toBeVisible();
   const answers = openingPracticeAnswers[meta.id];

@@ -233,6 +233,7 @@ const GlobalNotificationPrompt = dynamic(
   () => import('../src/components/ui/GlobalNotificationPrompt'),
   { ssr: false, loading: () => null }
 );
+const PassportVisit = dynamic(() => import('../src/components/rewards/PassportVisit'), { ssr: false, loading: () => null });
 const WorldHubVisitTracker = dynamic(() => import('../src/world/WorldHubVisitTracker'), {
   ssr: false,
   loading: () => null,
@@ -1465,6 +1466,7 @@ export default function App({ Component, pageProps }) {
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat />}
+                                  {automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>

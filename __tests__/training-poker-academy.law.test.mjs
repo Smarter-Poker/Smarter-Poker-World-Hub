@@ -1778,11 +1778,11 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   }
 });
 
-test('the first seven worked-example clips include synchronized captions, transcripts and course placements', () => {
+test('the twelve worked-example clips include synchronized captions, transcripts, course placements, and 100% Phase 1-2 coverage', () => {
   const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
   const seenLessons = new Set();
-  assert.equal(clips.length, 7);
-  assert.equal(new Set(clips.map(clip => clip.slug)).size, 7);
+  assert.equal(clips.length, 12);
+  assert.equal(new Set(clips.map(clip => clip.slug)).size, 12);
   for (const clip of clips) {
     assert.ok(clip.seconds > 0 && clip.seconds <= 60);
     assert.ok(clip.lessons.length > 0);
@@ -1814,6 +1814,14 @@ test('the first seven worked-example clips include synchronized captions, transc
       return lines.join(' ');
     });
     assert.equal(words.join(' '), clip.transcript.join(' '), clip.slug + ' transcript matches captions');
+  }
+  for (let phase = 1; phase <= 2; phase += 1) {
+    for (let course = 1; course <= 4; course += 1) {
+      for (let num = 1; num <= 5; num += 1) {
+        const lessonId = `lesson-${phase}-${course}-${num}`;
+        assert.ok(seenLessons.has(lessonId), `${lessonId} must be covered by a worked-example clip`);
+      }
+    }
   }
 });
 

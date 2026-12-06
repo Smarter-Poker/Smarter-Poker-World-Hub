@@ -32,6 +32,7 @@ import {
 import { buildAcademyStudyDataExport } from '../../../lib/academy/masteryIntelligence';
 import {
   downloadTextFile,
+  resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { syncAcademyExtendedState } from '../../../lib/academy/studyNotesSync';
@@ -240,6 +241,24 @@ export default function AcademyStudyDataDrawer({
   const activeLang = SUPPORTED_ACADEMY_LANGS.includes(prefs.lingoLang)
     ? prefs.lingoLang
     : 'en';
+  const activeDeckStyle = resolveAcademyDeckStyle(prefs);
+  const deckOptions = [
+    {
+      id: '4color',
+      label: '4-Color Standard',
+      patch: { fourColorDeck: true, colorBlindDeck: false },
+    },
+    {
+      id: '2color',
+      label: '2-Color Classic',
+      patch: { fourColorDeck: false, colorBlindDeck: false },
+    },
+    {
+      id: 'colorblind',
+      label: 'Color-Blind Safe',
+      patch: { fourColorDeck: true, colorBlindDeck: true },
+    },
+  ];
 
   const drawerNode = (
     <div
@@ -372,8 +391,68 @@ export default function AcademyStudyDataDrawer({
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
               <Globe size={16} color="#00D4FF" aria-hidden="true" />
               <h3 id="study-drawer-a11y-h" style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#F8FAFC' }}>
-                Language Preferences
+                Card Deck &amp; Language Preferences
               </h3>
+            </div>
+
+            {/* Card Deck Style Selector (4-Color Standard / 2-Color Classic / Color-Blind Safe) */}
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 6,
+                background: '#0B1220',
+                border: '1px solid rgba(148, 163, 184, 0.2)',
+                display: 'grid',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <SlidersHorizontal size={14} color="#00D4FF" aria-hidden="true" />
+                <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>
+                  Card Deck Style
+                </strong>
+              </div>
+              <span style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.4 }}>
+                Syncs Across Poker Academy Lessons, Practice Tables, Exams, And Club Arena.
+              </span>
+              <div
+                role="group"
+                aria-label="Card Deck Style"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {deckOptions.map((opt) => {
+                  const active = activeDeckStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleUpdatePref(opt.patch)}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 10px',
+                        borderRadius: 6,
+                        border: active
+                          ? '1px solid #00D4FF'
+                          : '1px solid rgba(148, 163, 184, 0.28)',
+                        background: active
+                          ? 'rgba(0, 212, 255, 0.16)'
+                          : 'rgba(255, 255, 255, 0.04)',
+                        color: active ? '#E0F2FE' : '#CBD5E1',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Poker Lingo Language Selector (English / Español / Português) */}
@@ -411,7 +490,7 @@ export default function AcademyStudyDataDrawer({
                       aria-pressed={active}
                       onClick={() => handleUpdatePref({ lingoLang: code })}
                       style={{
-                        minHeight: 40,
+                        minHeight: 44,
                         padding: '0 8px',
                         borderRadius: 6,
                         border: active

@@ -42,6 +42,7 @@ import {
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import {
   useAcademyPrefs,
+  resolveAcademyDeckStyle,
   recordGuestFeltLabHand,
 } from '../../../../lib/academy/academyPrefs';
 import { trainingSounds } from '../../../../utils/trainingSounds';
@@ -530,6 +531,7 @@ export default function FeltLabPracticeTable({
   const router = useRouter();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [prefs, updatePrefs] = useAcademyPrefs();
+  const activeDeckStyle = resolveAcademyDeckStyle(prefs);
   const arenaTheme = useClubArenaTableTheme('NLH');
   const clampedInit = Math.min(6, Math.max(1, Number(initialTier) || 1));
   const [tier, setTier] = useState(clampedInit);
@@ -2423,20 +2425,30 @@ export default function FeltLabPracticeTable({
 
             <button
               type="button"
-              aria-pressed={prefs.fourColorDeck}
-              aria-label="Toggle 4-Color Deck"
-              onClick={() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck })}
+              aria-pressed={activeDeckStyle !== '2color'}
+              aria-label="Cycle Card Deck Style"
+              onClick={() => {
+                if (activeDeckStyle === '4color') {
+                  updatePrefs({ fourColorDeck: false, colorBlindDeck: false });
+                } else if (activeDeckStyle === '2color') {
+                  updatePrefs({ fourColorDeck: true, colorBlindDeck: true });
+                } else {
+                  updatePrefs({ fourColorDeck: true, colorBlindDeck: false });
+                }
+              }}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '5px 10px',
                 borderRadius: 6,
-                border: prefs.fourColorDeck
-                  ? '1px solid rgba(74, 222, 128, 0.5)'
-                  : '1px solid rgba(148, 163, 184, 0.32)',
-                background: prefs.fourColorDeck
-                  ? 'rgba(74, 222, 128, 0.14)'
-                  : 'rgba(15, 23, 42, 0.7)',
-                color: prefs.fourColorDeck ? '#86EFAC' : '#CBD5E1',
+                border:
+                  activeDeckStyle !== '2color'
+                    ? '1px solid rgba(74, 222, 128, 0.5)'
+                    : '1px solid rgba(148, 163, 184, 0.32)',
+                background:
+                  activeDeckStyle !== '2color'
+                    ? 'rgba(74, 222, 128, 0.14)'
+                    : 'rgba(15, 23, 42, 0.7)',
+                color: activeDeckStyle !== '2color' ? '#86EFAC' : '#CBD5E1',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -2447,10 +2459,16 @@ export default function FeltLabPracticeTable({
             >
               <Palette
                 size={14}
-                color={prefs.fourColorDeck ? '#4ADE80' : '#94A3B8'}
+                color={activeDeckStyle !== '2color' ? '#4ADE80' : '#94A3B8'}
                 aria-hidden="true"
               />
-              <span>{prefs.fourColorDeck ? '4-Color Deck: ON' : '4-Color Deck'}</span>
+              <span>
+                {activeDeckStyle === 'colorblind'
+                  ? 'Color-Blind Safe'
+                  : activeDeckStyle === '4color'
+                    ? '4-Color Deck: ON'
+                    : '2-Color Deck'}
+              </span>
             </button>
 
             {!isOrbitMode && !isPackMode && tier <= 2 ? (
@@ -3058,7 +3076,7 @@ export default function FeltLabPracticeTable({
               simpleMode
               variant={hand.variant === 'plo' ? 'plo' : 'nlh'}
               stakesDisplay={stackUnit}
-              deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
+              deckStyle={resolveAcademyDeckStyle(prefs)}
               street={foldedOnStreet || street}
               heroPosition={hand.heroPos}
               dealerPosition={activeButtonPos}
@@ -3760,6 +3778,7 @@ export default function FeltLabPracticeTable({
                     formatAmount={formatAmount}
                     cardBackUrl={arenaTheme?.cardBackUrl}
                     fourColorDeck={prefs.fourColorDeck}
+                    deckStyle={resolveAcademyDeckStyle(prefs)}
                   />
                 )}
 
