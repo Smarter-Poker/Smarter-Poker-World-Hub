@@ -39,7 +39,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -350,6 +350,7 @@ function extractShellScriptSiblings(scriptFile, source, trackedSet) {
 export function validateVercelIgnoreTree({
   allTrackedFiles,
   readFile,
+  prefetchFiles = null,
   repoRoot = null,
   maxUploadFiles = MAX_VERCEL_UPLOAD_FILES,
 }) {
@@ -370,6 +371,17 @@ export function validateVercelIgnoreTree({
         },
       ],
     };
+  }
+
+  if (typeof prefetchFiles === 'function') {
+    const coreFiles = [
+      '.vercelignore',
+      'package.json',
+      'vercel.json',
+      'scripts/art/store-headers.manifest.json',
+      'next.config.js',
+    ].filter((rel) => trackedSet.has(rel));
+    if (coreFiles.length > 0) prefetchFiles(coreFiles);
   }
 
   const vercelignoreText = readFile('.vercelignore');
@@ -466,38 +478,45 @@ export function validateVercelIgnoreTree({
   };
 
   while (buildQueue.length > 0) {
-    const current = buildQueue.shift();
-    let src = '';
-    try {
-      src = readFile(current);
-    } catch {
-      continue;
+    const wave = buildQueue.splice(0, buildQueue.length);
+    if (typeof prefetchFiles === 'function') {
+      const readableWave = wave.filter((rel) => rel.endsWith('.sh') || CODE_EXT_RE.test(rel));
+      if (readableWave.length > 0) prefetchFiles(readableWave);
     }
 
-    if (current.endsWith('.sh')) {
-      for (const dep of extractShellScriptSiblings(current, src, trackedSet)) {
-        if (isIgnored(dep)) {
-          recordIgnoredImport(current, dep, dep, 'build');
-        }
-        if (!buildSeen.has(dep)) {
-          buildSeen.add(dep);
-          buildQueue.push(dep);
-        }
+    for (const current of wave) {
+      let src = '';
+      try {
+        src = readFile(current);
+      } catch {
+        continue;
       }
-      continue;
-    }
 
-    if (!CODE_EXT_RE.test(current)) continue;
-
-    for (const spec of extractLocalImportSpecifiers(src)) {
-      const target = resolveTrackedSpecifier(current, spec, trackedSet);
-      if (!target) continue;
-      if (isIgnored(target)) {
-        recordIgnoredImport(current, spec, target, 'build');
+      if (current.endsWith('.sh')) {
+        for (const dep of extractShellScriptSiblings(current, src, trackedSet)) {
+          if (isIgnored(dep)) {
+            recordIgnoredImport(current, dep, dep, 'build');
+          }
+          if (!buildSeen.has(dep)) {
+            buildSeen.add(dep);
+            buildQueue.push(dep);
+          }
+        }
+        continue;
       }
-      if (!buildSeen.has(target)) {
-        buildSeen.add(target);
-        buildQueue.push(target);
+
+      if (!CODE_EXT_RE.test(current)) continue;
+
+      for (const spec of extractLocalImportSpecifiers(src)) {
+        const target = resolveTrackedSpecifier(current, spec, trackedSet);
+        if (!target) continue;
+        if (isIgnored(target)) {
+          recordIgnoredImport(current, spec, target, 'build');
+        }
+        if (!buildSeen.has(target)) {
+          buildSeen.add(target);
+          buildQueue.push(target);
+        }
       }
     }
   }
@@ -508,6 +527,11 @@ export function validateVercelIgnoreTree({
     const top = rel.split('/')[0];
     return APP_SOURCE_ROOTS.includes(top) && CODE_EXT_RE.test(rel);
   });
+
+  if (typeof prefetchFiles === 'function') {
+    const readableAppFiles = appFiles.filter((rel) => !isIgnored(rel));
+    if (readableAppFiles.length > 0) prefetchFiles(readableAppFiles);
+  }
 
   for (const appFile of appFiles) {
     if (isIgnored(appFile)) {
@@ -631,6 +655,92 @@ export function validateWorkingTree(repoRoot, { maxUploadFiles = MAX_VERCEL_UPLO
   });
 }
 
+const GIT_CAT_FILE_BATCH_SIZE = 500;
+const GIT_CAT_FILE_MAX_BUFFER = 128 * 1024 * 1024;
+
+/**
+ * Batch-reads Git blobs by OID using `git cat-file --batch` (binary-safe
+ * length-prefixed parsing) instead of spawning one `git cat-file -p` per file.
+ */
+export function batchReadGitBlobs(repoRoot, oids, cache = new Map()) {
+  const uniqueMissing = [];
+  const seen = new Set();
+  for (const oid of oids) {
+    if (!oid || cache.has(oid) || seen.has(oid)) continue;
+    seen.add(oid);
+    uniqueMissing.push(oid);
+  }
+  if (uniqueMissing.length === 0) return cache;
+
+  for (let start = 0; start < uniqueMissing.length; start += GIT_CAT_FILE_BATCH_SIZE) {
+    const chunk = uniqueMissing.slice(start, start + GIT_CAT_FILE_BATCH_SIZE);
+    const res = spawnSync('git', ['cat-file', '--batch'], {
+      cwd: repoRoot,
+      input: `${chunk.join('\n')}\n`,
+      maxBuffer: GIT_CAT_FILE_MAX_BUFFER,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    if (res.error) throw res.error;
+    if (res.status !== 0) {
+      const stderr = res.stderr ? res.stderr.toString('utf8').trim() : '';
+      throw new Error(`git cat-file --batch failed (exit ${res.status}): ${stderr}`);
+    }
+
+    const buf = res.stdout;
+    let offset = 0;
+    while (offset < buf.length) {
+      const nlIdx = buf.indexOf(0x0a, offset);
+      if (nlIdx === -1) break;
+      const header = buf.subarray(offset, nlIdx).toString('utf8');
+      offset = nlIdx + 1;
+      if (!header) continue;
+      if (header.endsWith(' missing')) continue;
+
+      const firstSpace = header.indexOf(' ');
+      const secondSpace = firstSpace === -1 ? -1 : header.indexOf(' ', firstSpace + 1);
+      if (firstSpace === -1 || secondSpace === -1) {
+        throw new Error(`Unexpected git cat-file --batch header: ${header}`);
+      }
+      const oid = header.slice(0, firstSpace);
+      const size = Number(header.slice(secondSpace + 1));
+      if (!Number.isFinite(size) || size < 0 || offset + size > buf.length) {
+        throw new Error(`Invalid git cat-file --batch payload size for ${oid}: ${header}`);
+      }
+      cache.set(oid, buf.subarray(offset, offset + size).toString('utf8'));
+      offset += size;
+      // Git emits a trailing LF after each object's payload.
+      if (offset < buf.length && buf[offset] === 0x0a) {
+        offset += 1;
+      }
+    }
+  }
+
+  return cache;
+}
+
+/**
+ * Lists all files and blob OIDs in a Git tree with a single `git ls-tree -r -z`.
+ */
+function listTreeEntries(repoRoot, treeSha) {
+  const stdout = gitExec(repoRoot, ['ls-tree', '-r', '-z', treeSha]).stdout;
+  const allFiles = [];
+  const pathToOid = new Map();
+  for (const entry of stdout.split('\0')) {
+    if (!entry) continue;
+    const tabIdx = entry.indexOf('\t');
+    if (tabIdx === -1) continue;
+    const meta = entry.slice(0, tabIdx);
+    const relPath = entry.slice(tabIdx + 1);
+    if (!relPath) continue;
+    allFiles.push(relPath);
+    const parts = meta.split(' ');
+    if (parts[1] === 'blob' && parts[2]) {
+      pathToOid.set(relPath, parts[2]);
+    }
+  }
+  return { allFiles, pathToOid };
+}
+
 export function validateSimulatedMerge(
   repoRoot,
   baseRef,
@@ -678,21 +788,39 @@ export function validateSimulatedMerge(
   }
 
   const mergedTreeSha = firstLine;
-  const allMergedFiles = gitExec(repoRoot, ['ls-tree', '-r', '-z', '--name-only', mergedTreeSha])
-    .stdout.split('\0')
-    .filter(Boolean);
+  const { allFiles: allMergedFiles, pathToOid } = listTreeEntries(repoRoot, mergedTreeSha);
 
-  const blobCache = new Map();
+  const oidCache = new Map();
+  const fallbackCache = new Map();
+  const prefetchFiles = (paths) => {
+    const oids = [];
+    for (const rel of paths) {
+      const oid = pathToOid.get(rel);
+      if (oid && !oidCache.has(oid)) oids.push(oid);
+    }
+    if (oids.length > 0) {
+      batchReadGitBlobs(repoRoot, oids, oidCache);
+    }
+  };
   const readBlob = (rel) => {
-    if (blobCache.has(rel)) return blobCache.get(rel);
+    const oid = pathToOid.get(rel);
+    if (oid) {
+      if (!oidCache.has(oid)) {
+        batchReadGitBlobs(repoRoot, [oid], oidCache);
+      }
+      const cached = oidCache.get(oid);
+      if (cached !== undefined) return cached;
+    }
+    if (fallbackCache.has(rel)) return fallbackCache.get(rel);
     const content = gitExec(repoRoot, ['cat-file', '-p', `${mergedTreeSha}:${rel}`]).stdout;
-    blobCache.set(rel, content);
+    fallbackCache.set(rel, content);
     return content;
   };
 
   const result = validateVercelIgnoreTree({
     allTrackedFiles: allMergedFiles,
     readFile: readBlob,
+    prefetchFiles,
     repoRoot,
     maxUploadFiles,
   });

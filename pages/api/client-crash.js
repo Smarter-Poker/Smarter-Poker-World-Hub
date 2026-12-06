@@ -16,6 +16,7 @@
 
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../src/lib/apiRateLimit';
+import { enrichClientCrash } from '../../src/lib/crashTriage.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -52,11 +53,51 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: false, reason: 'empty' });
         }
 
+        const route = clip(body.route, 300);
+        const url = clip(body.url || req.headers.referer, 800);
+        const errorName = clip(body.errorName, 120);
+        const clientBuildSha = clip(body.buildSha || body.clientSha || body.buildId, 60);
+
+        // Fail-open crash enrichment: fingerprinting, stale-SHA tagging, and
+        // private server-side source-map symbolication (never drops a report).
+        let triage = null;
+        try {
+            triage = enrichClientCrash({
+                route: route || url,
+                url,
+                errorName,
+                message,
+                stack,
+                componentStack,
+                clientSha: clientBuildSha,
+                buildId: body.buildId,
+            });
+            console.info('[client-crash] triage:', JSON.stringify({
+                fingerprint: triage.fingerprint,
+                freshness: triage.freshness?.status,
+                reason: triage.freshness?.reason,
+                route: triage.signature?.route || route,
+                errorName: triage.signature?.errorName || errorName,
+                symbolicated: Boolean(triage.symbolication?.symbolicated),
+                clientSha: triage.freshness?.clientSha || null,
+                serverSha: triage.freshness?.serverSha || null,
+            }));
+        } catch (_) { /* enrichment must never block crash persistence */ }
+
+        const persistedStack = triage?.symbolication?.symbolicated
+            ? clip(`${triage.digestTag}\n${triage.symbolication.symbolicatedStack}`, 6000)
+            : stack;
+
         const supabase = getSupabase();
         if (!supabase) {
             // Still surface it in the function log so it is not lost entirely.
             console.warn('[client-crash] no service role key; crash not persisted:', message);
-            return res.status(200).json({ ok: false, reason: 'no-service-key' });
+            return res.status(200).json({
+                ok: false,
+                reason: 'no-service-key',
+                fingerprint: triage?.fingerprint || null,
+                freshness: triage?.freshness?.status || 'active_regression',
+            });
         }
 
         const userId = typeof body.userId === 'string'
@@ -67,24 +108,33 @@ export default async function handler(req, res) {
         const { error } = await supabase.from('client_crash_log').insert({
             boundary,
             section: clip(body.section, 120),
-            route: clip(body.route, 300),
-            url: clip(body.url || req.headers.referer, 800),
-            error_name: clip(body.errorName, 120),
+            route,
+            url,
+            error_name: errorName,
             message,
-            stack,
+            stack: persistedStack,
             component_stack: componentStack,
             user_agent: clip(body.userAgent || req.headers['user-agent'], 400),
             user_id: userId,
             embedded: body.embedded === true,
-            build_sha: clip(body.buildSha || process.env.VERCEL_GIT_COMMIT_SHA, 60),
+            build_sha: clip(clientBuildSha || process.env.VERCEL_GIT_COMMIT_SHA, 60),
         });
 
         if (error) {
             console.warn('[client-crash] insert failed:', error.message);
-            return res.status(200).json({ ok: false, reason: 'insert-failed' });
+            return res.status(200).json({
+                ok: false,
+                reason: 'insert-failed',
+                fingerprint: triage?.fingerprint || null,
+                freshness: triage?.freshness?.status || 'active_regression',
+            });
         }
 
-        return res.status(200).json({ ok: true });
+        return res.status(200).json({
+            ok: true,
+            fingerprint: triage?.fingerprint || null,
+            freshness: triage?.freshness?.status || 'active_regression',
+        });
     } catch (err) {
         console.warn('[client-crash] handler internal error:', err?.message);
         return res.status(200).json({ ok: false, swallowed: true });
