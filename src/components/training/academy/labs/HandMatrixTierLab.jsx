@@ -18,7 +18,7 @@ import {
 import Card from '../../Card';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -874,29 +874,12 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
     [soundEnabled]
   );
 
-  const persistLabRun = useCallback(async (modeName, runCorrect, runTotal, runBestStreak) => {
-    if (runTotal < 1 || !getAccessToken()) return;
-    const accuracyPct = runTotal > 0 ? Math.round((runCorrect / runTotal) * 100) : 0;
-    const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
-    try {
-      await authedFetch('/api/training/academy/lab-run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          labId: 'hand-matrix',
-          mode: modeName,
-          correctCount: runCorrect,
-          totalCount: runTotal,
-          accuracyPct,
-          bestStreak: runBestStreak,
-          durationSec,
-        }),
+  const persistLabRun = useCallback((mode, correctCount, totalCount, bestStreak, completed = false) => {
+      const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
+      return reportAcademyLabRun(onComplete, {
+          labId: 'hand-matrix', mode, correctCount, totalCount, bestStreak, durationSec, completed,
       });
-    } catch {
-      // Preserve completion callback on network failure
-    }
-  }, []);
-
+  }, [onComplete]);
   const flushPendingSnapRun = useCallback(
     (curScore, curAnswered, curBest) => {
       if (curAnswered >= SNAP_MIN_PERSIST && curAnswered !== lastPersistedSnapRef.current) {
@@ -964,11 +947,10 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
     } else {
       const finalPct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
       setQuizFinished(true);
-      persistLabRun('curated_trap_quiz', correctCount, QUIZ_HANDS.length, quizBestStreak);
+      persistLabRun('curated_trap_quiz', correctCount, QUIZ_HANDS.length, quizBestStreak, finalPct >= 70);
       if (finalPct >= 70 && !completedNotified) {
         setCompletedNotified(true);
         playSfx('mastery');
-        onComplete?.();
       }
     }
   };
@@ -1015,16 +997,17 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
       playSfx('incorrect');
     }
 
-    if (nextAnswered >= SNAP_MIN_PERSIST && nextAnswered % 5 === 0) {
+    const masteredNow = nextAnswered >= 10 && Math.round(100 * nextScore / nextAnswered) >= 70 && !completedNotified;
+    if (masteredNow || (nextAnswered >= SNAP_MIN_PERSIST && nextAnswered % 5 === 0)) {
       lastPersistedSnapRef.current = nextAnswered;
-      persistLabRun('endless_169_snap_drill', nextScore, nextAnswered, nextBest);
+      persistLabRun('endless_169_snap_drill', nextScore, nextAnswered, nextBest, masteredNow);
     }
 
-    const nextPct = Math.round((nextScore / nextAnswered) * 100);
-    if (nextAnswered >= 10 && nextPct >= 70 && !completedNotified) {
+
+    if (masteredNow) {
       setCompletedNotified(true);
       playSfx('mastery');
-      onComplete?.();
+
     }
   };
 
@@ -1078,18 +1061,12 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
 
     if (nextAnswered >= FACING_RAISE_SPOTS.length && !facingPersistedRef.current) {
       facingPersistedRef.current = true;
-      (async () => {
-        try {
-          await persistLabRun('facing', nextCorrect, nextAnswered, nextBest);
-        } finally {
-          const pctScore = Math.round((nextCorrect / nextAnswered) * 100);
-          if (pctScore >= 70 && !completedNotified) {
-            setCompletedNotified(true);
-            playSfx('mastery');
-            onComplete?.({ labId: 'hand-matrix', mode: 'facing', correctCount: nextCorrect, totalCount: nextAnswered });
-          }
-        }
-      })();
+      const passed = Math.round(100 * nextCorrect / nextAnswered) >= 70;
+      persistLabRun('facing', nextCorrect, nextAnswered, nextBest, passed);
+      if (passed && !completedNotified) {
+        setCompletedNotified(true);
+        playSfx('mastery');
+      }
     }
   };
 

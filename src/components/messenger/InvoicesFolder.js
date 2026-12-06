@@ -44,6 +44,6 @@ export default function InvoicesFolder({ clubId, clubName = '', userId = null, t
                 clubFilter={board ? clubFilter : null} onClearFilter={() => setClubFilter(null)}
                 onChanged={() => setRevision(n => n + 1)} refreshSignal={outstandingSignal} />
         </div>
-        <PaidHistory clubId={clubId} theme={C} refreshSignal={revision} />
+        <PaidHistory clubId={clubId} theme={C} refreshSignal={revision} onChanged={() => { setRevision(n => n + 1); setOutstandingSignal(n => n + 1); }} />
     </div>;
 }

@@ -21,7 +21,7 @@ import {
 import Chip from '../../Chip';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -41,6 +41,7 @@ import SandboxPokerTable, { TableCard } from '../../../sandbox/SandboxPokerTable
 const SIDEPOT_SCENARIOS = [
     {
         id: 'classic-3way',
+        board: ['2h', '4s', '7c', '9h', 'Jd'],
         title: 'Classic Short-Stack All-In ($30 / $100 / $100)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 30, hand: ['Ah', 'Ad'], desc: 'Pocket Aces (Best Hand)' },
@@ -58,6 +59,7 @@ const SIDEPOT_SCENARIOS = [
     },
     {
         id: 'squeeze-3way',
+        board: ['Jc', '8c', '2c', 'Ad', '5h'],
         title: 'Short-Stack Doubles, Side Pot Still Bigger ($20 / $75 / $75)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 20, hand: ['Ac', 'Kc'], desc: 'Ace-High Flush (Best Hand)' },
@@ -71,10 +73,11 @@ const SIDEPOT_SCENARIOS = [
         sideWinner: 'Seat 2 (Set of Jacks)',
         mainWinner: 'Seat 1 (Ace-High Flush)',
         takeaway:
-            'Even though Seat 1 holds the best hand overall, their stack capped the Main Pot at $60. Seat 2 still walks away with a $110 Side Pot profit by beating Seat 3!',
+            'Even though Seat 1 holds the best hand overall, their stack capped the Main Pot at $60. Seat 2 collects the 110-chip side pot after contributing 75 chips to the hand, a net gain of 35 chips.',
     },
     {
         id: 'bigstack-scoop',
+        board: ['Ad', '7h', '4s', '2c', '9h'],
         title: 'Deep Stack Scoops Both Pots ($40 / $120 / $120)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 40, hand: ['Ts', 'Th'], desc: 'Pair of Tens (3rd Best)' },
@@ -591,6 +594,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const [localSound, setLocalSound] = useState(soundEnabled);
     const completedRef = useRef(false);
     const walkthroughPersistedRef = useRef(false);
+    const walkthroughDecisions = useRef({ correct: 0, total: 0, streak: 0, best: 0 });
     const chipPersistedRef = useRef(false);
     const runStartRef = useRef(Date.now());
     const [labCompleted, setLabCompleted] = useState(false);
@@ -646,25 +650,12 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
         }
     }, []);
 
-    const persistLabRun = useCallback((modeName, correctCount, totalCount, runBestStreak) => {
-        if (totalCount < 1 || !getAccessToken()) return;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+    const persistLabRun = useCallback((mode, correctCount, totalCount, bestStreak, completed = false) => {
         const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
-        authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                labId: 'table-flow',
-                mode: modeName,
-                correctCount,
-                totalCount,
-                accuracyPct,
-                bestStreak: runBestStreak,
-                durationSec,
-            }),
-        }).catch(() => {});
-    }, []);
-
+        return reportAcademyLabRun(onComplete, {
+            labId: 'table-flow', mode, correctCount, totalCount, bestStreak, durationSec, completed,
+        });
+    }, [onComplete]);
     const flushPendingBlitzRun = useCallback(
         (curScore, curAnswered, curBest) => {
             if (curAnswered >= BLITZ_MIN_PERSIST && curAnswered !== lastPersistedBlitzRef.current) {
@@ -689,15 +680,14 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     );
 
     const markComplete = useCallback(
-        (meta) => {
+        () => {
             if (!completedRef.current) {
                 completedRef.current = true;
                 setLabCompleted(true);
                 playSfx('mastery');
-                onComplete?.(meta);
             }
         },
-        [onComplete, playSfx]
+        [playSfx]
     );
 
     const handleTabChange = (nextTab) => {
@@ -711,6 +701,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     };
 
     const resetWalkthrough = () => {
+        walkthroughDecisions.current = { correct: 0, total: 0, streak: 0, best: 0 };
+        walkthroughPersistedRef.current = false;
         haptic('light');
         setStreetStep(0);
         setPot(3);
@@ -724,6 +716,15 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     };
 
     const handleWalkthroughAction = (action) => {
+        // Folding is legal. The fold tip only explains how to continue this exercise.
+        if (streetStep > 0 && streetStep < 5 && action !== 'fold' && action !== 'fold_tip') {
+            const stats = walkthroughDecisions.current;
+            const legal = action !== 'check_blocked';
+            stats.total += 1;
+            if (legal) stats.correct += 1;
+            stats.streak = legal ? stats.streak + 1 : 0;
+            stats.best = Math.max(stats.best, stats.streak);
+        }
         setDisabledTip('');
 
         if (streetStep === 0 && action === 'deal') {
@@ -867,10 +868,11 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             setWalkthroughNote(
                 'Both players have a pair of kings. Your next highest card is an ace. Your opponent has a queen. The ace breaks the tie, so you win the pot.'
             );
-            markComplete({ mode: 'walkthrough', finalPot });
+            markComplete();
             if (!walkthroughPersistedRef.current) {
                 walkthroughPersistedRef.current = true;
-                persistLabRun('walkthrough', 5, 5, 5);
+                const { correct, total, best } = walkthroughDecisions.current;
+                persistLabRun('walkthrough', correct, total, best, true);
             }
         }
     };
@@ -902,10 +904,10 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
         }
 
         if (nextAnswered >= CHIP_TARGET) {
-            markComplete({ mode: 'chips', score: nextScore, total: nextAnswered });
+            markComplete();
             if (!chipPersistedRef.current) {
                 chipPersistedRef.current = true;
-                persistLabRun('chip_counter', nextScore, nextAnswered, nextBest);
+                persistLabRun('chip_counter', nextScore, nextAnswered, nextBest, true);
             }
         }
     };
@@ -950,11 +952,11 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
 
         if (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0) {
             lastPersistedBlitzRef.current = nextAnswered;
-            persistLabRun('endless_action_order_blitz', nextScore, nextAnswered, nextBest);
+            persistLabRun('endless_action_order_blitz', nextScore, nextAnswered, nextBest, nextAnswered === BLITZ_MIN_PERSIST);
         }
 
         if (nextAnswered >= BLITZ_MIN_PERSIST) {
-            markComplete({ mode: 'endless_action_order_blitz', score: nextScore, total: nextAnswered });
+            markComplete();
         }
     };
 
@@ -1826,6 +1828,15 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
 
                             <div className="tf-note-box" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                                 {currentSidePot.title}
+                            </div>
+
+                            <div className="tf-note-box">
+                                <strong>Shared Board</strong>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                                    {currentSidePot.board.map(card => (
+                                        <TableCard key={card} card={card} deckStyle={prefs.fourColorDeck ? '4color' : '2color'} />
+                                    ))}
+                                </div>
                             </div>
 
                             <div className="tf-sidepot-grid">

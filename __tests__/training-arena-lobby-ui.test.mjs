@@ -83,6 +83,8 @@ test('trainingLobbyFilter: 3-tier selector deck filters accurately by group, cat
 
 test('poker search understands common spellings and does not match PLO inside exploitative', () => {
   const find = (query) => filterAndSortTrainingGames(TRAINING_LIBRARY, { query }).map(({ game }) => game.id);
+  assert.deepEqual(new Set(find('Omaha straight outs')), new Set(['mtt-018', 'cash-005']));
+  assert.deepEqual(find('fatigue'), ['psy-011']);
   assert.ok(find('3bet').includes('cash-007'));
   assert.deepEqual(find('3 bet'), find('3-bet'));
   assert.deepEqual(find('3bet'), find('3-bet'));
@@ -238,10 +240,13 @@ test('guest favorites survive lobby re-entry in the same tab and report storage 
   assert.throws(() => toggleGuestTrainingFavorite(storage, 'cash-002'), /Storage blocked/);
 });
 
-test('preview follows current favorite state on both entry points while preserving custom selections', () => {
-  for (const page of ['pages/hub/training.js', 'pages/hub/training/category/[categoryId].js']) {
-    assert.ok(read(page).includes('isFavorite={favoriteIds.has(previewItem?.game.id)}'));
-  }
+test('wizard preview follows current favorites, while catalog cards start directly', () => {
+  const home = read('pages/hub/training.js');
+  const category = read('pages/hub/training/category/[categoryId].js');
+  assert.ok(home.includes('isFavorite={favoriteIds.has(previewItem?.game.id)}'));
+  assert.ok(home.includes('onConfigureGame={setPreviewItem}'));
+  assert.doesNotMatch(home, /onOpenPreview=\{setPreviewItem\}/);
+  assert.doesNotMatch(category, /TrainingGamePreviewSheet|onOpenPreview=/);
   const preview = read('src/components/training/lobby/TrainingGamePreviewSheet.jsx');
   assert.ok(preview.includes('aria-pressed={Boolean(isFavorite)}'));
   assert.ok(preview.includes('[item, defaultVariant]'));

@@ -18,7 +18,7 @@
  */
 
 import styles from './AcademyCourse.module.css';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -34,6 +34,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   Home,
   Layers,
   Loader2,
@@ -58,6 +59,7 @@ import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import {
   hydrateAcademyStudyNotes,
   persistAcademyStudyNotes,
+  syncAcademyExtendedState,
 } from '../../../lib/academy/studyNotesSync';
 import {
   getSuitPalette,
@@ -67,6 +69,16 @@ import {
   computeExactHoldemEquity,
   resolveShowdown,
 } from '../../../lib/academy/showdownEvaluator';
+import {
+  computePillarFreshness,
+  diagnoseBehavioralLeaks,
+} from '../../../lib/academy/masteryIntelligence';
+import {
+  ACADEMY_LANG_META,
+  BILINGUAL_CHEAT_SHEET_HEADERS,
+  BILINGUAL_HAND_RANKINGS,
+  SUPPORTED_ACADEMY_LANGS,
+} from '../../../content/academy/lingoBilingual';
 import {
   BOOKMARK_TYPE_LABELS,
   ETIQUETTE_LAWS,
@@ -177,7 +189,8 @@ function SuitAwareHand({ text, fourColor }) {
 
 const PRINT_CSS = `
 .sp-pocket-card-print-only,
-.sp-home-game-card-print-only {
+.sp-home-game-card-print-only,
+.sp-personal-study-print-only {
   display: none;
 }
 @media print {
@@ -212,7 +225,8 @@ const PRINT_CSS = `
     display: none !important;
   }
   body.sp-print-pocket-card .sp-cheat-sheet-panel,
-  body.sp-print-pocket-card .sp-home-game-card-print-only {
+  body.sp-print-pocket-card .sp-home-game-card-print-only,
+  body.sp-print-pocket-card .sp-personal-study-print-only {
     display: none !important;
   }
   body.sp-print-pocket-card .sp-pocket-card-print-only {
@@ -230,10 +244,30 @@ const PRINT_CSS = `
     display: none !important;
   }
   body.sp-print-home-game-card .sp-cheat-sheet-panel,
-  body.sp-print-home-game-card .sp-pocket-card-print-only {
+  body.sp-print-home-game-card .sp-pocket-card-print-only,
+  body.sp-print-home-game-card .sp-personal-study-print-only {
     display: none !important;
   }
   body.sp-print-home-game-card .sp-home-game-card-print-only {
+    display: block !important;
+    position: static !important;
+    margin: 16px !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 2px solid #0F172A !important;
+    border-radius: 6px !important;
+    padding: 16px !important;
+    font-family: system-ui, -apple-system, sans-serif !important;
+  }
+  body.sp-print-personal-study > *:not(.sp-cheat-sheet-backdrop) {
+    display: none !important;
+  }
+  body.sp-print-personal-study .sp-cheat-sheet-panel,
+  body.sp-print-personal-study .sp-pocket-card-print-only,
+  body.sp-print-personal-study .sp-home-game-card-print-only {
+    display: none !important;
+  }
+  body.sp-print-personal-study .sp-personal-study-print-only {
     display: block !important;
     position: static !important;
     margin: 16px !important;
@@ -271,7 +305,7 @@ function loadLessonNotesFromStorage() {
   }
 }
 
-export default function CheatSheetDrawer({ isOpen, onClose }) {
+export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [tab, setTab] = useState('rankings');
   const [bookmarks, setBookmarks] = useState([]);
@@ -288,6 +322,35 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const printCleanupRef = useRef(null);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+
+  const activeLang = SUPPORTED_ACADEMY_LANGS.includes(prefs.lingoLang)
+    ? prefs.lingoLang
+    : 'en';
+  const langHeaders =
+    BILINGUAL_CHEAT_SHEET_HEADERS[activeLang] || BILINGUAL_CHEAT_SHEET_HEADERS.en;
+
+  const bilingualRankByNum = useMemo(
+    () => new Map(BILINGUAL_HAND_RANKINGS.map((entry) => [entry.rank, entry])),
+    []
+  );
+
+  const pillarFreshness = useMemo(
+    () => computePillarFreshness(progress),
+    [progress]
+  );
+
+  const weakestPillars = useMemo(
+    () =>
+      [...pillarFreshness]
+        .sort((a, b) => a.scorePct - b.scorePct || a.freshnessPct - b.freshnessPct)
+        .slice(0, 3),
+    [pillarFreshness]
+  );
+
+  const diagnosedLeaks = useMemo(
+    () => diagnoseBehavioralLeaks(progress),
+    [progress]
+  );
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -489,6 +552,19 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
     triggerIsolatedPrint('sp-print-pocket-card');
   }
 
+  function handlePrintPersonalStudyPacket() {
+    triggerIsolatedPrint('sp-print-personal-study');
+  }
+
+  function handleSelectLingoLang(langCode) {
+    if (!SUPPORTED_ACADEMY_LANGS.includes(langCode)) return;
+    const nextPrefs = updatePrefs({ lingoLang: langCode });
+    syncAcademyExtendedState(
+      { prefs: nextPrefs },
+      { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+    );
+  }
+
   function handlePrintHomeGameCard(planConfig = null) {
     if (planConfig && Array.isArray(planConfig.perPlayerChips)) {
       setHomeGamePrintConfig(planConfig);
@@ -661,7 +737,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 {OUTS_ROWS.map((r) => (
                   <div key={`print-outs-${r.draw}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                     <span>{r.draw} ({r.outs} Outs)</span>
-                    <strong>Flop ~{r.outs * 4}% · Turn ~{r.outs * 2}%</strong>
+                    <strong>Flop About {r.outs * 4}% · Turn About {r.outs * 2}%</strong>
                   </div>
                 ))}
               </div>
@@ -790,6 +866,108 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         </div>
       </div>
 
+      {/* Printable 1-Page Personal Study Packet (display: none on screen) */}
+      <div className="sp-personal-study-print-only" aria-hidden="true">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: '2px solid #0F172A', paddingBottom: 8, marginBottom: 12 }}>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: '0.02em' }}>
+              Smarter.Poker Zero-To-Hero Poker Academy - Personal Study Packet
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+              {countLabel(bookmarks.length, 'Bookmarked Card')} · {countLabel(lessonNotes.length, 'Personal Note')} · {countLabel(diagnosedLeaks.length, 'Diagnosed Leak')}
+            </div>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+            Smarter.Poker/Hub/Training/Academy
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <div>
+              <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
+                Bookmarked Study Cards ({countLabel(bookmarks.length, 'Card')})
+              </h4>
+              {bookmarks.length === 0 ? (
+                <div style={{ fontSize: 12, color: '#475569' }}>
+                  No Bookmarked Cards Yet - Save Key Rules Or Beginner Traps From Any Lesson.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 5, fontSize: 12 }}>
+                  {bookmarks.slice(0, 8).map((item) => (
+                    <div key={`ps-bm-${item.id}`} style={{ borderBottom: '1px dotted #CBD5E1', paddingBottom: 4 }}>
+                      <strong>[{BOOKMARK_TYPE_LABELS[item.type] || 'Study Note'}] {item.headline || 'Academy Lesson'}</strong>
+                      <div>{item.text}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
+                Personal Lesson Notes ({countLabel(lessonNotes.length, 'Note')})
+              </h4>
+              {lessonNotes.length === 0 ? (
+                <div style={{ fontSize: 12, color: '#475569' }}>
+                  No Personal Lesson Notes Saved Yet.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 5, fontSize: 12 }}>
+                  {lessonNotes.slice(0, 8).map((note) => (
+                    <div key={`ps-note-${note.id}`} style={{ borderBottom: '1px dotted #CBD5E1', paddingBottom: 4 }}>
+                      <strong>{note.headline || 'Academy Lesson'}</strong>
+                      <div>{note.text}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <div>
+              <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
+                Top Diagnosed Leaks To Fix Next
+              </h4>
+              {diagnosedLeaks.length === 0 ? (
+                <div style={{ fontSize: 12, color: '#475569' }}>
+                  No Active Behavioral Leaks Flagged - Keep Drilling Your Weakest Pillars Below.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 6, fontSize: 12 }}>
+                  {diagnosedLeaks.map((leak) => (
+                    <div key={`ps-leak-${leak.id}`} style={{ borderBottom: '1px dotted #CBD5E1', paddingBottom: 4 }}>
+                      <strong>{leak.title} ({String(leak.severity || 'watch').toUpperCase()})</strong>
+                      <div>{leak.habitDescription}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
+                Weakest Academy Pillars Focus Plan
+              </h4>
+              <div style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+                {weakestPillars.map((pillar) => (
+                  <div key={`ps-pillar-${pillar.pillarId}`} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dotted #CBD5E1', paddingBottom: 3 }}>
+                    <strong>{pillar.name}</strong>
+                    <span>Mastery {pillar.scorePct}% · Freshness {pillar.freshnessPct}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 12, paddingTop: 6, borderTop: '1px solid #94A3B8', fontSize: 12, color: '#334155', display: 'flex', justifyContent: 'space-between' }}>
+          <span>Personal 1-Page Study Packet · Zero-To-Hero Poker Academy</span>
+          <span>Play-Credit Only Free Poker Education</span>
+        </div>
+      </div>
+
       <div
         ref={dialogRef}
         role="dialog"
@@ -832,7 +1010,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               onClick={() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck })}
               title="Toggle 4-Color Suit Deck (Blue Diamonds, Green Clubs)"
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: prefs.fourColorDeck
@@ -853,7 +1031,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               type="button"
               onClick={handlePrintPocketCard}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
                 border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -869,6 +1047,27 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             >
               <Printer size={14} aria-hidden="true" />
               <span>Print Pocket Cheat Card</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPersonalStudyPacket}
+              style={{
+                minHeight: 40,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: '1px solid rgba(74, 222, 128, 0.38)',
+                background: 'rgba(74, 222, 128, 0.12)',
+                color: '#86EFAC',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
+              <Printer size={14} aria-hidden="true" />
+              <span>Print Personal Study Packet</span>
             </button>
             <button
               type="button"
@@ -926,7 +1125,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 aria-selected={active}
                 onClick={() => setTab(id)}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '6px 10px',
                   borderRadius: 6,
                   border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
@@ -965,6 +1164,64 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         <div role="tabpanel" id="academy-reference-content" aria-labelledby={`academy-reference-tab-${tab}`} style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
           {tab === 'rankings' && (
             <div style={{ display: 'grid', gap: 8 }}>
+              {/* Bilingual Quick-Reference Switcher (EN / ES / PT) */}
+              <div
+                className="sp-no-print"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                }}
+              >
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, color: '#BAE6FD' }}>
+                  <Globe size={14} color="#00D4FF" aria-hidden="true" />
+                  <span>{langHeaders.handRankings}</span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Hand Rankings Language"
+                  style={{ display: 'inline-flex', gap: 4 }}
+                >
+                  {SUPPORTED_ACADEMY_LANGS.map((code) => {
+                    const meta = ACADEMY_LANG_META[code];
+                    const active = activeLang === code;
+                    return (
+                      <button
+                        key={`cs-lang-${code}`}
+                        type="button"
+                        aria-pressed={active}
+                        title={meta?.label || code.toUpperCase()}
+                        onClick={() => handleSelectLingoLang(code)}
+                        style={{
+                          minWidth: 38,
+                          minHeight: 32,
+                          padding: '0 9px',
+                          borderRadius: 5,
+                          border: active
+                            ? '1px solid #4ADE80'
+                            : '1px solid rgba(148, 163, 184, 0.28)',
+                          background: active
+                            ? 'rgba(74, 222, 128, 0.16)'
+                            : 'rgba(255, 255, 255, 0.04)',
+                          color: active ? '#86EFAC' : '#CBD5E1',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {meta?.shortLabel || code.toUpperCase()}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div
                 style={{
                   display: 'flex',
@@ -984,7 +1241,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   aria-pressed={quizMode}
                   onClick={handleToggleQuizMode}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: quizMode
@@ -1013,6 +1270,12 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               {HAND_LADDER.map((h) => {
                 const revealKey = `rank-${h.rank}`;
                 const isHidden = quizMode && !revealedKeys.has(revealKey);
+                const bilingualEntry = bilingualRankByNum.get(h.rank);
+                const localized = bilingualEntry?.[activeLang] || null;
+                const displayName =
+                  activeLang !== 'en' && localized?.name ? localized.name : h.name;
+                const displayNote =
+                  activeLang !== 'en' && localized?.summary ? localized.summary : h.note;
                 return (
                   <div
                     key={h.rank}
@@ -1024,9 +1287,16 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
-                        #{h.rank} {h.name}
-                      </strong>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
+                          #{h.rank} {displayName}
+                        </strong>
+                        {activeLang !== 'en' && displayName !== h.name && (
+                          <span style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>
+                            EN: {h.name}
+                          </span>
+                        )}
+                      </div>
                       <SuitAwareHand text={h.example} fourColor={prefs.fourColorDeck} />
                     </div>
                     {isHidden ? (
@@ -1034,9 +1304,9 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         <button
                           type="button"
                           onClick={() => handleRevealAnswer(revealKey)}
-                          aria-label={`Reveal explanation for ${h.name}`}
+                          aria-label={`Reveal explanation for ${displayName}`}
                           style={{
-                            minHeight: 34,
+                            minHeight: 44,
                             padding: '4px 10px',
                             borderRadius: 6,
                             border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1055,7 +1325,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         </button>
                       </div>
                     ) : (
-                      <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 3 }}>{h.note}</div>
+                      <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 3 }}>{displayNote}</div>
                     )}
                   </div>
                 );
@@ -1130,7 +1400,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   aria-pressed={quizMode}
                   onClick={handleToggleQuizMode}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: quizMode
@@ -1182,7 +1452,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                                 onClick={() => handleRevealAnswer(potKey)}
                                 aria-label={`Reveal required equity for ${r.label}`}
                                 style={{
-                                  minHeight: 32,
+                                  minHeight: 44,
                                   padding: '3px 10px',
                                   borderRadius: 6,
                                   border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1236,7 +1506,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                                 onClick={() => handleRevealAnswer(flopKey)}
                                 aria-label={`Reveal flop hit percentage for ${r.draw}`}
                                 style={{
-                                  minHeight: 32,
+                                  minHeight: 44,
                                   padding: '3px 8px',
                                   borderRadius: 6,
                                   border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1260,7 +1530,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                                 onClick={() => handleRevealAnswer(turnKey)}
                                 aria-label={`Reveal turn hit percentage for ${r.draw}`}
                                 style={{
-                                  minHeight: 32,
+                                  minHeight: 44,
                                   padding: '3px 8px',
                                   borderRadius: 6,
                                   border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -1322,57 +1592,81 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 </div>
               </div>
 
-              {totalSavedCount > 0 && (
-                <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <button
-                    type="button"
-                    onClick={handleCopyAllNotes}
-                    style={{
-                      minHeight: 38,
-                      padding: '0 12px',
-                      borderRadius: 6,
-                      border: copiedNotes
-                        ? '1px solid rgba(74, 222, 128, 0.45)'
-                        : '1px solid rgba(0, 212, 255, 0.35)',
-                      background: copiedNotes
-                        ? 'rgba(74, 222, 128, 0.16)'
-                        : 'rgba(0, 212, 255, 0.12)',
-                      color: copiedNotes ? '#86EFAC' : '#BAE6FD',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {copiedNotes ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    <span>{copiedNotes ? 'Copied!' : 'Copy All Notes'}</span>
-                  </button>
+              <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={handlePrintPersonalStudyPacket}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(74, 222, 128, 0.4)',
+                    background: 'rgba(74, 222, 128, 0.14)',
+                    color: '#86EFAC',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Printer size={14} aria-hidden="true" />
+                  <span>Print Personal Study Packet</span>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={handleExportNotesTxt}
-                    style={{
-                      minHeight: 38,
-                      padding: '0 12px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(56, 189, 248, 0.35)',
-                      background: 'rgba(56, 189, 248, 0.12)',
-                      color: '#E2E8F0',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Download size={14} color="#38BDF8" aria-hidden="true" />
-                    <span>Export .TXT</span>
-                  </button>
-                </div>
-              )}
+                {totalSavedCount > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCopyAllNotes}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        border: copiedNotes
+                          ? '1px solid rgba(74, 222, 128, 0.45)'
+                          : '1px solid rgba(0, 212, 255, 0.35)',
+                        background: copiedNotes
+                          ? 'rgba(74, 222, 128, 0.16)'
+                          : 'rgba(0, 212, 255, 0.12)',
+                        color: copiedNotes ? '#86EFAC' : '#BAE6FD',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {copiedNotes ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                      <span>{copiedNotes ? 'Copied!' : 'Copy All Notes'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleExportNotesTxt}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        background: 'rgba(56, 189, 248, 0.12)',
+                        color: '#E2E8F0',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Download size={14} color="#38BDF8" aria-hidden="true" />
+                      <span>Export .TXT</span>
+                    </button>
+                  </>
+                )}
+              </div>
 
               {totalSavedCount === 0 ? (
                 <div
@@ -1443,7 +1737,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                               onClick={() => handleDeleteBookmark(item.id)}
                               aria-label={`Delete saved note from ${item.headline}`}
                               style={{
-                                minHeight: 34,
+                                minHeight: 44,
                                 padding: '0 10px',
                                 borderRadius: 6,
                                 border: '1px solid rgba(248, 113, 113, 0.35)',
@@ -1515,7 +1809,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                               onClick={() => handleDeleteLessonNote(note.id)}
                               aria-label={`Delete personal lesson note from ${note.headline || 'Academy Lesson'}`}
                               style={{
-                                minHeight: 34,
+                                minHeight: 44,
                                 padding: '0 10px',
                                 borderRadius: 6,
                                 border: '1px solid rgba(248, 113, 113, 0.35)',
@@ -1569,7 +1863,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         setActiveTrickyId(null);
                       }}
                       style={{
-                        minHeight: 38,
+                        minHeight: 44,
                         padding: '0 8px',
                         borderRadius: 6,
                         background: '#040D18',
@@ -1596,7 +1890,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         setActiveTrickyId(null);
                       }}
                       style={{
-                        minHeight: 38,
+                        minHeight: 44,
                         padding: '0 8px',
                         borderRadius: 6,
                         background: '#040D18',
@@ -1624,7 +1918,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         type="button"
                         onClick={() => setActiveTrickyId(selected ? null : spot.id)}
                         style={{
-                          minHeight: 34,
+                          minHeight: 44,
                           padding: '4px 10px',
                           borderRadius: 6,
                           border: selected ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -1753,7 +2047,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     className="sp-no-print"
                     onClick={() => handlePrintHomeGameCard(homeGamePrintConfig)}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 10px',
                       borderRadius: 6,
                       border: '1px solid rgba(0, 212, 255, 0.38)',

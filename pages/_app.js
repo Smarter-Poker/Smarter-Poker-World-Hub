@@ -1040,8 +1040,9 @@ export default function App({ Component, pageProps }) {
   // Remounting either would close the sheet or reset the player's active filters.
   // Bankroll Manager switches every section with ?view= / ?type=: a remount per
   // tap re-read the whole ledger and reset its location and game-type filters.
+  // Academy course tabs and lessons use shallow query navigation within a course.
   // Other routes retain the historical full-URL error-boundary reset behavior.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review'
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
@@ -1108,12 +1109,22 @@ export default function App({ Component, pageProps }) {
         m.trackMetaPageView();
       })
       .catch(() => {});
+    // Reddit Pixel PageVisit (off until NEXT_PUBLIC_REDDIT_PIXEL_ID is set).
+    import('../src/lib/reddit/pixel')
+      .then((m) => {
+        m.bootRedditPixel();
+        m.trackRedditPageVisit();
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     const onRoute = () => {
       import('../src/lib/meta/pixel')
         .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+      import('../src/lib/reddit/pixel')
+        .then((m) => m.trackRedditPageVisit())
         .catch(() => {});
     };
     router.events.on('routeChangeComplete', onRoute);

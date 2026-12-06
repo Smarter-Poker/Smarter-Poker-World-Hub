@@ -15,6 +15,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   FAMOUS_HANDS,
   FAMOUS_HANDS_AS_OF,
@@ -290,6 +291,7 @@ export default function FamousHandsIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="famous-hands" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-famous-hands-index"

@@ -67,14 +67,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Start logging interesting hands in shorthand right away (e.g., "BTN open QJs 2.5BB, BB call") - it makes reviewing hands in Smarter.Poker effortless.',
     lingoSlugs: ['suited', 'offsuit', 'pocket-pair', 'broadway', 'the-nuts', 'combo'],
     quickCheck: {
-      prompt: 'How many specific two-card combinations ("combos") exist for QJo (Queen-Jack offsuit) versus QJs (Queen-Jack suited)?',
+      prompt: "What does the small s in KQs tell you?",
       options: [
-        '4 combos of QJo and 12 combos of QJs',
-        '6 combos of each',
-        '12 combos of QJo and 4 combos of QJs',
+        "Both cards are spades.",
+        "Both cards are shared.",
+        "The king and queen have the same suit.",
+        "The cards are a pair.",
       ],
       answerIndex: 2,
-      feedback: 'Every non-pair hand has 4 suited combos (one per suit) and 12 offsuit combos (4 × 3 mismatched suits), while pocket pairs have 6 combos.',
+      feedback: "The s means suited and can refer to any of the four suits. A small o means different suits.",
     },
   },
 
@@ -134,14 +135,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Listen closely whenever you hear someone say "I squeezed from the Big Blind" - you now know immediately there was an opener, at least one caller, and a big re-raise over both!',
     lingoSlugs: ['limp', 'rfi', '3-bet', '4-bet', 'squeeze', 'isolation-raise', 'straddle'],
     quickCheck: {
-      prompt: 'In a 1/2 game, Hijack opens to 6, Cutoff calls 6, and Button raises to 24. What is Button\'s action called?',
+      prompt: "The big blind is 2. With no raise yet, a player just calls 2 before the flop. What is that called?",
       options: [
-        'An Open-Limp',
-        'A Squeeze (a 3-bet made over an opener plus at least one caller)',
-        'A 4-Bet',
+        "Checking.",
+        "Limping.",
+        "Three-betting.",
+        "Going all-in regardless of stack size.",
       ],
       answerIndex: 1,
-      feedback: 'Raising over an initial opener plus one or more callers is a classic Squeeze (a type of preflop 3-bet).',
+      feedback: "A limp is calling the opening blind. A raise would increase the price.",
     },
   },
 
@@ -193,14 +195,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'When an out-of-position opponent suddenly Donk Bets small into your preflop raise, pause and think: at low stakes it is frequently a medium pair trying to "see where they are at" or a cheap draw setting its own price.',
     lingoSlugs: ['c-bet', 'check-raise', 'donk-bet', 'float', 'probe-bet', 'barrel'],
     quickCheck: {
-      prompt: 'You call a Button raise from the Big Blind. On the flop, you check, Button checks back, and then YOU bet the Turn first. What is your Turn bet called?',
+      prompt: "You raised before the flop. Your opponent calls, then checks the flop. You bet. What is that bet called?",
       options: [
-        'A Float',
-        'A Probe Bet',
-        'A C-Bet',
+        "A blind.",
+        "A continuation bet.",
+        "A limp.",
+        "A check-back.",
       ],
       answerIndex: 1,
-      feedback: 'Betting Out Of Position on the turn after the preflop aggressor checked back the flop is called a Probe Bet.',
+      feedback: "You are continuing the betting after raising before the flop.",
     },
   },
 
@@ -259,14 +262,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Say two texture words silently the moment every flop lands - e.g., "Dry Rainbow" or "Wet Two-Tone" - to prime your postflop plan instantly.',
     lingoSlugs: ['rainbow-board', 'two-tone-board', 'monotone-board', 'wet-board', 'dry-board', 'brick', 'cooler', 'bad-beat'],
     quickCheck: {
-      prompt: 'Which flop is a classic "Dry Rainbow" board?',
+      prompt: "The flop is a king of hearts, a seven of clubs, and a two of spades. What does rainbow describe?",
       options: [
-        'J♥ T♥ 9♣',
-        'Q♠ 8♠ 4♠',
-        'K♠ 7♦ 2♣',
+        "The cards make a straight.",
+        "Three cards of one suit.",
+        "All three cards have different suits.",
+        "Every rank is a face card.",
       ],
       answerIndex: 2,
-      feedback: 'K♠ 7♦ 2♣ has three completely different suits (Rainbow) and wide gaps between ranks with no straight or flush draws (Dry).',
+      feedback: "Rainbow describes suits. It says nothing about how close the ranks are.",
     },
   },
 
@@ -321,14 +325,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Assign every seat at your table a simple mental tag after 15 minutes (Nit, TAG, LAG, Station, or Maniac) - it makes every later river decision twice as easy.',
     lingoSlugs: ['nit', 'tag', 'lag', 'calling-station', 'maniac', 'hero', 'villain', 'rake', 'muck'],
     quickCheck: {
-      prompt: 'An opponent enters 60% of pots, calls flop and turn bets with bottom pair, and almost never raises. What player type are they?',
+      prompt: "A dealer puts a folded hand into the muck. Where did it go?",
       options: [
-        'Calling Station (Loose-Passive)',
-        'TAG (Tight-Aggressive)',
-        'Nit (Ultra-Tight)',
+        "Into the pile of discarded cards.",
+        "Into the pot.",
+        "Back into the player's stack.",
+        "Onto the board as shared cards.",
       ],
       answerIndex: 0,
-      feedback: 'Playing lots of hands passively (calling repeatedly, rarely raising or folding) is the textbook Calling Station - beat them with pure value betting and zero bluffs.',
+      feedback: "The muck holds discarded cards. A player who has folded no longer competes for the pot.",
     },
   },
 
@@ -387,14 +392,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Use the One-Chip Rule intentionally to look smooth when you DO want to call: silently drop one single 25-chip facing a 15 bet, and the dealer will neatly make change without a word needed.',
     lingoSlugs: ['one-chip-rule', 'verbal-is-binding', 'big-blind', 'limp'],
     quickCheck: {
-      prompt: 'In a 1/3 live cash game, UTG folds and you are Hijack holding Pocket Kings. You silently toss a single Green (25) chip across the line. What is the official ruling?',
+      prompt: "You face a bet of 5 and silently put out one chip worth 25. Under the usual one-chip rule, what did you do?",
       options: [
-        'Raise to 25.',
-        'String bet penalty.',
-        'Call of 3 (a limp) - a single silent oversized chip facing the Big Blind is always a Call.',
+        "Raised to 25.",
+        "Raised by 25.",
+        "Called 5.",
+        "Folded.",
       ],
       answerIndex: 2,
-      feedback: 'Preflop, the Big Blind IS a live bet! Tossing one single oversized chip silently without announcing "Raise" is strictly ruled a Call of 3.',
+      feedback: "One oversized chip without a declared raise normally means a call. Here the dealer returns 20 in change.",
     },
   },
 
@@ -448,14 +454,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Make "Verbal First, Chips Second" your automatic routine on every single raise for your first 10 live sessions - you will literally never commit a string bet or one-chip mistake.',
     lingoSlugs: ['string-bet', 'verbal-is-binding', 'one-chip-rule', 'splashing-the-pot'],
     quickCheck: {
-      prompt: 'Facing a 10-chip bet, you want to raise to 35 total. Which move is 100% immune to a String Bet ruling?',
+      prompt: "You want to raise to a total of 35. How can you make your intention clear before moving chips?",
       options: [
-        'Push 10 chips forward silently, pause, then reach back and push 25 more.',
-        'Say "I call your 10 and raise 25."',
-        'Say "Raise to 35" clearly before touching your chips, then count out 35 neatly in one or two trips.',
+        "Say “call” and then add chips.",
+        "Push out a call, pause, then add more silently.",
+        "Say “raise to thirty-five.”",
+        "Wait for your opponent to respond before naming the amount.",
       ],
       answerIndex: 2,
-      feedback: 'Declaring "Raise to 35" verbally first locks in your exact total and lets you count out the chips cleanly without any string-bet risk.',
+      feedback: "Announcing the total first lets the dealer and the other players hear the same bet.",
     },
   },
 
@@ -510,14 +517,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'When tapping the felt to Check, tap clearly twice with two fingers - never casually drum your fingers on the table while thinking, or the dealer may reasonably rule it a Check!',
     lingoSlugs: ['verbal-is-binding', 'angle-shoot', 'min-raise', 'calling-floor'],
     quickCheck: {
-      prompt: 'Action is on you facing a 20-chip river bet. While holding your cards, you joke "Fine, I call!" before realizing your opponent made a flush. What happens?',
+      prompt: "On your turn, you cannot tell how much someone bet. What should you do before saying “call”?",
       options: [
-        'The hand is declared a misdeal.',
-        'Your verbal "Call" in turn is legally binding - you must put in the 20 chips.',
-        'Because you did not touch your chips yet, you can still fold.',
+        "Say “call” while counting.",
+        "Ask the dealer for the amount.",
+        "Fold another player's cards.",
+        "Announce a raise to find out the price.",
       ],
       answerIndex: 1,
-      feedback: 'Verbal is binding when in turn! Never utter action words ("call", "fold", "check", "all-in") jokingly while your hand is live.',
+      feedback: "A verbal call in turn can commit you to the bet. Ask for the count while your options are still open.",
     },
   },
 
@@ -571,14 +579,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Lift only the corners of your cards close to the felt with both hands cupped gently around them, then immediately rest a single 1-chip right on top whenever you enter the pot.',
     lingoSlugs: ['acting-out-of-turn', 'protecting-your-hand', 'muck', 'calling-floor'],
     quickCheck: {
-      prompt: 'You are in Seat 1 right next to the dealer with Pocket Aces. You leave your cards unguarded near the betting line, look at your phone, and the dealer accidentally sweeps them deep into the discard pile. What is the standard ruling?',
+      prompt: "The player ahead of you is still deciding. What should you do with your cards?",
       options: [
-        'Your hand is dead - players are strictly responsible for protecting their own cards.',
-        'The Floor must dig through the muck and let you pick your two Aces back out.',
-        'Every chip you put in the pot is refunded to you.',
+        "Keep them protected in front of you and wait.",
+        "Push them toward the discard pile.",
+        "Show them to the next player.",
+        "Announce your move immediately.",
       ],
       answerIndex: 0,
-      feedback: 'Protecting your own hand is every player\'s responsibility. Keeping a single chip on top of your hole cards prevents this heartbreak 100% of the time.',
+      feedback: "Keeping your cards under your control helps the dealer distinguish a live hand from a fold.",
     },
   },
 
@@ -609,7 +618,7 @@ export const PHASE_2_LESSONS = Object.freeze({
         cards: {
           hero: ['7s', '6s'],
           board: ['9d', '8c', '5h', 'Kd', '2s'],
-          caption: 'Cards Speak! Even if a rookie says "just 9-high" when tabling 7♠ 6♠ on 9-8-5-K-2, the dealer spots the 9-high Straight and pushes Hero the pot.',
+          caption: 'Cards Speak! Even if a rookie says "just King-high" when tabling 7♠ 6♠ on 9-8-5-K-2, the dealer spots the 9-high Straight and pushes Hero the pot.',
         },
       },
       {
@@ -646,14 +655,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'When in ANY doubt at showdown, simply turn BOTH hole cards face-up flat on the felt and let the dealer read the board - Cards Speak will save you pots every single year.',
     lingoSlugs: ['showdown', 'cards-speak', 'show-one-show-all', 'big-chips-in-front'],
     quickCheck: {
-      prompt: 'Cutoff bets the turn, Button calls. On the river, BOTH Cutoff and Button check. Who is officially required to show first at showdown?',
+      prompt: "You show both cards at showdown and say “one pair,” but the cards actually make a straight. Which hand counts?",
       options: [
-        'Whoever has the bigger chip stack.',
-        'Cutoff - because the river checked through, action reverts to the first active player left of the Button.',
-        'Button - because Button called the turn.',
+        "Only the pair you named.",
+        "The straight shown by the cards.",
+        "Whichever hand the opponent says.",
+        "Neither hand because you named it wrong.",
       ],
       answerIndex: 1,
-      feedback: 'When there is NO bet on the river, showdown order starts with the first live player clockwise from the Button (Cutoff acts before Button).',
+      feedback: "The exposed cards determine your hand. You can ask the dealer to read them.",
     },
   },
 
@@ -672,7 +682,7 @@ export const PHASE_2_LESSONS = Object.freeze({
         heading: 'What "One Player To A Hand" Protects',
         paragraphs: [
           'Poker is an individual game of incomplete information. Suppose you folded A♠ 9♣ preflop, two players are still battling in a huge pot, and the flop lands 9♥ 9♦ 2♠. You blurt out "Ugh, I folded a Nine!!"',
-          'In one careless second, you just ruined the hand for BOTH remaining players! Now both players know for a fact the fourth Nine is dead in the muck, completely distorting bluffing and calling odds. That is why every cardroom enforces **One Player To A Hand** strictly.',
+          'In one careless second, you just ruined the hand for BOTH remaining players! Now both players know for a fact one of the last two Nines is dead in the muck, completely distorting bluffing and calling odds. That is why every cardroom enforces **One Player To A Hand** strictly.',
         ],
         bullets: [
           'NEVER mention cards you folded while a hand is still in progress (even in a multiway pot where you are out).',
@@ -708,14 +718,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Train a calm deadpan reaction whenever you fold preflop - treat every folded hand as erased from existence so you never leak reactions or tilt over "what would have hit."',
     lingoSlugs: ['one-player-to-a-hand', 'show-one-show-all', 'muck', 'calling-floor'],
     quickCheck: {
-      prompt: 'You fold J♣ 4♠ preflop. Two other players see a flop of J♠ J♦ 4♥ and start betting big. What should you do?',
+      prompt: "You folded a seven. Another seven appears while two players are still betting. What should you do?",
       options: [
-        'Stay completely silent with a neutral face until the entire hand finishes.',
-        'Whisper to your neighbor what you folded while showing them your discarded cards.',
-        'Laugh and say "Whoa, I folded Jack-Four!"',
+        "Keep your folded cards private.",
+        "Tell the player who is behind.",
+        "Announce that a seven was folded.",
+        "Turn your discarded cards face up.",
       ],
       answerIndex: 0,
-      feedback: 'One Player To A Hand requires complete silence from folded players so zero card-removal information leaks into an active pot.',
+      feedback: "Information about folded cards can affect other players' decisions while the hand is live.",
     },
   },
 
@@ -768,14 +779,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'At showdown, flip your cards face-up cleanly right next to your chips with a friendly nod - fast, gracious winners are welcome at every single table on Earth.',
     lingoSlugs: ['slowroll', 'splashing-the-pot', 'rabbit-hunting', 'showdown'],
     quickCheck: {
-      prompt: 'Why do poker dealers and players dislike "splashing the pot"?',
+      prompt: "Where should you place chips when calling a bet at a live table?",
       options: [
-        'It makes the cards wear out faster.',
-        'Tossing chips directly into the central pile hides the exact amount you wagered and forces delays to verify the bet.',
-        'It breaks the One-Chip Rule automatically.',
+        "Mixed straight into the middle of the pot.",
+        "In front of you where the dealer can count them.",
+        "Inside another player's stack.",
+        "On top of your private cards.",
       ],
       answerIndex: 1,
-      feedback: 'Placing bets neatly in front of your seat allows the dealer and all opponents to verify the exact wager instantly before chips enter the central pot.',
+      feedback: "Keeping the wager separate makes the amount visible before the dealer gathers it.",
     },
   },
 
@@ -825,19 +837,20 @@ export const PHASE_2_LESSONS = Object.freeze({
       truth: 'Experienced players and dealers respect a calm, polite "Floor!" call - it protects game integrity and resolves gray areas quickly and neutrally.',
     },
     beginnerTrap:
-      'Tossing your two-pair face-down into the muck because an opponent sighed "Nice hand, I only have a straight" - before they ever showed a single card! Wait to SEE the cards every time.',
+      'Tossing your two-pair face-down into the muck because an opponent sighed "Sorry, I have a straight" - before they ever showed a single card! Wait to SEE the cards every time.',
     proTip:
       'Whenever you do not understand an opponent\'s weird chip movement or mumbled words, look straight at the DEALER and ask cleanly: "Dealer, what is the exact action to me?"',
     lingoSlugs: ['angle-shoot', 'calling-floor', 'rake', 'big-chips-in-front', 'cards-speak'],
     quickCheck: {
-      prompt: 'At showdown, your opponent verbally announces "I have a Flush!" without turning their cards over, hoping you fold. What is the single best protective response?',
+      prompt: "Two players disagree about whether a raise counts. What should you do while the dealer checks?",
       options: [
-        'Muck your cards immediately because verbal is binding at showdown.',
-        'Keep your cards protected and table both of your cards face-up (or wait until they actually table their cards) - never muck to a verbal claim alone.',
-        'Grab the pot yourself before the dealer counts.',
+        "Push all the chips into the pot.",
+        "Pause and let the dealer or floor make the ruling.",
+        "Announce your next bet out of turn.",
+        "Take back the other player's chips.",
       ],
       answerIndex: 1,
-      feedback: 'Cards Speak - never muck to an unproven verbal announcement! Keep your cards protected and table them cleanly to defeat showdown angle-shoots 100% of the time.',
+      feedback: "Leaving the cards and chips in place helps the dealer reconstruct the action.",
     },
   },
 
@@ -890,14 +903,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Learn your dealer\'s name, stack your chips cleanly, and say "nice hand" genuinely when opponents win - good table karma pays dividends in every room.',
     lingoSlugs: ['dont-tap-the-glass', 'fish', 'bad-beat', 'tilt'],
     quickCheck: {
-      prompt: 'A friendly recreational player calls your big preflop raise with 8♣ 3♣, flops two pair, and wins a big pot off your Pocket Aces. What is the single best reaction?',
+      prompt: "Another player asks how much it costs to call. How can you help the hand run smoothly?",
       options: [
-        'Explain loudly why calling with 8-3 suited was mathematically terrible.',
-        'Demand the dealer switch decks immediately.',
-        'Stay calm, say "Nice hand!", and reset cleanly for the next deal.',
+        "Tell the player whether their hand should call.",
+        "Reveal your cards to speed things up.",
+        "Wait while the dealer confirms the price.",
+        "Reach into the pot and count it yourself.",
       ],
       answerIndex: 2,
-      feedback: '"Don\'t Tap The Glass!" Staying friendly and gracious keeps the table enjoyable and encourages loose, lively games to continue.',
+      feedback: "Everyone can hear the dealer's count, and the player can make their own decision.",
     },
   },
 
@@ -950,14 +964,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Treat your Smarter.Poker Club Arena seat with the exact same professionalism as a live casino seat - disciplined online habits transfer directly to live tables.',
     lingoSlugs: ['time-bank', 'play-credit', 'one-player-to-a-hand', 'dont-tap-the-glass'],
     quickCheck: {
-      prompt: 'When is it appropriate to dip into your online Time Bank?',
+      prompt: "Your online seat is highlighted and the button says “Call 4.” What would tapping it do?",
       options: [
-        'On a genuinely complex turn or river decision where pot odds and ranges need extra calculation.',
-        'To pretend you are agonizing while holding the unbeatable nuts on the river.',
-        'Every single hand preflop to slow the table down.',
+        "Put 4 more chips in to match the bet.",
+        "Raise the price by 4.",
+        "Pass without adding chips.",
+        "Fold and keep all 4 chips.",
       ],
       answerIndex: 0,
-      feedback: 'Save your Time Bank for legitimate tough decisions - never stall routine folds or slowroll the nuts.',
+      feedback: "Read both the action and its amount. A call matches the outstanding bet.",
     },
   },
 
@@ -975,7 +990,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       {
         heading: 'Step-By-Step Pre-Arrival Checklist',
         paragraphs: [
-          'Walking cold into a big casino poker room without knowing what games are running is the #1 source of first-timer nerves. Five minutes of prep on **Poker Near Me** (and **Club Commander** rooms) removes every unknown:',
+          'Suppose the room lists a 1/2 Hold’em game. Ask what the minimum buy-in is and whether a seat is open. If the game is full, ask how to join its waiting list.',
         ],
         bullets: [
           '1. Check Live Running Games & Stakes: Look for the lowest standard entry game (typically 1/2 or 1/3 No-Limit Holdem) and check how many tables are currently active.',
@@ -998,7 +1013,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Check live games, stakes, and waitlists on Smarter.Poker Poker Near Me / Club Commander before driving.',
+      'Check the game, blinds and waiting list before you travel.',
       'Always check in physically at the front Brush Desk when you arrive so your waitlist name stays active.',
       'Bring valid ID, a light jacket, and a calm willingness to ask the brush desk how their room handles chips.',
     ],
@@ -1012,14 +1027,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Pick a relaxed afternoon or early evening session for your very first live cardroom visit - tables are friendlier, waitlists are shorter, and the pace is easier to absorb than midnight Friday.',
     lingoSlugs: ['waitlist', 'must-move-table', 'cash-game', 'buy-in'],
     quickCheck: {
-      prompt: 'You added your name to a poker room\'s waitlist remotely using Poker Near Me / Club Commander. What MUST you do the moment you physically walk into the room?',
+      prompt: "Before travelling to a cardroom, what should you check?",
       options: [
-        'Check in at the front Poker Podium (Brush Desk) so staff mark you present and active on the board.',
-        'Wait silently by the door until someone guesses who you are.',
-        'Sit down immediately in any empty chair you see.',
+        "Which games are running and how the waiting list works.",
+        "The cards you will be dealt.",
+        "Who will win the next hand.",
+        "The chip colors at every other room.",
       ],
       answerIndex: 0,
-      feedback: 'Remote waitlist spots expire unless you physically check in at the Brush Desk upon arrival so the floor knows you are on-site.',
+      feedback: "A quick check with the room helps you choose a game and know how to take a seat.",
     },
   },
 
@@ -1074,14 +1090,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'While waiting those 3 minutes for your first Big Blind, breathe slowly, arrange your chips into tidy 20-chip barrels, and pick out the loosest and tightest seats at the table.',
     lingoSlugs: ['buy-in', 'big-blind', 'small-blind', 'dealer-button'],
     quickCheck: {
-      prompt: 'You take an open seat in the Hijack at a live 1/2 cash game, and the dealer asks if you want to post a Big Blind now or wait for the Big Blind. What is the smartest move?',
+      prompt: "You have just taken an empty seat at a live cash table. What should you ask before entering your first hand?",
       options: [
-        'Post 2 Big Blinds right away to show dominance.',
-        'Politely wait for the Big Blind (saving a dead blind and getting 3 minutes to read the table).',
-        'Ask to start on the Dealer Button immediately.',
+        "Whether joining gives you the button.",
+        "Whether to post a blind now or wait for the big blind.",
+        "Whether you can play the current hand after seeing the flop.",
+        "Whether the last player's chips are yours.",
       ],
       answerIndex: 1,
-      feedback: 'Waiting for the natural Big Blind avoids paying an unnecessary extra blind out of order and gives you free observation time before your first hand.',
+      feedback: "Posting and waiting rules can vary. The dealer can tell you when you may enter.",
     },
   },
 
@@ -1140,14 +1157,15 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Practice calling out the running pot silently in your head while watching poker streams or playing live - within two sessions it becomes effortless second nature.',
     lingoSlugs: ['color-up', 'big-chips-in-front', 'cash-game', 'table-balancing'],
     quickCheck: {
-      prompt: 'In a live 1/2 No-Limit Holdem cash game, three players see the flop for 10 chips each (pot ≈ 30). On the flop, Player A bets 20 and Player B calls 20; Player C folds. Roughly how big is the pot going to the Turn?',
+      prompt: "You have twenty chips worth 5 each and one chip worth 25. What is your total?",
       options: [
-        'about 50 chips',
-        'about 110 chips',
-        'about 70 chips (30 + 20 + 20)',
+        "100.",
+        "105.",
+        "125.",
+        "525.",
       ],
       answerIndex: 2,
-      feedback: 'Add each street cleanly: Preflop (about 30) + Flop action (20 + 20 = 40) = about 70 chips going to the Turn.',
+      feedback: "Twenty times five is 100. The extra 25 makes 125.",
     },
   },
 
@@ -1194,19 +1212,20 @@ export const PHASE_2_LESSONS = Object.freeze({
       truth: 'Statistically, Running It Twice produces the EXACT same long-term Expected Value for both players - it strictly cuts down the feast-or-famine swings.',
     },
     beginnerTrap:
-      'Calling off a 100 BB stack with Top Pair in an 8-way Bomb Pot - with 16 hidden hole cards seeing a free flop, someone almost always flopped Two Pair, a Set, or a Straight!',
+      'Calling off a 100 BB stack with Top Pair in an 8-way Bomb Pot - with 14 hidden hole cards against you seeing a free flop, someone almost always flopped Two Pair, a Set, or a Straight!',
     proTip:
       'When you sit at a new live table, ask your neighbor warmly during a quiet moment: "Do folks usually chop the blinds here?" One friendly question avoids every awkward surprise.',
     lingoSlugs: ['straddle', 'chop-the-blinds', 'run-it-twice', 'bomb-pot', 'bad-beat-jackpot'],
     quickCheck: {
-      prompt: 'Everyone folds to you in the Small Blind in a live cash game where you previously agreed to chop the blinds with the Big Blind. You peek down at Pocket Aces. What is proper live etiquette?',
+      prompt: "Someone asks to run it twice. You have never heard that expression. What should you do?",
       options: [
-        'Honor your chop agreement consistently - either always chop or announce upfront that you never chop.',
-        'Suddenly refuse to chop only because you woke up with Pocket Aces.',
-        'Show the Big Blind one Ace and ask for half their blind.',
+        "Ask the dealer how the pot and remaining cards would be handled.",
+        "Assume you must put in your bet twice.",
+        "Assume the first board will be thrown away.",
+        "Agree before asking who needs to consent.",
       ],
       answerIndex: 0,
-      feedback: 'Consistency is the #1 rule of chopping blinds. Cherry-picking when to chop based on your cards is considered terrible live etiquette.',
+      feedback: "The room's rules and the players involved determine whether multiple runouts are available.",
     },
   },
 
@@ -1221,53 +1240,51 @@ export const PHASE_2_LESSONS = Object.freeze({
     durationMin: 4,
     sections: [
       {
-        heading: 'Your Zero-Risk Flight Simulator Before The Felt',
+        heading: 'Find Your Seat And The Button',
         paragraphs: [
-          'Pilots do not step into a jetliner on Day 1 - they log confident hours in a flight simulator until every switch feels automatic. **Smarter.Poker Club Arena** is your exact poker flight simulator: authentic 6-Max and 9-Max tables, real blinds, real clocks, real showdown order, and real human opponents, powered strictly by virtual club play-credits.',
-          'Smarter.Poker is play-credit only with no real-money gambling. That honesty matters: you can drill 100% of your Phase 1 mechanics and Phase 2 etiquette habits - reading positions, counting Big Blinds, avoiding string-bet habits by clicking exact raise totals cleanly, respecting time banks, and staying tilt-free - without risking a cent of real money.',
+          'Picture a six-player table. Your two cards are in front of you. A round dealer button sits one seat to your right, so you are the small blind.',
+          'Before looking for an action, find the button and the player whose turn it is. At a live table, the dealer can tell you who is up.',
         ],
         bullets: [
-          'Rehearsal Goal #1: Play 100+ play-credit hands in Club Arena while naming your exact seat (UTG/HJ/CO/BTN/SB/BB) BEFORE looking at your cards.',
-          'Rehearsal Goal #2: Call out every flop texture silently ("Dry Rainbow", "Wet Two-Tone", "Paired") within 2 seconds.',
-          'Rehearsal Goal #3: Practice speaking your actions aloud softly at your desk ("Raise to 6", "Check", "Call") to lock in Verbal-First muscle memory for live tables!',
+          'Identify your own two cards.',
+          'Locate the button to work out where you act in the hand.',
         ],
       },
       {
-        heading: 'Phase 2 Complete - Ready For Your Rules & Etiquette Boss Exam!',
+        heading: 'Read The Price Before Acting',
         paragraphs: [
-          'Look how far you have already come in just 10 days: you speak fluent poker shorthand and table lingo, you will NEVER fall for the One-Chip Rule, a String Bet, an unprotected muck, or a showdown angle-shoot, and you know exactly how to walk into a cardroom via Poker Near Me and Club Commander like you have played there for years.',
-          'Pass the Phase 2 Boss Exam now to earn your **Fluent At The Felt** badge and your Phase 2 Academy Diamonds - then step into Phase 3, where we turn your solid foundation into winning preflop ranges and effortless poker math!',
+          'You posted 1 chip as the small blind. The big blind is 2 chips and the button raises to 6. When your turn arrives, a call costs 5 more because your first chip counts.',
+          'Try saying the action and its amount aloud. You can fold and add nothing, call 5 more, or make a legal raise.',
         ],
         bullets: [
-          'Phase 1 unlocked: Deck, Hand Rankings, Streets, Side Pots, Min-Raises & Positions.',
-          'Phase 2 unlocked: 120+ Lingo Terms, Official TDA Rules, Angle-Shoot Defense & Live Cardroom Mastery.',
-          'Next up in Phase 3: The 169 Starting Hand Matrix, RFI Ranges, 3-Betting, Rule of 4 & 2, and Pot Odds!',
+          'The price for a call is the current bet minus what you already put in on this street.',
+          'If the amount is unclear, ask before acting.',
         ],
       },
     ],
     keyTakeaways: [
-      'Smarter.Poker is play-credit only with no real-money gambling - use Club Arena as your zero-risk flight simulator.',
-      'Rehearse position identification, board texture calls, and verbal-first habits across 100+ play-credit hands.',
-      'Pass the Phase 2 Boss Exam to unlock the Fluent At The Felt badge and advance to Phase 3 Preflop & Math.',
+      'Find your cards, the dealer button and the player whose turn it is.',
+      'Check how much you have posted before paying for a call.',
     ],
     mythBuster: {
-      myth: 'Play-credit practice cannot prepare you for live casino poker.',
-      truth: 'Rehearsing rules, seat order, action rhythm, board reading, and calm mindset in structured play-credit Club Arena games eliminates 90% of first-time live mistakes.',
+      myth: 'Facing a raise to 6 always costs 6 more to call.',
+      truth: 'Chips already posted on this street count toward the call.',
     },
     beginnerTrap:
-      'Skipping deliberate practice and jumping straight into high-pressure tables before basic positions, hand rankings, and bet rules feel automatic.',
+      'Acting while the player ahead of you is still deciding can give away information.',
     proTip:
-      'Pair every 30-minute Club Arena play-credit session with 5 minutes of reviewing your three biggest pots - deliberate feedback doubles how fast you improve.',
+      'Say the price to yourself before acting. In this example, six minus one leaves five more to call.',
     lingoSlugs: ['play-credit', 'six-max', 'time-bank', 'waitlist', 'tag'],
     quickCheck: {
-      prompt: 'Which practice habit best prepares you for your first live cardroom visit while rehearsing in Smarter.Poker Club Arena (play-credit only)?',
+      prompt: "You sit down at a practice table for the first time. What should you identify before tapping an action?",
       options: [
-        'Identifying your seat before looking at cards, naming board textures quickly, and speaking your raise totals cleanly.',
-        'Clicking "Call Any" every hand to see as many flops as possible.',
-        'Waiting until the last second of your Time Bank on every preflop fold.',
+        "Your cards, whose turn it is, and the price to call.",
+        "Only the color of your stack.",
+        "Only the size of the biggest stack.",
+        "Who won the previous hand.",
       ],
       answerIndex: 0,
-      feedback: 'Deliberate repetition of position checks, board texture reads, and clean action rhythm transfers directly from Club Arena to any live felt.',
+      feedback: "Start by reading the current hand. The dealer button and highlighted seat help you follow the action.",
     },
   },
 });

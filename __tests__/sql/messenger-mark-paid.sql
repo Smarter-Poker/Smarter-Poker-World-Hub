@@ -26,6 +26,8 @@ CREATE TRIGGER immutable BEFORE UPDATE ON settlement_invoices FOR EACH ROW EXECU
 \ir ../../supabase/migrations/20261117190700_accounting_received_payments.sql
 \ir ../../supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql
 \ir ../../supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql
+\ir ../../supabase/migrations/20261203204411_messenger_weekly_invoice_arithmetic.sql
+\ir ../../supabase/migrations/20261203204856_messenger_collectible_invoice_inputs.sql
 
 -- People: 01 union owner (also owns club A), 02 agent, 03 parent agent,
 -- 04 stranger, 05 owner of club B.
@@ -42,23 +44,24 @@ INSERT INTO club_members VALUES('00000000-0000-4000-8000-000000000010','00000000
 INSERT INTO agents VALUES
  ('00000000-0000-4000-8000-000000000020','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-000000000021','active','agent',1000,500),
  ('00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000010',null,'active','super_agent',2000,100);
+-- Keep the open squareups unpaid and the collectible credit bill overdue on any run date.
 INSERT INTO credit_invoices(id,agent_id,period_start,period_end,debt_owed,amount_paid,amount_remaining,status,due_date) VALUES
- ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000020','2026-11-23T08:00Z','2026-11-30T08:00Z',2500,0,2500,'pending','2026-12-02T08:00Z'),
+ ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000020','2026-11-23T08:00Z','2026-11-30T08:00Z',2500,0,2500,'pending',now() - interval '1 day'),
  ('00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000020','2026-11-16T08:00Z','2026-11-23T08:00Z',300,0,300,'void','2026-11-25T08:00Z');
 INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,due_at,breakdown,source_credit_invoice_id,adjusts_invoice_id) VALUES
  -- Club A owes the union, with ECO components and a credit note of 30.
- ('00000000-0000-4000-8000-000000000040','00000000-0000-4000-8000-000000000010','MIDWAY-56','union_weekly_squareup',2230.60,'generated','2026-12-05T01:25Z',
+ ('00000000-0000-4000-8000-000000000040','00000000-0000-4000-8000-000000000010','MIDWAY-56','union_weekly_squareup',2230.60,'generated',now() + interval '1 day',
   '{"union_id":"00000000-0000-4000-8000-000000000099","union_name":"Midway Union","club_name":"Kings Club","direction":"club owes union","period_start":"2026-11-23T08:00:00Z","period_end":"2026-11-30T08:00:00Z","presettled":0,
     "eco_components":[{"base":18000,"rate":0.10,"amount":-1800,"activity":"cash"},{"base":4306,"rate":0.10,"amount":-430.60,"activity":"tournament"},{"base":0,"rate":0.10,"amount":0,"activity":"spin"}]}',null,null),
  ('00000000-0000-4000-8000-000000000045','00000000-0000-4000-8000-000000000010','MIDWAY-56-CN','union_weekly_credit_note',30,'generated',null,'{}',null,'00000000-0000-4000-8000-000000000040'),
  -- The union owes club B.
- ('00000000-0000-4000-8000-000000000041','00000000-0000-4000-8000-000000000011','MIDWAY-54','union_weekly_squareup',-500,'generated','2026-12-05T01:25Z',
+ ('00000000-0000-4000-8000-000000000041','00000000-0000-4000-8000-000000000011','MIDWAY-54','union_weekly_squareup',-500,'generated',now() + interval '1 day',
   '{"union_id":"00000000-0000-4000-8000-000000000099","union_name":"Midway Union","club_name":"Club Savage","direction":"union owes club","period_start":"2026-11-23T08:00:00Z","period_end":"2026-11-30T08:00:00Z"}',null,null),
  -- Square: nothing owed.
  ('00000000-0000-4000-8000-000000000042','00000000-0000-4000-8000-000000000011','MIDWAY-53','union_weekly_squareup',0,'generated','2026-11-28T01:25Z',
   '{"union_id":"00000000-0000-4000-8000-000000000099","direction":"square","period_start":"2026-11-16T08:00:00Z","period_end":"2026-11-23T08:00:00Z"}',null,null),
  -- Agent wallet top-up bill, and a voided one.
- ('00000000-0000-4000-8000-000000000043','00000000-0000-4000-8000-000000000010','CA-58','transaction_receipt',2500,'generated','2026-12-02T08:00Z','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000030',null),
+ ('00000000-0000-4000-8000-000000000043','00000000-0000-4000-8000-000000000010','CA-58','transaction_receipt',2500,'generated',now() - interval '1 day','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000030',null),
  ('00000000-0000-4000-8000-000000000044','00000000-0000-4000-8000-000000000010','CA-40','transaction_receipt',300,'generated','2026-11-25T08:00Z','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000031',null);
 SELECT set_config('test.service','true',false);
 
@@ -145,3 +148,33 @@ DO $$ BEGIN
  BEGIN PERFORM set_config('test.service','false',true); PERFORM fn_messenger_outstanding_invoices('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000099'); RAISE EXCEPTION 'Non-engine read'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT 'Invoice rows, outstanding lists, receiver authority and one-tap Mark as Paid tests passed' result;
+
+
+-- Issue new fixture documents with immutable producer snapshots. Older invoice
+-- rows stay byte-for-byte compatible with all preexisting reader assertions.
+DO $$ DECLARE
+ club_id uuid:='00000000-0000-4000-8000-000000000010'; receiver uuid:='00000000-0000-4000-8000-000000000001';
+ old_doc uuid:='00000000-0000-4000-8000-000000000040'; squareup uuid:=gen_random_uuid(); credit uuid:=gen_random_uuid(); bill uuid:=gen_random_uuid();
+ results jsonb:='{"version":1,"sign_convention":"positive_club_owes_union","total_net_loss":500,"rakeback_credit":100,"eco_charge":40,"weekly_net_due_to_union":440}';
+ collection jsonb:='{"version":1,"basis":"player_result_plus_rakeback","player_win_loss":-500,"rakeback_credit":100,"net_before_advances":400,"prior_advance_to_union":400,"net_after_advances":0}';
+ snapshot jsonb:='{"version":1,"credit_line":1000,"agent_wallet_before_rakeback":750}';
+ displayed jsonb;
+BEGIN
+ IF fn_messenger_invoice_row(receiver,old_doc) ? 'calculation' THEN RAISE EXCEPTION 'Legacy calculation changed'; END IF;
+ INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,breakdown)
+ VALUES(squareup,club_id,'ARITH-1','union_weekly_squareup',0,'generated',jsonb_build_object('direction','square',
+   'union_id','00000000-0000-4000-8000-000000000099','weekly_collection',collection||jsonb_build_object('private_reference','do not disclose'),'weekly_player_results',results,
+   'private_bank_ledger_ids',jsonb_build_array('private-ledger')));
+ displayed:=fn_messenger_invoice_row(receiver,squareup);
+ IF displayed->'calculation' IS DISTINCT FROM jsonb_build_object('weekly_collection',collection,'weekly_player_results',results,'issued_amount',0)
+ OR displayed->>'purpose' IS DISTINCT FROM 'Weekly Player Result After Club Rakeback' OR displayed->'details' IS DISTINCT FROM '[]'::jsonb
+ OR displayed->>'nothing_owed' IS DISTINCT FROM 'true' OR displayed->>'can_mark_paid' IS DISTINCT FROM 'false'
+ THEN RAISE EXCEPTION 'Square invoice breakdown or authority changed %',displayed; END IF;
+ INSERT INTO credit_invoices(id,agent_id,debt_owed,amount_paid,amount_remaining,status)
+ VALUES(bill,'00000000-0000-4000-8000-000000000020',250,50,200,'partial');
+ INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,source_credit_invoice_id,breakdown)
+ VALUES(credit,club_id,'ARITH-2','transaction_receipt',250,'generated',bill,jsonb_build_object('weekly_credit_basis',snapshot));
+ displayed:=fn_messenger_invoice_row(receiver,credit);
+ IF displayed->'calculation' IS DISTINCT FROM jsonb_build_object('weekly_credit_basis',snapshot,'issued_amount',250)
+ OR (displayed->>'remaining')::numeric IS DISTINCT FROM 200 THEN RAISE EXCEPTION 'Wrong credit arithmetic %',displayed; END IF;
+END $$;

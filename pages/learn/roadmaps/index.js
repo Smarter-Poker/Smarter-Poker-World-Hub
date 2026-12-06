@@ -20,6 +20,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   POKER_ROADMAPS,
   ROADMAPS_AS_OF,
@@ -96,7 +97,7 @@ export default function PokerRoadmapsIndexPage() {
       <UniversalHeader pageDepth={2} />
 
       <main className={styles.main}>
-        <AcademyCourseNav current="roadmaps" />
+        <AcademyCourseNav current="roadmaps" compact />
         <BankrollImageHeader art="training-skill-tree" title="Poker Study Roadmaps"
           helpContent={<p>Pick One Plan. Open Its First Milestone For A Short Checklist And Links To Practice.</p>} />
         <section>
@@ -127,6 +128,7 @@ export default function PokerRoadmapsIndexPage() {
           <summary>Roadmap Questions</summary>
           {DIRECTORY_FAQS.map(({ q, a }) => <div key={q}><h3>{q}</h3><p>{a}</p></div>)}
         </details>
+        <AcademyContextualBridge topic="roadmaps" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-roadmaps-index"

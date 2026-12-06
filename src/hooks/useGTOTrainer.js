@@ -12,6 +12,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { authedFetch, getAuthUser } from '../lib/authUtils';
 import { createBoundedTrainingFetch } from '../lib/training/boundedTrainingFetch';
+import { recordTrainingJourney } from '../lib/training/trainingJourney';
 import TRAINING_CONFIG, {
   getRequiredCorrect,
 } from '../config/trainingConfig';
@@ -24,6 +25,17 @@ import { MultiStreetHand } from '../engines/MultiStreetHandManager';
 // ═══ Phase GTO-CLONE: ActionTreeEngine for GTO action mapping + scoring ═══
 import { scoreAction, mapToSolverAction } from '../engines/ActionTreeEngine';
 import { isCustomTrainerConfig } from '../lib/training/trainerConfigMode.mjs';
+import {
+  forgetTrainingAttempt,
+  projectTrainingAttemptResume,
+  readTrainingAttemptResume,
+  restoreScoredTrainingStreet,
+  rememberTrainingAttempt,
+  trainingAttemptBrowserStorage,
+  trainingAttemptResumeKey,
+  trainingDailyCapNotice,
+  trainingReplayQuestion,
+} from '../lib/training/browserAttemptResume.mjs';
 import {
   consumeOfflineQuestion,
   createOfflineQuestionCacheContract,
@@ -154,6 +166,13 @@ export function applyStreetFilter(questions, gameMode, targetStreet) {
 const QUESTIONS_PER_LEVEL = TRAINING_CONFIG.questionsPerLevel;
 const TOTAL_LEVELS = TRAINING_CONFIG.totalLevels; // 12 (from LevelRegistry)
 
+function trainingLevelResult(completion, level) {
+  return {
+    passed: completion.passed === true,
+    nextLevelUnlocked: completion.passed === true && completion.practiceOnly === false && level < TOTAL_LEVELS,
+  };
+}
+
 // classifyMove returns lowercase classifications — compare in lowercase everywhere
 const MISTAKE_CLASSES = ['inaccuracy', 'wrong', 'blunder'];
 
@@ -203,6 +222,14 @@ const RECOVERABLE_ATTEMPT_START_CODES = new Set([
   'TRAINING_ATTEMPT_NOT_OPEN',
   'TRAINING_ATTEMPT_ALREADY_COMPLETED',
 ]);
+
+function requestNextTrainingStreet(activeContext) {
+  return trainingFetch('/api/training/next-street', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gradingReceipt: activeContext.receipt }),
+  });
+}
 
 function trainingApiResponseError(payload, response, fallback) {
   const error = new Error(payload?.error || fallback || `Training request failed (${response?.status || 500}).`);
@@ -516,7 +543,7 @@ export default function useGTOTrainer(
   const nextQuestionInFlightRef = useRef(null);
   const submitAnswerInFlightRef = useRef(null);
   const [answerSaveError, setAnswerSaveError] = useState(null);
-  const [answerSaveRetrying, setAnswerSaveRetrying] = useState(false);
+  const [answerSavePending, setAnswerSavePending] = useState(false);
   const [answerSaveRequiresRefresh, setAnswerSaveRequiresRefresh] = useState(false);
   // A persisted verdict and the transition that follows it have different
   // retry semantics. Keep transition failures out of the answer-save channel
@@ -538,6 +565,16 @@ export default function useGTOTrainer(
   const resetAttemptRuntimeRef = useRef(() => {});
   const [, bumpTrainingSessionRevision] = useState(0);
   const normalizedExternalSessionId = normalizeExternalTrainingSessionId(externalSessionId);
+  const userId = getAuthUser()?.id;
+  const resumeKey = trainingAttemptResumeKey({
+    launchId: normalizedExternalSessionId,
+    gameId,
+    userId,
+    configType: trainerConfig?.configType,
+  });
+  const launchFamily = resumeKey && createDeliveryFamilyKey(gameId, initialLevel, trainerConfig);
+  const completeResumedAttemptRef = useRef(null);
+  const lastJourneyAnswerRef = useRef(null);
   if (
     !trainingSessionIdRef.current
     || trainingSessionGameIdRef.current !== gameId
@@ -556,6 +593,7 @@ export default function useGTOTrainer(
   const trainingSessionId = trainingSessionIdRef.current;
 
   const activateFreshTrainingSession = useCallback((purpose, explicitSessionId = null) => {
+    if (purpose !== 'browser-resume') forgetTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey);
     const nextSessionId = normalizeExternalTrainingSessionId(explicitSessionId)
       || createChildTrainingSessionId(trainingSessionIdRef.current, purpose);
     trainingSessionIdRef.current = nextSessionId;
@@ -570,7 +608,7 @@ export default function useGTOTrainer(
     }
     bumpTrainingSessionRevision((revision) => revision + 1);
     return nextSessionId;
-  }, [gameId, normalizedExternalSessionId]);
+  }, [gameId, normalizedExternalSessionId, resumeKey]);
 
   const captureTrainingLease = useCallback(() => ({
     generation: deliveryGenerationRef.current,
@@ -619,11 +657,16 @@ export default function useGTOTrainer(
 
   // Game completion state
   const [gameComplete, setGameComplete] = useState(false);
-  const [levelPassed, setLevelPassed] = useState(false);
+  const [restoredResults, setRestoredResults] = useState(false);
+  const [masteryStatus, setMasteryStatus] = useState(null);
+  const levelPassed = masteryStatus?.passed === true;
+  const nextLevelUnlocked = masteryStatus?.nextLevelUnlocked === true;
   const [diamondsEarned, setDiamondsEarned] = useState(0);
+  const [diamondDailyCapReached, setDiamondDailyCapReached] = useState(false);
 
   // GTOW scoring integration
   const gtowScoring = useGTOWScore();
+  const { recordMove: recordResumedMove, resetScore: resetResumedScore } = gtowScoring;
   const [lastMoveClassification, setLastMoveClassification] = useState(null);
   const [lastEVLoss, setLastEVLoss] = useState(null);
   const [lastEVLossMeasured, setLastEVLossMeasured] = useState(false);
@@ -678,8 +721,6 @@ export default function useGTOTrainer(
       .slice(0, 5);
   }, []);
 
-  // Get user ID for no-repeat tracking
-  const userId = getAuthUser()?.id;
   const offlineCacheContract = createOfflineQuestionCacheContract({
     difficulty: resolveDeliveryDifficulty(trainerConfig),
     gameMode: trainerConfig?.gameMode || 'full',
@@ -1195,6 +1236,131 @@ export default function useGTOTrainer(
     setLoading(true);
     setError(null);
 
+    const resumeFamily = createDeliveryFamilyKey(gameId, effectiveLevel, trainerConfig);
+    const resume = readTrainingAttemptResume(trainingAttemptBrowserStorage(), resumeKey, resumeFamily, launchFamily);
+    if (resume) {
+      if (resume.sessionId !== requestSessionId) {
+        activateFreshTrainingSession('browser-resume', resume.sessionId);
+        return;
+      }
+      try {
+        const response = await trainingFetch('/api/training/resume-attempt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ attemptId: resume.attemptId, sessionId: resume.sessionId, gameId }),
+        });
+        const payload = await response.json();
+        if (!isTrainingLeaseActive(requestLease)) return;
+        if (!response.ok) throw trainingApiResponseError(payload, response, 'Saved Training could not be loaded.');
+        const recoveredLevel = resume.advancedFamilyKey ? payload.level : effectiveLevel;
+        if (resume.advancedFamilyKey && (!Number.isInteger(recoveredLevel) || recoveredLevel <= effectiveLevel
+          || recoveredLevel > TOTAL_LEVELS
+          || createDeliveryFamilyKey(gameId, recoveredLevel, trainerConfig) !== resume.advancedFamilyKey)) {
+          throw new Error('The saved Training level does not match this launch.');
+        }
+        const saved = projectTrainingAttemptResume(payload, { ...resume, gameId, level: recoveredLevel });
+        if (saved.state === 'open') assertSignedTrainingDelivery(payload, requestSessionId, resume);
+        let recoveredStreet = null;
+        if (saved.continuation && (saved.continuation.hasPendingSlot || (trainerConfig?.gameMode || 'full') === 'full')) {
+          const hand = restoreScoredTrainingStreet(saved, resume, assertSignedTrainingDelivery);
+          const parentContext = hand.currentQuestion._gradingContext;
+          const response = await requestNextTrainingStreet(parentContext);
+          const next = await response.json();
+          if (!isTrainingLeaseActive(requestLease)) return;
+          if (response.ok && next.question) {
+            assertSignedTrainingDelivery({ ...next, targetHands: saved.targetHands }, requestSessionId, {
+              attemptId: resume.attemptId, handOrdinal: saved.answeredHands, decisionOrdinal: parentContext.decisionOrdinal + 1,
+            });
+            if (next.question._gradingContext.practiceOnly !== payload.practiceOnly
+              || next.question._gradingContext.sessionKind !== payload.sessionKind) {
+              throw new Error('Training returned a different saved hand.');
+            }
+            hand.applyServerContinuation(next);
+            recoveredStreet = hand;
+          } else if (response.status === 404 && next.code === 'TRAINING_CONTINUATION_SOLVER_MISS'
+            && !saved.continuation.hasPendingSlot) {
+            hand.finishAtSolverBoundary(next.code);
+          } else {
+            throw trainingApiResponseError(next, response, 'The saved street could not be reopened.');
+          }
+        }
+        let completion = null;
+        if (saved.state !== 'open' || (!recoveredStreet && saved.answeredHands === saved.targetHands)) {
+          completion = saved.state === 'complete' && payload.completion?.hasResults
+            ? payload.completion
+            : await completeResumedAttemptRef.current(resume.attemptId, requestLease, recoveredLevel);
+        }
+        if (!isTrainingLeaseActive(requestLease)) return;
+        if (recoveredLevel !== effectiveLevel) {
+          // The authenticated owner-bound attempt verified this level. Adopt
+          // its delivery contract without issuing or completing another attempt.
+          loadedSessionConfigContractRef.current = resume.advancedFamilyKey;
+          loadedDeliveryContractRef.current = createDeliveryContractKey(gameId, requestSessionId, trainerConfig, recoveredLevel);
+          pendingSessionConfigContractRef.current = null;
+          setSelectedLevel(recoveredLevel);
+          setLevel(recoveredLevel);
+        }
+        mistakeQuestionsRef.current = saved.answers
+          .map((answer) => trainingReplayQuestion(answer, resume.attemptId)).filter(Boolean);
+        resetResumedScore();
+        for (const answer of saved.answers) {
+          recordResumedMove({
+            classification: answer.classification,
+            evLoss: answer.evLoss,
+            isRealData: answer.evLossMeasured,
+            frequencyDiff: answer.solverVerified
+              ? Math.max(0, Number(answer.optimalFrequency) - Number(answer.selectedFrequency)) : 0,
+            handData: {
+              handId: `q_${recoveredLevel}_${answer.handOrdinal}`,
+              handOrdinal: answer.handOrdinal,
+              isCorrect: answer.isCorrect,
+              questionId: answer.questionId,
+              action: answer.answerId,
+              street: answer.street,
+              spotType: answer.spotType,
+              heroPosition: answer.heroPosition,
+              villainPosition: answer.villainPosition,
+              solverVerified: answer.solverVerified,
+              evLossMeasured: answer.evLossMeasured,
+            },
+          });
+        }
+        setCorrectCount(completion ? Number(completion.correct) || 0 : saved.correct);
+        setStreak(saved.streak);
+        setBestStreak(saved.bestStreak);
+        setEffectiveQuestionsPerLevel(saved.targetHands);
+        setQuestionNumber(recoveredStreet ? saved.answeredHands : Math.min(saved.targetHands, saved.answeredHands + 1));
+        if (completion) {
+          setRestoredResults(saved.state === 'complete');
+          if (saved.state === 'complete' && payload.completion?.hasResults) {
+            setMasteryStatus(trainingLevelResult(completion, recoveredLevel));
+          }
+          setDiamondsEarned(Number(completion.diamondsEarned) || 0);
+          setDiamondDailyCapReached(trainingDailyCapNotice(trainingAttemptBrowserStorage(), resumeKey, resume, completion));
+          setGameComplete(true);
+        } else {
+          setPreloadedQuestions([...Array(saved.answeredHands).fill(null), ...saved.questions]);
+          setPreloadComplete(true);
+          if (recoveredStreet) {
+            multiStreetHandRef.current = recoveredStreet;
+            setIsMultiStreetActive(true);
+            setCurrentStreet(recoveredStreet.currentStreet);
+            setCurrentQuestion(recoveredStreet.currentQuestion);
+            questionActivatedAtRef.current = Date.now();
+          } else {
+            activateNewTrainingQuestion(saved.questions[0]);
+          }
+        }
+      } catch (resumeError) {
+        if (isTrainingLeaseActive(requestLease)) {
+          setError(resumeError instanceof Error ? resumeError : 'Saved Training could not be loaded.');
+        }
+      } finally {
+        if (isTrainingLeaseActive(requestLease)) setLoading(false);
+      }
+      return;
+    }
+
     try {
       // Linked solver node (Play Full Hand / Flip Seat), Auto-Adaptive Leak-Weighted
       // mode, or HMAC-signed Custom Drill Pack route directly through /api/training/get-question
@@ -1459,6 +1625,9 @@ export default function useGTOTrainer(
         used: false,
       };
 
+      if (data.sessionKind === 'campaign' && !selected[0]?._gradingContext?.practiceOnly) {
+        rememberTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey, resumeFamily, data, launchFamily);
+      }
       setPreloadedQuestions(selected);
       setPreloadComplete(true);
       // The API has already applied the requested difficulty and signed the
@@ -1537,6 +1706,10 @@ export default function useGTOTrainer(
     effectiveQuestionsPerLevel,
     fetchSingleQuestion,
     offlineCacheContract,
+    recordResumedMove,
+    resetResumedScore,
+    launchFamily,
+    resumeKey,
     recoverCachedQuestions,
     resolveDifficultyMode,
     getWeakSpots,
@@ -1615,6 +1788,10 @@ export default function useGTOTrainer(
         };
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { ok: false, error: 'Reconnect and retry this answer. Offline hands cannot be graded or credited.' };
+      }
+
       const { questionId, selectedAnswer } = submission;
       const submissionPayload = {
         userId,
@@ -1679,11 +1856,7 @@ export default function useGTOTrainer(
             });
           } catch (networkErr) {
             lastNetworkFailure = true;
-            if (attempt === 2) {
-              const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
-              setOutboxPendingCount(nextOutbox.length);
-              throw networkErr;
-            }
+            if (attempt === 2) throw networkErr;
             await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
             continue;
           }
@@ -1755,12 +1928,16 @@ export default function useGTOTrainer(
     if (entry.result?.ok) return entry.result;
 
     entry.inFlight = true;
-    if (retry) setAnswerSaveRetrying(true);
+    setAnswerSavePending(true);
+    if (retry) setAnswerSaveError(null);
     entry.promise = recordAnswer(entry.submission)
       .then(async (result) => {
         entry.result = result;
         if (!isPendingAnswerEntryActive(entry)) return { ...result, stale: true };
+        setAnswerSavePending(false);
         if (result?.ok) {
+          lastJourneyAnswerRef.current = { sessionId: trainingSessionIdRef.current, at: Date.now() };
+          recordTrainingJourney(gameId, normalizedExternalSessionId, 'answer-saved');
           if (!entry.finalized && typeof entry.onPersisted === 'function') {
             entry.onPersisted(result);
             entry.finalized = true;
@@ -1797,33 +1974,37 @@ export default function useGTOTrainer(
         const result = { ok: false, error: error?.message || 'The saved answer could not be rendered.' };
         entry.result = result;
         if (!isPendingAnswerEntryActive(entry)) return { ...result, stale: true };
+        setAnswerSavePending(false);
         setAnswerSaveError(result.error);
         return result;
       })
       .finally(() => {
         entry.inFlight = false;
-        if (retry && isPendingAnswerEntryActive(entry)) setAnswerSaveRetrying(false);
       });
     return entry.promise;
-  }, [gameId, isPendingAnswerEntryActive, offlineCacheContract, recordAnswer, selectedLevel, userId]);
+  }, [gameId, isPendingAnswerEntryActive, normalizedExternalSessionId, offlineCacheContract, recordAnswer, selectedLevel, userId]);
 
   const retryAnswerPersistence = useCallback(async () => {
     const entry = pendingAnswerPersistenceRef.current;
     if (!entry || !isPendingAnswerEntryActive(entry)) return false;
     if (entry.result?.ok) return true;
     if (entry.result?.refreshRequired) {
-      setAnswerSaveRetrying(true);
+      if (entry.refreshing) return false;
+      entry.refreshing = true;
+      setAnswerSavePending(true);
       try {
         const replacement = await fetchSingleQuestion(selectedLevel, questionNumber, { throwOnError: true });
         if (!replacement || !isPendingAnswerEntryActive(entry)) return false;
         setShowFeedback(false);
         setLastGTOFrequencies(null);
         refreshRequiredQuestionIdsRef.current.delete(String(entry.submission?.questionId || ''));
+        setAnswerSavePending(false);
         pendingAnswerPersistenceRef.current = null;
         setAnswerSaveRequiresRefresh(false);
         setAnswerSaveError(null);
         return true;
       } catch (refreshError) {
+        if (!isPendingAnswerEntryActive(entry)) return false;
         // Keep the expired entry as a recovery token so the same visible
         // button can retry loading a replacement after a transient failure.
         setAnswerSaveRequiresRefresh(true);
@@ -1832,7 +2013,8 @@ export default function useGTOTrainer(
         );
         return false;
       } finally {
-        setAnswerSaveRetrying(false);
+        entry.refreshing = false;
+        if (isPendingAnswerEntryActive(entry)) setAnswerSavePending(false);
       }
     }
     const result = await persistPendingAnswer(entry, { retry: true });
@@ -1880,12 +2062,10 @@ export default function useGTOTrainer(
         return;
       }
 
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setAnswerSaveError(
-          'Reconnect before submitting. Offline hands remain visible, but cannot be graded or credited.'
-        );
-        return;
-      }
+      const retained = pendingAnswerPersistenceRef.current;
+      if (submitAnswerInFlightRef.current || (retained && (
+        !retained.result?.ok || retained.submission.submissionId === publicQuestion._gradingContext?.submissionId
+      ))) return;
       if (!userId) {
         setAnswerSaveError('Sign in again before this answer can be graded and credited.');
         return;
@@ -1953,7 +2133,6 @@ export default function useGTOTrainer(
         setAnswerSaveError('This Training session changed before the answer could be submitted.');
         return;
       }
-      if (submitAnswerInFlightRef.current) return;
 
       const finalizePersistedAnswer = (recorded) => {
         const serverEvidence = recorded?.evidence || null;
@@ -1971,6 +2150,7 @@ export default function useGTOTrainer(
           ? {
               ...(publicQuestion.scenario || {}),
               nextStreetContinuationAction: revealedContinuationAction,
+              nextStreetContinuationIncrementBb: feedback.continuation.incrementBb,
               ...(revealedContinuationSourceAction
                 ? { nextStreetContinuationSourceAction: revealedContinuationSourceAction }
                 : {}),
@@ -2118,6 +2298,8 @@ export default function useGTOTrainer(
           // nextQuestion increments it and advanceToNextStreet deliberately
           // never touches it. Key off that and nothing else.
           handId: `q_${selectedLevel}_${questionNumber}`,
+          handOrdinal: gradingContext.handOrdinal,
+          isCorrect,
           heroCards: currentQuestion.heroCards || scenario.heroHand,
           board: scenario.board,
           heroPosition: scenario.heroPosition || scenario.position,
@@ -2171,21 +2353,15 @@ export default function useGTOTrainer(
         });
       }
 
-      // Save full question for mistake replay
-      const isMistakeMove = MISTAKE_CLASSES.includes(
-        (moveResult?.classification || '').toLowerCase()
-      );
-      if (isMistakeMove) {
-        mistakeQuestionsRef.current.push({
-          ...currentQuestion,
-          _mistakeMeta: {
-            classification: moveResult.classification,
-            evLoss: moveResult.isRealData ? moveResult.evLoss : null,
-            evLossMeasured: moveResult.isRealData,
-            chosenAction: selectedOptionId,
-          },
-        });
-      }
+      // The replay API authorizes incorrect opening decisions from the
+      // completed attempt's immutable manifest. Continuation misses are not
+      // eligible and browser question objects need not be retained.
+      const replayQuestion = trainingReplayQuestion({
+        decisionOrdinal: publicQuestion._gradingContext?.decisionOrdinal,
+        isCorrect: serverEvidence.isCorrect,
+        questionId: submission.questionId,
+      }, submission.attemptId);
+      if (replayQuestion) mistakeQuestionsRef.current.push(replayQuestion);
 
       // Phase 75: Update adaptive difficulty tracking
       try {
@@ -2407,19 +2583,10 @@ export default function useGTOTrainer(
         console.warn('[App] Handled exception:', e?.message || e);
       }
 
-      // Update legacy scores
-      // Multi-street: questionNumber only advances once per hand, so only the
-      // FIRST street answer of a hand may credit correctCount. Continuation
-      // streets (recordAction already called at least once on the active hand)
-      // must not inflate the numerator past the question denominator.
-      const isStreetContinuation =
-        multiStreetHandRef.current &&
-        !multiStreetHandRef.current.isComplete &&
-        (multiStreetHandRef.current.streetActions?.length || 0) > 0;
-      if (isCorrect) {
-        if (!isStreetContinuation) {
-          setCorrectCount((prev) => prev + 1);
-        }
+      // SQL scores the hand and its streak from exactly one signed opening.
+      // Later streets remain visible as decisions in the move history.
+      if (gradingContext.countsTowardCompletion && isCorrect) {
+        setCorrectCount((prev) => prev + 1);
         setStreak((prev) => {
           const newStreak = prev + 1;
           if (newStreak > bestStreak) setBestStreak(newStreak);
@@ -2428,7 +2595,7 @@ export default function useGTOTrainer(
           }
           return newStreak;
         });
-      } else {
+      } else if (gradingContext.countsTowardCompletion) {
         setStreak(0);
       }
 
@@ -2719,7 +2886,7 @@ export default function useGTOTrainer(
 
       // ═══ PHASE 14: Trigger background prefetch at 60% through level ═══
       const progress = questionNumber / effectiveQuestionsPerLevel;
-      if (progress >= 0.6 && !prefetchTriggeredRef.current) {
+      if (progress >= 0.6 && gradingContext.practiceOnly === false && !prefetchTriggeredRef.current) {
         void Promise.resolve(prefetchNextLevel()).catch((prefetchError) => {
           console.warn('[GTOTrainer] Background prefetch failed (non-critical):', prefetchError?.message || prefetchError);
         });
@@ -2845,11 +3012,7 @@ export default function useGTOTrainer(
       // attempt field from the immutable signed snapshot. The browser sends
       // only the parent receipt, so it cannot splice a more favourable hand
       // state into a continuation.
-      const response = await trainingFetch('/api/training/next-street', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gradingReceipt: activeContext.receipt }),
-      });
+      const response = await requestNextTrainingStreet(activeContext);
       if (!isTrainingLeaseActive(requestLease) || multiStreetHandRef.current !== hand) return null;
 
       let data = null;
@@ -2910,9 +3073,8 @@ export default function useGTOTrainer(
    */
   // ═══ MASTERY GATE: Store mastery token from server response ═══
   const [masteryToken, setMasteryToken] = useState(null);
-  const [masteryStatus, setMasteryStatus] = useState(null); // server-verified mastery result
 
-  const saveProgress = useCallback(async (attemptId, requestLease = captureTrainingLease()) => {
+  const saveProgress = useCallback(async (attemptId, requestLease = captureTrainingLease(), completionLevel = selectedLevel) => {
     if (!userId || !gameId || !attemptId) {
       throw new Error('This Training attempt cannot be completed without a signed identity.');
     }
@@ -2960,23 +3122,25 @@ export default function useGTOTrainer(
     // one database transaction. The analytics projection is a second
     // idempotent server-derived operation over that completed attempt.
     const completion = await postAttempt('/api/training/save-progress', 'Training completion');
+    const dailyCapNotice = trainingDailyCapNotice(trainingAttemptBrowserStorage(), resumeKey,
+      { attemptId, sessionId: requestLease.sessionId }, completion);
     await postAttempt('/api/training/save-session', 'Training analytics');
     if (!isTrainingLeaseActive(requestLease)) {
       throw new Error('The Training session changed while completion was being verified.');
     }
 
     const mastery = {
-      passed: Boolean(completion.passed),
+      ...trainingLevelResult(completion, completionLevel),
       requiredCorrect: Number(completion.requiredCorrect) || 0,
       requiredQuestions: Number(completion.requiredQuestions) || 0,
-      nextLevelUnlocked: Boolean(completion.passed) && selectedLevel < TOTAL_LEVELS,
-      message: completion.passed
-        ? `Mastery verified: ${completion.correct}/${completion.requiredQuestions}.`
-        : `Keep training: ${completion.correct}/${completion.requiredCorrect} required answers.`,
+      message: completion.practiceOnly === true
+        ? `Practice score: ${completion.correct}/${completion.requiredQuestions}.`
+        : completion.passed
+          ? `Mastery verified: ${completion.correct}/${completion.requiredQuestions}.`
+          : `Keep training: ${completion.correct}/${completion.requiredCorrect} required answers.`,
     };
     setMasteryStatus(mastery);
     setMasteryToken(null);
-    setLevelPassed(mastery.passed);
 
     try {
       eventBus.emit(
@@ -2992,8 +3156,9 @@ export default function useGTOTrainer(
     } catch (busError) {
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
     }
-    return completion;
-  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, selectedLevel, userId]);
+    return { ...completion, dailyCapNotice };
+  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, resumeKey, selectedLevel, userId]);
+  completeResumedAttemptRef.current = saveProgress;
 
   /**
    * Advance to next question or complete level
@@ -3152,7 +3317,7 @@ export default function useGTOTrainer(
         setIsMultiStreetActive(false);
         multiStreetHandRef.current = null;
         setDiamondsEarned(Number(completion.diamondsEarned) || 0);
-        setLevelPassed(passed);
+        setDiamondDailyCapReached(completion.dailyCapNotice);
         setGameComplete(true);
         if (pvpMatchCode && pvpSettledCodeRef.current !== pvpMatchCode) {
           pvpSettledCodeRef.current = pvpMatchCode;
@@ -3290,7 +3455,7 @@ export default function useGTOTrainer(
    * 🚀 Uses prefetched cache if available, otherwise fetches fresh
    */
   const startNextLevel = useCallback(async () => {
-    if (!levelPassed || selectedLevel >= TOTAL_LEVELS) return;
+    if (!nextLevelUnlocked) return;
     const operationLease = captureTrainingLease();
     if (!isTrainingLeaseActive(operationLease)) return;
 
@@ -3326,6 +3491,9 @@ export default function useGTOTrainer(
 
     if (!isTrainingLeaseActive(operationLease)) return;
 
+    // Capture the next batch above before clearing the previous attempt's
+    // scores, replay candidates, feedback and pending writes.
+    resetAttemptRuntimeRef.current();
     activateFreshTrainingSession('level', nextSessionId);
     loadedSessionConfigContractRef.current = createDeliveryFamilyKey(
       gameId,
@@ -3335,13 +3503,6 @@ export default function useGTOTrainer(
     pendingSessionConfigContractRef.current = null;
     setSelectedLevel(nextLevel);
     setLevel(nextLevel);
-    setQuestionNumber(1);
-    setCorrectCount(0);
-    setStreak(0);
-    setGameComplete(false);
-    setLevelPassed(false);
-    setDiamondsEarned(0);
-    prefetchTriggeredRef.current = false; // Reset for next level
 
     // Background prefetch already created a distinct server-owned attempt for
     // the next level. Adopt that exact attempt instead of minting a duplicate
@@ -3354,23 +3515,21 @@ export default function useGTOTrainer(
         trainerConfig,
         nextLevel,
       );
+      rememberTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey, loadedSessionConfigContractRef.current, {
+        attemptId: prefetchedQuestions[0]._gradingContext.attemptId,
+        sessionId: nextSessionId,
+      }, launchFamily);
       setPreloadedQuestions(prefetchedQuestions);
       setPreloadComplete(true);
       activateNewTrainingQuestion(prefetchedQuestions[0]);
-      if (prefetchedQuestions.length !== effectiveQuestionsPerLevel) {
-        setEffectiveQuestionsPerLevel(prefetchedQuestions.length);
-      }
+      setEffectiveQuestionsPerLevel(prefetchedQuestions.length);
       setLoading(false);
-    } else {
-      setCurrentQuestion(null);
-      setPreloadComplete(false);
-      setLoading(true);
     }
-    nextLevelCacheRef.current = null;
   }, [
-    levelPassed,
+    nextLevelUnlocked,
+    launchFamily,
+    resumeKey,
     selectedLevel,
-    effectiveQuestionsPerLevel,
     activateFreshTrainingSession,
     gameId,
     trainerConfig,
@@ -3392,8 +3551,10 @@ export default function useGTOTrainer(
     setCorrectCount(0);
     setStreak(0);
     setGameComplete(false);
-    setLevelPassed(false);
+    setRestoredResults(false);
+    setMasteryStatus(null);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setPreloadComplete(false);
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel); // Reset to original count
     // Reset per-session scoring + tracking state
@@ -3438,6 +3599,12 @@ export default function useGTOTrainer(
         parentAttemptId: parentAttemptIds[0],
       });
       if (!isTrainingLeaseActive(operationLease)) return false;
+      if (reissued.some((question, i) => {
+        const signed = question._gradingContext;
+        return signed.sessionKind !== 'replay' || signed.practiceOnly !== true
+          || signed.sessionTargetHands !== reissued.length || signed.handOrdinal !== i + 1
+          || signed.decisionOrdinal !== 1;
+      })) throw new Error('Training returned an incomplete or unordered practice replay.');
     } catch (reissueError) {
       setError(reissueError?.message || 'Mistake hands could not be refreshed.');
       setLoading(false);
@@ -3452,25 +3619,26 @@ export default function useGTOTrainer(
     );
     pendingSessionConfigContractRef.current = null;
 
-    // Shuffle mistake questions for varied practice.
-    // Phase 62: Fisher-Yates instead of biased sort(()=>Math.random()-0.5).
-    const shuffled = [...reissued];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
+    // The server assigns each snapshot an ordinal. Deal in that same order
+    // so a refresh can recover the next decision from the scored prefix.
+    rememberTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey, loadedSessionConfigContractRef.current, {
+      attemptId: reissued[0]._gradingContext.attemptId,
+      sessionId: nextSessionId,
+    }, launchFamily);
 
     setQuestionNumber(1);
     setCorrectCount(0);
     setStreak(0);
     setGameComplete(false);
-    setLevelPassed(false);
+    setRestoredResults(false);
+    setMasteryStatus(null);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setShowFeedback(false);
-    setPreloadedQuestions(shuffled);
+    setPreloadedQuestions(reissued);
     setPreloadComplete(true);
-    setEffectiveQuestionsPerLevel(shuffled.length);
-    activateNewTrainingQuestion(shuffled[0]);
+    setEffectiveQuestionsPerLevel(reissued.length);
+    activateNewTrainingQuestion(reissued[0]);
     setLoading(false);
     loadedDeliveryContractRef.current = createDeliveryContractKey(
       gameId,
@@ -3486,7 +3654,7 @@ export default function useGTOTrainer(
     mistakeQuestionsRef.current = [];
 
     return true;
-  }, [activateFreshTrainingSession, activateNewTrainingQuestion, captureTrainingLease, gameId, gtowScoring, isTrainingLeaseActive, selectedLevel, reissueSignedQuestions, trainerConfig]);
+  }, [activateFreshTrainingSession, activateNewTrainingQuestion, captureTrainingLease, gameId, gtowScoring, isTrainingLeaseActive, selectedLevel, reissueSignedQuestions, launchFamily, resumeKey, trainerConfig]);
 
   /**
    * Reset entire game
@@ -3503,8 +3671,10 @@ export default function useGTOTrainer(
     setStreak(0);
     setBestStreak(0);
     setGameComplete(false);
-    setLevelPassed(false);
+    setRestoredResults(false);
+    setMasteryStatus(null);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setPreloadComplete(false);
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel); // Reset to original count
     // Reset per-session scoring + tracking state
@@ -3545,7 +3715,7 @@ export default function useGTOTrainer(
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel);
     setError(null);
     setAnswerSaveError(null);
-    setAnswerSaveRetrying(false);
+    setAnswerSavePending(false);
     setAnswerSaveRequiresRefresh(false);
     setTransitionError(null);
     setTransitionRetrying(false);
@@ -3554,10 +3724,11 @@ export default function useGTOTrainer(
     setExplanation('');
     setStructuredExplanation(null);
     setGameComplete(false);
-    setLevelPassed(false);
-    setDiamondsEarned(0);
-    setMasteryToken(null);
+    setRestoredResults(false);
     setMasteryStatus(null);
+    setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
+    setMasteryToken(null);
     setLastMoveClassification(null);
     setLastEVLoss(null);
     setLastEVLossMeasured(false);
@@ -3640,6 +3811,24 @@ export default function useGTOTrainer(
   ]);
 
   useEffect(() => {
+    if (gameComplete) {
+      const last = lastJourneyAnswerRef.current;
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'results',
+        last?.sessionId === trainingSessionId ? last.at : undefined);
+    } else if (error) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'load-failed');
+    } else if (answerSaveError) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'answer-failed');
+    } else if (transitionError) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId,
+        transitionError.kind === 'completion' ? 'completion-failed' : 'advance-failed');
+    } else if (!loading && !answerSavePending && !showFeedback && currentQuestion?._gradingContext?.attemptId) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'decision-ready');
+    }
+  }, [answerSaveError, answerSavePending, currentQuestion, error, gameComplete, gameId,
+    loading, normalizedExternalSessionId, showFeedback, trainingSessionId, transitionError]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleOnlineFlush = () => {
       void flushFailedAnswerOutbox(trainingFetch).then((res) => {
@@ -3684,9 +3873,11 @@ export default function useGTOTrainer(
     contentLevel: level,
     trainingSessionId,
     loading,
-    error,
+    error: error instanceof Error ? error.message : error,
+    loadErrorCode: error?.code || null,
     answerSaveError,
-    answerSaveRetrying,
+    answerSavePending,
+    answerSaveCanRetry: Boolean(pendingAnswerPersistenceRef.current),
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
@@ -3752,8 +3943,13 @@ export default function useGTOTrainer(
 
     // Completion state
     gameComplete,
+    restoredResults,
+    replayableMistakeCount: mistakeQuestionsRef.current.length,
+    canReplayMistakes: mistakeQuestionsRef.current.length > 0,
     levelPassed,
+    nextLevelUnlocked,
     diamondsEarned,
+    diamondDailyCapReached,
 
     // Adaptive difficulty
     adaptiveLevelChange,

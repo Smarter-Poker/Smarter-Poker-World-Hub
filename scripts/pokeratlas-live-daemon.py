@@ -253,6 +253,35 @@ def _atomic_json_write(path, payload):
         return False
 
 
+# What the last roster read left out, for the cycle record. Written by
+# load_pa_venues; a listed room PokerAtlas has no map entry for is never
+# fetched, and until 2026-12-05 nothing counted it.
+ROSTER_EXCLUSIONS = {'listed_slugs_absent_from_slug_map': 0}
+
+
+def roster_exclusion_reason(quarantined_slugs, absent_from_map):
+    """``cause:n`` pairs for listed rooms this cycle did not collect.
+
+    A listed room held in the room identity quarantine is skipped for seven
+    days on a healthy cycle. On 2026-12-02 two listed rooms were quarantined
+    (``ccg-poker-burr-ridge``, ``windy-city-poker-mokena``); every cycle after
+    the first reported ``success`` and ``all_attempted_rows_persisted``, and
+    the count stayed in one WARNING line of ``runtime.log`` for three days.
+    The standing count now travels in ``status_reason`` with every cycle
+    record (``scraper_metrics``, the heartbeat, the evidence file), which the
+    scraper health page shows. It never changes ``run_status``: a redirect
+    is PokerAtlas's doing, and the fix is a ``pnm_`` slug migration.
+    """
+    pairs = []
+    quarantined = len(set(quarantined_slugs or ()))
+    if quarantined:
+        pairs.append(f'listed_rooms_in_identity_quarantine:{quarantined}')
+    absent = max(0, int(absent_from_map or 0))
+    if absent:
+        pairs.append(f'listed_slugs_absent_from_slug_map:{absent}')
+    return ';'.join(pairs)
+
+
 def _venue_map_fingerprint(venues):
     """Bind a numeric sweep cursor to the exact ordered venue registry."""
     identities = [
@@ -386,15 +415,44 @@ logging.basicConfig(
 )
 log = logging.getLogger('pokeratlas-daemon')
 
-# Suppress Scrapling's noisy 'No Cloudflare challenge found' ERROR spam
-# Scrapling uses a LoggerProxy that bypasses standard logger hierarchy,
-# so we must filter at the root handler level instead of setLevel
-class _CloudflareNoiseFilter(logging.Filter):
-    def filter(self, record):
-        return 'No Cloudflare challenge found' not in str(record.getMessage())
+# A PAGE WITHOUT A CHALLENGE IS THE NORMAL CASE, NOT AN ERROR (2026-12-05).
+# The session is opened with solve_cloudflare=True, so Scrapling looks for a
+# challenge on every page and logs `ERROR: No Cloudflare challenge found.`
+# each time there is none (scrapling/engines/_browsers/_stealth.py,
+# _cloudflare_solver; 0.4.7 has no setting for it). On 2026-12-05 runtime.log
+# held 9,057 of those lines, hundreds per cycle beside "Errors: 0". The filter
+# this replaces sat on the root handlers, but the line is written by the
+# handler Scrapling attaches to its own "scrapling" logger, so it was never
+# applied. Filtering that logger drops exactly this one record before any
+# handler sees it; every other Scrapling record, at every level, is kept.
+class _NoChallengeIsNotAnError(logging.Filter):
+    EXPECTED = 'No Cloudflare challenge found.'
 
-for handler in logging.getLogger().handlers:
-    handler.addFilter(_CloudflareNoiseFilter())
+    def filter(self, record):
+        return not (record.levelno == logging.ERROR and record.getMessage() == self.EXPECTED)
+
+
+logging.getLogger('scrapling').addFilter(_NoChallengeIsNotAnError())
+
+
+def _loaded_release_revision(path=None):
+    """The release this file was loaded from: releases/<full sha>/scripts/."""
+    name = Path(path or __file__).resolve().parent.parent.name
+    return name if re.fullmatch('[0-9a-f]{40}', name) else None
+
+
+LOADED_RELEASE_REVISION = _loaded_release_revision()
+
+
+def _runtime_identity():
+    """The release, supervisor and run this process is, for every record it
+    writes. `runner.py check` compares the heartbeat's copy with the installed
+    release, and a cycle record keeps the code that produced it."""
+    return {
+        'runtime_run_id': os.environ.get('SMARTER_RUNTIME_RUN_ID') or None,
+        'release_revision': LOADED_RELEASE_REVISION,
+        'supervisor_sha256': os.environ.get('SMARTER_RUNTIME_SUPERVISOR_SHA256') or None,
+    }
 
 # ============================================================
 # ERROR CODES
@@ -672,6 +730,13 @@ def load_pa_venues():
             return []
         clean = [room for room in us_rooms if room['slug'] in listed_slugs]
         unlisted = len(us_rooms) - len(clean)
+        absent = len(listed_slugs - {room['slug'] for room in us_rooms})
+        ROSTER_EXCLUSIONS['listed_slugs_absent_from_slug_map'] = absent
+        if absent:
+            log.warning(
+                f'  Directory filter: {absent} listed PokerAtlas slugs have no '
+                'slug-map entry and are not collected'
+            )
         if unlisted:
             log.warning(
                 f'  Directory filter: {unlisted} PokerAtlas rooms are not listed in '
@@ -974,8 +1039,23 @@ def write_heartbeat(status, extra=None):
             'timestamp': datetime.now(timezone.utc).isoformat(),
             'pid': os.getpid(),
         }
+        hb.update(_runtime_identity())
         if extra:
             hb.update(extra)
+        run_id = os.environ.get('SMARTER_RUNTIME_RUN_ID')
+        if run_id and status in ('hard_kill', 'watchdog_exit'):
+            # A normal heartbeat can race a timer's shutdown. Keep the last
+            # terminal observation independently until the runner reads it.
+            terminal = {
+                'runtime_run_id': run_id, 'daemon': 'pokeratlas', 'status': status,
+                'exit_reason': hb.get('exit_reason'),
+            }
+            if status == 'watchdog_exit':
+                # What the watchdog measured when it gave up; the runner puts
+                # these in the alert for this run and no other.
+                terminal.update({key: hb.get(key) for key in (
+                    'stale_minutes', 'uptime_minutes', 'consecutive_failures')})
+            _atomic_json_write(HEARTBEAT_FILE.with_name('last-terminal-heartbeat.json'), terminal)
         tmp_hb = f"{HEARTBEAT_FILE}.{os.getpid()}.tmp"
         with open(tmp_hb, 'w') as f:
             json.dump(hb, f, indent=2)
@@ -1290,7 +1370,7 @@ class PokerAtlasSessionManager:
         watchdog_timer = threading.Timer(
             CONNECT_TIMEOUT_SECONDS,
             _hard_kill_on_hang,
-            args=('connect() hung for >{}s'.format(CONNECT_TIMEOUT_SECONDS),)
+            args=('connect() hung for >{}s'.format(CONNECT_TIMEOUT_SECONDS), 'connect_timeout')
         )
         watchdog_timer.daemon = True
         watchdog_timer.start()
@@ -1329,7 +1409,7 @@ class PokerAtlasSessionManager:
         deadline = threading.Timer(
             FETCH_TIMEOUT_SECONDS,
             _hard_kill_on_hang,
-            args=('fetch_page() hung for >{}s on {}'.format(FETCH_TIMEOUT_SECONDS, url),),
+            args=('fetch_page() hung for >{}s on {}'.format(FETCH_TIMEOUT_SECONDS, url), 'fetch_timeout'),
         )
         deadline.daemon = True
         deadline.start()
@@ -1942,6 +2022,9 @@ def run_scrape_cycle(mgr):
     parsed_empty = 0
     identity_quarantined = 0
     identity_tombstoned = 0
+    # Every listed room the quarantine keeps out of this map, whether or not
+    # this cycle's slice of the sweep reached it.
+    quarantined_slugs = set(proven_identity_tombstones)
     first_failed_index = None
 
     consecutive_region_failures = 0
@@ -2029,6 +2112,7 @@ def run_scrape_cycle(mgr):
                 )
                 break
             identity_quarantined += 1
+            quarantined_slugs.add(slug)
             skipped += 1
             consecutive_region_failures = 0
             log.error(
@@ -2483,6 +2567,12 @@ def run_scrape_cycle(mgr):
         maintenance=bool(maintenance_reason),
         status_reason=(valid_empty_reason or progress_reason or maintenance_reason or ''),
     )
+    absent_from_map = ROSTER_EXCLUSIONS.get('listed_slugs_absent_from_slug_map', 0)
+    roster_reason = roster_exclusion_reason(quarantined_slugs, absent_from_map)
+    if roster_reason:
+        outcome['status_reason'] = ';'.join(filter(None, (
+            str(outcome.get('status_reason') or '').strip(), roster_reason,
+        )))
 
     # Save confirmed-output metrics to Supabase for monitoring dashboard.
     try:
@@ -2528,6 +2618,8 @@ def run_scrape_cycle(mgr):
         'parse_alerts': parsed_empty,
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
+        'identity_quarantine_slugs': sorted(quarantined_slugs),
+        'listed_slugs_absent_from_slug_map': absent_from_map,
         'total_records_saved': saved,
         'write_blocked': write_blocked,
         'sweep_state_write_ok': sweep_state_write_ok,
@@ -2605,6 +2697,8 @@ def run_scrape_cycle(mgr):
         'parse_alerts': parsed_empty,
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
+        'identity_quarantine_slugs': sorted(quarantined_slugs),
+        'listed_slugs_absent_from_slug_map': absent_from_map,
         'fetch_ok': fetch_ok,
         'no_page': no_page,
         'catalog_empty': catalog_empty,
@@ -2791,12 +2885,32 @@ def _kill_zombie_browsers():
         log.info(f'  🧹 Cleaned up {killed} child processes')
 
 
-def _hard_kill_on_hang(reason):
+def _hard_kill_on_hang(reason, exit_reason):
     """Force-exit the process when connect() hangs."""
     log.error(f'🚨 HARD KILL: {reason}')
-    write_heartbeat('hard_kill', {'reason': reason})
+    write_heartbeat('hard_kill', {'reason': reason, 'exit_reason': exit_reason})
     _kill_zombie_browsers()
     os._exit(1)
+
+
+def record_cycle_result(outcome):
+    """Publish this writer's latest completed cycle for its supervisor."""
+    run_id = os.environ.get('SMARTER_RUNTIME_RUN_ID')
+    if not run_id:
+        return
+    path = HEARTBEAT_FILE.with_name('last-cycle-result.json')
+    # All completions, including early failures and exceptions, replace the
+    # last result. A later run has a fresh ID and cannot use an old receipt.
+    status = outcome.get('run_status') if outcome.get('healthy_progress') is True else RUN_FAILED
+    if not _atomic_json_write(path, {
+        **_runtime_identity(), 'pid': os.getpid(),
+        'daemon': 'pokeratlas', 'runtime_run_id': run_id, 'run_status': status,
+        'completed_at': time.time(),
+    }):
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            log.error(f'Could not invalidate cycle evidence: {exc}')
 
 
 def main():
@@ -2821,6 +2935,7 @@ def main():
     mgr = PokerAtlasSessionManager()
     daemon_boot_time = time.time()  # Track when daemon started
     last_successful_save = time.time()  # Assume fresh at boot
+    last_cycle_made_progress = False
 
     while running:
         # ── GLOBAL WATCHDOG: Check wall-clock time BEFORE entering scrape ──
@@ -2829,7 +2944,11 @@ def main():
         # once → watchdog sees stale_minutes from PREVIOUS run → immediate kill.
         uptime_minutes = (time.time() - daemon_boot_time) / 60
         stale_minutes = (time.time() - last_successful_save) / 60
-        if stale_minutes >= WATCHDOG_MAX_STALE_MINUTES and uptime_minutes >= WATCHDOG_WARMUP_MINUTES:
+        # Host sleep and a long configured partial-cycle backoff both advance
+        # wall time without testing the writer. After confirmed progress, give
+        # it one real attempt. A failed attempt cannot renew the allowance.
+        if (stale_minutes >= WATCHDOG_MAX_STALE_MINUTES
+                and uptime_minutes >= WATCHDOG_WARMUP_MINUTES and not last_cycle_made_progress):
             log.error(
                 f'🚨 WATCHDOG: No successful data save in {stale_minutes:.0f} minutes '
                 f'(threshold: {WATCHDOG_MAX_STALE_MINUTES}min, uptime: {uptime_minutes:.0f}min). '
@@ -2843,7 +2962,7 @@ def main():
             mgr.disconnect()
             _kill_zombie_browsers()
             sys.exit(1)
-        elif stale_minutes >= WATCHDOG_MAX_STALE_MINUTES:
+        elif stale_minutes >= WATCHDOG_MAX_STALE_MINUTES and uptime_minutes < WATCHDOG_WARMUP_MINUTES:
             log.info(
                 f'⏳ Watchdog: {stale_minutes:.0f}min stale but still in warmup '
                 f'({uptime_minutes:.0f}/{WATCHDOG_WARMUP_MINUTES}min) — continuing'
@@ -2869,12 +2988,15 @@ def main():
                 time.sleep(1)
             continue
 
+        last_cycle_made_progress = False
         try:
             cycle_result = run_scrape_cycle(mgr)
+            record_cycle_result(cycle_result)
             cycle_control = daemon_cycle_control(cycle_result)
             saved_records = cycle_control['saved_records']
             if cycle_control['refresh_liveness']:
                 last_successful_save = time.time()
+                last_cycle_made_progress = True
             if cycle_control['use_normal_interval']:
                 log.info(f'⏰ Next scrape in {SCRAPE_INTERVAL // 60} minutes...')
             else:
@@ -2906,6 +3028,7 @@ def main():
                 continue
 
         except Exception as e:
+            record_cycle_result({})
             log.error(f'💥 Unexpected error: {e}')
             traceback.print_exc()
             mgr.consecutive_failures += 1

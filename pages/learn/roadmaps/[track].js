@@ -19,6 +19,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_ROADMAPS,
@@ -134,7 +135,7 @@ export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) 
       <UniversalHeader pageDepth={3} />
 
       <main className={styles.main}>
-        <AcademyCourseNav current="roadmaps" />
+        <AcademyCourseNav current="roadmaps" compact />
         <div className={styles.links}><Link className="sd-button" href={ROADMAPS_BASE_PATH}>All Roadmaps</Link></div>
         <BankrollImageHeader art={trackArtwork[roadmap.slug]} title={roadmap.name}
           helpContent={<p>Open A Milestone To See The Actions For That Stage. You Can Revisit Earlier Stages At Any Time.</p>} />
@@ -172,6 +173,7 @@ export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) 
           label={roadmap.name || roadmap.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="roadmaps" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-roadmap-${roadmap.slug}`}

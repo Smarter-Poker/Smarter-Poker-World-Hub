@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Coins } from 'lucide-react';
-import { resolveArenaCardUrl } from '../../../lib/clubArenaTheme';
+import AcademyHandDiagram from './AcademyHandDiagram';
 import { recordGuestHeroHook, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import styles from './AcademyCourse.module.css';
@@ -19,12 +19,6 @@ const spots = [
     choices: [['you', 'My King Wins'], ['other', 'Their Jack Wins'], ['split', 'We Split The Pot'], ['next', 'Deal Another Card']],
     explain: 'You win. Both players use two aces and two eights. Your king beats their jack as the fifth card. This tie-breaking card is called a kicker.',
   },
-];
-
-const groups = [
-  { name: 'Your Cards', cards: [['hearts', 'a', 'Ace'], ['diamonds', 'k', 'King']] },
-  { name: 'Shared Cards', cards: [['clubs', 'a', 'Ace'], ['diamonds', '8', 'Eight'], ['spades', '8', 'Eight'], ['clubs', '4', 'Four'], ['hearts', '2', 'Two']] },
-  { name: 'Their Cards', cards: [['spades', 'a', 'Ace'], ['spades', 'j', 'Jack']] },
 ];
 
 export default function AcademyHeroInstantHook() {
@@ -61,14 +55,10 @@ export default function AcademyHeroInstantHook() {
             <span><small>The Bet</small><strong>15 Chips</strong></span>
             <span><small>Your Chip</small><strong>100 Chips</strong></span>
           </div>
-        ) : groups.map(group => (
-          <div className={styles.cardsGroup} key={group.name}><span>{group.name}</span>
-            <div className={styles.cards}>{group.cards.map(([suit, rank, label]) => (
-              <img key={suit + rank} width="50" height="70" draggable="false" alt={`${label} of ${suit}`}
-                src={resolveArenaCardUrl(suit, rank, prefs.fourColorDeck ? '4color' : '2color')} />
-            ))}</div>
-          </div>
-        ))}
+        ) : (
+          <AcademyHandDiagram hero={['Ah', 'Kd']} board={['Ac', '8d', '8s', '4c', '2h']}
+            opponentCards={['As', 'Js']} dealerPosition={null} theme={theme} fourColorDeck={prefs.fourColorDeck} />
+        )}
       </div>
       <p data-preserve-case="true">{spot.prompt}</p>
       <div className={styles.toolRow} role="group" aria-label="Choose Your Answer">

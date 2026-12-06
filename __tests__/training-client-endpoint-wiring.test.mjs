@@ -46,7 +46,8 @@ test('the Arena carries one stable signed-delivery session through every endpoin
 
 test('custom requests carry config while next-street sends only the signed parent receipt', () => {
   const hook = read('src/hooks/useGTOTrainer.js');
-  const customStart = hook.indexOf("if (isCustomTrainerConfig(trainerConfig))");
+  const preloadStart = hook.indexOf("const preloadAllQuestions = useCallback");
+  const customStart = hook.indexOf("if (isCustomTrainerConfig(trainerConfig))", preloadStart);
   const customEnd = hook.indexOf('} else {', customStart);
   const custom = hook.slice(customStart, customEnd);
 
@@ -61,9 +62,13 @@ test('custom requests carry config while next-street sends only the signed paren
   const nextStreetStart = hook.indexOf('const advanceToNextStreet = useCallback');
   const nextStreetEnd = hook.indexOf('/**\n   * Save progress to database', nextStreetStart);
   const nextStreet = hook.slice(nextStreetStart, nextStreetEnd);
-  assert.match(nextStreet, /trainingFetch\('\/api\/training\/next-street', \{/);
-  assert.match(nextStreet, /method: 'POST'/);
-  assert.match(nextStreet, /JSON\.stringify\(\{ gradingReceipt: activeContext\.receipt \}\)/);
+  const requestStart = hook.indexOf('function requestNextTrainingStreet(');
+  const request = hook.slice(requestStart, hook.indexOf('\n}', requestStart));
+  assert.match(nextStreet, /requestNextTrainingStreet\(activeContext\)/);
+  assert.match(hook.slice(preloadStart, customStart), /requestNextTrainingStreet\(parentContext\)/);
+  assert.match(request, /trainingFetch\('\/api\/training\/next-street', \{/);
+  assert.match(request, /method: 'POST'/);
+  assert.match(request, /JSON\.stringify\(\{ gradingReceipt: activeContext\.receipt \}\)/);
   assert.match(nextStreet, /attemptId: activeContext\.attemptId/);
   assert.match(nextStreet, /decisionOrdinal: Number\(activeContext\.decisionOrdinal\) \+ 1/);
   assert.match(nextStreet, /assertSignedTrainingDelivery\(data, activeContext\.sessionId, \{/);
@@ -208,6 +213,10 @@ test('lobby readiness is derived from the active question and resets after inval
   assert.doesNotMatch(arena, /const \[splashReady, setSplashReady\]/);
   assert.match(arena, /const loadFailed = gamePhase === 'splash' && !currentQuestion && !loading && Boolean\(error\)/);
   assert.match(arena, /onClick=\{loadFailed \? handleRetryLoad : handleStartTraining\}/);
+  assert.match(arena, /loadErrorCode === 'TRAINING_RESUME_AUTH'/);
+  assert.match(arena, /trainingSignInHref\(window\.location\.pathname \+ window\.location\.search\)/);
+  assert.match(arena, /'TRAINING_RESUME_EXPIRED', 'TRAINING_RESUME_UNSUPPORTED', 'TRAINING_RESUME_NOT_FOUND'/);
+  assert.match(arena, /onClick=\{savedSessionUnavailable \? retryLevel : handleRetryLoad\}/);
   assert.match(arena, /disabled=\{!splashReady && !loadFailed\}/);
 });
 
@@ -235,7 +244,10 @@ test('completion rewards displayed by the Arena come only from the settled serve
   assert.match(hook, /setGameComplete\(true\)[\s\S]*try \{[\s\S]*trainingSounds\.play[\s\S]*catch \(soundError\)[\s\S]*Completion sound failed \(non-critical\)/);
   assert.match(arena, /diamondReward: diamondsEarned/);
   assert.match(arena, /const totalReward = Number\(diamondsEarned\) \|\| 0/);
-  assert.match(arena, /SERVER SETTLED/);
+  assert.match(hook, /const dailyCapNotice = trainingDailyCapNotice[\s\S]*await postAttempt\('\/api\/training\/save-session'/);
+  assert.match(hook, /setDiamondDailyCapReached\(trainingDailyCapNotice\(trainingAttemptBrowserStorage\(\), resumeKey, resume, completion\)\)/);
+  assert.match(hook, /setDiamondDailyCapReached\(completion\.dailyCapNotice\)/);
+  assert.match(arena, /diamondDailyCapReached\s*\? 'Session saved\. Daily Diamond limit reached\.'/);
   assert.doesNotMatch(arena, /calculateSessionDiamonds|getDiamondReward|checkSpeedBonus|speedBonusDiamonds/);
 });
 
@@ -408,4 +420,37 @@ test('cache recovery preserves its attempt while deliberate replays remain pract
   assert.match(hook, /const loadedQuestion = await fetchSingleQuestion\([\s\S]*setQuestionNumber\(\(prev\) => prev \+ 1\)/);
   assert.doesNotMatch(hook, /setEffectiveQuestionsPerLevel\(Math\.min\(/);
   assert.match(arena, /sessionId: trainingSessionId \|\| sessionId \|\| null/);
+});
+
+test('Results offers replay only when there is a wrong opening decision to reissue', () => {
+  const arena = read('src/components/training/GodModeArena.jsx');
+  const hook = read('src/hooks/useGTOTrainer.js');
+  const replayButtons = [...arena.matchAll(/<(?:motion\.)?button\b[\s\S]*?<\/(?:motion\.)?button>/g)]
+    .filter(match => match[0].includes('retrainMistakes('));
+  assert.equal(replayButtons.length, 3);
+  for (const button of replayButtons) {
+    assert.match(arena.slice(0, button.index), /canReplayMistakes && \(\s*$/);
+  }
+  assert.match(hook, /canReplayMistakes: mistakeQuestionsRef\.current\.length > 0/);
+  assert.match(arena, /Drill My \$\{replayableMistakeCount\}/);
+});
+
+test('the session takeaway prefers an explained, server-graded miss over a general score headline', async () => {
+  const { recordedDecisionTakeaway } = await import('../src/lib/training/handHistoryEntry.js');
+  const correct = { handOrdinal: 1, isCorrect: true, explanation: 'Check from the big blind.' };
+  const missed = { handData: { handOrdinal: 7, isCorrect: false, explanation: 'Count suits before calling.' } };
+  assert.equal(recordedDecisionTakeaway([correct, missed]), 'Hand 7: Count suits before calling.');
+  assert.equal(recordedDecisionTakeaway([correct]), 'Hand 1: Check from the big blind.');
+  assert.equal(recordedDecisionTakeaway([{ handOrdinal: 2, explanation: 'Unverified' }, { isCorrect: false }]), null);
+  assert.match(read('src/components/training/GodModeArena.jsx'), /const topTakeaway = recordedDecisionTakeaway\(handHistory\)/);
+});
+
+test('a new level retains its verified prefetch and clears the previous level’s Results and replay candidates', () => {
+  const hook = read('src/hooks/useGTOTrainer.js');
+  const nextLevel = hook.slice(hook.indexOf('const startNextLevel ='), hook.indexOf('const retryLevel ='));
+  assert.match(nextLevel, /prefetchedQuestions = prefetched.questions[\s\S]*?resetAttemptRuntimeRef\.current\(\);[\s\S]*?activateFreshTrainingSession\('level'[\s\S]*?setPreloadedQuestions\(prefetchedQuestions\)/);
+  assert.match(nextLevel, /setEffectiveQuestionsPerLevel\(prefetchedQuestions.length\)/);
+  const reset = hook.slice(hook.indexOf('resetAttemptRuntimeRef.current = () => {'), hook.indexOf('const preloadRef ='));
+  assert.match(reset, /mistakeQuestionsRef.current = \[\]/);
+  assert.match(reset, /gtowScoring.resetScore\(\)/);
 });

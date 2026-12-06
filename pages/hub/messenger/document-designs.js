@@ -11,6 +11,8 @@ const statement = { scope: 'agent', club_name: 'Example Club', payload: {
     people: [{ user_id: 'example-agent', name: 'Your account', role: 'super_agent', poker_net: 300, fees: 200, player_rakeback: 0, agent_net: 144, agent_commission: 160, own_play_commission: 100, downline_commission: 60, sent_to_agents: 0, sent_to_players: 16 },
         { user_id: 'example-player', name: 'Downline player', role: 'player', poker_net: 125, fees: 120, player_rakeback: 16, agent_net: 0 }],
 } };
+const collection = { version: 1, basis: 'player_result_plus_rakeback', player_win_loss: -5000, rakeback_credit: 1600,
+    net_before_advances: 3400, prior_advance_to_union: 2150, net_after_advances: 1250 };
 const clubStatement = { scope: 'club', club_name: 'Example Club', payload: {
     period_start: '2026-11-09T08:00:00Z', period_end: '2026-11-16T08:00:00Z',
     rake_earned: 3200, total_rake_funding: 1600, total_paid_by_club: 1200, retained_by_club: 400,
@@ -18,9 +20,9 @@ const clubStatement = { scope: 'club', club_name: 'Example Club', payload: {
     weekly_club_details: { version: 1, period_start: '2026-11-09T08:00:00Z', period_end: '2026-11-16T08:00:00Z', timezone: 'America/Los_Angeles',
         rake_status: 'certified', cash_rake: 2800, tournament_rake: 400, total_rake: 3200,
         player_results_status: 'recorded', weekly_player_results: { version: 1, sign_convention: 'positive_club_owes_union', total_net_loss: 5000, cash_net_loss: 4500, tournament_net_loss: 500, weekly_net_due_to_union: 4650 },
-        settlement_status: 'recorded', settlement: { invoice_id: '11111111-1111-4111-8111-111111111111', invoice_number: 'SAMPLE-000001', direction: 'club owes union', remaining: 1250 } },
+        settlement_status: 'recorded', settlement: { invoice_id: '11111111-1111-4111-8111-111111111111', invoice_number: 'SAMPLE-000001', direction: 'club owes union', remaining: 1250, weekly_collection: collection } },
 } };
-const invoice = { kind: 'accounting_invoice', accounting_verified: true, invoice_type: 'union_weekly_squareup', invoice_number: 'SAMPLE-000001', amount: 1250, status: 'generated', period_start: '2026-11-09T08:00:00Z', period_end: '2026-11-16T08:00:00Z', due_at: '2026-11-18T08:00:00Z', lines: { union_name: 'Example Union', club_name: 'Example Club', direction: 'club owes union', rake_generated: 3200, rakeback_due: 1600, union_fee_kept: 1600, eco_amount: 1250, presettled: 0 } };
+const invoice = { kind: 'accounting_invoice', accounting_verified: true, invoice_type: 'union_weekly_squareup', invoice_number: 'SAMPLE-000001', amount: 1250, status: 'generated', period_start: '2026-11-09T08:00:00Z', period_end: '2026-11-16T08:00:00Z', due_at: '2026-11-18T08:00:00Z', lines: { union_name: 'Example Union', club_name: 'Example Club', direction: 'club owes union', rake_generated: 3200, rakeback_due: 1600, union_fee_kept: 1600, weekly_collection: collection } };
 
 export default function DocumentDesigns() {
     const [kind, setKind] = useState('statements');

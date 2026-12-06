@@ -192,3 +192,22 @@ export function chartScenarioFields(table) {
     potBb: table.potBb,
   };
 }
+
+/** Project a signed chart answer into display units while retaining its grading ID. */
+export function chartOptionPresentation(table, option, formatAmount) {
+  if (!table || !option) return option;
+  const id = String(option.id || option).toLowerCase();
+  const blind = table.heroSeat === 'BB' ? 1 : table.heroSeat === 'SB' ? 0.5 : 0;
+  // The BB ante is dead money. It reduces the chips available to call,
+  // while only the posted live blind counts toward matching the shove.
+  const remaining = Math.max(0, table.equalStackBb - blind - (table.heroSeat === 'BB' ? table.anteBb : 0));
+  const fields = typeof option === 'object' ? option : { id: option };
+  if (id === 'fold') return { ...fields, text: 'Fold' };
+  if (id === 'call' && table.chartNode === 'facing_jam') {
+    return { ...fields, text: `Call ${formatAmount(remaining)}`, chartAmountBb: remaining };
+  }
+  if (['all_in', 'allin', 'push', 'shove', 'jam'].includes(id)) {
+    return { ...fields, text: 'All-in', chartAmountBb: remaining };
+  }
+  return option;
+}

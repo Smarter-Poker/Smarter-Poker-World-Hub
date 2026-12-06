@@ -406,7 +406,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c12-q3',
-      prompt: 'At showdown, Player A holds 6h 6d and Player B holds Ah Ks on a board of Ac Kh 6s Kc 6c. Wait - look closely at BOTH Full Houses! Who wins?',
+      prompt: 'At showdown, Player A holds 6h 6d and Player B holds Ah Ks on a board of Ac Kh 6s Kc 6c. Compare each player’s best five cards. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'full_house_comparison',
       reviewLessonId: 'lesson-1-2-2',
@@ -484,7 +484,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         heroCards: ['Qh', 'Jd'],
         villainCards: ['Qs', '9c'],
         board: ['Qd', '8s', '8h', 'Ac', 'Kd'],
-        caption: 'Watch the 5th card! Does Jack beat Nine here?',
+        caption: 'Choose the best five cards for each player.',
       },
       options: [
         { id: 'a', label: 'You win because your Jack kicker beats their Nine' },
@@ -512,12 +512,12 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       options: [
         { id: 'a', label: 'You now have Three Pair (9s, 5s, and 4s)' },
         { id: 'b', label: 'Your Two Pair was completely counterfeited and you lose to Ace-high' },
-        { id: 'c', label: 'Wait - your 5-5 and 9-9 STILL beat Ace-high (opponent only has One Pair of Nines)!' },
+        { id: 'c', label: 'You win with nines and fives. Your opponent has one pair of nines.' },
         { id: 'd', label: 'Split pot because both players share the pair of Nines' },
       ],
       correctOptionId: 'c',
       explanation:
-        'Great catch! Your 4s were counterfeited (your best hand is 9-9-5-5-K, not 5-5-4-4), so if the board had paired TWICE (e.g., 9-9-K-K), your 5-4 would lose to Ace-high! Here only Nines paired, so your Two Pair (Nines and Fives) still beats opponent\'s One Pair (Nines, Ace kicker).',
+        'You play 9-9-5-5-K. The higher pair of nines replaces your pair of fours. Your opponent plays 9-9-A-K-5. Two pair beats one pair even when that player has an ace kicker.',
     },
     {
       id: 'c12-q8',
@@ -715,7 +715,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       visual: {
         type: 'chips',
         pot: 460,
-        caption: '3-Way All-In: A = 60, B = 200, C = 250 (C gets 50 back uncalled)',
+        caption: 'Three players put in 60, 200 and 250 chips.',
       },
       options: [
         { id: 'a', label: 'Player C wins automatically for having the biggest stack' },
@@ -814,11 +814,6 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       category: 'position',
       conceptTag: 'cutoff_location',
       reviewLessonId: 'lesson-1-4-1',
-      visual: {
-        type: 'position',
-        heroPosition: 'CO',
-        caption: 'Identifying the Cutoff seat relative to the Button',
-      },
       options: [
         { id: 'a', label: 'Small Blind (SB)' },
         { id: 'b', label: 'Big Blind (BB)' },
@@ -1329,7 +1324,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c22-q9',
-      prompt: 'You call an opponent\'s river bet. Your opponent turns over Ah Kh and announces "Ace-high!" - failing to notice they actually made a Flush on the 4-heart board. Who wins the pot?',
+      prompt: 'You call an opponent\'s river bet. Your opponent turns over Ah Kh and announces "Ace-high!" - failing to notice they actually made a Flush on the 3-heart board. Who wins the pot?',
       category: 'tda_rules',
       conceptTag: 'cards_speak_showdown_order',
       reviewLessonId: 'lesson-2-2-5',
@@ -1491,7 +1486,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c23-q8',
-      prompt: 'A recreational player calls your river bet with bottom pair and miraculously spikes two pair on the river to beat your Aces. Another player starts berating them for "playing terribly." What does "Don\'t Tap The Glass" teach?',
+      prompt: 'A recreational player calls your turn bet with bottom pair and miraculously spikes two pair on the river to beat your Aces. Another player starts berating them for "playing terribly." What does "Don\'t Tap The Glass" teach?',
       category: 'etiquette',
       conceptTag: 'dont_tap_the_glass',
       reviewLessonId: 'lesson-2-3-4',
@@ -3338,7 +3333,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c44-q7',
-      prompt: 'You C-bet the flop on 9d 6c 3s with Ah Jh (backdoor equity) and BB calls. Compare two possible turn cards: Card A = Kc (high overcard favoring preflop raiser) vs Card B = 2d (total brick). Which turn card is BETTER for firing a second barrel (turn bluff)?',
+      prompt: 'You C-bet the flop on 9d 6c 3s with Ah Jh (two overcards) and BB calls. Compare two possible turn cards: Card A = Kc (high overcard favoring preflop raiser) vs Card B = 2d (total brick). Which turn card is BETTER for firing a second barrel (turn bluff)?',
       category: 'postflop',
       conceptTag: 'turn_scare_cards_vs_bricks',
       reviewLessonId: 'lesson-4-4-4',
@@ -4062,22 +4057,22 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'a', label: 'Check back to avoid running into a hidden set of Twos' },
         { id: 'b', label: 'Check hoping BB turns 8x into a bluff' },
         { id: 'c', label: 'Overbet 300% pot all-in' },
-        { id: 'd', label: 'Bet about 40-45 chips (about 60% pot) for clear 3rd-street value - all draws missed, BB would have 3-bet AK preflop, and Stations cheerfully pay off with KJ, KT, K9, K7, and 8x' },
+        { id: 'd', label: 'Bet about 40-45 chips (about 60% pot) for clear 3rd-street value - the diamond draw missed, BB would have 3-bet AK preflop, and Stations cheerfully pay off with KJ, KT, K9, K7, and 8x' },
       ],
       correctOptionId: 'd',
       explanation:
-        'Clean 3-street value spot! Every draw bricked, BB\'s calling range is packed with weaker Kings and 8x, and sizing about 60% pot prints pure profit against a loose caller.',
+        'Clean 3-street value spot! The diamond draw bricked, BB\'s calling range is packed with weaker Kings and 8x, and sizing about 60% pot prints pure profit against a loose caller.',
     },
     {
       id: 'c54-q6',
-      prompt: `Guided Capstone Hand: On the turn you hold Jh Th on 9h 4h 2c Kd (9 clean flush outs, ${pct(hitOnRiver(9), 1)} exact river chance). Pot is 80 and a tight opponent bets 80 (full pot -> ${pct(requiredEquity(80, 80), 1)} equity needed) with only 25 chips left behind (virtually zero implied odds!). What is the disciplined play?`,
+      prompt: `Guided Capstone Hand: On the turn you hold Jh Th on 9h 4h 2c Ad (9 clean flush outs, ${pct(hitOnRiver(9), 1)} exact river chance). Pot is 80 and a tight opponent bets 80 (full pot -> ${pct(requiredEquity(80, 80), 1)} equity needed) with only 25 chips left behind (virtually zero implied odds!). What is the disciplined play?`,
       category: 'math',
       conceptTag: 'capstone_hand_pot_odds_fold',
       reviewLessonId: 'lesson-5-4-3',
       visual: {
         type: 'math',
         heroCards: ['Jh', 'Th'],
-        board: ['9h', '4h', '2c', 'Kd'],
+        board: ['9h', '4h', '2c', 'Ad'],
         pot: 80,
         bet: 80,
         caption: `Full-pot turn bet (${pct(requiredEquity(80, 80), 1)} needed) vs 9 outs (${pct(hitOnRiver(9), 1)} exact) & tiny 25-chip stack behind`,
@@ -4515,7 +4510,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         caption: 'Facing 20, you silently push TWO 25-chips (50 total) in one motion',
       },
       options: [
-        { id: 'a', label: 'A legal RAISE to 50 - the One-Chip Rule only applies to a SINGLE oversized chip; pushing multiple chips where removing one leaves less than a call (or crosses 50%+ of a min-raise) is a raise!' },
+        { id: 'a', label: 'A legal RAISE to 50 - the One-Chip Rule only applies to a SINGLE oversized chip; pushing multiple chips where removing one still covers the call, and the extra reaches a full min-raise, is a raise!' },
         { id: 'b', label: 'A call of 20 because you didn\'t speak' },
         { id: 'c', label: 'A string bet penalty' },
         { id: 'd', label: 'A forced fold' },
@@ -5347,7 +5342,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex4-q9',
-      prompt: 'On a final river board of Ks Td 6c 3h 2s (zero flushes or straights possible), you hold Kh Jd (Top Pair Good Kicker). A standard opponent check-called flop and turn, then checks the river. Why is betting about 45%-55% pot better than checking back?',
+      prompt: 'On a final river board of Ks Td 6c 3h 2s (no flush possible, and only 5-4 makes a straight), you hold Kh Jd (Top Pair Good Kicker). A standard opponent check-called flop and turn, then checks the river. Why is betting about 45%-55% pot better than checking back?',
       category: 'postflop',
       conceptTag: 'thin_river_value_kj_safe_runout',
       reviewLessonId: 'lesson-4-3-3',
@@ -5701,7 +5696,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex5-q6',
-      prompt: 'In an MTT at 35BB effective (Mid-Stack Gear), why is a "Re-Steal 3-Bet Shove" (e.g., shoving 20-25BB over a loose 2.2BB late-position open) such a deadly tournament weapon?',
+      prompt: 'In an MTT at about 22BB effective, why is a "Re-Steal 3-Bet Shove" (e.g., shoving 20-25BB over a loose 2.2BB late-position open) such a deadly tournament weapon?',
       category: 'tournaments',
       conceptTag: 'mtt_resteal_shove_leverage',
       reviewLessonId: 'lesson-5-2-2',
@@ -5789,7 +5784,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       ],
       correctOptionId: 'b',
       explanation:
-        'Standard deviation in No-Limit Holdem is about 80-100 BB/100! Over just 1,000 hands, swings of +/- 5 to 8 buy-ins happen constantly to even the world\'s finest players.',
+        'Standard deviation in No-Limit Holdem is about 80-100 BB/100! Over just 1,000 hands, swings of +/- 3 to 4 buy-ins happen regularly to even the world\'s finest players.',
     },
     {
       id: 'ex5-q11',
@@ -6097,7 +6092,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
   },
   {
     id: 'cap-q9',
-    prompt: 'You just sat down at a live cash game two seats to the right of the Big Blind. Should you post a live blind immediately to jump in one hand earlier, or wait for the Big Blind to reach you?',
+    prompt: 'You just sat down at a live cash game two seats to the left of the Big Blind. Should you post a live blind immediately to jump in one hand earlier, or wait for the Big Blind to reach you?',
     category: 'live_room',
     conceptTag: 'capstone_wait_for_bb',
     reviewLessonId: 'lesson-2-4-2',

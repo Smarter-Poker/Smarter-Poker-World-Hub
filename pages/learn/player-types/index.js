@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   PLAYER_ARCHETYPES,
   PLAYER_ARCHETYPE_CATEGORIES,
@@ -276,6 +277,7 @@ export default function PokerPlayerTypesIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="player-types" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-player-types-index"

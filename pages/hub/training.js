@@ -63,6 +63,8 @@ import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import TrainingFavoritesNotice from '../../src/components/training/lobby/TrainingFavoritesNotice';
 import { authedFetch } from '../../src/lib/authUtils';
+import { recordTrainingJourney, startTrainingJourney } from '../../src/lib/training/trainingJourney';
+import { consumeTrainingCatalog, rememberTrainingCatalog } from '../../src/lib/training/trainingCatalogReturn.mjs';
 import {
   resolvePresetForGame,
   loadResumableTrainingSession,
@@ -82,6 +84,7 @@ import TrainingLobbyControls from '../../src/components/training/lobby/TrainingL
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
 import AcademyHubBanner from '../../src/components/training/academy/AcademyHubBanner';
+import AcademyTrainingResumeBanner from '../../src/components/training/academy/AcademyTrainingResumeBanner';
 const TrainingFiltersSheet = dynamic(
   () => import('../../src/components/training/lobby/TrainingFiltersSheet'),
   { ssr: false }
@@ -204,6 +207,14 @@ export default function TrainingPage() {
 
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
   const [viewMode, setViewMode] = useState('grid');
+  useEffect(() => {
+    if (!router.isReady || router.query.resumeCatalog !== '1' || initializing) return;
+    const restored = consumeTrainingCatalog('/hub/training', authUser?.id);
+    if (!restored) return;
+    const { query, category, variant, viewMode: restoredView } = restored;
+    setFilters(current => ({ ...current, query, category, variant }));
+    setViewMode(restoredView);
+  }, [router.isReady, router.query.resumeCatalog, initializing, authUser?.id]);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
@@ -347,13 +358,18 @@ export default function TrainingPage() {
       query.position = focus.position || focus.heroPosition || focus.targetPositions;
     }
     if (Number.isInteger(focus?.questionsCount)) query.hands = String(focus.questionsCount);
-    const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
-    if (focus?.replace === true) {
-      router.replace(navTarget);
-    } else {
-      router.push(navTarget);
+    const journeySession = query.source === 'training-home' ? startTrainingJourney(game.id) : null;
+    if (journeySession) query.session = journeySession;
+    if (!query.returnTo && query.source === 'training-home') {
+      const returnTo = rememberTrainingCatalog('/hub/training', authUser?.id, { ...filters, viewMode });
+      if (returnTo) query.returnTo = returnTo;
     }
-  }, [filters.variant, haptic, paLaunchContext, requireOnline, router]);
+    const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
+    const navigation = focus?.replace === true ? router.replace(navTarget) : router.push(navTarget);
+    void navigation.then((navigated) => {
+      if (!navigated) recordTrainingJourney(game.id, journeySession, 'launch-failed');
+    }).catch(() => recordTrainingJourney(game.id, journeySession, 'launch-failed'));
+  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, viewMode]);
 
   const heroGame = jarvisPick || TRAINING_LIBRARY[0];
   const continueTarget = useMemo(() => {
@@ -792,6 +808,8 @@ export default function TrainingPage() {
               </div>
             </section>
 
+            <AcademyTrainingResumeBanner authUser={authUser} />
+
             <AcademyHubBanner authUser={authUser} />
 
             {Boolean(authUser?.id && recommendation) && (
@@ -859,7 +877,6 @@ export default function TrainingPage() {
                   onStart={handleRowStart}
                   favoritesUnavailable={favoritesUnavailable}
                   onToggleFavorite={toggleFavorite}
-                  onOpenPreview={setPreviewItem}
                   selectedVariant={filters.variant}
                 />
               ) : (

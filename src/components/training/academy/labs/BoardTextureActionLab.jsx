@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import AcademyHandDiagram from '../AcademyHandDiagram';
 import Card from '../AcademyLessonCard';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -683,7 +683,6 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [completionFired, setCompletionFired] = useState(false);
-  const persistedRunRef = useRef(false);
 
   const recordSpotCompletion = (spotId, isCorrect, modeTag) => {
     if (soundEnabled) {
@@ -709,32 +708,10 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
     if (nextSet.size >= 5 && !completionFired) {
       setCompletionFired(true);
-      const shouldPersist = !persistedRunRef.current && Boolean(getAccessToken());
-      if (shouldPersist) {
-        persistedRunRef.current = true;
-      }
-      (async () => {
-        try {
-          if (shouldPersist) {
-            await authedFetch('/api/training/academy/lab-run', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                labId: 'board-texture',
-                mode: modeTag || activeTab,
-                correctCount: nextCorrect,
-                totalCount: nextSet.size,
-                accuracyPct: Math.round((nextCorrect / nextSet.size) * 100),
-                bestStreak: nextBestStreak,
-              }),
-            });
-          }
-        } catch {
-          // Preserve completion callback even on network errors
-        } finally {
-          onComplete?.();
-        }
-      })();
+      reportAcademyLabRun(onComplete, {
+        labId: 'board-texture', mode: modeTag || activeTab, correctCount: nextCorrect,
+        totalCount: nextSet.size, bestStreak: nextBestStreak, completed: true,
+      });
     }
   };
 

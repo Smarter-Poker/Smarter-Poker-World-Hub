@@ -134,3 +134,19 @@ export function compactHandHistoryEntry(entry) {
     if (out.handData && typeof out.handData === 'object') out.handData = strip(out.handData);
     return out;
 }
+
+/** Prefer an explanation from a missed decision that was graded in this session. */
+export function recordedDecisionTakeaway(history) {
+    let firstExample = null;
+    for (const entry of history || []) {
+        const ordinal = handFieldOf(entry, 'handOrdinal');
+        const explanation = handFieldOf(entry, 'explanation');
+        const isCorrect = handFieldOf(entry, 'isCorrect');
+        if (!Number.isInteger(ordinal) || ordinal < 1 || typeof isCorrect !== 'boolean'
+            || typeof explanation !== 'string' || !explanation.trim()) continue;
+        const example = `Hand ${ordinal}: ${explanation.trim()}`;
+        if (!isCorrect) return example;
+        firstExample ??= example;
+    }
+    return firstExample;
+}

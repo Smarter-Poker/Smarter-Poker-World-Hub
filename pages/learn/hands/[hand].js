@@ -21,6 +21,7 @@ import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { capture } from '../../../src/lib/analytics';
 import { firstThatFits, fitMetaDescription } from '../../../src/lib/seo/titleFit.js';
@@ -869,6 +870,7 @@ export default function StartingHandDetailPage({ hand }) {
           )}
         </section>
 
+        <AcademyContextualBridge topic="hands" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-hand-${hand.slug}`}

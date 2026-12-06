@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { ArrowLeft, Atom, DollarSign, Rocket, Trophy, Brain, Search, X, SlidersHorizontal, Star } from 'lucide-react';
@@ -18,10 +18,6 @@ const TrainingFiltersSheet = dynamic(
   { ssr: false }
 );
 import TrainingSortBar from '../../../../src/components/training/lobby/TrainingSortBar';
-const TrainingGamePreviewSheet = dynamic(
-  () => import('../../../../src/components/training/lobby/TrainingGamePreviewSheet'),
-  { ssr: false }
-);
 import lobbyStyles from '../../../../src/components/training/lobby/TrainingLobby.module.css';
 import { resolvePresetForGame, VARIANT_METADATA } from '../../../../src/lib/training/trainingPresets.mjs';
 import {
@@ -31,6 +27,8 @@ import {
   filterAndSortTrainingGames,
 } from '../../../../src/lib/training/trainingLobbyFilter.mjs';
 import { getGameAnswerSource } from '../../../../src/lib/training/gameAnswerSourceRegistry.mjs';
+import { recordTrainingJourney, startTrainingJourney } from '../../../../src/lib/training/trainingJourney';
+import { consumeTrainingCatalog, rememberTrainingCatalog } from '../../../../src/lib/training/trainingCatalogReturn.mjs';
 
 const CATEGORY_META = {
   MTT: {
@@ -85,9 +83,17 @@ export default function CategoryPage() {
   const advancedCount = countAdvancedFilters(categoryFilters);
   const updateFilters = (patch) => setCategoryFilters((previous) => ({ ...previous, ...patch }));
   const resetFilters = () => setCategoryFilters(DEFAULT_LOBBY_FILTERS);
-  const [previewItem, setPreviewItem] = useState(null);
   const controlsRef = useRef(null);
   const searchRef = useRef(null);
+
+  const categoryPath = `/hub/training/category/${categoryId.toLowerCase()}`;
+  useEffect(() => {
+    if (!router.isReady || router.query.resumeCatalog !== '1' || initializing) return;
+    const restored = consumeTrainingCatalog(categoryPath, authUser?.id);
+    if (!restored) return;
+    setCategoryFilters(current => ({ ...current, query: restored.query, variant: restored.variant }));
+    setViewMode(restored.viewMode);
+  }, [router.isReady, router.query.resumeCatalog, initializing, categoryPath, authUser?.id]);
 
   const category = CATEGORY_META[categoryId];
   const pageHead = (
@@ -139,12 +145,16 @@ export default function CategoryPage() {
     : null) => {
     if (!game) return;
     const focusPosition = overrides?.heroPosition || overrides?.position || (Array.isArray(overrides?.targetPositions) ? overrides.targetPositions[0] : overrides?.targetPositions) || null;
-    router.push({
+    const journeySession = startTrainingJourney(game.id);
+    const returnTo = rememberTrainingCatalog(categoryPath, authUser?.id, { ...categoryFilters, viewMode });
+    void router.push({
       pathname: '/hub/training/arena/[gameId]',
       query: {
         gameId: game.id,
         start: '1',
         source: 'training-category',
+        ...(returnTo ? { returnTo } : {}),
+        ...(journeySession ? { session: journeySession } : {}),
         ...(overrides?.variant ? { variant: overrides.variant } : {}),
         ...(overrides?.bettingStructure ? { bettingStructure: overrides.bettingStructure } : {}),
         ...(overrides?.format ? { format: overrides.format } : {}),
@@ -152,7 +162,9 @@ export default function CategoryPage() {
         ...(focusPosition ? { position: focusPosition } : {}),
         ...(Number.isInteger(overrides?.questionsCount) ? { hands: String(overrides.questionsCount) } : {}),
       },
-    });
+    }).then((navigated) => {
+      if (!navigated) recordTrainingJourney(game.id, journeySession, 'launch-failed');
+    }).catch(() => recordTrainingJourney(game.id, journeySession, 'launch-failed'));
   };
 
   return (
@@ -303,7 +315,6 @@ export default function CategoryPage() {
                 onStart={playGame}
                 favoritesUnavailable={favoritesUnavailable}
                 onToggleFavorite={toggleFavorite}
-                onOpenPreview={setPreviewItem}
                 selectedVariant={variant}
               />
             ) : (
@@ -331,15 +342,6 @@ export default function CategoryPage() {
             matchingCount={items.length}
           />
 
-          <TrainingGamePreviewSheet
-            item={previewItem}
-            isFavorite={favoriteIds.has(previewItem?.game.id)}
-            onClose={() => setPreviewItem(null)}
-            onLaunch={playGame}
-            defaultVariant={variant}
-            favoritesUnavailable={favoritesUnavailable}
-            onToggleFavorite={toggleFavorite}
-          />
         </main>
       </div>
 

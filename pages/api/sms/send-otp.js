@@ -17,6 +17,15 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { smsStatusCallbackUrl } from '../../../src/lib/dailyDigest/delivery.mjs';
+import {
+    normalizePhone,
+    isValidPhoneE164,
+    normalizeChannel,
+    buildVoiceOtpTwiml,
+    toWhatsAppAddress,
+    otpDeliveryRoute,
+    describeOtpDeliveryError,
+} from '../../../src/lib/phoneVerification.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -40,6 +49,12 @@ function getSupabase() {
 const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
+const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
+const twilioWhatsAppPhone = (process.env.TWILIO_WHATSAPP_NUMBER || '').trim();
+// Verify carries WhatsApp only once the account's own WhatsApp sender is
+// registered; a Verify service alone answers 68008 (otpDeliveryRoute).
+const verifyWhatsAppEnabled = (process.env.TWILIO_VERIFY_WHATSAPP_ENABLED || '').trim().toLowerCase() === 'true';
+const whatsappContentSid = (process.env.TWILIO_WHATSAPP_CONTENT_SID || '').trim();
 
 let _twilioClient = null;
 function getTwilioClient() {
@@ -47,17 +62,6 @@ function getTwilioClient() {
         _twilioClient = twilio(accountSid, authToken);
     }
     return _twilioClient;
-}
-
-
-
-
-/* ── Shared utility: normalise any phone input to E.164 ────────────────── */
-function normalizePhone(raw) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return '+1' + digits;   // US 10-digit
-    if (digits.length === 11 && digits.startsWith('1')) return '+' + digits; // US with leading 1
-    return '+' + digits;                               // passthrough
 }
 
 /* ── Durable send log (2026-10-23) ─────────────────────────────────────────
@@ -83,6 +87,28 @@ async function logSendAttempt(supabase, outcome, providerErrorCode = null, twili
     }
 }
 
+/* ── Identity: from the bearer token only (2026-12-03) ─────────────────────
+   This route places texts and phone calls that cost money, and since
+   2026-12-03 it reaches numbers in 45 countries. Its only caller,
+   /hub/verify-phone, is a signed-in page and already sends the session
+   token; verify-otp has required one since 2026-10-08. A caller with no
+   session could ask for a code to any number in the world, five an hour for
+   each number, so a send now needs a signed-in account as well. */
+async function resolveAuthedUser(req, supabase) {
+    const raw = req.headers.authorization || '';
+    if (!raw.startsWith('Bearer ')) return { userId: null };
+    const token = raw.slice(7).trim();
+    if (!token) return { userId: null };
+    try {
+        const { data, error } = await supabase.auth.getUser(token);
+        if (error || !data?.user?.id) return { userId: null, error: 'Invalid or expired session' };
+        return { userId: data.user.id };
+    } catch (err) {
+        console.warn('[send-otp] auth.getUser threw:', err?.message || err);
+        return { userId: null, error: 'Invalid or expired session' };
+    }
+}
+
 /* ── Rate limit: max OTP requests per phone per hour ───────────────────── */
 const MAX_CODES_PER_HOUR = 5;
 
@@ -91,6 +117,21 @@ export default async function handler(req, res) {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
+
+      if (req.method === 'GET') {
+          return res.status(200).json({
+              success: true,
+              international: true,
+              channels: {
+                  sms: Boolean(accountSid && authToken && twilioPhone),
+                  call: Boolean(accountSid && authToken && twilioPhone),
+                  whatsapp: Boolean(accountSid && authToken) && otpDeliveryRoute({
+                      channel: 'whatsapp', verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber: twilioWhatsAppPhone,
+                  }) !== 'unavailable',
+                  internationalSms: Boolean(accountSid && authToken && verifyServiceSid),
+              },
+          });
+      }
 
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -104,6 +145,15 @@ export default async function handler(req, res) {
 
       const supabase = getSupabase();
 
+      // ── Guard: a signed-in account (see resolveAuthedUser) ───────────────
+      const { userId: authedUserId, error: authError } = await resolveAuthedUser(req, supabase);
+      if (authError) {
+          return res.status(401).json({ success: false, error: authError });
+      }
+      if (!authedUserId) {
+          return res.status(401).json({ success: false, error: 'Sign in to verify your phone number' });
+      }
+
       // [2026-08-04] Rollback bookkeeping for the Twilio-failure branch below.
       // The OTP row is written BEFORE the SMS is handed to Twilio (we must not
       // text a code we failed to persist). The cost of that ordering is that a
@@ -112,20 +162,44 @@ export default async function handler(req, res) {
       // sends and the user is locked out of signup for a full hour by codes
       // that never existed. We undo the insert when the send fails.
       let persistedOtp = null;
+      let requestedChannel = 'sms';
 
       try {
-          const { phone } = req.body;
+          const { phone, countryCode, channel: rawChannel } = req.body || {};
+
+          // ── Guard: delivery channel ('sms' | 'call' | 'whatsapp') ────────
+          const channel = normalizeChannel(rawChannel || 'sms');
+          if (!channel) {
+              return res.status(400).json({ success: false, error: 'Invalid verification method. Choose SMS, Phone Call, or WhatsApp.' });
+          }
+          requestedChannel = channel;
 
           // ── Guard: phone required ────────────────────────────────────────
           if (!phone) {
               return res.status(400).json({ success: false, error: 'Phone number is required' });
           }
 
-          const cleanPhone = normalizePhone(phone);
+          const cleanPhone = normalizePhone(phone, countryCode || '+1');
 
-          // ── Guard: must look like a valid US phone (+1 + 10 digits) ──────
-          if (!/^\+1\d{10}$/.test(cleanPhone)) {
-              return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit US phone number' });
+          // ── Guard: valid US/Canada (+1 + 10 digits) or international E.164 ─
+          if (!isValidPhoneE164(cleanPhone)) {
+              return res.status(400).json({
+                  success: false,
+                  error: 'Please enter a valid phone number (select your country code for international numbers)',
+              });
+          }
+
+          // ── Guard: WhatsApp channel availability before persisting OTP ───
+          const deliveryRoute = otpDeliveryRoute({
+              channel, phone: cleanPhone, verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber: twilioWhatsAppPhone,
+          });
+          if (deliveryRoute === 'unavailable') {
+              return res.status(503).json({
+                  success: false,
+                  error: 'WhatsApp verification is not enabled yet. Please use SMS Text or Phone Call instead.',
+                  channelUnavailable: 'whatsapp',
+                  suggestedChannel: 'call',
+              });
           }
 
           // ── [Phase 6.1.19] Phone Uniqueness — MOVED downstream ──────────
@@ -177,7 +251,13 @@ export default async function handler(req, res) {
           // is safe: they can't be verified, they just make the cap functional.
 
           // ── Generate & store new 4-digit OTP (crypto-strong, not Math.random) ──
-          const otpCode = crypto.randomInt(1000, 10000).toString();
+          // Verify owns the code for every send it carries (WhatsApp, and SMS
+          // outside +1, which the toll-free sender cannot reach); verify-otp
+          // asks Verify to check it when it sees this marker.
+          const useTwilioVerify = deliveryRoute === 'verify';
+          const otpCode = useTwilioVerify
+              ? '__TWILIO_VERIFY__'
+              : crypto.randomInt(1000, 10000).toString();
 
           const { error: insertError } = await supabase
               .from('sms_otp_codes')
@@ -196,8 +276,61 @@ export default async function handler(req, res) {
           // Row is live from here on — anything that throws below must undo it.
           persistedOtp = { phone: cleanPhone, code: otpCode };
 
-          // ── Send SMS via Twilio ──────────────────────────────────────────
+          // ── Deliver OTP via selected channel (SMS / Voice Call / WhatsApp) ─
           const client = getTwilioClient();
+
+          if (channel === 'call') {
+              const call = await client.calls.create({
+                  to: cleanPhone,
+                  from: twilioPhone,
+                  twiml: buildVoiceOtpTwiml(otpCode),
+              });
+              await logSendAttempt(supabase, 'sent', null, call?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel: 'call',
+                  phone: cleanPhone,
+                  message: 'Verification phone call placed',
+                  messageId: null,
+              });
+          }
+
+          if (useTwilioVerify) {
+              const verification = await client.verify.v2
+                  .services(verifyServiceSid)
+                  .verifications.create({
+                      to: cleanPhone,
+                      channel: channel === 'whatsapp' ? 'whatsapp' : 'sms',
+                  });
+              await logSendAttempt(supabase, 'sent', null, verification?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel,
+                  phone: cleanPhone,
+                  message: channel === 'whatsapp' ? 'Verification code sent via WhatsApp' : 'Verification code sent',
+                  messageId: null,
+              });
+          }
+
+          if (channel === 'whatsapp') {
+              const waPayload = {
+                  from: toWhatsAppAddress(twilioWhatsAppPhone),
+                  to: toWhatsAppAddress(cleanPhone),
+                  statusCallback: smsStatusCallbackUrl(),
+                  ...(whatsappContentSid
+                      ? { contentSid: whatsappContentSid, contentVariables: JSON.stringify({ '1': otpCode }) }
+                      : { body: `Your Smarter.Poker verification code is: ${otpCode}. Expires in 10 min.` }),
+              };
+              const waMessage = await client.messages.create(waPayload);
+              await logSendAttempt(supabase, 'sent', null, waMessage?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel: 'whatsapp',
+                  phone: cleanPhone,
+                  message: 'Verification code sent via WhatsApp',
+                  messageId: waMessage?.sid || null,
+              });
+          }
 
           // statusCallback (2026-11-06): "sent" only ever meant Twilio accepted
           // the code. A new player asked for a code 42 s after signing up on
@@ -215,6 +348,8 @@ export default async function handler(req, res) {
 
           return res.status(200).json({
               success: true,
+              channel: 'sms',
+              phone: cleanPhone,
               message: 'Verification code sent',
               // The verify screen asks /api/sms/otp-status for its carrier answer.
               messageId: message?.sid || null,
@@ -246,9 +381,10 @@ export default async function handler(req, res) {
           if (persistedOtp) await logSendAttempt(supabase, 'failed', error?.code ?? null);
 
           // ── Twilio-specific error codes ──────────────────────────────────
-          if (error.code === 21211) return res.status(400).json({ success: false, error: 'Invalid phone number format' });
-          if (error.code === 21614) return res.status(400).json({ success: false, error: 'Phone number is not a valid mobile number' });
-          if (error.code === 21608) return res.status(400).json({ success: false, error: 'Cannot send SMS to this phone number' });
+          const described = describeOtpDeliveryError(error?.code, requestedChannel);
+          if (described) {
+              return res.status(described.status).json({ success: false, ...described.body });
+          }
 
           return res.status(500).json({
               success: false, error: 'Failed to send verification code',

@@ -7,7 +7,7 @@
  *   - Responsive 6-Max / 9-Max SVG Oval Poker Table diagrams
  *   - Contextual interactive sandboxes across all 5 Phases (13 inline widgets)
  *   - Live math boxes (computed by pokerMath.js)
- *   - Clickable inline Lingo popovers (reading academy/lingo.js & /glossary)
+ *   - Clickable inline definitions from the Academy glossary
  *   - In-lesson bookmarks ("Save To My Study Sheet") & personal 1-sentence takeaways
  *   - Hands-free Web Speech Audio Narrator with 0.85x / 1.0x / 1.25x speed toggle
  *   - Reading Comfort Toggle ("Large / High-Contrast Mode")
@@ -26,10 +26,7 @@ import {
   BookmarkCheck,
   BookOpen,
   CheckCircle2,
-  Compass,
-  ExternalLink,
   Eye,
-  Gamepad2,
   Headphones,
   HelpCircle,
   Lightbulb,
@@ -39,9 +36,11 @@ import {
   Square,
   Trash2,
   Volume2,
-  Wallet,
 } from 'lucide-react';
 import AcademyLessonCard from './AcademyLessonCard';
+import AcademyWorkedExample from './AcademyWorkedExample';
+import AcademyFirstHand from './AcademyFirstHand';
+import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
 import Chip from '../Chip';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
@@ -51,18 +50,15 @@ import {
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
-import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
+const AcademyTransferCheck = dynamic(() => import('./AcademyTransferCheck'));
+
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
-  { ssr: false }
-);
-const InlineTwoWaysToWin = dynamic(
-  () => import('./AcademyInlineWidgets').then((m) => m.InlineTwoWaysToWin),
   { ssr: false }
 );
 const InlineHandRankingsExplorer = dynamic(
@@ -121,6 +117,12 @@ const InlineDeckAndChipsExplorer = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
+import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
+
+const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
+  ssr: false,
+  loading: () => <p role="status" style={{ margin: 0, color: '#bdd0e2' }}>Preparing Your Practice…</p>,
+});
 const InlineTableTalkTranslator = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineTableTalkTranslator),
   { ssr: false }
@@ -133,81 +135,6 @@ const InlineFacingRaiseMatrix = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineFacingRaiseMatrix),
   { ssr: false }
 );
-
-function escapeRegexChars(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function buildInlineLingoMatcher(lingoList = []) {
-  const phraseMap = new Map();
-  for (const item of lingoList) {
-    if (!item?.term || !item?.slug) continue;
-    const base = item.term.replace(/\s*\([^)]*\)/g, '').trim();
-    const candidates = base.includes('/') || base.includes('&') ? [] : [base];
-    for (const raw of candidates) {
-      const clean = raw.trim();
-      if (clean.length < 4) continue;
-      const key = clean.toLowerCase();
-      if (!phraseMap.has(key)) {
-        phraseMap.set(key, item);
-      }
-    }
-  }
-  const phrases = Array.from(phraseMap.keys()).sort((a, b) => b.length - a.length);
-  if (phrases.length === 0) return { phraseMap, regex: null };
-  const pattern = `(?<![A-Za-z0-9-])(${phrases.map(escapeRegexChars).join('|')})(?![A-Za-z0-9-])`;
-  return { phraseMap, regex: new RegExp(pattern, 'gi') };
-}
-
-let cachedLingoModule = null;
-let cachedLingoMatcher = null;
-let lingoLoadPromise = null;
-
-function loadAcademyLingoLazy() {
-  if (cachedLingoModule) return Promise.resolve(cachedLingoModule);
-  if (!lingoLoadPromise) {
-    lingoLoadPromise = import('../../../content/academy/lingo')
-      .then((mod) => {
-        cachedLingoModule = mod;
-        cachedLingoMatcher = buildInlineLingoMatcher(mod?.ACADEMY_LINGO || []);
-        return mod;
-      })
-      .catch(() => null);
-  }
-  return lingoLoadPromise;
-}
-
-function tokenizeParagraphWithLingo(text, matcher, maxMatches = 3) {
-  if (typeof text !== 'string' || !text || !matcher?.regex) {
-    return [{ type: 'text', value: text || '' }];
-  }
-  const tokens = [];
-  const seenSlugs = new Set();
-  let lastIndex = 0;
-  let matchCount = 0;
-
-  matcher.regex.lastIndex = 0;
-  let match = matcher.regex.exec(text);
-  while (match && matchCount < maxMatches) {
-    const matchedText = match[0];
-    const item = matcher.phraseMap.get(matchedText.toLowerCase());
-    if (item && !seenSlugs.has(item.slug)) {
-      if (match.index > lastIndex) {
-        tokens.push({ type: 'text', value: text.slice(lastIndex, match.index) });
-      }
-      tokens.push({ type: 'lingo', label: matchedText, item });
-      seenSlugs.add(item.slug);
-      lastIndex = match.index + matchedText.length;
-      matchCount += 1;
-    }
-    match = matcher.regex.exec(text);
-  }
-
-  if (lastIndex < text.length) {
-    tokens.push({ type: 'text', value: text.slice(lastIndex) });
-  }
-  return tokens.length > 0 ? tokens : [{ type: 'text', value: text }];
-}
 
 const INLINE_CARD_REGEX = /(?<![A-Za-z0-9])(10|[AKQJT2-9])([♠♥♦♣])/g;
 const SUIT_ARIA_NAMES = Object.freeze({
@@ -286,24 +213,6 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
     );
   }
   return nodes;
-}
-
-function deriveCourseIdFromLessonId(lessonId) {
-  if (typeof lessonId !== 'string' || !lessonId.startsWith('lesson-')) return '';
-  const parts = lessonId.split('-');
-  if (parts.length >= 3 && parts[1] && parts[2]) {
-    return `course-${parts[1]}-${parts[2]}`;
-  }
-  return '';
-}
-
-function derivePhaseIdFromLessonId(lessonId) {
-  if (typeof lessonId !== 'string' || !lessonId.startsWith('lesson-')) return '';
-  const parts = lessonId.split('-');
-  if (parts.length >= 2 && parts[1]) {
-    return `phase-${parts[1]}`;
-  }
-  return '';
 }
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
@@ -409,26 +318,23 @@ export default function LessonCanvas({
   course = null,
   playlistMode = false,
   onTogglePlaylistMode,
+  onLessonView,
+  firstTableAction = null,
+  courseAction = null,
   onRequestNextLesson,
   onRequestPrevLesson,
   hasNextLesson = false,
   hasPrevLesson = false,
 }) {
+  const completionAction = firstTableAction || courseAction;
   const haptic = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
-  const [lingoState, setLingoState] = useState(() =>
-    cachedLingoModule
-      ? {
-          matcher: cachedLingoMatcher || { phraseMap: new Map(), regex: null },
-          getLingoBySlug: cachedLingoModule.getLingoBySlug || null,
-        }
-      : { matcher: { phraseMap: new Map(), regex: null }, getLingoBySlug: null }
-  );
+  const [lingoLookup, setLingoLookup] = useState(null);
   const [step, setStep] = useState(0);
+  const [learnSectionIndex, setLearnSectionIndex] = useState(0);
   const stepRef = useRef(null);
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
-  const [inlineLingoPopover, setInlineLingoPopover] = useState(null);
   const [speaking, setSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
   const [speechSupported, setSpeechSupported] = useState(false);
@@ -464,14 +370,11 @@ export default function LessonCanvas({
 
   useEffect(() => {
     let active = true;
-    if (cachedLingoModule) return undefined;
-    loadAcademyLingoLazy().then((mod) => {
-      if (!active || !mod) return;
-      setLingoState({
-        matcher: cachedLingoMatcher || { phraseMap: new Map(), regex: null },
-        getLingoBySlug: mod.getLingoBySlug || null,
-      });
-    });
+    import('../../../content/academy/lingo')
+      .then(({ getLingoBySlug }) => {
+        if (active) setLingoLookup(() => getLingoBySlug);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -558,7 +461,6 @@ export default function LessonCanvas({
   useEffect(() => {
     setSelectedQuickIdx(null);
     setActiveLingo(null);
-    setInlineLingoPopover(null);
     speechSeqRef.current += 1;
     setSpeaking(false);
     setNoteSavedNotice(false);
@@ -584,17 +486,8 @@ export default function LessonCanvas({
   }, [lesson?.id, lesson?.headline]);
 
   useEffect(() => {
-    const lid = String(lesson?.id || '');
-    if (!lid) return;
-    const phaseId = course?.phaseId || derivePhaseIdFromLessonId(lid);
-    const courseId = course?.id || deriveCourseIdFromLessonId(lid);
-    recordAcademyFunnelEvent({
-      eventType: 'lesson_view',
-      phaseId,
-      courseId,
-      lessonId: lid,
-    });
-  }, [lesson?.id, course?.id, course?.phaseId]);
+    if (lesson?.id) onLessonView?.(lesson.id);
+  }, [lesson?.id, onLessonView]);
 
   // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
   useEffect(() => {
@@ -669,7 +562,6 @@ export default function LessonCanvas({
   if (!lesson) return null;
 
   const lessonId = String(lesson.id || '');
-  const effectiveCourseId = course?.id || deriveCourseIdFromLessonId(lessonId);
   const fourColorDeck = Boolean(prefs.fourColorDeck);
   const fontScale = getLessonFontScale(prefs.fontSize);
   const fontBump = readingComfort ? 2.5 : 0;
@@ -897,20 +789,15 @@ export default function LessonCanvas({
     }
   }
 
-  const lingoItems = lingoState.getLingoBySlug
+  const lingoItems = lingoLookup
     ? (lesson.lingoSlugs || [])
-        .map((slug) => lingoState.getLingoBySlug(slug))
+        .map(lingoLookup)
         .filter(Boolean)
     : [];
 
   const trapSaved = isBookmarked('trap');
   const takeawaySaved = isBookmarked('takeaway');
   const proTipSaved = isBookmarked('proTip');
-  const showBankrollBridge = effectiveCourseId === 'course-5-3';
-  const showClubArenaBridge = lessonId === 'lesson-2-3-5' || lessonId === 'lesson-2-4-5';
-  const showLiveRoomsBridge =
-    (effectiveCourseId === 'course-2-3' || effectiveCourseId === 'course-2-4') && !showClubArenaBridge;
-
   return (
     <article className={styles.reader}>
       <header className="sd-panel">
@@ -1107,14 +994,30 @@ export default function LessonCanvas({
       <div ref={stepRef} className={styles.stepBody} tabIndex={-1} aria-label="Lesson activities">
         <div className={styles.controls} role="group" aria-label="Lesson steps">
           {['Learn', 'Practice', 'Check'].map((name, index) => (
-            <button key={name} type="button" className="sd-button" aria-pressed={step === index} onClick={() => setStep(index)}>
-              {name}
+            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} disabled={index > step} onClick={() => setStep(index)}>
+              <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
+              <span>{name}</span>
             </button>
           ))}
         </div>
         <div className={styles.stepBody} key={step}>
       {step === 0 && <>
-      {lesson.workedExample && (
+      {(lesson.sections || []).length > 1 && (
+        <p aria-live="polite" style={{ margin: 0, color: '#bdd0e2', fontSize: 13 }}>
+          Idea {learnSectionIndex + 1} Of {(lesson.sections || []).length}
+        </p>
+      )}
+      {lesson.workedExample && (lesson.sections || []).length > 0 && (
+        <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
+          <summary>Optional: See One More Example</summary>
+          <section className={styles.example}>
+            <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+              {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example')}
+            </p>
+          </section>
+        </AcademyWorkedExample>
+      )}
+      {lesson.workedExample && (lesson.sections || []).length === 0 && (
         <section className={styles.example}>
           <h3>At The Table</h3>
           <p data-preserve-case="true" style={{ fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
@@ -1123,7 +1026,7 @@ export default function LessonCanvas({
         </section>
       )}
       {/* Rich Lesson Sections */}
-      {(lesson.sections || []).map((section, idx) => (section.cards || section.chips?.length || section.tableHighlight || section.mathBox) && (
+      {(lesson.sections || []).map((section, idx) => (idx === learnSectionIndex && (section.cards || section.chips?.length || section.tableHighlight || section.mathBox || section.paragraphs?.length || section.bullets?.length)) && (
         <section
           key={idx}
           style={{
@@ -1137,7 +1040,16 @@ export default function LessonCanvas({
         >
           <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
 
-          {section.cards && (
+          {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
+            <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, color: secondaryTextColor, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
+              <InlineLingoHighlighter text={paragraph} maxHighlights={2} concise
+                renderText={(value) => renderTextWithCardPills(value, fourColorDeck)} />
+            </p>
+          ))}
+
+          {lessonId === 'lesson-1-1-2' && idx === 0 ? (
+            <AcademyFirstHand fourColorDeck={fourColorDeck} />
+          ) : section.cards && (
             <figure className={styles.figure}>
               {Array.isArray(section.cards) ? (
                 <CardRow codes={section.cards} label="Cards in This Example" fourColorDeck={fourColorDeck} />
@@ -1214,120 +1126,18 @@ export default function LessonCanvas({
           )}
         </section>
       ))}
-      <details className={styles.disclosure} open={!lesson.workedExample || undefined}>
-        <summary>Read The Full Lesson</summary>
+      <details className={styles.disclosure}>
+        <summary>Optional: Read The Full Lesson</summary>
         <div className={styles.content}>
           {(lesson.sections || []).map((section, idx) => (
             <section key={idx} className={styles.content}>
               <h3>{section.heading}</h3>
-          {(section.paragraphs || []).map((para, pIdx) => {
-            const paraKey = `${idx}-${pIdx}`;
-            const tokens = tokenizeParagraphWithLingo(para, lingoState.matcher, 3);
-            const activePop = inlineLingoPopover?.paraKey === paraKey ? inlineLingoPopover.item : null;
-            return (
-              <div key={pIdx} style={{ display: 'grid', gap: 6 }}>
-                <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
-                  {tokens.map((tok, tIdx) => {
-                    if (tok.type !== 'lingo') {
-                      return (
-                        <React.Fragment key={tIdx}>
-                          {renderTextWithCardPills(tok.value, fourColorDeck, `${paraKey}-${tIdx}`)}
-                        </React.Fragment>
-                      );
-                    }
-                    const isOpen = activePop?.slug === tok.item.slug;
-                    return (
-                      <button
-                        key={`${tok.item.slug}-${tIdx}`}
-                        type="button"
-                        onClick={() =>
-                          setInlineLingoPopover((prev) =>
-                            prev?.paraKey === paraKey && prev?.item?.slug === tok.item.slug
-                              ? null
-                              : { paraKey, item: tok.item }
-                          )
-                        }
-                        aria-expanded={isOpen}
-                        title={`Decode "${tok.item.term}"`}
-                        style={{
-                          display: 'inline',
-                          padding: '0 2px',
-                          margin: 0,
-                          border: 'none',
-                          borderBottom: isOpen ? '2px solid #00D4FF' : '1px dotted #38BDF8',
-                          borderRadius: 4,
-                          background: isOpen ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
-                          color: isOpen ? '#FFFFFF' : '#BAE6FD',
-                          fontSize: 'inherit',
-                          lineHeight: 'inherit',
-                          fontFamily: 'inherit',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {tok.label}
-                      </button>
-                    );
-                  })}
+              {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
+                <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                  <InlineLingoHighlighter text={paragraph} maxHighlights={3}
+                    renderText={(value) => renderTextWithCardPills(value, fourColorDeck)} />
                 </p>
-                {activePop && (
-                  <div
-                    role="region"
-                    aria-label={`${activePop.term} Definition`}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: 6,
-                      background: '#040D18',
-                      border: '1px solid rgba(0, 212, 255, 0.35)',
-                      fontSize: 13 + fontOffset,
-                      lineHeight: bodyLineHeight,
-                      display: 'grid',
-                      gap: 5,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <strong style={{ color: '#00D4FF' }}>
-                        {activePop.term} ({activePop.category})
-                      </strong>
-                      <button
-                        type="button"
-                        onClick={() => setInlineLingoPopover(null)}
-                        style={{
-                          minHeight: 30,
-                          padding: '0 8px',
-                          borderRadius: 4,
-                          border: '1px solid rgba(148, 163, 184, 0.28)',
-                          background: '#0B1220',
-                          color: '#CBD5E1',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <div style={{ color: primaryTextColor }}>{activePop.shortDef}</div>
-                    {activePop.example && (
-                      <div style={{ color: readingComfort ? '#E2E8F0' : '#94A3B8', fontSize: 12.5 + fontOffset }}>
-                        <em>Example:</em> {renderTextWithCardPills(activePop.example, fourColorDeck, `pop-${activePop.slug}`)}
-                      </div>
-                    )}
-                    {activePop.glossarySlug && (
-                      <div>
-                        <Link
-                          href={`/glossary/${activePop.glossarySlug}`}
-                          style={{ color: '#38BDF8', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                        >
-                          Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              ))}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
             <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
@@ -1344,15 +1154,35 @@ export default function LessonCanvas({
 
       </>}
       {step === 1 && <>
+      {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
+            path: 'first-table' } }}>
+          {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice the Big Blind Option'}
+        </Link>
+      )}
+      {lessonHasFeltSpot(lessonId) && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { spot: lessonId } }}>
+          Practice This Spot At The Table
+        </Link>
+      )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {lessonId === 'lesson-1-1-2' && (
-        <AcademyWidgetErrorBoundary label="Two Ways to Win"><InlineTwoWaysToWin fourColorDeck={fourColorDeck} /></AcademyWidgetErrorBoundary>
-      )}
-      {lessonId.startsWith('lesson-1-1-') && lessonId !== 'lesson-1-1-2' && (
-        <AcademyWidgetErrorBoundary label="Deck And Chips Explorer">
-          <InlineDeckAndChipsExplorer />
-        </AcademyWidgetErrorBoundary>
-      )}
+      {lessonId.startsWith('lesson-1-1-') ? (
+        <>
+          <AcademyWidgetErrorBoundary label="Beginner Practice">
+            <AcademyBeginnerPractice lessonId={lessonId} />
+          </AcademyWidgetErrorBoundary>
+          {lessonId === 'lesson-1-1-1' && (
+            <details className={styles.disclosure}>
+              <summary>Optional: Explore More Cards And Chip Values</summary>
+              <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
+                <InlineDeckAndChipsExplorer />
+              </AcademyWidgetErrorBoundary>
+            </details>
+          )}
+        </>
+      ) : null}
       {lessonId.startsWith('lesson-1-2-') && (
         <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
           <InlineHandRankingsExplorer />
@@ -1523,165 +1353,23 @@ export default function LessonCanvas({
         </div>
       )}
 
+      {completionAction && (
+        <div className={styles.pathSave}>
+          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose The Correct Answer Above To Continue.</p>}
+          <button type="button" className="sd-button sd-primary" disabled={completionAction.saving || selectedQuickIdx !== lesson.quickCheck?.answerIndex} onClick={completionAction.onSave}>
+            {completionAction.saving ? 'Saving…' : completionAction.label}
+          </button>
+          {completionAction.status && <p role="status">{completionAction.status}</p>}
+        </div>
+      )}
+
+      {selectedQuickIdx !== null && selectedQuickIdx !== lesson.quickCheck?.answerIndex && (
+        <AcademyTransferCheck key={lesson.id} lessonId={lesson.id} />
+      )}
+
       <details className={styles.disclosure}>
         <summary>Review Tips &amp; My Notes</summary>
         <div className={styles.content}>
-      {/* Contextual Smarter.Poker Ecosystem Graduation Bridges */}
-      {showClubArenaBridge && (
-        <aside
-          aria-label="Smarter.Poker Club Arena Bridge"
-          style={{
-            padding: '16px 18px',
-            borderRadius: 8,
-            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(74, 222, 128, 0.1) 100%)',
-            border: '1px solid rgba(0, 212, 255, 0.42)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
-            <Gamepad2 size={20} color="#00D4FF" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-            <div style={{ display: 'grid', gap: 4 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                Online &amp; Club Arena Practice Bridge
-              </div>
-              <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
-                Practice Clean Online Table Etiquette Inside Smarter.Poker Club Arena
-              </div>
-              <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-                Rehearse Auto-Post Blinds, Time-Bank Discipline, And Friendly Play-Credit Tables At Zero Risk.
-              </div>
-            </div>
-          </div>
-          <Link
-            href="/hub/club-arena"
-            style={{
-              minHeight: 44,
-              padding: '0 16px',
-              borderRadius: 6,
-              background: '#00D4FF',
-              color: '#06101F',
-              fontSize: 13,
-              fontWeight: 900,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span>Open Club Arena</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
-        </aside>
-      )}
-      {showBankrollBridge && (
-        <aside
-          aria-label="Smarter.Poker Bankroll Manager Bridge"
-          style={{
-            padding: '16px 18px',
-            borderRadius: 8,
-            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(74, 222, 128, 0.1) 100%)',
-            border: '1px solid rgba(0, 212, 255, 0.42)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
-            <Wallet size={20} color="#00D4FF" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-            <div style={{ display: 'grid', gap: 4 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                Smarter.Poker Ecosystem Bridge
-              </div>
-              <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
-                Put This Lesson Into Action: Open Smarter.Poker Bankroll Manager
-              </div>
-              <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-                Track Session Buy-Ins, Stop-Loss Rules, And Long-Term Variance In Your Free Personal Bankroll Log.
-              </div>
-            </div>
-          </div>
-          <Link
-            href="/hub/bankroll-manager"
-            style={{
-              minHeight: 44,
-              padding: '0 16px',
-              borderRadius: 6,
-              background: '#00D4FF',
-              color: '#06101F',
-              fontSize: 13,
-              fontWeight: 900,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span>Open Bankroll Manager</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
-        </aside>
-      )}
-
-      {showLiveRoomsBridge && (
-        <aside
-          aria-label="Smarter.Poker Poker Near Me Bridge"
-          style={{
-            padding: '16px 18px',
-            borderRadius: 8,
-            background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(74, 222, 128, 0.1) 100%)',
-            border: '1px solid rgba(74, 222, 128, 0.42)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
-            <Compass size={20} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-            <div style={{ display: 'grid', gap: 4 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                Live Cardroom Graduation Bridge
-              </div>
-              <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
-                Ready For Your First Live Room? Browse Listed Poker Rooms Near You
-              </div>
-              <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-                Explore Listed Cardrooms, Live Stakes, And Active Waitlists Before Stepping Onto The Felt.
-              </div>
-            </div>
-          </div>
-          <Link
-            href="/hub/poker-near-me/lobby"
-            style={{
-              minHeight: 44,
-              padding: '0 16px',
-              borderRadius: 6,
-              background: '#4ADE80',
-              color: '#06101F',
-              fontSize: 13,
-              fontWeight: 900,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span>Browse Poker Near Me</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
-        </aside>
-      )}
-
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {lesson.mythBuster && (
@@ -1714,7 +1402,7 @@ export default function LessonCanvas({
                 onClick={() => handleToggleBookmark('trap', lesson.beginnerTrap)}
                 aria-pressed={trapSaved}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: trapSaved ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.35)',
@@ -1751,7 +1439,7 @@ export default function LessonCanvas({
                 onClick={() => handleToggleBookmark('proTip', lesson.proTip)}
                 aria-pressed={proTipSaved}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: proTipSaved ? '1px solid #4ADE80' : '1px solid rgba(74, 222, 128, 0.35)',
@@ -1792,7 +1480,7 @@ export default function LessonCanvas({
               onClick={() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))}
               aria-pressed={takeawaySaved}
               style={{
-                minHeight: 34,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: takeawaySaved ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
@@ -1831,6 +1519,7 @@ export default function LessonCanvas({
                 <button
                   key={item.slug}
                   type="button"
+                  aria-expanded={isSelected}
                   onClick={() => setActiveLingo(isSelected ? null : item)}
                   style={{
                     minHeight: 44,
@@ -1856,16 +1545,6 @@ export default function LessonCanvas({
               {activeLingo.example && (
                 <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
                   <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`)}
-                </div>
-              )}
-              {activeLingo.glossarySlug && (
-                <div style={{ marginTop: 6 }}>
-                  <Link
-                    href={`/glossary/${activeLingo.glossarySlug}`}
-                    style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                  >
-                    Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
-                  </Link>
                 </div>
               )}
             </div>
@@ -2002,11 +1681,18 @@ export default function LessonCanvas({
       </>}
       {step < 2 && (
         <button className={`sd-button sd-primary ${styles.next}`} type="button" onClick={() => {
-          setStep(step + 1);
+          const sectionCount = (lesson.sections || []).length;
+          if (step === 0 && learnSectionIndex + 1 < sectionCount) {
+            setLearnSectionIndex((index) => index + 1);
+          } else {
+            setStep(step + 1);
+          }
           stepRef.current?.focus();
           stepRef.current?.scrollIntoView({ block: 'start' });
         }}>
-          {step === 0 ? 'Try the Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
+          {step === 0 && learnSectionIndex + 1 < (lesson.sections || []).length
+            ? 'Next Idea'
+            : step === 0 ? 'Try the Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
         </button>
       )}
         </div>

@@ -33,7 +33,7 @@ import {
   Zap,
 } from 'lucide-react';
 import AcademyHandDiagram from '../AcademyHandDiagram';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -380,6 +380,7 @@ function normalizePloTab(rawMode) {
 export default function PloVariantTrapLab({
   initialMode = 'plo',
   onComplete,
+  courseContext,
   soundEnabled = true,
 }) {
   const arenaTheme = useClubArenaTableTheme('PLO');
@@ -436,42 +437,27 @@ export default function PloVariantTrapLab({
       const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
       const durationSec = Math.max(1, Math.round((Date.now() - runStartRef.current) / 1000));
 
-      recordAcademyFunnelEvent({
-        eventType: 'lab_complete',
-        labId: 'plo-variant-trap',
-        result: `${modeName}_${accuracyPct}pct`,
-        durationSec,
-      });
-
-      try {
-        if (getAccessToken()) {
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'plo-variant-trap',
-              mode: modeName,
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-              durationSec,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({
+      if (!courseContext) {
+        recordAcademyFunnelEvent({
+          eventType: 'lab_complete',
           labId: 'plo-variant-trap',
-          mode: modeName,
-          correctCount,
-          totalCount,
-          accuracyPct,
+          result: `${modeName}_${accuracyPct}pct`,
+          durationSec,
         });
       }
+
+      return reportAcademyLabRun(onComplete, {
+        labId: 'plo-variant-trap',
+        mode: modeName,
+        correctCount,
+        totalCount,
+        accuracyPct,
+        bestStreak: bestStreakVal,
+        durationSec,
+        completed: true,
+      });
     },
-    [onComplete]
+    [courseContext, onComplete]
   );
 
   const ploSpot = PLO_TRAP_SPOTS[ploIdx];

@@ -54,6 +54,8 @@ export default function LabDispatcher({
   labId,
   labMode,
   phaseNumber,
+  packId = null,
+  spotId = null,
   onComplete,
   soundEnabled = true,
   ...rest
@@ -61,12 +63,14 @@ export default function LabDispatcher({
   if (labId === 'felt-lab') {
     const FeltLabComponent = LAB_COMPONENTS['felt-lab'];
     return (
-      <FeltLabComponent
+      <div data-academy-lab={labId}><FeltLabComponent
         initialTier={phaseNumber || 1}
+        initialPack={packId}
+        initialSpot={spotId}
         onComplete={onComplete}
         soundEnabled={soundEnabled}
         {...rest}
-      />
+      /></div>
     );
   }
 
@@ -105,12 +109,12 @@ export default function LabDispatcher({
   }
 
   return (
-    <LabComponent
+    <div data-academy-lab={labId}><LabComponent
       initialMode={labMode}
       phaseNumber={phaseNumber}
       onComplete={onComplete}
       soundEnabled={soundEnabled}
       {...rest}
-    />
+    /></div>
   );
 }

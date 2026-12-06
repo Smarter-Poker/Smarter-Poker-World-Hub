@@ -12,9 +12,13 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { FOUNDATION_DRILLS } from '../../../../src/lib/academy/foundationPractice.mjs';
+import { FIRST_TABLE_HOME, firstTableLessonHref } from '../../../../src/lib/academy/firstTablePath.mjs';
 import { useRouter } from 'next/router';
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
+import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
@@ -29,6 +33,8 @@ import {
 } from '../../../../src/lib/clubArenaTheme';
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
 
+const FoundationPractice = dynamic(() => import('../../../../src/components/training/academy/labs/AcademyFoundationPractice'));
+
 const CheatSheetDrawer = dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
   { ssr: false }
@@ -41,7 +47,14 @@ const LingoEncyclopediaModal = dynamic(
 export default function FeltLabPage() {
   const router = useRouter();
   const arenaTheme = useClubArenaTableTheme('NLH');
-  const initialTier = Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
+  const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
+  const freePractice = router.query.mode === 'free';
+  const initialTier = freePractice ? 6 : Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
+  // Deep links: ?pack=<nine-max|multiway|plo|bubble> opens a practice pack and
+  // ?spot=<lessonId> opens the pack hand that matches a lesson. The table
+  // validates both and keeps Guided Hands for anything it does not recognize.
+  const packId = typeof router.query.pack === 'string' ? router.query.pack : null;
+  const spotId = typeof router.query.spot === 'string' ? router.query.spot : null;
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const [clearedTiers, setClearedTiers] = useState([]);
@@ -104,14 +117,40 @@ export default function FeltLabPage() {
               gap: 16,
             }}
           >
-            <AcademyCourseNav current="practice" />
+            <AcademyCourseNav current="practice" compact />
             <BankrollImageHeader
               art="training-hand-lab"
               title="Practice Table"
               parent="Poker Academy"
-              helpContent={<p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p>}
+              helpContent={<><p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p><AcademySpotReport label="Practice Table" includeLab /></>}
             />
-            <LabDispatcher labId="felt-lab" phaseNumber={initialTier} onComplete={loadMastery} />
+            {guided ? <FoundationPractice /> : <>
+              <div className="practice-entries">
+                {freePractice && <p><strong>Free Practice</strong> · Play At Your Own Pace With Practice Chips.</p>}
+                <details className="guided-practice-option">
+                  <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
+                  <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
+                  <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
+                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }}>
+                    Start Guided Practice
+                  </Link>
+                </details>
+                {router.query.path === 'first-table' && <>
+                  <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')}>Back To My Lesson</Link>
+                  <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
+                </>}
+              </div>
+              <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} onComplete={loadMastery} />
+            </>}
+            <style jsx>{`
+              .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+              .practice-entries > p {width:100%;margin:0;}
+              .guided-practice-option {width:100%;padding:10px 12px;border:1px solid rgba(134,190,220,.45);border-radius:12px;background:rgba(8,22,34,.72);}
+              .guided-practice-option summary {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;}
+              .guided-practice-option summary span {font-size:.88em;font-weight:500;opacity:.78;}
+              .guided-practice-option p {margin:6px 0 10px;}
+              .practice-entries :global(a) {min-height:44px;}
+            `}</style>
             <details className="sd-panel">
               <summary style={{ cursor: 'pointer', minHeight: 44, alignContent: 'center', fontWeight: 750 }}>Practice Progress And Reference</summary>
               <p>Score At Least 80% In The Ten-Hand Graduation Match To Earn The Felt Lab Champion Badge.</p>
