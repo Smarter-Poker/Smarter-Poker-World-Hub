@@ -55,7 +55,9 @@ export async function fetchVideoArchivePage({
       const { data, error } = await client
         .from('video_library_public_catalog')
         .select(VIDEO_ROW_FIELDS)
+        // in-list: bounded static constant list of 2 curated poker types
         .in('type', VIDEO_LIBRARY_POKER_TYPES)
+        // in-list: bounded static constant blocklist from videoLibraryAvailability
         .not('youtube_video_id', 'in', `(${BLOCKED_VIDEO_LIBRARY_IDS.join(',')})`)
         .or(mixedContentFilter())
         .order('published_at', { ascending: false })
