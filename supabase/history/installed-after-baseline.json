@@ -1105,6 +1105,18 @@
       "sha256": "f95a300a352b2a6090b29ea2df36a93e28e4a3df80f9d3d26adeb7740a112620",
       "installedVersion": "20261206044126",
       "installedName": "reddit_signup_single_award"
+    },
+    {
+      "path": "supabase/migrations/20261206170800_reddit_start_landing_events.sql",
+      "sha256": "703c334895ec5ea2e4fb839b49360db048b9ad15d94bbcaf4fecb0c4aaf87309",
+      "installedVersion": "20261206171022",
+      "installedName": "reddit_start_landing_events"
+    },
+    {
+      "path": "supabase/migrations/20261206172200_reddit_start_events_service_role_select.sql",
+      "sha256": "1b9f2bdee163aef9ff06a4e6a8596040ea1cf964e48e78b4fbe5f6f673a72081",
+      "installedVersion": "20261206171701",
+      "installedName": "reddit_start_events_service_role_select"
     }
   ]
 }

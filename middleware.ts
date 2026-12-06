@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
+import { startResponse } from './src/lib/redditStart/edge.mjs';
 
 /**
  * Smarter.Poker Edge Middleware
@@ -66,6 +67,9 @@ const AUTH_ALWAYS_ALLOW = [
   '/go/promo',
   '/go/welcome-back',
   '/promo/welcome-back',
+  // Reddit ad landing. Account creation must stay reachable, same as /auth/.
+  '/start',
+  '/start/',
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {
@@ -371,6 +375,9 @@ export async function middleware(request: NextRequest) {
     }
     // Token presence confirmed — handler validates it fully
   }
+
+  const redditStart = startResponse(request);
+  if (redditStart) return redditStart;
 
   return NextResponse.next();
 }
