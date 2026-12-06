@@ -93,6 +93,10 @@ const AcademySpotReport = dynamic(
   () => import('../../../../src/components/training/academy/AcademySpotReport'),
   { ssr: false }
 );
+const AcademyVideoLibrarySection = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyVideoLibrarySection'),
+  { ssr: false }
+);
 
 const GOAL_TRACK_GAME_NAMES = Object.freeze({
   'cash-001': 'Preflop Blueprint',
@@ -2466,6 +2470,9 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
           </div>
 
           </StudySection>
+          <AcademyWidgetErrorBoundary label="Club Arena Video Library">
+            <AcademyVideoLibrarySection />
+          </AcademyWidgetErrorBoundary>
           {/* Honest Provenance Footer */}
           <footer
             style={{

@@ -1,26 +1,31 @@
 [
   {
     "slug": "deal-to-pot",
-    "title": "One hand from deal to pot",
+    "title": "One Hand From Deal To Pot",
     "lessons": [
       "lesson-1-1-2",
       "lesson-1-3-1",
       "lesson-1-3-2"
     ],
-    "seconds": 46,
+    "seconds": 51,
     "transcript": [
-      "At a three-player table, find the dealer button. The next two seats post the small blind of one and the big blind of two.",
-      "You have ace of spades and king of hearts. You call two, the small blind adds one, and the big blind checks. Six chips are in the pot.",
-      "The flop brings three shared cards. One ace on the board pairs with your ace. All three players check.",
-      "On the turn, the four of hearts joins the board. Everyone checks again.",
-      "The river is the nine of clubs. All three players check. There are no more cards to come.",
-      "At showdown, your pair of aces beats the pair of sevens and the unpaired hand. You win six chips.",
-      "Replay the flop. If you bet four and both opponents fold, your bet comes back and you win the six already in the pot. No showdown is needed."
+      "At A Three-Player Table, Find The Dealer Button First. Clockwise, The Next Two Seats",
+      "Post The Small Blind Of One And Big Blind Of Two.",
+      "You Hold Ace Of Spades And King Of Hearts On The Button. You Call Two, Small Blind Adds",
+      "One, And Big Blind Checks. Six Chips Sit In The Pot.",
+      "The Flop Brings Three Shared Cards: Ace Of Diamonds, Seven Of Spades, Two Of Clubs.",
+      "Your Ace Pairs The Board, And All Three Players Check.",
+      "The Turn Adds The Four Of Hearts And Everyone Checks. The Final River Card Brings",
+      "The Nine Of Clubs, And All Three Players Check Again.",
+      "At Showdown, Your Pair Of Aces With A King Kicker Beats Pocket Fives And Seven-Six. You",
+      "Win All Six Chips.",
+      "Replay That Flop: Bet Four Into Six And Both Opponents Fold. Your Uncalled Four Returns,",
+      "And You Win The Six-Chip Pot With No Showdown Needed."
     ]
   },
   {
     "slug": "your-turn",
-    "title": "Your turn and your price",
+    "title": "Your Turn And Your Price",
     "lessons": [
       "lesson-1-3-3",
       "lesson-1-3-5",
@@ -29,69 +34,135 @@
     ],
     "seconds": 39,
     "transcript": [
-      "You are the big blind in a three-player game. Both opponents match your two chips. The pot has six.",
-      "You already matched the full bet, so you can check for free. With no raise, the flop is next.",
-      "Now replay it. The button raises to six and the small blind folds. There are nine in the pot. What do you owe to call?",
-      "Folding adds zero and gives up your hand. Calling adds four, bringing the pot to thirteen.",
-      "The last increase was four. A minimum full raise is to ten. With two already posted, you add eight. Now the button decides.",
-      "Heads-up, the button is the small blind and acts first before the flop. The big blind acts first after the flop."
+      "In The Big Blind With Two Chips Posted, Both Opponents Call Two For A Six-Chip Pot. With",
+      "No Raise, Checking Costs Zero Extra Chips.",
+      "Replay It Facing A Raise: Button Opens To Six And Small Blind Folds, Leaving Nine",
+      "Chips In The Middle With Your Two Still Posted.",
+      "Folding Costs Zero More And Forfeits Your Two. Calling Matches Six By Adding Four More",
+      "Chips, Bringing The Pot To Thirteen.",
+      "Button Raised From Two To Six, A Jump Of Four. So A Minimum Re-Raise Adds Four More",
+      "To Ten Total, Putting In Eight New Chips.",
+      "Heads-Up Flips The Order: Button Posts The Small Blind And Acts First Before The Flop,",
+      "Then Acts Last After The Flop."
     ]
   },
   {
     "slug": "best-five",
-    "title": "Which five cards win?",
+    "title": "Which Five Cards Win?",
     "lessons": [
       "lesson-1-2-3",
       "lesson-1-2-4"
     ],
-    "seconds": 36,
+    "seconds": 50,
     "transcript": [
-      "At hold’em showdown, compare each player’s best five cards. The board has two kings, a seven, a five, and a two.",
-      "With ace and queen, you keep both kings, the ace, the queen, and the seven. The five and two drop out.",
-      "Your opponent has ace and jack. Both pairs match, and both first kickers are aces. Your queen beats the jack, so you win.",
-      "Try a different board: ace, king, queen, jack, ten, with mixed suits. Neither player can improve the ace-high straight.",
-      "Both players use all five shared cards and play the same straight. Split the twenty-chip pot: ten chips each."
+      "At Hold'em Showdown, Seven Cards Are Available, Two Hole Cards Plus Five Board",
+      "Cards, And Only Your Single Best Five-Card Hand Counts.",
+      "On King, King, Seven, Five, Two, Ace-Queen Faces Ace-Jack. Both Share Pair Of Kings And",
+      "An Ace, So Your Queen Second Kicker Wins.",
+      "On A Mixed-Suit Ace-To-Ten Straight Board, Neither Nine-Eight Nor Six-Four Improves It,",
+      "So Both Play The Board And Split Twenty Chips, Ten Each.",
+      "On Double-Paired King, King, Seven, Seven, Ace, There Is No Three-Pair Hand, So Pocket",
+      "Fives Get Counterfeited Into Kings And Sevens.",
+      "Against Ace-Two On That Board, Their Ace Pairs The River For Aces And Kings, Beating",
+      "Your Counterfeited Pocket Fives."
+    ]
+  },
+  {
+    "slug": "poker-formats-and-goals",
+    "title": "Cash Tables, Tournaments, And Good Decisions",
+    "lessons": [
+      "lesson-1-1-1",
+      "lesson-1-1-4",
+      "lesson-1-1-5"
+    ],
+    "seconds": 30,
+    "transcript": [
+      "A Poker Deck Holds Fifty-Two Cards Across Four Equal Suits: Spades, Hearts,",
+      "Diamonds, And Clubs. No Suit Outranks Another.",
+      "In A Cash Game, Blinds Stay Fixed And You Can Leave Any Time. In A",
+      "Tournament, Blinds Climb Until One Player Wins Every Chip.",
+      "Table Stakes Mean You Only Risk Chips Already On The Felt. Judge Yourself On",
+      "Smart Decisions, Not One Lucky Or Unlucky River Card."
     ]
   },
   {
     "slug": "chips-and-side-pots",
-    "title": "Count chips and build a side pot",
+    "title": "Count Chips And Build A Side Pot",
     "lessons": [
       "lesson-1-1-3",
       "lesson-1-3-4"
     ],
-    "seconds": 41,
+    "seconds": 26,
     "transcript": [
-      "Three chips worth five and two worth one total seventeen. Read the denomination before counting the stack.",
-      "Start a new example, with no other money in the pot. A puts in ten, B puts in thirty, and C pushes fifty.",
-      "Take ten from each player. That makes a main pot of thirty. All three players are eligible for it.",
-      "B and C each matched twenty more. Those forty form a separate side pot. A cannot win it.",
-      "The last twenty from C had no caller. Return those twenty to C. The two pots hold seventy chips in total.",
-      "In a different hand, you bet eight into twenty on the river. The last opponent folds. You get the eight back and win the original twenty."
+      "White Chips Equal One, Red Chips Equal Five, And Green Chips Equal",
+      "Twenty-Five. Three Reds Plus Two Whites Count Instantly To Seventeen.",
+      "Seat Two Is All-In For Ten, Seat Three Puts In Thirty, And You Cover With",
+      "Fifty. Nobody Can Win More Than They Match From Each Opponent.",
+      "Ten From All Three Builds A Thirty-Chip Main Pot. Twenty More From Two",
+      "Players Builds A Forty-Chip Side Pot, And Your Extra Twenty Returns",
+      "Immediately."
     ]
   },
   {
-    "slug": "price-a-draw",
-    "title": "Price a draw on the turn",
+    "slug": "hand-rankings-ladder",
+    "title": "The Ten Poker Hands And Counterfeit Boards",
     "lessons": [
-      "lesson-3-1-5",
-      "lesson-3-4-1",
-      "lesson-3-4-2",
-      "lesson-3-4-3",
-      "lesson-3-4-4"
+      "lesson-1-2-1",
+      "lesson-1-2-2",
+      "lesson-1-2-5"
     ],
-    "seconds": 40,
+    "seconds": 27,
     "transcript": [
-      "You hold ace and five of hearts. There are two hearts on the board, and one card remains. Your opponent is all-in.",
-      "Nine of the forty-six unseen cards are hearts, about twenty percent. A four also gives you a straight. Count the four of hearts only once.",
-      "The pot was twenty. Your opponent bets twenty. Calling twenty would make the final pot sixty. You need about one third of the pot in equity.",
-      "For this exercise, assume only hearts and fours win, with no ties. That is twelve winning rivers, about twenty-six percent.",
-      "Twenty-six percent is below the price you need. Fold in this example. In a real hand, check whether your outs actually win against the possible hands."
+      "Every Showdown Ranks On A Ten-Rung Ladder. High Card Loses To One Pair, Then",
+      "Two Pair, Then Three Of A Kind.",
+      "Next Comes Straight, Then Flush Because Five Matching Suits Are Rarer Than",
+      "Five In A Row, Then Full House, Quads, And Straight Flush.",
+      "An Ace Plays Low In Ace-Two-Three-Four- Five Or High In",
+      "Ten-Jack-Queen-King-Ace, But Never Wraps Around Queen-King-Ace-Two-Three."
+    ]
+  },
+  {
+    "slug": "six-max-positions",
+    "title": "Six Seats And The Power Of Acting Last",
+    "lessons": [
+      "lesson-1-4-1",
+      "lesson-1-4-3",
+      "lesson-1-4-4",
+      "lesson-1-4-5"
+    ],
+    "seconds": 28,
+    "transcript": [
+      "Clockwise From The Dealer Button Sit Small Blind, Big Blind, Under The Gun,",
+      "Hijack, And Cutoff. Every Hand, The Button Moves One Seat Clockwise.",
+      "Under The Gun Acts First Preflop With Five Unseen Hands Still Behind, So",
+      "Play Only Your Strongest Starting Hands From Early Seats.",
+      "After The Flop, Small Blind Acts First And The Button Acts Dead Last On",
+      "Every Street, Turning Extra Information Into More Winning Pots."
+    ]
+  },
+  {
+    "slug": "table-talk-decoded",
+    "title": "Plain-English Table Talk From Deal To River",
+    "lessons": [
+      "lesson-2-1-1",
+      "lesson-2-1-2",
+      "lesson-2-1-3",
+      "lesson-2-1-4",
+      "lesson-2-1-5"
+    ],
+    "seconds": 27,
+    "transcript": [
+      "Suited Hands End With Lowercase S, Offsuit With O. Calling The Blind Is A",
+      "Limp, Raising First Is An Open, And Re- Raising Is A Three-Bet.",
+      "King-Seven-Two Rainbow Is Dry With Few Draws. Jack-Ten-Eight With Two Hearts",
+      "Is Wet. Betting As The Preflop Raiser Is A Continuation Bet.",
+      "Mucking Means Folding Face-Down Without Showing. A Cooler Is Two Monster",
+      "Hands Colliding Where Losing Chips Was Unavoidable."
     ]
   },
   {
     "slug": "first-live-table",
-    "title": "Your first live table",
+    "title": "Your First Live Table",
     "lessons": [
       "lesson-2-2-1",
       "lesson-2-2-2",
@@ -103,109 +174,19 @@
       "lesson-2-4-2",
       "lesson-2-4-5"
     ],
-    "seconds": 46,
+    "seconds": 28,
     "transcript": [
-      "At the desk, name the game and ask about the buy-in range. Join the waiting list and wait for your seat to be called.",
-      "Buy chips where the room directs. Confirm your seat and ask when you can play. Keep large chips visible.",
-      "Facing a bet of five, a single silent chip worth twenty-five commonly counts as a call. Ask the house rule. To raise, first say your full total.",
-      "Say “raise to fifteen” before moving chips. Place them together in one motion. Reaching back for more without a declaration can be ruled a string bet.",
-      "Shield the corners while you peek. Keep the cards on the table, visible to the dealer. Wait until it is your turn.",
-      "To fold, release both cards face down toward the dealer. To claim a pot at showdown, turn both face up and wait for the dealer."
-    ]
-  },
-  {
-    "slug": "omaha-two-cards",
-    "title": "Omaha’s two-card rule",
-    "lessons": [
-      "lesson-5-4-5"
-    ],
-    "seconds": 40,
-    "transcript": [
-      "You hold ace of spades, king of diamonds, eight of clubs, and seven of hearts. Four spades are on the board. Do you have a flush?",
-      "In Omaha, use exactly two private cards and exactly three board cards. You have only one private spade, so you cannot make a flush.",
-      "Here the best legal five are ace, king, queen, jack, nine. That is ace high. The missing ten keeps it from being a straight.",
-      "Change your king of diamonds to the king of spades. The board stays the same. Which five cards can you use now?",
-      "Use your ace and king of spades with the queen, jack, and nine of spades from the board. Two private plus three shared makes a legal ace-high flush."
-    ]
-  },
-  {
-    "slug": "poker-formats-and-goals",
-    "title": "Cash tables, tournaments, and good decisions",
-    "lessons": [
-      "lesson-1-1-1",
-      "lesson-1-1-4",
-      "lesson-1-1-5"
-    ],
-    "seconds": 38,
-    "transcript": [
-      "Every Hold'em game uses fifty-two cards across four equal suits, ranked from two up to ace.",
-      "Players stack chips in neat columns of twenty so anyone at the table can count a stack at a glance.",
-      "At a cash table, chips equal fixed play-stack units, blinds stay constant, and you may leave after any hand.",
-      "In a tournament, everyone buys a starting stack and blinds rise on a schedule until one winner holds every chip.",
-      "Under the table-stakes rule, you can never lose more in one hand than the stack on the felt when the deal starts.",
-      "Anyone can get lucky in one deal, so poker rewards calm, repeatable good decisions over single-hand results."
-    ]
-  },
-  {
-    "slug": "hand-rankings-ladder",
-    "title": "The ten poker hands and counterfeit boards",
-    "lessons": [
-      "lesson-1-2-1",
-      "lesson-1-2-2",
-      "lesson-1-2-5"
-    ],
-    "seconds": 40,
-    "transcript": [
-      "Hold'em ranks ten five-card hand categories from high card at the bottom up to a royal flush at the top.",
-      "A flush beats a straight because making five cards of one suit is rarer than connecting five ranks in a row.",
-      "An ace can act as one in an ace-to-five wheel or sit high above a king, but a straight can never wrap around.",
-      "Suits never break ties in Hold'em, so two players holding the exact same straight or same-rank flush split the pot.",
-      "On a double-paired board of king, king, seven, seven, ace, there is no three-pair hand, so pocket fives get counterfeited.",
-      "Against ace-two on that same board, ace-two pairs the ace for aces and kings, beating your counterfeited fives."
-    ]
-  },
-  {
-    "slug": "six-max-positions",
-    "title": "Six seats and the power of acting last",
-    "lessons": [
-      "lesson-1-4-1",
-      "lesson-1-4-3",
-      "lesson-1-4-4",
-      "lesson-1-4-5"
-    ],
-    "seconds": 40,
-    "transcript": [
-      "At a six-max table, find the dealer button first. Moving clockwise sit the small blind, big blind, under the gun, hijack, and cutoff.",
-      "Before the flop, under the gun acts first with five unseen hands behind, so early seats require strong starting cards.",
-      "Next clockwise sit hijack and cutoff, where fewer players remain behind and you can open more playable hands.",
-      "After the flop, the blinds act first while cutoff and button act last on the flop, turn, and river.",
-      "Acting last lets you watch everyone else check or bet before risking an extra chip.",
-      "Each new deal moves the button one seat clockwise, giving every player an equal turn in every position."
-    ]
-  },
-  {
-    "slug": "table-talk-decoded",
-    "title": "Plain-English table talk from deal to river",
-    "lessons": [
-      "lesson-2-1-1",
-      "lesson-2-1-2",
-      "lesson-2-1-3",
-      "lesson-2-1-4",
-      "lesson-2-1-5"
-    ],
-    "seconds": 42,
-    "transcript": [
-      "Table shorthand starts with your cards: king-queen suited shares one suit, while king-queen offsuit mixes two suits.",
-      "Before the flop, calling the big blind is a limp, under the gun raising first is an open, and a re-raise is a three-bet.",
-      "A flop of king, seven, two in three suits is rainbow and dry, while jack, ten, eight with two hearts is wet.",
-      "When the preflop raiser bets again on the flop, players call that follow-up wager a continuation bet, or c-bet.",
-      "When the pot is already huge compared to your last few chips, you are pot-committed because calling costs very little more.",
-      "Folded cards go into the muck, and losing kings to aces is called a cooler, which is just normal card distribution."
+      "Give Your Name At The Podium, Buy Chips At The Cage, Sit Down, And Tell The",
+      "Dealer You Will Wait For The Big Blind So You Enter For Free.",
+      "Tossing One Oversized Twenty-Five Chip Silently Is Always A Call. Always",
+      "Announce Raise Clearly Before Moving Chips Across The Line In One Motion.",
+      "Keep Your Cards Flat On The Felt, Lift Only The Near Corners To Peek, Place",
+      "A Chip Protector On Top, And Table Both Cards Face-Up At Showdown."
     ]
   },
   {
     "slug": "etiquette-and-floor-safety",
-    "title": "Clean etiquette, straddles, and calling the floor",
+    "title": "Clean Etiquette, Straddles, And Calling The Floor",
     "lessons": [
       "lesson-2-3-1",
       "lesson-2-3-3",
@@ -214,14 +195,327 @@
       "lesson-2-4-3",
       "lesson-2-4-4"
     ],
-    "seconds": 38,
+    "seconds": 27,
     "transcript": [
-      "Act strictly in turn, keep large chips visible in front, and rest a chip protector on your cards.",
-      "Follow one-player-to-a-hand silence during multiway pots, never reacting to board cards after you fold.",
-      "At showdown, turn over a winning hand promptly and never slowroll an opponent by hesitating with a winner.",
-      "Online, stay ready while others act and verify the exact chip total on the button before you tap.",
-      "An optional under-the-gun straddle doubles the big blind before cards are dealt, so always ask the dealer local rules.",
-      "Whenever a bet or possible angle-shoot feels unclear, stop moving chips and calmly say Floor, please."
+      "Wait Until Action Reaches Your Seat, Keep High-Denomination Chips Visible In",
+      "Front Of Your Stack, And Stay Quiet During Hands You Folded.",
+      "A Live Straddle Is An Optional Blind Raise Of Two Big Blinds From Under The",
+      "Gun Before Cards Are Dealt. You Never Have To Straddle.",
+      "If An Opponent Pump-Fakes Chips Or Disputes A Verbal Action, Freeze Your",
+      "Hands Off Your Cards And Say Floor, Please For An Impartial Ruling."
+    ]
+  },
+  {
+    "slug": "price-a-draw",
+    "title": "Price A Draw On The Turn",
+    "lessons": [
+      "lesson-3-1-5",
+      "lesson-3-4-1",
+      "lesson-3-4-2",
+      "lesson-3-4-3",
+      "lesson-3-4-4"
+    ],
+    "seconds": 28,
+    "transcript": [
+      "You Hold Ace-Five Of Hearts On King-Nine- Three-Two With Two Hearts. Nine",
+      "Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.",
+      "Facing A Twenty-Chip Bet Into Twenty, Calling Twenty Builds A Sixty-Chip",
+      "Final Pot. Twenty Divided By Sixty Requires Thirty-Three Point Three Percent",
+      "Equity.",
+      "Because Twenty-Six Percent Equity Is Below The Thirty-Three Percent Price,",
+      "Folding Saves Chips Long Term. Discipline Beats Chasing Bad Prices."
+    ]
+  },
+  {
+    "slug": "omaha-two-cards",
+    "title": "Omaha's Two-Card Rule",
+    "lessons": [
+      "lesson-5-4-5"
+    ],
+    "seconds": 21,
+    "transcript": [
+      "In Pot-Limit Omaha, You Receive Four Hole Cards And Must Use Exactly Two",
+      "From Your Hand Plus Three From The Board. One Spade In Hand Never Makes A",
+      "Flush!",
+      "Swap The King Of Diamonds For The King Of Spades. Now Ace-King Of Spades",
+      "Pairs With Three Board Spades To Form The Unbeatable Nut Flush!"
+    ]
+  },
+  {
+    "slug": "starting-hand-chart-and-dominance",
+    "title": "Reading The 13x13 Chart & Avoiding Dominated Traps",
+    "lessons": [
+      "lesson-3-1-1",
+      "lesson-3-1-2",
+      "lesson-3-1-3",
+      "lesson-3-1-4"
+    ],
+    "seconds": 26,
+    "transcript": [
+      "On The Thirteen-By-Thirteen Chart, Pocket Pairs Run Down The Diagonal,",
+      "Suited Hands Sit Above Right, And Offsuit Hands Sit Below Left.",
+      "Ace-Seven Offsuit Looks Tempting, But Against Ace-Queen You Are Dominated",
+      "With Only Three Seven Outs. Fold Weak Offsuit Aces From Early Seats.",
+      "Connected Suited Hands Like Nine-Eight Of Spades Flop Straights, Flushes,",
+      "And Strong Draws, While Gapped Nine-Three Rarely Connects."
+    ]
+  },
+  {
+    "slug": "open-raising-by-position",
+    "title": "First In: Expanding Ranges From UTG To Button",
+    "lessons": [
+      "lesson-3-2-1",
+      "lesson-3-2-2",
+      "lesson-3-2-3",
+      "lesson-3-2-4",
+      "lesson-3-2-5"
+    ],
+    "seconds": 29,
+    "transcript": [
+      "When Folded To You, Open-Raise Instead Of Limping. From Under The Gun, Open",
+      "Only Your Top Fifteen Percent Because Five Players Act Behind.",
+      "When Action Folds To The Button, Only Two Blinds Remain. Expand Smoothly To",
+      "Forty-Five Percent, Stealing Blinds And Playing Postflop In Position.",
+      "Open To Two-Point-Five Big Blinds Online Or Three Big Blinds Live, Adding",
+      "One Extra Big Blind For Every Limper Already In The Pot."
+    ]
+  },
+  {
+    "slug": "facing-raises-3bets-and-squeezes",
+    "title": "Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze",
+    "lessons": [
+      "lesson-3-3-1",
+      "lesson-3-3-2",
+      "lesson-3-3-4",
+      "lesson-3-3-5"
+    ],
+    "seconds": 27,
+    "transcript": [
+      "The Blinds Are The First Bet, An Open- Raise Is The Second Bet, And",
+      "Re-Raising That Opener Is A Three-Bet. Three-Bet Your Premium Hands For",
+      "Value!",
+      "When An Opener Gets A Flat-Caller, Re- Raising Over Both Is A Squeeze. Size",
+      "To Four Times The Open Plus One Extra Open Per Caller To Take The Dead",
+      "Chips.",
+      "Tighten Up When Facing An Early-Position Raise, And Prefer Calling In",
+      "Position With Playable Suited Broadways And Pocket Pairs."
+    ]
+  },
+  {
+    "slug": "stack-to-pot-ratio-commitment",
+    "title": "Stack-To-Pot Ratio (SPR): When One Pair Is Committed",
+    "lessons": [
+      "lesson-3-4-5"
+    ],
+    "seconds": 22,
+    "transcript": [
+      "Stack-To-Pot Ratio Divides The Smaller Active Stack By The Flop Pot. With",
+      "Forty Chips Behind Into A Twenty-Chip Pot, SPR Is Two: Top Pair Is Happily",
+      "Committed.",
+      "Hold The Same Top Pair With Two Hundred Chips Behind Into Twenty. At SPR",
+      "Ten, Slow Down Against Big Raises Because Deep Stacks Favor Sets And Two",
+      "Pair."
+    ]
+  },
+  {
+    "slug": "flop-textures-and-range-advantage",
+    "title": "Dry Vs Wet Flops, Range Advantage & Hand Buckets",
+    "lessons": [
+      "lesson-4-1-1",
+      "lesson-4-1-2",
+      "lesson-4-1-3",
+      "lesson-4-1-4",
+      "lesson-4-1-5"
+    ],
+    "seconds": 31,
+    "transcript": [
+      "Sort Every Flop Hand Into Four Buckets: Strong Value, Medium Showdown, Draw,",
+      "Or Air. Knowing Your Bucket Tells You Immediately Whether To Bet Or Check.",
+      "King-Seven-Two Rainbow Is Dry And Favors The Preflop Raiser's Range.",
+      "Nine-Eight-Six Two-Tone Is Wet And Hits The Big Blind Caller's Middle Cards",
+      "Hard.",
+      "Never Guess One Exact Hand. Picture The Whole Group Of Hands Your Opponent",
+      "Could Hold, And Narrow That Range With Every Check, Call, Or Raise."
+    ]
+  },
+  {
+    "slug": "continuation-betting-and-multiway",
+    "title": "Continuation Betting: Small Range Bets, Big Polar Bets & Multiway",
+    "lessons": [
+      "lesson-4-2-1",
+      "lesson-4-2-2",
+      "lesson-4-2-3",
+      "lesson-4-2-4",
+      "lesson-4-2-5"
+    ],
+    "seconds": 27,
+    "transcript": [
+      "On Dry Ace-Eight-Three Rainbow, Your Opening Range Dominates The Board. Bet",
+      "A Small Third-Pot At High Frequency To Pressure Weak Folds Cheaply.",
+      "On Wet Jack-Ten-Six With Two Hearts, Check Medium Hands And Bet Seventy",
+      "Percent Pot With Strong Value And Flush Draws To Charge Chases.",
+      "When Two Or More Opponents See The Flop, Cut Way Back On Bluffs And Bet",
+      "Mostly Genuine Value Hands, Because Somebody Usually Connected."
+    ]
+  },
+  {
+    "slug": "value-betting-pot-control-and-raises",
+    "title": "Every Bet Needs A Job: Value, Pot Control & Facing Raises",
+    "lessons": [
+      "lesson-4-3-1",
+      "lesson-4-3-2",
+      "lesson-4-3-3",
+      "lesson-4-3-4",
+      "lesson-4-3-5"
+    ],
+    "seconds": 30,
+    "transcript": [
+      "Before Sliding Chips Forward, Ask Two Questions: Can A Worse Hand Call For",
+      "Value, Or Can A Better Hand Fold To A Bluff? If Neither, Check!",
+      "With King-Queen On King-Nine-Five-Two-Four After Your Opponent Checks The",
+      "Turn, Bet Forty Percent On The River To Get Paid By Worse Kings And Nines.",
+      "When A Passive Opponent Check-Raises Big On A Dry Turn, One Pair Is Usually",
+      "Crushed By Two Pair Or A Set. Save Your Stack And Fold Cleanly."
+    ]
+  },
+  {
+    "slug": "semi-bluffs-blockers-and-river-reads",
+    "title": "Semi-Bluffs, Blockers, Turn Shifts & River Verdicts",
+    "lessons": [
+      "lesson-4-4-1",
+      "lesson-4-4-2",
+      "lesson-4-4-3",
+      "lesson-4-4-4",
+      "lesson-4-4-5"
+    ],
+    "seconds": 26,
+    "transcript": [
+      "Betting Queen-Jack Of Hearts On Ten-Four- Two With Two Hearts Wins Right Now",
+      "When Opponents Fold, Or Spikes One Of Nine Hearts If Called!",
+      "Holding The Ace Of Spades On A Three-Spade River Guarantees Your Opponent",
+      "Cannot Hold The Nut Flush, Making It Your Strongest Bluff Candidate.",
+      "Never Bluff A Calling Station. Against Aggressive Regulars, Check Whether",
+      "Their Flop, Turn, And River Story Makes Sense Before Making A River Call."
+    ]
+  },
+  {
+    "slug": "player-archetypes-and-exploits",
+    "title": "Spotting Player Types & Adjusting Cleanly",
+    "lessons": [
+      "lesson-5-1-1",
+      "lesson-5-1-2",
+      "lesson-5-1-3",
+      "lesson-5-1-4",
+      "lesson-5-1-5"
+    ],
+    "seconds": 29,
+    "transcript": [
+      "Every Opponent Falls Into Four Core Styles: Passive Pete Calls Too Much,",
+      "Tight Tina Folds Too Much, Maniac Mike Bluffs Too Much, And Solid Sam Plays",
+      "Balanced.",
+      "Against An Over-Aggressive Maniac Who Fires Every Street, Stop Folding",
+      "Strong Top Pairs. Let Him Barrel His Bluffs Straight Into Your Value Hands.",
+      "Whenever Possible, Sit To The Immediate Left Of Loose, Active Players So You",
+      "Act In Position After Them On Every Single Street."
+    ]
+  },
+  {
+    "slug": "tournament-stacks-and-push-fold",
+    "title": "Tournament Stacks In Big Blinds & Sub-15 BB Push/Fold",
+    "lessons": [
+      "lesson-5-2-1",
+      "lesson-5-2-2",
+      "lesson-5-2-3"
+    ],
+    "seconds": 21,
+    "transcript": [
+      "In A Tournament, Fifteen Thousand Chips Is Thirty Big Blinds At Five",
+      "Hundred, Then Fifteen Big Blinds At One Thousand, Then Ten Big Blinds",
+      "Without Losing A Hand.",
+      "With Twelve Big Blinds, Raising Three And Folding Wastes A Quarter Of Your",
+      "Stack. Moving All-In Maximizes Fold Equity And Steals The Big Blind Ante."
+    ]
+  },
+  {
+    "slug": "icm-money-bubble-and-final-tables",
+    "title": "ICM Survival: Crushing The Money Bubble & Final Tables",
+    "lessons": [
+      "lesson-5-2-4",
+      "lesson-5-2-5"
+    ],
+    "seconds": 21,
+    "transcript": [
+      "With Ten Players Left And Nine Paid, Busting In Tenth Wins Zero While",
+      "Doubling Up Adds Far Less Payout Equity. That Asymmetry Is ICM.",
+      "When A Four-Big-Blind Micro-Stack Is About To Blind Out At A Final Table,",
+      "Fold Marginal Hands Against The Chip Leader And Lock Up The Guaranteed Pay",
+      "Jump."
+    ]
+  },
+  {
+    "slug": "play-budget-variance-and-ev-review",
+    "title": "Play-Stack Discipline, Variance Curves & Decision-First Review",
+    "lessons": [
+      "lesson-5-3-1",
+      "lesson-5-3-2",
+      "lesson-5-3-3"
+    ],
+    "seconds": 18,
+    "transcript": [
+      "Keep At Least Twenty Buy-Ins For Cash Tables And Fifty Buy-Ins For",
+      "Tournaments So Normal Short-Term Swings Never Knock You Out Of Your Game.",
+      "Getting All-In Preflop With Pocket Aces Against Pocket Kings Is An",
+      "Eighty-Two Percent Favorite. Even If A King Hits The River, Your Play Was",
+      "One Hundred Percent Correct."
+    ]
+  },
+  {
+    "slug": "tilt-reset-and-session-ritual",
+    "title": "Spotting Tilt Early, Pause Controls & Responsible Play",
+    "lessons": [
+      "lesson-5-3-4",
+      "lesson-5-3-5"
+    ],
+    "seconds": 27,
+    "transcript": [
+      "Rushing Clicks, Calling Out Of Frustration, Or Wanting To Get Even Fast",
+      "Early Tilt Alarms. Click Sit Out Next Big Blind Before Leaking Chips.",
+      "Inhale Four Seconds, Hold Four Seconds, Exhale Four Seconds, Hold Four",
+      "Seconds. Keep Poker Fun And Balanced, And Remember 1-800-GAMBLER Is Always",
+      "Available For Help."
+    ]
+  },
+  {
+    "slug": "four-step-hand-checklist-and-logging",
+    "title": "The 4-Step Decision Checklist & 15-Second Hand Logging",
+    "lessons": [
+      "lesson-5-4-1",
+      "lesson-5-4-2"
+    ],
+    "seconds": 23,
+    "transcript": [
+      "Before Every Tough Decision Run Four Fast Checks: Position And Stack,",
+      "Villain's Range, Your Equity Versus The Price, And Whether Betting Is Value,",
+      "Bluff, Or Pot Control.",
+      "Write Down Five Facts Right After Any Big Pot: Stakes, Effective Stack,",
+      "Position, Action, And Board. Review It Later In Smarter.Poker Hand History."
+    ]
+  },
+  {
+    "slug": "ten-graduation-spot-rehearsals",
+    "title": "Final Rehearsal: Five Common Spots & Five Tough Variations",
+    "lessons": [
+      "lesson-5-4-3",
+      "lesson-5-4-4"
+    ],
+    "seconds": 23,
+    "transcript": [
+      "Master The Five Spots You Face Every Session: Stealing From The Button,",
+      "Small C-Bets On Dry Boards, Pricing Flush Draws, Thin River Value, And",
+      "Folding To Tight Three-Barrels.",
+      "Then Stay Sharp On Five Curveballs: Checking Wet Multiway Pots, Spotting",
+      "Counterfeited Boards, Shoving Sub-Fifteen Big Blinds, Respecting ICM",
+      "Bubbles, And Catching Busted Bluffs."
     ]
   }
 ]

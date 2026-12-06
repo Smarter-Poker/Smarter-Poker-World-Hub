@@ -1828,24 +1828,24 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   }
 });
 
-test('the twelve worked-example clips include synchronized captions, transcripts, course placements, and 100% Phase 1-2 coverage', () => {
+test('all 52 Club Arena Academy clips (27 worked-example clips covering 100/100 lessons + 25 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
   const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
+  const bonusClips = JSON.parse(read('src/content/academy/academyBonusVideos.json'));
   const seenLessons = new Set();
-  assert.equal(clips.length, 12);
-  assert.equal(new Set(clips.map(clip => clip.slug)).size, 12);
-  for (const clip of clips) {
-    assert.ok(clip.seconds > 0 && clip.seconds <= 60);
-    assert.ok(clip.lessons.length > 0);
-    for (const lessonId of clip.lessons) {
-      assert.ok(!seenLessons.has(lessonId), 'a worked example has at most one optional video');
-      seenLessons.add(lessonId);
-      const lesson = getLessonContent(lessonId);
-      assert.ok(lesson?.workedExample && lesson.sections?.length, lessonId + ' can display its clip');
-    }
+  const seenSlugs = new Set();
+
+  assert.equal(clips.length, 27);
+  assert.equal(bonusClips.length, 25);
+  assert.equal(clips.length + bonusClips.length, 52);
+
+  const verifyClipAssets = (clip) => {
+    assert.ok(!seenSlugs.has(clip.slug), `duplicate clip slug: ${clip.slug}`);
+    seenSlugs.add(clip.slug);
+    assert.ok(clip.seconds > 0 && clip.seconds <= 60, `${clip.slug} seconds (${clip.seconds}) must be 1..60`);
     const dir = new URL('../public/academy/clips/', import.meta.url);
     const movie = fs.readFileSync(new URL(clip.slug + '.mp4', dir));
     assert.equal(movie.toString('ascii', 4, 8), 'ftyp');
-    assert.ok(movie.indexOf('moov') > 0 && movie.indexOf('moov') < movie.indexOf('mdat'), 'streamable MP4');
+    assert.ok(movie.indexOf('moov') > 0 && movie.indexOf('moov') < movie.indexOf('mdat'), `${clip.slug} streamable MP4`);
     const poster = fs.readFileSync(new URL(clip.slug + '.webp', dir));
     assert.equal(poster.toString('ascii', 8, 12), 'WEBP');
     const captions = fs.readFileSync(new URL(clip.slug + '.vtt', dir), 'utf8').trim().split(/\n\s*\n/);
@@ -1864,8 +1864,22 @@ test('the twelve worked-example clips include synchronized captions, transcripts
       return lines.join(' ');
     });
     assert.equal(words.join(' '), clip.transcript.join(' '), clip.slug + ' transcript matches captions');
+  };
+
+  for (const clip of clips) {
+    assert.ok(clip.lessons.length > 0);
+    for (const lessonId of clip.lessons) {
+      assert.ok(!seenLessons.has(lessonId), 'a worked example has at most one optional video');
+      seenLessons.add(lessonId);
+      const lesson = getLessonContent(lessonId);
+      assert.ok(lesson?.workedExample && lesson.sections?.length, lessonId + ' can display its clip');
+    }
+    verifyClipAssets(clip);
   }
-  for (let phase = 1; phase <= 2; phase += 1) {
+  for (const clip of bonusClips) {
+    verifyClipAssets(clip);
+  }
+  for (let phase = 1; phase <= 5; phase += 1) {
     for (let course = 1; course <= 4; course += 1) {
       for (let num = 1; num <= 5; num += 1) {
         const lessonId = `lesson-${phase}-${course}-${num}`;
