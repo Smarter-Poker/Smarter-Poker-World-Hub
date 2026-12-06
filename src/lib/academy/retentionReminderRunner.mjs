@@ -41,7 +41,7 @@ export const ENROLLMENT_PAGE_SIZE = 500;
 /** Most enrollment pages one run will walk. */
 export const MAX_ENROLLMENT_PAGES = 20;
 /** Ids per `.in()` filter. Larger lists overflow the request URL. */
-export const ID_CHUNK = 200;
+export const ID_CHUNK = 100;
 /** Rows per page and pages per chunk for the per-chunk lookups. */
 const LOOKUP_PAGE_SIZE = 1000;
 const MAX_LOOKUP_PAGES = 5;
@@ -143,7 +143,7 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
       if (outOfTime()) { summary.outOfTime = true; break; }
       const room = dryRun ? cap : cap - summary.sent;
       if (room <= 0) break;
-      const ids = rows.map((r) => r.user_id);
+      const idChunk = rows.map((r) => r.user_id);
 
       let dueRows; let noticeRows; let subRows; let gateContext;
       try {
@@ -151,24 +151,27 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
           readBounded(() => supabase
             .from('academy_review_queue')
             .select('id, user_id, next_review_at, mastered_at')
-            .in('user_id', ids)
+            // in-list: bounded by ID_CHUNK (100)
+            .in('user_id', idChunk)
             .is('mastered_at', null)
             .lte('next_review_at', nowIso)
             .order('id', { ascending: true })),
           readBounded(() => supabase
             .from('notifications')
             .select('id, user_id, type, data')
-            .in('user_id', ids)
+            // in-list: bounded by ID_CHUNK (100)
+            .in('user_id', idChunk)
             .eq('type', ACADEMY_REMINDER_TYPE)
             .gte('created_at', dedupeSince)
             .order('id', { ascending: true })),
           readBounded(() => supabase
             .from('push_subscriptions')
             .select('id, user_id')
-            .in('user_id', ids)
+            // in-list: bounded by ID_CHUNK (100)
+            .in('user_id', idChunk)
             .eq('is_active', true)
             .order('id', { ascending: true })),
-          loadGateContext(supabase, ids, { strict: true }),
+          loadGateContext(supabase, idChunk, { strict: true }),
         ]);
       } catch (e) {
         // Without the once-per-day read or the preference read this chunk

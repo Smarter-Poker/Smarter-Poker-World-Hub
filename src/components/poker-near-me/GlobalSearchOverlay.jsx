@@ -13,6 +13,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { resolveNicknameQuery, parseSmartDiscoveryQuery } from '../../lib/poker-near-me/smartSearch.mjs';
+import { resolvePokerSearchQuery, findNearestFallbackVenues } from '../../lib/poker-near-me/searchIntelligence.mjs';
 import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
@@ -1082,7 +1083,7 @@ export default function GlobalSearchOverlay({
     let venueScope = null;
 
     // Build venue API URL — inject state filter if detected
-    const params = new URLSearchParams({ limit: '200', offset: '0', sort: 'trust' });
+    const params = new URLSearchParams({ limit: '200', offset: '0', sort: 'trust', compact: '1' });
     if (apiQuery) params.set('search', apiQuery);
     if (intent.stateCode) params.set('state', intent.stateCode);
     if (saved?.location?.city) params.set('city', saved.location.city);
@@ -1131,6 +1132,13 @@ export default function GlobalSearchOverlay({
         venues = fallback.map((venue, index) => ({ venue, index, score: venueNameMatchScore(apiQuery, venue) }))
           .filter(result => Number.isFinite(result.score))
           .sort((a, b) => a.score - b.score || a.index - b.index).map(result => result.venue);
+        if (!venues.length) {
+          const intel = resolvePokerSearchQuery(apiQuery);
+          const geoTarget = intel?.geoHint || (userLocation?.lat && userLocation?.lng ? { lat: userLocation.lat, lng: userLocation.lng } : null);
+          if (geoTarget) {
+            venues = findNearestFallbackVenues(fallback, geoTarget, 12);
+          }
+        }
         setNameMatchFallback(venues.length > 0);
       }
       // Cash games: the live-tables catalog says which rooms list the game

@@ -96,7 +96,11 @@ test('accounting classification outages never put invoices into social messages'
 test('membership outage is distinct from no memberships',async()=>{const {db}=fixture({broken:'club_members'});await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'social'}),e=>e.status===503);});
 test('RPC outage does not fall back to unclassified messages',async()=>{const {db}=fixture({broken:'rpc'});await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'social'}),e=>e.status===503);});
 test('ordinary member access never grants club representative identity',async()=>{const {db}=fixture();const r=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club});assert.equal(r.clubs[0].canManage,false);});
-test('a smaller server page cap still loads every joined club',async()=>{const {db,tables}=fixture({cap:1});tables.club_members.push({...tables.club_members[0],club_id:ids.second});tables.clubs.push({id:ids.second,name:'Second Club'});const r=await getMessengerWorkspace(db,ids.user,{workspace:'social'});assert.equal(r.clubs.length,2);});
+// 2026-12-05: a page shorter than PAGE_ROWS ends the read (no trailing empty
+// request). Production's gateway cap is 1,000 rows, above PAGE_ROWS, so a cap-1
+// gateway is no longer modelled; __tests__/messenger-request-volume.test.mjs pins
+// both the cap relation and that a FULL page still continues to the next.
+test('every joined club loads, with one membership read for a short page',async()=>{const {db,tables,calls}=fixture();tables.club_members.push({...tables.club_members[0],club_id:ids.second});tables.clubs.push({id:ids.second,name:'Second Club'});const r=await getMessengerWorkspace(db,ids.user,{workspace:'social'});assert.equal(r.clubs.length,2);assert.equal(calls.filter(c=>c==='club_members').length,1);});
 test('page-less club invoices never mix with personal messages',async()=>{const {db}=fixture({page:false});const social=await getMessengerWorkspace(db,ids.user,{workspace:'social'});assert.deepEqual(social.conversations.map(c=>c.id),[ids.social]);const club=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club});assert.deepEqual(club.conversations,[]);const invoice=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club,folder:'invoices'});assert.deepEqual(invoice.conversations.map(c=>c.id),[ids.invoice]);});
 
 test('client metadata cannot forge an accounting receipt',async()=>{

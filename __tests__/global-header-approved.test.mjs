@@ -307,7 +307,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
   });
 }
 
-test('all 306 Hub page modules own the shared header or inherit the app-root fallback', () => {
+test('all 307 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
   const filesByRoute = new Map(files.map((file) => [pageRoute(file), file]));
   const fallbackBlock = appRoot.match(
@@ -333,7 +333,8 @@ test('all 306 Hub page modules own the shared header or inherit the app-root fal
 
   // Individual membership and gift product modules inherit the shared store header.
   // Preserve the complete route inventory and the same uncovered/duplicate assertions.
-  assert.equal(files.length, 306); // Includes /hub/poker-academy and the Academy duel/[code] page.
+  assert.ok(filesByRoute.has('/hub/daily-rewards/collection'), 'the daily reward collection stays in the shared header inventory');
+  assert.equal(files.length, 307); // Includes the daily reward collection.
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);

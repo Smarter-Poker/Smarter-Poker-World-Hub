@@ -1395,6 +1395,21 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Daily Poker Tournaments', href: '/hub/daily-tournaments', text: 'Filter Tonight And Weekend Schedules By Buy-In, Game And Guarantee.' },
     ],
   },
+  'poker-series-guides': {
+    heading: 'About The Major Poker Series & Tour Strategy Guides Hub',
+    lead:
+      'The Smarter.Poker Major Series Strategy Guides Compare Blind Structures, Starting Stack Depth, Late-Registration Windows, Satellite Formats, Field Sizes, And Bankroll Requirements Across 10 Flagship North American Poker Festivals Including WSOP, WPT, WSOP Circuit, MSPT, RunGood, Wynn, Venetian, Borgata, SHRPO, And Texas Championships, Connecting Every Guide Directly To Live Schedules, Daily Tournaments, And Listed Cardrooms.',
+    metrics: [
+      { label: 'Flagship Festivals', value: '10 Major Series Guides' },
+      { label: 'Connected Directory', get value() { return `${currentRoomLabel()} Listed Rooms`; } },
+      { label: 'Schedule Coverage', value: `${WEEKLY_TOURNAMENT_LABEL} Weekly Tournaments` },
+    ],
+    links: [
+      { name: 'Live Poker Series Calendar', href: '/hub/poker-series', text: 'Track Upcoming Live Festivals, Main Events And Guaranteed Prize Pools.' },
+      { name: 'Daily Poker Tournaments', href: '/hub/daily-tournaments', text: 'Browse Daily Schedules And Satellites Across Listed US Cardrooms.' },
+      { name: 'Poker Near Me Live Lobby', href: '/hub/poker-near-me/lobby', text: 'Explore Live Cash Action, Waitlists And Rooms Near Every Host Venue.' },
+    ],
+  },
   'poker-rooms-corridors': {
     heading: 'About The 10 Major Airport, Interstate And Cross-Border Live Poker Travel Corridors',
     lead:
@@ -1537,6 +1552,7 @@ const PATH_ALIAS_ENTRIES = [
   ['authors', 'authors-index'],
   ['/compare/decision-matrix', 'compare-decision-matrix'],
   ['/poker-rooms', 'poker-rooms'],
+  ['/poker-series/guides', 'poker-series-guides'],
   ['/poker-rooms/corridors', 'poker-rooms-corridors'],
   ['/poker-rooms/by-game', 'poker-rooms-by-game'],
   ['/poker-rooms/security-and-disputes-guide', 'poker-rooms-security-and-disputes-guide'],

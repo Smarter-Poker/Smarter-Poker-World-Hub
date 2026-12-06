@@ -8,11 +8,15 @@
  */
 
 /**
- * Resolve a playing card artwork URL for either Club Arena's 4-color WebP deck
- * or the classic 2-color bundled PNG deck (spades/clubs black, hearts/diamonds red).
+ * Resolve a playing card artwork URL for Club Arena's 4-color WebP deck,
+ * the classic 2-color bundled PNG deck, or null for the Color-Blind Safe
+ * vector/HTML deck face rendered directly by TableCard.
  */
 export function resolveArenaCardUrl(suitName, rankName, deckStyle = '4color') {
   if (!suitName || !rankName) return null;
+  if (deckStyle === 'colorblind') {
+    return null;
+  }
   if (deckStyle === '2color') {
     return `/cards/${suitName}_${rankName}.png`;
   }

@@ -14,6 +14,7 @@ import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.
 import { gameShortLabel } from '../../../src/components/poker-near-me/normalize-game';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   PNM_TRUTH_CONTRACT_VERSION,
@@ -412,8 +413,7 @@ export default async function handler(req, res) {
     });
 
     // Cache aggressively when complete; never pin partial/errored batch responses.
-    res.setHeader('Cache-Control', anyChunkFailed ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600');
-    return res.status(200).json({
+    const batchPayload = {
       success: true,
       predictions,
       data_mode: Object.values(predictions).some((prediction) => prediction?.has_data)
@@ -422,6 +422,13 @@ export default async function handler(req, res) {
       data_basis: 'positive_observed_tables',
       truth_contract_version: PNM_TRUTH_CONTRACT_VERSION,
       analyzed_at: new Date().toISOString(),
+    };
+    const { analyzed_at: _omitBatchTs, ...batchHashBase } = batchPayload;
+    return sendJsonWithEtag(req, res, batchPayload, {
+      prefix: 'vpredb',
+      cacheControl: anyChunkFailed ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600',
+      skipEtag: Boolean(anyChunkFailed),
+      hashSource: batchHashBase,
     });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }

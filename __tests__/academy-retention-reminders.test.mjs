@@ -353,8 +353,25 @@ test('runner: every read is bounded and id lists are chunked', async () => {
     assert.ok(call.limitN != null || call.rangeArgs || call.inSize != null, `${call.table} read has no bound`);
     if (call.inSize != null) assert.ok(call.inSize <= ID_CHUNK, `${call.table} .in() carried ${call.inSize} ids`);
   }
-  assert.equal(ID_CHUNK, 200);
-  assert.equal(db.calls.filter((c) => c.table === 'academy_review_queue').length, 3, '450 players is three chunks');
+  assert.equal(ID_CHUNK, 100);
+  const reviewChunks = db.calls.filter((c) => c.table === 'academy_review_queue');
+  assert.equal(reviewChunks.length, 5, '450 players is five chunks of at most 100');
+  assert.deepEqual(reviewChunks.map((c) => c.inSize), [100, 100, 100, 100, 50]);
+});
+
+test('runner: multi-chunk batching spans enrollment pages and keeps every .in() at or below 100', async () => {
+  const tables = seed(620);
+  const sent = [];
+  const db = fakeDb(tables);
+  const out = await runAcademyRetentionReminders(db, { notify: recordingNotify(tables, sent), now: NOW, cap: 500 });
+  assert.equal(ID_CHUNK, 100);
+  assert.equal(out.sent, 500);
+  assert.equal(sent.length, 500);
+  const inCalls = db.calls.filter((c) => c.inSize != null);
+  assert.ok(inCalls.length >= 20, 'five 100-id chunks across four per-chunk lookups');
+  for (const call of inCalls) {
+    assert.ok(call.inSize <= 100, `${call.table} .in() carried ${call.inSize} ids`);
+  }
 });
 
 test('runner: outside the evening window nothing is read or sent; a dry run sends nothing', async () => {

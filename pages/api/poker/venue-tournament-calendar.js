@@ -13,6 +13,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { addDaysToIsoDate, venueTodayIso, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -205,7 +206,7 @@ async function handler(req, res) {
         const maxGtd         = Math.max(0, ...allRows.map(r => r.guaranteed || 0));
         const hasData        = allRows.length > 0;
 
-        return res.status(200).json({
+        return sendJsonWithEtag(req, res, {
             success: true,
             venue: {
                 id:                   venue.id,
@@ -239,7 +240,7 @@ async function handler(req, res) {
             calendar_dates: sortedDates,
             // Raw dated events scraped directly
             dated_events: dated.map(enrichRecord),
-        });
+        }, { prefix: 'vtc' });
 
     } catch (err) {
         console.warn('[venue-tournament-calendar] Unhandled error:', err);

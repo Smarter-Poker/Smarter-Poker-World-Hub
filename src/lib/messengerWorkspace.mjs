@@ -32,18 +32,32 @@ async function rows(query, label = 'query') {
     return data;
 }
 
-// Read to exhaustion, including when the server applies a smaller page cap.
+// Read to exhaustion with a keyset cursor.
+//
+// A page shorter than PAGE_ROWS is the last page (2026-12-05). This used to
+// ask again after every page and stop only on an empty answer, so a person in
+// four clubs paid a second, always-empty request for each of club_members,
+// clubs, social_pages, social_conversations and accounting_conversations on
+// every badge poll, dock refresh, read receipt and send: about 1,300 of the
+// World Hub's ~7,100 database requests per ten minutes (edge logs, 2026-12-05
+// 23:00-23:10 UTC) returned nothing. A short page can only end early if the
+// gateway caps rows below PAGE_ROWS; production's PostgREST cap is 1,000
+// (largest Content-Range seen: 0-999), and
+// __tests__/messenger-request-volume.test.mjs pins PAGE_ROWS beneath it.
+export const PAGE_ROWS = 200;
+export const POSTGREST_MAX_ROWS = 1000;
 async function pages(makeQuery, key) {
     const result = [];
     let after = null;
     for (;;) {
-        let query = makeQuery().order(key, { ascending: true }).limit(200);
+        let query = makeQuery().order(key, { ascending: true }).limit(PAGE_ROWS);
         if (after) query = query.gt(key, after);
         const next = await rows(query);
         if (!next.length) return result;
         const cursor = next.at(-1)[key];
         if (!cursor || (after && cursor <= after)) fail(503, 'Messenger Pagination Failed');
         result.push(...next);
+        if (next.length < PAGE_ROWS) return result;
         after = cursor;
     }
 }
@@ -427,13 +441,18 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
     if (workspace === 'dock' || workspace === 'feed') {
         // Global reconnect/inbox reads must cover each currently authorized
         // workspace, including club discussions missed while offline.
-        const [attention, draftStates] = await Promise.all([
+        // One notice-board count for every club (2026-12-05). Each club's
+        // workspace used to ask fn_club_notice_unread_counts for itself, so a
+        // dock refresh for a member of six clubs made six calls where one
+        // answers all of them (the unread summary already worked this way).
+        const [attention, draftStates, noticeUnreadMap] = await Promise.all([
             workspace === 'feed' ? feedAttentionIds(db, userId, clubs) : Promise.resolve(null),
             rows(db.from('messenger_conversation_state').select('conversation_id,draft_text,updated_at')
                 .eq('user_id', userId).neq('draft_text', '').limit(50), 'draft conversations'),
+            noticeBoardUnreadMap(db, userId, clubs),
         ]);
         const feed = workspace === 'feed' ? { window: feedWindow(request.window), pinned: feedPinnedIds(request.pinnedIds), attention } : null;
-        const options = { clubs, countsOnly: true, bothFolders: true, draftStates,
+        const options = { clubs, countsOnly: true, bothFolders: true, draftStates, noticeUnreadMap,
             ...(feed ? { feed } : { recentLimit: DOCK_RECENT_LIMIT }) };
         const workspaces = [await getMessengerWorkspace(db, userId, { workspace: 'social' }, options)];
         for (let start = 0; start < clubs.length; start += DOCK_CLUBS_AT_ONCE) {

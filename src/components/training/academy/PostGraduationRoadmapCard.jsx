@@ -9,7 +9,13 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Compass, Lock, Play, Wrench } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Compass, ExternalLink, Lock, Play, Wrench } from 'lucide-react';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import {
+  buildDiamondArenaFirstTwentyHref,
+  prepareClubArenaGraduationHandoff,
+} from '../../../lib/academy/graduationHandoff.mjs';
 
 const DEFAULT_ROADMAPS = {
   live_cash: {
@@ -202,11 +208,18 @@ export default function PostGraduationRoadmapCard({
   roadmap = null,
   goalTrack = 'live_cash',
   isGraduated = false,
+  certificate = null,
 }) {
+  const [prefs] = useAcademyPrefs();
+  const arenaTheme = useClubArenaTableTheme('NLH');
   const activeRoadmap =
     roadmap && Array.isArray(roadmap.weeks) && roadmap.weeks.length > 0
       ? roadmap
       : DEFAULT_ROADMAPS[goalTrack] || DEFAULT_ROADMAPS.live_cash;
+  const firstTwentyHref = buildDiamondArenaFirstTwentyHref({
+    goalTrack,
+    certificateCode: certificate?.code || '',
+  });
 
   return (
     <section
@@ -258,35 +271,65 @@ export default function PostGraduationRoadmapCard({
           </p>
         </div>
 
-        <span
-          style={{
-            padding: '6px 12px',
-            borderRadius: 6,
-            background: isGraduated
-              ? 'rgba(74, 222, 128, 0.14)'
-              : 'rgba(56, 189, 248, 0.12)',
-            border: isGraduated
-              ? '1px solid rgba(74, 222, 128, 0.4)'
-              : '1px solid rgba(56, 189, 248, 0.34)',
-            color: isGraduated ? '#86EFAC' : '#BAE6FD',
-            fontSize: 12,
-            fontWeight: 800,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          {isGraduated ? (
-            <CheckCircle2 size={14} aria-hidden="true" />
-          ) : (
-            <Lock size={14} aria-hidden="true" />
-          )}
-          <span>
-            {isGraduated
-              ? 'Graduated - Unlocked!'
-              : 'Preview Your Next 30 Days After Day 30 Capstone'}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <span
+            style={{
+              padding: '6px 12px',
+              borderRadius: 6,
+              background: isGraduated
+                ? 'rgba(74, 222, 128, 0.14)'
+                : 'rgba(56, 189, 248, 0.12)',
+              border: isGraduated
+                ? '1px solid rgba(74, 222, 128, 0.4)'
+                : '1px solid rgba(56, 189, 248, 0.34)',
+              color: isGraduated ? '#86EFAC' : '#BAE6FD',
+              fontSize: 12,
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {isGraduated ? (
+              <CheckCircle2 size={14} aria-hidden="true" />
+            ) : (
+              <Lock size={14} aria-hidden="true" />
+            )}
+            <span>
+              {isGraduated
+                ? 'Graduated - Unlocked!'
+                : 'Preview Your Next 30 Days After Day 30 Capstone'}
+            </span>
           </span>
-        </span>
+
+          <Link
+            href={firstTwentyHref}
+            onClick={() =>
+              prepareClubArenaGraduationHandoff({
+                certificate: certificate || { goalTrack },
+                prefs,
+                arenaTheme,
+              })
+            }
+            style={{
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 6,
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              background: 'rgba(74, 222, 128, 0.14)',
+              color: '#86EFAC',
+              fontSize: 12.5,
+              fontWeight: 800,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Play Guided First 20 Hands In Club Arena</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
       <div
@@ -353,7 +396,7 @@ export default function PostGraduationRoadmapCard({
               <Link
                 href={'/hub/training/arena/' + w.gameId}
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   background: isGraduated ? '#00D4FF' : 'rgba(0, 212, 255, 0.14)',
@@ -375,7 +418,7 @@ export default function PostGraduationRoadmapCard({
               <Link
                 href={w.toolHref}
                 style={{
-                  minHeight: 40,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   background: 'rgba(148, 163, 184, 0.08)',

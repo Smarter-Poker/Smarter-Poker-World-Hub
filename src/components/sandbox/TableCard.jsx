@@ -26,6 +26,13 @@ const FOUR_COLOR_SUIT = { s: '#111827', h: '#C81E2B', d: '#0F52BA', c: '#16794B'
 const TWO_COLOR_SUIT = { s: '#111827', h: '#C81E2B', d: '#C81E2B', c: '#111827' };
 const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
+export const COLORBLIND_SUIT = Object.freeze({
+    s: Object.freeze({ color: '#0F172A', bg: '#E2E8F0', symbol: '♠', badge: 'S' }),
+    h: Object.freeze({ color: '#DC2626', bg: '#FECACA', symbol: '♥', badge: 'H' }),
+    d: Object.freeze({ color: '#1D4ED8', bg: '#BFDBFE', symbol: '♦', badge: 'D' }),
+    c: Object.freeze({ color: '#0D9488', bg: '#CCFBF1', symbol: '♣', badge: 'C' }),
+});
+
 export const WinningCardsContext = React.createContext(null);
 
 export function TableCard({ card, style = {}, deckStyle = '4color' }) {
@@ -36,8 +43,10 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
     const raw = typeof card === 'string' ? card.trim() : '';
     const winningCards = React.useContext(WinningCardsContext);
     const winning = winningCards?.includes(raw);
+    const activeDeckStyle =
+        deckStyle === 'colorblind' ? 'colorblind' : deckStyle === '2color' ? '2color' : '4color';
 
-    useEffect(() => { setFallbackTier(0); }, [raw, deckStyle]);
+    useEffect(() => { setFallbackTier(0); }, [raw, activeDeckStyle]);
 
     if (!raw) return null;
 
@@ -45,20 +54,80 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
     const suitChar = raw[raw.length - 1]?.toLowerCase();
     const suitName = SUIT_MAP[suitChar];
     const rankName = RANK_MAP[rankChar];
-    const suitPalette = deckStyle === '2color' ? TWO_COLOR_SUIT : FOUR_COLOR_SUIT;
-    const suitColor = suitPalette[suitChar] || '#111827';
-    const maxImageTier = deckStyle === '2color' ? 1 : 2;
-    const showTextFallback = fallbackTier >= maxImageTier || !suitName || !rankName;
+    const cbSuit = COLORBLIND_SUIT[suitChar] || COLORBLIND_SUIT.s;
+    const suitPalette = activeDeckStyle === '2color' ? TWO_COLOR_SUIT : FOUR_COLOR_SUIT;
+    const suitColor =
+        activeDeckStyle === 'colorblind' ? cbSuit.color : (suitPalette[suitChar] || '#111827');
+    const rankDisplay = rankChar === 'T' ? '10' : rankChar || '?';
 
     const wrapperStyle = {
         width: 45, height: 63,
-        background: '#ffffff', borderRadius: 6,
+        background: '#FFFFFF', borderRadius: 6,
         boxShadow: '0 6px 14px rgba(0,0,0,0.62), 0 1px 3px rgba(0,0,0,0.48)',
-        overflow: 'hidden', border: '1px solid rgba(15, 23, 42, 0.24)',
+        overflow: 'hidden',
+        border:
+            activeDeckStyle === 'colorblind'
+                ? `2px solid ${suitColor}`
+                : '1px solid rgba(15, 23, 42, 0.24)',
         boxSizing: 'border-box',
         ...style,
         ...(winningCards && (winning ? { outline: '3px solid #b3e8ff', outlineOffset: 1 } : { opacity: 0.42 })),
     };
+
+    if (activeDeckStyle === 'colorblind') {
+        const h = Number(wrapperStyle.height) || 63;
+        return (
+            <span
+                style={{
+                    ...wrapperStyle,
+                    background: '#FFFFFF',
+                    border: `2px solid ${suitColor}`,
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 2,
+                    padding: 2,
+                    color: suitColor,
+                    fontWeight: 900,
+                    lineHeight: 1,
+                    fontFamily: "'Inter',-apple-system,sans-serif",
+                }}
+                aria-label={raw}
+                data-arena-card={raw}
+                data-winning-card={winning}
+                data-deck-style="colorblind"
+            >
+                <span style={{ fontSize: Math.max(12, Math.round(h * 0.28)), fontWeight: 900, lineHeight: 1 }}>
+                    {rankDisplay}
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 2, lineHeight: 1 }}>
+                    <span aria-hidden="true" style={{ fontSize: Math.max(12, Math.round(h * 0.24)), lineHeight: 1 }}>
+                        {cbSuit.symbol}
+                    </span>
+                    <span
+                        data-suit-badge={cbSuit.badge}
+                        style={{
+                            fontSize: 12,
+                            fontWeight: 900,
+                            lineHeight: 1,
+                            padding: '1px 3px',
+                            borderRadius: suitChar === 'd' ? 2 : 4,
+                            background: cbSuit.bg,
+                            border: `1px solid ${suitColor}`,
+                            color: suitColor,
+                        }}
+                    >
+                        {cbSuit.badge}
+                    </span>
+                </span>
+            </span>
+        );
+    }
+
+    const maxImageTier = activeDeckStyle === '2color' ? 1 : 2;
+    const primaryUrl = resolveArenaCardUrl(suitName, rankName, activeDeckStyle);
+    const showTextFallback = fallbackTier >= maxImageTier || !suitName || !rankName || !primaryUrl;
 
     if (showTextFallback) {
         const h = Number(wrapperStyle.height) || 63;
@@ -70,18 +139,18 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
                 color: suitColor,
                 fontWeight: 900, lineHeight: 1,
                 fontFamily: "'Inter',-apple-system,sans-serif",
-            }} aria-label={raw} data-arena-card={raw} data-winning-card={winning}>
-                <span style={{ fontSize: Math.max(12, Math.round(h * 0.34)) }}>{rankChar === 'T' ? '10' : rankChar || '?'}</span>
+            }} aria-label={raw} data-arena-card={raw} data-winning-card={winning} data-deck-style={activeDeckStyle}>
+                <span style={{ fontSize: Math.max(12, Math.round(h * 0.34)) }}>{rankDisplay}</span>
                 <span style={{ fontSize: Math.max(12, Math.round(h * 0.28)) }}>{SUIT_SYMBOL[suitChar] || '?'}</span>
             </span>
         );
     }
 
     const imagePath = fallbackTier === 0
-        ? (resolveArenaCardUrl(suitName, rankName, deckStyle) || `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`)
+        ? primaryUrl
         : `/cards/${suitName}_${rankName}.png`;
     return (
-        <span style={{ ...wrapperStyle, display: 'inline-block' }} data-arena-card={raw} data-winning-card={winning}>
+        <span style={{ ...wrapperStyle, display: 'inline-block' }} data-arena-card={raw} data-winning-card={winning} data-deck-style={activeDeckStyle}>
             <img
                 src={imagePath}
                 alt={raw}
