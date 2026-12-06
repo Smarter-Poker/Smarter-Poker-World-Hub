@@ -59,7 +59,7 @@ function clampPlayCredits(value) {
   return Math.min(100000, num);
 }
 
-function SuitAwareHand({ text, fourColor }) {
+function SuitAwareHand({ text, fourColor, colorBlind = false }) {
   const tokens = String(text || '').split(/\s+/).filter(Boolean);
   return (
     <span
@@ -75,7 +75,7 @@ function SuitAwareHand({ text, fourColor }) {
       {tokens.map((tok, idx) => {
         const suitChar = tok.slice(-1);
         const rankPart = tok.slice(0, -1);
-        const palette = getSuitPalette(suitChar, fourColor, false);
+        const palette = getSuitPalette(suitChar, fourColor, false, colorBlind);
         return (
           <span
             key={`${tok}-${idx}`}
@@ -85,10 +85,18 @@ function SuitAwareHand({ text, fourColor }) {
               background: palette.bg,
               border: `1px solid ${palette.border}`,
               color: palette.fg,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
             }}
           >
-            {rankPart}
-            {palette.symbol}
+            <span>
+              {rankPart}
+              {palette.symbol}
+            </span>
+            {colorBlind && palette.badge && (
+              <span style={{ fontSize: 10, fontWeight: 900 }}>[{palette.badge}]</span>
+            )}
           </span>
         );
       })}
@@ -96,16 +104,17 @@ function SuitAwareHand({ text, fourColor }) {
   );
 }
 
-function ShowdownCardChip({ code, fourColor, selected, highlighted, onClick, ariaLabel }) {
+function ShowdownCardChip({ code, fourColor, colorBlind = false, selected, highlighted, onClick, ariaLabel }) {
   const rank = formatCardFaceRank(code);
   const suitChar = code ? code[1] : 's';
-  const palette = getSuitPalette(suitChar, fourColor, true);
+  const palette = getSuitPalette(suitChar, fourColor, true, colorBlind);
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
       aria-pressed={Boolean(selected)}
+      data-suit-badge={colorBlind ? palette.badge : undefined}
       style={{
         minWidth: 46,
         minHeight: 54,
@@ -116,7 +125,9 @@ function ShowdownCardChip({ code, fourColor, selected, highlighted, onClick, ari
           ? '2px solid #00D4FF'
           : highlighted
             ? '2px solid #4ADE80'
-            : '1px solid #CBD5E1',
+            : colorBlind
+              ? `2px solid ${palette.fg}`
+              : '1px solid #CBD5E1',
         boxShadow: selected
           ? '0 0 0 2px rgba(0, 212, 255, 0.35)'
           : highlighted
@@ -132,12 +143,28 @@ function ShowdownCardChip({ code, fourColor, selected, highlighted, onClick, ari
       }}
     >
       <span style={{ fontSize: 14, fontWeight: 900 }}>{rank}</span>
-      <span style={{ fontSize: 15, fontWeight: 900 }}>{palette.symbol}</span>
+      <span style={{ fontSize: 14, fontWeight: 900, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+        <span>{palette.symbol}</span>
+        {colorBlind && palette.badge && (
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 900,
+              padding: '1px 3px',
+              borderRadius: suitChar === 'd' ? 2 : 4,
+              background: palette.bg,
+              border: `1px solid ${palette.fg}`,
+            }}
+          >
+            {palette.badge}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
 
-export function ShowdownResolverPanel({ fourColorDeck = false }) {
+export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = false }) {
   const [showdownPresetId, setShowdownPresetId] = useState(SHOWDOWN_PRESETS[0].id);
   const [showdownA, setShowdownA] = useState([...SHOWDOWN_PRESETS[0].playerA]);
   const [showdownB, setShowdownB] = useState([...SHOWDOWN_PRESETS[0].playerB]);
@@ -319,6 +346,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false }) {
                   key={`pa-${idx}`}
                   code={code}
                   fourColor={fourColorDeck}
+                  colorBlind={colorBlindDeck}
                   selected={activeShowdownSlot.group === 'playerA' && activeShowdownSlot.index === idx}
                   highlighted={!showdownResult?.error && bestFiveASet.has(code)}
                   onClick={() => setActiveShowdownSlot({ group: 'playerA', index: idx })}
@@ -355,6 +383,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false }) {
                   key={`pb-${idx}`}
                   code={code}
                   fourColor={fourColorDeck}
+                  colorBlind={colorBlindDeck}
                   selected={activeShowdownSlot.group === 'playerB' && activeShowdownSlot.index === idx}
                   highlighted={!showdownResult?.error && bestFiveBSet.has(code)}
                   onClick={() => setActiveShowdownSlot({ group: 'playerB', index: idx })}
@@ -448,7 +477,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false }) {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
             {SUITS.map((s) => {
-              const palette = getSuitPalette(s, fourColorDeck, false);
+              const palette = getSuitPalette(s, fourColorDeck, false, colorBlindDeck);
               const candidate = `${activeRank}${s}`;
               const isUsedElsewhere = otherUsedCards.has(candidate);
               const isCurSuit = activeSuit === s;
@@ -556,7 +585,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false }) {
                   <span style={{ fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>{showdownResult.playerA.categoryName}</span>
                 </div>
                 <div style={{ fontSize: 12.5, color: '#E2E8F0' }}>{showdownResult.playerA.description}</div>
-                <SuitAwareHand text={showdownResult.playerA.bestFive.join(' ')} fourColor={fourColorDeck} />
+                <SuitAwareHand text={showdownResult.playerA.bestFive.join(' ')} fourColor={fourColorDeck} colorBlind={colorBlindDeck} />
               </div>
 
               <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)', display: 'grid', gap: 4 }}>
@@ -565,7 +594,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false }) {
                   <span style={{ fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>{showdownResult.playerB.categoryName}</span>
                 </div>
                 <div style={{ fontSize: 12.5, color: '#E2E8F0' }}>{showdownResult.playerB.description}</div>
-                <SuitAwareHand text={showdownResult.playerB.bestFive.join(' ')} fourColor={fourColorDeck} />
+                <SuitAwareHand text={showdownResult.playerB.bestFive.join(' ')} fourColor={fourColorDeck} colorBlind={colorBlindDeck} />
               </div>
             </div>
           </div>
@@ -575,7 +604,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false }) {
   );
 }
 
-export function ExactEquityCalculatorPanel({ fourColorDeck = false }) {
+export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDeck = false }) {
   const [equityPresetId, setEquityPresetId] = useState(EQUITY_PRESETS[1].id);
   const [equityHero, setEquityHero] = useState([...EQUITY_PRESETS[1].hero]);
   const [equityVillain, setEquityVillain] = useState([...EQUITY_PRESETS[1].villain]);
@@ -928,6 +957,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false }) {
                   key={`eq-hero-${idx}`}
                   code={code}
                   fourColor={fourColorDeck}
+                  colorBlind={colorBlindDeck}
                   selected={activeEquitySlot.group === 'hero' && activeEquitySlot.index === idx}
                   highlighted={false}
                   onClick={() => setActiveEquitySlot({ group: 'hero', index: idx })}
@@ -954,6 +984,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false }) {
                   key={`eq-vil-${idx}`}
                   code={code}
                   fourColor={fourColorDeck}
+                  colorBlind={colorBlindDeck}
                   selected={activeEquitySlot.group === 'villain' && activeEquitySlot.index === idx}
                   highlighted={false}
                   onClick={() => setActiveEquitySlot({ group: 'villain', index: idx })}
@@ -985,6 +1016,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false }) {
                   key={`eq-bd-${idx}`}
                   code={code}
                   fourColor={fourColorDeck}
+                  colorBlind={colorBlindDeck}
                   selected={activeEquitySlot.group === 'board' && activeEquitySlot.index === idx}
                   highlighted={false}
                   onClick={() => setActiveEquitySlot({ group: 'board', index: idx })}
@@ -1052,7 +1084,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false }) {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
             {SUITS.map((s) => {
-              const palette = getSuitPalette(s, fourColorDeck, false);
+              const palette = getSuitPalette(s, fourColorDeck, false, colorBlindDeck);
               const candidate = `${activeEquityRank}${s}`;
               const isUsedElsewhere = equityOtherUsedCards.has(candidate);
               const isCurSuit = activeEquitySuit === s;
@@ -1394,12 +1426,16 @@ export function SidePotSplitterPanel() {
   );
 }
 
-export default function CheatSheetEquityTab({ mode = 'equity', fourColorDeck = false }) {
+export default function CheatSheetEquityTab({
+  mode = 'equity',
+  fourColorDeck = false,
+  colorBlindDeck = false,
+}) {
   if (mode === 'showdown') {
-    return <ShowdownResolverPanel fourColorDeck={fourColorDeck} />;
+    return <ShowdownResolverPanel fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />;
   }
   if (mode === 'sidepot') {
     return <SidePotSplitterPanel />;
   }
-  return <ExactEquityCalculatorPanel fourColorDeck={fourColorDeck} />;
+  return <ExactEquityCalculatorPanel fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />;
 }

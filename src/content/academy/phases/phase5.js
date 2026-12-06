@@ -589,7 +589,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         heading: 'Diminishing Chip Value: The Heart Of ICM',
         paragraphs: [
           'ICM stands for Independent Chip Model - the mathematical formula that converts tournament chip stacks into actual share of the remaining prize pool.',
-          'In a cash game, doubling from 3,000 chips to 6,000 chips literally doubles your money (+100%). In a 4-player tournament paying the top 3 places (50 / 30 / 20 of 100 prize units), doubling from 3,000 chips to 6,000 chips does NOT double your prize equity - because even with 100% of the chips, you can NEVER win more than 1st place (50 units)! Meanwhile, losing your 3,000 chips drops you straight to $0!',
+          'In a cash game, doubling from 3,000 chips to 6,000 chips doubles your stack value (+100%). In a 4-player tournament paying the top 3 places (50 / 30 / 20 of 100 prize units), doubling from 3,000 chips to 6,000 chips does NOT double your prize equity - because even with 100% of the chips, you can NEVER win more than 1st place (50 units)! Meanwhile, losing your 3,000 chips drops you straight to 0 prize units!',
         ],
         bullets: [
           `Exact Malmuth-Harville ICM Proof (Stacks: Hero 3000, Big Stack 4500, Mid 2000, Tiny Short Stack 500; Payouts 50/30/20):`,
@@ -1131,12 +1131,14 @@ export const PHASE_5_LESSONS = Object.freeze({
           'Include both cards, the board and the amount of each bet.',
           'Write a raise as its total, such as “raises to 135.”',
           'Put the result at the end so you can first consider what you knew when you acted.',
+          'Paste or log your 15-second shorthand in /hub/training/session-notes or upload full histories in /hub/training/hand-history-upload for deeper review.',
         ],
       },
     ],
     keyTakeaways: [
       'Record the starting stacks, seats, cards and actions in order.',
       'Include how much it cost to continue when the decision reached you.',
+      'Save key hands in Session Notes (/hub/training/session-notes) or analyze full logs in Hand History Upload (/hub/training/hand-history-upload).',
     ],
     mythBuster: {
       myth: 'The winner and the size of the final pot tell the whole story.',
@@ -1146,6 +1148,16 @@ export const PHASE_5_LESSONS = Object.freeze({
       'Writing “big raise” without an amount makes it hard to work out the price later.',
     proTip:
       'If you cannot remember a detail, label it as an estimate in your note.',
+    actionLinks: [
+      {
+        label: 'Open Hand History Analyzer',
+        href: '/hub/training/hand-history-upload',
+      },
+      {
+        label: 'Save Hand In Session Notes',
+        href: '/hub/training/session-notes',
+      },
+    ],
     lingoSlugs: ['effective-stack', 'villain', 'range', 'gto'],
     quickCheck: {
       prompt: 'Which note would help you replay a decision later?',

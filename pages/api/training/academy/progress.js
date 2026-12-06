@@ -9,11 +9,11 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
-import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
+import { createClient } from '../../../../src/lib/supabaseServerClient.js';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
+import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
@@ -21,14 +21,14 @@ import {
   ALL_COURSES,
   CAPSTONE_EXAM,
   GOAL_TRACKS,
-} from '../../../../src/content/academy/curriculum';
+} from '../../../../src/content/academy/curriculum.js';
 import {
   buildDays31To60Roadmap,
   computeBeginnerLeakRadar,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
   summarizeAcademyLabRuns,
-} from '../../../../src/lib/academy/academyEngine.server';
+} from '../../../../src/lib/academy/academyEngine.server.js';
 
 import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
@@ -80,6 +80,9 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     enrollment = inserted;
   }
 
+  const snapshotNow = new Date();
+  const snapshotNowIso = snapshotNow.toISOString();
+
   const [
     lessonsRes,
     coreAttemptsRes,
@@ -116,12 +119,12 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
       .eq('user_id', userId)
       .is('mastered_at', null)
-      .lte('next_review_at', new Date().toISOString())
+      .lte('next_review_at', snapshotNowIso)
       .order('next_review_at', { ascending: true })
       .limit(25),
     supabase
       .from('academy_review_queue')
-      .select('concept_tag, review_lesson_id, miss_count, mastered_at')
+      .select('concept_tag, review_lesson_id, miss_count, mastered_at, next_review_at')
       .eq('user_id', userId)
       .order('miss_count', { ascending: false })
       .order('updated_at', { ascending: false })
@@ -198,9 +201,23 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     completedLessonIds,
     highestUnlockedPhase: enrollment.highest_unlocked_phase || 1,
   });
-  const labSummary = summarizeAcademyLabRuns(labRunsRes.data || [], milestonesRes.data || []);
+  const labSummary = summarizeAcademyLabRuns(
+    labRunsRes.data || [],
+    milestonesRes.data || [],
+    snapshotNow
+  );
+  const allVaultRows = allVaultRes.data || [];
+  const snapshotNowMs = snapshotNow.getTime();
+  const fullDueVaultCount = allVaultRows.filter((row) => {
+    if (!row || row.mastered_at) return false;
+    if (!row.next_review_at) return true;
+    const dueMs = new Date(row.next_review_at).getTime();
+    return Number.isFinite(dueMs) && dueMs <= snapshotNowMs;
+  }).length;
+  const accurateDueWarmupCount = Math.max((dueReviewRes.data || []).length, fullDueVaultCount);
+
   const beginnerLeakRadar = computeBeginnerLeakRadar({
-    reviewQueueRows: allVaultRes.data || [],
+    reviewQueueRows: allVaultRows,
     attempts: coreAttempts,
   });
   const days31To60Roadmap = buildDays31To60Roadmap(enrollment.goal_track);
@@ -234,7 +251,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       phasesUnlocked: enrollment.highest_unlocked_phase,
       totalPhases: ACADEMY_PHASES.length,
       capstonePassed: Boolean(bestScoresByTarget[CAPSTONE_EXAM.id]?.passed),
-      dueWarmupCount: (dueReviewRes.data || []).length,
+      dueWarmupCount: accurateDueWarmupCount,
       feltLabTiersClearedCount: labSummary.feltLabTiersCleared.length,
       feltLabChampion: labSummary.feltLabChampion,
     },

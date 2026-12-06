@@ -50,7 +50,7 @@ export default function FeltLabPage() {
   const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
   const freePractice = router.query.mode === 'free';
   const initialTier = freePractice ? 6 : Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
-  // Deep links: ?pack=<nine-max|multiway|plo|bubble> opens a practice pack and
+  // Deep links: ?pack=<nine-max|multiway|plo|bubble|live-rules> opens a practice pack and
   // ?spot=<lessonId> opens the pack hand that matches a lesson. The table
   // validates both and keeps Guided Hands for anything it does not recognize.
   const packId = typeof router.query.pack === 'string' ? router.query.pack : null;
@@ -111,7 +111,8 @@ export default function FeltLabPage() {
             id="main"
             data-training-authority={ACADEMY_PROVENANCE.authority}
             style={{
-              padding: '20px 16px 64px',
+              padding: '20px 16px',
+              paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
               color: '#F1F5F9',
               display: 'grid',
               gap: 16,
@@ -145,7 +146,7 @@ export default function FeltLabPage() {
             <style jsx>{`
               .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
               .practice-entries > p {width:100%;margin:0;}
-              .guided-practice-option {width:100%;padding:10px 12px;border:1px solid rgba(134,190,220,.45);border-radius:12px;background:rgba(8,22,34,.72);}
+              .guided-practice-option {width:100%;padding:10px 12px;border:1px solid rgba(134,190,220,.45);border-radius:8px;background:rgba(8,22,34,.72);}
               .guided-practice-option summary {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;}
               .guided-practice-option summary span {font-size:.88em;font-weight:500;opacity:.78;}
               .guided-practice-option p {margin:6px 0 10px;}

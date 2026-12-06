@@ -70,12 +70,12 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
   rules: {
     eyebrow: 'Live TDA One-Chip Rule',
     prompt:
-      'An opponent bets $25 in a live cash game. Without speaking, you toss a single $100 chip across the betting line. What is the official TDA ruling?',
+      'An opponent bets 25 Chips in a live game. Without speaking, you toss a single 100-Chip disc across the betting line. What is the official TDA ruling?',
     options: [
-      { id: 'raise-100', label: 'Binding raise to $100' },
-      { id: 'call-25', label: 'Call of $25 and the dealer gives you $75 in change' },
-      { id: 'dead-hand', label: 'Your hand is declared dead for a string bet' },
-      { id: 'take-back', label: 'You may pull the chip back and fold' },
+      { id: 'raise-100', label: 'Binding Raise To 100 Chips' },
+      { id: 'call-25', label: 'Call Of 25 Chips And The Dealer Gives You 75 Chips In Change' },
+      { id: 'dead-hand', label: 'Your Hand Is Declared Dead For A String Bet' },
+      { id: 'take-back', label: 'You May Pull The Chip Back And Fold' },
     ],
     correctId: 'call-25',
     verdict:

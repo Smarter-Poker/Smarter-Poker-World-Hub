@@ -21,10 +21,13 @@ import { useRouter } from 'next/router';
 import {
   ArrowRight,
   Award,
+  BookOpen,
   CheckCircle2,
+  Compass,
   Gamepad2,
   Lock,
   ShieldCheck,
+  Target,
 } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
@@ -48,9 +51,11 @@ import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academy
 import {
   ACADEMY_PROVENANCE,
   ALL_COURSES,
+  GOAL_TRACKS,
   getCourseById,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
+import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import {
   loadCourseLessonMap,
   loadPhaseLessons,
@@ -95,6 +100,43 @@ const COURSE_PLAYER_STYLES = `
 const SUPPORTED_LAB_OVERRIDES = Object.freeze({
   'plo-variant-trap': 'PLO 2-Card Trap & Bomb Pot Lab',
   'villain-story': '3-Street Villain Story Hand-Reading Lab',
+});
+
+const PHASE5_GOAL_TRACK_COACHING = Object.freeze({
+  live_cash: {
+    badge: 'Live Casino Cash Focus · Days 26-30',
+    headline: 'Apply Phase 5 Exploits & Table Discipline To Live 1/2 & 1/3 Cash',
+    detail:
+      'Prioritize Exploiting Loose-Passive Calling Stations With Thick Value Bets, Protecting Your Cards At Showdown, And Honoring Your 3-Buy-In Session Stop-Loss.',
+    ctaHref: '/hub/poker-near-me/lobby',
+    ctaLabel: 'Explore Live Rooms Near Me',
+  },
+  online_cash: {
+    badge: 'Club Arena Online Cash Focus · Days 26-30',
+    headline: 'Apply Phase 5 Range Reading & Tilt Control To 6-Max Play-Credit Cash',
+    detail:
+      'Focus On Fast 6-Max Positional Pressure, Spotting Capped Check-Back Lines, And Taking Disciplined Breaks Before Tilt Impacts Your Stack.',
+    ctaHref: '/hub/club-arena',
+    ctaLabel: 'Practice In Club Arena',
+    externalAnchor: true,
+  },
+  home_game: {
+    badge: 'Home Game Cash Focus · Days 26-30',
+    headline: 'Apply Phase 5 Multiway Value & Etiquette To Friendly Home Games',
+    detail:
+      'Size Up Pre-Flop Isolation Raises Against Multiway Limpers, Avoid Fancy Bluffs Against Sticky Callers, And Keep Table Atmosphere Friendly.',
+    ctaHref: '/hub/club-arena',
+    ctaLabel: 'Play Friendly Club Tables',
+    externalAnchor: true,
+  },
+  mtt: {
+    badge: 'Tournament / MTT Focus · Days 26-30',
+    headline: 'Apply Phase 5 Push/Fold, Bubble ICM & Short-Stack Mastery To Tournaments',
+    detail:
+      'Track Your Stack In Big Blinds Every Level, Attack Tight Bubble Stacks With Fold Equity, And Protect Tournament Survival Around Pay Jumps.',
+    ctaHref: '/hub/training?category=MTT',
+    ctaLabel: 'Open MTT Training Drills',
+  },
 });
 
 export default function AcademyCoursePlayerPage({
@@ -432,6 +474,10 @@ export default function AcademyCoursePlayerPage({
   }
 
   const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
+  const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
+  const activeGoalTrackMeta = GOAL_TRACKS.find((t) => t.id === goalTrack) || GOAL_TRACKS[0];
+  const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
+  const courseQuizId = course.quizId || course.id;
   const phaseLocked = phase.number > highestUnlockedPhase;
   const effectiveLabId = labOverrideId || course.labId;
   const effectiveLabTitle =
@@ -589,13 +635,8 @@ export default function AcademyCoursePlayerPage({
   function advanceInCourse() {
     if (nextLessonMeta) {
       selectLesson(nextLessonMeta.id, { scrollTop: true });
-    } else if (nextCourseMeta?.phaseId === phase.id) {
-      return router.push({
-        pathname: '/hub/training/academy/[phaseId]/[courseId]',
-        query: { phaseId: phase.id, courseId: nextCourseMeta.id, lesson: nextCourseMeta.lessons[0].id },
-      });
     } else {
-      return router.push(`/hub/training/academy/exam/${phase.examId}`);
+      return router.push(`/hub/training/academy/exam/${courseQuizId}`);
     }
   }
 
@@ -617,7 +658,7 @@ export default function AcademyCoursePlayerPage({
 
     const queueOfflineFallback = () => {
       if (firstTableSkill) {
-        setStatusMsg('Reconnect and save again to confirm this skill in your account.');
+        setStatusMsg('Reconnect And Save Again To Confirm This Skill In Your Account.');
         return;
       }
       const queued = queueOfflineLessonCompletion(
@@ -655,7 +696,7 @@ export default function AcademyCoursePlayerPage({
       });
       setStatusMsg('Saved Offline - Will Sync Automatically When Back Online');
       if (nextLessonMeta) advanceInCourse();
-      else setStatusMsg('Saved on this device. Reconnect to continue into the next course or quiz.');
+      else setStatusMsg('Saved On This Device. Reconnect To Continue Into The Next Course Or Quiz.');
     };
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -674,7 +715,7 @@ export default function AcademyCoursePlayerPage({
       const data = await res.json();
       if (data?.success) {
         if (data.userId !== authUser.id || !data.completedLessonIds?.includes(activeLessonMeta.id)) {
-          setStatusMsg('Your completion could not be confirmed. Please try saving again.');
+          setStatusMsg('Your Completion Could Not Be Confirmed. Please Try Saving Again.');
           return;
         }
         setProgress(data);
@@ -729,14 +770,163 @@ export default function AcademyCoursePlayerPage({
           id="main"
           className="sp-academy-course-main smarterdesign"
           data-training-authority={ACADEMY_PROVENANCE.authority}
-          style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
+          style={{
+            padding: '20px 16px',
+            paddingBottom: 'max(90px, env(safe-area-inset-bottom))',
+            color: '#F1F5F9',
+            display: 'grid',
+            gap: 18,
+          }}
         >
           <AcademyCourseNav current="course" compact />
           <section className={lessonStyles.lessonOrientation} aria-label="How to begin this lesson">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <span>Phase {phase.number} · Course {course.number}</span>
+              <span>·</span>
+              <span>Goal Track: {activeGoalTrackMeta.shortName || activeGoalTrackMeta.name}</span>
+            </div>
             <h1>{course.title}</h1>
             <strong>Start Here · Lesson {activeLessonNumber} Of {course.lessons.length} · {activeLessonMeta?.durationMin || 4} Min</strong>
             <span>Follow The Lessons In Order. Learn One Idea, Practice It, Then Check What You Learned.</span>
           </section>
+
+          {phase.number === 5 && (
+            <section
+              aria-label="Phase 5 Goal-Track Coaching Focus"
+              style={{
+                padding: '14px 16px',
+                borderRadius: 8,
+                background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(11, 18, 32, 0.94) 100%)',
+                border: '1px solid rgba(0, 212, 255, 0.36)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'grid', gap: 4, flex: '1 1 280px' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                  <Target size={14} aria-hidden="true" />
+                  <span>{phase5Coaching.badge}</span>
+                </div>
+                <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>{phase5Coaching.headline}</strong>
+                <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                  {phase5Coaching.detail}
+                </p>
+              </div>
+              {phase5Coaching.externalAnchor ? (
+                <a
+                  href={phase5Coaching.ctaHref}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Compass size={14} aria-hidden="true" />
+                  <span>{phase5Coaching.ctaLabel}</span>
+                </a>
+              ) : (
+                <Link
+                  href={phase5Coaching.ctaHref}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Compass size={14} aria-hidden="true" />
+                  <span>{phase5Coaching.ctaLabel}</span>
+                </Link>
+              )}
+            </section>
+          )}
+
+          {Boolean(effectiveLabId) && (
+            <div
+              role="tablist"
+              aria-label="Course Study And Mini-Lab Mode"
+              style={{
+                display: 'inline-flex',
+                flexWrap: 'wrap',
+                gap: 6,
+                padding: 4,
+                borderRadius: 8,
+                background: '#06101F',
+                border: '1px solid rgba(0, 212, 255, 0.32)',
+                justifySelf: 'start',
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'lesson'}
+                onClick={() => selectTab('lesson')}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid transparent',
+                  background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.18)' : 'transparent',
+                  color: activeTab === 'lesson' ? '#F8FAFC' : '#CBD5E1',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <BookOpen size={15} color="#00D4FF" aria-hidden="true" />
+                <span>Lesson</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'lab'}
+                onClick={() => selectTab('lab')}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid transparent',
+                  background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.18)' : 'transparent',
+                  color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Gamepad2 size={15} color="#4ADE80" aria-hidden="true" />
+                <span>Interactive Mini-Lab{effectiveLabTitle ? `: ${effectiveLabTitle}` : ''}</span>
+                {labClearedInProgress && (
+                  <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
           <details className={`${lessonStyles.disclosure} ${lessonStyles.lessonHelp}`}>
             <summary>Need Help?</summary>
             <div>
@@ -792,7 +982,8 @@ export default function AcademyCoursePlayerPage({
               aria-valuemin={0}
               aria-valuemax={100}
               style={{
-                margin: '0 -20px',
+                margin: 0,
+                width: '100%',
                 height: 3,
                 background: 'rgba(0, 212, 255, 0.14)',
                 overflow: 'hidden',
@@ -886,7 +1077,7 @@ export default function AcademyCoursePlayerPage({
                 </div>
               </div>
               <Link
-                href={`/hub/training/academy/exam/${course.id}`}
+                href={`/hub/training/academy/exam/${courseQuizId}`}
                 style={{
                   minHeight: 44,
                   padding: '0 16px',
@@ -999,7 +1190,7 @@ export default function AcademyCoursePlayerPage({
                 <Link
                   href="/hub/poker-academy"
                   style={{
-                    minHeight: 40,
+                    minHeight: 44,
                     padding: '0 14px',
                     borderRadius: 6,
                     border: '1px solid rgba(0, 212, 255, 0.42)',
@@ -1193,7 +1384,7 @@ export default function AcademyCoursePlayerPage({
                             padding: '0 16px',
                             borderRadius: 8,
                             background: '#00D4FF',
-                            color: '#fff',
+                            color: '#06101F',
                             fontWeight: 800,
                             fontSize: 13,
                             textDecoration: 'none',
@@ -1274,7 +1465,7 @@ export default function AcademyCoursePlayerPage({
                     <LessonCanvas
                       firstTableAction={firstTableSkill ? {
                         onSave: () => markLessonComplete(),
-                        label: finishesFirstTable ? 'Save & start free play' : 'Save & continue the five skills',
+                        label: finishesFirstTable ? 'Save & Start Free Play' : 'Save & Continue The Five Skills',
                         saving, status: statusMsg,
                       } : null}
                       courseAction={{
@@ -1282,7 +1473,7 @@ export default function AcademyCoursePlayerPage({
                         label: !authUser?.id
                           ? nextLessonMeta?.previewFree ? 'Next Lesson' : 'Sign In To Continue'
                           : nextLessonMeta ? 'Complete & Next Lesson'
-                            : nextCourseMeta?.phaseId === phase.id ? 'Complete & Start Next Course' : 'Complete & Take Chapter Quiz',
+                            : 'Complete & Take Course Quiz',
                         saving, status: statusMsg,
                       }}
                       key={activeLessonMeta.id}
@@ -1307,15 +1498,153 @@ export default function AcademyCoursePlayerPage({
                       hasPrevLesson={Boolean(prevLessonMeta)}
                     />
 
+                    {!nextLessonMeta && !firstTableSkill && (
+                      <section
+                        aria-label="Course Quiz And Progression Actions"
+                        style={{
+                          padding: 16,
+                          borderRadius: 8,
+                          background: 'rgba(11, 18, 32, 0.9)',
+                          border: '1px solid rgba(0, 212, 255, 0.3)',
+                          display: 'grid',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>
+                          Course {course.number} Final Lesson Checkpoints
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                          <Link
+                            href={`/hub/training/academy/exam/${courseQuizId}`}
+                            style={{
+                              minHeight: 44,
+                              padding: '0 16px',
+                              borderRadius: 6,
+                              background: '#4ADE80',
+                              color: '#06101F',
+                              fontWeight: 900,
+                              fontSize: 13,
+                              textDecoration: 'none',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            <Award size={15} aria-hidden="true" />
+                            <span>Take Course Quiz</span>
+                          </Link>
+
+                          {nextCourseMeta?.phaseId === phase.id ? (
+                            <Link
+                              href={`/hub/training/academy/${phase.id}/${nextCourseMeta.id}?lesson=${encodeURIComponent(nextCourseMeta.lessons[0]?.id || '')}`}
+                              style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(0, 212, 255, 0.45)',
+                                background: 'rgba(0, 212, 255, 0.12)',
+                                color: '#E0F2FE',
+                                fontWeight: 800,
+                                fontSize: 13,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                              }}
+                            >
+                              <span>Continue To Next Course</span>
+                              <ArrowRight size={15} aria-hidden="true" />
+                            </Link>
+                          ) : (
+                            <Link
+                              href={`/hub/training/academy/exam/${phase.examId}`}
+                              style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(56, 189, 248, 0.5)',
+                                background: '#00D4FF',
+                                color: '#06101F',
+                                fontWeight: 900,
+                                fontSize: 13,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                              }}
+                            >
+                              <Award size={15} aria-hidden="true" />
+                              <span>Take Phase Boss Exam</span>
+                              <ArrowRight size={15} aria-hidden="true" />
+                            </Link>
+                          )}
+                        </div>
+                      </section>
+                    )}
+
+                    {Array.isArray(course.gtoBridgeGames) &&
+                      course.gtoBridgeGames.length > 0 &&
+                      (coursePct === 100 || phase.number >= 3) && (
+                        <section
+                          aria-label="Next Step GTO Drills"
+                          style={{
+                            padding: 16,
+                            borderRadius: 8,
+                            background: 'rgba(6, 16, 31, 0.88)',
+                            border: '1px solid rgba(74, 222, 128, 0.3)',
+                            display: 'grid',
+                            gap: 10,
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 14, color: '#F8FAFC' }}>Next Step GTO Drills</strong>
+                            <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                              Optional Practice Drills Connected To Course {course.number}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {course.gtoBridgeGames.map((gid) => {
+                              const g = getGameById(gid);
+                              return (
+                                <Link
+                                  key={gid}
+                                  href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}
+                                  style={{
+                                    minHeight: 44,
+                                    padding: '0 14px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(0, 212, 255, 0.38)',
+                                    background: 'rgba(0, 212, 255, 0.1)',
+                                    color: '#BAE6FD',
+                                    fontSize: 12.5,
+                                    fontWeight: 800,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 6,
+                                  }}
+                                >
+                                  <Gamepad2 size={14} color="#00D4FF" aria-hidden="true" />
+                                  <span>{g ? g.name : gid}</span>
+                                  <ArrowRight size={13} aria-hidden="true" />
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      )}
+
                     {course.id === 'course-2-4' && <FirstSessionChecklist />}
 
-                    <details className={lessonStyles.optionalTutor}>
+                    <details className={lessonStyles.optionalTutor} open={phase.number === 5 || undefined}>
                       <summary>Optional: Ask For Another Explanation</summary>
                       <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
                         <JarvisBeginnerTutor
                           lessonId={activeLessonMeta.id}
                           phaseNumber={phase.number}
                           lessonTitle={activeLessonMeta.title}
+                          goalTrack={goalTrack}
+                          defaultOpen
                         />
                       </AcademyWidgetErrorBoundary>
                     </details>

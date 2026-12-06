@@ -38,7 +38,7 @@ export default function AcademyGraduateBadge({
         display: 'inline-flex',
         alignItems: 'center',
         gap: compact ? 6 : 8,
-        minHeight: compact ? 32 : 38,
+        minHeight: 44,
         padding: compact ? '4px 10px' : '5px 12px',
         borderRadius: 6,
         background:

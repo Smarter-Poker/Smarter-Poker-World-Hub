@@ -9,7 +9,8 @@
 import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useMemo, useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
-import Card from '../Card';
+import AcademyLessonCard from './AcademyLessonCard';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { authedFetch } from '../../../lib/authUtils';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { trainingSounds } from '../../../utils/trainingSounds';
@@ -33,7 +34,7 @@ function parseWarmupCard(code) {
   return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
 }
 
-function WarmupVisual({ visual }) {
+function WarmupVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) {
   if (!visual) return null;
   const rows = [
     { label: 'Hero Hand', cards: visual.heroCards },
@@ -49,7 +50,16 @@ function WarmupVisual({ visual }) {
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {r.cards.map((c, i) => {
               const { rank, suit } = parseWarmupCard(c);
-              return <Card key={`${c}-${i}`} rank={rank} suit={suit} size="small" animate="none" />;
+              return (
+                <AcademyLessonCard
+                  key={`${c}-${i}`}
+                  rank={rank}
+                  suit={suit}
+                  fourColorDeck={fourColorDeck}
+                  colorBlindDeck={colorBlindDeck}
+                  size="small"
+                />
+              );
             })}
           </div>
         </div>
@@ -60,6 +70,7 @@ function WarmupVisual({ visual }) {
 
 export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], onCompleted }) {
   const haptic = useHaptics();
+  const [prefs] = useAcademyPrefs();
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [questions, setQuestions] = useState([]);
@@ -94,7 +105,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
       const res = await authedFetch('/api/training/academy/assessment?type=warmup&targetId=mistake-vault');
       const data = await res.json();
       if (!res.ok || !data?.success || !Array.isArray(data.questions)) {
-        setError('Could not load Mistake Vault warm-up.');
+        setError('Could Not Load Mistake Vault Warm-Up.');
       } else if (data.questions.length > 0) {
         const snapshot = {};
         for (const q of data.questions) {
@@ -104,10 +115,10 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
         setQuestions(data.questions);
         setActive(true);
       } else {
-        setError('All caught up! No overdue review cards right now.');
+        setError('All Caught Up! No Overdue Review Cards Right Now.');
       }
     } catch {
-      setError('Could not load Mistake Vault warm-up.');
+      setError('Could Not Load Mistake Vault Warm-Up.');
     } finally {
       setLoading(false);
     }
@@ -138,10 +149,10 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
         }
         onCompleted?.(data.progress);
       } else {
-        setError(data?.error || 'Could not submit warm-up.');
+        setError(data?.error || 'Could Not Submit Warm-Up.');
       }
     } catch {
-      setError('Network error submitting warm-up.');
+      setError('Network Error Submitting Warm-Up.');
     } finally {
       setLoading(false);
     }
@@ -227,7 +238,11 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
                     {formatLeitnerBox(boxNum)}
                   </span>
                 </div>
-                <WarmupVisual visual={q.visual} />
+                <WarmupVisual
+                  visual={q.visual}
+                  fourColorDeck={Boolean(prefs?.fourColorDeck)}
+                  colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
+                />
                 <div style={{ display: 'grid', gap: 6 }}>
                   {q.options.map((opt) => {
                     const selected = answers[q.id] === opt.id;

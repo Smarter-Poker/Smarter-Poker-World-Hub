@@ -47,7 +47,11 @@ const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
   { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 300 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 250 },
-  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 345 },
+  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
+  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 315 },
+  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 275 },
+  { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
+  { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
 ];
 
 let failed = false;
