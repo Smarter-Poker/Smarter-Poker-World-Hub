@@ -257,6 +257,7 @@ export const STATIC_PAGES = [
   { path: '/hub', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/poker-near-me/lobby', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/poker-near-me/in', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/poker-near-me/compare', priority: '0.8', changefreq: 'weekly' },
   ...POKER_DISCOVERY_SITEMAP_ROUTES,
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },

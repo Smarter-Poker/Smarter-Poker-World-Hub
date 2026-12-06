@@ -60106,7 +60106,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1704,
+          "line": 1720,
           "handler": null,
           "destination": "link.href",
           "type": null,
@@ -60116,7 +60116,7 @@
         {
           "element": "link",
           "name": "Terms",
-          "line": 1715,
+          "line": 1731,
           "handler": null,
           "destination": "/terms",
           "type": null,
@@ -60126,7 +60126,7 @@
         {
           "element": "link",
           "name": "Privacy",
-          "line": 1718,
+          "line": 1734,
           "handler": null,
           "destination": "/privacy",
           "type": null,
@@ -60166,7 +60166,7 @@
       "functions": [
         {
           "name": "usesConsoleDress",
-          "line": 1598,
+          "line": 1614,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -60174,7 +60174,7 @@
         },
         {
           "name": "usesSmarterDesignDress",
-          "line": 1606,
+          "line": 1622,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -60182,7 +60182,7 @@
         },
         {
           "name": "lookupHubSummaryEntry",
-          "line": 1611,
+          "line": 1627,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -60190,7 +60190,7 @@
         },
         {
           "name": "HubPageSummarySchema",
-          "line": 1637,
+          "line": 1653,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -60198,7 +60198,7 @@
         },
         {
           "name": "HubPageSummary",
-          "line": 1657,
+          "line": 1673,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -88522,7 +88522,7 @@
       "functions": [
         {
           "name": "UnreadProvider",
-          "line": 25,
+          "line": 37,
           "references": 6,
           "exported": true,
           "defaultExport": false,
@@ -88530,7 +88530,7 @@
         },
         {
           "name": "useUnreadCount",
-          "line": 250,
+          "line": 292,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -88538,7 +88538,7 @@
         },
         {
           "name": "refreshCounts",
-          "line": 65,
+          "line": 77,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -88546,7 +88546,7 @@
         },
         {
           "name": "refreshUnread",
-          "line": 83,
+          "line": 95,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -88554,7 +88554,7 @@
         },
         {
           "name": "refreshNotifications",
-          "line": 84,
+          "line": 96,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -88562,23 +88562,47 @@
         },
         {
           "name": "scheduleNotifRefresh",
-          "line": 101,
-          "references": 5,
+          "line": 113,
+          "references": 6,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "isHidden",
+          "line": 217,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "tick",
-          "line": 192,
-          "references": 4,
+          "line": 220,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "onInput",
+          "line": 228,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "onActivity",
+          "line": 232,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "onVisibility",
-          "line": 202,
+          "line": 236,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -88586,7 +88610,7 @@
         },
         {
           "name": "setAndBroadcastUnreadCount",
-          "line": 223,
+          "line": 265,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -131953,11 +131977,11 @@
       "effectRef": "src/components/seo/Day0IntentRouter.jsx"
     },
     {
-      "id": "src/components/seo/HubPageSummary.js:1704:1",
+      "id": "src/components/seo/HubPageSummary.js:1720:1",
       "file": "src/components/seo/HubPageSummary.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1704,
+      "line": 1720,
       "handler": null,
       "destination": "link.href",
       "type": null,
@@ -131966,11 +131990,11 @@
       "effectRef": "src/components/seo/HubPageSummary.js"
     },
     {
-      "id": "src/components/seo/HubPageSummary.js:1715:2",
+      "id": "src/components/seo/HubPageSummary.js:1731:2",
       "file": "src/components/seo/HubPageSummary.js",
       "element": "link",
       "name": "Terms",
-      "line": 1715,
+      "line": 1731,
       "handler": null,
       "destination": "/terms",
       "type": null,
@@ -131979,11 +132003,11 @@
       "effectRef": "src/components/seo/HubPageSummary.js"
     },
     {
-      "id": "src/components/seo/HubPageSummary.js:1718:3",
+      "id": "src/components/seo/HubPageSummary.js:1734:3",
       "file": "src/components/seo/HubPageSummary.js",
       "element": "link",
       "name": "Privacy",
-      "line": 1718,
+      "line": 1734,
       "handler": null,
       "destination": "/privacy",
       "type": null,
@@ -187868,7 +187892,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummarySchema",
-        "line": 1637,
+        "line": 1653,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -187890,7 +187914,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummary",
-        "line": 1657,
+        "line": 1673,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -188002,6 +188026,7 @@
           "pages/poker-rooms/international/index.js",
           "pages/poker-rooms/seasonal-calendar.js",
           "pages/poker-rooms/security-and-disputes-guide.js",
+          "pages/poker-series/guides/index.js",
           "pages/research/annual-state-of-poker-2026.js",
           "pages/research/benchmarks.js",
           "pages/tools/blind-vs-blind-calculator.js",
@@ -205809,7 +205834,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummarySchema",
-        "line": 1637,
+        "line": 1653,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205831,7 +205856,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummary",
-        "line": 1657,
+        "line": 1673,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -205943,6 +205968,7 @@
           "pages/poker-rooms/international/index.js",
           "pages/poker-rooms/seasonal-calendar.js",
           "pages/poker-rooms/security-and-disputes-guide.js",
+          "pages/poker-series/guides/index.js",
           "pages/research/annual-state-of-poker-2026.js",
           "pages/research/benchmarks.js",
           "pages/tools/blind-vs-blind-calculator.js",

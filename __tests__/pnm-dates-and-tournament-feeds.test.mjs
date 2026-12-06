@@ -19,6 +19,7 @@ import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentDa
 import * as listedRooms from '../src/lib/poker-near-me/listedRooms.mjs';
 import * as publicVenuePrivacy from '../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
+import * as httpCache from '../src/lib/poker-near-me/httpCache.mjs';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 
@@ -377,6 +378,7 @@ test('a venue calendar starts on the venue date and refuses an unlisted room', a
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/httpCache.mjs': httpCache,
   };
   const api = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);
   const res = fakeRes();

@@ -63,6 +63,14 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     if leak_scraped:
                         data["schedule_last_scraped_at"] = "2026-12-02T00:00:00Z"
                     return 200, {}, {"success": True, "data": data}
+                if "/api/poker/venues?search=LAS" in url:
+                    return 200, {"etag": 'W/"v-las"'}, {"success": True, "data": [{"id": 1828, "name": "Bellagio", "city": "Las Vegas", "state": "NV"}]}
+                if "/api/poker/venues?limit=1000&compact=1" in url:
+                    return 200, {"etag": 'W/"v-compact"'}, {"success": True, "data": [{"id": i, "name": f"Room {i}"} for i in range(520)]}
+                if "/api/poker/events-calendar" in url:
+                    return 200, {"etag": 'W/"ec-compact"'}, {"success": True, "events": [{"event_name": "Daily NLH"}], "meta": {"degraded": False}}
+                if url.endswith("/poker-series/guides"):
+                    return 200, {"content-type": "text/html"}, "<!doctype html><html><title>Poker Series Guides</title></html>"
                 if "/api/poker/checkins" in url:
                     return 200, {}, {"success": True, "checkins": [{"id": 1, "user_name": "Alice"}]}
                 if "/api/poker/follow" in url:
