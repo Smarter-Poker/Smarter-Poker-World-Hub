@@ -1,10 +1,8 @@
 /**
  * Server door for the Reddit welcome grant and the Arena invite loop.
  *
- * Writes go through security-definer functions installed by
- * 20261203070000_growth_reddit_welcome_and_arena_referral.sql. Play chips
- * move only through fn_promo_disburse, from the union promo wallet into the
- * player's club wallet. This module never updates a wallet column itself.
+ * The Reddit offer uses the shared signup award. Arena referrals use their
+ * own grant receipts. Both amounts and eligibility are checked by the database.
  */
 import { createClient } from '../supabaseServerClient.js';
 import { deterministicUuid, KINGS_CLUB_CODE } from '../promoCampaigns/welcomeBackOffer.mjs';

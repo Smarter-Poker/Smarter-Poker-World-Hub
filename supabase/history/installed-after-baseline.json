@@ -1099,6 +1099,12 @@
       "sha256": "5d9fbd082116583f085cd8540002e2491b7e1cf5f77d95aaa966f766a73919d6",
       "installedVersion": "20261205233453",
       "installedName": "pnm_quarantined_rooms_carry_their_current_pokeratlas_page"
+    },
+    {
+      "path": "supabase/migrations/20261206044126_reddit_signup_single_award.sql",
+      "sha256": "f95a300a352b2a6090b29ea2df36a93e28e4a3df80f9d3d26adeb7740a112620",
+      "installedVersion": "20261206044126",
+      "installedName": "reddit_signup_single_award"
     }
   ]
 }

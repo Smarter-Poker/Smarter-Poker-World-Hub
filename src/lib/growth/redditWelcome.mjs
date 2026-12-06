@@ -9,11 +9,14 @@
  * Chips are play chips. This copy never states a cash value.
  */
 
-export const REDDIT_WELCOME_CHIPS = 2500;
+export const REDDIT_WELCOME_CHIPS = 25;
+export const REDDIT_CHALLENGE_TARGET_CHIPS = 1000;
+export const REDDIT_CHALLENGE_BONUS_CHIPS = 2500;
 export const REDDIT_BADGE_KEY = 'reddit_founder';
 export const REDDIT_BADGE_NAME = 'Reddit Founder';
 export const REDDIT_WELCOME_SOURCE = 'reddit_welcome';
-export const REDDIT_WELCOME_BANNER = 'Reddit Welcome Bonus: 2,500 Free Chips When You Join';
+export const REDDIT_WELCOME_BANNER =
+    `Start with ${REDDIT_WELCOME_CHIPS} free chips. Grow those chips to ${REDDIT_CHALLENGE_TARGET_CHIPS.toLocaleString('en-US')} through play to earn a ${REDDIT_CHALLENGE_BONUS_CHIPS.toLocaleString('en-US')}-chip bonus.`;
 
 function firstQuery(value) {
     if (Array.isArray(value)) return value[0];
