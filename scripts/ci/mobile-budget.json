@@ -100,7 +100,10 @@
       "/hub/trivia/achievements": {},
       "/hub/trivia/leaderboard": {},
       "/hub/trivia/settings": {},
-      "/hub/trivia/stats": {}
+      "/hub/trivia/stats": {},
+      "/hub/trivia/study": {},
+      "/hub/trivia/quiz": {},
+      "/hub/trivia/quiz/icm-bubble-basics": {}
     }
   },
   "thirdParty": {

@@ -3127,6 +3127,12 @@ export default function VideoLibraryPage() {
             />
         </div>
         <HubPageSummary page="video-library" />
+        <nav aria-label="Poker Video Archive Navigation" style={{ maxWidth: 1120, margin: '12px auto 32px', padding: '14px 18px', background: '#0b141f', border: '1px solid #243b53', borderRadius: 6, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ color: '#cbd5e1', fontSize: 13 }}>Browse Every Curated Cash Game And Tournament Broadcast In Our Complete Catalog.</span>
+            <Link href="/hub/video-library/archive" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', background: '#10263b', border: '1px solid #2b4c6f', borderRadius: 4, color: '#38bdf8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Browse Full Poker Video Archive
+            </Link>
+        </nav>
         </>
     );
 }

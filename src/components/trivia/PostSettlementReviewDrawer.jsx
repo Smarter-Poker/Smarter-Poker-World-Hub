@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import TriviaFormulaPill from './TriviaFormulaPill';
+import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { authedFetch } from '../../lib/authUtils';
@@ -293,8 +295,37 @@ export default function PostSettlementReviewDrawer({
                                 })}
                             </ul>
                             {item.explanation ? (
-                                <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
+                                <>
+                                    <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
+                                    <TriviaFormulaPill
+                                        question={item.question || ''}
+                                        explanation={item.explanation}
+                                        category={item.category || ''}
+                                    />
+                                </>
                             ) : null}
+                            {(() => {
+                                const spot = getTrainingSpotForCategory(item.category);
+                                return spot?.href ? (
+                                    <div>
+                                        <a
+                                            href={`${spot.href}?source=trivia_review&leak=${encodeURIComponent(item.category || 'gto_scenarios')}`}
+                                            data-review-gto-deep-link="true"
+                                            className="tc-word tc-ink--cyan"
+                                            style={{
+                                                minHeight: '44px',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                fontSize: '13px',
+                                                fontWeight: 700,
+                                                textDecoration: 'underline',
+                                            }}
+                                        >
+                                            {`Practice This Spot In GTO Training (${spot.label})`}
+                                        </a>
+                                    </div>
+                                ) : null;
+                            })()}
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                                     {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (

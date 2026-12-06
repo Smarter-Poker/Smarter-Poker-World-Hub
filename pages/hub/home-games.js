@@ -306,6 +306,40 @@ export default function HomeGamesPage() {
         gameType: 'all',
         selectedState: 'all',
     });
+    const urlHydratedRef = useRef(false);
+
+    // Hydrate shareable filter parameters from URL on initial readiness
+    useEffect(() => {
+        if (urlHydratedRef.current || !router?.isReady) return;
+        urlHydratedRef.current = true;
+        const q = router.query || {};
+        const nextFilters = {
+            radius: typeof q.radius === 'string' && q.radius ? q.radius : 'Any',
+            gameType: typeof q.game === 'string' && q.game ? q.game : 'all',
+            selectedState: typeof q.state === 'string' && /^[A-Za-z]{2}$/.test(q.state.trim())
+                ? q.state.trim().toUpperCase()
+                : 'all',
+        };
+        setFilters(nextFilters);
+        if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
+        if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
+    }, [router?.isReady, router?.query]);
+
+    // Sync active home-game filters into URL query string (shallow)
+    useEffect(() => {
+        if (!urlHydratedRef.current || !router?.isReady || typeof router?.replace !== 'function') return;
+        const nextQuery = {};
+        if (filters.selectedState && filters.selectedState !== 'all') nextQuery.state = filters.selectedState;
+        if (filters.gameType && filters.gameType !== 'all') nextQuery.game = filters.gameType;
+        if (filters.radius && filters.radius !== 'Any') nextQuery.radius = filters.radius;
+        if (sortBy && sortBy !== 'default') nextQuery.sort = sortBy;
+        if (searchQuery.trim()) nextQuery.q = searchQuery.trim();
+        const prevStr = JSON.stringify(router.query || {});
+        const nextStr = JSON.stringify(nextQuery);
+        if (prevStr !== nextStr) {
+            router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
+        }
+    }, [filters.selectedState, filters.gameType, filters.radius, sortBy, searchQuery, router]);
 
     // Load home games from the unified public discovery API. This hits
     // /api/public/home-games/discover which joins commander_home_groups
@@ -766,7 +800,7 @@ export default function HomeGamesPage() {
                     </div>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p>{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input

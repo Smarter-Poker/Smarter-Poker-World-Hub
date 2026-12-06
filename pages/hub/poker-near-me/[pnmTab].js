@@ -1458,7 +1458,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     const loadDirectoryPage = async (offset = 0, accumulated = []) => {
       try {
         const response = await fetch(
-          `/api/poker/venues?view=directory&limit=${DIRECTORY_PAGE_SIZE}&offset=${offset}`,
+          `/api/poker/venues?view=directory&limit=${DIRECTORY_PAGE_SIZE}&offset=${offset}&compact=1`,
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error(`Venue directory returned ${response.status}`);

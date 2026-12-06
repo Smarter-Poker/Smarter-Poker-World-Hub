@@ -75,6 +75,12 @@ async function loadCalendarFeedModule(mockSupabaseClient) {
         for (const [k, v] of Object.entries(tournamentValue)) this.setExport(k, v);
       });
     }
+    if (specifier.includes('seriesRouteIdentity')) {
+      const seriesRouteIdentity = await import('../src/lib/poker-near-me/seriesRouteIdentity.mjs');
+      return new vm.SyntheticModule(Object.keys(seriesRouteIdentity), function () {
+        for (const [k, v] of Object.entries(seriesRouteIdentity)) this.setExport(k, v);
+      });
+    }
     throw new Error(`Unexpected specifier: ${specifier}`);
   });
   await mod.evaluate();

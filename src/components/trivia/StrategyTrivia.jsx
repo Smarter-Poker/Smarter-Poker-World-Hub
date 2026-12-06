@@ -22,6 +22,7 @@ import { getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import PokerCardSvg from './PokerCardSvg';
 import {
     calculateDiamonds,
     DAILY_DIAMOND_CAPS,
@@ -171,25 +172,15 @@ function PlayingCard({ card, size = 'inline' }) {
         c: { file: 'clubs', label: 'Clubs' },
     };
     const config = SUIT_CONFIG[suit] || SUIT_CONFIG.s;
-
-    const sizes = {
-        inline: { width: 18, height: 26 },
-        small: { width: 36, height: 50 },
-        medium: { width: 52, height: 72 },
-        large: { width: 68, height: 94 },
-    };
-    const s = sizes[size] || sizes.inline;
-    const fileRank = rank === 'T' ? '10' : rank.toLowerCase();
+    const svgSize = size === 'inline' ? 'mini' : size === 'small' ? 'hero' : 'board';
 
     return (
-        <img
+        <PokerCardSvg
+            rank={rank}
+            suit={config.file}
+            size={svgSize}
             className="strategy-playing-card"
-            src={`/cards/optimized/${config.file}_${fileRank}.png`}
-            alt={`${rank} Of ${config.label}`}
-            width={s.width}
-            height={s.height}
-            loading="lazy"
-            decoding="async"
+            title={`${rank} Of ${config.label}`}
         />
     );
 }

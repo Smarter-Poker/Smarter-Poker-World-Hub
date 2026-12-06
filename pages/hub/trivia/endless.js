@@ -39,6 +39,7 @@ import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -1400,10 +1401,17 @@ export default function EndlessModePage() {
             ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
             : null;
 
+    const sessionShell = useTriviaSessionShell({
+        userId,
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        isPaused,
+        showSettingsPanel,
+        hasBlockingModal: showOutOfDiamonds,
+    });
     useTriviaKeyboardControls({
-        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds && !isPaused && !showSettingsPanel,
+        enabled: sessionShell.keyboardActive && !isPaused && !showSettingsPanel,
         optionCount: currentQuestion?.options?.length || 0,
-        canSelect: gameState === 'playing' && Boolean(currentQuestion) && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
+        canSelect: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
         canAdvance: false,
         onSelectOption: gradeAnswer,
     });

@@ -266,6 +266,8 @@ const DrillFilters = dynamic(
   () => import('./arena/PostSessionReviewScreen').then((m) => m.DrillFilters),
   { ssr: false }
 );
+const ArenaErgonomicsBar = dynamic(() => import('./games/ArenaErgonomicsBar'), { ssr: false });
+const ArenaMultiStreetSimModal = dynamic(() => import('./games/ArenaMultiStreetSimModal'), { ssr: false });
 
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 // F13: SESSION SCORE TARGET
@@ -774,6 +776,68 @@ function GodModeArenaInner({
   const [reviewTab, setReviewTab] = useState('overview'); // 'overview' | 'hands' | 'analysis' | 'gametree'
   const [gameTreeData, setGameTreeData] = useState(null);
   const [adaptiveToast, setAdaptiveToast] = useState(null);
+  const [arenaThumbMode, setArenaThumbMode] = useState('center');
+  const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
+
+  const multiStreetSeedSpot = useMemo(() => {
+    const scen = currentQuestion?.scenario || {};
+    const heroCards = currentQuestion?.heroCards || scen.heroCards || scen.heroHand || ['As', 'Kd'];
+    const boardCards = currentQuestion?.boardCards || scen.boardCards || scen.board || ['Kh', '8s', '3d'];
+    const potRaw = Number(scen.pot ?? currentQuestion?.potBb ?? 6.5);
+    const stackRaw = Number(scen.heroStack ?? scen.stackDepth ?? currentQuestion?.stackBb ?? 94);
+    return {
+      heroCards,
+      boardCards,
+      potBb: Number.isFinite(potRaw) && potRaw > 0 ? potRaw : 6.5,
+      stackBb: Number.isFinite(stackRaw) && stackRaw > 0 ? stackRaw : 94,
+      seed: `${gameId || 'arena'}-${questionNumber || 1}`,
+    };
+  }, [currentQuestion, gameId, questionNumber]);
+
+  const ergonomicsPromptText = useMemo(() => {
+    if (!currentQuestion) return '';
+    return String(
+      currentQuestion.question
+      || currentQuestion.prompt
+      || currentQuestion?.scenario?.context
+      || '',
+    ).trim();
+  }, [currentQuestion]);
+
+  const ergonomicsVerdictText = useMemo(() => {
+    if (!showFeedback) return '';
+    const verdict = moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect');
+    const evPart = evLossMeasured && Number.isFinite(Number(evLoss))
+      ? ` EV Loss ${Math.abs(Number(evLoss)).toFixed(2)} BB.`
+      : '';
+    const expPart = explanation ? ` ${String(explanation).slice(0, 180)}` : '';
+    return `Result: ${verdict}.${evPart}${expPart}`.trim();
+  }, [showFeedback, moveClassification, feedbackResult, evLossMeasured, evLoss, explanation]);
+
+  const ergonomicsHandHistory = useMemo(
+    () => (Array.isArray(handHistory) ? handHistory : []).map((h) => ({
+      evLossBb: Number.isFinite(Number(h?.evLoss ?? h?.ev_loss ?? h?.evLossBb))
+        ? Number(h?.evLoss ?? h?.ev_loss ?? h?.evLossBb)
+        : undefined,
+      decisionMs: Number.isFinite(Number(h?.decisionMs ?? h?.responseTimeMs))
+        ? Number(h?.decisionMs ?? h?.responseTimeMs)
+        : undefined,
+      isCorrect: h?.classification === 'best' || h?.classification === 'correct' || h?.isCorrect === true,
+    })),
+    [handHistory],
+  );
+
+  const handleOpenMultiStreetSim = useCallback(() => {
+    setShowMultiStreetSim(true);
+  }, []);
+
+  const handleCloseMultiStreetSim = useCallback(() => {
+    setShowMultiStreetSim(false);
+  }, []);
+
+  const handleFatigueSaveAndReview = useCallback(() => {
+    setGamePhase('review');
+  }, []);
 
   // GodModeArena is normally remounted for a new configured launch, but keep
   // prop transitions correct for embedded/multi-table callers that reuse it.
@@ -4507,6 +4571,8 @@ function GodModeArenaInner({
           {gamePhase === 'playing' && (
             <motion.div
               key="playing"
+              data-thumb-mode={arenaThumbMode}
+              className={`sp-arena-thumb-${arenaThumbMode}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -4593,6 +4659,55 @@ function GodModeArenaInner({
                     ? `Hand ${questionNumber} of ${totalQuestions}: ${moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} big blinds.` : ''}`
                     : `Hand ${questionNumber} of ${totalQuestions}, street ${currentStreet || 'flop'}${pvpMatchCode ? `, PvP match ${pvpMatchCode}` : ''}.`}
                 </div>
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '0 12px 12px',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  {showFeedback && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 }}>
+                      <button
+                        type="button"
+                        data-play-full-hand-pio="true"
+                        onClick={handleOpenMultiStreetSim}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: 6,
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          background: 'rgba(14, 165, 233, 0.22)',
+                          border: '1px solid #38bdf8',
+                          color: '#38bdf8',
+                        }}
+                      >
+                        Play Full Hand Vs. Pio
+                      </button>
+                    </div>
+                  )}
+                  <ArenaErgonomicsBar
+                    handHistory={ergonomicsHandHistory}
+                    spotPromptText={ergonomicsPromptText}
+                    verdictText={ergonomicsVerdictText}
+                    showFeedback={showFeedback}
+                    onThumbModeChange={setArenaThumbMode}
+                    onSaveAndReview={handleFatigueSaveAndReview}
+                  />
+                </div>
+                {showMultiStreetSim && (
+                  <ArenaMultiStreetSimModal
+                    isOpen={showMultiStreetSim}
+                    onClose={handleCloseMultiStreetSim}
+                    heroCards={multiStreetSeedSpot.heroCards}
+                    boardCards={multiStreetSeedSpot.boardCards}
+                    potBb={multiStreetSeedSpot.potBb}
+                    stackBb={multiStreetSeedSpot.stackBb}
+                    seed={multiStreetSeedSpot.seed}
+                  />
+                )}
                 {answerSaveNotice}
                 {transitionNotice}
                 </>

@@ -18,10 +18,42 @@ const clean = (value, max, fallback = '') => {
   return text || fallback;
 };
 
+let _timingModulePromise = null;
+async function applyGroupTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res?.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res?.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+    if (!_timingModulePromise) {
+      _timingModulePromise = import('../../../src/utils/trainingApiUtils').catch(() => null);
+    }
+    const mod = await _timingModulePromise;
+    if (mod && typeof mod.withTiming === 'function') {
+      mod.withTiming(res);
+    }
+  }
+}
+
 export default async function handler(req, res) {
   try {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Vary', 'Authorization');
+  await applyGroupTiming(res);
 
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
 

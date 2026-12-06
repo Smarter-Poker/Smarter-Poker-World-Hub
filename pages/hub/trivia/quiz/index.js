@@ -56,11 +56,16 @@ export async function getServerSideProps({ req, query, res }) {
 export default function PublicPokerQuizIndexPage({ topics = [] }) {
     const router = useRouter();
     const [selectedLevel, setSelectedLevel] = useState('All Levels');
+    const [searchQuery, setSearchQuery] = useState('');
 
     const filteredTopics = useMemo(() => {
-        if (selectedLevel === 'All Levels') return topics;
-        return topics.filter((t) => t.educationalLevel === selectedLevel);
-    }, [selectedLevel, topics]);
+        const needle = searchQuery.trim().toLowerCase();
+        return topics.filter((t) => {
+            if (selectedLevel !== 'All Levels' && t.educationalLevel !== selectedLevel) return false;
+            if (!needle) return true;
+            return `${t.title} ${t.heading} ${t.eyebrow} ${t.description}`.toLowerCase().includes(needle);
+        });
+    }, [searchQuery, selectedLevel, topics]);
 
     const handleRandomQuiz = () => {
         const pool = filteredTopics.length > 0 ? filteredTopics : topics;
@@ -78,7 +83,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                 '@type': 'CollectionPage',
                 name: 'Free Interactive Poker Quizzes',
                 url: 'https://smarter.poker/hub/trivia/quiz',
-                description: 'Browse Sixteen Free Five-Question Poker Strategy And Rules Quizzes Covering ICM Bubbles, Pot Odds, GTO Ranges, River Bluff Catching, Cash Games, And WSOP History.',
+                description: `Browse ${topics.length} Free Five-Question Poker Strategy And Rules Quizzes Covering ICM Bubbles, Pot Odds, GTO Ranges, River Bluff Catching, Cash Games, And WSOP History.`,
             },
             {
                 '@type': 'ItemList',
@@ -108,7 +113,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
         <>
             <SEOHead
                 title="Free Poker Quizzes Library"
-                description="Browse Sixteen Free Five-Question Interactive Poker Quizzes Covering ICM Bubbles, Pot Odds, GTO 3-Bet Pots, River Bluff Catching, Cash Games, And Poker Rules."
+                description={`Browse ${topics.length} Free Five-Question Interactive Poker Quizzes Covering ICM Bubbles, Pot Odds, GTO 3-Bet Pots, River Bluff Catching, Cash Games, And Poker Rules.`}
                 canonical="/hub/trivia/quiz"
                 ogImage={ogImageUrl}
                 jsonLd={collectionJsonLd}
@@ -194,6 +199,67 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                             >
                                 Pick A Random Quiz
                             </button>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                            <label htmlFor="quiz-library-search" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' }}>
+                                Search Poker Quiz Topics
+                            </label>
+                            <input
+                                id="quiz-library-search"
+                                type="search"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder={`Search ${topics.length} poker topics (ICM, GTO, overbets, bomb pots)...`}
+                                data-quiz-library-search="true"
+                                style={{
+                                    flex: '1 1 240px',
+                                    minHeight: 44,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
+                                    border: '1px solid #445e77',
+                                    background: '#050607',
+                                    color: '#f2f7ff',
+                                    fontSize: 14,
+                                }}
+                            />
+                            <a
+                                href="/api/trivia/quiz-feed.xml"
+                                data-quiz-rss-feed="true"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '8px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #445e77',
+                                    background: '#050607',
+                                    color: '#86daff',
+                                    fontSize: 13,
+                                    fontWeight: 600,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                RSS Feed
+                            </a>
+                            <a
+                                href="/api/trivia/quiz-feed.json"
+                                data-quiz-json-feed="true"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '8px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #445e77',
+                                    background: '#050607',
+                                    color: '#86daff',
+                                    fontSize: 13,
+                                    fontWeight: 600,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                JSON Feed
+                            </a>
                         </div>
                     </header>
 

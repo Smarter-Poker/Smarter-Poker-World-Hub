@@ -773,8 +773,15 @@ function MessengerPage() {
                 }
             }
         };
+        // visibilitychange and focus arrive together on a tab return; one
+        // reload serves both (each was a forced inbox read).
+        let lastWakeAt = 0;
         const onVisibility = () => {
-            if (document.visibilityState === 'visible' && isOnline()) goOnline();
+            if (document.visibilityState !== 'visible' || !isOnline()) return;
+            const now = Date.now();
+            if (now - lastWakeAt < 1000) return;
+            lastWakeAt = now;
+            goOnline();
         };
         const goOffline = () => setConnectionStatus('disconnected');
         const stopUnreadSync = listenBroadcast('smarter_poker_unread_sync', msg => {
@@ -1227,7 +1234,12 @@ function MessengerPage() {
     // Refresh the same authorized workspace used for initial loading.
     useEffect(() => {
         if (!user?.id) return;
-        const timer = setInterval(() => loadConversationsRef.current?.(user.id), 30000);
+        // Hidden tabs skip the poll (2026-12-05): nothing is on screen, and
+        // returning to the tab already reloads the inbox (goOnline below).
+        const timer = setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
+            loadConversationsRef.current?.(user.id);
+        }, 30000);
         return () => clearInterval(timer);
     }, [workspaceKey]);
 

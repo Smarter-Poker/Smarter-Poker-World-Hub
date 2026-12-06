@@ -39,6 +39,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendPushNotification, getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
+import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -288,15 +289,20 @@ export default async function handler(req, res) {
       }
 
       if (recipients === 0) {
-          // Nothing to send to. Do NOT claim the articles: leaving them
-          // unclaimed means they still go out once someone opts in.
-          log('skipped', { reason: 'no opted-in users', candidates: candidates.length });
+          // Nothing to push to devices, but still notify search engines of newly published stories.
+          const indexNow = await notifyPublishedUrls([
+              ...candidates.map((a) => `/hub/article?id=${encodeURIComponent(a.id)}`),
+              '/hub/news',
+              '/hub/news/archive',
+          ]);
+          log('skipped', { reason: 'no opted-in users', candidates: candidates.length, indexNowOk: indexNow.ok });
           return res.status(200).json({
               success: true,
               dryRun: false,
               pushed: 0,
               recipients: 0,
               articles: [],
+              indexNow,
               message: 'No users have news push notifications enabled - nothing sent.'
           });
       }
@@ -379,12 +385,22 @@ export default async function handler(req, res) {
           log('pushed', { articleId: article.id, delivered, partial: Boolean(sendError) });
       }
 
+      let indexNow = { ok: true, attempted: false, count: 0, timedOut: false };
+      if (pushedArticles.length > 0) {
+          indexNow = await notifyPublishedUrls([
+              ...pushedArticles.map((a) => `/hub/article?id=${encodeURIComponent(a.id)}`),
+              '/hub/news',
+              '/hub/news/archive',
+          ]);
+      }
+
       return res.status(200).json({
           success: failures === 0,
           dryRun: false,
           pushed: pushedArticles.length,
           recipients,
           articles: pushedArticles,
+          indexNow,
           skipped
       });
   } catch (error) {

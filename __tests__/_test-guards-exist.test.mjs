@@ -73,6 +73,7 @@ import './pnm-round5-hardening.law.test.mjs';
 import './pnm-forensic-hardening.law.test.mjs';
 import './pnm-r6-complete-hardening.law.test.mjs';
 import './pnm-phase2-every-page-hardening.law.test.mjs';
+import './pnm-phase3-speed-search-ux-hardening.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -893,6 +894,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
+    '__tests__/seo-indexation-archive-cwv-20261205.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -1294,8 +1296,13 @@ import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
 // /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
 // and dynamic sitemap empty-on-failure 503 guard).
 import './sitemap-indexing-hygiene-20261203.law.test.mjs';
+// 2026-12-05: paginated News & Video Library archive hubs, publish-time IndexNow
+// auto-ping wiring, article editorial depth + CLS dims, and CWV payload hardening.
+import './seo-indexation-archive-cwv-20261205.law.test.mjs';
 // 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
 import './international-phone-verification.test.mjs';
+// 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
+import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

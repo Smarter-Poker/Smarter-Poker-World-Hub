@@ -45,7 +45,10 @@ import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { TableCard } from '../../../../../src/components/sandbox/SandboxPokerTable';
-import { useAcademyPrefs } from '../../../../../src/lib/academy/academyPrefs';
+import {
+  resolveAcademyDeckStyle,
+  useAcademyPrefs,
+} from '../../../../../src/lib/academy/academyPrefs';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   ACADEMY_PHASES,
@@ -136,15 +139,16 @@ function resolveAssessmentKind(examId, mode = '') {
   return null;
 }
 
-function QuestionVisual({ visual, fourColorDeck }) {
+function QuestionVisual({ visual, deckStyle, fourColorDeck }) {
   if (!visual) return null;
+  const activeDeckStyle = deckStyle || (fourColorDeck === false ? '2color' : '4color');
   const renderRow = (codes, label) =>
     Array.isArray(codes) && codes.length > 0 ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {codes.map((card, i) => (
-            <TableCard key={`${card}-${i}`} card={card} deckStyle={fourColorDeck ? '4color' : '2color'} />
+            <TableCard key={`${card}-${i}`} card={card} deckStyle={activeDeckStyle} />
           ))}
         </div>
       </div>
@@ -182,6 +186,7 @@ function QuestionVisual({ visual, fourColorDeck }) {
 export default function AcademyExamPage() {
   const router = useRouter();
   const [prefs] = useAcademyPrefs();
+  const activeDeckStyle = resolveAcademyDeckStyle(prefs);
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
   const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
   const resolved = resolveAssessmentKind(examId, queryMode);
@@ -1290,7 +1295,7 @@ export default function AcademyExamPage() {
                     <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', marginBottom: 14, lineHeight: 1.5 }}>
                       {activeQuestion.prompt}
                     </div>
-                    <QuestionVisual visual={activeQuestion.visual} fourColorDeck={prefs.fourColorDeck} />
+                    <QuestionVisual visual={activeQuestion.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} />
                     <div style={{ display: 'grid', gap: 8 }}>
                       {activeQuestion.options.map((opt, optIdx) => {
                         const selected = answers[activeQuestion.id] === opt.id;
@@ -1422,7 +1427,7 @@ export default function AcademyExamPage() {
                           <span>{isFlagged ? 'Flagged' : 'Flag For Review'}</span>
                         </button>
                       </div>
-                      <QuestionVisual visual={q.visual} fourColorDeck={prefs.fourColorDeck} />
+                      <QuestionVisual visual={q.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} />
                       <div style={{ display: 'grid', gap: 8 }}>
                         {q.options.map((opt) => {
                           const selected = answers[q.id] === opt.id;

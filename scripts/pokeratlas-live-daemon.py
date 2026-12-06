@@ -205,7 +205,6 @@ ROOM_IDENTITY_QUARANTINE_TTL_SECONDS = 7 * 86400
 SWEEP_SLICE_BUDGET_MINUTES = 9
 NO_CASH_CACHE_CONTRACT_VERSION = 2
 SWEEP_STATE_CONTRACT_VERSION = 2
-MIN_VERIFIED_US_ROOMS = 400
 SESSION_REFRESH_MINUTES = 60   # Proactive session refresh (was 90 — too long)
 WATCHDOG_MAX_STALE_MINUTES = 30  # Exit process if no successful save in this many minutes (launchd restarts)
 WATCHDOG_WARMUP_MINUTES = 5    # Grace period after boot before watchdog can kill (prevents boot-loop deaths)
@@ -253,14 +252,17 @@ def _atomic_json_write(path, payload):
         return False
 
 
-# What the last roster read left out, for the cycle record. Written by
-# load_pa_venues; a listed room PokerAtlas has no map entry for is never
-# fetched, and until 2026-12-05 nothing counted it.
-ROSTER_EXCLUSIONS = {'listed_slugs_absent_from_slug_map': 0}
+# What the last roster read refused, for the cycle record. Written by
+# load_pa_venues: one {'slug', 'venue_id', 'reason'} per listed slug that a
+# data-truth rule keeps out of the sweep (a numeric or malformed slug, a slug
+# on the non-US or non-production lists, a room with no usable name). Until
+# 2026-12-05 the roster was the checked-in slug map and a listed slug it
+# lacked was dropped without a count; the directory is now the roster.
+ROSTER_EXCLUSIONS = {'refused': []}
 
 
-def roster_exclusion_reason(quarantined_slugs, absent_from_map):
-    """``cause:n`` pairs for listed rooms this cycle did not collect.
+def roster_exclusion_reason(quarantined_slugs, refused=0):
+    """``cause:n`` pairs for listed slugs this cycle did not collect.
 
     A listed room held in the room identity quarantine is skipped for seven
     days on a healthy cycle. On 2026-12-02 two listed rooms were quarantined
@@ -275,11 +277,168 @@ def roster_exclusion_reason(quarantined_slugs, absent_from_map):
     pairs = []
     quarantined = len(set(quarantined_slugs or ()))
     if quarantined:
-        pairs.append(f'listed_rooms_in_identity_quarantine:{quarantined}')
-    absent = max(0, int(absent_from_map or 0))
-    if absent:
-        pairs.append(f'listed_slugs_absent_from_slug_map:{absent}')
+        pairs.append(f'listed_slugs_in_identity_quarantine:{quarantined}')
+    refused = len(refused) if isinstance(refused, (list, tuple, set)) else max(0, int(refused or 0))
+    if refused:
+        pairs.append(f'listed_slugs_refused:{refused}')
     return ';'.join(pairs)
+
+
+# ── FULL-SWEEP COVERAGE (2026-12-05) ────────────────────────────────────────
+# A cycle reads one slice of the roster and reports on that slice. A collector
+# that kept re-reading the first slice (a checkpoint that never advanced, a
+# roster whose fingerprint changed every cycle, a room pinning the cursor)
+# reported `success` with saved rows every time while the rest of the country
+# went unread. The sweep checkpoint now also carries what each slug of the
+# sweep in flight answered and a summary of the last sweep that reached the
+# end of the roster; every cycle record states that summary, its age, and
+# `overdue` once the age passes FULL_SWEEP_OVERDUE_HOURS. A healthy sweep of
+# ~520 slugs takes five or six 25-minute cycles.
+FULL_SWEEP_OVERDUE_HOURS = 6
+SWEEP_OUTCOME_READ = 'read'                    # page fetched, cash games parsed
+SWEEP_OUTCOME_CATALOG_EMPTY = 'catalog_empty'  # page says it has no cash-game info
+SWEEP_OUTCOME_NO_PAGE = 'no_cash_page'         # 404/410, now or within 7 days
+SWEEP_OUTCOME_QUARANTINED = 'quarantined'      # PokerAtlas answered with another room
+RESOLVED_SWEEP_OUTCOMES = frozenset({
+    SWEEP_OUTCOME_READ, SWEEP_OUTCOME_CATALOG_EMPTY, SWEEP_OUTCOME_NO_PAGE,
+})
+
+
+def _room_key(venue_id, slug):
+    """One listed room, whichever of its slugs is being read."""
+    return f'venue:{venue_id}' if venue_id not in (None, '') else f'slug:{slug}'
+
+
+def _load_sweep_coverage(sweep_state, now):
+    """The coverage record kept beside the sweep cursor, repaired to shape.
+
+    It is carried across a new sweep, a changed roster and an invalid cursor:
+    those reset the cursor, not the memory of the last full sweep.
+    """
+    raw = sweep_state.get('coverage') if isinstance(sweep_state, dict) else None
+    raw = raw if isinstance(raw, dict) else {}
+    coverage = {
+        'tracking_since': now.isoformat(),
+        'last_completed_sweep': None,
+        'in_flight': {'sweep_batch_id': None, 'outcomes': {}},
+        'pinned': None,
+    }
+    try:
+        datetime.fromisoformat(str(raw['tracking_since']).replace('Z', '+00:00'))
+        coverage['tracking_since'] = str(raw['tracking_since'])
+    except (KeyError, ValueError, TypeError):
+        pass
+    last = raw.get('last_completed_sweep')
+    if isinstance(last, dict):
+        try:
+            datetime.fromisoformat(str(last['completed_at']).replace('Z', '+00:00'))
+            coverage['last_completed_sweep'] = last
+        except (KeyError, ValueError, TypeError):
+            pass
+    in_flight = raw.get('in_flight')
+    if isinstance(in_flight, dict) and isinstance(in_flight.get('outcomes'), dict):
+        coverage['in_flight'] = {
+            'sweep_batch_id': in_flight.get('sweep_batch_id'),
+            'outcomes': {
+                str(slug): str(outcome)
+                for slug, outcome in in_flight['outcomes'].items()
+            },
+        }
+    pinned = raw.get('pinned')
+    if isinstance(pinned, dict) and pinned.get('slug'):
+        coverage['pinned'] = {
+            'slug': str(pinned['slug']),
+            'since': str(pinned.get('since') or now.isoformat()),
+            'cycles': max(1, int(pinned.get('cycles') or 1)),
+        }
+    return coverage
+
+
+def _unresolved_rooms(venues, refused, unresolved_slugs):
+    """Listed rooms none of whose slugs can be read, as {room_key: cause}.
+
+    A room that carries two slugs is resolved when either is; a room is
+    unresolved only when every slug it carries is in ``unresolved_slugs``
+    ({slug: cause}) or was refused by the roster.
+    """
+    rooms = {}
+    for venue in venues:
+        slug = venue['slug']
+        rooms.setdefault(_room_key(venue.get('venue_id'), slug), []).append(
+            unresolved_slugs.get(slug)
+        )
+    for item in refused or ():
+        rooms.setdefault(
+            _room_key(item.get('venue_id'), item.get('slug')), []
+        ).append('refused')
+    return {
+        key: causes[0] for key, causes in rooms.items() if all(causes)
+    }, len(rooms)
+
+
+def _summarize_completed_sweep(
+        venues, refused, outcomes, batch_id, sweep_started_at, completed_at):
+    """What a sweep that reached the end of the roster actually covered."""
+    unresolved_slugs = {}
+    for venue in venues:
+        outcome = outcomes.get(venue['slug'])
+        if outcome not in RESOLVED_SWEEP_OUTCOMES:
+            unresolved_slugs[venue['slug']] = (
+                'quarantined' if outcome == SWEEP_OUTCOME_QUARANTINED
+                else 'not_reached'
+            )
+    unresolved, listed_rooms = _unresolved_rooms(venues, refused, unresolved_slugs)
+    by_cause = {}
+    for cause in unresolved.values():
+        by_cause[cause] = by_cause.get(cause, 0) + 1
+    counts = {}
+    for venue in venues:
+        outcome = outcomes.get(venue['slug'], 'not_reached')
+        counts[outcome] = counts.get(outcome, 0) + 1
+    return {
+        'completed_at': completed_at.isoformat(),
+        'sweep_batch_id': str(batch_id),
+        'sweep_started_at': str(sweep_started_at),
+        'listed_slugs': len(venues) + len(refused or ()),
+        'listed_rooms': listed_rooms,
+        'rooms_checked': listed_rooms - len(unresolved),
+        'rooms_unresolved': len(unresolved),
+        'rooms_unresolved_by_cause': dict(sorted(by_cause.items())),
+        'slugs_by_outcome': dict(sorted(counts.items())),
+        'slugs_refused': len(refused or ()),
+    }
+
+
+def full_sweep_report(coverage, now):
+    """The full-sweep fields of a cycle record, from the coverage record."""
+    last = coverage.get('last_completed_sweep') or None
+    reference = last['completed_at'] if last else coverage['tracking_since']
+    hours = max(0.0, (
+        now - datetime.fromisoformat(str(reference).replace('Z', '+00:00'))
+    ).total_seconds() / 3600)
+    if hours > FULL_SWEEP_OVERDUE_HOURS:
+        status = 'overdue'
+    elif last:
+        status = 'current'
+    else:
+        status = 'awaiting_first_full_sweep'
+    report = {
+        'status': status,
+        'overdue_after_hours': FULL_SWEEP_OVERDUE_HOURS,
+        'hours_since_last_full_sweep': round(hours, 2),
+        'measured_from': 'last_completed_sweep' if last else 'tracking_since',
+        'last_completed_at': last['completed_at'] if last else None,
+        'tracking_since': coverage['tracking_since'],
+    }
+    if last:
+        report.update({
+            key: last.get(key) for key in (
+                'sweep_batch_id', 'sweep_started_at', 'listed_slugs',
+                'listed_rooms', 'rooms_checked', 'rooms_unresolved',
+                'rooms_unresolved_by_cause', 'slugs_by_outcome',
+            )
+        })
+    return report
 
 
 def _venue_map_fingerprint(venues):
@@ -619,16 +778,17 @@ MIN_LISTED_DIRECTORY_SLUGS = 300
 
 
 def _listed_directory_pokeratlas_slugs():
-    """PokerAtlas room slugs of rooms the directory lists, or None.
+    """``{slug: venue_id}`` for every PokerAtlas slug of a listed room, or None.
 
     None means the read failed or looked truncated; the caller then collects
     nothing this cycle rather than collect rooms the directory has retired.
     """
-    slugs, offset, page = set(), 0, 1000
+    rooms, offset, page = {}, 0, 1000
     while True:
         req = urllib.request.Request(
             f'{SUPABASE_URL}/rest/v1/{LISTED_ROOM_SLUG_VIEW}'
-            f'?select=slug&order=slug.asc&limit={page}&offset={offset}',
+            f'?select=venue_id,slug&order=slug.asc,venue_id.asc'
+            f'&limit={page}&offset={offset}',
             headers=SB_HEADERS,
         )
         try:
@@ -643,108 +803,182 @@ def _listed_directory_pokeratlas_slugs():
         for row in rows:
             slug = str((row or {}).get('slug') or '').strip().lower()
             if slug:
-                slugs.add(slug)
+                rooms.setdefault(slug, (row or {}).get('venue_id'))
         if len(rows) < page:
             break
         offset += page
-    if len(slugs) < MIN_LISTED_DIRECTORY_SLUGS:
+    if len(rooms) < MIN_LISTED_DIRECTORY_SLUGS:
         log.error(
-            f'Listed directory read returned {len(slugs)} PokerAtlas rooms '
+            f'Listed directory read returned {len(rooms)} PokerAtlas rooms '
             f'(minimum {MIN_LISTED_DIRECTORY_SLUGS}); refusing a truncated directory'
         )
         return None
-    return slugs
+    return rooms
+
+
+def _listed_directory_room_names(venue_ids):
+    """``{venue_id: name}`` as the directory names these rooms, or None.
+
+    Asked only for the listed rooms the slug map has no label for. None means
+    the read failed; the caller collects nothing rather than publish rows under
+    a name it made up.
+    """
+    ids = sorted({str(venue_id) for venue_id in venue_ids if venue_id not in (None, '')})
+    if any(not re.fullmatch(r'[0-9]+', venue_id) for venue_id in ids):
+        log.error(f'{ERROR_SUPABASE}: listed directory returned a non-numeric venue id')
+        return None
+    names = {}
+    for start in range(0, len(ids), 150):
+        chunk = ids[start:start + 150]
+        req = urllib.request.Request(
+            f'{SUPABASE_URL}/rest/v1/poker_venues'
+            f'?select=id,name&id=in.({",".join(chunk)})&limit={len(chunk)}',
+            headers=SB_HEADERS,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                rows = json.loads(response.read() or b'[]')
+        except Exception as exc:
+            log.error(f'{ERROR_SUPABASE}: listed room name read failed: {exc}')
+            return None
+        if not isinstance(rows, list):
+            log.error(f'{ERROR_SUPABASE}: listed room name read returned no row array')
+            return None
+        for row in rows:
+            if isinstance(row, dict) and row.get('id') is not None:
+                names[str(row['id'])] = normalize_venue_label(row.get('name'))
+    return names
+
+
+def _slug_map_labels():
+    """PokerAtlas's own label and discovery region per slug, where the map has
+    a clean one. ``{slug: entry}`` in map order; empty when there is no map.
+
+    The map is a discovery crawl of PokerAtlas region pages (2026-08-29). It
+    is labels only: it never decides whether a listed room is read. Its entry
+    for a room can be an activity-feed caption captured by that crawl
+    (``texas-card-house-dallas`` is "brian7677 favorited Texas Card House
+    Dallas about a minute ago"); such an entry is no label, and the room is
+    then named as the directory names it.
+    """
+    slug_map_file = BASE_DIR / 'data' / 'pokeratlas-slug-map.json'
+    try:
+        with open(slug_map_file) as f:
+            entries = json.load(f).get('venues', [])
+    except Exception as exc:
+        log.warning(
+            f'  PokerAtlas slug map not usable ({exc}); every listed room is '
+            'named as the directory names it'
+        )
+        return {}
+    labels = {}
+    for raw in entries if isinstance(entries, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        slug = str(raw.get('slug') or '').strip().lower()
+        name = normalize_venue_label(raw.get('name'))
+        if not slug or slug in labels or not name or is_noise_venue_label(name):
+            continue
+        labels[slug] = {**raw, 'slug': slug, 'name': name}
+    return labels
 
 
 def load_pa_venues():
-    """Return the canonical US room entries from the PokerAtlas slug map.
+    """Return one entry per PokerAtlas slug of a listed room: the roster.
 
-    Older discovery runs captured every ``/poker-room/*`` link inside a card,
-    including numeric "View Live Info / Wait List Registration" CTAs, and
-    followed global navigation into Canada and the Caribbean. Those artifacts
-    generated hundreds of current rows under one fake venue name. Runtime
-    validation keeps a stale map from reintroducing them while the discovery
-    producer is repaired independently.
+    THE DIRECTORY IS THE ROSTER (2026-12-05). Until then a listed room was
+    read only if its slug also had an entry in ``data/pokeratlas-slug-map.json``,
+    a discovery crawl from 2026-08-29 shipped with each release. On 2026-12-05
+    the directory listed 520 slugs and the collector read 471: 46 slugs the
+    crawl never saw (Binion's, Sahara, The D, Prime Social, Texas Card House
+    Austin, ...) and 3 whose map name was an activity-feed caption (Texas Card
+    House Dallas, Encore Boston Harbor, Chasers Salem). None was fetched, none
+    was recorded as having no page, and nothing counted them before that day.
+
+    A room's page is ``/poker-room/<slug>/cash-games``: the slug is all a
+    fetch needs. What the map supplied beyond that was a display name and a
+    discovery region. Both are now optional labels (``_slug_map_labels``); a
+    listed slug without one is named as the directory names it. Every listed
+    slug is therefore fetched and ends each sweep with an answer: rows, an
+    explicit no-cash-games page, a 404/410, or an identity quarantine.
+
+    The data-truth refusals stay: a numeric or malformed slug, a slug on the
+    non-production or non-US lists, a map region outside the US. Each refused
+    slug is named in ROSTER_EXCLUSIONS and counted in every cycle record.
+
+    Order: slugs the map labels, in map order (unchanged from the map-driven
+    sweep), then the rest by slug.
     """
-    slug_map_file = BASE_DIR / 'data' / 'pokeratlas-slug-map.json'
-    if not slug_map_file.exists():
-        log.error(f'🚨 Slug map missing at {slug_map_file}')
-        return []
+    ROSTER_EXCLUSIONS['refused'] = []
     try:
-        with open(slug_map_file) as f:
-            data = json.load(f)
-        listed_slugs = _listed_directory_pokeratlas_slugs()
-        if listed_slugs is None:
+        listed = _listed_directory_pokeratlas_slugs()
+        if listed is None:
             return []
-        us_rooms = []
-        seen = set()
-        eligible_identity_rows = 0
-        rejected_noise = 0
-        rejected_non_us = 0
-        for raw in data.get('venues', []):
-            slug = str(raw.get('slug') or '').strip().lower()
-            name = normalize_venue_label(raw.get('name'))
+        if not isinstance(listed, dict):
+            listed = {slug: None for slug in listed}
+        labels = _slug_map_labels()
+        refused = []
+        admitted = []
+        for slug in sorted(listed):
+            label = labels.get(slug)
             if (
                 not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug)
                 or slug.isdigit()
                 or slug in NON_PRODUCTION_POKERATLAS_VENUE_SLUGS
-                or is_noise_venue_label(name)
             ):
-                rejected_noise += 1
-                continue
-            if (
-                _map_region_slug(raw) in NON_US_POKERATLAS_REGION_SLUGS
-                or slug in NON_US_POKERATLAS_VENUE_SLUGS
+                reason = 'not_a_room_slug'
+            elif (
+                slug in NON_US_POKERATLAS_VENUE_SLUGS
+                or (label and _map_region_slug(label) in NON_US_POKERATLAS_REGION_SLUGS)
             ):
-                rejected_non_us += 1
+                reason = 'non_us_room'
+            else:
+                admitted.append(slug)
                 continue
-            eligible_identity_rows += 1
-            if not (
-                is_verified_us_location(raw)
-                or slug in listed_slugs
-                or _map_region_slug(raw) in US_POKERATLAS_REGION_SLUGS
-            ):
-                rejected_non_us += 1
-                continue
-            if slug in seen:
-                continue
-            seen.add(slug)
-            us_rooms.append({**raw, 'slug': slug, 'name': name})
-        if rejected_noise or rejected_non_us:
-            log.warning(
-                f'  Slug-map quarantine: {rejected_noise} navigation artifacts and '
-                f'{rejected_non_us} non-US or country-unverified venues rejected; '
-                f'{len(us_rooms)} verified US rooms remain'
+            refused.append({'slug': slug, 'venue_id': listed[slug], 'reason': reason})
+
+        unlabelled = [slug for slug in admitted if slug not in labels]
+        directory_names = {}
+        if unlabelled:
+            directory_names = _listed_directory_room_names(
+                [listed[slug] for slug in unlabelled]
             )
-        # The truncation gate measures the map itself, before the directory
-        # narrows it: a complete map with a smaller directory is not truncated.
-        coverage_ratio = (
-            len(us_rooms) / eligible_identity_rows if eligible_identity_rows else 0
+            if directory_names is None:
+                return []
+        admitted_slugs = set(admitted)
+        roster = [
+            {**labels[slug], 'venue_id': listed[slug], 'roster_source': 'slug_map_label'}
+            for slug in labels if slug in admitted_slugs
+        ]
+        for slug in unlabelled:
+            name = directory_names.get(str(listed[slug])) or ''
+            if not name or is_noise_venue_label(name):
+                refused.append({
+                    'slug': slug, 'venue_id': listed[slug],
+                    'reason': 'no_directory_name',
+                })
+                continue
+            roster.append({
+                'slug': slug, 'name': name, 'venue_id': listed[slug],
+                'roster_source': 'directory',
+            })
+        refused.sort(key=lambda item: item['slug'])
+        ROSTER_EXCLUSIONS['refused'] = refused
+        if refused:
+            log.warning(
+                f'  Roster: {len(refused)} listed PokerAtlas slug(s) refused and '
+                'not collected: '
+                + ', '.join(f"{item['slug']} ({item['reason']})" for item in refused[:20])
+            )
+        from_directory = sum(1 for room in roster if room['roster_source'] == 'directory')
+        log.info(
+            f'  Roster: {len(roster)} listed slugs to read '
+            f'({len(roster) - from_directory} labelled by the slug map, '
+            f'{from_directory} named by the directory)'
         )
-        if len(us_rooms) < MIN_VERIFIED_US_ROOMS or coverage_ratio < 0.80:
-            log.error(
-                f'PokerAtlas registry coverage gate failed: {len(us_rooms)} verified '
-                f'US rooms from {eligible_identity_rows} eligible identities '
-                f'({coverage_ratio:.1%}); refusing a potentially truncated map'
-            )
-            return []
-        clean = [room for room in us_rooms if room['slug'] in listed_slugs]
-        unlisted = len(us_rooms) - len(clean)
-        absent = len(listed_slugs - {room['slug'] for room in us_rooms})
-        ROSTER_EXCLUSIONS['listed_slugs_absent_from_slug_map'] = absent
-        if absent:
-            log.warning(
-                f'  Directory filter: {absent} listed PokerAtlas slugs have no '
-                'slug-map entry and are not collected'
-            )
-        if unlisted:
-            log.warning(
-                f'  Directory filter: {unlisted} PokerAtlas rooms are not listed in '
-                f'the directory and are not collected; {len(clean)} listed rooms remain'
-            )
-        return clean
+        return roster
     except Exception as e:
-        log.error(f'🚨 Failed to load slug map: {e}')
+        log.error(f'🚨 Failed to build the roster from the listed directory: {e}')
         return []
 
 # ============================================================
@@ -1165,12 +1399,25 @@ def _pokeratlas_room_response_identity(requested_url, expected_slug,
             canonical_urls.append(attrs['href'])
         if prop == 'og:url' and attrs.get('content'):
             canonical_urls.append(attrs['content'])
+    canonical_names_this_page = False
     for canonical in canonical_urls:
         path = urllib.parse.urlparse(
             urllib.parse.urljoin(requested_url, canonical)
         ).path.rstrip('/')
         if path not in (expected_path, f'/poker-room/{expected_slug}'):
             return False, 'canonical_room_path_mismatch'
+        canonical_names_this_page = canonical_names_this_page or path == expected_path
+    if canonical_names_this_page:
+        # PokerAtlas's own statement of which page this is, as source-owned as
+        # the redirect evidence the quarantine trusts. A challenge or error
+        # page carries no canonical link for a room's cash-games path. Before
+        # this, a real page was accepted only if its title or h1 repeated
+        # three quarters of the words we hold for the room, and PokerAtlas
+        # shortens: /poker-room/offsuit-poker-lounge-houston is titled
+        # "Offsuit Houston, TX Cash Game Information" under the h1 "Offsuit
+        # Poker Lounge" (fetched 2026-12-05). That room would have failed the
+        # wording test on every cycle and held the sweep cursor for good.
+        return True, 'canonical_room_path_matched'
 
     candidates = []
     for tag_name in ('title', 'h1'):
@@ -1196,30 +1443,42 @@ def _pokeratlas_room_response_identity(requested_url, expected_slug,
         if attrs.get('property', '').lower() in ('og:title', 'twitter:title'):
             candidates.append(attrs.get('content', ''))
 
-    expected_tokens = {
-        token for token in re.sub(
-            r'[^a-z0-9 ]', ' ', str(expected_name or '').lower(),
-        ).split()
-        if len(token) >= 3 and token not in {
-            'the', 'and', 'casino', 'poker', 'room', 'hotel', 'resort', 'club',
-        }
-    }
-    if not expected_tokens:
-        expected_tokens = {
-            token for token in expected_slug.replace('-', ' ').split()
+    # No canonical link: fall back to the page's wording. Two witnesses for
+    # "this page is the requested room": the name we hold for it and the
+    # words of its PokerAtlas slug. Either is enough. The name
+    # used to be the only one, with the slug as a stand-in when it was blank;
+    # that was safe while every name was PokerAtlas's own (the slug map). A
+    # room read straight from the directory carries the directory's name,
+    # which need not be PokerAtlas's wording ("Revo Casino Lebanon" at
+    # /poker-room/lebanon-poker-room), and a body-only mismatch pins the
+    # sweep cursor on that room for good. The slug is PokerAtlas's own.
+    def _identity_tokens(text):
+        return {
+            token for token in re.sub(r'[^a-z0-9 ]', ' ', str(text or '').lower()).split()
             if len(token) >= 3 and token not in {
                 'the', 'and', 'casino', 'poker', 'room', 'hotel', 'resort', 'club',
             }
         }
-    required = 1 if len(expected_tokens) == 1 else max(
-        2, (len(expected_tokens) * 3 + 3) // 4,
-    )
+
+    witnesses = [
+        tokens for tokens in (
+            _identity_tokens(expected_name),
+            _identity_tokens(expected_slug.replace('-', ' ')),
+        ) if tokens
+    ]
     for candidate in candidates:
-        candidate_tokens = set(re.sub(
-            r'[^a-z0-9 ]', ' ', normalize_venue_label(candidate).lower(),
-        ).split())
-        if len(expected_tokens & candidate_tokens) >= required:
-            return True, 'matched'
+        label = normalize_venue_label(candidate).lower()
+        # "Binion's" is `binions` in a slug and `binion s` once punctuation
+        # becomes a space; read the page's wording both ways.
+        candidate_tokens = set(re.sub(r'[^a-z0-9 ]', ' ', label).split()) | set(
+            re.sub(r'[^a-z0-9 ]', ' ', re.sub(r"['\u2019`]", '', label)).split()
+        )
+        for expected_tokens in witnesses:
+            required = 1 if len(expected_tokens) == 1 else max(
+                2, (len(expected_tokens) * 3 + 3) // 4,
+            )
+            if len(expected_tokens & candidate_tokens) >= required:
+                return True, 'matched'
     return False, 'page_room_identity_mismatch'
 
 
@@ -1821,19 +2080,19 @@ def run_scrape_cycle(mgr):
 
     log.info(f'=== SCRAPE CYCLE #{mgr.total_cycles + 1} ===')
 
-    # Load all venues from slug map
+    # The roster: every PokerAtlas slug of a listed room (load_pa_venues).
     map_venues = load_pa_venues()
-    log.info(f'Loaded {len(map_venues)} venues from slug map...')
+    log.info(f'Loaded {len(map_venues)} listed slugs from the directory...')
 
     if not map_venues:
         mgr.consecutive_failures += 1
-        log.error('No publishable US venues remain in the PokerAtlas slug map')
+        log.error('The listed directory gave no roster this cycle; nothing is collected')
         write_heartbeat('no_output', {
             'cycle': mgr.total_cycles + 1,
             'records_saved': 0,
             'records_attempted': 0,
             'run_status': RUN_FAILED,
-            'status_reason': 'empty_or_invalid_slug_map',
+            'status_reason': 'listed_directory_roster_unavailable',
             'consecutive_failures': mgr.consecutive_failures,
         })
         return {'records_saved': 0, 'healthy_progress': False, 'run_status': RUN_FAILED}
@@ -1943,6 +2202,13 @@ def run_scrape_cycle(mgr):
         sweep_had_catalog_data = sweep_state['had_catalog_data']
         sweep_had_persisted_rows = sweep_state['had_persisted_rows']
 
+    # What this sweep has answered so far, and the last sweep that finished.
+    # Carried across a reset cursor; the per-slug answers belong to one batch.
+    refused_slugs = list(ROSTER_EXCLUSIONS.get('refused') or ())
+    coverage = _load_sweep_coverage(sweep_state, cycle_start)
+    if coverage['in_flight'].get('sweep_batch_id') != batch_id:
+        coverage['in_flight'] = {'sweep_batch_id': batch_id, 'outcomes': {}}
+
     # Persist the in-flight identity before any fetch or database mutation.
     # A crash after an upsert then replays the same cursor and deterministic IDs.
     in_flight_state = {
@@ -1957,6 +2223,7 @@ def run_scrape_cycle(mgr):
         'had_catalog_data': sweep_had_catalog_data,
         'had_persisted_rows': sweep_had_persisted_rows,
         'updated': cycle_start.isoformat(),
+        'coverage': coverage,
     }
     if not _atomic_json_write(sweep_file, in_flight_state):
         mgr.consecutive_failures += 1
@@ -2026,6 +2293,9 @@ def run_scrape_cycle(mgr):
     # this cycle's slice of the sweep reached it.
     quarantined_slugs = set(proven_identity_tombstones)
     first_failed_index = None
+    # slug -> answer for the slugs this slice got past; merged into the
+    # sweep's coverage only when the slice's rows are confirmed written.
+    slice_outcomes = {}
 
     consecutive_region_failures = 0
     # False whenever the loop stops before the END of the venue list. It gates
@@ -2077,6 +2347,7 @@ def run_scrape_cycle(mgr):
             # excluded until the bounded proof expires or the map changes.
             skipped += 1
             identity_tombstoned += 1
+            slice_outcomes[slug] = SWEEP_OUTCOME_QUARANTINED
             continue
         
         # Check cache (expire after 7 days)
@@ -2084,6 +2355,7 @@ def run_scrape_cycle(mgr):
             if now_ts - nocash_cache[slug] < 7 * 86400:
                 skipped += 1
                 no_page += 1
+                slice_outcomes[slug] = SWEEP_OUTCOME_NO_PAGE
                 continue
             else:
                 del nocash_cache[slug]
@@ -2113,6 +2385,7 @@ def run_scrape_cycle(mgr):
                 break
             identity_quarantined += 1
             quarantined_slugs.add(slug)
+            slice_outcomes[slug] = SWEEP_OUTCOME_QUARANTINED
             skipped += 1
             consecutive_region_failures = 0
             log.error(
@@ -2129,6 +2402,7 @@ def run_scrape_cycle(mgr):
             skipped += 1
             no_page += 1
             consecutive_region_failures = 0
+            slice_outcomes[slug] = SWEEP_OUTCOME_NO_PAGE
             continue
 
         if html == 'REDIRECT':
@@ -2170,6 +2444,7 @@ def run_scrape_cycle(mgr):
                 skipped += 1
                 catalog_empty += 1
                 consecutive_region_failures = 0
+                slice_outcomes[slug] = SWEEP_OUTCOME_CATALOG_EMPTY
                 log.info(
                     f'  Catalog empty: {slug} explicitly has no PokerAtlas '
                     'cash-game information; advancing without a live-zero claim'
@@ -2201,6 +2476,7 @@ def run_scrape_cycle(mgr):
             break
         else:
             all_venues.extend(venues)
+            slice_outcomes[slug] = SWEEP_OUTCOME_READ
             if slug in nocash_cache:
                 del nocash_cache[slug]
                 
@@ -2432,6 +2708,24 @@ def run_scrape_cycle(mgr):
         )
         sweep_had_catalog_data = sweep_had_catalog_data or bool(all_venues)
         sweep_had_persisted_rows = sweep_had_persisted_rows or saved > 0
+        coverage['in_flight']['outcomes'].update(slice_outcomes)
+
+    # The room the cursor is held on, and for how many cycles running. A
+    # sweep cannot finish while one room keeps failing, so it is named.
+    if sweep_phase == 'scan':
+        pinned_slug = (
+            venues_to_scrape[first_failed_index]['slug']
+            if first_failed_index is not None else None
+        )
+        previous_pin = coverage.get('pinned') or {}
+        if pinned_slug is None:
+            coverage['pinned'] = None
+        elif previous_pin.get('slug') == pinned_slug:
+            coverage['pinned'] = {**previous_pin, 'cycles': previous_pin['cycles'] + 1}
+        else:
+            coverage['pinned'] = {
+                'slug': pinned_slug, 'since': cycle_start.isoformat(), 'cycles': 1,
+            }
 
     sweep_state_write_ok = True
     cleanup_ready = sweep_phase == 'cleanup'
@@ -2439,6 +2733,13 @@ def run_scrape_cycle(mgr):
         # The cleanup marker must reach disk before deletion. If the process is
         # killed after DELETE but before reset, the next cycle safely repeats
         # cleanup for the same completed sweep instead of starting a new batch.
+        # Reaching the end of the roster with every slice written is the full
+        # sweep; its summary is committed in the same write as the marker.
+        previous_completed_sweep = coverage['last_completed_sweep']
+        coverage['last_completed_sweep'] = _summarize_completed_sweep(
+            venues_to_scrape, refused_slugs, coverage['in_flight']['outcomes'],
+            batch_id, sweep_started_at, datetime.now(timezone.utc),
+        )
         cleanup_ready = _atomic_json_write(sweep_file, {
             'version': SWEEP_STATE_CONTRACT_VERSION,
             'map_fingerprint': map_fingerprint,
@@ -2451,8 +2752,10 @@ def run_scrape_cycle(mgr):
             'had_catalog_data': sweep_had_catalog_data,
             'had_persisted_rows': sweep_had_persisted_rows,
             'updated': datetime.now(timezone.utc).isoformat(),
+            'coverage': coverage,
         })
         if not cleanup_ready:
+            coverage['last_completed_sweep'] = previous_completed_sweep
             sweep_state_write_ok = False
             write_blocked = True
 
@@ -2478,6 +2781,7 @@ def run_scrape_cycle(mgr):
             if stale_cleanup_ok:
                 log.info('  🧹 Stale PokerAtlas rows cleared after complete sweep')
                 next_batch_id = str(uuid.uuid4())
+                coverage['in_flight'] = {'sweep_batch_id': next_batch_id, 'outcomes': {}}
                 if not _atomic_json_write(sweep_file, {
                     'version': SWEEP_STATE_CONTRACT_VERSION,
                     'map_fingerprint': map_fingerprint,
@@ -2490,6 +2794,7 @@ def run_scrape_cycle(mgr):
                     'had_catalog_data': False,
                     'had_persisted_rows': False,
                     'updated': datetime.now(timezone.utc).isoformat(),
+                    'coverage': coverage,
                 }):
                     sweep_state_write_ok = False
                     log.error(
@@ -2520,6 +2825,7 @@ def run_scrape_cycle(mgr):
             'had_catalog_data': sweep_had_catalog_data,
             'had_persisted_rows': sweep_had_persisted_rows,
             'updated': datetime.now(timezone.utc).isoformat(),
+            'coverage': coverage,
         }):
             sweep_state_write_ok = False
             write_blocked = True
@@ -2567,11 +2873,46 @@ def run_scrape_cycle(mgr):
         maintenance=bool(maintenance_reason),
         status_reason=(valid_empty_reason or progress_reason or maintenance_reason or ''),
     )
-    absent_from_map = ROSTER_EXCLUSIONS.get('listed_slugs_absent_from_slug_map', 0)
-    roster_reason = roster_exclusion_reason(quarantined_slugs, absent_from_map)
-    if roster_reason:
+    # Coverage of the roster, stated on every cycle record. None of it changes
+    # run_status: this cycle's writes are judged above, the sweep here.
+    unresolved_now = {slug: 'quarantined' for slug in quarantined_slugs}
+    if coverage.get('pinned'):
+        unresolved_now.setdefault(coverage['pinned']['slug'], 'erroring')
+    unresolved_rooms, listed_rooms = _unresolved_rooms(
+        venues_to_scrape, refused_slugs, unresolved_now,
+    )
+    unresolved_by_cause = {}
+    for cause in unresolved_rooms.values():
+        unresolved_by_cause[cause] = unresolved_by_cause.get(cause, 0) + 1
+    full_sweep = full_sweep_report(coverage, datetime.now(timezone.utc))
+    full_sweep['in_flight'] = {
+        'sweep_batch_id': coverage['in_flight'].get('sweep_batch_id'),
+        'slugs_answered': len(coverage['in_flight']['outcomes']),
+        'of_listed_slugs': len(venues_to_scrape),
+        'pinned': coverage.get('pinned'),
+    }
+    coverage_fields = {
+        'listed_slugs': len(venues_to_scrape) + len(refused_slugs),
+        'listed_rooms': listed_rooms,
+        'listed_rooms_unresolved': len(unresolved_rooms),
+        'listed_rooms_unresolved_by_cause': dict(sorted(unresolved_by_cause.items())),
+        'listed_slugs_refused': refused_slugs,
+        'roster_from_directory_only': sum(
+            1 for v in venues_to_scrape if v.get('roster_source') == 'directory'
+        ),
+        'full_sweep': full_sweep,
+    }
+    coverage_reason = ';'.join(filter(None, (
+        roster_exclusion_reason(quarantined_slugs, refused_slugs),
+        f'listed_rooms_unresolved:{len(unresolved_rooms)}' if unresolved_rooms else '',
+        (
+            f"full_sweep_overdue_hours:{int(full_sweep['hours_since_last_full_sweep'])}"
+            if full_sweep['status'] == 'overdue' else ''
+        ),
+    )))
+    if coverage_reason:
         outcome['status_reason'] = ';'.join(filter(None, (
-            str(outcome.get('status_reason') or '').strip(), roster_reason,
+            str(outcome.get('status_reason') or '').strip(), coverage_reason,
         )))
 
     # Save confirmed-output metrics to Supabase for monitoring dashboard.
@@ -2619,7 +2960,7 @@ def run_scrape_cycle(mgr):
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
         'identity_quarantine_slugs': sorted(quarantined_slugs),
-        'listed_slugs_absent_from_slug_map': absent_from_map,
+        **coverage_fields,
         'total_records_saved': saved,
         'write_blocked': write_blocked,
         'sweep_state_write_ok': sweep_state_write_ok,
@@ -2698,7 +3039,7 @@ def run_scrape_cycle(mgr):
         'identity_quarantined': identity_quarantined,
         'identity_tombstoned': identity_tombstoned,
         'identity_quarantine_slugs': sorted(quarantined_slugs),
-        'listed_slugs_absent_from_slug_map': absent_from_map,
+        **coverage_fields,
         'fetch_ok': fetch_ok,
         'no_page': no_page,
         'catalog_empty': catalog_empty,

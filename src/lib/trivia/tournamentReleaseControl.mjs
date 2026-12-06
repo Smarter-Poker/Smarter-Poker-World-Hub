@@ -31,8 +31,18 @@ export function rejectUnavailableTriviaTournament(res) {
     });
 }
 
-export function triviaTournamentPageReleaseResult(env = {}) {
-    if (areTriviaTournamentsReleased(env)) return { props: {} };
+export const TRIVIA_SSR_EDGE_CACHE_HEADER = 'public, s-maxage=60, stale-while-revalidate=300';
+
+export function triviaTournamentPageReleaseResult(env = {}, res = null) {
+    if (areTriviaTournamentsReleased(env)) {
+        if (res && typeof res.setHeader === 'function') {
+            res.setHeader('Cache-Control', TRIVIA_SSR_EDGE_CACHE_HEADER);
+        }
+        return { props: {} };
+    }
+    if (res && typeof res.setHeader === 'function') {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    }
     return {
         redirect: {
             destination: '/hub/trivia',

@@ -42,6 +42,16 @@ export const STUDY_GROUP_ICONS = Object.freeze({
   BackArrowIcon,
 });
 
+function neutralizeCsvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const cleaned = raw.replace(/[\r\n]+/g, ' ').trim();
+  const safe = /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
+  if (/[",]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
 export default function StudyGroupRoom() {
   const router = useRouter();
   const { roomId } = router.query;
@@ -173,6 +183,73 @@ export default function StudyGroupRoom() {
     } catch {
       setPracticeCopyStatus('failed');
     }
+  };
+
+  const handleExportWeeklyCoachReport = () => {
+    const header = [
+      'Room',
+      'Assignment Title',
+      'Game ID',
+      'Street',
+      'Position',
+      'Target Hands',
+      'Member',
+      'Completion Status',
+      'Accuracy Pct',
+      'EV Burn-Down (BB/100)',
+      'Created At',
+    ];
+    const rows = [header.map(neutralizeCsvCell).join(',')];
+    const roomName = group?.name || (roomId ? String(roomId) : 'Open Study Room');
+    if (assignments.length === 0) {
+      rows.push([
+        roomName,
+        assignTitle || 'Coach Assigned Drill Pack',
+        assignGameId,
+        assignStreet,
+        assignPosition,
+        assignHands,
+        'Group Summary',
+        'No Assignments Yet',
+        '',
+        '',
+        new Date().toISOString(),
+      ].map(neutralizeCsvCell).join(','));
+    } else {
+      for (const item of assignments) {
+        const statuses = Array.isArray(item.memberStatuses) && item.memberStatuses.length > 0
+          ? item.memberStatuses
+          : [{ name: 'All Group Members', completed: false, accuracyPct: null, evBurnDownBb100: null }];
+        for (const ms of statuses) {
+          rows.push([
+            roomName,
+            item.title || 'Coach Assigned Drill Pack',
+            item.gameId || '',
+            item.street || '',
+            item.position || '',
+            item.handCount || 15,
+            ms.name || 'Member',
+            ms.completed ? 'Completed' : 'Pending',
+            ms.accuracyPct !== null && ms.accuracyPct !== undefined ? ms.accuracyPct : '',
+            ms.evBurnDownBb100 !== null && ms.evBurnDownBb100 !== undefined ? ms.evBurnDownBb100 : '',
+            item.createdAt || '',
+          ].map(neutralizeCsvCell).join(','));
+        }
+      }
+    }
+    const csvContent = `${rows.join('\n')}\n`;
+    if (typeof window !== 'undefined') {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `smarter-poker-weekly-coach-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+    setAssignNotice('Exported Weekly Coach Report (.csv) With Formula Protection.');
   };
 
   useEffect(() => {
@@ -415,6 +492,14 @@ export default function StudyGroupRoom() {
                 data-assign-drill-pack-btn="true"
               >
                 {assignBusy ? 'Minting Signed Pack...' : 'Assign Signed Drill Pack'}
+              </button>
+              <button
+                type="button"
+                className="sd-button"
+                data-coach-weekly-report="true"
+                onClick={handleExportWeeklyCoachReport}
+              >
+                Export Weekly Coach Report (CSV)
               </button>
               {assignNotice && (
                 <span role="status" className={st.small} style={{ color: '#6ee7b7' }}>

@@ -127,5 +127,101 @@
       "Change your king of diamonds to the king of spades. The board stays the same. Which five cards can you use now?",
       "Use your ace and king of spades with the queen, jack, and nine of spades from the board. Two private plus three shared makes a legal ace-high flush."
     ]
+  },
+  {
+    "slug": "poker-formats-and-goals",
+    "title": "Cash tables, tournaments, and good decisions",
+    "lessons": [
+      "lesson-1-1-1",
+      "lesson-1-1-4",
+      "lesson-1-1-5"
+    ],
+    "seconds": 38,
+    "transcript": [
+      "Every Hold'em game uses fifty-two cards across four equal suits, ranked from two up to ace.",
+      "Players stack chips in neat columns of twenty so anyone at the table can count a stack at a glance.",
+      "At a cash table, chips equal fixed play-stack units, blinds stay constant, and you may leave after any hand.",
+      "In a tournament, everyone buys a starting stack and blinds rise on a schedule until one winner holds every chip.",
+      "Under the table-stakes rule, you can never lose more in one hand than the stack on the felt when the deal starts.",
+      "Anyone can get lucky in one deal, so poker rewards calm, repeatable good decisions over single-hand results."
+    ]
+  },
+  {
+    "slug": "hand-rankings-ladder",
+    "title": "The ten poker hands and counterfeit boards",
+    "lessons": [
+      "lesson-1-2-1",
+      "lesson-1-2-2",
+      "lesson-1-2-5"
+    ],
+    "seconds": 40,
+    "transcript": [
+      "Hold'em ranks ten five-card hand categories from high card at the bottom up to a royal flush at the top.",
+      "A flush beats a straight because making five cards of one suit is rarer than connecting five ranks in a row.",
+      "An ace can act as one in an ace-to-five wheel or sit high above a king, but a straight can never wrap around.",
+      "Suits never break ties in Hold'em, so two players holding the exact same straight or same-rank flush split the pot.",
+      "On a double-paired board of king, king, seven, seven, ace, there is no three-pair hand, so pocket fives get counterfeited.",
+      "Against ace-two on that same board, ace-two pairs the ace for aces and kings, beating your counterfeited fives."
+    ]
+  },
+  {
+    "slug": "six-max-positions",
+    "title": "Six seats and the power of acting last",
+    "lessons": [
+      "lesson-1-4-1",
+      "lesson-1-4-3",
+      "lesson-1-4-4",
+      "lesson-1-4-5"
+    ],
+    "seconds": 40,
+    "transcript": [
+      "At a six-max table, find the dealer button first. Moving clockwise sit the small blind, big blind, under the gun, hijack, and cutoff.",
+      "Before the flop, under the gun acts first with five unseen hands behind, so early seats require strong starting cards.",
+      "Next clockwise sit hijack and cutoff, where fewer players remain behind and you can open more playable hands.",
+      "After the flop, the blinds act first while cutoff and button act last on the flop, turn, and river.",
+      "Acting last lets you watch everyone else check or bet before risking an extra chip.",
+      "Each new deal moves the button one seat clockwise, giving every player an equal turn in every position."
+    ]
+  },
+  {
+    "slug": "table-talk-decoded",
+    "title": "Plain-English table talk from deal to river",
+    "lessons": [
+      "lesson-2-1-1",
+      "lesson-2-1-2",
+      "lesson-2-1-3",
+      "lesson-2-1-4",
+      "lesson-2-1-5"
+    ],
+    "seconds": 42,
+    "transcript": [
+      "Table shorthand starts with your cards: king-queen suited shares one suit, while king-queen offsuit mixes two suits.",
+      "Before the flop, calling the big blind is a limp, under the gun raising first is an open, and a re-raise is a three-bet.",
+      "A flop of king, seven, two in three suits is rainbow and dry, while jack, ten, eight with two hearts is wet.",
+      "When the preflop raiser bets again on the flop, players call that follow-up wager a continuation bet, or c-bet.",
+      "When the pot is already huge compared to your last few chips, you are pot-committed because calling costs very little more.",
+      "Folded cards go into the muck, and losing kings to aces is called a cooler, which is just normal card distribution."
+    ]
+  },
+  {
+    "slug": "etiquette-and-floor-safety",
+    "title": "Clean etiquette, straddles, and calling the floor",
+    "lessons": [
+      "lesson-2-3-1",
+      "lesson-2-3-3",
+      "lesson-2-3-4",
+      "lesson-2-3-5",
+      "lesson-2-4-3",
+      "lesson-2-4-4"
+    ],
+    "seconds": 38,
+    "transcript": [
+      "Act strictly in turn, keep large chips visible in front, and rest a chip protector on your cards.",
+      "Follow one-player-to-a-hand silence during multiway pots, never reacting to board cards after you fold.",
+      "At showdown, turn over a winning hand promptly and never slowroll an opponent by hesitating with a winner.",
+      "Online, stay ready while others act and verify the exact chip total on the button before you tap.",
+      "An optional under-the-gun straddle doubles the big blind before cards are dealt, so always ask the dealer local rules.",
+      "Whenever a bet or possible angle-shoot feels unclear, stop moving chips and calmly say Floor, please."
+    ]
   }
 ]

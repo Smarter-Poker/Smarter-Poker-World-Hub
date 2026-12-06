@@ -130,6 +130,7 @@ export default function PokerSeriesDetailPage({ guide, peerGuides = [] }) {
         title={seoTitle}
         description={seoDesc}
         canonical={`/poker-series/guides/${guide.slug}`}
+        ogImage={`/api/og/tool-card?tool=series&title=${encodeURIComponent(`${guide.shortName} Strategy Guide`)}&statLabel=${encodeURIComponent(guide.cityState || 'Major Series')}&statValue=${encodeURIComponent(guide.mainEventBuyIn || 'Tournament Guide')}`}
         jsonLd={jsonLd}
       />
 
@@ -198,6 +199,15 @@ export default function PokerSeriesDetailPage({ guide, peerGuides = [] }) {
             </Link>
             <Link href={SERIES_GUIDES_BASE_PATH} style={styles.crossBtnOutline}>
               All 10 Major Series Guides
+            </Link>
+            <Link href="/hub/poker-series" style={styles.crossBtnOutline}>
+              Live Series Calendar
+            </Link>
+            <Link href="/hub/daily-tournaments" style={styles.crossBtnOutline}>
+              Daily Tournaments
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Poker Near Me Lobby
             </Link>
             <a href={icsFeedPath} style={styles.crossBtnCyan}>
               Download Series .ICS Calendar
@@ -556,7 +566,7 @@ const styles = {
   },
   strategyGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
     gap: '16px',
     marginTop: '14px',
   },
@@ -611,7 +621,7 @@ const styles = {
   },
   peerGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(290px, 100%), 1fr))',
     gap: '12px',
     marginTop: '14px',
   },

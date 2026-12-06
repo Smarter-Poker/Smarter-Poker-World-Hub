@@ -476,3 +476,79 @@ export function buildItineraryIcs(title, events = []) {
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
 }
+
+/**
+ * Compute concise, player-actionable structure & value badges for a tournament row.
+ * Zero-dependency, deterministic, Title Case labels (no em dashes).
+ * Returns at most 3 high-signal badges so cards stay scannable on mobile.
+ */
+export function computeTournamentValueBadges(tournament) {
+  if (!tournament || typeof tournament !== 'object') return [];
+  const badges = [];
+  const seen = new Set();
+  const push = (id, label, tone = 'info') => {
+    if (seen.has(id) || badges.length >= 3) return;
+    seen.add(id);
+    badges.push({ id, label, tone });
+  };
+
+  const name = String(
+    tournament.event_name || tournament.tournament_name || tournament.name || ''
+  ).toLowerCase();
+  const format = String(tournament.format || tournament.structure || '').toLowerCase();
+  const text = `${name} ${format}`;
+
+  // 1. High GTD-to-Buyin Value Ratio (>= 100x guarantee vs buy-in)
+  const gtd = Number(tournament.guaranteed ?? tournament.guarantee ?? 0);
+  const buyin = Number(tournament.buy_in ?? tournament.buyin ?? 0);
+  if (Number.isFinite(gtd) && Number.isFinite(buyin) && buyin > 0 && gtd >= buyin * 100 && gtd >= 10000) {
+    push('high-gtd', 'High GTD Value', 'emerald');
+  }
+
+  // 2. Starting Stack Depth / Pace (Deepstack vs Turbo)
+  const stackInfo = computeStartingStackBBs(tournament.starting_stack);
+  const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
+  const blindMins = Number(tournament.level_duration_minutes) || (blindMatch ? Number.parseInt(blindMatch[1], 10) : null);
+
+  if (/\bsuper\s*turbo\b|\bhyper\b/.test(text)) {
+    push('turbo', 'Hyper Turbo', 'amber');
+  } else if (/\bturbo\b/.test(text) || (blindMins && blindMins <= 15)) {
+    push('turbo', 'Turbo', 'amber');
+  } else if (/\bdeep\s*stack\b|\bmonster\s*stack\b/.test(text) || (stackInfo && stackInfo.bbs >= 200) || (blindMins && blindMins >= 30)) {
+    push('deepstack', 'Deepstack', 'sky');
+  }
+
+  // 3. Bounty / PKO / Mystery Bounty
+  if (/\bmystery\s*bounty\b/.test(text)) {
+    push('bounty', 'Mystery Bounty', 'purple');
+  } else if (/\bpko\b|\bprogressive\b|\bbounty\b|\bknockout\b/.test(text)) {
+    push('bounty', 'Bounty / PKO', 'purple');
+  }
+
+  // 4. Freezeout vs Re-Entry
+  if (/\bfreezeout\b|\bno\s*re[-\s]?entry\b/.test(text)) {
+    push('freezeout', 'Freezeout', 'slate');
+  } else if (/\bre[-\s]?entry\b|\bunlimited\s*re/.test(text)) {
+    push('reentry', 'Re-Entry', 'slate');
+  }
+
+  return badges;
+}
+
+/**
+ * Build a live subscribable webcal:// feed URL for a poker series or selected events.
+ */
+export function buildSeriesItineraryWebcalUrl(seriesId, selectedIds = [], host = 'smarter.poker') {
+  const numericSeries = String(seriesId || '').replace(/[^0-9]/g, '');
+  if (!numericSeries) return null;
+  const params = new URLSearchParams();
+  params.set('series_ids', numericSeries);
+  const cleanIds = (Array.isArray(selectedIds) ? selectedIds : [])
+    .map((id) => String(id ?? '').trim())
+    .filter((id) => /^[a-zA-Z0-9_-]{1,64}$/.test(id))
+    .slice(0, 80);
+  if (cleanIds.length > 0) {
+    params.set('event_ids', cleanIds.join(','));
+  }
+  return buildWebcalFeedUrl(`/api/poker/calendar-feed?${params.toString()}`, host);
+}

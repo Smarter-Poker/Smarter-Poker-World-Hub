@@ -226,7 +226,7 @@ test('PokerAtlas rejects CTA identities and non-US discovery spillover', async (
     readFile(new URL('../supabase/migrations/20260906220000_pnm_scraper_data_truth.sql', import.meta.url), 'utf8'),
   ]);
   assert.match(daemon, /is_noise_venue_label\(name\)/);
-  assert.match(daemon, /_map_region_slug\(raw\) in NON_US_POKERATLAS_REGION_SLUGS/);
+  assert.match(daemon, /_map_region_slug\(label\) in NON_US_POKERATLAS_REGION_SLUGS/);
   assert.match(daemon, /slug in NON_US_POKERATLAS_VENUE_SLUGS/);
   assert.match(daemon, /fallback_venue_slug=slug/);
   assert.match(daemon, /stable_live_row_id\('pokeratlas', batch_id/);

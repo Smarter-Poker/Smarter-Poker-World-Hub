@@ -68,7 +68,77 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       await page.getByRole('heading', { name: 'Your Turn' }).waitFor();
       await page.locator('[data-arena-hero-cards]').waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
-      report.checks.push({ width, accountProgress: true, lessonCount: 100, flopDealt: true, showdownAndReplay: true, practiceTable: true });
+      // The study tools read the signed-in account, and a practice pack opens on the shared table.
+      await page.goto(base + '/hub/training/academy', { waitUntil: 'domcontentloaded' });
+      await activate(page.locator('summary').filter({ hasText: 'Review & Warm Up' }).first());
+      await page.getByText('Mastery Freshness', { exact: false }).first().waitFor();
+      await page.goto(base + '/hub/training/academy/felt-lab?pack=bubble', { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /^Push All-In/ }).waitFor();
+      await page.locator('[data-arena-hero-cards]').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
+      await page.goto(base + '/hub/training/academy/felt-lab?pack=live-rules', { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-arena-hero-cards]').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
+      const packLabRun = await page.evaluate(async () => {
+        const token =
+          JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || '';
+        const res = await fetch('/api/training/academy/lab-run', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            labId: 'felt-lab',
+            mode: 'pack:live-rules',
+            score: 85,
+            handsPlayed: 6,
+            bestStreak: 4,
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        return {
+          status: res.status,
+          ok: Boolean(res.ok && (body?.ok === true || body?.success === true)),
+        };
+      });
+      assert.equal(packLabRun.status, 200);
+      assert.equal(packLabRun.ok, true);
+
+      const failuresBeforeAdmin = report.browserFailures.length;
+      const adminDoc = await page.goto(base + '/admin/academy-analytics', { waitUntil: 'domcontentloaded' });
+      assert.ok(adminDoc && adminDoc.status() < 400, 'Admin Academy Analytics document must render');
+      await page.getByRole('heading', { name: 'Poker Academy Analytics' }).waitFor();
+      const adminAnalyticsStatus = await page.evaluate(async () => {
+        const token =
+          JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || '';
+        const res = await fetch('/api/admin/academy-analytics?days=30', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        return res.status;
+      });
+      assert.ok(
+        adminAnalyticsStatus === 200 || adminAnalyticsStatus === 403,
+        `Expected 200 or 403 from /api/admin/academy-analytics?days=30, got ${adminAnalyticsStatus}`
+      );
+      assert.equal(report.browserFailures.length, failuresBeforeAdmin);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
+      report.checks.push({
+        width,
+        accountProgress: true,
+        lessonCount: 100,
+        flopDealt: true,
+        showdownAndReplay: true,
+        practiceTable: true,
+        masteryRadar: true,
+        practicePack: true,
+        liveRulesPack: true,
+        packLabRunPersisted: true,
+        adminAnalyticsStatus,
+      });
       if (full && mobile) {
         const { auditAcademyAssessments } = await import('../qa/academy-mobile-assessments.mjs');
         const { verifyAcademyFeltMobile } = await import('../verify-academy-felt-mobile.mjs');

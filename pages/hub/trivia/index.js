@@ -23,6 +23,10 @@ import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttributi
 import { LOBBY_MODE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../../src/lib/trivia/afterLoadIdle.mjs';
 // Rendered on the server too, so its slot is in the first paint and the lobby never jumps.
 import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
+const NightlyReminderButton = dynamic(
+    () => import('../../../src/components/trivia/NightlyReminderButton'),
+    { ssr: false },
+);
 
 const GuestSampleQuizCard = dynamic(
     () => import('../../../src/components/trivia/GuestSampleQuizCard'),
@@ -737,6 +741,14 @@ export default function TriviaHubPage({ modeAvailability }) {
                                     </Link>
                                 ) : null}
                             </div>
+                            {modeAvailability?.tournaments === true ? (
+                                <div data-lobby-nightly-reminder="true" style={{ marginTop: 4 }}>
+                                    <NightlyReminderButton
+                                        signedIn={Boolean(userId)}
+                                        onSignIn={() => router.push('/auth/login?redirect=%2Fhub%2Ftrivia')}
+                                    />
+                                </div>
+                            ) : null}
                         </section>
                     ) : null}
                     <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
@@ -751,7 +763,10 @@ export default function TriviaHubPage({ modeAvailability }) {
  * destination routes. No private environment value is serialized—only the
  * two resolved booleans required to render an accurate launch state.
  */
-export function getServerSideProps() {
+export function getServerSideProps({ res } = {}) {
+    if (res && typeof res.setHeader === 'function') {
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    }
     return {
         props: {
             modeAvailability: {
