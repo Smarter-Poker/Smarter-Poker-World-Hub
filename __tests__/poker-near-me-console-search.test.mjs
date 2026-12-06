@@ -412,7 +412,7 @@ test('global search keeps every behaviour it had', () => {
     /onNavigate=\{\(path\) => \{ setDetailItem\(null\); onClose\?\.\(\); router\.push\(path\); \}\}/,
     /const url = `\/api\/poker\/venues\?\$\{params\.toString\(\)\}`/,
     /key=\{venueResults\.length < 20 \? 'gso-map-nocluster' : 'gso-map-cluster'\}/,
-    /href=\{`tel:\$\{phone\}`\}/,
+    /href=\{`tel:\$\{String\(phone\)\.replace\(\/\[\^0-9\+\]\/g, ''\)\}`\}/,
   ]) assert.match(src, pin, String(pin));
 });
 
