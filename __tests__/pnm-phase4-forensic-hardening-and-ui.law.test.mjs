@@ -164,6 +164,13 @@ test('Phase 4 Law 8: Venue detail page shows Owner Claim card when signed out, d
   assert.doesNotMatch(src, /venueContributionAccess\?\.is_claimed === false/, 'VenueOwnerClaimCard must not require signed-in venueContributionAccess === false');
   assert.match(src, /venue\.is_claimed !== true && venueContributionAccess\?\.is_claimed !== true/, 'VenueOwnerClaimCard must render for unclaimed rooms even when visitor is signed out');
   assert.match(src, /venue\.slug \? \['venue:' \+ String\(venue\.slug\)\]/, 'venues/[id].js must dual-write offline cache by slug as well as numeric ID');
+  // TDZ regression guard: offlineFallback useEffect sits ABOVE `const id = ...`, so it must NEVER
+  // reference `id` in its dependency array or body (otherwise React crashes with ReferenceError TDZ).
+  const offlineBlockStart = src.indexOf('const [offlineFallback, setOfflineFallback] = useState(null);');
+  const idDeclStart = src.indexOf('const id = venue?.id != null');
+  assert.ok(offlineBlockStart !== -1 && idDeclStart > offlineBlockStart, 'offlineFallback hook must precede const id declaration');
+  const offlineBlock = src.slice(offlineBlockStart, idDeclStart);
+  assert.doesNotMatch(offlineBlock, /\[routeId,\s*id\b/, 'offlineFallback useEffect deps must never reference TDZ const id before initialization');
   assert.match(src, /const \[clientAuthUser, setClientAuthUser\] = useState\(null\)|var \[clientAuthUser, setClientAuthUser\] = useState\(null\)/, 'venues/[id].js must read auth user post-mount in clientAuthUser state');
   assert.match(src, /PrintScheduleButton/, 'venues/[id].js must mount PrintScheduleButton in Daily Tournament Schedule');
   assert.match(src, /calc\(116px \+ env\(safe-area-inset-bottom/, 'venues/[id].js must clear the sticky mobile action bar on <=768px screens');
