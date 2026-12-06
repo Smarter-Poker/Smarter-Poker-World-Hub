@@ -1609,7 +1609,7 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
                 id: 'blk-q3',
                 question: 'Why is A5s a classic preflop four-bet bluff against a three-bet?',
                 options: [
-                    'The ace blocks AA and AK while the suited wheel retains ~30% equity when called',
+                    'The ace blocks AA and AK while the suited wheel retains roughly 30% equity when called',
                     'A5s is mathematically ahead of pocket kings preflop',
                     'The five blocks pocket queens',
                     'A5s can never be dominated by any hand',
@@ -2017,7 +2017,7 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
                     'Half of your own remaining stack',
                 ],
                 correctIndex: 0,
-                explanation: 'Multiplying the single-bounty chip conversion (0.33 starting stacks) by 4 adds ~1.33 starting stacks to the pot, dramatically lowering the equity needed to call.',
+                explanation: 'Multiplying the single-bounty chip conversion (0.33 starting stacks) by 4 adds roughly 1.33 starting stacks to the pot, dramatically lowering the equity needed to call.',
             },
             {
                 id: 'bty-q2',

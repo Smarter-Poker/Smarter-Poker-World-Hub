@@ -202,7 +202,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                             <div style={{ color: '#fca5a5', marginTop: '4px' }}>Errors: {lintResult.errors.join(', ')}</div>
                         ) : null}
                         {lintResult.warnings.length > 0 ? (
-                            <div style={{ color: '#fde68a', marginTop: '4px' }}>Warnings: {lintResult.warnings.join(', ')}</div>
+                            <div style={{ color: '#86daff', marginTop: '4px' }}>Warnings: {lintResult.warnings.join(', ')}</div>
                         ) : null}
                     </div>
                 ) : null}

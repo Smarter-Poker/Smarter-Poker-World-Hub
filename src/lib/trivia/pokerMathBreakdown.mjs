@@ -87,7 +87,7 @@ export function extractPokerMathBreakdown({ question = '', explanation = '', cat
             return {
                 kind: 'outs_equity',
                 label: 'Rule Of 4 And 2',
-                formula: `${outs} Outs -> ~${turnPct}% One Card | ~${flopToRiverPct}% Two Cards`,
+                formula: `${outs} Outs -> About ${turnPct}% One Card | About ${flopToRiverPct}% Two Cards`,
                 takeaway: `Multiply clean outs by 2 for one street or by 4 (minus outs above 8) from flop to river.`,
             };
         }
