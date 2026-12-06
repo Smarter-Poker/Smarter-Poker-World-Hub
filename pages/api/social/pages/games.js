@@ -620,13 +620,13 @@ export default async function handler(req, res) {
 
               const { data: profileRow } = await getSupabase()
                   .from('profiles')
-                  .select('full_name, display_name, username, phone')
+                  .select('display_name, username')
                   .eq('id', verified_user_id)
                   .maybeSingle();
               const resolvedName = String(
-                  player_name || profileRow?.display_name || profileRow?.full_name || profileRow?.username || authUser?.email?.split('@')[0] || 'Player'
+                  player_name || profileRow?.display_name || profileRow?.username || authUser?.user_metadata?.display_name || authUser?.user_metadata?.username || 'Player'
               ).trim().slice(0, 80);
-              const resolvedPhone = String(player_phone || profileRow?.phone || authUser?.phone || '').trim().slice(0, 32) || null;
+              const resolvedPhone = String(player_phone || authUser?.phone || '').trim().slice(0, 32) || null;
 
               const { data: existingRows } = await getSupabase()
                   .from('commander_waitlist')
