@@ -1,5 +1,6 @@
 import { useSignInOpening } from '../../src/world/components/CinematicIntro';
 import AuthEntryChoices from '../../src/components/auth/AuthEntryChoices';
+import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
 import { beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    ACCESS NODE — CANONICAL SIGN-IN PAGE
@@ -517,589 +518,168 @@ export default function LoginPage() {
   return (
     <>
       {OpeningComponent}
-      <AuthEntryChoices current="login" query={router.query} />
       <Head>
         <title>Sign In | Smarter.Poker</title>
         <meta name="description" content="Sign In To Continue To Smarter.Poker." />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
-      <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        // minHeight 100dvh + auto overflow, NOT height 100vh + hidden:
-        // 100vh on mobile includes the area under the browser chrome, and
-        // with overflow hidden the bottom of the card (Magic Link, Sign Up,
-        // copyright) was simply unreachable - reported cut off on desktop
-        // too on short windows. dvh tracks the real visible viewport, and
-        // a too-short window now scrolls instead of amputating the form.
-        minHeight: '100dvh',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#060d1a',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-      }}
-    >
-      {/* Aspect-ratio locked container — image is 682×1024 (2:3) */}
-      <div
-        className="login-art-card"
-        style={{
-          position: 'relative',
-          width: '100%',
-          maxWidth: 'min(100vw, 66.6dvh)',
-          aspectRatio: '682 / 1024',
-          backgroundImage: `url('/images/dynamic-login-bg.webp')`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-          boxShadow: '0 0 50px rgba(0, 212, 255, 0.2)',
-        }}
-      >
-        {/* The CSS is static and trusted. Render it as raw style content so React
-            produces byte-identical server and client markup. A normal text child
-            entity-escapes apostrophes and comparison symbols during SSR but not
-            during client hydration, which previously replaced the entire page. */}
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
-          /* THE ACTUAL CAUSE of the oversized overlapping boxes, found by
-             measurement: src/index.css line ~407 applies a global mobile
-             touch-target rule - input, button, a { min-height: 44px } -
-             imported site-wide by _app.js. On this page every control is
-             positioned over baked artwork in slots the art dictates
-             (~20px tall on a phone, ~25px apart), so a forced 44px minimum
-             makes the two inputs OVERLAP each other (44px boxes on 25px
-             spacing = the stacked 'extra boxes' in Dan's screenshots) and
-             pushed the password box to within 2px of the Sign In overlay -
-             on real devices it covered it, eating the tap: 'entered the
-             correct data but its not allowing me to enter'. Measured before
-             this fix: both inputs exactly 44px regardless of their inline
-             height. The 44px rule is right for normal pages; this page's
-             geometry is owned by the artwork, so it opts out. */
-          .login-art-card input,
-          .login-art-card button {
-            min-height: 0 !important;
-          }
-
-                    input:-webkit-autofill,
-                    input:-webkit-autofill:hover,
-                    input:-webkit-autofill:focus,
-                    input:-webkit-autofill:active {
-                        transition: background-color 5000s ease-in-out 0s;
-                        -webkit-text-fill-color: #fff !important;
-                    }
-                    /* The background image bakes in every control EXCEPT the
-                       email/password fields - that band of the card is empty
-                       art. These inputs are therefore the only field visuals
-                       the user ever sees, so they must read as real fields on
-                       every screen. Styled to match the baked buttons around
-                       them (Send Magic Link's neutral border, same radius).
-
-                       font-size MUST stay >= 16px: iOS Safari auto-zooms the
-                       whole page when focusing any input below 16px, which is
-                       exactly the "blue boxes everywhere, impossible to type"
-                       mobile bug this replaced (the old boxes were 14px). */
-                    .login-input-box {
-                        /* -webkit-appearance none is THE fix for the giant
-                           boxes on real iPhones. Without it, iOS Safari gives
-                           text inputs NATIVE UITextField-style chrome - its
-                           own minimum height, padding, and a Dynamic-Type
-                           scaled font - overriding the CSS height entirely.
-                           That native chrome IS the oversized serif-looking
-                           box in Dan's screenshots. It also spilled over the
-                           Sign In button and ate the tap: 'entered the
-                           correct data but its not allowing me to enter' was
-                           this box swallowing the Sign In press - the
-                           credentials verify fine against the auth API
-                           (HTTP 200, checked directly). Chromium's iPhone
-                           emulation does not reproduce native appearance,
-                           which is why the earlier Playwright pass looked
-                           clean while real devices stayed broken. */
-                        -webkit-appearance: none !important;
-                        appearance: none !important;
-                        /* Explicit stack so iOS cannot substitute its
-                           Dynamic-Type rendering. */
-                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
-                        -webkit-text-size-adjust: 100%;
-                        text-size-adjust: 100%;
-                        background: rgba(8, 16, 34, 0.92) !important;
-                        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-                        border-radius: 8px !important;
-                        color: #fff !important;
-                        font-size: 16px !important;
-                        line-height: 1.2 !important;
-                        caret-color: #00d4ff;
-                        overflow: hidden;
-                        transition: border-color 0.2s, box-shadow 0.2s;
-                    }
-                    .login-input-box::placeholder {
-                        color: rgba(255, 255, 255, 0.45);
-                        font-size: 13px;
-                        letter-spacing: 0.04em;
-                    }
-                    .login-input-box:focus {
-                        border-color: rgba(0, 212, 255, 0.7) !important;
-                        box-shadow: 0 0 10px rgba(0, 212, 255, 0.25) !important;
-                        outline: none !important;
-                    }
-                `,
-          }}
-        />
-
-        {/* The artwork contains the signed-in account card because it was
-            generated as one flat image. Showing that card before auth has
-            resolved tells a signed-out visitor that an account is active and
-            advertises two buttons that do not exist in the DOM. Cover only
-            that conditional region with real signed-out content. When a live
-            session is confirmed, this cover comes down and the real Continue
-            and Switch Account controls below become available. */}
-        {!existingUser && (
-          <div
-            data-testid="signed-out-account-card"
-            role="status"
-            aria-label="Secure Sign In"
-            style={{
-              position: 'absolute',
-              top: '39.7%',
-              left: '24.5%',
-              width: '51%',
-              height: '11.8%',
-              zIndex: 11,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4%',
-              padding: '2.2% 5%',
-              border: '1px solid rgba(0, 212, 255, 0.58)',
-              borderRadius: '10px',
-              background:
-                'radial-gradient(circle at 50% 0%, rgba(0, 111, 181, 0.24), transparent 58%), rgba(5, 13, 27, 0.98)',
-              boxShadow: 'inset 0 0 20px rgba(0, 117, 197, 0.18)',
-              color: '#fff',
-              textAlign: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                width: '14%',
-                aspectRatio: '1',
-                border: '1px solid rgba(0, 212, 255, 0.72)',
-                borderRadius: '50%',
-                boxShadow: '0 0 14px rgba(0, 212, 255, 0.28)',
-              }}
-            />
-            <strong style={{ fontSize: 'clamp(12px, 2.3vw, 17px)', lineHeight: 1.05 }}>
-              Secure Sign In
-            </strong>
-            <span
-              style={{
-                color: 'rgba(221, 236, 252, 0.74)',
-                fontSize: 'clamp(8px, 1.65vw, 12px)',
-                lineHeight: 1.15,
-              }}
-            >
-              Enter Your Account Details Below
-            </span>
-          </div>
-        )}
-
-        {/* ── Already-signed-in button row ── */}
-        {existingUser && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '47.2%',
-              left: '22%',
-              width: '56%',
-              height: '3.4%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              zIndex: 10,
-            }}
-          >
-            {/* Continue To Hub — covers the blue button */}
+      <BridgeAuthShell title="Welcome Back">
+        <AuthEntryChoices current="login" query={router.query} />
+        {existingUser ? (
+          <div className="bridge-field" aria-label="Signed In Account">
+            <p className="bridge-foot">Signed In As <strong>{existingUser}</strong></p>
             <button
+              type="button"
+              className="bridge-primary"
+              title="Continue To Hub"
               onClick={async () => {
                 await beginOpening();
                 sessionStorage.setItem('just_authenticated', 'true');
                 router.push('/hub');
               }}
-              style={{
-                flex: '0 0 54%',
-                height: '100%',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                outline: 'none',
-              }}
-              title="Continue To Hub"
-            />
-            {/* Switch Account — covers the dark button */}
+              disabled={isLoading}
+            >
+              Continue To Hub
+            </button>
             <button
+              type="button"
+              className="bridge-secondary"
+              title="Switch Account"
               onClick={handleSwitchAccount}
               disabled={isLoading}
-              style={{
-                flex: '0 0 40%',
-                height: '100%',
-                background: 'transparent',
-                border: 'none',
-                cursor: isLoading ? 'wait' : 'pointer',
-                outline: 'none',
-              }}
-              title="Switch Account"
-            />
-          </div>
-        )}
-
-        {/* ── OAuth buttons ── */}
-        {mode === 'login' && (
-          <>
-            <button
-              type="button"
-              onClick={() => handleOAuthSignIn('google')}
-              disabled={!!oauthLoading}
-              title="Continue With Google"
-              style={{
-                position: 'absolute',
-                top: '52%',
-                left: '25%',
-                width: '50%',
-                height: '4.4%',
-                background: 'transparent',
-                border: 'none',
-                cursor: oauthLoading ? 'wait' : 'pointer',
-                zIndex: 10,
-                outline: 'none',
-              }}
-              onFocus={(e) => (e.target.style.boxShadow = '0 0 8px 2px rgba(255,255,255,0.4)')}
-              onBlur={(e) => (e.target.style.boxShadow = 'none')}
-            />
-            <button
-              type="button"
-              onClick={() => handleOAuthSignIn('facebook')}
-              disabled={!!oauthLoading}
-              title="Continue With Facebook"
-              style={{
-                position: 'absolute',
-                top: '57%',
-                left: '25%',
-                width: '50%',
-                height: '4.4%',
-                background: 'transparent',
-                border: 'none',
-                cursor: oauthLoading ? 'wait' : 'pointer',
-                zIndex: 10,
-                outline: 'none',
-              }}
-              onFocus={(e) => (e.target.style.boxShadow = '0 0 8px 2px rgba(24,119,242,0.7)')}
-              onBlur={(e) => (e.target.style.boxShadow = 'none')}
-            />
-          </>
-        )}
-
-        {/* ── Main Auth Form ── */}
-        <form
-          onSubmit={mode === 'login' ? handleLogin : handleSignup}
-          autoComplete="on"
-          style={{ position: 'absolute', inset: 0, margin: 0, padding: 0 }}
-        >
-          {/* Error / Success banner.
-                        pointer-events none on the container: the old banner sat
-                        at zIndex 20 directly over the email field with no way
-                        to dismiss it, so after one wrong password the form was
-                        dead - "you can't X off or do anything after that". Only
-                        the X re-enables pointer events for itself. Errors also
-                        auto-expire and clear the moment the user types. */}
-          {(error || message) && (
-            <div
-              role="alert"
-              style={{
-                position: 'absolute',
-                top: '61.5%',
-                left: '24%',
-                width: '52%',
-                padding: '6px 26px 6px 10px',
-                background: error ? 'rgba(220,38,38,0.92)' : 'rgba(34,197,94,0.92)',
-                border: `1px solid ${error ? '#f87171' : '#4ade80'}`,
-                borderRadius: 8,
-                color: '#fff',
-                fontSize: '0.7rem',
-                lineHeight: 1.35,
-                textAlign: 'center',
-                zIndex: 20,
-                pointerEvents: 'none',
-              }}
             >
-              {error || message}
-              {/* The provider's own words, when the callback had any. Never
-                  from the URL - sessionStorage only - so this cannot be
-                  planted by a link. Smaller and dimmer than the headline
-                  because it is a technical detail, not an instruction. */}
-              {error && errorDetail && (
-                <div
-                  style={{
-                    marginTop: 4,
-                    fontSize: '0.6rem',
-                    lineHeight: 1.3,
-                    opacity: 0.8,
-                    wordBreak: 'break-word',
-                  }}
-                >
-                  {errorDetail}
+              Switch Account
+            </button>
+          </div>
+        ) : (
+          <>
+            <form onSubmit={mode === 'login' ? handleLogin : handleSignup} autoComplete="on">
+              {(error || message) && (
+                <div className="bridge-feedback" role={error ? 'alert' : 'status'}>
+                  <span>{error || message}</span>
+                  {error && errorDetail && <div>{errorDetail}</div>}
+                  <button
+                    type="button"
+                    className="bridge-link"
+                    aria-label="Dismiss"
+                    onClick={() => {
+                      setError(null);
+                      setErrorDetail(null);
+                      setMessage(null);
+                    }}
+                  >
+                    Dismiss
+                  </button>
                 </div>
               )}
+              <div className="bridge-field">
+                <label htmlFor="login-email">Email Address</label>
+                <input
+                  id="login-email"
+                  aria-label="Email Address"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) {
+                      setError(null);
+                      setErrorDetail(null);
+                    }
+                  }}
+                  required
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="bridge-field">
+                <label htmlFor="login-password">Password</label>
+                <div className="bridge-password">
+                  <input
+                    id="login-password"
+                    aria-label="Password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) {
+                        setError(null);
+                        setErrorDetail(null);
+                      }
+                    }}
+                    required
+                    minLength={6}
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide Password' : 'Show Password'}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" focusable="false">
+                      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                      <circle cx="12" cy="12" r="2.5" />
+                      {showPassword && <path d="M4 4 20 20" />}
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div className="bridge-row">
+                <label className="bridge-check">
+                  <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+                  Remember Me
+                </label>
+                <a className="bridge-link" href="/auth/forgot-password">Forgot Password?</a>
+              </div>
+              <button className="bridge-primary" type="submit" disabled={isLoading || !!oauthLoading}>
+                Sign In
+              </button>
+              <button className="bridge-link" type="button" onClick={handleMagicLink} disabled={isLoading || !!oauthLoading}>
+                Email Me A Magic Link
+              </button>
+            </form>
+            <div className="bridge-divider"><span>Or</span></div>
+            <div className="bridge-field">
               <button
                 type="button"
-                aria-label="Dismiss"
-                onClick={() => {
-                  setError(null);
-                  setErrorDetail(null);
-                  setMessage(null);
-                }}
-                style={{
-                  position: 'absolute',
-                  top: 2,
-                  right: 4,
-                  width: 22,
-                  height: 22,
-                  lineHeight: '20px',
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#fff',
-                  fontSize: 14,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  pointerEvents: 'auto',
-                  padding: 0,
-                }}
+                className="bridge-provider bridge-google"
+                onClick={() => handleOAuthSignIn('google')}
+                disabled={!!oauthLoading || isLoading}
               >
-                {'×'}
+                <span aria-hidden="true" className="bridge-provider-mark" />
+                {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+              </button>
+              <button
+                type="button"
+                className="bridge-provider bridge-facebook"
+                onClick={() => handleOAuthSignIn('facebook')}
+                disabled={!!oauthLoading || isLoading}
+              >
+                <span aria-hidden="true" className="bridge-provider-mark" />
+                {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
               </button>
             </div>
-          )}
-
-          {/* Email input — the background art has no field boxes in
-                        this band, so this IS the visible field. Placeholder
-                        replaces the old floating label, which collided with the
-                        input at phone sizes. */}
-          <input
-            aria-label="Email Address"
-            type="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (error) {
-                setError(null);
-                setErrorDetail(null);
-              }
-            }}
-            required
-            autoComplete="email"
-            placeholder="Email Address"
-            className="login-input-box"
-            style={{
-              position: 'absolute',
-              top: '64.9%',
-              left: '25%',
-              width: '50%',
-              height: '3.4%',
-              padding: '0 14px',
-              boxSizing: 'border-box',
-              zIndex: 10,
-            }}
-          />
-
-          {/* Password input */}
-          <input
-            aria-label="Password"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (error) {
-                setError(null);
-                setErrorDetail(null);
-              }
-            }}
-            required
-            minLength={6}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            placeholder="Password"
-            className="login-input-box"
-            style={{
-              position: 'absolute',
-              top: '69.1%',
-              left: '25%',
-              width: '46%',
-              height: '3.4%',
-              padding: '0 14px',
-              boxSizing: 'border-box',
-              zIndex: 10,
-            }}
-          />
-
-          {/* Show/hide password toggle */}
-          <button
-            type="button"
-            aria-label={showPassword ? 'Hide Password' : 'Show Password'}
-            onClick={() => setShowPassword(!showPassword)}
-            style={{
-              position: 'absolute',
-              top: '69.1%',
-              left: '71.5%',
-              width: '3.5%',
-              height: '3.4%',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              zIndex: 11,
-              color: 'rgba(255,255,255,0.5)',
-              fontSize: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-            title={showPassword ? 'Hide Password' : 'Show Password'}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-              <circle cx="12" cy="12" r="2.5" />
-              {showPassword && <path d="M4 4 20 20" />}
-            </svg>
-          </button>
-
-          {mode === 'login' && (
-            <>
-              {/* Remember Me checkbox (invisible, over baked-in checkbox) */}
-              <input
-                aria-label="Remember Me"
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                style={{
-                  position: 'absolute',
-                  top: '73.3%',
-                  left: '25%',
-                  width: '2%',
-                  height: '1.8%',
-                  opacity: 0,
-                  cursor: 'pointer',
-                  zIndex: 10,
+            <p className="bridge-foot">
+              New Here?{' '}
+              <a
+                className="bridge-link"
+                href={authSwitchHref('/auth/signup', router.query)}
+                onClick={() => {
+                  const safeEmail = email.trim().toLowerCase();
+                  if (safeEmail) {
+                    try { sessionStorage.setItem('signup_email_prefill', safeEmail); } catch { /* storage is optional */ }
+                  }
                 }}
-                title="Remember Me"
-              />
-              {/* Forgot Password link (invisible, over baked-in text) */}
-              <button
-                type="button"
-                onClick={() => router.push('/auth/forgot-password')}
-                style={{
-                  position: 'absolute',
-                  top: '73.3%',
-                  left: '60%',
-                  width: '14%',
-                  height: '2%',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  zIndex: 10,
-                }}
-                title="Forgot Password"
-              />
-            </>
-          )}
-
-          {/* Sign In button. zIndex 12, ABOVE the inputs (10): on real iOS
-              the natively-chromed password box grew past its CSS bounds and
-              covered this button, so taps on 'Sign In' landed in the input
-              and the form never submitted - reported as 'entered the correct
-              data but its not allowing me to enter'. Even with
-              appearance:none stopping the growth, the submit action must
-              always win a tap where any overlap exists. */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            title={mode === 'login' ? 'Sign In' : 'Create Account'}
-            style={{
-              position: 'absolute',
-              top: '77%',
-              left: '25%',
-              width: '50%',
-              height: '4.4%',
-              background: 'transparent',
-              border: 'none',
-              cursor: isLoading ? 'wait' : 'pointer',
-              zIndex: 12,
-              outline: 'none',
-            }}
-            onFocus={(e) => (e.target.style.boxShadow = '0 0 10px 3px rgba(0,212,255,0.5)')}
-            onBlur={(e) => (e.target.style.boxShadow = 'none')}
-          />
-
-          {/* Send Magic Link button */}
-          {mode === 'login' && (
-            <button
-              type="button"
-              onClick={handleMagicLink}
-              disabled={isLoading}
-              title="Send Magic Link"
-              style={{
-                position: 'absolute',
-                top: '82.2%',
-                left: '22%',
-                width: '56%',
-                height: '4.6%',
-                background: 'transparent',
-                border: 'none',
-                cursor: isLoading ? 'wait' : 'pointer',
-                zIndex: 10,
-                outline: 'none',
-              }}
-              onFocus={(e) => (e.target.style.boxShadow = '0 0 10px 2px rgba(56,189,248,0.55)')}
-              onBlur={(e) => (e.target.style.boxShadow = 'none')}
-            />
-          )}
-        </form>
-
-        {/* "Don't Have An Account? Sign Up" — covers the cyan "Sign Up" text in
-            the image. MOBILE FIX (2026-10-07): this used to be a 2.2%-tall
-            hotspot (13px on a phone) that only flipped an internal `mode`
-            flag. The artwork is baked, so nothing visible changed and Dan
-            reported "the sign up button doesn't work and isn't clickable".
-            It now navigates straight to the real /auth/signup form, carries
-            any email already typed, and is tall enough to actually tap. */}
-        <button
-          type="button"
-          onClick={() => {
-            const safeEmail = email ? email.trim().toLowerCase() : '';
-            if (safeEmail) {
-              try { sessionStorage.setItem('signup_email_prefill', safeEmail); } catch (_ssErr) { /* ignore */ }
-            }
-            router.push(authSwitchHref('/auth/signup', router.query));
-          }}
-          style={{
-            position: 'absolute',
-            // Starts where the Magic Link hotspot ends (82.2% + 4.6%) so the
-            // two never overlap.
-            top: '86.8%',
-            left: '38%',
-            width: '40%',
-            height: '4.9%',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            zIndex: 10,
-          }}
-          title="Sign Up"
-          aria-label="Don't Have An Account? Sign Up"
-        />
-      </div>
-      </div>
+              >
+                Create Free Account
+              </a>
+            </p>
+          </>
+        )}
+      </BridgeAuthShell>
     </>
   );
 }

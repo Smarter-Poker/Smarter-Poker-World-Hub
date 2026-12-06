@@ -43,6 +43,7 @@ import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.m
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import { defaultSignupNext } from '../../src/lib/signupExperience.mjs';
+import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
     cleanPromoTokenShape,
     readPendingPromoSignupToken,
@@ -578,6 +579,26 @@ export default function AuthCallback() {
                 } catch (_ssErr) { /* ignore */ }
 
                 setStatus('Redirecting…');
+                // Only a new Signup request can begin enrollment. An account that left
+                // Step 2 may resume on its next provider sign-in with the original destination.
+                const pendingSignup = user.app_metadata?.signup_profile_details_pending === true;
+                if ((pendingSignup || (router.query.signup_profile === '1' && isNewSocialSignup(user)))
+                    && user.app_metadata?.signup_profile_details_completed !== true) {
+                    const savedNext = user.app_metadata?.signup_profile_next;
+                    const next = pendingSignup && isSafeRelativePath(savedNext) ? savedNext : dest;
+                    if (!pendingSignup) {
+                        // The form retries this same idempotent begin if the network drops here.
+                        try {
+                            await fetch('/api/profile/signup-details', { method: 'POST',
+                                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                                body: JSON.stringify({ action: 'begin', accountId: user.id, next }),
+                            });
+                        } catch { /* Continue to Profile Details for a visible retry. */ }
+                    }
+                    const params = new URLSearchParams({ profile: 'social', next });
+                    await router.replace(`/auth/signup?${params}`);
+                    return;
+                }
                 if (safeClubArenaPath(dest)) window.location.replace(dest);
                 else router.replace(dest);
             } catch (err) {

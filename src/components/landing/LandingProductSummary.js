@@ -243,9 +243,9 @@ export const LANDING_GUIDES = [
 export default function LandingProductSummary() {
   return (
     <section style={styles.section} aria-labelledby="landing-summary-heading">
-      <h1 id="landing-summary-heading" style={styles.h1}>
+      <h2 id="landing-summary-heading" style={styles.h1}>
         Smarter Poker: The Free Online Poker Platform For Training, Private Clubs And Live Games
-      </h1>
+      </h2>
       <p style={styles.lead}>
         Smarter Poker Is A Free Online Poker Platform From Smarter Software Inc. That Combines GTO Training,
         Private Poker Clubs, A Live Poker Room Directory, Bankroll Tracking And Community Features In One

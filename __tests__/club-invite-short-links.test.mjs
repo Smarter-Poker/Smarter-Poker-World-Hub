@@ -155,7 +155,8 @@ test('switching between signup and login keeps redirect and invite', () => {
     assert.equal(authSwitchHref('/auth/signup', { ref: ['1253', 'other'] }), '/auth/signup?ref=1253');
     const signup = read('pages/auth/signup.js');
     assert.doesNotMatch(signup, /router\.push\('\/auth\/login'\)/);
-    assert.equal(signup.split("router.push(authSwitchHref('/auth/login', router.query))").length - 1, 4);
+    assert.match(signup, /href=\{authSwitchHref\('\/auth\/login', router\.query\)\}/, 'the visible signup form preserves invite context when switching');
+    assert.match(signup, /const signInToExistingAccount[\s\S]*?router\.push\(authSwitchHref\('\/auth\/login', router\.query\)\)/, 'duplicate and verification paths preserve invite context');
     const login = read('pages/auth/login.js');
     assert.doesNotMatch(login, /router\.push\('\/auth\/signup'\)/);
     assert.match(login, /router\.push\(authSwitchHref\('\/auth\/signup', router\.query\)\)/);
