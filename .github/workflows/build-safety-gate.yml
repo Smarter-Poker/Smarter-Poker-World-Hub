@@ -267,6 +267,14 @@ jobs:
         # tucked 3px inside the rim, and Back To Dashboard sits above the header.
         run: node --test __tests__/image-header-help-icon.law.test.mjs
 
+      - name: A Replaced Function Pins Its Installed Body
+        # 2026-12-06 (incident 46645774): 20261206190500 replaced the training
+        # drift audit from a stale copy and dropped the row cap Club Arena had
+        # installed; the audit went from 2 s to 36 s behind an 8 s limit. Every
+        # migration after 20261206230000 must pin md5(pg_get_functiondef(...))
+        # or prove the function is new before CREATE OR REPLACE FUNCTION.
+        run: node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs __tests__/training-cache-drift-audit-stays-inside-its-time-budget.law.test.mjs
+
       - name: An API Error Names Its Route
         # 2026-11-26: 97 marketplace-health errors a day were logged as
         # route 'unknown' because reportApiError ignored a context's route.
