@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
+import { withAttributionNonce } from '../src/lib/acquisition/firstTouch.mjs';
 // React's act helper requires its test build, including inside Vercel's test subprocess.
 // This isolated node --test process cannot change the following production build's environment.
 process.env.NODE_ENV = 'test';
@@ -134,7 +135,7 @@ function loginHandler(name, context, page = 'login') {
   const start = source.indexOf(`  const ${name} = async`);
   const end = source.indexOf('\n  };', start) + 5;
   return vm.runInNewContext(`(() => { ${source.slice(start,end)}; return ${name}; })()`, {
-    console: {log(){},warn(){}}, isLoading: false, loading: false, oauthLoading: '',
+    URL, console: {log(){},warn(){}}, isLoading: false, loading: false, oauthLoading: '',
     setIsLoading(){},setError(){},setErrorDetail(){},setOauthLoading(){},
     email:'test@example.invalid',password:'local-test-only',rememberMe:false,
     sessionStorage:{setItem(){}},localStorage:{removeItem(){}},
@@ -185,17 +186,41 @@ test('hub consumes a completed gesture opening instead of repeating it',()=>{
   assert.doesNotMatch(intro,/Start Opening|Skip Opening|Retry Opening/);
 });
 
-test('provider sign-in from signup uses the same gesture opening and unchanged callback', async () => {
-  const calls=[];
-  const handler=loginHandler('handleOAuthSignIn',{
-    beginOpening:()=>{calls.push('opening');return Promise.resolve();},cancelOpening:()=>{},
-    supabase:{auth:{signInWithOAuth:async request=>{calls.push(request);return {data:{url:'https://provider.example.invalid'}}}}},
-    window:{location:{origin:'https://example.invalid',assign:url=>calls.push(url)}},
-  },'signup');
-  await handler('facebook');
-  assert.equal(calls[0],'opening');
-  assert.equal(calls[1].options.skipBrowserRedirect,true);
-  assert.equal(calls[1].options.scopes,'email,public_profile');
-  assert.equal(calls[1].options.redirectTo,'https://example.invalid/auth/callback');
-  assert.equal(calls.at(-1),'https://provider.example.invalid');
+test('signup starts the provider from the opening gesture and preserves callback context through Profile Details', async () => {
+  const calls = [];
+  let finishOpening;
+  const opening = new Promise(resolve => { finishOpening = resolve; });
+  const nonce = 'abcdef0123456789abcdef0123456789';
+  const next = '/hub/club-arena/invite/club?ref=1';
+  const handler = loginHandler('handleOAuthSignIn', {
+    beginOpening: () => { calls.push('opening'); return opening; },
+    cancelOpening: () => calls.push('canceled'),
+    beginOAuthAttribution: () => nonce,
+    withAttributionNonce,
+    buildCallbackUrl: () => `https://example.invalid/auth/callback?next=${encodeURIComponent(next)}&unlock=solver`,
+    supabase: { auth: { signInWithOAuth: async request => {
+      calls.push(request);
+      return { data: { url: 'https://provider.example.invalid' } };
+    } } },
+    window: { location: { origin: 'https://example.invalid', assign: url => calls.push(url) } },
+  }, 'signup');
+
+  const result = handler('facebook');
+  assert.equal(calls[0], 'opening');
+  const { provider, options } = calls[1];
+  assert.equal(provider, 'facebook');
+  assert.equal(options.skipBrowserRedirect, true);
+  assert.equal(options.scopes, 'email,public_profile');
+  const callback = new URL(options.redirectTo);
+  assert.equal(callback.origin, 'https://example.invalid');
+  assert.equal(callback.pathname, '/auth/callback');
+  assert.equal(callback.searchParams.get('next'), next);
+  assert.equal(callback.searchParams.get('unlock'), 'solver');
+  assert.equal(callback.searchParams.get('signup_profile'), '1');
+  assert.equal(callback.searchParams.get('attr'), nonce);
+  await Promise.resolve();
+  assert.equal(calls.length, 2, 'provider navigation must wait until the opening finishes');
+  finishOpening();
+  await result;
+  assert.equal(calls.at(-1), 'https://provider.example.invalid');
 });
