@@ -24,6 +24,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { savePracticeSession } from '../../../src/lib/training/practiceSession';
+import { parseSolverRangeString, formatSolverRangeString } from '../../../src/lib/training/wave13Engines.mjs';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -196,6 +198,56 @@ export default function RangeBuilder() {
   const [grading, setGrading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+
+  // PioSOLVER / Flopzilla / Equilab Range String Import & Export state
+  const [rangeFormat, setRangeFormat] = useState('flopzilla');
+  const [rangeIoText, setRangeIoText] = useState('');
+  const [rangeIoNotice, setRangeIoNotice] = useState('');
+
+  const liveRangeWeightMap = useMemo(() => {
+    const map = {};
+    selectedHands.forEach((h) => {
+      map[h] = 100;
+    });
+    return map;
+  }, [selectedHands]);
+
+  const formattedLiveRange = useMemo(
+    () => formatSolverRangeString(liveRangeWeightMap, rangeFormat),
+    [liveRangeWeightMap, rangeFormat],
+  );
+
+  const handleImportRangeString = useCallback(() => {
+    const parsed = parseSolverRangeString(rangeIoText);
+    const importedKeys = Object.keys(parsed.weights);
+    if (importedKeys.length === 0) {
+      setRangeIoNotice('Enter Valid Hand Classes Such As QQ+, AKs, AQs-ATs Or AA:1.00,KK:0.75.');
+      return;
+    }
+    setResult(null);
+    setError('');
+    setSelectedHands(new Set(importedKeys));
+    setRangeIoNotice(`Imported ${countLabel(importedKeys.length, 'Hand')} (${parsed.totalCombos} Combos, ${parsed.pctOfAllHands}%).`);
+  }, [rangeIoText]);
+
+  const handleExportRangeString = useCallback(async () => {
+    const out = formatSolverRangeString(liveRangeWeightMap, rangeFormat);
+    setRangeIoText(out);
+    if (!out) {
+      setRangeIoNotice('Select Hands On The 13x13 Matrix First To Export A Range String.');
+      return;
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(out);
+        setRangeIoNotice(`Copied ${rangeFormat.toUpperCase()} Range String (${countLabel(selectedHands.size, 'Hand')}).`);
+      } else {
+        setRangeIoNotice(`Exported ${rangeFormat.toUpperCase()} Range String Below.`);
+      }
+    } catch {
+      setRangeIoNotice(`Exported ${rangeFormat.toUpperCase()} Range String Below.`);
+    }
+  }, [liveRangeWeightMap, rangeFormat, selectedHands.size]);
 
   // Horse Brain Calibration Panel state
 
@@ -403,6 +455,80 @@ export default function RangeBuilder() {
                   </button>
                 </div>
               )}
+
+              {/* PioSOLVER / Flopzilla / Equilab Range String Import & Export Bar */}
+              <div
+                data-range-string-io="true"
+                style={{
+                  display: 'grid',
+                  gap: 8,
+                  marginTop: 12,
+                  padding: '12px',
+                  borderRadius: 8,
+                  background: 'rgba(15, 23, 42, 0.78)',
+                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <strong style={{ fontSize: 13, color: '#f8fafc' }}>
+                    PioSOLVER / Flopzilla / Equilab Range String Import &amp; Export
+                  </strong>
+                  <div className={at.segmented} role="group" aria-label="Range String Format">
+                    {[
+                      { id: 'pio', label: 'PioSOLVER' },
+                      { id: 'flopzilla', label: 'Flopzilla' },
+                      { id: 'equilab', label: 'Equilab' },
+                    ].map((fmt) => (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        className="sd-button"
+                        aria-pressed={rangeFormat === fmt.id}
+                        onClick={() => {
+                          setRangeFormat(fmt.id);
+                          if (selectedHands.size > 0) {
+                            setRangeIoText(formatSolverRangeString(liveRangeWeightMap, fmt.id));
+                          }
+                        }}
+                      >
+                        {fmt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={rangeIoText}
+                  onChange={(e) => {
+                    setRangeIoText(e.target.value);
+                    setRangeIoNotice('');
+                  }}
+                  aria-label="Solver Range String"
+                  placeholder={formattedLiveRange || 'QQ+, AKs, AQs-ATs, KQo Or AA:1.00,KK:0.75'}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: '#0f172a',
+                    color: '#e2e8f0',
+                    fontSize: 13,
+                  }}
+                />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button type="button" className="sd-button sd-primary" onClick={handleImportRangeString}>
+                    Import To Matrix
+                  </button>
+                  <button type="button" className="sd-button" onClick={handleExportRangeString}>
+                    Export &amp; Copy
+                  </button>
+                  {rangeIoNotice && (
+                    <span role="status" className={at.small} style={{ color: '#34d399' }}>
+                      {rangeIoNotice}
+                    </span>
+                  )}
+                </div>
+              </div>
             </section>
             </div>
 

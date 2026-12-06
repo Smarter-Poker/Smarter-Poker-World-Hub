@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+const ArenaCounterfactualWhyPanel = lazy(() => import('./ArenaCounterfactualWhyPanel'));
 
 const HAND_CLASS_TOKEN_RE = /\b(AA|KK|QQ|JJ|TT|99|88|77|66|55|44|33|22|[AKQJT98765432]{2}[so])\b/g;
 
@@ -54,6 +56,14 @@ export default function ArenaTrustAndJarvisDrawer({
   onCloseJarvis,
   onOpenSpotLab,
   onHighlightHandClass = null,
+  heroHand = '',
+  heroCards = null,
+  boardCards = null,
+  options = null,
+  gtoFrequencies = null,
+  actionEVs = null,
+  chosenActionId = '',
+  bestActionId = '',
 }) {
   if (!showTrust && !showJarvis) return null;
 
@@ -145,6 +155,25 @@ export default function ArenaTrustAndJarvisDrawer({
               Provenance Record Loads For Validated PioSOLVER Nodes.
             </p>
           )}
+          <Suspense
+            fallback={(
+              <div style={{ marginTop: 10, fontSize: 12, color: '#94a3b8' }}>
+                Loading Counterfactual Blocker &amp; Equity Analysis...
+              </div>
+            )}
+          >
+            <ArenaCounterfactualWhyPanel
+              matrixPayload={matrixPayload}
+              heroHand={heroHand}
+              heroCards={heroCards}
+              boardCards={boardCards}
+              options={options}
+              gtoFrequencies={gtoFrequencies}
+              actionEVs={actionEVs}
+              chosenActionId={chosenActionId}
+              bestActionId={bestActionId}
+            />
+          </Suspense>
         </section>
       )}
 

@@ -14,6 +14,7 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { fromPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 
 let _sb = null;
 function getSupabase() {
@@ -176,18 +177,60 @@ export default async function handler(req, res) {
     const seriesIds = [...new Set(seriesTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, 6);
     try {
       const sb = getSupabase();
-      const { data: seriesRows, error: sErr } = await sb
-        .from('poker_series')
-        .select('id, series_uid, series_name, venue_name, city, state, start_date, end_date, is_suppressed')
-        // in-list: bounded max 6 series IDs
-        .in('id', seriesIds.slice(0, 6));
-      if (sErr) throw sErr;
-      const activeSeries = (seriesRows || []).filter((s) => !s.is_suppressed);
+      const tsIds = [];
+      const psIds = [];
+      for (const routeId of seriesIds) {
+        const decoded = fromPokerSeriesRouteId(routeId);
+        if (decoded !== null) {
+          psIds.push(decoded);
+        } else {
+          tsIds.push(routeId);
+        }
+      }
+
+      const [tsRes, psRes] = await Promise.all([
+        tsIds.length > 0
+          ? sb
+              .from('tournament_series')
+              .select('id, series_uid, name, short_name, venue_name, city, state, start_date, end_date, is_suppressed')
+              // in-list: bounded max 6 series IDs
+              .in('id', tsIds.slice(0, 6))
+          : Promise.resolve({ data: [], error: null }),
+        psIds.length > 0
+          ? sb
+              .from('poker_series')
+              .select('id, series_uid, series_name, venue_name, city, state, start_date, end_date, is_suppressed')
+              // in-list: bounded max 6 series IDs
+              .in('id', psIds.slice(0, 6))
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (tsRes.error) throw tsRes.error;
+      if (psRes.error) throw psRes.error;
+
+      const foundTsIds = new Set((tsRes.data || []).map((r) => Number(r.id)));
+      const fallbackPsIds = tsIds.filter((id) => !foundTsIds.has(id)).slice(0, 6);
+      let fallbackPsRows = [];
+      if (fallbackPsIds.length > 0) {
+        const fbRes = await sb
+          .from('poker_series')
+          .select('id, series_uid, series_name, venue_name, city, state, start_date, end_date, is_suppressed')
+          // in-list: bounded max 6 fallback series IDs
+          .in('id', fallbackPsIds.slice(0, 6));
+        if (fbRes.error) throw fbRes.error;
+        fallbackPsRows = fbRes.data || [];
+      }
+
+      const combinedRows = [
+        ...(tsRes.data || []).map((s) => ({ ...s, series_name: s.name || s.short_name || 'Poker Series' })),
+        ...(psRes.data || []).map((s) => ({ ...s, series_name: s.series_name || 'Poker Series' })),
+        ...fallbackPsRows.map((s) => ({ ...s, series_name: s.series_name || 'Poker Series' })),
+      ];
+      const activeSeries = combinedRows.filter((s) => !s.is_suppressed);
       if (activeSeries.length === 0) {
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(404).json({ success: false, error: 'No active series found' });
       }
-      const seriesUids = activeSeries.map((s) => s.series_uid).filter(Boolean).slice(0, 6);
+      const seriesUids = [...new Set(activeSeries.map((s) => s.series_uid).filter(Boolean))].slice(0, 6);
       let rawEvts = [];
       if (seriesUids.length > 0) {
         const { data: evRows, error: evErr } = await sb
@@ -202,7 +245,7 @@ export default async function handler(req, res) {
       }
       const seriesByUid = new Map(activeSeries.map((s) => [String(s.series_uid), s]));
       const venuesById = new Map();
-      const normalized = rawEvts
+      let normalized = rawEvts
         .filter((ev) => {
           if (!eventFilterSet || eventFilterSet.size === 0) return true;
           const idMatch = ev.id != null && eventFilterSet.has(String(ev.id));
@@ -233,6 +276,34 @@ export default async function handler(req, res) {
           };
         })
         .filter((ev) => Boolean(ev.event_date));
+
+      // If individual events aren't published yet for a requested series, emit its parent festival entry
+      if (normalized.length === 0) {
+        normalized = activeSeries
+          .filter((s) => Boolean(s.start_date))
+          .map((parent, idx) => {
+            const synthVenueId = Number(parent.id) || (idx + 1);
+            if (!venuesById.has(synthVenueId)) {
+              venuesById.set(synthVenueId, {
+                id: synthVenueId,
+                name: parent.venue_name || parent.series_name || 'Poker Series',
+                city: parent.city || '',
+                state: parent.state || '',
+                timezone: 'America/New_York',
+              });
+            }
+            return {
+              id: `series-parent-${parent.id}`,
+              venue_id: synthVenueId,
+              event_date: String(parent.start_date).slice(0, 10),
+              start_time: null,
+              buy_in: null,
+              guaranteed: null,
+              game_type: 'NLH',
+              tournament_name: parent.series_name,
+            };
+          });
+      }
 
       const calName = activeSeries.length === 1
         ? `${activeSeries[0].series_name} Itinerary`

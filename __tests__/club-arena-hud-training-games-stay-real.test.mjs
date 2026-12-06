@@ -1,4 +1,4 @@
-// The Club Arena Smarter HUD's Leaks section (Player Stats) opens four World Hub training games by id:
+// The Club Arena Smarter HUD's Leaks section (Player Stats) opens five World Hub training games by id:
 // Club Arena src/services/playerHud/leaks/leakTraining.ts, docs/player-hud/LEAKS.md (2026-12-05).
 // Club Arena's CI cannot read this repository, so this test is the only check that those ids still
 // exist. If a game is renamed or retired here, change the id in Club Arena in the same change.
@@ -9,6 +9,7 @@ import { getGameById } from '../src/data/TRAINING_LIBRARY.js';
 
 const LINKED_BY_CLUB_ARENA = {
     'cash-003': 'Defense Matrix', // foldToCbetHigh
+    'cash-007': '3-Bet Pots', // foldToThreeBetHigh, threeBetLow
     'bluff-catcher': 'Bluff Catcher', // showdownHigh
     'adv-012': 'MDF Defender', // showdownLow
     'mtt-001': 'Push/Fold Mastery', // shortShoveLow
