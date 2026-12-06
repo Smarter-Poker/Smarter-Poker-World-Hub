@@ -41,11 +41,37 @@ export default function BBJTicker({ clubId, variant = 'table', bbjWonEvent = nul
     } catch { /* silent */ }
   }, [clubId]);
 
-  // Initial fetch + polling (30s fallback)
+  // Initial fetch + polling (30s fallback, paused while hidden with catch-up on visible)
   useEffect(() => {
     fetchPool();
-    const interval = setInterval(fetchPool, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
+    let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        wasHidden = true;
+        return;
+      }
+      fetchPool();
+    }, POLL_INTERVAL_MS);
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        wasHidden = true;
+        return;
+      }
+      if (document.visibilityState === 'visible' && wasHidden) {
+        wasHidden = false;
+        fetchPool();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [fetchPool]);
 
   /* THE REALTIME SUBSCRIPTION IS GONE, AND IT WAS DOING HARM

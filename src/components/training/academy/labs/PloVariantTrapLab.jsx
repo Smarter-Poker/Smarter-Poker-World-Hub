@@ -15,7 +15,6 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   Award,
   CheckCircle2,
@@ -1282,7 +1281,7 @@ export default function PloVariantTrapLab({
               Your Exact Club Arena Table Skin, Card Back, And 4-Color Deck Follow You Straight Into Play.
             </div>
           </div>
-          <Link
+          <a
             href="/hub/club-arena"
             style={{
               minHeight: 44,
@@ -1300,7 +1299,7 @@ export default function PloVariantTrapLab({
           >
             <span>Open Club Arena Tables</span>
             <ExternalLink size={15} aria-hidden="true" />
-          </Link>
+          </a>
         </div>
       </div>
     </section>

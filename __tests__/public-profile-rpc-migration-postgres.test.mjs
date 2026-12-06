@@ -78,7 +78,7 @@ test('public profile migration removes private keys and preserves lookup semanti
 
   const scratch = mkdtempSync(join(scratchBase, 'run-'));
   const data = join(scratch, 'data');
-  const port = await reservePort();
+  let port = 0;
   let started = false;
 
   const query = (sql) => execFileSync(psql, [
@@ -94,13 +94,28 @@ test('public profile migration removes private keys and preserves lookup semanti
     execFileSync(initdb, ['-D', data, '-U', 'postgres', '--no-locale', '--encoding=UTF8'], {
       stdio: 'ignore',
     });
-    execFileSync(pgCtl, [
-      '-D', data,
-      '-l', join(scratch, 'postgres.log'),
-      '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
-      '-w', 'start',
-    ], { stdio: 'ignore', env: postgresEnv() });
-    started = true;
+    const logPath = join(scratch, 'postgres.log');
+    let startError = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      port = await reservePort();
+      try {
+        execFileSync(pgCtl, [
+          '-D', data,
+          '-l', logPath,
+          '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
+          '-w', 'start',
+        ], { stdio: 'ignore', env: postgresEnv() });
+        started = true;
+        startError = null;
+        break;
+      } catch (err) {
+        startError = err;
+      }
+    }
+    if (!started) {
+      const logTail = existsSync(logPath) ? readFileSync(logPath, 'utf8').slice(-2000) : 'no postgres.log';
+      throw new Error(`pg_ctl start failed after 5 port attempts: ${startError?.message || startError}\n${logTail}`);
+    }
 
     query(String.raw`
       CREATE SCHEMA extensions;

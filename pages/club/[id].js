@@ -549,9 +549,36 @@ export default function ClubPage() {
     if (!cmdVenueId) return;
 
     let timer = null;
+    let dirtyWhileHidden = false;
     const schedule = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        return;
+      }
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { refetchLiveData(); }, 600);
+      timer = setTimeout(() => {
+        timer = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyWhileHidden = true;
+          return;
+        }
+        refetchLiveData();
+      }, 600);
+    };
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'hidden') return;
+      if (dirtyWhileHidden) {
+        dirtyWhileHidden = false;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        refetchLiveData();
+      }
     };
 
     const channel = supabase
@@ -582,11 +609,23 @@ export default function ClubPage() {
       }, schedule)
       .subscribe();
 
-    // Fallback polling every 30s for live data freshness
-    const pollInterval = setInterval(refetchLiveData, 30000);
+    // Fallback polling every 30s for live data freshness (paused while hidden)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        return;
+      }
+      refetchLiveData();
+    }, 30000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
 
     return () => {
       if (timer) clearTimeout(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };

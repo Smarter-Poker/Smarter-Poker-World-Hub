@@ -563,7 +563,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
           </div>
         </div>
 
-        <Link
+        <a
           href="/hub/club-arena"
           style={{
             minHeight: 46,
@@ -582,7 +582,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
         >
           <span>Launch Club Arena</span>
           <ArrowRight size={15} aria-hidden="true" />
-        </Link>
+        </a>
       </div>
     </section>
   );

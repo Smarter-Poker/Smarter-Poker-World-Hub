@@ -188,12 +188,37 @@ export function useNetworkGuard(): UseNetworkGuardReturn {
         // Initial check
         checkConnection();
 
-        // Check every 30 seconds
-        const interval = setInterval(checkConnection, 30000);
+        // Check every 30 seconds while visible; pause in hidden tabs and refresh on return
+        let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        const interval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            checkConnection();
+        }, 30000);
+
+        const handleVisibilityChange = () => {
+            if (typeof document === 'undefined') return;
+            if (document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            if (document.visibilityState === 'visible' && wasHidden) {
+                wasHidden = false;
+                checkConnection();
+            }
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
 
         return () => {
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('offline', handleOffline);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            }
             clearInterval(interval);
         };
     }, []);

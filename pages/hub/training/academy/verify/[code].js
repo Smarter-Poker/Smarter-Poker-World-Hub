@@ -575,7 +575,7 @@ export default function VerifyAcademyCertificatePage({
                   Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables.
                 </p>
               </div>
-              <Link
+              <a
                 href="/hub/club-arena"
                 style={{
                   minHeight: 48,
@@ -593,7 +593,7 @@ export default function VerifyAcademyCertificatePage({
               >
                 <span>Play Free Play-Credit Tables In Club Arena</span>
                 <ExternalLink size={15} aria-hidden="true" />
-              </Link>
+              </a>
             </div>
 
             <div
