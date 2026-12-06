@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import * as messageMedia from '../src/lib/messenger/messageMedia.mjs';
+import * as messengerReactions from '../src/lib/messengerReactions.mjs';
 import {
     encodeMessageMedia,
     extractMediaDimensions,
@@ -246,6 +247,7 @@ test('MessageBubble renders uploaded images, videos and GIFs full-sized with a 1
         '../../lib/messenger/callReceipt.mjs': callReceipt,
         '../../lib/messenger/reliabilityIncident.mjs': reliabilityIncident,
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
+        '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
     })[name] || require(name), mod, mod.exports);
     const { MessageBubble } = mod.exports;
@@ -449,6 +451,7 @@ test('MessageBubble renders desktop actions, aspect-ratio reservation, and acces
         '../../lib/messenger/callReceipt.mjs': callReceipt,
         '../../lib/messenger/reliabilityIncident.mjs': reliabilityIncident,
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
+        '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
     })[name] || require(name), mod, mod.exports);
     const { MessageBubble } = mod.exports;
