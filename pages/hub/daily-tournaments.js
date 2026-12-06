@@ -903,7 +903,7 @@ export default function DailyTournaments() {
                             />
                         )}
                         {(() => {
-                            const holidayWarn = detectHolidayScheduleWarning();
+                            const holidayWarn = viewerNow ? detectHolidayScheduleWarning(viewerNow) : null;
                             if (!holidayWarn) return null;
                             return (
                                 <div data-testid="holiday-schedule-warning" role="note" style={{ marginBottom: '12px', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.35)', background: 'rgba(15, 23, 42, 0.85)', color: '#e0f2fe', fontSize: '13px' }}>
@@ -911,8 +911,8 @@ export default function DailyTournaments() {
                                 </div>
                             );
                         })()}
-                        {!loading && Array.isArray(filteredTournaments) && filteredTournaments.length > 0 && (
-                            <TopPicksTonightCard tournaments={filteredTournaments} />
+                        {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
+                            <TopPicksTonightCard tournaments={sortedTournaments} />
                         )}
                         {error && !loading && !offlineDailyFallback ? (
                             <div className="empty-state error-state" style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
