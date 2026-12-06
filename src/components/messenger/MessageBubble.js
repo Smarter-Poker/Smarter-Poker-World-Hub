@@ -17,6 +17,7 @@ import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimen
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
 import { reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
+import { groupMessageReactions, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
 
 const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '😡', '🔥', '👏', '🎯', '💎', '♠️', '♥️'];
@@ -699,16 +700,18 @@ export function MessageBubble({
     const isFinancialDocument = isInvoice || ['weekly_agent_transaction_summary', 'agent_weekly_statement'].includes((message?.media_metadata || message?.metadata)?.kind);
     const [showReactions, setShowReactions] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
-    const [reactions, setReactions] = useState(message?.reactions || []);
+    const [reactions, setReactions] = useState(() => normalizeMessageReactions(message?.reactions));
 
     // Reactions used to exist only as optimistic local state, because
     // /api/messenger/get-messages never returned them. It does now, so the
     // bubble has to adopt what the server says - otherwise a reload would
-    // still show nothing. Keyed on the serialised value so a fresh array
-    // identity from the API mapping does not loop.
-    const reactionsKey = JSON.stringify(message?.reactions || []);
+    // still show nothing. Keyed on the serialised canonical array so a fresh
+    // identity from the API mapping does not loop, and non-array payloads can
+    // never crash rendering with `reactions.reduce is not a function`.
+    const normalizedPropReactions = normalizeMessageReactions(message?.reactions);
+    const reactionsKey = JSON.stringify(normalizedPropReactions);
     useEffect(() => {
-        setReactions(message?.reactions || []);
+        setReactions(normalizeMessageReactions(message?.reactions));
     }, [reactionsKey]);
     const status = message?.status || 'sent';
     const longPressTimer = useRef(null);
@@ -800,12 +803,7 @@ export function MessageBubble({
     };
 
     const handleReaction = async (emoji) => {
-        const hasReaction = reactions.some(r => r.reaction === emoji && r.user_id === currentUserId);
-        if (hasReaction) {
-            setReactions(prev => prev.filter(r => !(r.reaction === emoji && r.user_id === currentUserId)));
-        } else {
-            setReactions(prev => [...prev, { reaction: emoji, user_id: currentUserId }]);
-        }
+        setReactions(prev => toggleMessageReaction(prev, emoji, currentUserId));
         setShowReactions(false);
         if (navigator.vibrate) navigator.vibrate(15);
 
@@ -814,10 +812,7 @@ export function MessageBubble({
         }
     };
 
-    const groupedReactions = reactions.reduce((acc, r) => {
-        acc[r.reaction] = (acc[r.reaction] || 0) + 1;
-        return acc;
-    }, {});
+    const groupedReactions = groupMessageReactions(reactions);
 
     const rawBubbleContent = message.content || message.text || '';
     const strippedBubbleContent = rawBubbleContent.replace(/^\[REPLY:[^\]]+\]\s*/, '');
