@@ -522,3 +522,11 @@ body.world-poker-near-me :is(.more-tools-stack, .pnm-console-tool, .pnm-console-
   min-width: 44px;
   min-height: 44px;
 }
+
+
+@media (prefers-reduced-motion: reduce) {
+  body.world-poker-near-me * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

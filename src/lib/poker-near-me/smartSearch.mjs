@@ -36,16 +36,95 @@ export const POKER_ROOM_NICKNAMES = {
   'prime social': 'Prime Social',
   'lucky chances': 'Lucky Chances Casino',
   'oaks': 'Oaks Card Club',
+  'caesars': 'Caesars Palace',
+  'horseshoe': 'Horseshoe Las Vegas',
+  'ballys': 'Horseshoe Las Vegas',
+  'resorts world': 'Resorts World Las Vegas',
+  'south point': 'South Point',
+  'orleans': 'The Orleans',
+  'playground': 'Playground Poker Club',
 };
+
+export function levenshteinDistance(a, b) {
+  const s = String(a || '').toLowerCase();
+  const t = String(b || '').toLowerCase();
+  if (s === t) return 0;
+  const m = s.length;
+  const n = t.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = new Array(n + 1);
+  let curr = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[n];
+}
+
+export function resolveFuzzyRoomNickname(rawQuery) {
+  const lower = String(rawQuery || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!lower || lower.length < 4) return null;
+  const maxDist = lower.length <= 5 ? 1 : 2;
+  let best = null;
+  for (const [nick, target] of Object.entries(POKER_ROOM_NICKNAMES)) {
+    if (nick.length < 4) continue;
+    if (Math.abs(nick.length - lower.length) > maxDist) continue;
+    const d = levenshteinDistance(lower, nick);
+    if (d > 0 && d <= maxDist && (!best || d < best.distance)) {
+      best = { nickname: nick, resolved: target, distance: d };
+    }
+  }
+  return best;
+}
+
+export function suggestDidYouMean(rawQuery, extraCandidates = [], limit = 3) {
+  const lower = String(rawQuery || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!lower || lower.length < 3) return [];
+  const maxDist = lower.length <= 5 ? 2 : 3;
+  const seen = new Set();
+  const scored = [];
+  const addCandidate = (label, matchKey) => {
+    const lbl = String(label || '').trim();
+    const key = String(matchKey || lbl).trim().toLowerCase();
+    if (!lbl || !key || seen.has(lbl.toLowerCase())) return;
+    const d = levenshteinDistance(lower, key);
+    if (d > 0 && d <= maxDist) {
+      seen.add(lbl.toLowerCase());
+      scored.push({ label: lbl, distance: d });
+    }
+  };
+  for (const [nick, target] of Object.entries(POKER_ROOM_NICKNAMES)) {
+    addCandidate(target, nick);
+    addCandidate(target, target);
+  }
+  for (const cand of Array.isArray(extraCandidates) ? extraCandidates : []) {
+    if (typeof cand === 'string') addCandidate(cand, cand);
+    else if (cand && cand.label) addCandidate(cand.label, cand.key || cand.label);
+  }
+  scored.sort((a, b) => a.distance - b.distance || a.label.localeCompare(b.label));
+  return scored.slice(0, limit).map((s) => s.label);
+}
 
 export function resolveNicknameQuery(rawQuery) {
   const trimmed = String(rawQuery || '').trim();
-  if (!trimmed) return { original: '', resolved: '', matchedNickname: null };
+  if (!trimmed) return { original: '', resolved: '', matchedNickname: null, fuzzyMatched: false };
   const lower = trimmed.toLowerCase().replace(/\s+/g, ' ');
   if (POKER_ROOM_NICKNAMES[lower]) {
-    return { original: trimmed, resolved: POKER_ROOM_NICKNAMES[lower], matchedNickname: lower };
+    return { original: trimmed, resolved: POKER_ROOM_NICKNAMES[lower], matchedNickname: lower, fuzzyMatched: false };
   }
-  return { original: trimmed, resolved: trimmed, matchedNickname: null };
+  const fuzzy = resolveFuzzyRoomNickname(lower);
+  if (fuzzy) {
+    return { original: trimmed, resolved: fuzzy.resolved, matchedNickname: fuzzy.nickname, fuzzyMatched: true };
+  }
+  return { original: trimmed, resolved: trimmed, matchedNickname: null, fuzzyMatched: false };
 }
 
 export function parseSmartDiscoveryQuery(rawQuery) {
@@ -88,18 +167,20 @@ export function parseSmartDiscoveryQuery(rawQuery) {
   }
 
   const CORRIDOR_PATTERNS = [
-    { re: /\b(?:las\s+vegas|vegas|strip)\b/i, corridor: 'Las Vegas', stateCode: 'NV' },
-    { re: /\b(?:south\s+florida|miami|ft\.?\s*lauderdale|fort\s+lauderdale|hollywood\s+fl|pompano)\b/i, corridor: 'South Florida', stateCode: 'FL' },
-    { re: /\b(?:tampa|st\.?\s*pete|sarasota)\b/i, corridor: 'Tampa Bay', stateCode: 'FL' },
+    { re: /\b(?:las\s+vegas|vegas|the\s+strip|las\s+vegas\s+strip|downtown\s+vegas|fremont|strip)\b/i, corridor: 'Las Vegas', stateCode: 'NV' },
+    { re: /\b(?:south\s+florida|miami|ft\.?\s*lauderdale|fort\s+lauderdale|hollywood\s+fl|pompano|hard\s+rock\s+hollywood)\b/i, corridor: 'South Florida', stateCode: 'FL' },
+    { re: /\b(?:tampa|tampa\s+bay|st\.?\s*pete|sarasota)\b/i, corridor: 'Tampa Bay', stateCode: 'FL' },
     { re: /\b(?:austin|round\s+rock)\b/i, corridor: 'Austin', stateCode: 'TX' },
-    { re: /\b(?:houston)\b/i, corridor: 'Houston', stateCode: 'TX' },
-    { re: /\b(?:dallas|dfw|fort\s+worth)\b/i, corridor: 'Dallas / DFW', stateCode: 'TX' },
-    { re: /\b(?:los\s+angeles|la\s+poker|in\s+la\b|near\s+la\b)\b/i, corridor: 'Los Angeles', stateCode: 'CA' },
-    { re: /\b(?:bay\s+area|san\s+jose|san\s+francisco)\b/i, corridor: 'Bay Area', stateCode: 'CA' },
-    { re: /\b(?:atlantic\s+city|in\s+ac\b)\b/i, corridor: 'Atlantic City', stateCode: 'NJ' },
-    { re: /\b(?:phoenix|scottsdale)\b/i, corridor: 'Phoenix / Scottsdale', stateCode: 'AZ' },
-    { re: /\b(?:boston|new\s+england)\b/i, corridor: 'Boston', stateCode: 'MA' },
+    { re: /\b(?:houston|katy|gulf\s+coast)\b/i, corridor: 'Houston', stateCode: 'TX' },
+    { re: /\b(?:dallas|dfw|fort\s+worth|metroplex)\b/i, corridor: 'Dallas / DFW', stateCode: 'TX' },
+    { re: /\b(?:los\s+angeles|la\s+poker|in\s+la\b|near\s+la\b|inland\s+empire|orange\s+county|so\s*cal)\b/i, corridor: 'Los Angeles', stateCode: 'CA' },
+    { re: /\b(?:bay\s+area|san\s+jose|san\s+francisco|silicon\s+valley|south\s+bay|east\s+bay)\b/i, corridor: 'Bay Area', stateCode: 'CA' },
+    { re: /\b(?:atlantic\s+city|boardwalk|in\s+ac\b)\b/i, corridor: 'Atlantic City', stateCode: 'NJ' },
+    { re: /\b(?:phoenix|scottsdale|valley\s+of\s+the\s+sun)\b/i, corridor: 'Phoenix / Scottsdale', stateCode: 'AZ' },
+    { re: /\b(?:boston|new\s+england|foxwoods|mohegan)\b/i, corridor: 'Boston', stateCode: 'MA' },
     { re: /\b(?:chicago|chicagoland)\b/i, corridor: 'Chicago', stateCode: 'IL' },
+    { re: /\b(?:denver|black\s+hawk|front\s+range)\b/i, corridor: 'Black Hawk / Denver', stateCode: 'CO' },
+    { re: /\b(?:dmv|dc\s+area|maryland\s+live|national\s+harbor)\b/i, corridor: 'DC / Maryland', stateCode: 'MD' },
   ];
   let corridor = null;
   let stateCode = null;

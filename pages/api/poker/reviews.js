@@ -237,7 +237,10 @@ try {
             .map(v => v.trim())
             .filter(v => /^\d+$/.test(v))
             .slice(0, 50);
-          if (ids.length === 0) return res.status(200).json({ success: true, stats: {} });
+          if (ids.length === 0) {
+            res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+            return res.status(200).json({ success: true, stats: {} });
+          }
 
           // PostgREST caps a single response at the project max (1000 rows), and
           // this query had no .limit()/.range() at all — so once a busy set of

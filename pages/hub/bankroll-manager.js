@@ -747,16 +747,24 @@ export default function BankrollManagerPage() {
         // at the URL already showing and does nothing the second time.
         if (!opened) clearActionView('log-session');
         else {
+          const qVenueId = Array.isArray(router.query.venue_id) ? router.query.venue_id[0] : router.query.venue_id;
           const qVenueName = Array.isArray(router.query.venue_name) ? router.query.venue_name[0] : router.query.venue_name;
-          const qBuyin = Array.isArray(router.query.buyin) ? router.query.buyin[0] : router.query.buyin;
+          const qBuyinRaw = router.query.buy_in ?? router.query.buyin;
+          const qBuyin = Array.isArray(qBuyinRaw) ? qBuyinRaw[0] : qBuyinRaw;
           const qCategory = Array.isArray(router.query.category) ? router.query.category[0] : router.query.category;
           const qDesc = Array.isArray(router.query.description) ? router.query.description[0] : router.query.description;
-          if (qVenueName || qBuyin || qDesc) {
+          const qGameType = Array.isArray(router.query.game_type) ? router.query.game_type[0] : router.query.game_type;
+          const qStakes = Array.isArray(router.query.stakes) ? router.query.stakes[0] : router.query.stakes;
+          if (qVenueId || qVenueName || qBuyin || qDesc || qGameType || qStakes) {
             const parsedBuyin = qBuyin != null && Number.isFinite(Number(qBuyin)) && Number(qBuyin) > 0 ? Number(qBuyin) : null;
+            const parsedVenueId = qVenueId != null && /^\d+$/.test(String(qVenueId).trim()) ? Number(qVenueId) : null;
             setDefaultReceiptData({
+              poker_venue_id: parsedVenueId,
               vendor: qVenueName ? String(qVenueName).trim().slice(0, 120) : '',
               amount: parsedBuyin,
               description: qDesc ? String(qDesc).trim().slice(0, 160) : '',
+              game_type: qGameType ? String(qGameType).trim().slice(0, 40) : '',
+              stakes: qStakes ? String(qStakes).trim().slice(0, 40) : '',
             });
           }
           if (qCategory === 'tournament' || qCategory === 'poker_mtt') setDefaultReceiptCategory('poker_mtt');
