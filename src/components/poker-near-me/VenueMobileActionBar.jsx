@@ -61,11 +61,7 @@ export default function VenueMobileActionBar({
         </a>
       )}
       {bankrollHref && (
-        <Link
-          href={bankrollHref}
-          className="venue-mobile-sticky-btn"
-          onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'cash' })}
-        >
+        <Link href={bankrollHref} className="venue-mobile-sticky-btn" onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'cash' })}>
           Log Session
         </Link>
       )}
