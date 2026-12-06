@@ -9,7 +9,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Award, Calendar, CheckCircle2, Play } from 'lucide-react';
+import { ArrowRight, Award, Calendar, CheckCircle2, Play } from 'lucide-react';
 import { ACADEMY_PHASES, CAPSTONE_EXAM, getLessonsForDay } from '../../../content/academy/curriculum';
 
 const BOSS_EXAM_DAYS = {
@@ -113,9 +113,11 @@ export default function ThirtyDayCalendarStrip({
           return (
             <button
               key={day}
+              id={`calendar-day-tab-${day}`}
               type="button"
               role="tab"
               aria-selected={isSelected}
+              aria-controls="thirty-day-agenda-panel"
               onClick={() => {
                 userPickedRef.current = true;
                 setSelectedDay(day);
@@ -150,6 +152,9 @@ export default function ThirtyDayCalendarStrip({
 
       {/* Selected Day Agenda Card */}
       <div
+        id="thirty-day-agenda-panel"
+        role="tabpanel"
+        aria-labelledby={`calendar-day-tab-${selectedDay}`}
         style={{
           padding: 14,
           borderRadius: 6,
@@ -201,8 +206,9 @@ export default function ThirtyDayCalendarStrip({
                     Course {lesson.courseNumber}: {lesson.title}
                   </span>
                 </span>
-                <span style={{ fontSize: 12, color: '#00D4FF', fontWeight: 700, flexShrink: 0 }}>
-                  {done ? 'Review' : 'Start'} →
+                <span style={{ fontSize: 12, color: '#00D4FF', fontWeight: 700, flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span>{done ? 'Review' : 'Start'}</span>
+                  <ArrowRight size={12} aria-hidden="true" />
                 </span>
               </Link>
             );
@@ -231,7 +237,10 @@ export default function ThirtyDayCalendarStrip({
                 <Award size={15} aria-hidden="true" />
                 <span>{selectedExam.title}</span>
               </span>
-              <span>Launch Exam →</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span>Launch Exam</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </span>
             </Link>
           )}
         </div>

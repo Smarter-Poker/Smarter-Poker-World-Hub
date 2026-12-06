@@ -12,13 +12,17 @@ on:
       - 'pages/learn/roadmaps/**'
       - 'src/content/learn/roadmaps.js'
       - 'pages/api/training/academy/**'
+      - 'pages/api/cron/signup-welcome-back.js'
       - 'pages/api/og/academy-certificate.js'
       - 'pages/admin/academy-analytics.js'
       - 'pages/api/admin/academy-analytics.js'
+      - 'src/config/diamondRewards.js'
+      - 'src/content/learn/hands.js'
       - 'src/components/training/academy/**'
       - 'src/components/seo/AcademyContextualBridge.jsx'
       - 'src/content/academy/**'
       - 'src/lib/academy/**'
+      - 'supabase/migrations/*academy*'
       - 'scripts/ci/academy-live-smoke.mjs'
       - 'scripts/ci/check-academy-bundle-budget.mjs'
       - 'scripts/ci/academy-browser-live.mjs'
@@ -32,16 +36,9 @@ on:
       - 'src/components/sandbox/TableCard.jsx'
       - 'src/lib/clubArenaCardUrl.js'
       - 'src/lib/training/clubArenaTableGeometry.mjs'
-      - '__tests__/academy-mobile-practice-progress.test.mjs'
-      - '__tests__/academy-telemetry-queue.test.mjs'
-      - '__tests__/academy-hand-accuracy.test.mjs'
-      - '__tests__/academy-spot-report.test.mjs'
+      - '__tests__/*academy*.test.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
-      - '__tests__/academy-content-accuracy.test.mjs'
-      - '__tests__/academy-felt-lab-practice-packs.test.mjs'
-      - '__tests__/academy-range-labels.test.mjs'
-      - '__tests__/academy-retention-reminders.test.mjs'
-      - '__tests__/academy-deck-and-handoff.test.mjs'
+      - '__tests__/training-components-smarterdesign-palette.law.test.mjs'
       - 'e2e/training-poker-academy.spec.ts'
       - 'e2e/training-poker-academy-mobile-webkit.spec.ts'
       - 'e2e/012-academy-home-first-step.spec.ts'
@@ -84,14 +81,34 @@ jobs:
         env:
           HUSKY: '0'
 
-      - name: Run Zero-to-Hero Poker Academy Law Suite
-        run: node --test __tests__/academy-content-accuracy.test.mjs __tests__/academy-felt-lab-practice-packs.test.mjs __tests__/academy-range-labels.test.mjs __tests__/academy-retention-reminders.test.mjs __tests__/academy-deck-and-handoff.test.mjs __tests__/academy-hand-accuracy.test.mjs __tests__/academy-spot-report.test.mjs __tests__/academy-telemetry-queue.test.mjs __tests__/training-poker-academy.law.test.mjs __tests__/academy-mobile-practice-progress.test.mjs __tests__/training-phase6-public-certificate.test.mjs __tests__/training-club-arena-geometry.test.mjs
+      - name: Run Zero-to-Hero Poker Academy Law & Fortress Suite
+        run: >-
+          node --test
+          __tests__/academy-backend-and-telemetry-fortress.test.mjs
+          __tests__/academy-content-accuracy.test.mjs
+          __tests__/academy-curriculum-and-labs-fortress.test.mjs
+          __tests__/academy-deck-and-handoff.test.mjs
+          __tests__/academy-felt-lab-practice-packs.test.mjs
+          __tests__/academy-hand-accuracy.test.mjs
+          __tests__/academy-mobile-practice-progress.test.mjs
+          __tests__/academy-range-labels.test.mjs
+          __tests__/academy-retention-reminders.test.mjs
+          __tests__/academy-spot-report.test.mjs
+          __tests__/academy-telemetry-queue.test.mjs
+          __tests__/academy-ui-and-laws-fortress.test.mjs
+          __tests__/training-poker-academy.law.test.mjs
+          __tests__/training-phase6-public-certificate.test.mjs
+          __tests__/training-club-arena-geometry.test.mjs
+          __tests__/training-components-smarterdesign-palette.law.test.mjs
+
+      - name: Run Forward-Facing Title Case Gate
+        run: node scripts/ci/check-title-case.mjs
 
       - name: Run Safe-Area Top Guard
         run: node scripts/check-safe-area-top.mjs
 
-      - name: Verify Playwright E2E Spec Compiles Cleanly
-        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --moduleResolution node --target es2020 e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts || node -e "const fs=require('fs'); const p=require('@babel/parser'); for (const f of ['e2e/training-poker-academy.spec.ts','e2e/012-academy-home-first-step.spec.ts','e2e/033-academy-felt-lab-mobile-first-step.spec.ts']) p.parse(fs.readFileSync(f,'utf8'),{sourceType:'module',plugins:['typescript']}); console.log('Academy E2E specs parsed cleanly');"
+      - name: Verify Playwright E2E Specs Compile Cleanly
+        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --module esnext --moduleResolution bundler --allowJs --target es2022 e2e/training-poker-academy.spec.ts e2e/training-poker-academy-mobile-webkit.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts
 
   academy-browser-e2e:
     name: Poker Academy Live Chromium E2E Gate

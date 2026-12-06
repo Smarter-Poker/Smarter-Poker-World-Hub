@@ -103,12 +103,17 @@ function shuffleArray(items) {
   return arr;
 }
 
-export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategory = 'All' }) {
+export default function LingoEncyclopediaModal({
+  isOpen,
+  onClose,
+  initialCategory = 'All',
+  initialQuery = '',
+}) {
   const haptic = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [mode, setMode] = useState('browse'); // 'browse' | 'flashcards'
   const [category, setCategory] = useState(initialCategory);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery || '');
   const [flipped, setFlipped] = useState(false);
   const [masteredSlugs, setMasteredSlugs] = useState(() => new Set());
   const masteredRef = useRef(masteredSlugs);
@@ -133,6 +138,25 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
     );
   }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (typeof initialQuery === 'string' && initialQuery.trim()) {
+      setQuery(initialQuery.trim());
+      setCategory('All');
+      setMode('browse');
+      setFlipped(false);
+    }
+  }, [isOpen, initialQuery]);
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -379,7 +403,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       return [...rest.slice(0, insertAt), current, ...rest.slice(insertAt)];
     });
     setFlipped(false);
-    setRequeueNotice(`"${activeCard.term}" re-queued 3 cards later for active recall.`);
+    setRequeueNotice(`"${activeCard.term}" Re-Queued 3 Cards Later For Active Recall.`);
   }
 
   function handleShuffleDeck() {
@@ -388,7 +412,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     const source = unmastered.length > 0 ? unmastered : filtered;
     setDeckSlugs(shuffleArray(source.map((item) => item.slug)));
     setFlipped(false);
-    setRequeueNotice('Deck shuffled for randomized recall.');
+    setRequeueNotice('Deck Shuffled For Randomized Recall.');
   }
 
   function handleResetMastery() {
@@ -400,7 +424,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     syncAcademyExtendedState({ lingoMastered: Array.from(empty) }, { replace: true });
     setDeckSlugs(filtered.map((item) => item.slug));
     setFlipped(false);
-    setRequeueNotice('Mastery progress reset. Fresh deck ready.');
+    setRequeueNotice('Mastery Progress Reset. Fresh Deck Ready.');
   }
 
   const modalNode = (
@@ -416,6 +440,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
         justifyContent: 'center',
         padding: 14,
         paddingTop: 'calc(14px + env(safe-area-inset-top, 0px))',
+        paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
         boxSizing: 'border-box',
       }}
     >
@@ -494,8 +519,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     title={meta?.label || code.toUpperCase()}
                     onClick={() => handleSelectLingoLang(code)}
                     style={{
-                      minHeight: 34,
-                      minWidth: 36,
+                      minHeight: 44,
+                      minWidth: 44,
                       padding: '0 8px',
                       borderRadius: 6,
                       border: active ? '1px solid #4ADE80' : '1px solid transparent',
@@ -608,8 +633,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 setQuery(e.target.value);
                 setFlipped(false);
               }}
-              placeholder="Search a term, such as “flop” or “call”"
-              aria-label="Search poker lingo terms"
+              placeholder="Search A Term, Such As Flop Or Call"
+              aria-label="Search Poker Lingo Terms"
               style={{
                 width: '100%',
                 minHeight: 44,
@@ -618,7 +643,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 border: '1px solid rgba(148,163,184,0.26)',
                 background: '#06101F',
                 color: '#F8FAFC',
-                fontSize: 13.5,
+                fontSize: 16,
               }}
             />
           </div>
@@ -1166,7 +1191,16 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     {entry.glossarySlug && (
                       <Link
                         href={`/glossary/${entry.glossarySlug}`}
-                        style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                        style={{
+                          minHeight: 44,
+                          color: '#00D4FF',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          textDecoration: 'none',
+                        }}
                       >
                         <span>Full Glossary Entry</span>
                         <ExternalLink size={12} aria-hidden="true" />

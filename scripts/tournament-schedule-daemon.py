@@ -137,6 +137,54 @@ SKIP_TYPES = {
     "tour","poker_tour","traveling_tour","regional_tour","tournament_series",
     "home_game",
 }
+LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED = "source.is.null,source.neq.self_registration,data_quality.in.(scraped_verified,canonical)"
+EXCLUDED_VENUE_IDS = ()
+
+
+def _configure_scrapling_logger():
+    import logging as _py_logging
+    class _NoChallengeIsNotAnError(_py_logging.Filter):
+        EXPECTED = "No Cloudflare challenge found."
+        def filter(self, record):
+            return not (record.levelno == _py_logging.ERROR and record.getMessage() == self.EXPECTED)
+    scrapling_logger = _py_logging.getLogger("scrapling")
+    if not any(getattr(f, "EXPECTED", None) == "No Cloudflare challenge found." for f in scrapling_logger.filters):
+        scrapling_logger.addFilter(_NoChallengeIsNotAnError())
+
+
+_configure_scrapling_logger()
+
+
+def _runtime_identity() -> dict:
+    parent_name = Path(__file__).resolve().parent.parent.name
+    loaded_rev = parent_name if re.fullmatch(r"[0-9a-f]{40}", parent_name) else None
+    env_rev = os.environ.get("SMARTER_RUNTIME_RELEASE_REVISION") or ""
+    rev = loaded_rev or (env_rev if re.fullmatch(r"[0-9a-f]{40}", env_rev) else None)
+    sup_sha = os.environ.get("SMARTER_RUNTIME_SUPERVISOR_SHA256") or ""
+    run_id = os.environ.get("SMARTER_RUNTIME_RUN_ID") or ""
+    out = {}
+    if rev:
+        out["release_revision"] = rev
+    if re.fullmatch(r"[0-9a-f]{64}", sup_sha):
+        out["supervisor_sha256"] = sup_sha
+    if re.fullmatch(r"[0-9a-f]{32}", run_id):
+        out["runtime_run_id"] = run_id
+    return out
+
+
+def _venue_has_pokeratlas_room_url(venue: dict) -> bool:
+    for key in ("schedule_scrape_url", "pokeratlas_url", "poker_atlas_url"):
+        raw = str(venue.get(key) or "").strip()
+        if raw and re.search(r"https?://(?:www\.)?pokeratlas\.com/poker-room/[^/]+", raw, re.IGNORECASE):
+            return True
+    return False
+
+
+def _admitted_schedule_venue_type(venue: dict) -> bool:
+    vtype = (venue.get("venue_type") or "").strip().lower()
+    if vtype == "charity" and _venue_has_pokeratlas_room_url(venue):
+        return True
+    return vtype not in SKIP_TYPES
 
 log_path = LOG_DIR / f"daemon_{datetime.now().strftime('%Y%m%d')}.log"
 
@@ -196,6 +244,7 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
         tmp_path = LOG_DIR / f"heartbeat.{os.getpid()}.tmp"
         with open(tmp_path, "w") as f:
             json.dump({"daemon":"tournament-schedule-daemon","cycle":cycle,
+                       **_runtime_identity(),
                        "venues_done":venues_done,"records_total":total_rec,
                        "records_saved":total_rec,
                        "records_attempted":int(records_attempted or 0),
@@ -4498,8 +4547,21 @@ def sb_insert_audit_rows(rows: list) -> bool:
         return False
 
 
+def _sb_get_all_checked(table: str, base_params: str, page_size: int = 1000, max_rows: int = 10000) -> list | None:
+    rows = []
+    for offset in range(0, max_rows, page_size):
+        page = sb_get_checked(table, f"{base_params}&limit={page_size}&offset={offset}")
+        if page is None:
+            return None
+        rows.extend(page)
+        if len(page) < page_size:
+            return rows
+    return None
+
+
 # ── Load venues ───────────────────────────────────────────────────────────────
 def load_venues(batch_num: int = 0) -> list | None:
+    excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
@@ -4507,10 +4569,12 @@ def load_venues(batch_num: int = 0) -> list | None:
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&canonical_venue_id=is.null"
+        f"{excluded_clause}"
+        f"&or=({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED})"
         "&has_tournaments=eq.true"
-        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=2000"
+        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc"
     )
-    rows=sb_get_checked("poker_venues",params)
+    rows=_sb_get_all_checked("poker_venues",params)
     if rows is None:
         log("  [VENUE LOAD ERR] primary venue cohort read failed")
         return None
@@ -4533,17 +4597,13 @@ def load_venues(batch_num: int = 0) -> list | None:
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&canonical_venue_id=is.null"
+        f"{excluded_clause}"
+        f"&and=(or({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED}),"
+        f"or(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},scrape_status.eq.no_tournaments))"
         "&has_tournaments=not.is.true"
-        # A room PokerAtlas confirms empty is stamped with a fresh read
-        # (persist_confirmed_empty_schedules) but keeps has_tournaments as it
-        # was. Without the scrape_status clause an unproven room confirmed
-        # empty today would drop out of this cohort for 14 days, and its page
-        # would turn "May Be Out Of Date" after 7 of them.
-        f"&or=(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},"
-        "scrape_status.eq.no_tournaments)"
-        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=500"
+        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc"
     )
-    retry_rows=sb_get_checked("poker_venues",retry_params)
+    retry_rows=_sb_get_all_checked("poker_venues",retry_params)
     if retry_rows is None:
         log("  [VENUE LOAD ERR] unproven venue retry cohort read failed")
         return None
@@ -4555,7 +4615,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     rows=rows+retry_rows
 
     before=len(rows)
-    rows=[v for v in rows if (v.get("venue_type") or "").lower() not in SKIP_TYPES]
+    rows=[v for v in rows if _admitted_schedule_venue_type(v)]
     log(f"  {before} venues loaded → {len(rows)} card rooms ({before-len(rows)} tour/series/no-tournament excluded)")
     if batch_num > 0:
         # Batches slice a fixed id order so --batch 1, 2, 3 ... cover the
@@ -4594,20 +4654,24 @@ def order_stalest_first(rows: list) -> list:
 
 def load_missing_venues(venue_ids: list = None) -> list | None:
     """Load venues that have NO tournament data yet. Ignores has_tournaments filter."""
+    excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
-        "&order=id.asc&limit=2000"
+        "&canonical_venue_id=is.null"
+        f"{excluded_clause}"
+        f"&or=({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED})"
+        "&order=id.asc"
     )
-    rows=sb_get_checked("poker_venues",params)
+    rows=_sb_get_all_checked("poker_venues",params)
     if rows is None:
         log("  [VENUE LOAD ERR] targeted venue cohort read failed")
         return None
     before=len(rows)
-    rows=[v for v in rows if (v.get("venue_type") or "").lower() not in SKIP_TYPES]
+    rows=[v for v in rows if _admitted_schedule_venue_type(v)]
     log(f"  {before} venues loaded → {len(rows)} after type filter")
 
     if venue_ids:

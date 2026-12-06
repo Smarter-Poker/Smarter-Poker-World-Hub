@@ -9,8 +9,9 @@
 import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../../src/lib/messengerDisplayName.mjs';
 import { messengerPreviewText } from '../../../src/lib/messengerPreview.mjs';
 import { listUserConversationIds, selectInBatches } from '../../../src/lib/inBatches.mjs';
+import { createRefreshGate, documentIsHidden } from '../../../src/lib/messenger/refreshGate.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { supabase } from '../../../src/lib/supabase';
@@ -26,21 +27,51 @@ export default function MessageRequests() {
     const [actionError, setActionError] = useState('');
     const [processing, setProcessing] = useState(null);
     const router = useRouter();
+    const loadRequestsRef = useRef(null);
+    const gateRef = useRef(null);
+    if (!gateRef.current) {
+        gateRef.current = createRefreshGate(() => loadRequestsRef.current?.(), { isHidden: documentIsHidden });
+    }
 
     useEffect(() => {
         loadRequests();
     }, []);
 
-    // Realtime subscription — live updates
+    // Realtime subscription — live updates (gated while hidden & filtered to request threads)
     useEffect(() => {
         if (!user?.id) return;
         const _ch = supabase
             .channel(`msg-req:${user.id}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'social_conversations' }, () => {
-                loadRequests();
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'social_conversations' }, (payload) => {
+                if (
+                    (payload?.eventType === 'UPDATE' && payload.new?.is_request !== true && payload.old?.is_request !== true) ||
+                    (payload?.eventType === 'INSERT' && payload.new?.is_request === false)
+                ) {
+                    return;
+                }
+                if (document.visibilityState === 'hidden') {
+                    gateRef.current.request(true);
+                    return;
+                }
+                gateRef.current.request();
             })
             .subscribe();
-        return () => { supabase.removeChannel(_ch); };
+        let wasHidden = documentIsHidden();
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            if (document.visibilityState === 'visible' && wasHidden) {
+                wasHidden = false;
+                gateRef.current.wake(false);
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            document.removeEventListener('visibilitychange', onVisibility);
+            supabase.removeChannel(_ch);
+        };
     }, [user?.id]);
 
     const loadRequests = async () => {
@@ -123,6 +154,7 @@ export default function MessageRequests() {
             setLoading(false);
         }
     };
+    loadRequestsRef.current = loadRequests;
 
     const handleAccept = async (requestId) => {
         if (!user) return;

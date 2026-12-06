@@ -139,6 +139,10 @@ export const PHASE_1_LESSONS = Object.freeze({
       'Your stack is the chips you can play.',
       'Stack size in big blinds = your chip total ÷ the big blind.',
     ],
+    mythBuster: {
+      myth: 'Having 500 chips always means you have a deeper stack than someone with 200 chips at another table.',
+      truth: 'Raw chip counts mean nothing without the Big Blind. Five hundred chips at a 25/50 table is only 10 Big Blinds, whereas 200 chips at a 1/2 table is a deep 100 Big Blinds.',
+    },
     beginnerTrap: 'Do not compare chip totals without checking the big blind.',
     proTip: 'Check the printed value before counting a chip.',
     lingoSlugs: ['big-blind', 'small-blind'],
@@ -186,6 +190,10 @@ export const PHASE_1_LESSONS = Object.freeze({
       'Cash games have steady blinds; tournaments raise the blinds.',
       'Check the format and blind structure before joining.',
     ],
+    mythBuster: {
+      myth: 'Cash games and tournaments use the exact same strategy because both deal Texas Holdem rules.',
+      truth: 'Cash-game blinds stay fixed and you can reload or leave between hands, while tournament blinds rise on a clock and survival toward payout jumps changes short-stack decisions.',
+    },
     beginnerTrap: 'Do not assume tournament blinds stay the same.',
     proTip: 'Choose a format that fits the time you have.',
     lingoSlugs: ['cash-game', 'buy-in'],
@@ -511,6 +519,10 @@ export const PHASE_1_LESSONS = Object.freeze({
       'Compare the next highest card when pairs match.',
       'If both five-card hands match, split the pot.',
     ],
+    mythBuster: {
+      myth: 'When two players hold the exact same five-card hand rank, a Spade beats a Heart to break the tie.',
+      truth: 'Suits never break ties in Texas Holdem. Only higher kickers within the best five-card hand break a tie; identical five-card ranks always split the pot.',
+    },
     beginnerTrap: 'Do not compare only the pair; check the remaining cards too.',
     proTip: 'Name each best five-card hand to compare them.',
     lingoSlugs: ['kicker', 'split-pot'],

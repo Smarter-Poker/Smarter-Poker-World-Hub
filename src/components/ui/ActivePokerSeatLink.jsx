@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAuthUser } from '../../lib/authUtils';
-import { activePokerSeats } from './activePokerSeats.mjs';
+import { activePokerSeats, createRefreshGate } from './activePokerSeats.mjs';
 import styles from './ActivePokerSeatLink.module.css';
+
+const SEAT_FIRST_READ_FALLBACK_MS = 3000;
 
 /** The World Hub must restore the way back even after a full browser reload. */
 export default function ActivePokerSeatLink() {
@@ -14,8 +16,16 @@ export default function ActivePokerSeatLink() {
     let actor = null;
     let revision = 0;
     let channel = null;
+    let firstRead = null;
     let returnIntent = 0;
     let returning = false;
+    const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const clearFirstRead = () => {
+      if (firstRead) {
+        if (typeof clearTimeout === 'function') clearTimeout(firstRead);
+        firstRead = null;
+      }
+    };
     const load = async () => {
       const id = actor;
       const request = ++revision;
@@ -41,6 +51,7 @@ export default function ActivePokerSeatLink() {
       }
       return { status: 'superseded' };
     };
+    const gate = createRefreshGate(() => load(), { isHidden });
     // A sleeping page can miss seat events. The explicit return owns a fresh
     // read before navigation, rather than trusting the previously painted href.
     followRef.current = async selected => {
@@ -72,36 +83,71 @@ export default function ActivePokerSeatLink() {
       ++revision;
       ++returnIntent;
       returning = false;
+      clearFirstRead();
       if (channel) void supabase.removeChannel(channel);
       channel = null;
       setState({ actor: id, seats: [], failed: false, following: null, notice: null });
       if (!id) return;
-      void load();
+      if (typeof setTimeout === 'function') {
+        firstRead = setTimeout(() => {
+          firstRead = null;
+          if (alive && actor === id) gate.request();
+        }, SEAT_FIRST_READ_FALLBACK_MS);
+      }
+      const subscribed = () => {
+        clearFirstRead();
+        gate.request();
+      };
       channel = supabase.channel(`world-return-seat:${id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'table_seats', filter: `user_id=eq.${id}` }, load)
-        .subscribe(status => { if (status === 'SUBSCRIBED' && actor === id) void load(); });
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'table_seats', filter: `user_id=eq.${id}` }, () => { gate.request(); })
+        .subscribe(status => {
+          if (alive && actor === id && (status === 'SUBSCRIBED' || (firstRead && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')))) {
+            subscribed();
+          }
+        });
     };
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => accept(session?.user?.id || null));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') accept(null);
+      else if (session?.user?.id) accept(session.user.id);
+    });
     const authRevision = revision;
     Promise.resolve(getAuthUser()).then(user => {
-      if (alive && revision === authRevision) accept(user?.id || null);
+      if (alive && revision === authRevision && user?.id) accept(user.id);
     }).catch(error => console.error('ActivePokerSeatLink.auth', error));
-    const resume = () => { if (document.visibilityState === 'visible') void load(); };
+    let wasHidden = isHidden();
+    let lastWakeAt = 0;
+    const wakeIfReturnedFromHidden = () => {
+      if (isHidden() || !wasHidden) return;
+      wasHidden = false;
+      const now = Date.now();
+      if (now - lastWakeAt < 1000) return;
+      if (gate.wake(true) !== 'idle') lastWakeAt = now;
+    };
+    const onVisibility = () => {
+      if (isHidden()) {
+        wasHidden = true;
+        return;
+      }
+      wakeIfReturnedFromHidden();
+    };
+    const onFocus = () => { wakeIfReturnedFromHidden(); };
+    const onOnline = () => { gate.request(true); };
     refreshRef.current = () => {
       setState(previous => ({ ...previous, notice: null }));
       return load();
     };
-    window.addEventListener('online', resume);
-    window.addEventListener('focus', resume);
-    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       alive = false;
       ++revision;
+      clearFirstRead();
       data?.subscription?.unsubscribe();
       if (channel) void supabase.removeChannel(channel);
-      window.removeEventListener('online', resume);
-      window.removeEventListener('focus', resume);
-      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
       refreshRef.current = () => {};
       followRef.current = async () => {};
       ++returnIntent;

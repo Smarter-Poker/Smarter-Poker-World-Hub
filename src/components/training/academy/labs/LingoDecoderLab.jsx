@@ -21,7 +21,7 @@ import { ACADEMY_LINGO } from '../../../../content/academy/lingo';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 /**
  * LingoDecoderLab - Lab 4: Poker Lingo Decoder & Hand Notation Builder
@@ -42,7 +42,7 @@ const LINGO_SCENARIOS = [
                 prompt: 'What does "BTN 3-bets" mean here?',
                 options: [
                     'The Button re-raises the Cutoff\'s opening raise',
-                    'The Button bets $3 on the flop',
+                    'The Button bets 3 Chips on the flop',
                     'Three players call the blinds',
                     'The Button goes all-in preflop',
                 ],
@@ -221,7 +221,7 @@ const LINGO_SCENARIOS = [
                 options: [
                     'Moves all-in with a strong hand hoping to get called by worse hands',
                     'Moves all-in with zero equity hoping to force a fold',
-                    'Min-bets $2 to see a cheap showdown',
+                    'Min-bets 2 Chips to see a cheap showdown',
                     'Folds a strong hand face-up',
                 ],
                 answer: 'Moves all-in with a strong hand hoping to get called by worse hands',
@@ -1007,6 +1007,12 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     gap: 8px;
                     margin-bottom: 12px;
                 }
+                @media (prefers-reduced-motion: reduce) {
+                    .ld-lab *, .ld-lab *::before, .ld-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
+                }
             ` }} />
 
             <div className="ld-header">
@@ -1246,6 +1252,8 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                     size="large"
                                     animate="none"
                                     fourColorDeck={prefs.fourColorDeck}
+                                    colorBlind={Boolean(prefs.colorBlindDeck)}
+                                    deckStyle={resolveAcademyDeckStyle(prefs)}
                                     cardBackUrl={arenaTheme?.cardBackUrl}
                                     highlighted={notationSubmitted && builtNotation === currentHand.target}
                                 />

@@ -19,10 +19,10 @@
  */
 
 import crypto from 'crypto';
-import { getServiceSupabase } from '../../../src/lib/apiSupabase';
-import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
+import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { ACADEMY_PHASES, ALL_COURSES } from '../../../src/content/academy/curriculum.js';
 
 const ALLOWED_DAYS = new Set([7, 30, 90]);
@@ -114,14 +114,23 @@ function isMissingRelationError(err) {
   return code === '42P01' || /does not exist|relation .* not found/i.test(msg);
 }
 
-export function aggregateAcademyAnalytics(events, duels, { days = 30, cutoffIso = '' } = {}) {
+export function aggregateAcademyAnalytics(
+  events,
+  duels,
+  { days = 30, cutoffIso = '', placementAttempts = [] } = {}
+) {
   const safeEvents = Array.isArray(events) ? events : [];
   const safeDuels = Array.isArray(duels) ? duels : [];
+  const dbPlacementAttempts = Array.isArray(placementAttempts)
+    ? placementAttempts.filter(
+        (row) => !cutoffIso || !row?.graded_at || String(row.graded_at) >= cutoffIso
+      ).length
+    : Math.max(0, Math.floor(Number(placementAttempts || 0)));
 
   let lessonViews = 0;
   let lessonCompletions = 0;
-  let placementStarts = 0;
-  let placementCompletions = 0;
+  let telemetryPlacementStarts = 0;
+  let telemetryPlacementCompletions = 0;
   let labRuns = 0;
 
   const phaseBuckets = new Map(
@@ -153,16 +162,16 @@ export function aggregateAcademyAnalytics(events, duels, { days = 30, cutoffIso 
 
     if (type === 'lesson_view') lessonViews += 1;
     if (type === 'lesson_complete') lessonCompletions += 1;
-    if (type === 'placement_start') placementStarts += 1;
+    if (type === 'placement_start') telemetryPlacementStarts += 1;
     if (type === 'placement_complete') {
-      placementCompletions += 1;
+      telemetryPlacementCompletions += 1;
     } else if (
       type === 'exam_submit' &&
       (phaseId === 'placement' ||
         courseId === 'placement' ||
         result.toLowerCase().includes('placement'))
     ) {
-      placementCompletions += 1;
+      telemetryPlacementCompletions += 1;
     }
     if (type === 'lab_complete' || type === 'lab_run') labRuns += 1;
 
@@ -216,8 +225,8 @@ export function aggregateAcademyAnalytics(events, duels, { days = 30, cutoffIso 
     }
   }
 
-  // Ensure placementStarts is at least placementCompletions when only completion telemetry is emitted
-  const normalizedPlacementStarts = Math.max(placementStarts, placementCompletions);
+  const placementCompletions = Math.max(telemetryPlacementCompletions, dbPlacementAttempts);
+  const normalizedPlacementStarts = Math.max(telemetryPlacementStarts, placementCompletions);
 
   const windowDuels = cutoffIso
     ? safeDuels.filter((d) => typeof d?.created_at === 'string' && d.created_at >= cutoffIso)
@@ -293,7 +302,8 @@ export function aggregateAcademyAnalytics(events, duels, { days = 30, cutoffIso 
   };
 }
 
-export default async function handler(req, res) {
+export function createAcademyAnalyticsHandler(deps = {}) {
+  return async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
 
   if (req.method !== 'GET') {
@@ -301,17 +311,19 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  if (!applyRateLimit(req, res, LIMITS.read)) return;
+  if (deps.rateLimitFn ? !deps.rateLimitFn(req, res, LIMITS.read) : !applyRateLimit(req, res, LIMITS.read)) return;
 
   try {
-    const supabase = getServiceSupabase();
-    const admin = await requireAdminAccess(req, res, supabase);
+    const supabase = deps.supabase || getServiceSupabase();
+    const admin = deps.requireAdminFn
+      ? await deps.requireAdminFn(req, res, supabase)
+      : await requireAdminAccess(req, res, supabase);
     if (!admin) return;
 
     const days = parseDaysParam(req.query?.days);
     const cutoffIso = new Date(Date.now() - days * 86_400_000).toISOString();
 
-    const [eventsRes, duelsRes] = await Promise.all([
+    const [eventsRes, duelsRes, placementAttemptsRes] = await Promise.all([
       supabase
         .from('academy_funnel_events')
         .select('event_type, phase_id, course_id, lesson_id, lab_id, result, duration_sec, created_at')
@@ -323,6 +335,13 @@ export default async function handler(req, res) {
         .select('duel_code, creator_name, mode, score, total, rematch_count, best_challenger_score, created_at')
         .order('created_at', { ascending: false })
         .limit(1000),
+      supabase
+        .from('academy_assessment_attempts')
+        .select('id, graded_at')
+        .eq('assessment_type', 'placement')
+        .gte('graded_at', cutoffIso)
+        .order('graded_at', { ascending: false })
+        .limit(5000),
     ]);
 
     const warnings = [];
@@ -348,7 +367,22 @@ export default async function handler(req, res) {
       duelRows = duelsRes.data || [];
     }
 
-    const report = aggregateAcademyAnalytics(eventRows, duelRows, { days, cutoffIso });
+    let placementAttemptRows = [];
+    if (placementAttemptsRes?.error) {
+      if (isMissingRelationError(placementAttemptsRes.error)) {
+        warnings.push('academy_assessment_attempts table not yet migrated');
+      } else {
+        throw placementAttemptsRes.error;
+      }
+    } else {
+      placementAttemptRows = placementAttemptsRes?.data || [];
+    }
+
+    const report = aggregateAcademyAnalytics(eventRows, duelRows, {
+      days,
+      cutoffIso,
+      placementAttempts: placementAttemptRows,
+    });
 
     return res.status(200).json({
       success: true,
@@ -363,4 +397,7 @@ export default async function handler(req, res) {
     console.warn('[admin/academy-analytics] Error:', err?.message || err);
     return res.status(500).json({ success: false, error: 'Unable to load academy analytics' });
   }
+  };
 }
+
+export default createAcademyAnalyticsHandler();

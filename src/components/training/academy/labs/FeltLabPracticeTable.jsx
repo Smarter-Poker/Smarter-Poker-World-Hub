@@ -82,6 +82,9 @@ const FeltLabScoutDrawer = dynamic(() => import('./FeltLabScoutDrawer'), {
 const FeltLabThemePicker = dynamic(() => import('./FeltLabThemePicker'), {
   ssr: false,
 });
+const JarvisBeginnerTutor = dynamic(() => import('../JarvisBeginnerTutor'), {
+  ssr: false,
+});
 
 // Re-export hand dataset & Tier 6 / Orbit generators for downstream consumers & tests.
 // Verified forensic card anchors in feltLabHands.js:
@@ -557,6 +560,8 @@ export default function FeltLabPracticeTable({
   const [streetSnapshots, setStreetSnapshots] = useState([]);
   const [replayScrubberOpen, setReplayScrubberOpen] = useState(false);
   const [replayScrubberIdx, setReplayScrubberIdx] = useState(0);
+  const [coachWhyOpen, setCoachWhyOpen] = useState(false);
+  const [coachWhyAutoKey, setCoachWhyAutoKey] = useState(null);
   const soundTimersRef = useRef([]);
   const prevInitialTierRef = useRef(clampedInit);
 
@@ -1031,18 +1036,22 @@ export default function FeltLabPracticeTable({
   }, [resetTableForTier, tier]);
 
   // Deep links: ?spot=<lessonId> opens the matching pack hand, ?pack=<id> opens a pack.
-  // Unknown values keep Guided Hands.
+  // Clearing both back to null resets back to Guided Hands; unknown initial values keep Guided Hands.
   useEffect(() => {
     const linkKey = `${initialPack || ''}|${initialSpot || ''}`;
     if (linkKey === appliedDeepLinkRef.current) return;
+    const prevKey = appliedDeepLinkRef.current;
     appliedDeepLinkRef.current = linkKey;
     const spot = initialSpot ? resolveLessonFeltSpot(initialSpot) : null;
     if (spot) {
       startPack(spot.packId, { silent: true, startHandId: spot.handId, note: spot.note });
     } else if (isPracticePackId(initialPack)) {
       startPack(initialPack, { silent: true });
+    } else if (!initialPack && !initialSpot && prevKey && prevKey !== '|') {
+      setStackUnit('chips');
+      resetTableForTier(tier, { silent: true });
     }
-  }, [initialPack, initialSpot, startPack]);
+  }, [initialPack, initialSpot, startPack, resetTableForTier, tier]);
 
   useEffect(() => {
     const next = Math.min(6, Math.max(1, Number(initialTier) || 1));
@@ -1976,12 +1985,16 @@ export default function FeltLabPracticeTable({
         : paintKey === 'call'
         ? 'linear-gradient(180deg, #0284c7 0%, #0369a1 100%)'
         : 'linear-gradient(180deg, #22c55e 0%, #15803d 100%)';
+    const parsedRadius = Number.parseInt(String(arenaControls?.radius || '8'), 10);
+    const clampedRadius = Number.isFinite(parsedRadius)
+      ? Math.min(8, Math.max(4, parsedRadius))
+      : 8;
     return {
       background: overlay && paint ? `${overlay}, ${paint}` : paint || fallbackBg,
       border: arenaControls?.border || '1px solid rgba(255, 255, 255, 0.22)',
       boxShadow: arenaControls?.inset || 'inset 0 1px rgba(255, 255, 255, 0.3)',
       letterSpacing: arenaControls?.letterSpacing || '0.04em',
-      borderRadius: arenaControls?.radius || '8px',
+      borderRadius: `${clampedRadius}px`,
       color: '#F8FAFC',
     };
   };
@@ -2057,8 +2070,8 @@ export default function FeltLabPracticeTable({
         .sp-fl-tier-btn {
           min-height: 48px;
           border-radius: 6px;
-          border: 1px solid var(--sp-border, #2f2f44);
-          background: var(--sp-surface-2, #1c1c2e);
+          border: 1px solid var(--sp-border, #1e293b);
+          background: var(--sp-surface-2, #0f172a);
           color: #94a3b8;
           padding: 6px 8px;
           cursor: pointer;
@@ -2235,6 +2248,14 @@ export default function FeltLabPracticeTable({
         @media (max-width: 768px) {
           .sp-fl-scout-grid {
             grid-template-columns: minmax(0, 1fr);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .sp-fl-action-btn {
+            transition: none !important;
+          }
+          .sp-fl-action-btn:hover {
+            transform: none !important;
           }
         }
       `,
@@ -2739,13 +2760,13 @@ export default function FeltLabPracticeTable({
                 ? 'rgba(74, 222, 128, 0.08)'
                 : isWheelsOff
                 ? 'rgba(56, 189, 248, 0.08)'
-                : 'var(--sp-surface-2, #1c1c2e)',
+                : 'var(--sp-surface-2, #0f172a)',
               border: `1px solid ${
                 isEndlessTier
                   ? 'rgba(74, 222, 128, 0.42)'
                   : isWheelsOff
                   ? 'rgba(56, 189, 248, 0.4)'
-                  : 'var(--sp-border, #2f2f44)'
+                  : 'var(--sp-border, #1e293b)'
               }`,
               marginBottom: 14,
               fontSize: 12,
@@ -2848,7 +2869,7 @@ export default function FeltLabPracticeTable({
                         ? '#00D4FF'
                         : s.isVillain
                         ? villain.accent
-                        : 'var(--sp-border, #2f2f44)'
+                        : 'var(--sp-border, #1e293b)'
                     }`,
                     background: isInspected
                       ? 'rgba(0, 212, 255, 0.16)'
@@ -2856,7 +2877,7 @@ export default function FeltLabPracticeTable({
                       ? 'rgba(0, 212, 255, 0.14)'
                       : s.isVillain
                       ? `${villain.accent}18`
-                      : 'var(--sp-surface-2, #1c1c2e)',
+                      : 'var(--sp-surface-2, #0f172a)',
                     textAlign: 'center',
                     width: '100%',
                     cursor: s.aiId ? 'pointer' : 'default',
@@ -3076,6 +3097,10 @@ export default function FeltLabPracticeTable({
               simpleMode
               variant={hand.variant === 'plo' ? 'plo' : 'nlh'}
               stakesDisplay={stackUnit}
+              tableSkinId={arenaTheme?.tableId || null}
+              roomBgId={arenaTheme?.backgroundId || null}
+              cardBackId={arenaTheme?.cardsId || null}
+              dealerButtonId={arenaTheme?.buttonId || null}
               deckStyle={resolveAcademyDeckStyle(prefs)}
               street={foldedOnStreet || street}
               heroPosition={hand.heroPos}
@@ -3109,7 +3134,7 @@ export default function FeltLabPracticeTable({
                 style={{
                   padding: 12,
                   borderRadius: 8,
-                  background: 'var(--sp-surface-2, #1c1c2e)',
+                  background: 'var(--sp-surface-2, #0f172a)',
                   border: '1px solid rgba(0, 212, 255, 0.45)',
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -3164,7 +3189,7 @@ export default function FeltLabPracticeTable({
                 style={{
                   padding: 12,
                   borderRadius: 8,
-                  background: 'var(--sp-surface-2, #1c1c2e)',
+                  background: 'var(--sp-surface-2, #0f172a)',
                   border: '1px solid rgba(59, 130, 246, 0.45)',
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -3184,8 +3209,8 @@ export default function FeltLabPracticeTable({
                       minHeight: 44,
                       padding: '6px 12px',
                       borderRadius: 8,
-                      border: `1px solid ${betIntent === 'value' ? '#4ADE80' : '#2f2f44'}`,
-                      background: betIntent === 'value' ? 'rgba(74, 222, 128, 0.18)' : '#131321',
+                      border: `1px solid ${betIntent === 'value' ? '#4ADE80' : '#1e293b'}`,
+                      background: betIntent === 'value' ? 'rgba(74, 222, 128, 0.18)' : '#080d16',
                       color: betIntent === 'value' ? '#4ADE80' : '#94a3b8',
                       fontSize: 12,
                       fontWeight: 800,
@@ -3201,8 +3226,8 @@ export default function FeltLabPracticeTable({
                       minHeight: 44,
                       padding: '6px 12px',
                       borderRadius: 8,
-                      border: `1px solid ${betIntent === 'bluff' ? '#60A5FA' : '#2f2f44'}`,
-                      background: betIntent === 'bluff' ? 'rgba(59, 130, 246, 0.18)' : '#131321',
+                      border: `1px solid ${betIntent === 'bluff' ? '#60A5FA' : '#1e293b'}`,
+                      background: betIntent === 'bluff' ? 'rgba(59, 130, 246, 0.18)' : '#080d16',
                       color: betIntent === 'bluff' ? '#60A5FA' : '#94a3b8',
                       fontSize: 12,
                       fontWeight: 800,
@@ -3460,7 +3485,8 @@ export default function FeltLabPracticeTable({
 
             {/* Tier 1-2 Live Training-Wheels Pot-Odds & Outs Helper Bar */}
             {trainingWheelsHelper && (
-              <details className="sp-fl-extra"
+              <details
+                className="sp-fl-extra"
                 role="region"
                 aria-label="Training Wheels: Pot Odds & Outs Helper"
                 style={{
@@ -3468,15 +3494,20 @@ export default function FeltLabPracticeTable({
                   borderRadius: 8,
                   background: 'rgba(6, 16, 31, 0.92)',
                   border: '1px solid rgba(56, 189, 248, 0.45)',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
                   fontSize: 12,
                 }}
               >
                 <summary>How Much Does A Call Cost?</summary>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    marginTop: 8,
+                  }}
+                >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Calculator size={16} color="#38BDF8" aria-hidden="true" />
                   <span style={{ fontWeight: 800, color: '#38BDF8' }}>
@@ -3526,7 +3557,7 @@ export default function FeltLabPracticeTable({
                     >
                       {trainingWheelsHelper.guidance}
                       {trainingWheelsHelper.drawEqPct !== null
-                        ? ` · Draw Equity ~${trainingWheelsHelper.drawEqPct}%`
+                        ? ` · Draw Equity About ${trainingWheelsHelper.drawEqPct}%`
                         : ''}
                     </span>
                   </div>
@@ -3556,6 +3587,7 @@ export default function FeltLabPracticeTable({
                     </span>
                   </div>
                 )}
+                </div>
               </details>
             )}
 
@@ -3568,7 +3600,7 @@ export default function FeltLabPracticeTable({
                 style={{
                   padding: 16,
                   borderRadius: 8,
-                  background: 'var(--sp-surface-2, #1c1c2e)',
+                  background: 'var(--sp-surface-2, #0f172a)',
                   border: `1px solid ${
                     handOutcome.winner === 'hero'
                       ? 'rgba(74, 222, 128, 0.5)'
@@ -3778,191 +3810,307 @@ export default function FeltLabPracticeTable({
                     formatAmount={formatAmount}
                     cardBackUrl={arenaTheme?.cardBackUrl}
                     fourColorDeck={prefs.fourColorDeck}
+                    colorBlindDeck={prefs.colorBlindDeck}
                     deckStyle={resolveAcademyDeckStyle(prefs)}
                   />
                 )}
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    className="sp-fl-primary-btn"
-                    onClick={() => {
-                      setCopiedHandLog(false);
-                      setSavedToNotes(false);
-                      handleContinueAfterHand();
-                    }}
-                  >
-                    <span>
-                      {isOrbitMode
-                        ? handIdx + 1 < matchLength
-                          ? `Deal Orbit Hand ${handIdx + 2}/6 (${orbitHands[handIdx + 1]?.heroPos || ''})`
-                          : 'View End-Of-Orbit Scorecard'
-                        : isEndlessTier
-                        ? 'Next Procedural Hand'
-                        : handIdx + 1 < matchLength
-                        ? `Deal Hand ${handIdx + 2} Of ${matchLength}`
-                        : 'View Jarvis Coaching Scorecard'}
-                    </span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
+                {(() => {
+                  const isBeginnerVerdictTier = !isPackMode && !isOrbitMode && tier <= 2;
+                  const secondaryTools = (
+                    <>
+                      {!isBeginnerVerdictTier && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoachWhyOpen(false);
+                            handleReplayCurrentHand();
+                          }}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 14px',
+                            borderRadius: 6,
+                            border:
+                              currentHandMistakes.length > 0
+                                ? '1px solid #00D4FF'
+                                : '1px solid rgba(56, 189, 248, 0.45)',
+                            background:
+                              currentHandMistakes.length > 0
+                                ? 'rgba(0, 212, 255, 0.16)'
+                                : 'rgba(56, 189, 248, 0.1)',
+                            color: currentHandMistakes.length > 0 ? '#00D4FF' : '#BAE6FD',
+                            fontSize: 13,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <RotateCcw size={14} aria-hidden="true" />
+                          <span>Replay This Hand</span>
+                        </button>
+                      )}
 
-                  <button
-                    type="button"
-                    onClick={handleReplayCurrentHand}
-                    style={{
-                      minHeight: 44,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      border:
-                        currentHandMistakes.length > 0
-                          ? '1px solid #00D4FF'
-                          : '1px solid rgba(56, 189, 248, 0.45)',
-                      background:
-                        currentHandMistakes.length > 0
-                          ? 'rgba(0, 212, 255, 0.16)'
-                          : 'rgba(56, 189, 248, 0.1)',
-                      color: currentHandMistakes.length > 0 ? '#00D4FF' : '#BAE6FD',
-                      fontSize: 13,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <RotateCcw size={14} aria-hidden="true" />
-                    <span>Replay This Hand</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const summaryText = buildHandSummaryText();
+                          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                            navigator.clipboard
+                              .writeText(summaryText)
+                              .then(() => setCopiedHandLog(true))
+                              .catch(() => {});
+                          } else {
+                            setCopiedHandLog(true);
+                          }
+                        }}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 6,
+                          border: copiedHandLog
+                            ? '1px solid #4ADE80'
+                            : '1px solid rgba(56, 189, 248, 0.38)',
+                          background: copiedHandLog
+                            ? 'rgba(74, 222, 128, 0.14)'
+                            : 'rgba(56, 189, 248, 0.1)',
+                          color: copiedHandLog ? '#86EFAC' : '#BAE6FD',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <Copy size={14} aria-hidden="true" />
+                        <span>{copiedHandLog ? '15-Sec Log Copied!' : 'Copy 15-Sec Hand Log'}</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const summaryText = buildHandSummaryText();
-                      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                        navigator.clipboard
-                          .writeText(summaryText)
-                          .then(() => setCopiedHandLog(true))
-                          .catch(() => {});
-                      } else {
-                        setCopiedHandLog(true);
-                      }
-                    }}
-                    style={{
-                      minHeight: 44,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      border: copiedHandLog
-                        ? '1px solid #4ADE80'
-                        : '1px solid rgba(56, 189, 248, 0.38)',
-                      background: copiedHandLog
-                        ? 'rgba(74, 222, 128, 0.14)'
-                        : 'rgba(56, 189, 248, 0.1)',
-                      color: copiedHandLog ? '#86EFAC' : '#BAE6FD',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Copy size={14} aria-hidden="true" />
-                    <span>{copiedHandLog ? '15-Sec Log Copied!' : 'Copy 15-Sec Hand Log'}</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={handleAnalyzeInPersonalAssistant}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(0, 212, 255, 0.5)',
+                          background: 'rgba(0, 212, 255, 0.14)',
+                          color: '#E0F2FE',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <Compass size={14} color="#00D4FF" aria-hidden="true" />
+                        <span>Analyze In Personal Assistant</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={handleAnalyzeInPersonalAssistant}
-                    style={{
-                      minHeight: 44,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(0, 212, 255, 0.5)',
-                      background: 'rgba(0, 212, 255, 0.14)',
-                      color: '#E0F2FE',
-                      fontSize: 12,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Compass size={14} color="#00D4FF" aria-hidden="true" />
-                    <span>Analyze In Personal Assistant</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveToSessionNotes}
+                        disabled={savedToNotes}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 6,
+                          border: savedToNotes
+                            ? '1px solid #4ADE80'
+                            : '1px solid rgba(0, 212, 255, 0.45)',
+                          background: savedToNotes
+                            ? 'rgba(74, 222, 128, 0.16)'
+                            : 'rgba(0, 212, 255, 0.12)',
+                          color: savedToNotes ? '#86EFAC' : '#00D4FF',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: savedToNotes ? 'default' : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <BookmarkCheck size={14} aria-hidden="true" />
+                        <span>{savedToNotes ? 'Saved To Session Notes' : 'Save To Session Notes'}</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={handleSaveToSessionNotes}
-                    disabled={savedToNotes}
-                    style={{
-                      minHeight: 44,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      border: savedToNotes
-                        ? '1px solid #4ADE80'
-                        : '1px solid rgba(0, 212, 255, 0.45)',
-                      background: savedToNotes
-                        ? 'rgba(74, 222, 128, 0.16)'
-                        : 'rgba(0, 212, 255, 0.12)',
-                      color: savedToNotes ? '#86EFAC' : '#00D4FF',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: savedToNotes ? 'default' : 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <BookmarkCheck size={14} aria-hidden="true" />
-                    <span>{savedToNotes ? 'Saved To Session Notes' : 'Save To Session Notes'}</span>
-                  </button>
+                      {savedToNotes && (
+                        <Link
+                          href="/hub/training/session-notes"
+                          style={{
+                            minHeight: 44,
+                            padding: '0 14px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(74, 222, 128, 0.45)',
+                            background: 'rgba(74, 222, 128, 0.12)',
+                            color: '#86EFAC',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <span>View Session Notes</span>
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </Link>
+                      )}
 
-                  {savedToNotes && (
-                    <Link
-                      href="/hub/training/session-notes"
-                      style={{
-                        minHeight: 44,
-                        padding: '0 14px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(74, 222, 128, 0.45)',
-                        background: 'rgba(74, 222, 128, 0.12)',
-                        color: '#86EFAC',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <span>View Session Notes</span>
-                      <ChevronRight size={14} aria-hidden="true" />
-                    </Link>
-                  )}
+                      <Link
+                        href="/hub/training/hand-history-upload"
+                        style={{
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(148,163,184,0.28)',
+                          background: 'rgba(255,255,255,0.04)',
+                          color: '#E2E8F0',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <FileText size={14} aria-hidden="true" />
+                        <span>Open Hand History Analyzer</span>
+                      </Link>
+                    </>
+                  );
 
-                  <Link
-                    href="/hub/training/hand-history-upload"
-                    style={{
-                      minHeight: 44,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(148,163,184,0.28)',
-                      background: 'rgba(255,255,255,0.04)',
-                      color: '#E2E8F0',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <FileText size={14} aria-hidden="true" />
-                    <span>Open Hand History Analyzer</span>
-                  </Link>
-                </div>
+                  return (
+                    <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="sp-fl-primary-btn"
+                          onClick={() => {
+                            setCopiedHandLog(false);
+                            setSavedToNotes(false);
+                            setCoachWhyOpen(false);
+                            handleContinueAfterHand();
+                          }}
+                        >
+                          <span>
+                            {isOrbitMode
+                              ? handIdx + 1 < matchLength
+                                ? `Deal Orbit Hand ${handIdx + 2}/6 (${orbitHands[handIdx + 1]?.heroPos || ''})`
+                                : 'View End-Of-Orbit Scorecard'
+                              : isEndlessTier
+                              ? 'Next Procedural Hand'
+                              : handIdx + 1 < matchLength
+                              ? `Deal Hand ${handIdx + 2} Of ${matchLength}`
+                              : 'View Jarvis Coaching Scorecard'}
+                          </span>
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </button>
+
+                        {isBeginnerVerdictTier && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (streetSnapshots.length > 0) {
+                                setReplayScrubberOpen((prev) => !prev);
+                              } else {
+                                handleReplayCurrentHand();
+                              }
+                            }}
+                            style={{
+                              minHeight: 44,
+                              padding: '0 14px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(56, 189, 248, 0.5)',
+                              background: replayScrubberOpen
+                                ? 'rgba(0, 212, 255, 0.2)'
+                                : 'rgba(56, 189, 248, 0.1)',
+                              color: '#BAE6FD',
+                              fontSize: 13,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            <RotateCcw size={14} aria-hidden="true" />
+                            <span>Replay This Hand</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoachWhyOpen(true);
+                            setCoachWhyAutoKey(`felt-why-${hand.id}-${handIdx}-${Date.now()}`);
+                          }}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 14px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(0, 212, 255, 0.5)',
+                            background: coachWhyOpen
+                              ? 'rgba(0, 212, 255, 0.22)'
+                              : 'rgba(0, 212, 255, 0.12)',
+                            color: '#00D4FF',
+                            fontSize: 13,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <MessageSquare size={14} aria-hidden="true" />
+                          <span>Ask Coach Why</span>
+                        </button>
+
+                        {!isBeginnerVerdictTier && secondaryTools}
+                      </div>
+
+                      {coachWhyOpen && (
+                        <div style={{ marginTop: 6 }}>
+                          <JarvisBeginnerTutor
+                            defaultOpen
+                            phaseNumber={Math.min(5, Math.max(1, tier))}
+                            lessonTitle={hand.title || 'Felt Lab Hand'}
+                            initialPrompt={`Explain why the best play worked in this hand: Hero (${hand.heroPos}) held ${formatCardListText(hand.hero)} on ${formatCardListText(visibleBoard) || 'Preflop'} against ${villain.name}. ${handOutcome.processNote || handOutcome.reason || ''}`}
+                            autoSubmitKey={coachWhyAutoKey}
+                          />
+                        </div>
+                      )}
+
+                      {isBeginnerVerdictTier && (
+                        <details
+                          className="sp-fl-extra"
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: 6,
+                            background: '#06101F',
+                            border: '1px solid rgba(56, 189, 248, 0.28)',
+                          }}
+                        >
+                          <summary>More Study Tools</summary>
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: 10,
+                              alignItems: 'center',
+                              marginTop: 8,
+                            }}
+                          >
+                            {secondaryTools}
+                          </div>
+                        </details>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -3975,7 +4123,7 @@ export default function FeltLabPracticeTable({
             style={{
               padding: 20,
               borderRadius: 8,
-              background: 'var(--sp-surface-2, #1c1c2e)',
+              background: 'var(--sp-surface-2, #0f172a)',
               border: '1px solid rgba(0, 212, 255, 0.45)',
               display: 'flex',
               flexDirection: 'column',
@@ -4089,12 +4237,12 @@ export default function FeltLabPracticeTable({
                   padding: '8px 14px',
                   borderRadius: 8,
                   background: 'rgba(10, 10, 10, 0.55)',
-                  border: '1px solid var(--sp-border, #2f2f44)',
+                  border: '1px solid var(--sp-border, #1e293b)',
                   textAlign: 'right',
                 }}
               >
                 <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                  {isPackMode ? 'Hands Played' : isOrbitMode ? 'Orbit Net Result ($ / BB)' : 'Final Play Credits'}
+                  {isPackMode ? 'Hands Played' : isOrbitMode ? 'Orbit Net Result (Chips / BB)' : 'Final Play Credits'}
                 </div>
                 {isPackMode ? (
                   <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80' }}>
@@ -4479,7 +4627,7 @@ export default function FeltLabPracticeTable({
                   </div>
                 </div>
               </div>
-              <Link
+              <a
                 href="/hub/club-arena"
                 style={{
                   minHeight: 44,
@@ -4498,7 +4646,7 @@ export default function FeltLabPracticeTable({
               >
                 <span>Open Club Arena</span>
                 <ChevronRight size={15} aria-hidden="true" />
-              </Link>
+              </a>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

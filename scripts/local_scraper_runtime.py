@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Install and supervise the local PokerAtlas daemon from a verified release.
 
 The launchd entrypoint lives outside the release it checks. A missing script
@@ -357,9 +358,10 @@ def running_release(root, manifest, config):
     matches = (supervisor is not None
                and supervisor['release_revision'] == installed['release_revision']
                and supervisor['supervisor_sha256'] == installed['supervisor_sha256'])
-    if supervisor is not None and manifest.get('component', 'pokeratlas') == 'pokeratlas':
-        heartbeat = pokeratlas_run_marker(config['state_dir'], supervisor['runtime_run_id'], 'heartbeat.json')
-        if heartbeat:
+    if supervisor is not None:
+        component_name = manifest.get('component', 'pokeratlas')
+        heartbeat = collector_run_marker(component_name, config['state_dir'], supervisor['runtime_run_id'])
+        if heartbeat and (component_name == 'pokeratlas' or heartbeat.get('release_revision')):
             result['collector'] = {key: heartbeat.get(key) for key in (
                 'release_revision', 'supervisor_sha256', 'pid', 'runtime_run_id')}
             matches = matches and heartbeat.get('release_revision') == installed['release_revision']
@@ -437,17 +439,49 @@ def fault_key(revision, code, episode=0):
     return hashlib.sha256(identity.encode()).hexdigest()
 
 
-def pokeratlas_run_marker(state, run_id, filename):
-    path = Path(state) / 'pokeratlas-logs' / filename
+MAX_RUN_MARKER_BYTES = 65536
+COMPONENT_HEARTBEATS = {
+    'pokeratlas': ('pokeratlas-logs', 'heartbeat.json', 'pokeratlas'),
+    'tournaments': ('data/tournament-logs', 'heartbeat.json', 'tournament-schedule-daemon'),
+    'series': ('data/tournament-logs', 'series_heartbeat.json', 'poker-series-scraper'),
+    'tours': ('data/tour-logs', 'heartbeat.json', 'tour-stealth-scraper'),
+}
+
+
+def _read_bounded_json_dict(path):
     try:
         with path.open('rb') as stream:
-            raw = stream.read(4097)
-        if len(raw) > 4096:
+            raw = stream.read(MAX_RUN_MARKER_BYTES + 1)
+        if len(raw) > MAX_RUN_MARKER_BYTES:
             return None
-        heartbeat = json.loads(raw)
+        payload = json.loads(raw)
     except (OSError, ValueError, RecursionError):
         return None
-    if (not isinstance(heartbeat, dict) or heartbeat.get('daemon') != 'pokeratlas'
+    return payload if isinstance(payload, dict) else None
+
+
+def collector_run_marker(component, state, run_id, filename=None):
+    spec = COMPONENT_HEARTBEATS.get(component)
+    if not spec:
+        return None
+    subdir, default_file, expected_daemon = spec
+    target_name = filename or default_file
+    candidates = [
+        Path(state) / Path(subdir).name / target_name,
+        Path(state) / subdir / target_name,
+        Path(state) / target_name,
+    ]
+    for path in candidates:
+        heartbeat = _read_bounded_json_dict(path)
+        if heartbeat and heartbeat.get('daemon') == expected_daemon and heartbeat.get('runtime_run_id') == run_id:
+            return heartbeat
+    return None
+
+
+def pokeratlas_run_marker(state, run_id, filename):
+    path = Path(state) / 'pokeratlas-logs' / filename
+    heartbeat = _read_bounded_json_dict(path)
+    if (not heartbeat or heartbeat.get('daemon') != 'pokeratlas'
             or heartbeat.get('runtime_run_id') != run_id):
         return None
     return heartbeat

@@ -1,6 +1,6 @@
 import React from 'react';
 import { History, ChevronLeft, ChevronRight } from 'lucide-react';
-import { TableCard } from '../../../sandbox/SandboxPokerTable';
+import { TableCard } from '../../../sandbox/TableCard';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
 import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
@@ -34,7 +34,7 @@ export default function FeltLabReplayScrubber({
 
   const clampedIdx = Math.max(0, Math.min(streetSnapshots.length - 1, activeIdx));
   const activeSnapshot = streetSnapshots[clampedIdx] || streetSnapshots[0];
-  const fmt = typeof formatAmount === 'function' ? formatAmount : (n) => `$${Number(n) || 0}`;
+  const fmt = typeof formatAmount === 'function' ? formatAmount : (n) => `${Number(n) || 0} Chips`;
 
   return (
     <div

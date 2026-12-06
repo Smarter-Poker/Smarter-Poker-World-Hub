@@ -34,7 +34,24 @@ from pathlib import Path
 
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
-from scraper_data_truth import is_poker_tournament_event_text
+from scraper_data_truth import is_poker_tournament_event_text, classify_persisted_run
+
+
+def _runtime_identity() -> dict:
+    parent_name = Path(__file__).resolve().parent.parent.name
+    loaded_rev = parent_name if re.fullmatch(r"[0-9a-f]{40}", parent_name) else None
+    env_rev = os.environ.get("SMARTER_RUNTIME_RELEASE_REVISION") or ""
+    rev = loaded_rev or (env_rev if re.fullmatch(r"[0-9a-f]{40}", env_rev) else None)
+    sup_sha = os.environ.get("SMARTER_RUNTIME_SUPERVISOR_SHA256") or ""
+    run_id = os.environ.get("SMARTER_RUNTIME_RUN_ID") or ""
+    out = {}
+    if rev:
+        out["release_revision"] = rev
+    if re.fullmatch(r"[0-9a-f]{64}", sup_sha):
+        out["supervisor_sha256"] = sup_sha
+    if re.fullmatch(r"[0-9a-f]{32}", run_id):
+        out["runtime_run_id"] = run_id
+    return out
 
 # Browser self-heal — launchd runs this daemon directly, so shell-level healing
 # in the launchers never fires. See scripts/browser_heal.py for the 2026-07-26
@@ -4236,6 +4253,51 @@ def run_daemon():
             )
             consecutive_error_cycles = cycle_control["error_streak"]
             sleep_seconds = cycle_control["sleep_seconds"]
+            cycle_duration_s = max(0, int(time.time() - cycle_started_at))
+            own_fault_count = (
+                int(RUN_ERRORS.get("upsert_failed") or 0)
+                + int(RUN_ERRORS.get("rows_lost") or 0)
+                + int(RUN_ERRORS.get("patch_failed") or 0)
+                + int(RUN_ERRORS.get("window_violations") or 0)
+            )
+            third_party_count = int(RUN_ERRORS.get("series_errors") or 0)
+            saved_count = max(0, int(rows_written or 0))
+            rejected_count = max(0, int(RUN_ERRORS.get("rows_lost") or 0))
+            attempted_count = saved_count + rejected_count
+            reason_parts = []
+            if third_party_count > 0:
+                reason_parts.append(f"third_party_source_errors:{third_party_count}")
+            if own_fault_count > 0:
+                reason_parts.append(f"own_faults:{own_fault_count}")
+            series_outcome = classify_persisted_run(
+                attempted=attempted_count,
+                persisted=saved_count,
+                rejected=rejected_count,
+                errors=own_fault_count,
+                valid_empty=(attempted_count == 0 and own_fault_count == 0),
+                status_reason=";".join(reason_parts) or (
+                    "series_catalog_current_no_new_events" if attempted_count == 0 and own_fault_count == 0 else None
+                ),
+            )
+            try:
+                metric_payload = {
+                    "source": "series-scraper",
+                    "cycle_start": datetime.fromtimestamp(cycle_started_at, tz=timezone.utc).isoformat(),
+                    "duration_seconds": cycle_duration_s,
+                    "venues_scraped": max(0, int(RUN_STATS.get("series_resolved") or 0) + third_party_count),
+                    "venues_with_data": max(0, int(RUN_STATS.get("series_resolved") or 0)),
+                    **series_outcome,
+                }
+                mreq = urllib.request.Request(
+                    f"{SUPABASE_URL}/rest/v1/scraper_metrics",
+                    data=json.dumps(metric_payload).encode(),
+                    method="POST",
+                    headers={**SB_HDRS, "Prefer": "return=minimal"},
+                )
+                with urllib.request.urlopen(mreq, timeout=10):
+                    pass
+            except Exception as metric_err:
+                log(f"  [METRICS WARN] series-scraper metric write failed: {str(metric_err)[:120]}")
             try:
                 hb_path = LOG_DIR / "series_heartbeat.json"
                 tmp_path = LOG_DIR / f"series_heartbeat.{os.getpid()}.tmp"
@@ -4243,9 +4305,15 @@ def run_daemon():
                     json.dump({
                         "daemon": "poker-series-scraper",
                         "pid": os.getpid(),
+                        **_runtime_identity(),
                         "timestamp": datetime.now(timezone.utc).isoformat(),
                         "status": "degraded" if cycle_control["degraded"] else "ok",
-                        "rows_written": int(rows_written or 0),
+                        "run_status": series_outcome["run_status"],
+                        "status_reason": series_outcome["status_reason"],
+                        "rows_written": saved_count,
+                        "records_saved": saved_count,
+                        "records_attempted": attempted_count,
+                        "records_rejected": rejected_count,
                         "series_resolved": int(RUN_STATS.get("series_resolved") or 0),
                         "errors": dict(RUN_ERRORS),
                     }, hf, indent=2)

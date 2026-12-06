@@ -1025,6 +1025,12 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Joining a remote waitlist app, walking into the room, sitting in the lounge without checking in at the podium, and wondering why your name vanished off the board!',
     proTip:
       'Pick a relaxed afternoon or early evening session for your very first live cardroom visit - tables are friendlier, waitlists are shorter, and the pace is easier to absorb than midnight Friday.',
+    actionLinks: [
+      {
+        label: 'Find Live Poker Rooms & Waitlists Near You',
+        href: '/hub/poker-near-me/lobby',
+      },
+    ],
     lingoSlugs: ['waitlist', 'must-move-table', 'cash-game', 'buy-in'],
     quickCheck: {
       prompt: "Before travelling to a cardroom, what should you check?",
@@ -1088,6 +1094,12 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Sitting down flustered, rushing to post an extra blind in the Cutoff, and getting dragged into a big pot before you have even read the chip denominations or opponents.',
     proTip:
       'While waiting those 3 minutes for your first Big Blind, breathe slowly, arrange your chips into tidy 20-chip barrels, and pick out the loosest and tightest seats at the table.',
+    actionLinks: [
+      {
+        label: 'Explore Listed Poker Rooms & Running Games',
+        href: '/hub/poker-near-me/lobby',
+      },
+    ],
     lingoSlugs: ['buy-in', 'big-blind', 'small-blind', 'dealer-button'],
     quickCheck: {
       prompt: "You have just taken an empty seat at a live cash table. What should you ask before entering your first hand?",

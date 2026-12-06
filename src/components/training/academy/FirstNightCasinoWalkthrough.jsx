@@ -44,19 +44,19 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
     id: 'clock-1-action-seat4',
     number: 1,
     ruleTag: 'Verbal Protection & Raising',
-    callout: 'Action is on Seat 4. Fifteen dollars to call.',
-    context: 'You are in Seat 4 holding Pocket Aces and want to raise to $45 using a single $100 chip.',
+    callout: 'Action is on Seat 4. Fifteen Chips to call.',
+    context: 'You are in Seat 4 holding Pocket Aces and want to raise to 45 Chips using a single 100-Chip disc.',
     correctId: 'announce-raise-45',
     ruling:
       'Dealer Ruling: Saying "Raise to 45" clearly before touching chips locks your exact raise size and protects you from the One-Chip Rule.',
     options: [
       {
         id: 'announce-raise-45',
-        label: 'Say "Raise to 45" clearly in turn, then set your $100 chip across the line',
+        label: 'Say "Raise to 45" clearly in turn, then set your 100-Chip disc across the line',
       },
       {
         id: 'silent-100',
-        label: 'Stay silent and toss your single $100 chip forward expecting a raise',
+        label: 'Stay silent and toss your single 100-Chip disc forward expecting a raise',
       },
       {
         id: 'call-then-raise',
@@ -72,23 +72,23 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
     id: 'clock-2-single-25-chip',
     number: 2,
     ruleTag: 'TDA One-Chip Rule',
-    callout: 'Player tosses a single $25 chip across the line silently facing a $10 bet.',
-    context: 'Action is on you next and the opponent did not speak before dropping the single $25 chip.',
+    callout: 'Player tosses a single 25-Chip disc across the line silently facing a 10-Chip bet.',
+    context: 'Action is on you next and the opponent did not speak before dropping the single 25-Chip disc.',
     correctId: 'binding-call-10',
     ruling:
-      'Dealer Ruling: Under the universal One-Chip Rule (TDA Rule 45), a single silent oversized chip facing a bet is always a binding Call of $10, with $15 change returned.',
+      'Dealer Ruling: Under the universal One-Chip Rule (TDA Rule 45), a single silent oversized chip facing a bet is always a binding Call of 10 Chips, with 15 Chips change returned.',
     options: [
       {
         id: 'binding-call-10',
-        label: 'Treat it as a binding $10 Call (dealer returns $15 change) and act on a $10 bet',
+        label: 'Treat it as a binding 10-Chip Call (dealer returns 15 Chips change) and act on a 10-Chip bet',
       },
       {
         id: 'auto-raise-25',
-        label: 'Treat it as an automatic raise to $25 because the chip value is $25',
+        label: 'Treat it as an automatic raise to 25 Chips because the chip value is 25',
       },
       {
         id: 'min-raise-20',
-        label: 'Force a legal minimum raise to $20 automatically',
+        label: 'Force a legal minimum raise to 20 Chips automatically',
       },
       {
         id: 'dead-hand',
@@ -371,7 +371,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'toke-and-colorup',
         label: 'Slide a standard 1-unit chip to the dealer after winning a pot, finish your orbit, and ask the dealer to color up small chips',
         feedback:
-          'Class act! A single small chip (standard $1-unit equivalent toke) on won pots is customary, and asking the dealer for a rack or color-up between hands keeps the table moving.',
+          'Class act! A single small chip (standard 1-unit equivalent toke) on won pots is customary, and asking the dealer for a rack or color-up between hands keeps the table moving.',
       },
       {
         id: 'grab-midhand',

@@ -26,12 +26,19 @@ import Chip from '../Chip';
 import { ACADEMY_LINGO } from '../../../content/academy/lingo';
 import { pct, requiredEquity } from '../../../lib/learn/pokerMath';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 
 const FINAL_WIDGET_STYLES = `
   .sp-academy-final-widget button:focus-visible,
   .sp-academy-final-widget a:focus-visible {
     outline: 2px solid #00D4FF;
     outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sp-academy-final-widget *, .sp-academy-final-widget *::before, .sp-academy-final-widget *::after {
+      transition: none !important;
+      animation: none !important;
+    }
   }
 `;
 
@@ -121,6 +128,8 @@ const CASINO_CHIPS = [
 ];
 
 export function InlineDeckAndChipsExplorer() {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedSuit, setSelectedSuit] = useState('s');
   const [selectedRank, setSelectedRank] = useState('A');
   const [selectedDenom, setSelectedDenom] = useState(5);
@@ -254,7 +263,15 @@ export function InlineDeckAndChipsExplorer() {
             gap: 14,
           }}
         >
-          <Card rank={activeRank.code} suit={activeSuit.code} size="medium" animate="none" />
+          <Card
+            rank={activeRank.code}
+            suit={activeSuit.code}
+            size="medium"
+            animate="none"
+            fourColorDeck={prefs.fourColorDeck}
+            colorBlindDeck={prefs.colorBlindDeck}
+            deckStyle={resolvedDeckStyle}
+          />
           <div style={{ flex: '1 1 240px', display: 'grid', gap: 4 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>
               {activeRank.label} Of {activeSuit.name} ({activeRank.code === 'T' ? '10' : activeRank.code}
@@ -339,7 +356,9 @@ export function InlineDeckAndChipsExplorer() {
               >
                 <Chip denomination={chip.denomination} size="medium" animate={false} />
                 <div style={{ display: 'grid', gap: 2 }}>
-                  <span style={{ fontSize: 14, fontWeight: 900, color: chip.accent }}>${chip.denomination}</span>
+                  <span style={{ fontSize: 14, fontWeight: 900, color: chip.accent }}>
+                    {chip.denomination} {chip.denomination === 1 ? 'Chip' : 'Chips'}
+                  </span>
                   <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>{chip.colorName}</span>
                 </div>
               </button>
@@ -362,7 +381,7 @@ export function InlineDeckAndChipsExplorer() {
             <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
               <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Selected Denomination</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: activeChip.accent, marginTop: 2 }}>
-                ${activeChip.denomination} ({activeChip.colorName})
+                {activeChip.denomination} {activeChip.denomination === 1 ? 'Chip' : 'Chips'} ({activeChip.colorName})
               </div>
             </div>
             <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
@@ -1017,6 +1036,8 @@ function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq }) {
 }
 
 export function InlineFacingRaiseMatrix() {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [handId, setHandId] = useState('mid-broadway');
   const [openerId, setOpenerId] = useState('BTN');
   const [raiseId, setRaiseId] = useState('2.5x');
@@ -1203,7 +1224,16 @@ export function InlineFacingRaiseMatrix() {
 
         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', alignItems: 'center', gap: 8 }}>
           {activeHand.sample.map((code) => (
-            <Card key={code} rank={code[0]} suit={code[1]} size="small" animate="none" />
+            <Card
+              key={code}
+              rank={code[0]}
+              suit={code[1]}
+              size="small"
+              animate="none"
+              fourColorDeck={prefs.fourColorDeck}
+              colorBlindDeck={prefs.colorBlindDeck}
+              deckStyle={resolvedDeckStyle}
+            />
           ))}
         </div>
       </div>
