@@ -1300,6 +1300,8 @@ import './sitemap-indexing-hygiene-20261203.law.test.mjs';
 import './seo-indexation-archive-cwv-20261205.law.test.mjs';
 // 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
 import './international-phone-verification.test.mjs';
+// 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
+import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -18,6 +18,7 @@ import { useState, useEffect, useRef } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import HintButtons, { applyHint } from './HintButtons';
 import GhostOpponent from './GhostOpponent';
+import TriviaFormulaPill from './TriviaFormulaPill';
 import TriviaAnswerOption from './TriviaAnswerOption';
 import TriviaCardText from './TriviaCardText';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
@@ -89,6 +90,7 @@ export default function TriviaGame({
     enableStakes = false,     // Escalating diamond stakes
     enableGhostOpponent = true, // Show ghost opponent
     ghostAccuracy = null,        // Community accuracy for ghost opponent (0-1 or null)
+    friendGhost = null,          // Optional real friend-ghost Daily run splits
     // Optional: called with the hint the player could not afford, so the page
     // can open its own out-of-diamonds / store modal instead of leaving
     // HintButtons' inline toast as the only feedback.
@@ -943,6 +945,7 @@ export default function TriviaGame({
                     playerCorrectCount={correctCount}
                     isGameActive={isGameActive}
                     realAccuracy={ghostAccuracy}
+                    friendGhost={friendGhost}
                     // Ghost "thinking" time scales with question difficulty -
                     // without this it always used the flat 1-4s fallback.
                     questionDifficulty={currentQuestion?.difficulty}
@@ -1149,6 +1152,11 @@ export default function TriviaGame({
                                         <p className="trivia-console-copy trivia-reveal-explanation">
                                             <TriviaCardText text={currentExplanation} formatText={toTitleCase} cardStyle="mini" />
                                         </p>
+                                        <TriviaFormulaPill
+                                            question={currentQuestion?.question || ''}
+                                            explanation={currentExplanation}
+                                            category={currentQuestion?.category || mode || ''}
+                                        />
                                     </div>
                                 )}
                                 {enableReport && currentQuestion?.id ? (

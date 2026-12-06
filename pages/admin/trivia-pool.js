@@ -6,12 +6,22 @@
  * Batch Curation Queue, and Empirical Difficulty Calibration.
  */
 import crypto from 'node:crypto';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAccessToken } from '../../src/lib/authUtils';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../src/lib/serverAuth';
 import { formatQualityIssueLabel } from '../../src/lib/trivia/questionQualityAudit.mjs';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+
+const AdminPlayerReportsPanel = dynamic(
+    () => import('../../src/components/trivia/admin/AdminPlayerReportsPanel'),
+    { ssr: false },
+);
+const AdminPreflightAndLinterPanel = dynamic(
+    () => import('../../src/components/trivia/admin/AdminPreflightAndLinterPanel'),
+    { ssr: false },
+);
 
 const ADMIN_POOL_PATH = '/admin/trivia-pool';
 
@@ -105,6 +115,7 @@ const WORKBENCH_TABS = [
     { id: 'overview', label: 'Pool Overview' },
     { id: 'curation', label: 'Batch Curation Queue' },
     { id: 'calibration', label: 'Empirical Difficulty Calibration' },
+    { id: 'reports', label: 'Player Reports' },
     { id: 'watchdog', label: 'Ops Watchdog' },
 ];
 
@@ -2321,6 +2332,24 @@ export default function TriviaPoolDashboard({
                                 ) : null}
                             </div>
                         ) : null}
+                        <AdminPreflightAndLinterPanel
+                            fetchWithAuth={async (url, init) => {
+                                const { response } = await fetchPoolWithTokenRefresh(url, init);
+                                return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
+                            }}
+                        />
+                    </section>
+                )}
+
+                {activeTab === 'reports' && (
+                    <section className="sd-panel" style={{ padding: 20 }}>
+                        <AdminPlayerReportsPanel
+                            fetchWithAuth={async (url, init) => {
+                                const { response } = await fetchPoolWithTokenRefresh(url, init);
+                                return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
+                            }}
+                            onTriaged={() => { void refreshPoolStatus(); }}
+                        />
                     </section>
                 )}
             </div>

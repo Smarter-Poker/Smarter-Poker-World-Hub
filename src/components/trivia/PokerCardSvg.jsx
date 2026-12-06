@@ -7,12 +7,27 @@
  * with zero bitmap blur, zero distortion, and 0ms network latency.
  */
 
-const SUIT_STYLES = Object.freeze({
+import { useEffect, useState } from 'react';
+import { TRIVIA_PREFERENCES_EVENT } from '../../hooks/useTriviaPreferenceRuntime';
+
+const SUIT_STYLES_FOUR_COLOR = Object.freeze({
     spades:   { fill: '#111827', label: 'Spades' },
     hearts:   { fill: '#dc2626', label: 'Hearts' },
     diamonds: { fill: '#1d4ed8', label: 'Diamonds' },
     clubs:    { fill: '#15803d', label: 'Clubs' },
 });
+
+const SUIT_STYLES_TWO_COLOR = Object.freeze({
+    spades:   { fill: '#111827', label: 'Spades' },
+    hearts:   { fill: '#dc2626', label: 'Hearts' },
+    diamonds: { fill: '#dc2626', label: 'Diamonds' },
+    clubs:    { fill: '#111827', label: 'Clubs' },
+});
+
+function readDocumentFourColorPref() {
+    if (typeof document === 'undefined') return true;
+    return document.documentElement?.dataset?.triviaFourColorDeck !== 'false';
+}
 
 const SIZE_DIMS = Object.freeze({
     mini:  { width: 22, height: 31 },
@@ -63,9 +78,22 @@ export default function PokerCardSvg({
     size = 'hero',
     className = '',
     title,
+    fourColor = null,
 }) {
-    const suitKey = SUIT_STYLES[suit] ? suit : 'spades';
-    const suitCfg = SUIT_STYLES[suitKey];
+    const [prefFourColor, setPrefFourColor] = useState(true);
+
+    useEffect(() => {
+        if (fourColor !== null) return undefined;
+        setPrefFourColor(readDocumentFourColorPref());
+        const onPrefChange = () => setPrefFourColor(readDocumentFourColorPref());
+        window.addEventListener(TRIVIA_PREFERENCES_EVENT, onPrefChange);
+        return () => window.removeEventListener(TRIVIA_PREFERENCES_EVENT, onPrefChange);
+    }, [fourColor]);
+
+    const useFourColor = fourColor !== null ? Boolean(fourColor) : prefFourColor;
+    const palette = useFourColor ? SUIT_STYLES_FOUR_COLOR : SUIT_STYLES_TWO_COLOR;
+    const suitKey = palette[suit] ? suit : 'spades';
+    const suitCfg = palette[suitKey];
     const dims = SIZE_DIMS[size] || SIZE_DIMS.hero;
     const displayRank = rank === 'T' ? '10' : String(rank || '').toUpperCase();
     const isTen = displayRank === '10';
@@ -74,6 +102,7 @@ export default function PokerCardSvg({
     return (
         <svg
             className={`trivia-card-img trivia-card-img--${size}${className ? ` ${className}` : ''}`}
+            data-deck-palette={useFourColor ? 'four-color' : 'two-color'}
             viewBox="0 0 100 140"
             width={dims.width}
             height={dims.height}

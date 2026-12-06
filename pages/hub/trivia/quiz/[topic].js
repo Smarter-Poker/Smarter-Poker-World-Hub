@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
+import TriviaFormulaPill from '../../../../src/components/trivia/TriviaFormulaPill';
+import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
 import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -70,10 +72,12 @@ export async function getServerSideProps({ params, query, req, res }) {
 export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], otherTopics = [], targetScore = null }) {
     const [answers, setAnswers] = useState({});
     const [shareMessage, setShareMessage] = useState('');
+    const [embedCopied, setEmbedCopied] = useState(false);
 
     useEffect(() => {
         setAnswers({});
         setShareMessage('');
+        setEmbedCopied(false);
     }, [topic?.slug]);
 
     if (!topic) return null;
@@ -284,7 +288,9 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                                                     <strong style={{ marginRight: 8, color: '#86daff' }}>
                                                         {String.fromCharCode(65 + optIdx)}.
                                                     </strong>
-                                                    {optionText}
+                                                    <TriviaCardText text={optionText} cardStyle="pill" />
+                                                    {showRight ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#4ade80' }}>[Correct]</span> : null}
+                                                    {showWrong ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#ef4444' }}>[Miss]</span> : null}
                                                 </button>
                                             );
                                         })}
@@ -307,6 +313,11 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                                                 {isCorrect ? 'Correct:' : 'Incorrect:'}
                                             </strong>
                                             {q.explanation}
+                                            <TriviaFormulaPill
+                                                question={q.question}
+                                                explanation={q.explanation}
+                                                category={topic.slug}
+                                            />
                                         </div>
                                     ) : null}
                                 </li>
@@ -435,6 +446,68 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                                 </Link>
                             ) : null}
                         </div>
+                    </section>
+
+                    <section
+                        aria-label="Embed This Poker Quiz"
+                        data-embed-quiz-panel="true"
+                        style={{
+                            padding: 18,
+                            borderRadius: 12,
+                            background: '#0a1829',
+                            border: '1px solid #445e77',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <div>
+                                <h2 style={{ margin: 0, fontSize: 17, color: '#f2f7ff' }}>Embed This Quiz On Your Site Or Newsletter</h2>
+                                <p style={{ margin: '4px 0 0', fontSize: 13, color: '#bdd0e2' }}>
+                                    Drop A Lightweight 3-Question Interactive Preview Onto Any Poker Blog, Substack, Or Coaching Page.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                data-copy-embed-snippet="true"
+                                onClick={() => {
+                                    const snippet = `<iframe src="https://smarter.poker/embed/trivia-quiz/${topic.slug}" title="${topic.title}" width="100%" height="620" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                        void navigator.clipboard.writeText(snippet).then(() => setEmbedCopied(true)).catch(() => setEmbedCopied(false));
+                                    }
+                                }}
+                                style={{
+                                    minHeight: 44,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
+                                    border: '1px solid #86daff',
+                                    background: '#050607',
+                                    color: '#86daff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {embedCopied ? 'Embed Code Copied' : 'Copy Embed Code'}
+                            </button>
+                        </div>
+                        <code
+                            style={{
+                                display: 'block',
+                                padding: '10px 12px',
+                                borderRadius: 8,
+                                background: '#050607',
+                                border: '1px solid rgba(148, 163, 184, 0.25)',
+                                color: '#cbd5e1',
+                                fontSize: 12,
+                                overflowX: 'auto',
+                                whiteSpace: 'pre-wrap',
+                                wordBreak: 'break-all',
+                            }}
+                        >
+                            {`<iframe src="https://smarter.poker/embed/trivia-quiz/${topic.slug}" title="${topic.title}" width="100%" height="620" style="border:0;border-radius:12px;" loading="lazy"></iframe>`}
+                        </code>
                     </section>
 
                     {nextTopics.length > 0 ? (

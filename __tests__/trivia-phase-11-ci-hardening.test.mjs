@@ -50,6 +50,9 @@ const TRIVIA_ROUTES = [
     '/hub/trivia/leaderboard',
     '/hub/trivia/settings',
     '/hub/trivia/stats',
+    '/hub/trivia/study',
+    '/hub/trivia/quiz',
+    '/hub/trivia/quiz/icm-bubble-basics',
 ];
 
 test('the maintained required gate runs each Phase 9-12 focused contract exactly once', () => {

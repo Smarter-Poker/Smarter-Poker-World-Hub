@@ -14,7 +14,7 @@ import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole'
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TriviaGlassAction } from '../../../src/components/trivia/console/TriviaConsole';
-import useTriviaRealtimeSync from '../../../src/hooks/useTriviaRealtimeSync';
+import useTriviaRealtimeSync, { computeJitteredPollDelay } from '../../../src/hooks/useTriviaRealtimeSync';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
@@ -99,8 +99,8 @@ const RESULTS_PAGE_SIZE = 50;
 const HISTORY_PAGE_SIZE = 20;
 const EVENT_REQUEST_LANES = Object.freeze(['core', 'bracket', 'spectator', 'field', 'results', 'receipt', 'action']);
 
-export function getServerSideProps() {
-    return triviaTournamentPageReleaseResult(process.env);
+export function getServerSideProps({ res } = {}) {
+    return triviaTournamentPageReleaseResult(process.env, res);
 }
 
 class TournamentApiError extends Error {
@@ -915,9 +915,9 @@ function TournamentPageExperience({ user, authLoading }) {
             if (!stopped && (activeEvent || tournament?.state === 'settled')) {
                 await loadSpectatorMatchups(controller.signal);
             }
-            if (!stopped) timer = window.setTimeout(poll, delay);
+            if (!stopped) timer = window.setTimeout(poll, computeJitteredPollDelay(delay));
         };
-        timer = window.setTimeout(poll, delay);
+        timer = window.setTimeout(poll, computeJitteredPollDelay(delay));
         return () => {
             stopped = true;
             controller.abort();
@@ -1938,6 +1938,8 @@ function TournamentPageExperience({ user, authLoading }) {
                     player={myRun?.entrant?.displayName || user?.user_metadata?.username || 'Tournament Player'}
                     shareUrl="https://smarter.poker/hub/trivia/tournaments"
                     sessionId={settledShareSessionId}
+                    tournamentId={tournament?.id || tournamentId || null}
+                    entryId={myRun?.entrant?.id || null}
                 />
                 <PostSettlementReviewDrawer
                     open={Boolean(reviewSessionId)}
