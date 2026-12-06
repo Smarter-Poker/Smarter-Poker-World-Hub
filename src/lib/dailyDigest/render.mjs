@@ -1092,7 +1092,7 @@ export function buildHtml(digest, opts = {}) {
 
     body += playerTotalsCard(digest, opts);
     body += playerPeriodCards(digest);
-    for (const [title, rows] of spinsSpendRows(digest, opts)) {
+    for (const [title, rows] of [...triviaRows(digest), ...spinsSpendRows(digest, opts)]) {
         body += opts.email ? cardOpen(title) + rows.map(([label, value, sub]) =>
             `<tr><td colspan="2" class="digest-row"><b>${esc(label)}: ${esc(value)}</b>${sub ? `<div style="color:${C.muted};font-size:11px;">${esc(sub)}</div>` : ''}</td></tr>`).join('') + cardClose : listCard(title, rows);
     }
@@ -1585,7 +1585,7 @@ export function buildText(digest, opts = {}) {
         for (const [label, value, sub] of ops) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     lines.push(...playerTotalsText(digest));
-    for (const [title, rows] of spinsSpendRows(digest)) {
+    for (const [title, rows] of [...triviaRows(digest), ...spinsSpendRows(digest)]) {
         lines.push('', title.toUpperCase());
         for (const [label, value, sub] of rows) lines.push(`${label}: ${value}${sub ? ` (${sub})` : ''}`);
     }
@@ -1677,6 +1677,45 @@ export function allowedNumbers(digest, extra = []) {
 }
 
 export { SECTION_DEFS, C as COLORS };
+
+/**
+ * Trivia (Dan 2026-12-06): the evening's Nightly, every real player's run,
+ * what the no-show safety net did, how reminders reached players, 1v1 and the
+ * Trivia treasury. One card; each label sits beside its number.
+ */
+export function triviaRows(digest) {
+    const r = digest.trivia;
+    if (!r) return [];
+    if (r.error) return [['Trivia', [['Report Unavailable', 'Unavailable', String(r.error)]]]];
+    const rows = [];
+    const n = r.nightly;
+    if (n) {
+        rows.push(['Nightly', `${fmtInt(n.real_players)} Real Players, ${fmtInt(n.horses)} Horses`,
+            `${n.state === 'settled' ? 'Settled' : String(n.state || 'Unknown')}; ${fmtInt(n.rounds_played)} of ${fmtInt(n.total_rounds)} rounds; ${fmtInt(n.entry_fee)} Diamond entry`]);
+        rows.push(['Diamonds Paid Out', `${fmtNum(n.diamonds_paid_out)} Diamonds`,
+            `${fmtNum(n.paid_to_real_players)} to real players; champion was a ${n.champion_kind === 'human' ? 'real player' : 'horse'}`]);
+        for (const p of Array.isArray(r.real_players) ? r.real_players : []) {
+            const how = p.no_show ? 'No-show' : `Out in Round ${fmtInt(p.out_in_round ?? p.rounds_played)}`;
+            rows.push([`Player: ${p.name}`, `Rank ${fmtInt(p.final_rank)}, ${fmtNum(p.payout)} Diamonds`,
+                `${how}; ${p.funding === 'promo_treasury' ? 'free first entry' : `${fmtInt(p.entry_fee)} Diamond entry`}`]);
+        }
+        const rem = r.reminders || {};
+        rows.push(['Reminders', `${fmtInt(rem.push_sent)} Device Pushes, ${fmtInt(rem.emails_sent)} Emails`,
+            `${fmtInt(rem.push_no_device)} entrants had no device for the push${Number(rem.emails_failed) ? `; ${fmtInt(rem.emails_failed)} emails failed` : ''}`]);
+        for (const x of Array.isArray(r.no_shows) ? r.no_shows : []) {
+            rows.push([`No-Show: ${x.name}`, Number(x.amount) ? `${fmtNum(x.amount)} Diamonds Returned` : 'Nothing Returned',
+                x.cause === 'system' ? 'Platform-caused: they tried to open the round' : `Absent; ${String(x.action).replace(/_/g, ' ')}`]);
+        }
+    } else {
+        rows.push(['Nightly', 'None Scheduled', 'No public Nightly ran on this Central day']);
+    }
+    const pvp = r.pvp || {};
+    rows.push(['1v1 Matches', `${fmtInt(pvp.matches)} Played`, `${fmtInt(pvp.completed)} completed; ${fmtNum(pvp.stakes_total)} Diamonds staked`]);
+    rows.push(['Questions Reported', `${fmtInt(r.reports_today ?? 0)} Today, ${fmtInt(r.open_reports ?? 0)} Awaiting Review`,
+        'One valid report takes a question out of play until it is reviewed']);
+    rows.push(['Trivia Treasury', `${fmtNum(r.treasury)} Diamonds`, 'Topped up by the Mint when under 60,000']);
+    return [['Trivia', rows]];
+}
 
 export function spinsSpendRows(digest, opts = {}) {
     const r = digest.spins_spend;
