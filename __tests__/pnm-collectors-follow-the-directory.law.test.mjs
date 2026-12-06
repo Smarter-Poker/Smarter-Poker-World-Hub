@@ -44,11 +44,19 @@ test('the collectors\' view applies the site\'s listed-room rule', () => {
   assert.match(sql, /revoke all on public\.pnm_listed_room_pokeratlas_slugs from public, anon, authenticated, service_role/);
 });
 
-test('the live-games collector collects only listed rooms', () => {
+// 2026-12-05: the live-games collector also required each listed slug in the
+// checked-in crawl file data/pokeratlas-slug-map.json, so 49 of 520 listed
+// slugs were never fetched (46 the crawl never saw, 3 it had captured under an
+// activity-feed caption). The directory read alone now builds the roster; the
+// file supplies display labels and nothing else.
+test('the live-games collector reads every listed slug, and only listed slugs', () => {
   const src = read('scripts/pokeratlas-live-daemon.py');
   assert.ok(src.includes(`LISTED_ROOM_SLUG_VIEW = '${VIEW}'`));
-  assert.match(src, /clean = \[room for room in us_rooms if room\['slug'\] in listed_slugs\]/);
-  assert.match(src, /if listed_slugs is None:\n\s+return \[\]/, 'a failed directory read collects nothing');
+  assert.match(src, /MIN_LISTED_DIRECTORY_SLUGS = 300\n/, 'a short directory read is refused');
+  assert.match(src, /listed = _listed_directory_pokeratlas_slugs\(\)\n\s+if listed is None:\n\s+return \[\]/, 'a failed directory read collects nothing');
+  assert.match(src, /for slug in sorted\(listed\):/, 'the roster is walked from the directory read');
+  assert.match(src, /for slug in labels if slug in admitted_slugs/, 'a slug-map label is used only for a listed slug');
+  assert.doesNotMatch(src, /us_rooms|MIN_VERIFIED_US_ROOMS|listed_slugs_absent_from_slug_map/, 'membership in the slug map filters nothing');
 });
 
 test('the series collector matches series to listed rooms with the same rule', () => {
