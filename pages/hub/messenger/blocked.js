@@ -10,13 +10,14 @@ import { useState, useEffect } from 'react';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import Link from 'next/link';
-import { getAuthUser } from '../../../src/lib/authUtils';
-import { getBlockedUsers, unblockUser } from '../../../src/services/privacy-service';
+import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
 
 export default function BlockedUsers() {
     const [user, setUser] = useState(null);
     const [blockedUsers, setBlockedUsers] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [actionError, setActionError] = useState('');
     const [unblocking, setUnblocking] = useState(null);
 
     useEffect(() => {
@@ -24,6 +25,8 @@ export default function BlockedUsers() {
     }, []);
 
     const loadBlockedUsers = async () => {
+        setLoading(true);
+        setLoadError('');
         try {
             const authUser = getAuthUser();
             setUser(authUser);
@@ -33,28 +36,58 @@ export default function BlockedUsers() {
                 return;
             }
 
-            const blocked = await getBlockedUsers(authUser.id);
-            setBlockedUsers(blocked);
+            const resp = await authedFetch('/api/messenger/block-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'list' }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.success) {
+                setLoadError('Could Not Load Blocked Users. Please Try Again.');
+                setLoading(false);
+                return;
+            }
+
+            const list = Array.isArray(data.blockedUsers)
+                ? data.blockedUsers
+                : (Array.isArray(data.blocked) ? data.blocked.map((id) => ({ blocked_id: id, created_at: null, blocked: null })) : []);
+            setBlockedUsers(list);
             setLoading(false);
         } catch (error) {
             console.warn('Error loading blocked users:', error);
+            setLoadError('Could Not Load Blocked Users. Please Try Again.');
             setLoading(false);
         }
     };
 
-    const handleUnblock = (blockedId) => {
-        if (!user) return;
+    const handleUnblock = async (blockedId) => {
+        if (!user || !blockedId) return;
 
+        setActionError('');
         setUnblocking(blockedId);
 
         // EAGER STATE SYNCHRONIZATION: Remove from list immediately (BFCache-safe)
         const prevBlockedUsers = blockedUsers;
         setBlockedUsers(prev => prev.filter(b => b.blocked_id !== blockedId));
 
-        // Fire-and-forget with rollback on failure
-        unblockUser(user.id, blockedId)
-            .catch(error => { console.warn('[App] Handled promise rejection:', error?.message || error); })
-            .finally(() => setUnblocking(null));
+        try {
+            const resp = await authedFetch('/api/messenger/block-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'unblock', targetUserId: blockedId }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.success) {
+                setBlockedUsers(prevBlockedUsers);
+                setActionError('Could Not Unblock User. Please Try Again.');
+            }
+        } catch (error) {
+            console.warn('[BlockedUsers] Unblock error:', error?.message || error);
+            setBlockedUsers(prevBlockedUsers);
+            setActionError('Could Not Unblock User. Please Try Again.');
+        } finally {
+            setUnblocking(null);
+        }
     };
 
     return (
@@ -70,11 +103,19 @@ export default function BlockedUsers() {
                 <UniversalHeader pageDepth={2} />
 
                 <div style={styles.content}>
-                    <h1 style={styles.title}>🚫 Blocked Users</h1>
+                    <h1 style={styles.title}>Blocked Users</h1>
+
+                    {actionError && (
+                        <div role="alert" style={styles.errorBanner}>
+                            <span>{actionError}</span>
+                            <button type="button" onClick={() => setActionError('')} style={styles.dismissButton}>
+                                Dismiss
+                            </button>
+                        </div>
+                    )}
 
                     {loading ? (
                         <div style={styles.loadingContainer}>
-                            <div style={styles.spinner}>🚫</div>
                             <p style={styles.loadingText}>Loading Blocked Users...</p>
                         </div>
                     ) : !user ? (
@@ -88,9 +129,16 @@ export default function BlockedUsers() {
                                 Sign In
                             </Link>
                         </div>
+                    ) : loadError ? (
+                        <div role="alert" style={styles.emptyState}>
+                            <h2 style={styles.emptyTitle}>Unable To Load Blocked Users</h2>
+                            <p style={styles.emptyText}>{loadError}</p>
+                            <button type="button" onClick={loadBlockedUsers} style={styles.retryButton}>
+                                Try Again
+                            </button>
+                        </div>
                     ) : blockedUsers.length === 0 ? (
                         <div style={styles.emptyState}>
-                            <div style={styles.emptyIcon}>🚫</div>
                             <h2 style={styles.emptyTitle}>No Blocked Users</h2>
                             <p style={styles.emptyText}>Users You Block Will Appear Here. Blocked Users Cannot:</p>
                             <ul style={styles.infoList}>
@@ -105,18 +153,21 @@ export default function BlockedUsers() {
                                 <div key={item.blocked_id} style={styles.userCard}>
                                     <img
                                         src={item.blocked?.avatar_url || '/default-avatar.png'}
-                                        alt={item.blocked?.username}
+                                        alt={item.blocked?.display_name || item.blocked?.username || 'Blocked User'}
                                         style={styles.avatar}
-                                     loading="lazy" />
+                                        loading="lazy" />
                                     <div style={styles.userInfo}>
                                         <div style={styles.username}>
-                                            {item.blocked?.display_name || item.blocked?.username}
+                                            {item.blocked?.display_name || item.blocked?.username || 'Blocked User'}
                                         </div>
-                                        <div style={styles.blockedDate}>
-                                            Blocked {new Date(item.created_at).toLocaleDateString()}
-                                        </div>
+                                        {item.created_at && (
+                                            <div style={styles.blockedDate}>
+                                                Blocked {new Date(item.created_at).toLocaleDateString()}
+                                            </div>
+                                        )}
                                     </div>
                                     <button
+                                        type="button"
                                         onClick={() => handleUnblock(item.blocked_id)}
                                         disabled={unblocking === item.blocked_id}
                                         style={{
@@ -177,6 +228,39 @@ const styles = {
         fontWeight: 600,
         cursor: 'pointer',
         transition: 'all 0.2s'
-    }
+    },
+    errorBanner: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '12px',
+        padding: '12px 16px',
+        marginBottom: '20px',
+        borderRadius: '10px',
+        background: 'rgba(255, 71, 87, 0.14)',
+        border: '1px solid rgba(255, 71, 87, 0.35)',
+        color: '#ff8a95',
+        fontSize: '14px',
+    },
+    dismissButton: {
+        background: 'transparent',
+        border: '1px solid rgba(255, 138, 149, 0.4)',
+        borderRadius: '6px',
+        color: '#ff8a95',
+        padding: '4px 10px',
+        fontSize: '12px',
+        fontWeight: 600,
+        cursor: 'pointer',
+    },
+    retryButton: {
+        padding: '10px 20px',
+        background: '#0084FF',
+        border: 'none',
+        borderRadius: '8px',
+        color: '#FFFFFF',
+        fontSize: '14px',
+        fontWeight: 600,
+        cursor: 'pointer',
+    },
 };
 
