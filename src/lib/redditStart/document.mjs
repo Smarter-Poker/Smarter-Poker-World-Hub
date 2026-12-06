@@ -123,7 +123,10 @@ function masthead() {
 
 function stage(heading) {
   return `<div class="portrait">
-    <img class="bridge-art" src="/images/bridge/glass-bridge-scene-620.webp" width="620" height="570" alt="" fetchpriority="high" decoding="async">
+    <picture>
+      <source media="(min-width: 880px) and (min-height: 541px)" srcset="/images/bridge/glass-bridge-scene-620.webp 620w, /images/bridge/glass-bridge-scene-992.webp 992w" sizes="(min-width: 1360px) 650px, 50vw">
+      <img class="bridge-art" src="/images/bridge/glass-bridge-scene-620.webp" width="620" height="570" alt="" fetchpriority="high" decoding="async">
+    </picture>
     <div class="portrait-title"><h1>${esc(heading)}</h1></div>
   </div>`;
 }
@@ -145,7 +148,7 @@ function shellHtml({ title, description, bodyClass, mainHtml, config }) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23071018'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="/images/bridge/glass-bridge-scene-620.webp">
+<link rel="preload" as="image" href="/images/bridge/glass-bridge-scene-620.webp" media="(max-width: 879px), (max-height: 540px)">
 <style>${REDDIT_START_CSS}</style>
 </head>
 <body class="${esc(bodyClass)}">

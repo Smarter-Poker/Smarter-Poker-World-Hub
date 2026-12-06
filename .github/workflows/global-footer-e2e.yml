@@ -235,6 +235,13 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      - name: Verify responsive Reddit landing pages
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/039-reddit-entry-responsive.spec.ts --project=chromium --no-deps --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
       # Mobile performance budget: the twelve non-Social World roots and the
       # Equity Calculator at 375px against scripts/ci/mobile-budget.json.
       - name: Mobile performance budget (twelve World roots and the Equity Calculator)
