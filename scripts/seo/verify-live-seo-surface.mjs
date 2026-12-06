@@ -571,6 +571,82 @@ export async function runPhase5IndexationCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+/**
+ * Phase 6 Forensic SEO, Single-H1, CLS Image Dimensions & Archive UI Canary (checks 28-30)
+ *  28. /hub/magazine emits strictly 1 <h1> (never dual <h1>) and explicit width/height on all images
+ *  29. Previously oversized SERP descriptions (/authors/quantitative-solver-desk, /poker-rooms/states/florida,
+ *      /poker-rooms/guides/las-vegas, /rules/texas-holdem) clamp cleanly to <= 165 chars with zero em dashes
+ *  30. /hub/news/archive and /hub/video-library/archive render interactive filter controls + media thumbnails
+ *      with explicit width/height, and /hub/training + /hub/news emit zero NewsBox/card-face CLS img gaps
+ */
+export async function runPhase6ForensicClsUiCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 28. /hub/magazine strictly 1 H1 + zero missing img width/height
+  {
+    const r = await fetchImpl(`${base}/hub/magazine`);
+    const html = await r.text();
+    const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
+    const imgs = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
+    const noDims = imgs.filter((t) => !/\bwidth=/.test(t) || !/\bheight=/.test(t)).length;
+    const ok = r.status === 200 && h1Count === 1 && noDims === 0;
+    record('phase6-magazine-single-h1-and-cls', ok, `status=${r.status} h1Count=${h1Count} imgsNoDims=${noDims}/${imgs.length}`);
+  }
+
+  // 29. Clamped SERP meta descriptions <= 165 chars & zero em dashes
+  {
+    const paths = [
+      '/authors/quantitative-solver-desk',
+      '/poker-rooms/states/florida',
+      '/poker-rooms/guides/las-vegas',
+      '/rules/texas-holdem',
+    ];
+    let allOk = true;
+    const parts = [];
+    for (const p of paths) {
+      const r = await fetchImpl(`${base}${p}`);
+      const html = await r.text();
+      const desc =
+        (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
+          html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) ||
+          [])[1] || '';
+      const ok = r.status === 200 && desc.length >= 60 && desc.length <= 165 && !/[—–]/.test(desc);
+      if (!ok) allOk = false;
+      parts.push(`${p}:${desc.length}`);
+    }
+    record('phase6-serp-description-clamp', allOk, parts.join(' | '));
+  }
+
+  // 30. Archive interactive UI controls + media thumbnails + CLS dims on /hub/training & /hub/news
+  {
+    const [rna, rva, rn, rt] = await Promise.all([
+      fetchImpl(`${base}/hub/news/archive`),
+      fetchImpl(`${base}/hub/video-library/archive`),
+      fetchImpl(`${base}/hub/news`),
+      fetchImpl(`${base}/hub/training`),
+    ]);
+    const [hna, hva, hn, ht] = await Promise.all([rna.text(), rva.text(), rn.text(), rt.text()]);
+    const naOk = rna.status === 200 && hna.includes('news-archive-search') && /width="320"[^>]*height="200"|height="200"[^>]*width="320"/i.test(hna);
+    const vaOk = rva.status === 200 && hva.includes('video-archive-search') && /width="320"[^>]*height="180"|height="180"[^>]*width="320"/i.test(hva);
+    const newsNoDims = [...hn.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).filter((t) => !/\bwidth=/.test(t) || !/\bheight=/.test(t)).length;
+    const trainNoDims = [...ht.matchAll(/<img\b[^>]*class=["'][^"']*training-art-card-face[^"']*["'][^>]*>/gi)].map((m) => m[0]).filter((t) => !/\bwidth=/.test(t) || !/\bheight=/.test(t)).length;
+    const ok = naOk && vaOk && rn.status === 200 && rt.status === 200 && newsNoDims === 0 && trainNoDims === 0;
+    record(
+      'phase6-hub-cls-dims-and-archive-ui',
+      ok,
+      `newsArchiveUi=${naOk} videoArchiveUi=${vaOk} newsNoDims=${newsNoDims} trainCardFaceNoDims=${trainNoDims}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -588,16 +664,17 @@ if (isCli) {
     runPhase3ForensicSeoCanary({ origin }),
     runPhase4GscSitemapCanary({ origin }),
     runPhase5IndexationCanary({ origin }),
+    runPhase6ForensicClsUiCanary({ origin }),
   ])
-    .then(([p1, p2, p3, p4, p5]) => {
-      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results, ...p5.results];
+    .then(([p1, p2, p3, p4, p5, p6]) => {
+      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results, ...p5.results, ...p6.results];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed;
-      const total = p1.total + p2.total + p3.total + p4.total + p5.total;
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed;
+      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);

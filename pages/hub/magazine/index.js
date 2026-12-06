@@ -873,7 +873,10 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 <img
                                                     src={iss.coverImageUrl || FALLBACK_MAGAZINE_IMAGE}
                                                     alt={iss.title}
+                                                    width={330}
+                                                    height={428}
                                                     loading="lazy"
+                                                    decoding="async"
                                                     onError={handleMagazineImageError}
                                                     style={{
                                                         width: '100%',
