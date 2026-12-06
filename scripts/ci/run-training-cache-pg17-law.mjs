@@ -6,6 +6,7 @@
  * applies the real function definitions from:
  *   - supabase/migrations/20261206170000_training_cache_stamp_hydrates_event_counters.sql
  *   - supabase/migrations/20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql
+ *   - supabase/migrations/20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql
  * and executes real SQL round-trip assertions proving:
  *   (i)   soft-quarantine preserves rows with event receipts (quality_status = 'retired')
  *         while hard-deleting zero-event invalid rows
@@ -14,6 +15,9 @@
  *   (iii) snapshot-recovery answers sync active cache counters
  *   (iv)  fast drift audit catches synthetic off-shard drift within 1 run and returns
  *         healthy on the next run
+ *   (v)   a bulk seed larger than the inspection cap is audited in bounded
+ *         calls (never more than 2,400 rows each), every call moves the
+ *         rotation on, and the whole seed is reached within a few calls
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -28,6 +32,11 @@ const MIGRATION_HYDRATE = resolve(
 const MIGRATION_SOFT_QUARANTINE = resolve(
   ROOT,
   'supabase/migrations/20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql',
+);
+
+const MIGRATION_BOUNDED_AUDIT = resolve(
+  ROOT,
+  'supabase/migrations/20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql',
 );
 
 function psql(sql, label) {
@@ -397,6 +406,9 @@ DECLARE
   v_other_shard smallint := mod(v_today_shard + 7, 16)::smallint;
   v_audit_1 jsonb;
   v_audit_2 jsonb;
+  v_audit_n jsonb;
+  v_bulk_left integer;
+  v_seed_qid text;
 BEGIN
   -- ── (i) Soft-quarantine preserves rows with event receipts; hard-deletes zero-event rows ──
   INSERT INTO public.training_question_cache (
@@ -575,7 +587,52 @@ BEGIN
     RAISE EXCEPTION 'invariant (iv) failed: second drift audit was not healthy: %', v_audit_2;
   END IF;
 
-  RAISE NOTICE 'ALL 4 PG17 TRAINING CACHE LAW INVARIANTS PASSED';
+  -- ── (v) A bulk seed is audited in bounded calls and fully reached ──
+  -- 5,000 fresh rows arrive at once (the 2026-12-02 seed was 41,940).
+  SELECT question_id INTO v_seed_qid
+  FROM public.training_question_cache
+  WHERE quality_status = 'active'
+  ORDER BY question_id
+  LIMIT 1;
+  IF v_seed_qid IS NULL THEN
+    RAISE EXCEPTION 'invariant (v) setup failed: no active row to seed from';
+  END IF;
+  INSERT INTO public.training_question_cache (
+    question_id, game_id, question_data, canonical_policy
+  )
+  SELECT 'q_bulk_' || g, c.game_id, c.question_data, c.canonical_policy
+  FROM public.training_question_cache c
+  CROSS JOIN generate_series(1, 5000) AS g
+  WHERE c.question_id = v_seed_qid;
+
+  FOR v_i IN 1..3 LOOP
+    v_audit_n := public.fn_training_cache_run_drift_audit(v_today);
+    IF (v_audit_n #>> '{metrics,rowsInspected}')::integer > 2400
+       OR (v_audit_n #>> '{metrics,rowsInspected}')::integer < 1200
+       OR v_audit_n ->> 'status' <> 'healthy' THEN
+      RAISE EXCEPTION 'invariant (v) failed: bulk-seed audit call % was not a bounded healthy call: %', v_i, v_audit_n;
+    END IF;
+  END LOOP;
+  SELECT count(*) INTO v_bulk_left
+  FROM public.training_question_cache
+  WHERE quality_status IN ('active', 'active_fallback')
+    AND (contract_audited_at IS NULL OR contract_stamped_at > contract_audited_at);
+  IF v_bulk_left > 5000 - 3 * 1200 THEN
+    RAISE EXCEPTION 'invariant (v) failed: % seeded rows still unaudited after 3 calls', v_bulk_left;
+  END IF;
+  -- Clean rows rotate: the least recently audited row is always inspected,
+  -- so a row outside any shard or class can never be skipped forever.
+  UPDATE public.training_question_cache
+  SET contract_stamped_at = now() - interval '90 days',
+      contract_audited_at = now() - interval '89 days'
+  WHERE question_id = v_seed_qid;
+  PERFORM public.fn_training_cache_run_drift_audit(v_today);
+  IF (SELECT contract_audited_at FROM public.training_question_cache
+      WHERE question_id = v_seed_qid) < now() - interval '1 hour' THEN
+    RAISE EXCEPTION 'invariant (v) failed: the least recently audited row was not inspected';
+  END IF;
+
+  RAISE NOTICE 'ALL 5 PG17 TRAINING CACHE LAW INVARIANTS PASSED';
 END $law$;
 `;
 
@@ -588,7 +645,10 @@ psql(extractFunctionsFromMigration(MIGRATION_HYDRATE) + '\n' + TRIGGERS_SQL, '20
 console.log('3/4 Applying 20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql...');
 psqlFile(MIGRATION_SOFT_QUARANTINE, '20261206190500');
 
+console.log('3b/4 Applying 20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql...');
+psqlFile(MIGRATION_BOUNDED_AUDIT, '20261206203317');
+
 console.log('4/4 Executing PG17 round-trip law assertions...');
 psql(ASSERTIONS_SQL, 'assertions');
 
-console.log('✅ PG17 training cache migration law suite passed all 4 invariants.');
+console.log('✅ PG17 training cache migration law suite passed all 5 invariants.');
