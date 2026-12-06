@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from './SEOHead';
@@ -36,6 +36,20 @@ export default function VideoArchivePage({
   totalCount = 0,
   error = false,
 }) {
+  const [query, setQuery] = useState('');
+  const [formatFilter, setFormatFilter] = useState('all');
+
+  const filteredVideos = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return videos.filter((v) => {
+      if (formatFilter === 'cash_game' && v.type !== 'cash_game') return false;
+      if (formatFilter === 'tournament' && v.type === 'cash_game') return false;
+      if (!q) return true;
+      return `${v.title || ''} ${v.channelName || ''}`.toLowerCase().includes(q);
+    });
+  }, [videos, query, formatFilter]);
+
+  const isFiltered = query.trim().length > 0 || formatFilter !== 'all';
   const canonicalPath = videoArchivePagePath(page);
   const title =
     page <= 1
@@ -111,22 +125,111 @@ export default function VideoArchivePage({
             </section>
           ) : (
             <>
-              <section className="archive-grid" aria-label="Curated Poker Videos">
-                {videos.map((video) => (
-                  <article key={video.id} className="archive-card">
-                    <div className="archive-card-meta">
-                      <span className="archive-badge">{video.channelName}</span>
-                      <span>{video.type === 'cash_game' ? 'Cash Game' : 'Tournament'}</span>
-                      {video.published_at && (
-                        <time dateTime={video.published_at}>{formatDate(video.published_at)}</time>
-                      )}
-                    </div>
-                    <h2>
-                      <Link href={video.href}>{video.title}</Link>
-                    </h2>
-                  </article>
-                ))}
+              <section className="archive-controls" aria-label="Filter Video Archive">
+                <div className="archive-search-row">
+                  <label htmlFor="video-archive-search" className="sr-only">Filter Videos On This Page</label>
+                  <input
+                    id="video-archive-search"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Filter Videos By Player, Title, Or Channel..."
+                    className="archive-search-input"
+                  />
+                  <span className="archive-count" aria-live="polite">
+                    Showing {filteredVideos.length} Of {videos.length} Videos On Page {page}
+                  </span>
+                </div>
+                <div className="archive-filter-pills" role="group" aria-label="Filter By Poker Format">
+                  <button
+                    type="button"
+                    onClick={() => setFormatFilter('all')}
+                    aria-pressed={formatFilter === 'all'}
+                    className={`filter-chip ${formatFilter === 'all' ? 'active' : ''}`}
+                  >
+                    All Formats
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormatFilter('tournament')}
+                    aria-pressed={formatFilter === 'tournament'}
+                    className={`filter-chip ${formatFilter === 'tournament' ? 'active' : ''}`}
+                  >
+                    Tournaments
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormatFilter('cash_game')}
+                    aria-pressed={formatFilter === 'cash_game'}
+                    className={`filter-chip ${formatFilter === 'cash_game' ? 'active' : ''}`}
+                  >
+                    Cash Games
+                  </button>
+                  {isFiltered && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery('');
+                        setFormatFilter('all');
+                      }}
+                      className="filter-chip reset"
+                    >
+                      Clear Filters
+                    </button>
+                  )}
+                </div>
               </section>
+
+              {filteredVideos.length === 0 ? (
+                <section className="archive-state">
+                  <h2>No Matching Videos On Page {page}</h2>
+                  <p>Try Clearing Your Filter Or Switching To Another Archive Page.</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      setFormatFilter('all');
+                    }}
+                    className="filter-chip active"
+                  >
+                    Show All {videos.length} Videos
+                  </button>
+                </section>
+              ) : (
+                <section className="archive-grid" aria-label="Curated Poker Videos">
+                  {filteredVideos.map((video, idx) => (
+                    <article key={video.id} className="archive-card">
+                      {video.thumbnail && (
+                        <Link href={video.href} className="archive-thumb" aria-label={`Watch ${video.title}`}>
+                          <img
+                            src={video.thumbnail}
+                            alt={video.title}
+                            width={320}
+                            height={180}
+                            loading={idx < 6 ? 'eager' : 'lazy'}
+                            decoding="async"
+                            onError={(ev) => {
+                              ev.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        </Link>
+                      )}
+                      <div className="archive-card-pad">
+                        <div className="archive-card-meta">
+                          <span className="archive-badge">{video.channelName}</span>
+                          <span>{video.type === 'cash_game' ? 'Cash Game' : 'Tournament'}</span>
+                          {video.published_at && (
+                            <time dateTime={video.published_at}>{formatDate(video.published_at)}</time>
+                          )}
+                        </div>
+                        <h2>
+                          <Link href={video.href}>{video.title}</Link>
+                        </h2>
+                      </div>
+                    </article>
+                  ))}
+                </section>
+              )}
 
               {totalPages > 1 && (
                 <nav className="archive-pagination" aria-label="Video Archive Pagination">
@@ -168,6 +271,16 @@ export default function VideoArchivePage({
       </div>
 
       <style jsx>{`
+        .sr-only {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          border: 0;
+        }
         .archive-shell {
           min-height: 100dvh;
           background: #050a10;
@@ -176,7 +289,7 @@ export default function VideoArchivePage({
           font-family: 'Inter', -apple-system, sans-serif;
         }
         .archive-main {
-          max-width: 1080px;
+          max-width: 1100px;
           margin: 0 auto;
           padding: 24px 20px 64px;
         }
@@ -193,11 +306,11 @@ export default function VideoArchivePage({
           text-decoration: none;
         }
         .archive-header {
-          background: #0b141f;
+          background: linear-gradient(180deg, #0d1826 0%, #09121c 100%);
           border: 1px solid #243b53;
           border-radius: 6px;
           padding: 24px;
-          margin-bottom: 24px;
+          margin-bottom: 18px;
         }
         .archive-eyebrow {
           margin: 0 0 8px;
@@ -237,17 +350,112 @@ export default function VideoArchivePage({
           font-size: 13px;
           font-weight: 600;
           text-decoration: none;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .archive-quick-links :global(.archive-pill:hover),
+        .archive-quick-links :global(.archive-pill:focus-visible) {
+          border-color: #60a5fa;
+          background: #142c44;
+          outline: 2px solid #38bdf8;
+          outline-offset: 2px;
+        }
+        .archive-controls {
+          background: #0a121b;
+          border: 1px solid #1e3348;
+          border-radius: 6px;
+          padding: 16px;
+          margin-bottom: 18px;
+          display: grid;
+          gap: 12px;
+        }
+        .archive-search-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 12px;
+        }
+        .archive-search-input {
+          flex: 1 1 280px;
+          min-height: 44px;
+          padding: 0 14px;
+          background: #050a10;
+          border: 1px solid #2b4c6f;
+          border-radius: 4px;
+          color: #f8fafc;
+          font-size: 14px;
+        }
+        .archive-search-input:focus-visible {
+          outline: 2px solid #38bdf8;
+          border-color: #38bdf8;
+        }
+        .archive-count {
+          font-size: 13px;
+          color: #94a3b8;
+          font-weight: 600;
+        }
+        .archive-filter-pills {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .filter-chip {
+          min-height: 44px;
+          padding: 0 14px;
+          background: #0f1c2a;
+          border: 1px solid #243b53;
+          border-radius: 4px;
+          color: #cbd5e1;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .filter-chip.active {
+          background: #1d4ed8;
+          border-color: #60a5fa;
+          color: #ffffff;
+        }
+        .filter-chip.reset {
+          border-color: #38bdf8;
+          color: #38bdf8;
+        }
+        .filter-chip:focus-visible {
+          outline: 2px solid #38bdf8;
+          outline-offset: 2px;
         }
         .archive-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-          gap: 14px;
+          grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+          gap: 16px;
         }
         .archive-card {
           background: #0a121b;
           border: 1px solid #1e3348;
           border-radius: 6px;
-          padding: 16px 18px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+        .archive-card:hover {
+          border-color: #3b6b96;
+          transform: translateY(-2px);
+        }
+        .archive-card :global(.archive-thumb) {
+          display: block;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          background: #071019;
+          border-bottom: 1px solid #1e3348;
+          overflow: hidden;
+        }
+        .archive-card :global(.archive-thumb img) {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+        .archive-card-pad {
+          padding: 14px 16px 16px;
         }
         .archive-card-meta {
           display: flex;
@@ -276,9 +484,11 @@ export default function VideoArchivePage({
           color: #f8fafc;
           text-decoration: none;
         }
-        .archive-card h2 :global(a:hover) {
+        .archive-card h2 :global(a:hover),
+        .archive-card h2 :global(a:focus-visible) {
           color: #38bdf8;
           text-decoration: underline;
+          outline: none;
         }
         .archive-pagination {
           display: flex;

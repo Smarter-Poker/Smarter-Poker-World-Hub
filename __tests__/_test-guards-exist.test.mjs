@@ -895,6 +895,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/module-parse-and-bindings.law.test.mjs',
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
     '__tests__/seo-indexation-archive-cwv-20261205.law.test.mjs',
+    '__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -1299,6 +1300,9 @@ import './sitemap-indexing-hygiene-20261203.law.test.mjs';
 // 2026-12-05: paginated News & Video Library archive hubs, publish-time IndexNow
 // auto-ping wiring, article editorial depth + CLS dims, and CWV payload hardening.
 import './seo-indexation-archive-cwv-20261205.law.test.mjs';
+// 2026-12-05: forensic SEO single-H1 on magazine, SERP meta description clamp,
+// CLS image width/height across hubs/watch/training, and archive interactive UI.
+import './forensic-seo-cls-heading-ui-20261205.law.test.mjs';
 // 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
 import './international-phone-verification.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).

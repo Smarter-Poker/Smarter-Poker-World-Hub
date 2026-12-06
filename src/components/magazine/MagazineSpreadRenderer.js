@@ -217,11 +217,13 @@ function isRedCard(card) {
 /* Building blocks                                                     */
 /* ------------------------------------------------------------------ */
 
-function MagImg({ src, alt = '', className, mode, style }) {
+function MagImg({ src, alt = '', className, mode, style, width = 1200, height = 800 }) {
     return (
         <img
             src={src}
             alt={alt}
+            width={width}
+            height={height}
             className={className}
             style={style}
             onError={handleMagazineImageError}
@@ -505,7 +507,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
             <div className="spm-shade-bottom" />
             <div className="spm-masthead">
                 <div className="spm-masthead__mark">
-                    <MagImg src={WORDMARK} alt={MAGAZINE_MASTHEAD} className="spm-masthead__wordmark" mode={mode} />
+                    <MagImg src={WORDMARK} alt={MAGAZINE_MASTHEAD} className="spm-masthead__wordmark" width={420} height={64} mode={mode} />
                 </div>
                 <div className="spm-masthead__strip">
                     <b>Magazine</b>
@@ -539,7 +541,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
             ) : null}
             <div className="spm-cover-story">
                 <div className="spm-kicker">Cover Story</div>
-                <h1 className="spm-headline spm-headline--xl">{headline}</h1>
+                <h2 className="spm-headline spm-headline--xl">{headline}</h2>
                 {deck ? <p className="spm-deck">{deck}</p> : null}
             </div>
             <div className="spm-cover-foot">
