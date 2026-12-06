@@ -1293,7 +1293,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
           grid-template-columns: repeat(7, minmax(0, 1fr));
           gap: 4px;
         }
-        @media (max-width: 560px) {
+        @media (max-width: 600px) {
           .sp-hm-grid[data-zoom="pan"] {
             min-width: 494px;
           }

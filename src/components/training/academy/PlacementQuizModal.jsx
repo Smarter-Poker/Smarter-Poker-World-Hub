@@ -99,7 +99,7 @@ function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck 
     >
       {cardGroups.map((group) => (
         <div key={group.label} style={{ display: 'grid', gap: 4 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
             {group.label}
           </span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -449,11 +449,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                 >
                   <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                       Axis {idx + 1} · {axisLabel}
                     </span>
                     {selectedOptionId && (
-                      <span style={{ fontSize: 11.5, fontWeight: 800, color: '#86EFAC' }}>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
                         Selection Saved
                       </span>
                     )}

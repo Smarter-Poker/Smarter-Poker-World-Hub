@@ -187,7 +187,7 @@ function SuitAwareHand({ text, fourColor, colorBlind = false }) {
               {palette.symbol}
             </span>
             {colorBlind && palette.badge && (
-              <span style={{ fontSize: 10, fontWeight: 900 }}>[{palette.badge}]</span>
+              <span style={{ fontSize: 12, fontWeight: 900 }}>[{palette.badge}]</span>
             )}
           </span>
         );

@@ -367,7 +367,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
               flexWrap: 'wrap',
               justifyContent: 'center',
               gap: 12,
-              fontSize: 11.5,
+              fontSize: 12,
               color: '#CBD5E1',
               fontWeight: 700,
             }}

@@ -1096,7 +1096,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       'While waiting those 3 minutes for your first Big Blind, breathe slowly, arrange your chips into tidy 20-chip barrels, and pick out the loosest and tightest seats at the table.',
     actionLinks: [
       {
-        label: 'Explore Active Live Rooms & Running Games',
+        label: 'Explore Listed Poker Rooms & Running Games',
         href: '/hub/poker-near-me/lobby',
       },
     ],

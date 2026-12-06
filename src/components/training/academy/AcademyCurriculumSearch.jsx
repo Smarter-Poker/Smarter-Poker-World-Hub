@@ -436,7 +436,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
                           {item.shortDef}
                         </p>
                         {typeof onOpenLingoTerm === 'function' && (
-                          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <span>Open In Poker Glossary</span>
                             <ArrowRight size={12} aria-hidden="true" />
                           </span>
