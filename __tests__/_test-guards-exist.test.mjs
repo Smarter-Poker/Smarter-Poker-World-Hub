@@ -1128,6 +1128,7 @@ import './trivia-nightly-noshow-safety-net.test.mjs';
 import './trivia-nightly-entered-alert-prompt.test.mjs';
 import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
+import './trivia-nightly-retention-screens.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';

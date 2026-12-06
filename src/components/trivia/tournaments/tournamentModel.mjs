@@ -1540,3 +1540,70 @@ export function buildCelebrationModel({ tournament, myRun, receipt, viewState } 
         ].filter(Boolean),
     };
 }
+
+const KNOCKED_OUT_VIEW_STATES = Object.freeze(['eliminated', 'paid', 'settled']);
+const PVP_SHORTCUT_VIEW_STATES = Object.freeze(['not-open', 'open', 'entered', 'countdown', 'full', 'closed']);
+
+function chicagoDayIndex(ms) {
+    if (!Number.isFinite(ms)) return null;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date(ms));
+    const pick = (type) => Number(parts.find(part => part.type === type)?.value);
+    const utc = Date.UTC(pick('year'), pick('month') - 1, pick('day'));
+    return Number.isFinite(utc) ? Math.round(utc / 86_400_000) : null;
+}
+
+/**
+ * "Tonight", "Tomorrow" or the weekday of the next event, measured on the
+ * Chicago calendar from the server-anchored clock, so a player knocked out
+ * at 8:40 PM CT is offered tomorrow and a player reading last night's
+ * settled bracket at noon is offered tonight.
+ */
+export function nextNightlyDayWord(startsAt, nowMs) {
+    const startMs = asTime(startsAt);
+    const eventDay = chicagoDayIndex(startMs);
+    const today = chicagoDayIndex(nowMs);
+    if (eventDay === null || today === null) return null;
+    const diff = eventDay - today;
+    if (diff === 0) return 'Tonight';
+    if (diff === 1) return 'Tomorrow';
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' }).format(new Date(startMs));
+}
+
+/**
+ * What an entrant whose run is over (knocked out, paid or settled) is offered
+ * next. Null for anyone still in the bracket, anyone not entered, and anyone
+ * signed out. The next event comes from the schedule the page already read;
+ * nothing here creates or invents an event.
+ */
+export function knockedOutNextSteps({ viewState, myRun, tournament, instances, nowMs } = {}) {
+    if (!myRun?.entered || !KNOCKED_OUT_VIEW_STATES.includes(viewState)) return null;
+    const current = tournament?.tournamentId || null;
+    const next = nextNightlyAfter(instances, { tournamentId: current, startsAt: tournament?.startsAt || null });
+    const nextInstance = next
+        ? (Array.isArray(instances) ? instances : []).find(item => item?.tournamentId === next.tournamentId) || null
+        : null;
+    const dayWord = next ? nextNightlyDayWord(next.startsAt, nowMs) : null;
+    const remindLabel = dayWord ? `Remind Me ${dayWord}` : null;
+    const following = ['live', 'settling'].includes(tournament?.state);
+    return {
+        eliminated: myRun?.entrant?.status === 'eliminated',
+        next: next ? {
+            tournamentId: next.tournamentId,
+            startsAt: next.startsAt,
+            label: next.label,
+            dayWord,
+            entered: nextInstance?.viewer?.entered === true,
+        } : null,
+        remindLabel: remindLabel || 'Remind Me Next Nightly',
+        remindOnLabel: dayWord ? `Reminder Set For ${dayWord}` : 'Reminder Set',
+        followLabel: following ? 'Follow The Bracket Live' : 'View The Final Bracket',
+        following,
+    };
+}
+
+/** The "Play A 1v1 Now" shortcut shows while a player waits for or watches a Nightly. */
+export function nightlyPvpShortcutVisible(viewState) {
+    return PVP_SHORTCUT_VIEW_STATES.includes(viewState);
+}

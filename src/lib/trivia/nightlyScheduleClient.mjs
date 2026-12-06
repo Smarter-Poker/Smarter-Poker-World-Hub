@@ -83,3 +83,23 @@ export function formatNightlyClock(seconds) {
     const secs = whole % 60;
     return hours > 0 ? `${two(hours)}:${two(minutes)}:${two(secs)}` : `${two(minutes)}:${two(secs)}`;
 }
+
+/**
+ * The public facts a promotional surface may add to its countdown, read only
+ * from the schedule DTO: the pool (projected or actual, as the server labels
+ * it) and how many players are entered. Horses are players, so the count is
+ * humans plus horses. A missing or zero value is left out, never guessed.
+ */
+export function nightlyEventFacts(event) {
+    if (!event) return { poolLabel: '', enteredLabel: '', entered: 0 };
+    const projected = event.prizePoolBasis === 'projected';
+    const pool = projected && Number(event.projectedPrizePool) > 0
+        ? Number(event.projectedPrizePool)
+        : Number(event.estimatedPrizePool || 0);
+    const entered = Math.max(0, Number(event.humansEntered) || 0) + Math.max(0, Number(event.horsesEntered) || 0);
+    return {
+        poolLabel: pool > 0 ? `${Math.trunc(pool).toLocaleString('en-US')} ${projected ? 'Projected Pool' : 'Diamond Pool'}` : '',
+        enteredLabel: entered > 0 ? `${entered.toLocaleString('en-US')} Entered` : '',
+        entered,
+    };
+}

@@ -1,5 +1,6 @@
 import { exactDiamonds, formatCountdown, secondsUntil } from './tournaments/tournamentModel.mjs';
 import { eventDayWord, eventShortClockLabel, eventSlotName } from './tournaments/eventSlots.mjs';
+import { nightlyEventFacts } from '../../lib/trivia/nightlyScheduleClient.mjs';
 
 /**
  * Fixed geometry for every state of the banner. The slot is rendered on the
@@ -49,11 +50,14 @@ export function nightlyBannerContent(event, nowMs) {
             : isFreeFirst
                 ? `${whenLabel} | Your First Nightly Is Free`
                 : whenLabel;
+    // Players entered (humans and horses alike), only when the DTO has any.
+    const { enteredLabel } = nightlyEventFacts(event);
+    const fieldSuffix = enteredLabel ? ` | ${enteredLabel}` : '';
     const line = isLive
-        ? `Single Elimination In Progress | ${poolLabel}`
+        ? `Single Elimination In Progress | ${poolLabel}${fieldSuffix}`
         : startsIn !== null && startsIn > 0
-            ? `Starts In ${formatCountdown(startsIn)} | ${poolLabel}`
-            : `Registration Open | ${poolLabel}`;
+            ? `Starts In ${formatCountdown(startsIn)} | ${poolLabel}${fieldSuffix}`
+            : `Registration Open | ${poolLabel}${fieldSuffix}`;
     return {
         state: isLive ? 'live' : isHeld ? 'held' : 'countdown',
         label,
