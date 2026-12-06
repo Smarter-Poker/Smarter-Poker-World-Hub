@@ -113,7 +113,8 @@ export default async function handler(req, res) {
 
     const cached = _cache.get(gameType);
     if (cached && Date.now() - cached.at < TTL_MS) {
-      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       return res.status(200).json(cached.payload);
     }
 
@@ -197,7 +198,8 @@ export default async function handler(req, res) {
     };
 
     _cache.set(gameType, { at: Date.now(), payload });
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {
     reportApiError(err, req);

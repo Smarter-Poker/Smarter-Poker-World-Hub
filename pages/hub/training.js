@@ -101,7 +101,31 @@ const SmartPracticeBanner = dynamic(
   () => import('../../src/components/training/SmartPracticeBanner'),
   { ssr: false }
 );
+const FirstRunPlacementModal = dynamic(
+  () => import('../../src/components/training/FirstRunPlacementModal'),
+  { ssr: false }
+);
+import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/wave13Engines.mjs';
+import { buildTrainingSeoMeta } from '../../src/lib/training/trainingSeoSchema.mjs';
+import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
+
+const TRAINING_HUB_SEO_META = buildTrainingSeoMeta({
+  pageKey: 'training-hub',
+  title: 'Free GTO Poker Training And Leak Detection | Smarter.Poker',
+  description: 'Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling.',
+  path: '/hub/training',
+});
+
+const TRAINING_WORKSPACES = Object.freeze([
+  { id: 'arena', label: 'Arena', subtitle: 'Live GTO Drills', href: '/hub/training/arena/cash-002?level=1' },
+  { id: 'spot-lab', label: 'Spot Lab', subtitle: 'Solver Diffs & Equity CDF', href: '/hub/training/spot-lab' },
+  { id: 'ranges-preflop', label: 'Ranges & Preflop', subtitle: '13x13 Charts & Builder', href: '/hub/training/preflop-charts' },
+  { id: 'icm-mtt', label: 'ICM & MTT', subtitle: 'Final Table Pressure', href: '/hub/training/icm-calculator' },
+  { id: 'analytics-leaks', label: 'Analytics & Leaks', subtitle: 'BB/100 Diagnostic', href: '/hub/training/diagnostic' },
+  { id: 'pvp-groups', label: 'PvP & Groups', subtitle: 'Blitz Elo & Study Rooms', href: '/hub/training/pvp-lobby' },
+  { id: 'academy-guides', label: 'Academy & Guides', subtitle: '30-Day Curriculum', href: '/hub/training/academy' },
+]);
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
@@ -193,6 +217,7 @@ export default function TrainingPage() {
   }, [router.isReady, router.query.resumeCatalog, initializing, authUser?.id]);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [placementModalOpen, setPlacementModalOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
   const libraryHeadingRef = useRef(null);
   const controlsRef = useRef(null);
@@ -596,6 +621,37 @@ export default function TrainingPage() {
     if (scrollLockCount() === 0) clearBodyScrollLockIfUnheld();
   }, []);
 
+  const adaptiveCurriculum = useMemo(() => {
+    const mappedLeaks = biggestLeak
+      ? [{
+          title: biggestLeak.name,
+          gameId: biggestLeak.recommendedGame?.id || 'cash-002',
+          accuracyPct: biggestLeak.errorRatePct != null ? Math.max(0, 100 - Number(biggestLeak.errorRatePct)) : 62,
+          evLossBb: 0.45,
+        }]
+      : [];
+    const mappedSessions = (Array.isArray(lifetimeSessions) ? lifetimeSessions : [])
+      .slice(0, 12)
+      .map((s) => ({
+        gameId: s.game_id || s.gameId || 'cash-002',
+        accuracyPct: s.accuracy ?? s.accuracy_pct ?? 72,
+      }));
+    return buildAdaptiveStudyCurriculum({
+      leaks: mappedLeaks,
+      recentSessions: mappedSessions,
+      targetMinutes: 15,
+    });
+  }, [biggestLeak, lifetimeSessions]);
+
+  const resolveCurriculumGame = useCallback((gameId) => {
+    const exact = TRAINING_LIBRARY.find((g) => g.id === gameId);
+    if (exact) return exact;
+    if (String(gameId || '').includes('turn') || String(gameId || '').includes('river')) {
+      return TRAINING_LIBRARY.find((g) => g.id === 'cash-004') || heroGame || TRAINING_LIBRARY[0];
+    }
+    return TRAINING_LIBRARY.find((g) => g.id === 'cash-002') || heroGame || TRAINING_LIBRARY[0];
+  }, [heroGame]);
+
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
@@ -605,6 +661,13 @@ export default function TrainingPage() {
         jsonLd={TRAINING_SCHEMA}
       />
       <Head>
+        <meta property="og:title" content={TRAINING_HUB_SEO_META.title} />
+        <meta property="og:description" content={TRAINING_HUB_SEO_META.description} />
+        <meta property="og:image" content={TRAINING_HUB_SEO_META.ogImage} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(TRAINING_HUB_SEO_META.jsonLd) }}
+        />
         <link
           rel="preload"
           as="image"
@@ -621,7 +684,7 @@ export default function TrainingPage() {
 
           {/* Pull down at the top to re-read the dashboard. Off while a filter
               or preview sheet is open so a drag inside it cannot fire a reload. */}
-          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || Boolean(previewItem)}>
+          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || placementModalOpen || Boolean(previewItem)}>
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
             <TrainingLobbyHeader
@@ -630,6 +693,120 @@ export default function TrainingPage() {
               fiveMinuteLeakFix={fiveMinuteLeakFix}
               onPlayGame={playGame}
             />
+
+            {/* Consolidated 7-Workspace Navigation Dock */}
+            <nav
+              data-training-workspace-dock="true"
+              aria-label="Training Workspaces"
+              className="sd-panel sp-training-section"
+              style={{ display: 'grid', gap: 10, padding: '14px 16px' }}
+            >
+              <div className="sp-section-head" style={{ marginBottom: 0 }}>
+                <h2 className="sp-section-title" style={{ margin: 0 }}>Training Workspaces</h2>
+                <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>7 Flagship Modules</span>
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {TRAINING_WORKSPACES.map((ws) => (
+                  <Link
+                    key={ws.id}
+                    href={ws.href}
+                    className="sd-button"
+                    data-workspace-link={ws.id}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: 2,
+                      padding: '10px 12px',
+                      textDecoration: 'none',
+                      minHeight: 44,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: '#f8fafc', lineHeight: 1.25 }}>{ws.label}</strong>
+                    <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500, lineHeight: 1.25 }}>{ws.subtitle}</span>
+                  </Link>
+                ))}
+              </div>
+            </nav>
+
+            {/* Auto-Pilot Adaptive 15-Min Curriculum Card */}
+            <section
+              data-autopilot-curriculum="true"
+              aria-labelledby="autopilot-curriculum-h"
+              className="sd-panel sp-training-section"
+              style={{ display: 'grid', gap: 12, padding: '16px' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                    Auto-Pilot Study Engine
+                  </span>
+                  <h2 id="autopilot-curriculum-h" className="sp-section-title" style={{ margin: 0 }}>
+                    Adaptive 15-Min Study Curriculum
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
+                    Readiness {adaptiveCurriculum.overallReadinessPct}% · {adaptiveCurriculum.totalMinutes} Min Target · {countLabel(adaptiveCurriculum.totalHands, 'Hand')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="sd-button sd-primary"
+                  data-open-placement-modal="true"
+                  onClick={() => setPlacementModalOpen(true)}
+                  style={{ minHeight: 44, fontSize: 13, fontWeight: 700 }}
+                >
+                  60s Skill Placement
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                {adaptiveCurriculum.blocks.map((block) => {
+                  const diffLabel = block.recommendedDifficulty === 'exact'
+                    ? 'Exact Mode'
+                    : block.recommendedDifficulty === 'simple'
+                      ? 'Simple Mode'
+                      : 'Grouped Mode';
+                  return (
+                    <article
+                      key={block.id}
+                      style={{
+                        display: 'grid',
+                        gap: 8,
+                        padding: '12px',
+                        borderRadius: 8,
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        border: '1px solid rgba(56, 189, 248, 0.25)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>{diffLabel}</span>
+                        <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                          {block.estimatedMinutes} Min · {countLabel(block.targetHands, 'Hand')}
+                        </span>
+                      </div>
+                      <strong style={{ fontSize: 14, color: '#f8fafc', lineHeight: 1.3 }}>{block.title}</strong>
+                      <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>{block.priorityReason}</p>
+                      <button
+                        type="button"
+                        className="sd-button"
+                        onClick={() => playGame(resolveCurriculumGame(block.gameId), {
+                          questionsCount: block.targetHands,
+                          source: 'autopilot-curriculum',
+                        })}
+                        style={{ justifySelf: 'start', fontSize: 12, fontWeight: 700 }}
+                      >
+                        Start Block
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
 
             <AcademyTrainingResumeBanner authUser={authUser} />
 
@@ -749,6 +926,21 @@ export default function TrainingPage() {
               onToggleFavorite={toggleFavorite}
               defaultVariant={filters.variant}
             />
+
+            {placementModalOpen && (
+              <FirstRunPlacementModal
+                isOpen={placementModalOpen}
+                open={placementModalOpen}
+                onClose={() => setPlacementModalOpen(false)}
+                onComplete={(result) => {
+                  setPlacementModalOpen(false);
+                  if (result?.recommendedGameId) {
+                    const targetGame = resolveCurriculumGame(result.recommendedGameId);
+                    if (targetGame) playGame(targetGame, { source: 'skill-placement' });
+                  }
+                }}
+              />
+            )}
 
             {biggestLeak && (
               <section aria-labelledby="leak-h" className="sp-leak" data-tutorial="leak">

@@ -6,6 +6,7 @@
  * exposed answer keys on GET and accepted browser-authored mistakes/results,
  * so every legacy method fails closed until the Phase 12 replacement lands.
  */
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -13,6 +14,7 @@ export default async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
+    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
 
     if (['GET', 'POST', 'PATCH'].includes(req.method)) {
       return res.status(410).json({

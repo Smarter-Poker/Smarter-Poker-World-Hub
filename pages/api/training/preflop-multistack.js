@@ -112,7 +112,8 @@ export default async function handler(req, res) {
     }
 
     const activePct = +((totalCombos / 1326) * 100).toFixed(1);
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json({
       success: true,
       profile: {

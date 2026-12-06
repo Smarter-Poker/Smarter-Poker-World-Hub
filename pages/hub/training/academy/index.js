@@ -40,6 +40,7 @@ import {
   Zap,
 } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import { buildTrainingSeoMeta } from '../../../../src/lib/training/trainingSeoSchema.mjs';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
@@ -341,6 +342,22 @@ const ACADEMY_COURSE_SCHEMA = {
     }))
   ),
 };
+
+const ACADEMY_SEO_META = buildTrainingSeoMeta({
+  pageKey: 'academy/index',
+  title: 'Zero-To-Hero Poker Academy | Smarter.Poker',
+  description: 'Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 120+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice.',
+  path: '/hub/training/academy',
+  courseList: ACADEMY_PHASES.flatMap((phase) =>
+    phase.courses.map((course) => ({
+      id: course.id,
+      title: `Course ${course.number}: ${course.title}`,
+      description: `${phase.title} (${phase.daysLabel}) - ${course.labTitle}`,
+      path: `/hub/training/academy/${phase.id}/${course.id}`,
+      level: phase.title,
+    }))
+  ),
+});
 
 const ACADEMY_CURRICULUM_ITEMLIST_SCHEMA = {
   '@context': 'https://schema.org',
@@ -1101,6 +1118,13 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         jsonLd={ACADEMY_COURSE_SCHEMA}
       />
       <Head>
+        <meta property="og:title" content={ACADEMY_SEO_META.title} />
+        <meta property="og:description" content={ACADEMY_SEO_META.description} />
+        <meta property="og:image" content={dynamicDuelOgImage || ACADEMY_SEO_META.ogImage} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_SEO_META.jsonLd) }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_CURRICULUM_ITEMLIST_SCHEMA) }}

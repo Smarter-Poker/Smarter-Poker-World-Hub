@@ -137,7 +137,8 @@ export default async function handler(req, res) {
       const cacheKey = `runouts:${resolvedFlopFilter || '__default__'}`;
       const cached = runoutsCache.get(cacheKey);
       if (cached && Date.now() - cached.at < RUNOUTS_CACHE_TTL_MS) {
-        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
         return res.status(200).json(cached.value);
       }
 
@@ -287,7 +288,8 @@ export default async function handler(req, res) {
         if (oldest !== undefined) runoutsCache.delete(oldest);
       }
       runoutsCache.set(cacheKey, { at: Date.now(), value: payload });
-      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       return res.status(200).json(payload);
     }
 
@@ -368,7 +370,8 @@ export default async function handler(req, res) {
         }
       }
 
-      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       return res.status(200).json({
         success: true,
         mode: 'flip',
@@ -403,7 +406,8 @@ export default async function handler(req, res) {
       });
     const target = exactActionChildren[0] || nextStreetNodes[0] || anyDescendants[0] || null;
 
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json({
       success: true,
       mode: 'next',
