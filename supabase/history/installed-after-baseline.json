@@ -1153,6 +1153,12 @@
       "sha256": "63f89176cb97e8f9099a74eb0ac73f2e1fcbf34ffed4ab8c0ea97aca1aac8626",
       "installedVersion": "20261206211458",
       "installedName": "trivia_nightly_noshow_tables_service_role_revoke"
+    },
+    {
+      "path": "supabase/migrations/20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql",
+      "sha256": "68ac0816f27b1c6834bc6b8974b36b57e9c0d3edce504366612ade78d82bb0f3",
+      "installedVersion": "20261206203530",
+      "installedName": "training_cache_drift_audit_stays_inside_its_time_budget"
     }
   ]
 }
