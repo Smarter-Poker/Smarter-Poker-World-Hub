@@ -96,3 +96,11 @@ test('the backup email honours every stored opt-out and releases unattempted cla
     assert.match(fix, /un\.tournament_reminders IS FALSE/);
     assert.match(fix, /IF p_status = 'released' THEN[\s\S]*?DELETE FROM public\.trivia_nightly_email_reminders[\s\S]*?status = 'claimed'/);
 });
+
+test('a qualifying Daily submit issues its ticket at once, and can never break the submit', () => {
+    const fix = read('supabase/migrations/20261207023846_trivia_daily_seat_ticket_issues_at_submit.sql');
+    assert.match(fix, /WHEN \(NEW\.mode = 'daily' AND NEW\.submitted_at IS NOT NULL AND NEW\.correct_count >= 8\)/);
+    assert.match(fix, /EXCEPTION WHEN OTHERS THEN\s+RAISE WARNING/);
+    assert.match(fix, /to_regprocedure\('public\.trivia_nightly_seat_ticket_on_daily_submit\(\)'\) IS NOT NULL THEN\s+RAISE EXCEPTION/);
+    assert.match(guard, /runDailySeatTicketIssue\(supabase\)/, 'the hourly backstop stays');
+});

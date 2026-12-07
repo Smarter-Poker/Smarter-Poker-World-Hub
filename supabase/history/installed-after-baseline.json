@@ -1213,6 +1213,12 @@
       "sha256": "245b9ebf886459b685630d8fcc3a5db784295325fa4ef35bebf5f26e066fece0",
       "installedVersion": "20261207011357",
       "installedName": "trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy"
+    },
+    {
+      "path": "supabase/migrations/20261207023846_trivia_daily_seat_ticket_issues_at_submit.sql",
+      "sha256": "01eebe60199ce1712a9461af528b7fd468cad85914bbb26feb29eff8c1c246c7",
+      "installedVersion": "20261207023846",
+      "installedName": "trivia_daily_seat_ticket_issues_at_submit"
     }
   ]
 }
