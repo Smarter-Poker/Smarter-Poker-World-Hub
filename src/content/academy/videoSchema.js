@@ -77,8 +77,10 @@ function buildVideoObject(clip, origin, options = {}) {
     ? clip.transcript.join(' ').trim()
     : String(clip?.transcript || '').trim();
   const description = clip?.subtitle
-    ? `${clip.title}: ${clip.subtitle}`
-    : transcript.slice(0, 220) || clip.title;
+    ? options.compactTranscript
+      ? clip.subtitle
+      : `${clip.title}: ${clip.subtitle}`
+    : transcript.slice(0, options.compactTranscript ? 140 : 220) || clip.title;
   const owningPath = options.pagePath || resolveOwningAcademyPath(clip);
   const pageUrl = `${cleanOrigin}${owningPath}`;
   const keyMoments = buildKeyMomentClips(clip, pageUrl, seconds);
@@ -100,23 +102,25 @@ function buildVideoObject(clip, origin, options = {}) {
         contentUrl: `${clipsBase}/${clip.slug}.vtt`,
         encodingFormat: 'text/vtt',
         inLanguage: 'en-US',
-        name: `${clip.title} (English Captions)`,
+        ...(options.compactTranscript ? {} : { name: `${clip.title} (English Captions)` }),
       },
       {
         '@type': 'MediaObject',
         contentUrl: `${clipsBase}/${clip.slug}.es.vtt`,
         encodingFormat: 'text/vtt',
         inLanguage: 'es',
-        name: `${clip.title} (Spanish Captions)`,
+        ...(options.compactTranscript ? {} : { name: `${clip.title} (Spanish Captions)` }),
       },
     ],
     ...(!options.compactTranscript && keyMoments ? { hasPart: keyMoments } : {}),
     ...(!options.compactTranscript && transcript ? { transcript } : {}),
-    publisher: {
-      '@type': 'Organization',
-      name: 'Smarter.Poker',
-      url: cleanOrigin,
-    },
+    publisher: options.compactTranscript
+      ? { '@id': `${cleanOrigin}/#organization` }
+      : {
+          '@type': 'Organization',
+          name: 'Smarter.Poker',
+          url: cleanOrigin,
+        },
   };
 
   return node;
