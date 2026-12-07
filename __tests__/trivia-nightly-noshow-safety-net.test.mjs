@@ -26,7 +26,7 @@ test('the migration is present and recorded as installed', () => {
 });
 
 test('every round open and view request is recorded, success and failure alike', () => {
-    assert.match(handler, /async function recordPlayAttempt\(sb, action, input, userId, built, outcome\)/);
+    assert.match(handler, /export async function recordPlayAttempt\(sb, action, input, userId, built, outcome\)/);
     assert.match(handler, /if \(playAction !== 'open' && playAction !== 'view'\) return;/);
     assert.match(handler, /sb\.rpc\('trivia_tournament_record_play_attempt_v1'/);
     assert.match(handler, /await recordPlayAttempt\(sb, action, input, user\?\.id, built, 'rpc_error'\);/);
@@ -92,4 +92,12 @@ test('no-show alerts stay pending until delivered, worded by cause', () => {
     assert.ok(moneyAt > handlerStart && moneyAt < poolAt, 'money and alerts run before the pool-depth checks');
     assert.match(g, /const stepsHealthy = !seatTickets\.error && !noShowReview\.error;/);
     assert.match(g, /const healthy = poolHealthy && phase3Healthy && stepsHealthy;/);
+});
+
+test('a refused, thrown or forbidden-key open is recorded as an attempt too', () => {
+    assert.doesNotMatch(handler, /if \(action !== 'play' \|\| !userId \|\| !built\?\.ok\) return;/);
+    assert.match(handler, /const tournamentId = built\?\.args\?\.p_tournament_id \|\| \(UUID_RE\.test\(raw\) \? raw : null\);/);
+    assert.match(handler, /await recordPlayAttempt\(sb, action, input, user\?\.id, built, `refused_\$\{built\.error\}`\);/);
+    assert.match(handler, /await recordPlayAttempt\(sb, action, input, user\?\.id, built, 'rpc_threw'\);\n\s+throw e;/);
+    assert.match(handler, /await recordPlayAttempt\(sb, action, input, user\?\.id, built, 'forbidden_keys'\);/);
 });
