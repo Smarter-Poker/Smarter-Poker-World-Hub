@@ -106302,7 +106302,7 @@
         },
         {
           "name": "buildFeltLabJsonLd",
-          "line": 731,
+          "line": 759,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106310,7 +106310,7 @@
         },
         {
           "name": "buildPokerAcademyLingoJsonLd",
-          "line": 770,
+          "line": 798,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106318,7 +106318,7 @@
         },
         {
           "name": "renderPokerAcademyLingoMarkdown",
-          "line": 854,
+          "line": 882,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106326,7 +106326,7 @@
         },
         {
           "name": "renderPokerAcademyMarkdown",
-          "line": 889,
+          "line": 917,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106334,7 +106334,7 @@
         },
         {
           "name": "renderPokerAcademyFeltLabMarkdown",
-          "line": 960,
+          "line": 988,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106342,7 +106342,7 @@
         },
         {
           "name": "renderPokerAcademyCourseMarkdown",
-          "line": 979,
+          "line": 1007,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -204579,7 +204579,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildFeltLabJsonLd",
-        "line": 731,
+        "line": 759,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204594,7 +204594,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyLingoJsonLd",
-        "line": 770,
+        "line": 798,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204611,7 +204611,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyLingoMarkdown",
-        "line": 854,
+        "line": 882,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204627,7 +204627,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 889,
+        "line": 917,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204642,7 +204642,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 960,
+        "line": 988,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204657,7 +204657,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 979,
+        "line": 1007,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223615,7 +223615,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildFeltLabJsonLd",
-        "line": 731,
+        "line": 759,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223630,7 +223630,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyLingoJsonLd",
-        "line": 770,
+        "line": 798,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223647,7 +223647,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyLingoMarkdown",
-        "line": 854,
+        "line": 882,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223663,7 +223663,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 889,
+        "line": 917,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223678,7 +223678,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 960,
+        "line": 988,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223693,7 +223693,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 979,
+        "line": 1007,
         "references": 1,
         "exported": true,
         "defaultExport": false,

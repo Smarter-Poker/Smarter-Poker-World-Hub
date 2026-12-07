@@ -268,6 +268,7 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 52-Film Video Sitemap, P
       assert.equal(bundle.sectionData.faqEntries.length, 4);
       const types = new Set(bundle.jsonLd.map((n) => n['@type']));
       assert.ok(types.has('Course'));
+      assert.ok(types.has('LearningResource'));
       assert.ok(types.has('FAQPage'));
       assert.ok(types.has('WebPage'));
       assert.ok(types.has('BreadcrumbList'));
