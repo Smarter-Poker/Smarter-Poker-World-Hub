@@ -39,6 +39,11 @@ const MIGRATION_BOUNDED_AUDIT = resolve(
   'supabase/migrations/20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql',
 );
 
+const MIGRATION_REACTIVATE_HYDRATE = resolve(
+  ROOT,
+  'supabase/migrations/20261207005800_training_cache_stamp_hydrates_on_reactivation.sql',
+);
+
 function psql(sql, label) {
   try {
     return execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-X', '-q'], {
@@ -632,23 +637,102 @@ BEGIN
     RAISE EXCEPTION 'invariant (v) failed: the least recently audited row was not inspected';
   END IF;
 
-  RAISE NOTICE 'ALL 5 PG17 TRAINING CACHE LAW INVARIANTS PASSED';
+  -- ── (vi) Retired row -> snapshot-recovery answer -> ON CONFLICT DO UPDATE reactivate hydrates counters ──
+  INSERT INTO public.training_question_cache (
+    question_id, game_id, question_data, canonical_policy
+  ) VALUES ('q_retire_reactivate', 'game_1', v_qdata_v1, v_policy_v1);
+
+  INSERT INTO public.training_question_snapshots (snapshot_key, source_question_id, game_id, level, question_data)
+  VALUES (
+    'snap_v1_q_retire_reactivate',
+    'q_retire_reactivate',
+    'game_1',
+    1,
+    jsonb_build_object(
+      'id', 'q_retire_reactivate',
+      'correctAnswer', 'raise',
+      'sourceClassification', 'CURATED',
+      'solverPolicy', v_policy_v1
+    )
+  );
+
+  INSERT INTO public.training_question_events (
+    event_type, event_key, question_id, user_id, policy_checksum, metadata, occurred_at
+  ) VALUES (
+    'served',
+    'training-attempt:' || v_attempt_id::text || ':hand:2:decision:1',
+    'q_retire_reactivate',
+    v_user_id,
+    v_policy_v1_checksum,
+    jsonb_build_object(
+      'attemptId', v_attempt_id::text,
+      'handOrdinal', '2',
+      'decisionOrdinal', '1',
+      'snapshotKey', 'snap_v1_q_retire_reactivate',
+      'difficultyMode', 'standard'
+    ),
+    now() - interval '20 hours'
+  );
+  UPDATE public.training_question_cache
+  SET served_count = 1, times_used = 1, quality_status = 'quarantined'
+  WHERE question_id = 'q_retire_reactivate';
+
+  IF public.fn_training_cache_quarantine_invalid() <> 1 THEN
+    RAISE EXCEPTION 'invariant (vi) failed: q_retire_reactivate not soft-retired';
+  END IF;
+
+  SELECT * INTO v_row FROM public.training_question_cache WHERE question_id = 'q_retire_reactivate';
+  IF v_row.quality_status <> 'retired' OR v_row.answered_count <> 0 THEN
+    RAISE EXCEPTION 'invariant (vi) failed: expected retired row with answered_count=0, got status=% answered=%',
+      v_row.quality_status, v_row.answered_count;
+  END IF;
+
+  -- Player completes in-flight hand via snapshot recovery while cache row is retired.
+  v_answer.id := gen_random_uuid();
+  v_answer.question_id := 'q_retire_reactivate';
+  v_answer.hand_ordinal := 2;
+  v_answer.decision_ordinal := 1;
+  v_answer.snapshot_key := 'snap_v1_q_retire_reactivate';
+  v_answer.answered_at := now() - interval '19 hours';
+  PERFORM public.fn_training_record_answer_cache_event_v1(v_answer);
+
+  -- Re-upsert reactivates the retired row; trigger must hydrate answered_count=1 from events!
+  INSERT INTO public.training_question_cache (
+    question_id, game_id, question_data, canonical_policy
+  ) VALUES ('q_retire_reactivate', 'game_1', v_qdata_v2, v_policy_v2)
+  ON CONFLICT (question_id) DO UPDATE
+  SET question_data = EXCLUDED.question_data,
+      canonical_policy = EXCLUDED.canonical_policy;
+
+  SELECT * INTO v_row FROM public.training_question_cache WHERE question_id = 'q_retire_reactivate';
+  IF v_row.quality_status <> 'active'
+     OR v_row.served_count <> 1
+     OR v_row.answered_count <> 1
+     OR v_row.correct_count <> 1 THEN
+    RAISE EXCEPTION 'invariant (vi) failed: reactivated retired row drifted from events (status=%, served=%, answered=%, correct=%)',
+      v_row.quality_status, v_row.served_count, v_row.answered_count, v_row.correct_count;
+  END IF;
+
+  RAISE NOTICE 'ALL 6 PG17 TRAINING CACHE LAW INVARIANTS PASSED';
 END $law$;
 `;
 
-console.log('1/4 Bootstrapping minimal PG17 training cache schema...');
+console.log('1/5 Bootstrapping minimal PG17 training cache schema...');
 psql(BOOTSTRAP_SQL, 'bootstrap');
 
-console.log('2/4 Applying function definitions from 20261206170000 + triggers...');
+console.log('2/5 Applying function definitions from 20261206170000 + triggers...');
 psql(extractFunctionsFromMigration(MIGRATION_HYDRATE) + '\n' + TRIGGERS_SQL, '20261206170000');
 
-console.log('3/4 Applying 20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql...');
+console.log('3/5 Applying 20261206190500_training_cache_soft_quarantine_and_fast_drift_audit.sql...');
 psqlFile(MIGRATION_SOFT_QUARANTINE, '20261206190500');
 
-console.log('3b/4 Applying 20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql...');
+console.log('3b/5 Applying 20261206203317_training_cache_drift_audit_stays_inside_its_time_budget.sql...');
 psqlFile(MIGRATION_BOUNDED_AUDIT, '20261206203317');
 
-console.log('4/4 Executing PG17 round-trip law assertions...');
+console.log('3c/5 Applying 20261207005800_training_cache_stamp_hydrates_on_reactivation.sql...');
+psqlFile(MIGRATION_REACTIVATE_HYDRATE, '20261207005800');
+
+console.log('4/5 Executing PG17 round-trip law assertions...');
 psql(ASSERTIONS_SQL, 'assertions');
 
-console.log('✅ PG17 training cache migration law suite passed all 5 invariants.');
+console.log('✅ PG17 training cache migration law suite passed all 6 invariants.');

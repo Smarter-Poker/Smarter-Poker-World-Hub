@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  buildPersistedCrashStack,
   classifyCrashFreshness,
   decodeVlqSegment,
   enrichClientCrash,
@@ -116,6 +117,47 @@ test('classifyCrashFreshness distinguishes stale_bundle_already_fixed vs active_
   });
   assert.equal(untagged.status, 'active_regression');
   assert.equal(untagged.stale, false);
+
+  // Non-hex Next.js nanoid buildId must NEVER be misclassified as stale_bundle_already_fixed
+  const nanoidClientSha = classifyCrashFreshness({
+    clientSha: 'V1StGXR8_Z5jdHi6B-myT',
+    serverSha,
+  });
+  assert.equal(nanoidClientSha.status, 'active_regression');
+  assert.equal(nanoidClientSha.stale, false);
+  assert.equal(nanoidClientSha.reason, 'non_sha_client_build_id');
+  assert.equal(nanoidClientSha.clientSha, null);
+
+  const nanoidBuildIdOnly = classifyCrashFreshness({
+    clientSha: '',
+    buildId: 'k9LmN2pQ4rS6tU8vW0xYz',
+    serverSha,
+  });
+  assert.equal(nanoidBuildIdOnly.status, 'active_regression');
+  assert.equal(nanoidBuildIdOnly.stale, false);
+  assert.equal(nanoidBuildIdOnly.reason, 'non_sha_client_build_id');
+});
+
+test('CRASH_KNOWN_FIXED_FINGERPRINTS env var works end-to-end in classifyCrashFreshness and enrichClientCrash', () => {
+  const prev = process.env.CRASH_KNOWN_FIXED_FINGERPRINTS;
+  try {
+    const samplePayload = {
+      route: '/hub/messenger',
+      errorName: 'TypeError',
+      message: 'known fixed env test',
+      stack: 'TypeError: known fixed env test\n    at foo (https://smarter.poker/_next/static/chunks/pages/hub/messenger-a1b2c3d4.js:1:1)',
+    };
+    const sig = normalizeCrashSignature(samplePayload);
+    process.env.CRASH_KNOWN_FIXED_FINGERPRINTS = `deadbeef00001111, ${sig.fingerprint}`;
+
+    const enriched = enrichClientCrash(samplePayload, { serverSha: 'bf31233ec6319a8f0c1234567890abcdef123456' });
+    assert.equal(enriched.freshness.status, 'stale_bundle_already_fixed');
+    assert.equal(enriched.freshness.stale, true);
+    assert.equal(enriched.freshness.reason, 'known_fixed_fingerprint');
+  } finally {
+    if (prev === undefined) delete process.env.CRASH_KNOWN_FIXED_FINGERPRINTS;
+    else process.env.CRASH_KNOWN_FIXED_FINGERPRINTS = prev;
+  }
 });
 
 test('symbolicateStackTrace decodes private Source Map v3 VLQ artifacts and rejects traversal', () => {
@@ -186,10 +228,45 @@ test('enrichClientCrash combines signature, freshness, and symbolication fail-op
   const apiSrc = fs.readFileSync(path.join(ROOT, 'pages/api/client-crash.js'), 'utf8');
   assert.match(apiSrc, /enrichClientCrash/, 'pages/api/client-crash.js must wire enrichClientCrash');
   assert.match(apiSrc, /from\('client_crash_log'\)/, 'pages/api/client-crash.js must keep client_crash_log sink');
+  assert.match(apiSrc, /CRASH_KNOWN_FIXED_FINGERPRINTS/, 'pages/api/client-crash.js must wire CRASH_KNOWN_FIXED_FINGERPRINTS');
+  assert.match(apiSrc, /buildPersistedCrashStack/, 'pages/api/client-crash.js must persist digestTag via buildPersistedCrashStack');
 
   const clientSrc = fs.readFileSync(path.join(ROOT, 'src/lib/reportClientCrash.js'), 'utf8');
   assert.match(clientSrc, /buildSha/, 'reportClientCrash.js must send buildSha for stale-tab detection');
+  assert.match(clientSrc, /process\.env\.BUILD_COMMIT_SHA/, 'reportClientCrash.js must read process.env.BUILD_COMMIT_SHA directly for webpack DefinePlugin inlining');
+  assert.doesNotMatch(clientSrc, /process\.env\?\./, 'reportClientCrash.js must not use optional chaining on process.env?. (breaks webpack DefinePlugin)');
+  assert.match(clientSrc, /buildId/, 'reportClientCrash.js must send window.__NEXT_DATA__.buildId in separate buildId field');
   assert.doesNotMatch(clientSrc, /crashTriage/, 'client crash reporter must not import server-only crashTriage');
+});
+
+test('buildPersistedCrashStack always prepends digestTag even when symbolicated is false', async () => {
+  // Verify unsymbolicated crash still persists [fp:<hash>|<freshness>] prefix
+  const enriched = enrichClientCrash(
+    {
+      route: '/hub/venues/1828',
+      errorName: 'TypeError',
+      message: 'Cannot read properties of undefined',
+      stack: 'TypeError: Cannot read properties of undefined\n    at renderVenue (https://smarter.poker/_next/static/chunks/pages/hub/venues-a1b2c3d4.js:1:42)',
+      clientSha: 'bf31233ec6319a8f0c1234567890abcdef123456',
+    },
+    { serverSha: 'bf31233ec6319a8f0c1234567890abcdef123456' },
+  );
+  assert.equal(enriched.symbolication.symbolicated, false);
+  assert.match(enriched.digestTag, /^\[fp:[0-9a-f]{16}\|active_regression\]$/);
+
+  const apiSrc = fs.readFileSync(path.join(ROOT, 'pages/api/client-crash.js'), 'utf8');
+  // Ensure digestTag is NOT gated behind triage?.symbolication?.symbolicated
+  assert.doesNotMatch(
+    apiSrc,
+    /const persistedStack = triage\?\.symbolication\?\.symbolicated\s*\?\s*clip\(`\$\{triage\.digestTag\}/,
+    'digestTag must be prepended regardless of whether symbolication succeeded',
+  );
+  const persistedUnsymbolicated = buildPersistedCrashStack(enriched, 'TypeError: boom\n    at foo (app.js:1:1)');
+  assert.ok(persistedUnsymbolicated.startsWith(`${enriched.digestTag}\n`));
+  assert.match(persistedUnsymbolicated, /TypeError: boom/);
+
+  const persistedEmptyStack = buildPersistedCrashStack(enriched, '');
+  assert.equal(persistedEmptyStack, enriched.digestTag);
 });
 
 test('high-traffic Hub routes zero-pageerror canary is wired into required browser gates', () => {
@@ -199,6 +276,8 @@ test('high-traffic Hub routes zero-pageerror canary is wired into required brows
   assert.match(specSrc, /\/hub\/messenger/);
   assert.match(specSrc, /\/hub\/venues\//);
   assert.match(specSrc, /page\.on\('pageerror'/);
+  assert.match(specSrc, /\/application error\/i/);
+  assert.match(specSrc, /document\.body\.innerText\.trim\(\)\.length/);
 
   const wfSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/global-footer-e2e.yml'), 'utf8');
   assert.match(wfSrc, /038-hub-routes-zero-pageerror-canary\.spec\.ts/);
