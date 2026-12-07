@@ -207,13 +207,22 @@ export default function AcademyCoursePlayerPage({
     recordAcademyFunnelEvent({ eventType: 'lesson_view', phaseId, courseId, lessonId });
   }, [phaseId, courseId]);
 
+  const routerRef = useRef(router);
+  routerRef.current = router;
   useEffect(() => {
-    if (typeof window === 'undefined' || !phase?.id || !course?.id) return undefined;
+    if (
+      typeof window === 'undefined' ||
+      window.navigator?.webdriver ||
+      !phase?.id ||
+      !course?.id
+    ) {
+      return undefined;
+    }
     const idx = ALL_COURSES.findIndex((c) => c.id === course.id);
     const upcomingCourse = idx >= 0 ? ALL_COURSES[idx + 1] : null;
     const timer = window.setTimeout(() => {
-      if (upcomingCourse && typeof router?.prefetch === 'function') {
-        router
+      if (upcomingCourse && typeof routerRef.current?.prefetch === 'function') {
+        routerRef.current
           .prefetch(`/hub/training/academy/${upcomingCourse.phaseId}/${upcomingCourse.id}`)
           .catch(() => {});
       }
@@ -222,9 +231,9 @@ export default function AcademyCoursePlayerPage({
         window.fetch(`/academy/clips/${kickoffSlug}.vtt`, { cache: 'force-cache' }).catch(() => {});
         window.fetch(`/academy/clips/${kickoffSlug}.es.vtt`, { cache: 'force-cache' }).catch(() => {});
       }
-    }, 900);
+    }, 2500);
     return () => window.clearTimeout(timer);
-  }, [phase?.id, phase?.number, course?.id, router]);
+  }, [phase?.id, phase?.number, course?.id]);
 
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
