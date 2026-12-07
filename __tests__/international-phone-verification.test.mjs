@@ -286,4 +286,7 @@ test('account-level outages (Twilio 20003/20005 and Prelude unauthorized/insuffi
     assert.equal(describeOtpDeliveryError('blocked', 'sms').body.suggestedChannel, 'call');
     assert.match(read('pages/api/sms/verify-otp.js'), /PRELUDE_VERIFY_MARKER/);
     assert.match(read('pages/api/sms/verify-otp.js'), /checkPreludeVerification\(/);
+    assert.match(read('src/lib/mfaSmsCode.js'), /sendPreludeVerification\(/);
+    assert.match(read('src/lib/mfaSmsCode.js'), /checkPreludeVerification\(/);
+    assert.match(read('src/lib/mfaSmsCode.js'), /PRELUDE_VERIFY_MARKER/);
 });

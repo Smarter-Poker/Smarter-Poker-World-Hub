@@ -52,6 +52,11 @@
 import crypto from 'crypto';
 import twilio from 'twilio';
 import { smsNumberSuppressed, smsStatusCallbackUrl } from './dailyDigest/delivery.mjs';
+import {
+    sendPreludeVerification,
+    checkPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from './phoneVerification.mjs';
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 5;
@@ -62,6 +67,7 @@ const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 
 /* ── Twilio creds. The .trim() is load-bearing: the prod Vercel values end
       with a literal trailing newline. See pages/api/sms/send-otp.js. ────── */
+const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
 const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
@@ -73,7 +79,7 @@ function getTwilioClient() {
 }
 
 export function twilioConfigured() {
-    return !!(accountSid && authToken && twilioPhone);
+    return !!(preludeApiKey || (accountSid && authToken && twilioPhone));
 }
 
 /** Normalise any phone input to E.164. Identical to send-otp.js. */
@@ -155,7 +161,8 @@ export async function sendMfaCode(supabase, phone) {
         };
     }
 
-    const otpCode = crypto.randomInt(1000, 10000).toString();
+    const usePrelude = Boolean(preludeApiKey);
+    const otpCode = usePrelude ? PRELUDE_VERIFY_MARKER : crypto.randomInt(1000, 10000).toString();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
     // Namespaced insert, falling back to the bare number if the column
@@ -185,22 +192,35 @@ export async function sendMfaCode(supabase, phone) {
     row = data;
 
     try {
-        await getTwilioClient().messages.create({
-            body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
-            from: twilioPhone,
-            to: phone,                      // always the REAL number
-            statusCallback: smsStatusCallbackUrl(),
-        });
+        if (usePrelude) {
+            await sendPreludeVerification({
+                apiKey: preludeApiKey,
+                phone,
+                channel: 'sms',
+                codeSize: 4,
+            });
+        } else {
+            await getTwilioClient().messages.create({
+                body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
+                from: twilioPhone,
+                to: phone,                      // always the REAL number
+                statusCallback: smsStatusCallbackUrl(),
+            });
+        }
     } catch (err) {
         // Do not leave an unusable code behind if the carrier refused it.
         if (row?.id) {
             const { error: delErr } = await supabase.from('sms_otp_codes').delete().eq('id', row.id);
             if (delErr) console.warn('[mfaSmsCode] Failed to clean up unsent OTP:', delErr.message);
         }
-        console.warn('[mfaSmsCode] Twilio send error:', err?.message || err);
-        if (err?.code === 21211) return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
+        console.warn('[mfaSmsCode] SMS send error:', err?.message || err);
+        if (err?.code === 21211 || err?.code === 'invalid_phone_number') return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
         if (err?.code === 21614) return { ok: false, status: 400, error: 'That number is not a valid mobile number', useBackupCode: true };
-        if (err?.code === 21608) return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 21608 || err?.code === 'blocked') return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 'too_many_requests') return { ok: false, status: 429, error: 'Too many codes requested. Try again in a few minutes, or use a backup code.', useBackupCode: true };
+        if (err?.code === 20003 || err?.code === 20005 || err?.code === 'unauthorized' || err?.code === 'insufficient_balance') {
+            return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
+        }
         return { ok: false, status: 502, error: 'Failed to send your code. Try again, or use a backup code.', useBackupCode: true };
     }
 
@@ -253,7 +273,33 @@ async function checkAgainstKey(supabase, key, code, challengeId) {
         .eq('id', stored.id);
     if (bumpErr) console.warn('[mfaSmsCode] Attempt increment failed:', bumpErr.message);
 
-    if (stored.code !== code) {
+    let codeMatched = false;
+    if (stored.code === PRELUDE_VERIFY_MARKER) {
+        if (!preludeApiKey) {
+            return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
+        }
+        try {
+            const rawPhone = key.startsWith(MFA_KEY_PREFIX) ? key.slice(MFA_KEY_PREFIX.length) : key;
+            const check = await checkPreludeVerification({
+                apiKey: preludeApiKey,
+                phone: rawPhone,
+                code,
+            });
+            if (check.expired) {
+                const { error: e } = await supabase.from('sms_otp_codes').delete().eq('id', stored.id);
+                if (e) console.warn('[mfaSmsCode] Expired-row cleanup failed:', e.message);
+                return { ok: false, status: 400, error: 'That code has expired. Please request a new one.', expired: true };
+            }
+            codeMatched = check.approved === true;
+        } catch (preludeErr) {
+            console.warn('[mfaSmsCode] Prelude check failed:', preludeErr?.message || preludeErr);
+            codeMatched = false;
+        }
+    } else {
+        codeMatched = stored.code === code;
+    }
+
+    if (!codeMatched) {
         const remaining = MAX_ATTEMPTS - newAttempts;
         return {
             ok: false,
