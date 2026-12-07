@@ -146,7 +146,7 @@ export default function AcademyBeginnerPractice({ lessonId }) {
         minWidth: 0,
         padding: 16,
         border: '1px solid #58758e',
-        borderRadius: 10,
+        borderRadius: 8,
         background: 'linear-gradient(155deg, #10263a, #071523 72%)',
       }}
     >

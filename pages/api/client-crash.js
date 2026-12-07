@@ -16,7 +16,7 @@
 
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../src/lib/apiRateLimit';
-import { enrichClientCrash } from '../../src/lib/crashTriage.mjs';
+import { buildPersistedCrashStack, enrichClientCrash } from '../../src/lib/crashTriage.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -30,6 +30,7 @@ function getSupabase() {
 }
 
 const ALLOWED_BOUNDARIES = new Set(['hub', 'page']);
+const HEX_SHA_RE = /^[0-9a-f]{7,40}$/i;
 const clip = (v, n) => (v === undefined || v === null ? null : String(v).slice(0, n));
 
 export default async function handler(req, res) {
@@ -56,22 +57,31 @@ export default async function handler(req, res) {
         const route = clip(body.route, 300);
         const url = clip(body.url || req.headers.referer, 800);
         const errorName = clip(body.errorName, 120);
-        const clientBuildSha = clip(body.buildSha || body.clientSha || body.buildId, 60);
+        const rawClientSha = clip(body.buildSha || body.clientSha, 60);
+        const clientBuildSha = rawClientSha && HEX_SHA_RE.test(rawClientSha.trim())
+            ? rawClientSha.trim()
+            : null;
+        const clientBuildId = clip(body.buildId, 60);
 
         // Fail-open crash enrichment: fingerprinting, stale-SHA tagging, and
         // private server-side source-map symbolication (never drops a report).
         let triage = null;
         try {
-            triage = enrichClientCrash({
-                route: route || url,
-                url,
-                errorName,
-                message,
-                stack,
-                componentStack,
-                clientSha: clientBuildSha,
-                buildId: body.buildId,
-            });
+            triage = enrichClientCrash(
+                {
+                    route: route || url,
+                    url,
+                    errorName,
+                    message,
+                    stack,
+                    componentStack,
+                    clientSha: clientBuildSha,
+                    buildId: clientBuildId,
+                },
+                {
+                    knownFixedFingerprints: process.env.CRASH_KNOWN_FIXED_FINGERPRINTS,
+                },
+            );
             console.info('[client-crash] triage:', JSON.stringify({
                 fingerprint: triage.fingerprint,
                 freshness: triage.freshness?.status,
@@ -84,9 +94,9 @@ export default async function handler(req, res) {
             }));
         } catch (_) { /* enrichment must never block crash persistence */ }
 
-        const persistedStack = triage?.symbolication?.symbolicated
-            ? clip(`${triage.digestTag}\n${triage.symbolication.symbolicatedStack}`, 6000)
-            : stack;
+        // Always persist deterministic [fp:<hash>|<freshness>] digestTag in
+        // client_crash_log.stack, even when private source maps are absent.
+        const persistedStack = buildPersistedCrashStack(triage, stack);
 
         const supabase = getSupabase();
         if (!supabase) {

@@ -83,8 +83,14 @@ test.describe('High-traffic Hub routes zero-pageerror canary', () => {
       await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => {});
       await page.waitForTimeout(1500);
 
-      await expect(page.getByText('Application Error', { exact: true })).toHaveCount(0);
+      await expect(page.getByText(/application error/i)).toHaveCount(0);
       await expect(page.getByText('Temporarily Unavailable', { exact: true })).toHaveCount(0);
+
+      const bodyTextLength = await page.evaluate(() => document.body.innerText.trim().length);
+      expect(
+        bodyTextLength,
+        `Route ${target.path} rendered blank or near-empty body (length=${bodyTextLength})`,
+      ).toBeGreaterThan(20);
 
       expect(
         pageErrors,

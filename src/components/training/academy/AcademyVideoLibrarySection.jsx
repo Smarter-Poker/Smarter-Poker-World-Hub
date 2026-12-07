@@ -18,13 +18,16 @@ function BonusClipPlayer({ clip }) {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleMediaPlay = (event) => {
-      if (event?.detail?.source === 'tts' && videoRef.current && !videoRef.current.paused) {
+      const source = event?.detail?.source;
+      const slug = event?.detail?.slug;
+      const isCompetingMedia = source === 'tts' || (source === 'video' && slug !== clip.slug);
+      if (isCompetingMedia && videoRef.current && !videoRef.current.paused) {
         videoRef.current.pause();
       }
     };
     window.addEventListener('sp-academy-media-play', handleMediaPlay);
     return () => window.removeEventListener('sp-academy-media-play', handleMediaPlay);
-  }, []);
+  }, [clip.slug]);
 
   const applySpeed = (next) => {
     setSpeed(next);
@@ -51,7 +54,7 @@ function BonusClipPlayer({ clip }) {
         }}
         onPlay={() => {
           if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-            window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'video' } }));
+            window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'video', slug: clip.slug } }));
           }
         }}
         onError={() => setFailed(true)}
@@ -79,8 +82,8 @@ function BonusClipPlayer({ clip }) {
             value={speed}
             onChange={(e) => applySpeed(Number(e.target.value))}
             style={{
-              minHeight: 38,
-              fontSize: 14,
+              minHeight: 44,
+              fontSize: 16,
               fontFamily: 'inherit',
               color: '#F8FAFC',
               background: '#102438',
@@ -121,6 +124,7 @@ export default function AcademyVideoLibrarySection() {
 
   return (
     <section
+      id="video-library"
       aria-label="Club Arena Video Library"
       style={{
         padding: 16,
@@ -149,10 +153,11 @@ export default function AcademyVideoLibrarySection() {
             <button
               key={cat}
               type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveCategory(cat)}
               style={{
                 padding: '8px 12px',
-                minHeight: 38,
+                minHeight: 44,
                 borderRadius: 6,
                 border: isActive ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
                 background: isActive ? 'rgba(0, 212, 255, 0.16)' : 'rgba(15, 23, 42, 0.72)',
@@ -199,11 +204,12 @@ export default function AcademyVideoLibrarySection() {
               <div style={{ fontSize: 12, color: '#94A3B8' }}>{clip.subtitle}</div>
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => setOpenSlug(isOpen ? '' : clip.slug)}
                 style={{
                   marginTop: 4,
                   padding: '8px 12px',
-                  minHeight: 38,
+                  minHeight: 44,
                   borderRadius: 6,
                   border: isOpen ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.45)',
                   background: isOpen ? 'rgba(16, 185, 129, 0.16)' : 'rgba(0, 212, 255, 0.12)',

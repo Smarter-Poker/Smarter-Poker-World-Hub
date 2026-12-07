@@ -240,3 +240,95 @@ test('All 29 Builder 4 owned Academy pages & components contain zero $<digit>, ~
   }
   assert.deepEqual(issues, []);
 });
+
+
+test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-video audio mutex, stable keys, and zero orphan clips', () => {
+  const readRel = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+  const libSrc = readRel('src/components/training/academy/AcademyVideoLibrarySection.jsx');
+  const workedSrc = readRel('src/components/training/academy/AcademyWorkedExample.jsx');
+  const lessonVideos = JSON.parse(readRel('src/content/academy/lessonVideos.json'));
+  const bonusVideos = JSON.parse(readRel('src/content/academy/academyBonusVideos.json'));
+
+  for (const [name, src] of [
+    ['AcademyVideoLibrarySection.jsx', libSrc],
+    ['AcademyWorkedExample.jsx', workedSrc],
+  ]) {
+    assert.match(src, /minHeight:\s*44/, `${name} must enforce 44px touch targets`);
+    assert.match(src, /fontSize:\s*16/, `${name} select must use 16px font to prevent iOS Safari auto-zoom`);
+    assert.match(src, /source:\s*'video',\s*slug:\s*clip\.slug/, `${name} must dispatch clip.slug for video-to-video audio mutex`);
+    assert.match(src, /source === 'video' && slug !== clip\.slug/, `${name} must pause when another video starts playing`);
+    assert.doesNotMatch(src, /key=\{line\}/, `${name} must not use raw transcript line text as a React key`);
+  }
+
+  assert.match(libSrc, /id="video-library"/);
+  assert.match(libSrc, /aria-pressed=\{isActive\}/);
+  assert.match(libSrc, /aria-expanded=\{isOpen\}/);
+  assert.doesNotMatch(libSrc, /minHeight:\s*38/, 'AcademyVideoLibrarySection must not use sub-44px touch targets');
+
+  assert.match(workedSrc, /<details\s+key=\{lessonId\}/, 'AcademyWorkedExample must key <details> by lessonId');
+  assert.match(workedSrc, /setOpen\(false\)/, 'AcademyWorkedExample must reset open state on lessonId change');
+
+  for (const clip of bonusVideos) {
+    assert.ok(
+      libSrc.includes(`'${clip.category}'`),
+      `Bonus video ${clip.slug} category "${clip.category}" must exist in AcademyVideoLibrarySection CATEGORIES`
+    );
+  }
+
+  const expectedSlugs = new Set([...lessonVideos.map((c) => c.slug), ...bonusVideos.map((c) => c.slug)]);
+  assert.equal(expectedSlugs.size, 52, 'Expected exactly 52 unique Academy video slugs');
+  const clipsDir = join(ROOT, 'public/academy/clips');
+  const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
+  assert.ok(diskFiles.length >= 156, 'Expected at least 156 clip assets on disk');
+  const diskSlugs = new Set(diskFiles.map((f) => f.replace(/\.(mp4|vtt|webp)$/, '')));
+  assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
+});
+
+test('Felt Lab page gates LabDispatcher mount on router.isReady to prevent deep-link Tier 1 hydration race', () => {
+  const feltLabPage = readFileSync(join(ROOT, 'pages/hub/training/academy/felt-lab.js'), 'utf8');
+  assert.match(
+    feltLabPage,
+    /router\.isReady\s*\?\s*\(\s*<LabDispatcher\b/,
+    'pages/hub/training/academy/felt-lab.js must gate <LabDispatcher> behind router.isReady'
+  );
+});
+
+test('All Academy pages and components enforce borderRadius <= 8 (excluding 999+ pills) and fontSize >= 12', () => {
+  const roots = [
+    join(ROOT, 'pages/hub/training/academy'),
+    join(ROOT, 'src/components/training/academy'),
+  ];
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(js|jsx|css)$/.test(entry.name)) files.push(full);
+    }
+  };
+  roots.forEach(walk);
+  assert.ok(files.length >= 40, 'Expected at least 40 Academy UI files');
+
+  const issues = [];
+  for (const full of files) {
+    const rel = full.slice(ROOT.length + 1);
+    const text = readFileSync(full, 'utf8');
+    for (const m of text.matchAll(/borderRadius:\s*(\d+)\b/g)) {
+      const v = Number(m[1]);
+      if (v > 8 && v < 900) issues.push(`${rel}: inline borderRadius:${v}`);
+    }
+    for (const m of text.matchAll(/border-radius:\s*(\d+)px\b/gi)) {
+      const v = Number(m[1]);
+      if (v > 8 && v < 900) issues.push(`${rel}: css border-radius:${v}px`);
+    }
+    for (const m of text.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)\b/g)) {
+      const v = Number(m[1]);
+      if (v < 12) issues.push(`${rel}: inline fontSize:${v}`);
+    }
+    for (const m of text.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px\b/gi)) {
+      const v = Number(m[1]);
+      if (v < 12) issues.push(`${rel}: css font-size:${v}px`);
+    }
+  }
+  assert.deepEqual(issues, []);
+});
