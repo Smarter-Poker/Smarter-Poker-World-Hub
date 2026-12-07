@@ -71,6 +71,18 @@ try:
 except Exception:  # pragma: no cover - heal is best-effort
     _browser_heal = None
 
+try:
+    from pnm_scraper_drift_guard import evaluate_tournament_drift as _evaluate_tournament_drift
+except Exception:  # pragma: no cover - drift guard is best-effort when standalone
+    _evaluate_tournament_drift = None
+
+
+def check_schedule_batch_drift(current_state_counts, baseline_state_counts, rows):
+    """Run statistical drift guard before publishing a full tournament cycle."""
+    if _evaluate_tournament_drift is None:
+        return {"ok": True, "anomalies": [], "null_buyin_ratio": 0.0}
+    return _evaluate_tournament_drift(current_state_counts, baseline_state_counts, rows)
+
 
 try:
     import pdfplumber

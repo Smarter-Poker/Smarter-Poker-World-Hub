@@ -20,6 +20,7 @@ import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils'
 import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
+import RakeCostCalculator from '../../../src/components/poker-near-me/RakeCostCalculator';
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
@@ -771,6 +772,7 @@ export default function PokerRoomComparePage({
               })}
             </section>
           )}
+          <RakeCostCalculator />
         </div>
       </main>
 

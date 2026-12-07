@@ -19,6 +19,7 @@ import {
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
@@ -1165,7 +1166,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <SeriesSummary series={seoSeries} />
           {/* The spinner is for the reader who is waiting. On the server
               nothing is waiting, and the summary above already carries the
@@ -1202,7 +1204,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <div className="error-container" style={{ textAlign: 'center', padding: '80px 20px' }}>
             <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }} aria-hidden="true">
               <PokerNearMeConsoleIcon name="info" className="series-glyph" />
@@ -1343,7 +1346,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           onClose={() => setMenuOpen(false)}
       />
 
-      <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+      <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
 
 
         {/* Breadcrumb Navigation */}
