@@ -604,6 +604,8 @@ export default function PokerAcademyCommandCenter({
       const dialog = target.closest('dialog');
       if (dialog) {
         if (!dialog.open) dialog.showModal();
+        // Fragment targets must land below the dialog's sticky title bar.
+        dialog.style.scrollPaddingBlockStart = `${dialog.firstElementChild.offsetHeight + 8}px`;
         for (let disclosure = target.closest('details'); disclosure; disclosure = disclosure.parentElement?.closest('details')) {
           disclosure.open = true;
         }
