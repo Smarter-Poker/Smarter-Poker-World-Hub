@@ -75,3 +75,24 @@ test('the hourly pool guard issues tickets for today and yesterday and never thr
     assert.match(guard, /seatTickets,\n\s+healthy,/);
     assert.match(guard, /if \(seatTickets\.error\) actions\.push/);
 });
+
+// 2026-12-06 audit: every surface that offers a free first entry also names a
+// Daily seat ticket, and none of them reuses the first-free wording for it.
+test('the seat ticket reads as a Daily seat on every entry surface', () => {
+    const now = Date.parse('2026-12-06T22:00:00Z');
+    const event = {
+        tournamentId: 't1', scheduleKind: 'public_nightly', state: 'registration', entryFee: 100,
+        startsAt: '2026-12-07T02:00:00Z', viewer: { entered: false, firstNightlyFree: false, seatTicket: true },
+    };
+    const banner = nightlyBannerContent(event, now);
+    assert.match(String(banner?.ctaLabel || ''), /^Enter Free/);
+    assert.match(read('src/components/trivia/tournaments/TournamentSections.jsx'), /action\?\.seatTicket\s*\?\s*'Your Daily Score Earned You A Free Seat\./);
+    assert.match(read('src/components/trivia/daily/NightlyInviteCard.jsx'), /invite\?\.seatTicket \? <p className="tc-ink--green" data-testid="daily-nightly-seat">Your Daily Seat Is Free<\/p>/);
+});
+
+test('the backup email honours every stored opt-out and releases unattempted claims', () => {
+    const fix = read('supabase/migrations/20261207011004_trivia_nightly_email_reminder_respects_optouts_and_releases.sql');
+    assert.match(fix, /n\.email_enabled IS FALSE OR n\.mute_all IS TRUE OR n\.tournament_alerts IS FALSE/);
+    assert.match(fix, /un\.tournament_reminders IS FALSE/);
+    assert.match(fix, /IF p_status = 'released' THEN[\s\S]*?DELETE FROM public\.trivia_nightly_email_reminders[\s\S]*?status = 'claimed'/);
+});

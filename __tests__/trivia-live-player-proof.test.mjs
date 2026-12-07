@@ -35,7 +35,8 @@ test('nightly mode runs a 100-viewer crowd rehearsal through Round 1 alongside t
     const job = workflow.slice(workflow.indexOf('  trivia-live:'));
     assert.match(job, /TRIVIA_CROWD_CLIENTS: '100'/);
     assert.match(job, /node scripts\/qualification\/triviaCrowd\.mjs/);
-    assert.match(job, /exit \$\(\( live_rc \+ crowd_rc \)\)/);
+    assert.match(job, /if \[ "\$live_rc" -ne 0 \] \|\| \[ "\$crowd_rc" -ne 0 \]; then exit 1; fi/);
+    assert.doesNotMatch(job, /live_rc \+ crowd_rc/);
     const { summarize, percentile } = await import('../scripts/qualification/triviaCrowd.mjs');
     assert.equal(percentile([1, 2, 3, 4, 100], 95), 100);
     const ok = summarize([{ path: '/a', status: 200, ms: 100 }, { path: '/a', status: 429, ms: 5 }], 2, 10);

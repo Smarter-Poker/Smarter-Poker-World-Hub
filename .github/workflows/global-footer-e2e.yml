@@ -804,7 +804,7 @@ jobs:
     name: Trivia Live Player Proof
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.trivia_live == 'pvp' || inputs.trivia_live == 'nightly') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -826,6 +826,7 @@ jobs:
           TRIVIA_CROWD_CLIENTS: '100'
           TRIVIA_CROWD_SECONDS: '300'
           TRIVIA_CROWD_WAIT_FOR_START: '1'
+          TRIVIA_CROWD_MAX_WAIT_MINUTES: '25'
         # Nightly mode also runs the crowd rehearsal: 100 anonymous viewers read
         # the lobby, schedule and live bracket through Round 1 while the test
         # identity plays it. Both must pass.
@@ -841,7 +842,7 @@ jobs:
             wait "$crowd_pid" || crowd_rc=$?
             cat "$RUNNER_TEMP/trivia-crowd.log"
           fi
-          exit $(( live_rc + crowd_rc ))
+          if [ "$live_rc" -ne 0 ] || [ "$crowd_rc" -ne 0 ]; then exit 1; fi
       - name: Retain Trivia Live Evidence
         if: always()
         uses: actions/upload-artifact@v4

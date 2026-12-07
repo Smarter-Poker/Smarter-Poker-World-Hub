@@ -1693,7 +1693,7 @@ export function triviaRows(digest) {
         rows.push(['Nightly', `${fmtInt(n.real_players)} Real Players, ${fmtInt(n.horses)} Horses`,
             `${n.state === 'settled' ? 'Settled' : String(n.state || 'Unknown')}; ${fmtInt(n.rounds_played)} of ${fmtInt(n.total_rounds)} rounds; ${fmtInt(n.entry_fee)} Diamond entry`]);
         rows.push(['Diamonds Paid Out', `${fmtNum(n.diamonds_paid_out)} Diamonds`,
-            `${fmtNum(n.paid_to_real_players)} to real players; champion was a ${n.champion_kind === 'human' ? 'real player' : 'horse'}`]);
+            `${fmtNum(n.paid_to_real_players)} to real players; ${n.champion_kind === 'human' ? 'champion was a real player' : n.champion_kind === 'horse' ? 'champion was a horse' : 'no champion'}`]);
         for (const p of Array.isArray(r.real_players) ? r.real_players : []) {
             const how = p.no_show ? 'No-show' : `Out in Round ${fmtInt(p.out_in_round ?? p.rounds_played)}`;
             rows.push([`Player: ${p.name}`, `Rank ${fmtInt(p.final_rank)}, ${fmtNum(p.payout)} Diamonds`,

@@ -44,6 +44,7 @@ export default function NightlyInviteCard() {
             <p>8 PM CT. Single Elimination. A Full 256-Seat Bracket.</p>
             {invite?.projectedLine ? <p className="tc-ink--blue">{invite.projectedLine}</p> : null}
             {invite?.firstNightlyFree ? <p className="tc-ink--green" data-testid="daily-nightly-free">Your First Nightly Is Free</p> : null}
+            {!invite?.firstNightlyFree && invite?.seatTicket ? <p className="tc-ink--green" data-testid="daily-nightly-seat">Your Daily Seat Is Free</p> : null}
             <a className="tc-word" href={invite?.href || '/hub/trivia/tournaments'} data-testid="daily-nightly-cta">Play Tonight’s Nightly</a>
         </section>
     );

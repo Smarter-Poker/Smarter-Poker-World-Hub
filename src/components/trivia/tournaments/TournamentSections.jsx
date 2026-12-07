@@ -610,7 +610,9 @@ export function TournamentMyRun({
                     <TournamentStateBanner
                         title={stateLabel(viewState)}
                         message={viewState === 'open'
-                            ? (action?.free
+                            ? (action?.seatTicket
+                                ? 'Your Daily Score Earned You A Free Seat. The Trivia Treasury Pays Your Entry, And Any Prize You Win Is Yours.'
+                                : action?.free
                                 ? 'Your First Nightly Is Free. The Trivia Treasury Pays Your Entry, And Any Prize You Win Is Yours.'
                                 : 'One Server Entry Hold Covers This Event. Repeating The Same Entry Request Never Charges Again.')
                             : 'Your Account Has No Entry In This Event.'}

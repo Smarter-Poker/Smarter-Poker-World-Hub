@@ -1553,7 +1553,9 @@ export function buildCelebrationModel({ tournament, myRun, receipt, viewState } 
 }
 
 const KNOCKED_OUT_VIEW_STATES = Object.freeze(['eliminated', 'paid', 'settled']);
-const PVP_SHORTCUT_VIEW_STATES = Object.freeze(['not-open', 'open', 'entered', 'countdown', 'full', 'closed']);
+// Never 'entered' or 'countdown': an entered player who leaves for a 1v1 while
+// their round is about to open becomes a no-show (2026-12-06 audit).
+const PVP_SHORTCUT_VIEW_STATES = Object.freeze(['not-open', 'open', 'full', 'closed']);
 
 function chicagoDayIndex(ms) {
     if (!Number.isFinite(ms)) return null;
@@ -1614,7 +1616,7 @@ export function knockedOutNextSteps({ viewState, myRun, tournament, instances, n
     };
 }
 
-/** The "Play A 1v1 Now" shortcut shows while a player waits for or watches a Nightly. */
+/** The "Play A 1v1 Now" shortcut shows only to a player with no entry waiting on or watching a Nightly. */
 export function nightlyPvpShortcutVisible(viewState) {
     return PVP_SHORTCUT_VIEW_STATES.includes(viewState);
 }

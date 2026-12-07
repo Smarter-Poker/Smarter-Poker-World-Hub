@@ -53,3 +53,11 @@ test('the Trivia card names every real player and every no-show outcome', () => 
     assert.deepEqual(triviaRows({ trivia: { error: 'x' } })[0][1][0][0], 'Report Unavailable');
     assert.deepEqual(triviaRows({}), []);
 });
+
+// 2026-12-06 audit: a cancelled or unsettled Nightly has no champion; the
+// digest must not call a missing champion a horse.
+test('the digest names a champion only when there is one', () => {
+    const render = readFileSync(new URL('../src/lib/dailyDigest/render.mjs', import.meta.url), 'utf8');
+    assert.match(render, /n\.champion_kind === 'human' \? 'champion was a real player' : n\.champion_kind === 'horse' \? 'champion was a horse' : 'no champion'/);
+    assert.doesNotMatch(render, /champion was a \$\{n\.champion_kind === 'human' \? 'real player' : 'horse'\}/);
+});
