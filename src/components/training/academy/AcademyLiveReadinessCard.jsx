@@ -98,6 +98,7 @@ function resolveVerdictTier(scorePct, isGraduated) {
 }
 
 export default function AcademyLiveReadinessCard({
+  courseOrder,
   pillars = [],
   labSummary = null,
   summary = null,
@@ -531,7 +532,7 @@ export default function AcademyLiveReadinessCard({
               <span>Open Live Break Companion</span>
             </button>
 
-            {isPhase2Unlocked ? (
+            {courseOrder?.canReadLesson('lesson-2-4-1') ? (
               <Link
                 href="/hub/training/academy/phase-2/course-2-4"
                 style={{
@@ -553,9 +554,7 @@ export default function AcademyLiveReadinessCard({
                 <span>First Session Checklist</span>
               </Link>
             ) : (
-              <Link
-                href="/hub/training/academy/exam/phase-1"
-                title="Pass Phase 1 Boss Exam To Unlock Course 2.4 First Session Checklist"
+              <span aria-disabled="true"
                 style={{
                   minHeight: 44,
                   padding: '0 14px',
@@ -572,8 +571,8 @@ export default function AcademyLiveReadinessCard({
                 }}
               >
                 <Lock size={14} color="#94A3B8" aria-hidden="true" />
-                <span>First Session Checklist (Unlocks Phase 2)</span>
-              </Link>
+                <span>First Session Checklist · Locked</span>
+              </span>
             )}
           </div>
         </div>

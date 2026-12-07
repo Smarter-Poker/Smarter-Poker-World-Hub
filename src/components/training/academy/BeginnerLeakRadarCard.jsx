@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { AlertCircle, BookOpen, CheckCircle2, Gamepad2, Radar } from 'lucide-react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
-export default function BeginnerLeakRadarCard({ leaks = [] }) {
+export default function BeginnerLeakRadarCard({ leaks = [], courseOrder }) {
   const topLeaks = Array.isArray(leaks) ? leaks.slice(0, 3) : [];
 
   return (
@@ -73,7 +73,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
             </span>
           </div>
           <Link
-            href="/hub/training/academy/exam/course-1-1"
+            href={courseOrder?.canTakeAssessment('course-1-1') ? '/hub/training/academy/exam/course-1-1' : courseOrder?.next.href || '/hub/poker-academy'}
             style={{
               minHeight: 44,
               padding: '0 14px',
@@ -88,7 +88,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
               alignItems: 'center',
             }}
           >
-            Take Course 1 Quiz
+            {courseOrder?.canTakeAssessment('course-1-1') ? 'Open Course 1 Quiz' : 'Continue Course'}
           </Link>
         </div>
       ) : (
@@ -101,8 +101,11 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
         >
           {topLeaks.map((leak, idx) => {
             const rankNum = leak.rank || idx + 1;
-            const courseHref = leak.courseHref || '/hub/training/academy/phase-1/course-1-1';
-            const labHref = leak.labHref || leak.practiceHref || '/hub/training/academy/felt-lab';
+            const available = leak.reviewLessonId && courseOrder?.canReadLesson(leak.reviewLessonId);
+            const courseHref = available && leak.courseHref ? leak.courseHref : courseOrder?.next.href || '/hub/poker-academy';
+            const labAvailable = courseOrder?.hasCompletedLesson?.(leak.reviewLessonId);
+            const labHref = labAvailable
+              ? leak.labHref || leak.practiceHref || '/hub/poker-academy?tab=practice' : '/hub/poker-academy?tab=practice';
             return (
               <div
                 key={leak.conceptTag || `leak-${rankNum}`}
@@ -186,7 +189,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
                     }}
                   >
                     <BookOpen size={14} aria-hidden="true" />
-                    <span>Review Lesson</span>
+                    <span>{available ? 'Review Lesson' : 'Continue Course'}</span>
                   </Link>
 
                   <Link
@@ -209,7 +212,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
                     }}
                   >
                     <Gamepad2 size={14} aria-hidden="true" />
-                    <span>Drill Lab</span>
+                    <span>{labAvailable ? 'Drill Lab' : 'Open Practice'}</span>
                   </Link>
                 </div>
               </div>

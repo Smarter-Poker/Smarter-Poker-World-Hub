@@ -1140,8 +1140,11 @@ export default function App({ Component, pageProps }) {
     }
   }, []);
 
+  const isAcademyLessonReader =
+    (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
+    (router.pathname === '/hub/training/academy/exam/[examId]' && /\/(?:(?:testout-)?course-\d+-\d+|phase-\d+|capstone)$/.test(resolvedPath));
   const showBottomNav = Boolean(
-    !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
+    !isAcademyLessonReader && !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
   );
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
@@ -1327,7 +1330,7 @@ export default function App({ Component, pageProps }) {
                           <ActiveIdentityProvider>
                             <CallProvider>
                             <WorldThemeProvider>
-                              {!isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
+                              {!isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
                                 <HubErrorBoundary name="Guest Conversion Bar" fallback={<></>}>
                                   <GuestConversionBar />
                                   <SmarterQuickSignupSheet />
@@ -1366,9 +1369,9 @@ export default function App({ Component, pageProps }) {
                                   </>
                                 )}
                               </PageErrorBoundary>
-                              {!isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
-                              {!isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
-                              {!isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
+                              {!isAcademyLessonReader && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
+                              {!isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer
                                   config={bottomNavConfig}
@@ -1389,7 +1392,7 @@ export default function App({ Component, pageProps }) {
                                 <OfflineBar />
                               </HubErrorBoundary>
                               <HubErrorBoundary name="Newsletter Capture" fallback={<></>}>
-                                {!isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
+                                {!isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
                               </HubErrorBoundary>
                               {/* Page tutorials (Dan 2026-09-03): one provider for
                                   every route; the prompt, the tour and the

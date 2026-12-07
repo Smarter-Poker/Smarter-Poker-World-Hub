@@ -1231,6 +1231,12 @@
       "sha256": "87d84639836007c7ff92387cbb41ee442816f05659e32a2fa3a7fb272c651211",
       "installedVersion": "20261207043501",
       "installedName": "trivia_daily_digest_reports_the_matinee"
+    },
+    {
+      "path": "supabase/migrations/20261207202855_academy_reader_topic_checkpoint.sql",
+      "sha256": "4006a5e5bd278408ff929a7530ce64a3ce57cb03eebecd65de88827b65934997",
+      "installedVersion": "20261207202855",
+      "installedName": "academy_reader_topic_checkpoint"
     }
   ]
 }

@@ -161,7 +161,11 @@ export function queueOfflineLessonCompletion(payload, userId = null) {
     migrateOfflineQueue(uid);
     const key = entryKey(uid, lessonId);
     const existing = JSON.parse(window.localStorage.getItem(key));
-    const entry = { lessonId, labCompleted: Boolean(existing?.labCompleted || payload.labCompleted), queuedAt: new Date().toISOString() };
+    const entry = {
+      lessonId, labCompleted: Boolean(existing?.labCompleted || payload.labCompleted),
+      page: payload.page ?? existing?.page, answerIndex: payload.answerIndex ?? existing?.answerIndex,
+      queuedAt: new Date().toISOString(),
+    };
     window.localStorage.setItem(key, JSON.stringify(entry));
     return getOfflineCompletionQueue(uid);
   } catch { return []; }
@@ -201,7 +205,7 @@ async function replayOfflineQueue(authedFetchFn, uid, currentUserId) {
       const entry = JSON.parse(before);
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lessonId: entry.lessonId, labCompleted: Boolean(entry.labCompleted) }),
+        body: JSON.stringify({ lessonId: entry.lessonId, page: entry.page, answerIndex: entry.answerIndex, expectedUserId: uid }),
       });
       if (!stillSignedIn()) break;
       const data = res.ok ? await res.json() : null;
@@ -209,6 +213,10 @@ async function replayOfflineQueue(authedFetchFn, uid, currentUserId) {
         flushedCount += 1;
         lastProgress = data;
         saveAcademyProgressCache(data, uid);
+      } else if (res.status === 409 || res.status === 422) {
+        // Unverified legacy entries cannot block newer valid receipts. Leave them
+        // for the reader to replace by studying the lesson from its saved topic.
+        continue;
       } else if (res.status !== 400 && res.status !== 403) {
         break;
       }
