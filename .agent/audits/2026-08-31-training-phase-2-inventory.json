@@ -69349,7 +69349,7 @@
         {
           "element": "button",
           "name": "Close Course Menu",
-          "line": 47,
+          "line": 50,
           "handler": "closeMenu",
           "destination": null,
           "type": "button",
@@ -140949,11 +140949,11 @@
       "effectRef": "src/components/training/academy/AcademyReaderHeader.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyReaderHeader.jsx:47:3",
+      "id": "src/components/training/academy/AcademyReaderHeader.jsx:50:3",
       "file": "src/components/training/academy/AcademyReaderHeader.jsx",
       "element": "button",
       "name": "Close Course Menu",
-      "line": 47,
+      "line": 50,
       "handler": "closeMenu",
       "destination": null,
       "type": "button",

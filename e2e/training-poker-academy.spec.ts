@@ -1111,6 +1111,10 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const completeBtn = nextPage(page);
     await completeBtn.click();
     await expect(page).toHaveURL(/lesson=lesson-1-1-4/, { timeout: 10000 });
+    // Course resources are a review feature; verify the saved total on the lesson just earned.
+    await previousPage(page).click();
+    await expect(screen(page, 'check')).toBeVisible();
+    await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
     const updated = await openMenuSection(page, 'Course Resources');
     await expect(updated.getByText(/Course Progress:\s*3\/5 Lessons/i)).toBeVisible({ timeout: 10000 });
 

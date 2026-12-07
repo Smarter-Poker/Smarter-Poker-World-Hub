@@ -41,6 +41,9 @@ export default function AcademyReaderHeader({ children }) {
       </button>
     </header>
     <dialog id="academy-reader-menu" ref={dialog} aria-labelledby="academy-reader-menu-title" className={styles.dialog}
+      onClick={event => {
+        if (event.target.closest('a[href], [data-close-reader-menu]')) closeMenu();
+      }}
       onClose={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }); }}>
       <div className={styles.top}>
         <h2 id="academy-reader-menu-title">Course Menu</h2>
@@ -49,9 +52,7 @@ export default function AcademyReaderHeader({ children }) {
         </button>
       </div>
       <AcademyCourseNav activeTab="chapters" />
-      {open && <div className={styles.tools} onClick={event => {
-        if (event.target.closest('a[href], [data-close-reader-menu]')) closeMenu();
-      }}>{children}</div>}
+      {open && <div className={styles.tools}>{children}</div>}
     </dialog>
     <ReportedSpotPreview />
   </>;
