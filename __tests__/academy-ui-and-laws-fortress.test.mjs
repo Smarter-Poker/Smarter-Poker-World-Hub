@@ -279,6 +279,7 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   assert.equal(expectedSlugs.size, 52, 'Expected exactly 52 unique Academy video slugs');
   const clipsDir = join(ROOT, 'public/academy/clips');
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
+  assert.ok(diskFiles.length >= 156, 'Expected at least 156 clip assets on disk');
   const diskSlugs = new Set(diskFiles.map((f) => f.replace(/\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
@@ -306,6 +307,7 @@ test('All Academy pages and components enforce borderRadius <= 8 (excluding 999+
     }
   };
   roots.forEach(walk);
+  assert.ok(files.length >= 40, 'Expected at least 40 Academy UI files');
 
   const issues = [];
   for (const full of files) {
