@@ -1241,7 +1241,7 @@ export default function PokerAcademyCommandCenter({
         description={seoDescription}
         canonical="/hub/poker-academy"
         ogImage={dynamicDuelOgImage || seoOgImage}
-        jsonLd={academyJsonLd}
+        jsonLd={[...(Array.isArray(academyJsonLd) ? academyJsonLd : []), buildAcademyVideoListSchema()]}
       />
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
@@ -2597,8 +2597,7 @@ export async function getServerSideProps({ query, res }) {
     buildPokerAcademyJsonLd,
   } = await import('../../../../src/lib/seo/pokerAcademySeo.mjs');
   const ssrDuelQuery = typeof query?.duel === 'string' ? query.duel.trim().slice(0, 512) : '';
-  const videoListSchema = buildAcademyVideoListSchema();
-  const academyJsonLd = buildPokerAcademyJsonLd({ videoListSchema });
+  const academyJsonLd = buildPokerAcademyJsonLd();
   const ACADEMY_FAQ_SCHEMA = academyJsonLd.find((node) => node['@type'] === 'FAQPage') || null;
   const academyCourseItemList = academyJsonLd.find((node) => node['@type'] === 'ItemList') || null;
   return {

@@ -96,6 +96,7 @@ export default function handler(req, res) {
       });
 
     return res.status(200).json({
+      ok: true,
       success: true,
       mode: 'lingo',
       canonicalUrl: POKER_ACADEMY_LINGO_URL,
@@ -108,6 +109,7 @@ export default function handler(req, res) {
 
   if (mode === 'quiz') {
     return res.status(200).json({
+      ok: true,
       success: true,
       mode: 'quiz',
       canonicalUrl: POKER_ACADEMY_URL,
@@ -128,6 +130,7 @@ export default function handler(req, res) {
   });
 
   return res.status(200).json({
+    ok: true,
     success: true,
     mode,
     name: 'Smarter.Poker Zero-To-Hero Poker Academy',
@@ -156,6 +159,7 @@ export default function handler(req, res) {
       description: t.description,
       bridgeUrl: `${SITE_URL}${t.primaryRoute}`,
     })),
+    matchedCourses: filteredCourses,
     courses: filteredCourses,
   });
 }

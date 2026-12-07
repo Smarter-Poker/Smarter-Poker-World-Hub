@@ -146,12 +146,12 @@ test('Wave 1 (Items 1-5): VideoObject UTC uploadDate/Clip/captions, Dataset Data
   assert.equal(sampleVideo.caption[0].inLanguage, 'en-US');
   assert.equal(sampleVideo.caption[1].inLanguage, 'es');
   assert.ok(sampleVideo.caption[1].contentUrl.endsWith('.es.vtt'));
-  assert.ok(Array.isArray(sampleVideo.hasPart) && sampleVideo.hasPart.length === 3);
-  assert.equal(sampleVideo.hasPart[0]['@type'], 'Clip');
 
-  // Course-level VideoObject keeps full transcript by default
+  // Course-level VideoObject keeps full transcript + 3 Clip Key Moments by default
   const courseVideos = buildCourseVideoSchema(['lesson-1-1-1', 'lesson-1-1-2'], 'https://smarter.poker');
   assert.ok(courseVideos && courseVideos.itemListElement.length >= 1);
+  assert.ok(Array.isArray(courseVideos.itemListElement[0].item.hasPart) && courseVideos.itemListElement[0].item.hasPart.length === 3);
+  assert.equal(courseVideos.itemListElement[0].item.hasPart[0]['@type'], 'Clip');
   assert.ok(
     typeof courseVideos.itemListElement[0].item.transcript === 'string' &&
       courseVideos.itemListElement[0].item.transcript.length > 0,
