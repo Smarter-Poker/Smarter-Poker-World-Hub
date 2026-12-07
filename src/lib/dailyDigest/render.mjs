@@ -1027,6 +1027,31 @@ function feltLatencyCard(digest) {
     return cardOpen('Player-Felt Latency (Last Action To Next Deal)') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
+/**
+ * Cost Watch (fn_sp_digest_cost_watch via fn_sp_daily_digest's 'cost_watch'
+ * key, cost programme 2026-12-07): the work the platform did for nobody, in
+ * plain words. The database sends every row ready to print ({label, value,
+ * note, worse}): the day beside the day before and the same weekday last
+ * week, and a last row naming the largest change for the worse above 15%.
+ * Nothing is computed here, so the email and the database can never disagree.
+ * A figure that got worse is shown in red. Absent key (an older database):
+ * no card.
+ */
+export function costWatchRows(digest) {
+    const c = digest && digest.cost_watch;
+    if (!c || !Array.isArray(c.rows)) return [];
+    const rows = c.rows
+        .filter((r) => r && typeof r.label === 'string' && r.label)
+        .map((r) => [r.label, r.value === null || r.value === undefined || r.value === '' ? 'Unknown' : String(r.value), r.note ? String(r.note) : '', r.worse === true]);
+    if (c.unavailable) rows.push(['Cost Figures', 'Unavailable', `The nightly cost read failed: ${String(c.unavailable).slice(0, 160)}`, true]);
+    return rows;
+}
+function costWatchCard(digest) {
+    const rows = costWatchRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Cost Watch') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function freeBuyFundingCard(digest) {
     const rows = freeBuyFundingRows(digest);
     if (!rows.length) return '';
@@ -1118,6 +1143,7 @@ export function buildHtml(digest, opts = {}) {
             const cut = engineCutoverRow(digest);
             if (cut) body += cardOpen('Engine Build And 4 AM Cutover') + rowHtml(cut[0], esc(cut[1]), cut[2], cut[3], false) + cardClose;
             body += feltLatencyCard(digest);
+            body += costWatchCard(digest);
             body += topListCard('Top Alerts', get(m, 'health.alerts_top'), (x) => [`${x.alertname} (${x.severity})`, fmtInt(x.n)])
                 + topListCard('Top Client Errors', get(m, 'health.client_errors_top'), (x) => [x.k, fmtInt(x.n)]);
         }
@@ -1624,6 +1650,11 @@ export function buildText(digest, opts = {}) {
             if (felt.length) {
                 lines.push('', 'PLAYER-FELT LATENCY (LAST ACTION TO NEXT DEAL)');
                 for (const [label, value, sub] of felt) lines.push(`${label}: ${value}  (${sub})`);
+            }
+            const cost = costWatchRows(digest);
+            if (cost.length) {
+                lines.push('', 'COST WATCH');
+                for (const [label, value, sub] of cost) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
             }
         }
         if (def.title === 'Growth') {
