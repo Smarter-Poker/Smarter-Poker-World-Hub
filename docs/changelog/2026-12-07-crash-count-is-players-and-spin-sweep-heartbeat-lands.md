@@ -22,3 +22,8 @@ Found while sweeping for writes the database refused that day:
 - The magazine's Hand Of The Month read of `ca_shared_hands` is refused (42501)
   and the error was dropped, so the section was silently empty. The error is now
   logged; the grant is a Club Arena migration.
+
+Found when this change was submitted: the Vercel upload was two files under its
+14,000-file ceiling, so any pull request that added three files would have been
+refused. 11 test families that `build:vercel` never runs are no longer uploaded
+(GitHub still runs them).
