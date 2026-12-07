@@ -23,6 +23,12 @@ import {
     readPendingPhoneVerification,
     PHONE_CODE_WINDOW_MS,
 } from '../src/lib/pendingPhoneVerification.mjs';
+import {
+    sendPreludeVerification,
+    checkPreludeVerification,
+    mapChannelToPrelude,
+    PRELUDE_VERIFY_MARKER,
+} from '../src/lib/sms/preludeVerify.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -178,10 +184,108 @@ test('a verification code is only sent for a signed-in account', () => {
     assert.ok(guard > -1);
     assert.match(send, /supabase\.auth\.getUser\(token\)/);
     // The session is checked before anything is stored or sent.
-    for (const effect of [".from('sms_otp_codes')", 'client.calls.create(', 'client.messages.create(', '.verifications.create(']) {
+    for (const effect of [".from('sms_otp_codes')", 'sendPreludeVerification(', 'client.calls.create(', 'client.messages.create(', '.verifications.create(']) {
         const at = send.indexOf(effect);
         assert.ok(at > guard, effect);
     }
     // The page that calls it already sends the session token.
     assert.match(read('pages/hub/verify-phone.js'), /authedFetch\('\/api\/sms\/send-otp'/);
+});
+
+test('when PRELUDE_API_KEY is configured, US and international SMS and Voice route through Prelude Verify v2', () => {
+    const preludeApiKey = 'sk_test_prelude_key';
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+17126359594', preludeApiKey }), 'prelude');
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+447911123456', preludeApiKey }), 'prelude');
+    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+17126359594', preludeApiKey }), 'prelude');
+    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+447911123456', preludeApiKey }), 'prelude');
+    // WhatsApp stays gated until explicitly enabled for Prelude (or Twilio).
+    assert.equal(otpDeliveryRoute({ channel: 'whatsapp', phone: '+17126359594', preludeApiKey }), 'unavailable');
+    assert.equal(
+        otpDeliveryRoute({ channel: 'whatsapp', phone: '+17126359594', preludeApiKey, preludeWhatsAppEnabled: true }),
+        'prelude'
+    );
+    assert.equal(mapChannelToPrelude('sms'), 'sms');
+    assert.equal(mapChannelToPrelude('call'), 'voice');
+    assert.equal(mapChannelToPrelude('whatsapp'), 'whatsapp');
+    assert.equal(PRELUDE_VERIFY_MARKER, '__PRELUDE_VERIFY__');
+});
+
+test('Prelude Verify v2 send and check clients call the v2 REST API and handle responses cleanly', async () => {
+    const calls = [];
+    const mockFetch = (status, body) => async (url, init) => {
+        calls.push({ url, init, parsedBody: JSON.parse(init.body) });
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            json: async () => body,
+        };
+    };
+
+    const sent = await sendPreludeVerification({
+        apiKey: 'sk_live_abc',
+        phone: '+17126359594',
+        channel: 'sms',
+        codeSize: 4,
+        ip: '203.0.113.5',
+        userAgent: 'TestAgent/1.0',
+        fetchImpl: mockFetch(200, { id: 'vrf_123', status: 'success', channels: ['sms'] }),
+    });
+    assert.deepEqual(sent, { id: 'vrf_123', status: 'success', channel: 'sms' });
+    assert.equal(calls[0].url, 'https://api.prelude.dev/v2/verification');
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer sk_live_abc');
+    assert.deepEqual(calls[0].parsedBody, {
+        target: { type: 'phone_number', value: '+17126359594' },
+        options: { code_size: 4, preferred_channel: 'sms' },
+        signals: { ip: '203.0.113.5', user_agent: 'TestAgent/1.0' },
+    });
+
+    await assert.rejects(
+        () => sendPreludeVerification({
+            apiKey: 'sk_live_abc',
+            phone: '+17126359594',
+            channel: 'call',
+            fetchImpl: mockFetch(200, { id: 'vrf_blocked', status: 'blocked', reason: 'suspicious' }),
+        }),
+        (err) => err.code === 'blocked' && err.provider === 'prelude'
+    );
+
+    await assert.rejects(
+        () => sendPreludeVerification({
+            apiKey: 'sk_live_abc',
+            phone: '+17126359594',
+            fetchImpl: mockFetch(402, { message: 'Balance depleted' }),
+        }),
+        (err) => err.code === 'insufficient_balance' && err.status === 402
+    );
+
+    const okCheck = await checkPreludeVerification({
+        apiKey: 'sk_live_abc',
+        phone: '+17126359594',
+        code: '4829',
+        fetchImpl: mockFetch(200, { id: 'vrf_123', status: 'success' }),
+    });
+    assert.equal(okCheck.approved, true);
+    assert.equal(okCheck.expired, false);
+
+    const expiredCheck = await checkPreludeVerification({
+        apiKey: 'sk_live_abc',
+        phone: '+17126359594',
+        code: '4829',
+        fetchImpl: mockFetch(200, { id: 'vrf_123', status: 'expired_or_not_found' }),
+    });
+    assert.equal(expiredCheck.approved, false);
+    assert.equal(expiredCheck.expired, true);
+});
+
+test('account-level outages (Twilio 20003/20005 and Prelude unauthorized/insufficient_balance) return 503', () => {
+    for (const code of [20003, 20005, 'unauthorized', 'insufficient_balance']) {
+        const res = describeOtpDeliveryError(code, 'sms');
+        assert.equal(res.status, 503, `expected 503 for ${code}`);
+        assert.equal(res.body.serviceUnavailable, true);
+    }
+    assert.equal(describeOtpDeliveryError('invalid_phone_number', 'sms').status, 400);
+    assert.equal(describeOtpDeliveryError('too_many_requests', 'sms').status, 429);
+    assert.equal(describeOtpDeliveryError('blocked', 'sms').body.suggestedChannel, 'call');
+    assert.match(read('pages/api/sms/verify-otp.js'), /PRELUDE_VERIFY_MARKER/);
+    assert.match(read('pages/api/sms/verify-otp.js'), /checkPreludeVerification\(/);
 });

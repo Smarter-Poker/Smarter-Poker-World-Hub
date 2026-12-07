@@ -26,6 +26,10 @@ import {
     otpDeliveryRoute,
     describeOtpDeliveryError,
 } from '../../../src/lib/phoneVerification.mjs';
+import {
+    sendPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from '../../../src/lib/sms/preludeVerify.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -46,6 +50,8 @@ function getSupabase() {
 // call in prod, and because signup REQUIRED phone verification at the time,
 // NOBODY could complete the full signup form. (Since 2026-10-07 the phone is
 // verified after login on /hub/verify-phone, which is this route's only caller.)
+const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
+const preludeWhatsAppEnabled = (process.env.PRELUDE_WHATSAPP_ENABLED || '').trim().toLowerCase() === 'true';
 const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
@@ -119,16 +125,19 @@ export default async function handler(req, res) {
     }
 
       if (req.method === 'GET') {
+          const hasPrelude = Boolean(preludeApiKey);
+          const hasTwilioDirect = Boolean(accountSid && authToken && twilioPhone);
           return res.status(200).json({
               success: true,
               international: true,
+              provider: hasPrelude ? 'prelude' : 'twilio',
               channels: {
-                  sms: Boolean(accountSid && authToken && twilioPhone),
-                  call: Boolean(accountSid && authToken && twilioPhone),
-                  whatsapp: Boolean(accountSid && authToken) && otpDeliveryRoute({
-                      channel: 'whatsapp', verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber: twilioWhatsAppPhone,
-                  }) !== 'unavailable',
-                  internationalSms: Boolean(accountSid && authToken && verifyServiceSid),
+                  sms: hasPrelude || hasTwilioDirect,
+                  call: hasPrelude || hasTwilioDirect,
+                  whatsapp: otpDeliveryRoute({
+                      channel: 'whatsapp', preludeApiKey, preludeWhatsAppEnabled, verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber: twilioWhatsAppPhone,
+                  }) !== 'unavailable' && (hasPrelude || Boolean(accountSid && authToken)),
+                  internationalSms: hasPrelude || Boolean(accountSid && authToken && verifyServiceSid),
               },
           });
       }
@@ -138,8 +147,8 @@ export default async function handler(req, res) {
       }
 
       // ── Guard: environment variables ──────────────────────────────────────
-      if (!accountSid || !authToken || !twilioPhone) {
-          console.warn('[send-otp] Twilio credentials not configured');
+      if (!preludeApiKey && (!accountSid || !authToken || !twilioPhone)) {
+          console.warn('[send-otp] SMS credentials not configured (neither Prelude nor Twilio)');
           return res.status(500).json({ success: false, error: 'SMS service not configured' });
       }
 
@@ -189,9 +198,15 @@ export default async function handler(req, res) {
               });
           }
 
-          // ── Guard: WhatsApp channel availability before persisting OTP ───
+          // ── Guard: channel availability before persisting OTP ────────────
           const deliveryRoute = otpDeliveryRoute({
-              channel, phone: cleanPhone, verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber: twilioWhatsAppPhone,
+              channel,
+              phone: cleanPhone,
+              preludeApiKey,
+              preludeWhatsAppEnabled,
+              verifyServiceSid,
+              verifyWhatsAppEnabled,
+              whatsappNumber: twilioWhatsAppPhone,
           });
           if (deliveryRoute === 'unavailable') {
               return res.status(503).json({
@@ -251,13 +266,16 @@ export default async function handler(req, res) {
           // is safe: they can't be verified, they just make the cap functional.
 
           // ── Generate & store new 4-digit OTP (crypto-strong, not Math.random) ──
-          // Verify owns the code for every send it carries (WhatsApp, and SMS
-          // outside +1, which the toll-free sender cannot reach); verify-otp
-          // asks Verify to check it when it sees this marker.
+          // Prelude Verify v2 (primary when PRELUDE_API_KEY is set) or Twilio
+          // Verify owns the code when carrying the send; verify-otp asks the
+          // corresponding Verify API to check it when it sees the marker.
+          const usePreludeVerify = deliveryRoute === 'prelude';
           const useTwilioVerify = deliveryRoute === 'verify';
-          const otpCode = useTwilioVerify
-              ? '__TWILIO_VERIFY__'
-              : crypto.randomInt(1000, 10000).toString();
+          const otpCode = usePreludeVerify
+              ? PRELUDE_VERIFY_MARKER
+              : useTwilioVerify
+                  ? '__TWILIO_VERIFY__'
+                  : crypto.randomInt(1000, 10000).toString();
 
           const { error: insertError } = await supabase
               .from('sms_otp_codes')
@@ -276,7 +294,34 @@ export default async function handler(req, res) {
           // Row is live from here on — anything that throws below must undo it.
           persistedOtp = { phone: cleanPhone, code: otpCode };
 
-          // ── Deliver OTP via selected channel (SMS / Voice Call / WhatsApp) ─
+          // ── Deliver OTP via selected channel (Prelude Verify v2 / Twilio) ─
+          if (usePreludeVerify) {
+              const forwardedFor = req.headers['x-forwarded-for'];
+              const clientIp = typeof forwardedFor === 'string'
+                  ? forwardedFor.split(',')[0].trim()
+                  : req.socket?.remoteAddress || null;
+              const preludeVerification = await sendPreludeVerification({
+                  apiKey: preludeApiKey,
+                  phone: cleanPhone,
+                  channel,
+                  codeSize: 4,
+                  ip: clientIp,
+                  userAgent: req.headers['user-agent'] || null,
+              });
+              await logSendAttempt(supabase, 'sent', null, preludeVerification?.id);
+              return res.status(200).json({
+                  success: true,
+                  channel,
+                  phone: cleanPhone,
+                  message: channel === 'call'
+                      ? 'Verification phone call placed'
+                      : channel === 'whatsapp'
+                          ? 'Verification code sent via WhatsApp'
+                          : 'Verification code sent',
+                  messageId: null,
+              });
+          }
+
           const client = getTwilioClient();
 
           if (channel === 'call') {
@@ -380,8 +425,11 @@ export default async function handler(req, res) {
 
           if (persistedOtp) await logSendAttempt(supabase, 'failed', error?.code ?? null);
 
-          // ── Twilio-specific error codes ──────────────────────────────────
+          // ── Provider-specific error codes (Prelude & Twilio) ─────────────
           const described = describeOtpDeliveryError(error?.code, requestedChannel);
+          if (!described || described.status >= 500) {
+              try { reportApiError(error, req); } catch (_reportError) { console.warn('[send-otp] reportApiError failed:', _reportError?.message || _reportError); }
+          }
           if (described) {
               return res.status(described.status).json({ success: false, ...described.body });
           }

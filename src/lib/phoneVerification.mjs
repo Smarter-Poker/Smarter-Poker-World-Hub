@@ -220,30 +220,89 @@ export function toWhatsAppAddress(e164) {
  * sender is registered (TWILIO_VERIFY_WHATSAPP_ENABLED=true). A directly
  * configured WhatsApp number (TWILIO_WHATSAPP_NUMBER) still works on its own.
  *
- * Returns 'verify' | 'direct' | 'unavailable'.
+ * Returns 'prelude' | 'verify' | 'direct' | 'unavailable'.
  */
-export function otpDeliveryRoute({ channel, phone, verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber } = {}) {
+export function otpDeliveryRoute({
+    channel,
+    phone,
+    preludeApiKey,
+    preludeWhatsAppEnabled,
+    verifyServiceSid,
+    verifyWhatsAppEnabled,
+    whatsappNumber,
+} = {}) {
+    const hasPrelude = Boolean(preludeApiKey);
     const hasVerify = Boolean(verifyServiceSid);
     if (channel === 'whatsapp') {
+        if (hasPrelude && preludeWhatsAppEnabled === true) return 'prelude';
         if (hasVerify && verifyWhatsAppEnabled === true) return 'verify';
         if (whatsappNumber) return 'direct';
         return 'unavailable';
     }
+    if (channel === 'call') {
+        return hasPrelude ? 'prelude' : 'direct';
+    }
     if (channel === 'sms') {
+        if (hasPrelude) return 'prelude';
         const northAmerica = typeof phone === 'string' && phone.startsWith('+1');
         return hasVerify && !northAmerica ? 'verify' : 'direct';
     }
-    return 'direct';
+    return hasPrelude ? 'prelude' : 'direct';
 }
 
 /**
- * What a Twilio refusal means to the player. Messaging/Voice codes (21xxx,
- * 30xxx, 63xxx) and Verify codes (60xxx, 68xxx). Returns null for anything
- * this map does not know, which the route reports as a plain failure.
+ * What an OTP provider refusal (Prelude v2 or Twilio Messaging/Voice/Verify)
+ * means to the player. Returns null for anything this map does not know, which
+ * the route reports as a plain failure.
  */
 export function describeOtpDeliveryError(code, requestedChannel = 'sms') {
     const other = requestedChannel === 'call' ? 'whatsapp' : 'call';
+    const rawStr = typeof code === 'string' ? code.trim().toLowerCase() : '';
+    if (rawStr) {
+        switch (rawStr) {
+            case 'invalid_phone_number':
+                return { status: 400, body: { error: 'Invalid phone number format. Check your country code and number.' } };
+            case 'too_many_requests':
+                return { status: 429, body: { error: 'Too many verification codes requested. Please wait 10 minutes and try again.' } };
+            case 'blocked':
+                return {
+                    status: 400,
+                    body: {
+                        error: 'Verification to this number could not be completed on this channel. Please try Phone Call or contact support.',
+                        suggestedChannel: other,
+                    },
+                };
+            case 'channel_unavailable':
+                return {
+                    status: 400,
+                    body: {
+                        error: 'This delivery method is unavailable for your number right now. Please try another method.',
+                        suggestedChannel: other,
+                    },
+                };
+            case 'insufficient_balance':
+            case 'unauthorized':
+                return {
+                    status: 503,
+                    body: {
+                        error: 'Verification service is temporarily unavailable. Please tap Skip For Now and try again later.',
+                        serviceUnavailable: true,
+                    },
+                };
+            default:
+                break;
+        }
+    }
     switch (Number(code)) {
+        case 20003:
+        case 20005:
+            return {
+                status: 503,
+                body: {
+                    error: 'Verification service is temporarily unavailable. Please tap Skip For Now and try again later.',
+                    serviceUnavailable: true,
+                },
+            };
         case 21211:
         case 60200:
         case 60033:
