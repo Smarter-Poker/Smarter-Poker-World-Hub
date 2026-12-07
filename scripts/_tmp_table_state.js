@@ -5,6 +5,8 @@ const pool = new Pool({
   database: 'postgres',
   user: 'postgres',
   password: process.env.SUPABASE_DB_PASSWORD,
+  max: 1,
+  idleTimeoutMillis: 30_000,
   ssl: { rejectUnauthorized: false },
 });
 (async () => {

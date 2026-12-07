@@ -59,6 +59,7 @@ export default async function handler(req, res) {
                   // same shape LevelSelector expects.
                   const libraryGame = getGameById(slug);
                   if (libraryGame) {
+                      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
                       return res.status(200).json({
                           id: libraryGame.id,
                           title: libraryGame.name,
@@ -75,9 +76,11 @@ export default async function handler(req, res) {
                   return res.status(404).json({ error: 'Game not found', slug });
               }
 
+              res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
               return res.status(200).json(gameById);
           }
 
+          res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
           return res.status(200).json(game);
 
       } catch (err) {
