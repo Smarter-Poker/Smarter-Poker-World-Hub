@@ -62,6 +62,9 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       await deal.getByText(/your pair of queens beats king-high/i).waitFor();
       await activate(deal.getByRole('button', { name: 'Deal Again' }));
       await deal.getByRole('group', { name: /^0 shared cards$/i }).waitFor();
+      const videoLibrary = page.locator('section#video-library');
+      await videoLibrary.waitFor();
+      assert.ok(await videoLibrary.isVisible(), 'section#video-library must be visible on /hub/poker-academy');
       const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
       await activate(academyNav.locator('summary').filter({ hasText: /^More Academy$/i }));
       await activate(academyNav.getByRole('link', { name: 'Practice Table' }));
@@ -132,6 +135,7 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         lessonCount: 100,
         flopDealt: true,
         showdownAndReplay: true,
+        videoLibrarySection: true,
         practiceTable: true,
         masteryRadar: true,
         practicePack: true,

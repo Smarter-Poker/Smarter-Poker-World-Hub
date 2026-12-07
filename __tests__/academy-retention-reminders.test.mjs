@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import {
+  ACADEMY_MISTAKE_VAULT_URL,
   ACADEMY_REMINDER_TYPE,
   ACADEMY_REMINDER_URL,
   DEFAULT_RUN_CAP,
@@ -21,6 +22,7 @@ import {
   buildReminderMessage,
   isReminderWindow,
   remindedUserIds,
+  resolveReminderUrl,
   selectAcademyReminders,
   streakEndsTonight,
 } from '../src/lib/academy/retentionReminders.mjs';
@@ -316,7 +318,7 @@ test('runner: sends once, and a second run the same evening sends nothing', asyn
   assert.equal(first.skippedBy.push_not_allowed, 1);
   const two = sent.find((s) => s.userId === uid(2));
   assert.equal(two.type, 'academy_reminder');
-  assert.equal(two.url, '/hub/poker-academy');
+  assert.equal(two.url, '/hub/poker-academy#mistake-vault');
   assert.equal(two.body, '2 review cards are due. Three minutes keeps your 4 day streak.');
   assert.equal(two.tag, `academy-reminder:${TODAY}`);
   assert.deepEqual(two.data, { source: 'academy_retention_reminder', reminder_date: TODAY, kind: 'streak', streak_days: 4, due_cards: 2 });
@@ -396,6 +398,50 @@ test('runner: a failed once-per-day read skips the chunk instead of risking a se
   assert.equal(out.sent, 0);
   assert.equal(out.chunksSkipped, 1);
   assert.equal(sent.length, 0);
+});
+
+test('smart deep-link routing targets mistake vault for due reviews, validated phase course for streaks, and falls back safely', async () => {
+  assert.equal(ACADEMY_MISTAKE_VAULT_URL, '/hub/poker-academy#mistake-vault');
+  assert.equal(resolveReminderUrl({ kind: 'review', dueCount: 0 }), '/hub/poker-academy#mistake-vault');
+  assert.equal(resolveReminderUrl({ kind: 'streak', dueReviewCount: 2, nextCourseHref: '/hub/training/academy/phase-2/course-2-1' }), '/hub/poker-academy#mistake-vault');
+  assert.equal(resolveReminderUrl({ kind: 'streak', dueCount: 0, nextCourseHref: '/hub/training/academy/phase-3/course-3-2?lesson=lesson-3-2-1' }), '/hub/training/academy/phase-3/course-3-2?lesson=lesson-3-2-1');
+  for (const badHref of [
+    'https://evil.example/hub/training/academy/phase-1/course-1-1',
+    '/hub/training/academy/phase-1/../../admin',
+    '/hub/training/academy/exam/capstone',
+    '//hub/training/academy/phase-1/course-1-1',
+    '',
+    null,
+  ]) {
+    assert.equal(resolveReminderUrl({ kind: 'streak', dueCount: 0, nextCourseHref: badHref }), '/hub/poker-academy');
+  }
+
+  const out = select({
+    enrollments: [
+      enrollment(1, { current_phase: 2 }),
+      enrollment(2, { next_course_href: '/hub/training/academy/phase-4/course-4-1?lesson=lesson-4-1-2' }),
+      enrollment(3, { streak_shields: 1, current_phase: 3 }),
+      enrollment(4, { next_course_href: 'https://evil.example/phish' }),
+      enrollment(5),
+    ],
+    dueRows: [dueCard(3)],
+    nextCourseHrefs: new Map([[uid(5), '/hub/training/academy/phase-5/course-5-2']]),
+    subscribedUserIds: subscribed(1, 2, 3, 4, 5),
+  });
+  const by = Object.fromEntries(out.reminders.map((r) => [r.userId, r]));
+  assert.equal(by[uid(1)].url, '/hub/training/academy/phase-2/course-2-1');
+  assert.equal(by[uid(2)].url, '/hub/training/academy/phase-4/course-4-1?lesson=lesson-4-1-2');
+  assert.equal(by[uid(3)].url, '/hub/poker-academy#mistake-vault');
+  assert.equal(by[uid(4)].url, '/hub/poker-academy');
+  assert.equal(by[uid(5)].url, '/hub/training/academy/phase-5/course-5-2');
+
+  const tables = seed(2);
+  tables.academy_enrollments[0].current_phase = 3;
+  tables.academy_review_queue.push({ id: 'q1', ...dueCard(2) });
+  const sent = [];
+  await runAcademyRetentionReminders(fakeDb(tables), { notify: recordingNotify(tables, sent), now: NOW });
+  assert.equal(sent.find((s) => s.userId === uid(1)).url, '/hub/training/academy/phase-3/course-3-1');
+  assert.equal(sent.find((s) => s.userId === uid(2)).url, '/hub/poker-academy#mistake-vault');
 });
 
 test('runner: a past deadline stops before any send', async () => {

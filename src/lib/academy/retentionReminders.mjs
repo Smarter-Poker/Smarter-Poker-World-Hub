@@ -48,7 +48,10 @@ import { gateDecision } from '../push/push-gate.js';
 export const ACADEMY_REMINDER_TYPE = 'academy_reminder';
 export const ACADEMY_REMINDER_SOURCE = 'academy_retention_reminder';
 export const ACADEMY_REMINDER_URL = '/hub/poker-academy';
+export const ACADEMY_MISTAKE_VAULT_URL = '/hub/poker-academy#mistake-vault';
 export const ACADEMY_TIME_ZONE = 'America/Chicago';
+
+const VALID_COURSE_HREF_RE = /^\/hub\/training\/academy\/phase-[a-z0-9-]+(?:\/[a-z0-9-]+)*(?:\?lesson=[a-z0-9-]+)?$/i;
 
 /** Hard ceiling on reminders built in one run; the rest wait for the next run. */
 export const DEFAULT_RUN_CAP = 500;
@@ -153,6 +156,49 @@ function dueSentence(dueCount) {
   return `${label} ${dueCount === 1 ? 'is' : 'are'} due.`;
 }
 
+function isValidCourseHref(href) {
+  if (typeof href !== 'string') return false;
+  const trimmed = href.trim();
+  if (!trimmed || trimmed.includes('..') || trimmed.includes('//')) return false;
+  return VALID_COURSE_HREF_RE.test(trimmed);
+}
+
+function deriveCourseHrefForRow(row, userId, nextCourseHrefs) {
+  let explicit = null;
+  if (nextCourseHrefs instanceof Map) {
+    explicit = nextCourseHrefs.get(userId) ?? null;
+  } else if (nextCourseHrefs && typeof nextCourseHrefs === 'object') {
+    explicit = nextCourseHrefs[userId] ?? null;
+  }
+  if (explicit == null) {
+    explicit = row?.next_course_href ?? row?.nextCourseHref ?? null;
+  }
+  if (explicit != null) return explicit;
+  const phase = Number(row?.current_phase);
+  if (Number.isInteger(phase) && phase >= 1 && phase <= 5) {
+    return `/hub/training/academy/phase-${phase}/course-${phase}-1`;
+  }
+  return null;
+}
+
+/**
+ * Pick the deep-link target for an Academy reminder:
+ *   1. Due Mistake Vault items (or review-kind reminders) go to #mistake-vault.
+ *   2. Streak/next-lesson reminders with a validated /hub/training/academy/phase-...
+ *      href deep-link directly to that course.
+ *   3. Everything else falls back to /hub/poker-academy.
+ */
+export function resolveReminderUrl({ kind, dueCount, dueReviewCount, nextCourseHref } = {}) {
+  const due = wholeNumber(dueCount ?? dueReviewCount);
+  if (kind === 'review' || due > 0) {
+    return ACADEMY_MISTAKE_VAULT_URL;
+  }
+  if (isValidCourseHref(nextCourseHref)) {
+    return nextCourseHref.trim();
+  }
+  return ACADEMY_REMINDER_URL;
+}
+
 /** Title and body for one reminder. No emoji, no dashes. */
 export function buildReminderMessage({ streakAtRisk, streakDays, dueCount }) {
   const due = wholeNumber(dueCount);
@@ -194,6 +240,7 @@ export function selectAcademyReminders({
   gateContext,
   subscribedUserIds,
   alreadyReminded,
+  nextCourseHrefs,
   now = new Date(),
   cap = DEFAULT_RUN_CAP,
 } = {}) {
@@ -237,14 +284,17 @@ export function selectAcademyReminders({
     if (!gate.allowed) { skipped.push_not_allowed += 1; continue; }
 
     const streakDays = wholeNumber(row.streak_days);
+    const kind = streakAtRisk ? 'streak' : 'review';
+    const nextCourseHref = deriveCourseHrefForRow(row, userId, nextCourseHrefs);
+    const url = resolveReminderUrl({ kind, dueCount, nextCourseHref });
     eligible.push({
       userId,
-      kind: streakAtRisk ? 'streak' : 'review',
+      kind,
       streakAtRisk,
       streakDays,
       dueCount,
       reminderDate: today,
-      url: ACADEMY_REMINDER_URL,
+      url,
       tag: `academy-reminder:${today}`,
       ...buildReminderMessage({ streakAtRisk, streakDays, dueCount }),
     });
