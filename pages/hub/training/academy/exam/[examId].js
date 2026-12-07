@@ -37,6 +37,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
@@ -513,23 +514,20 @@ export default function AcademyExamPage() {
         <main
           id="main"
           data-training-authority={ACADEMY_PROVENANCE.authority}
-          style={{
-            padding: '20px 16px',
-            paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
-            color: '#F1F5F9',
-            display: 'grid',
-            gap: 18,
-          }}
+          className={`smarterdesign ${styles.page}`}
         >
           <AcademyCourseNav compact />
-          {authUser?.id && !needsSignIn && (
-            <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<><p>Choose One Answer Per Question. You Can Change Answers Before Submitting.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>} />
-          )}
+          <BankrollImageHeader
+            art="training-quiz-builder"
+            parent="Poker Academy"
+            title={(!authUser?.id || needsSignIn) && !loading ? 'Start With Your First Lesson' : 'Knowledge Check'}
+            titleId="assessment-first-step"
+            helpContent={<><p>Choose One Answer Per Question. You Can Change Answers Before Submitting.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>}
+          />
 
           {(!authUser?.id || needsSignIn) && !loading && (
             <section className="sd-panel" aria-labelledby="assessment-first-step" style={{ display: 'grid', gap: 10 }}>
-              <p style={{ margin: 0, color: '#86DAFF', fontSize: 12, fontWeight: 800, letterSpacing: '.04em' }}>ACADEMY QUIZ</p>
-              <h1 id="assessment-first-step" style={{ margin: 0, fontSize: 24, lineHeight: 1.15 }}>Start With Your First Lesson</h1>
+              <h2 className="sd-section-title">Academy Quiz</h2>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#CBD5E1' }}>
                 This Quiz Checks What You Have Learned. Start At The Beginning, Then Come Back When You Are Ready.
               </p>
@@ -551,20 +549,16 @@ export default function AcademyExamPage() {
           )}
 
           {loading && (
-            <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
+            <div role="status" className={`sd-panel ${styles.status}`}>
               <Loader2 size={26} aria-hidden="true" />
               <p>Loading Server-Verified Assessment...</p>
             </div>
           )}
 
           {error && !needsSignIn && (!assessment || gradedPayload) && (
-            <div
+            <div className="sd-panel"
               role="alert"
               style={{
-                padding: 20,
-                borderRadius: 8,
-                background: 'rgba(248, 113, 113, 0.14)',
-                border: '1px solid rgba(248, 113, 113, 0.38)',
                 color: '#FCA5A5',
                 display: 'grid',
                 gap: 12,
@@ -572,17 +566,12 @@ export default function AcademyExamPage() {
             >
               <div style={{ fontSize: 15, fontWeight: 700 }}>{error}</div>
               <div>
-                <Link
+                <Link className="sd-button sd-primary"
                   href="/hub/poker-academy"
                   style={{
                     minHeight: 48,
                     padding: '0 16px',
-                    borderRadius: 8,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontWeight: 800,
                     fontSize: 13.5,
-                    textDecoration: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 6,
@@ -596,13 +585,9 @@ export default function AcademyExamPage() {
           )}
 
           {!loading && !error && !needsSignIn && !gradedPayload && assessment && questions.length === 0 && (
-            <div
+            <div className="sd-panel"
               role="status"
               style={{
-                padding: 20,
-                borderRadius: 8,
-                background: 'rgba(15, 23, 42, 0.85)',
-                border: '1px solid rgba(56, 189, 248, 0.32)',
                 color: '#CBD5E1',
                 display: 'grid',
                 gap: 12,
@@ -615,17 +600,12 @@ export default function AcademyExamPage() {
                 This Assessment Currently Has No Active Questions Loaded. Return To The Poker Academy Command Center To Select Another Quiz Or Boss Exam.
               </p>
               <div>
-                <Link
+                <Link className="sd-button sd-primary"
                   href="/hub/poker-academy"
                   style={{
                     minHeight: 48,
                     padding: '0 16px',
-                    borderRadius: 8,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontWeight: 800,
                     fontSize: 13.5,
-                    textDecoration: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 6,
@@ -641,18 +621,7 @@ export default function AcademyExamPage() {
           {/* Graded Result Screen */}
           {gradedPayload && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <div
-                style={{
-                  padding: 22,
-                  borderRadius: 8,
-                  background: gradedPayload.graded.passed
-                    ? 'rgba(74, 222, 128, 0.12)'
-                    : 'rgba(59, 130, 246, 0.12)',
-                  border: gradedPayload.graded.passed
-                    ? '1px solid rgba(74, 222, 128, 0.4)'
-                    : '1px solid rgba(59, 130, 246, 0.4)',
-                }}
-              >
+              <div className="sd-panel">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   {gradedPayload.graded.passed ? (
                     <Award size={26} color="#4ADE80" aria-hidden="true" />
@@ -725,17 +694,12 @@ export default function AcademyExamPage() {
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   {gradedPayload.graded.passed && nextStepLink && (
-                    <Link
+                    <Link className="sd-button sd-primary"
                       href={nextStepLink.href}
                       style={{
                         minHeight: 48,
                         padding: '0 18px',
-                        borderRadius: 8,
-                        background: '#4ADE80',
-                        color: '#06101F',
-                        fontWeight: 800,
                         fontSize: 13.5,
-                        textDecoration: 'none',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 6,
@@ -746,18 +710,12 @@ export default function AcademyExamPage() {
                     </Link>
                   )}
 
-                  <Link
+                  <Link className={gradedPayload.graded.passed && nextStepLink ? "sd-button" : "sd-button sd-primary"}
                     href="/hub/poker-academy"
                     style={{
                       minHeight: 48,
                       padding: '0 18px',
-                      borderRadius: 8,
-                      background: gradedPayload.graded.passed && nextStepLink ? 'rgba(255,255,255,0.06)' : '#00D4FF',
-                      border: gradedPayload.graded.passed && nextStepLink ? '1px solid rgba(148,163,184,0.35)' : 'none',
-                      color: gradedPayload.graded.passed && nextStepLink ? '#F8FAFC' : '#06101F',
-                      fontWeight: 800,
                       fontSize: 13.5,
-                      textDecoration: 'none',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -779,17 +737,7 @@ export default function AcademyExamPage() {
                         setJarvisCoachState(null);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      style={{
-                        minHeight: 48,
-                        padding: '0 16px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(148,163,184,0.35)',
-                        background: 'rgba(255,255,255,0.06)',
-                        color: '#F8FAFC',
-                        fontWeight: 700,
-                        fontSize: 13.5,
-                        cursor: 'pointer',
-                      }}
+                      style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5 }}
                     >
                       Retake Assessment
                     </button>
@@ -801,13 +749,9 @@ export default function AcademyExamPage() {
 
               {/* Concept-Mastery Breakdown Card */}
               {conceptBreakdown.length > 0 && (
-                <div
+                <div className="sd-panel"
                   aria-label="Concept-Mastery Breakdown"
                   style={{
-                    padding: 18,
-                    borderRadius: 8,
-                    background: 'rgba(11, 18, 32, 0.88)',
-                    border: '1px solid rgba(56, 189, 248, 0.28)',
                     display: 'grid',
                     gap: 12,
                   }}
@@ -824,7 +768,7 @@ export default function AcademyExamPage() {
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
                     {conceptBreakdown.map((item) => {
                       const strong = item.accuracyPct >= 80;
                       const barColor = strong ? '#4ADE80' : '#F87171';
@@ -859,18 +803,9 @@ export default function AcademyExamPage() {
                           </div>
                           {item.accuracyPct < 100 && item.courseHref && (
                             <div>
-                              <Link
+                              <Link className="sd-button"
                                 href={item.courseHref}
-                                style={{
-                                  minHeight: 44,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                  fontSize: 12,
-                                  fontWeight: 800,
-                                  color: '#00D4FF',
-                                  textDecoration: 'none',
-                                }}
+                                style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
                               >
                                 <span>Review Lesson</span>
                                 <ArrowRight size={13} aria-hidden="true" />
@@ -893,17 +828,7 @@ export default function AcademyExamPage() {
                     type="button"
                     aria-pressed={reviewFilter === 'all'}
                     onClick={() => setReviewFilter('all')}
-                    style={{
-                      minHeight: 48,
-                      padding: '0 12px',
-                      borderRadius: 6,
-                      border: reviewFilter === 'all' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
-                      background: reviewFilter === 'all' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                      color: reviewFilter === 'all' ? '#E0F2FE' : '#94A3B8',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}
                   >
                     All ({gradedPayload.graded.results.length})
                   </button>
@@ -911,17 +836,7 @@ export default function AcademyExamPage() {
                     type="button"
                     aria-pressed={reviewFilter === 'missed'}
                     onClick={() => setReviewFilter('missed')}
-                    style={{
-                      minHeight: 48,
-                      padding: '0 12px',
-                      borderRadius: 6,
-                      border: reviewFilter === 'missed' ? '1px solid #F87171' : '1px solid rgba(148,163,184,0.25)',
-                      background: reviewFilter === 'missed' ? 'rgba(248, 113, 113, 0.16)' : 'rgba(255,255,255,0.03)',
-                      color: reviewFilter === 'missed' ? '#FCA5A5' : '#94A3B8',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}
                   >
                     Missed Only ({gradedPayload.graded.results.filter((item) => !item.isCorrect).length})
                   </button>
@@ -930,15 +845,11 @@ export default function AcademyExamPage() {
 
               {/* Inline Jarvis Missed-Question Coaching Panel */}
               {jarvisCoachState && (
-                <div
+                <div className="sd-panel"
                   ref={jarvisPanelRef}
                   role="region"
                   aria-label="Jarvis Missed Question Coach"
                   style={{
-                    padding: 16,
-                    borderRadius: 8,
-                    background: 'rgba(6, 16, 31, 0.94)',
-                    border: '1px solid rgba(0, 212, 255, 0.45)',
                     display: 'grid',
                     gap: 8,
                   }}
@@ -965,13 +876,7 @@ export default function AcademyExamPage() {
                       style={{
                         minHeight: 48,
                         padding: '4px 10px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(148, 163, 184, 0.32)',
-                        background: 'rgba(255, 255, 255, 0.04)',
-                        color: '#CBD5E1',
                         fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4,
@@ -1004,17 +909,9 @@ export default function AcademyExamPage() {
                   const chosenOpt = r.options.find((o) => o.id === r.selectedOptionId);
                   const isActiveJarvisQuestion = jarvisCoachState?.questionId === r.questionId;
                   return (
-                    <div
+                    <div className="sd-panel"
                       key={r.questionId}
                       data-review-question={r.questionId}
-                      style={{
-                        padding: 16,
-                        borderRadius: 8,
-                        background: 'rgba(15, 23, 42, 0.78)',
-                        border: r.isCorrect
-                          ? '1px solid rgba(74, 222, 128, 0.28)'
-                          : '1px solid rgba(248, 113, 113, 0.35)',
-                      }}
                     >
                       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
                         {r.isCorrect ? (
@@ -1054,17 +951,7 @@ export default function AcademyExamPage() {
                               style={{
                                 minHeight: 48,
                                 padding: '5px 12px',
-                                borderRadius: 6,
-                                border: isActiveJarvisQuestion
-                                  ? '1px solid #00D4FF'
-                                  : '1px solid rgba(0, 212, 255, 0.45)',
-                                background: isActiveJarvisQuestion
-                                  ? 'rgba(0, 212, 255, 0.22)'
-                                  : 'rgba(0, 212, 255, 0.12)',
-                                color: '#BAE6FD',
                                 fontSize: 12.5,
-                                fontWeight: 800,
-                                cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
@@ -1075,18 +962,9 @@ export default function AcademyExamPage() {
                             </button>
 
                             {reviewMeta && (
-                              <Link
+                              <Link className="sd-button"
                                 href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
-                                style={{
-                                  minHeight: 44,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                  color: '#00D4FF',
-                                  fontWeight: 700,
-                                  fontSize: 12.5,
-                                  textDecoration: 'none',
-                                }}
+                                style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5 }}
                               >
                                 <span>Review Lesson: {reviewMeta.title}</span>
                                 <ArrowRight size={13} aria-hidden="true" />
@@ -1113,17 +991,7 @@ export default function AcademyExamPage() {
                       type="button"
                       aria-pressed={focusMode}
                       onClick={() => setFocusMode(true)}
-                      style={{
-                        minHeight: 48,
-                        padding: '0 12px',
-                        borderRadius: 6,
-                        border: focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
-                        background: focusMode ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                        color: focusMode ? '#E0F2FE' : '#94A3B8',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
+                      style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}
                     >
                       Focus Card Mode
                     </button>
@@ -1131,17 +999,7 @@ export default function AcademyExamPage() {
                       type="button"
                       aria-pressed={!focusMode}
                       onClick={() => setFocusMode(false)}
-                      style={{
-                        minHeight: 48,
-                        padding: '0 12px',
-                        borderRadius: 6,
-                        border: !focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
-                        background: !focusMode ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                        color: !focusMode ? '#E0F2FE' : '#94A3B8',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
+                      style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}
                     >
                       All Questions
                     </button>
@@ -1211,49 +1069,26 @@ export default function AcademyExamPage() {
                     const isDone = Boolean(answers[q.id]);
                     const isFlagged = flaggedIds.has(q.id);
                     const isCur = idx === focusIdx;
-                    const borderStyle = isCur
-                      ? '2px solid #00D4FF'
-                      : isFlagged
-                        ? '1px dashed #60A5FA'
-                        : isDone
-                          ? '1px solid rgba(56, 189, 248, 0.55)'
-                          : '1px solid rgba(148, 163, 184, 0.22)';
-                    const bgStyle = isCur
-                      ? 'rgba(0, 212, 255, 0.2)'
-                      : isFlagged
-                        ? 'rgba(96, 165, 250, 0.16)'
-                        : isDone
-                          ? 'rgba(56, 189, 248, 0.14)'
-                          : 'rgba(255, 255, 255, 0.03)';
-                    const textColor = isCur
-                      ? '#F8FAFC'
-                      : isFlagged || isDone
-                        ? '#BAE6FD'
-                        : '#94A3B8';
                     return (
-                      <button className="sd-button"
+                      <button className={isCur ? "sd-button sd-primary" : "sd-button"}
                         key={q.id}
                         type="button"
                         onClick={() => handleNavigatorJump(idx, q.id)}
                         aria-label={`Jump To Question ${idx + 1}${isFlagged ? ' (Flagged)' : ''}${isDone ? ' (Answered)' : ''}`}
                         aria-current={isCur ? 'step' : undefined}
+                        data-answered={isDone || undefined}
                         style={{
                           position: 'relative',
                           minWidth: 48,
                           minHeight: 48,
-                          borderRadius: 6,
-                          border: borderStyle,
-                          background: bgStyle,
-                          color: textColor,
                           fontSize: 12,
-                          fontWeight: 800,
-                          cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}
                       >
                         <span>{idx + 1}</span>
+                        {isDone && <CheckCircle2 size={10} className={styles.answered} aria-hidden="true" />}
                         {isFlagged && (
                           <span
                             aria-hidden="true"
@@ -1278,16 +1113,8 @@ export default function AcademyExamPage() {
               {focusMode && activeQuestion ? (
                 <div style={{ display: 'grid', gap: 14 }}>
                   {/* Single Focused Question Card */}
-                  <div
+                  <div className="sd-panel"
                     id={`exam-q-${activeQuestion.id}`}
-                    style={{
-                      padding: 20,
-                      borderRadius: 8,
-                      background: 'rgba(15, 23, 42, 0.78)',
-                      border: flaggedIds.has(activeQuestion.id)
-                        ? '1px dashed #60A5FA'
-                        : '1px solid rgba(0, 212, 255, 0.26)',
-                    }}
                   >
                     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
@@ -1300,17 +1127,7 @@ export default function AcademyExamPage() {
                         style={{
                           minHeight: 48,
                           padding: '0 10px',
-                          borderRadius: 6,
-                          border: flaggedIds.has(activeQuestion.id)
-                            ? '1px dashed #60A5FA'
-                            : '1px solid rgba(148, 163, 184, 0.25)',
-                          background: flaggedIds.has(activeQuestion.id)
-                            ? 'rgba(96, 165, 250, 0.16)'
-                            : 'rgba(255, 255, 255, 0.03)',
-                          color: flaggedIds.has(activeQuestion.id) ? '#BAE6FD' : '#94A3B8',
                           fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 5,
@@ -1337,17 +1154,7 @@ export default function AcademyExamPage() {
                               haptic('light');
                               setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));
                             }}
-                            style={{
-                              minHeight: 48,
-                              padding: '10px 14px',
-                              borderRadius: 8,
-                              border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                              background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                              color: '#F1F5F9',
-                              textAlign: 'left',
-                              fontSize: 14,
-                              cursor: 'pointer',
-                            }}
+                            style={{ minHeight: 48, padding: '10px 14px', textAlign: 'left', fontSize: 14 }}
                           >
                             <span style={{ color: '#94A3B8', marginRight: 8, fontWeight: 700 }}>{optIdx + 1}.</span>
                             {opt.label}
@@ -1365,13 +1172,7 @@ export default function AcademyExamPage() {
                         style={{
                           minHeight: 48,
                           padding: '0 14px',
-                          borderRadius: 8,
-                          border: '1px solid rgba(148,163,184,0.28)',
-                          background: 'rgba(255,255,255,0.04)',
-                          color: focusIdx === 0 ? '#64748B' : '#F1F5F9',
-                          fontWeight: 700,
                           fontSize: 13,
-                          cursor: focusIdx === 0 ? 'not-allowed' : 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 6,
@@ -1382,19 +1183,13 @@ export default function AcademyExamPage() {
                       </button>
 
                       {focusIdx < questions.length - 1 && (
-                        <button className="sd-button"
+                        <button className="sd-button sd-primary"
                           type="button"
                           onClick={() => setFocusIdx((i) => Math.min(questions.length - 1, i + 1))}
                           style={{
                             minHeight: 48,
                             padding: '0 16px',
-                            borderRadius: 8,
-                            border: 'none',
-                            background: '#00D4FF',
-                            color: '#06101F',
-                            fontWeight: 800,
                             fontSize: 13,
-                            cursor: 'pointer',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 6,
@@ -1411,17 +1206,9 @@ export default function AcademyExamPage() {
                 questions.map((q, idx) => {
                   const isFlagged = flaggedIds.has(q.id);
                   return (
-                    <div
+                    <div className="sd-panel"
                       key={q.id}
                       id={`exam-q-${q.id}`}
-                      style={{
-                        padding: 18,
-                        borderRadius: 8,
-                        background: 'rgba(15, 23, 42, 0.72)',
-                        border: isFlagged
-                          ? '1px dashed #60A5FA'
-                          : '1px solid rgba(148, 163, 184, 0.16)',
-                      }}
                     >
                       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
                         <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', flex: '1 1 260px' }}>
@@ -1434,17 +1221,7 @@ export default function AcademyExamPage() {
                           style={{
                             minHeight: 48,
                             padding: '0 10px',
-                            borderRadius: 6,
-                            border: isFlagged
-                              ? '1px dashed #60A5FA'
-                              : '1px solid rgba(148, 163, 184, 0.25)',
-                            background: isFlagged
-                              ? 'rgba(96, 165, 250, 0.16)'
-                              : 'rgba(255, 255, 255, 0.03)',
-                            color: isFlagged ? '#BAE6FD' : '#94A3B8',
                             fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 5,
@@ -1470,17 +1247,7 @@ export default function AcademyExamPage() {
                                 setFocusIdx(idx);
                                 setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                               }}
-                              style={{
-                                minHeight: 48,
-                                padding: '10px 14px',
-                                borderRadius: 8,
-                                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                                background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                                color: '#F1F5F9',
-                                textAlign: 'left',
-                                fontSize: 13.5,
-                                cursor: 'pointer',
-                              }}
+                              style={{ minHeight: 48, padding: '10px 14px', textAlign: 'left', fontSize: 13.5 }}
                             >
                               {opt.label}
                               {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
@@ -1498,20 +1265,11 @@ export default function AcademyExamPage() {
                   {error} Your Selections Are Still Here.
                 </p>
               )}
-              <button className="sd-button"
+              <button className="sd-button sd-primary"
                 type="button"
                 disabled={!allAnswered || submitting}
                 onClick={handleSubmit}
-                style={{
-                  minHeight: 52,
-                  borderRadius: 8,
-                  border: 'none',
-                  background: allAnswered ? '#00D4FF' : 'rgba(148, 163, 184, 0.2)',
-                  color: allAnswered ? '#06101F' : '#94A3B8',
-                  fontWeight: 900,
-                  fontSize: 15,
-                  cursor: allAnswered && !submitting ? 'pointer' : 'not-allowed',
-                }}
+                style={{ minHeight: 52, fontSize: 15 }}
               >
                 {submitting
                   ? 'Grading Answers On Server...'

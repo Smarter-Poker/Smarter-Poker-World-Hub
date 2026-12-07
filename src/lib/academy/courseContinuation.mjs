@@ -2,6 +2,11 @@ import { ACADEMY_PHASES, ALL_LESSONS } from '../../content/academy/curriculum.js
 
 export const CHAPTER_NAMES = ['Cards & Hands', 'Table Rules', 'Starting Hands', 'After The Flop', 'Table Decisions'];
 
+export const SUPPORTED_LAB_OVERRIDES = Object.freeze({
+  'plo-variant-trap': 'PLO 2-Card Trap & Bomb Pot Lab',
+  'villain-story': '3-Street Villain Story Hand-Reading Lab',
+});
+
 function lessonHref(lesson) {
   return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
 }
@@ -35,5 +40,5 @@ export function courseContinuation({ signedIn, progress, guestProgress, lastVisi
   if (!last && lesson.id === first.id && !credits.size) {
     return { title: 'Learn Your First Hand', copy: 'Start with the cards in your hand. We’ll teach the rest one step at a time.', label: `Start My First Lesson · ${first.durationMin || 4} Min`, href };
   }
-  return { title: `Chapter ${lesson.phaseNumber} · ${CHAPTER_NAMES[lesson.phaseNumber - 1]}`, copy: `Pick up where you left off with ${lesson.title}.`, label: 'Continue Learning', href };
+  return { title: `Chapter ${lesson.phaseNumber} · ${CHAPTER_NAMES[lesson.phaseNumber - 1]}`, copy: last ? `Continue reading ${lesson.title}.` : `Your next lesson is ${lesson.title}.`, label: 'Continue Learning', href };
 }

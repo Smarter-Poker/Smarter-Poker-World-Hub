@@ -1153,14 +1153,8 @@ export default function LessonCanvas({
       {(lesson.sections || []).map((section, idx) => (idx === learnSectionIndex && (section.cards || section.chips?.length || section.tableHighlight || section.mathBox || section.paragraphs?.length || section.bullets?.length)) && (
         <section
           key={idx}
-          style={{
-            padding: '18px 20px',
-            borderRadius: 8,
-            background: cardSurfaceBg,
-            border: readingComfort ? '1px solid rgba(56, 189, 248, 0.32)' : '1px solid rgba(148, 163, 184, 0.16)',
-            display: 'grid',
-            gap: 12,
-          }}
+          className={`sd-panel ${styles.ideaSection}`}
+          style={readingComfort ? { background: cardSurfaceBg } : undefined}
         >
           <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
 

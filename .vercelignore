@@ -21,6 +21,9 @@ node_modules/
 # Keep total Vercel upload files well below the 15,000 hard limit.
 /.npm-cache-temp/
 /.p3-shots/
+# Historical root audit notes and handoff checkpoints are never served by Next.
+/BUG_HUNT_PHASE8_PART*.md
+/CHECKPOINT-*.md
 /solver-evidence/
 
 # ── DATA SCRAPING OUTPUT (11k+ files — scraper logs only) ─────

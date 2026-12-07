@@ -64,13 +64,13 @@ import {
   downloadTextFile,
   hasGuestProgress,
   loadGuestProgress,
-  loadLastVisited,
   safeGetItem,
   syncGuestProgressToAccount,
   useAcademyPrefs,
 } from '../../../../src/lib/academy/academyPrefs';
 import {
   ACADEMY_BOOKMARKS_KEY,
+  loadLastVisitedForReader,
   ACADEMY_LESSON_NOTES_KEY,
   hydrateAcademyStudyNotes,
   syncAcademyExtendedState,
@@ -86,6 +86,8 @@ import {
 } from '../../../../src/content/academy/curriculum';
 import AcademyHeroInstantHook from '../../../../src/components/training/academy/AcademyHeroInstantHook';
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
+import AcademyCourseDesk from '../../../../src/components/training/academy/AcademyCourseDesk';
+import desk from '../../../../src/components/training/academy/AcademyCourseDesk.module.css';
 import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
@@ -698,8 +700,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
     setCachedPhases(listOfflineCachedPhases());
     const g = loadGuestProgress();
     if (hasGuestProgress(g)) setGuestProgress(g);
-    const visited = loadLastVisited();
-    if (visited) setLastVisited(visited);
+    setLastVisited(loadLastVisitedForReader(getAuthUser()?.id));
   }, []);
 
   const handleToggleGradBridgeDrill = useCallback((drillId) => {
@@ -820,7 +821,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
           authedFetchFn: authedFetch,
           getAccessTokenFn: getAccessToken,
         }).then((hydrated) => {
-          if (hydrated?.lastVisited) setLastVisited(hydrated.lastVisited);
+          if (hydrated && getAuthUser()?.id === user.id) setLastVisited(hydrated.lastVisited || null);
           if (Array.isArray(hydrated?.gradBridge)) {
             setGradBridgeCompleted(hydrated.gradBridge.filter((id) => ALL_BRIDGE_DRILL_IDS.has(id)));
           }
@@ -1175,6 +1176,19 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
     dueWarmupCount,
   ]);
 
+  const visibleCredits = useMemo(() => authUser?.id ? completedSet : new Set(
+    ALL_LESSONS.filter(lesson => lesson.previewFree && guestProgress?.previewedLessons?.includes(lesson.id)).map(lesson => lesson.id)
+  ), [authUser?.id, completedSet, guestProgress]);
+  function openChapter(phaseId) {
+    setActivePhaseId(phaseId);
+    const map = document.getElementById('academy-course-map');
+    if (map) {
+      map.open = true;
+      map.querySelector('summary')?.focus({ preventScroll: true });
+      map.scrollIntoView({ block: 'start' });
+    }
+  }
+
   const continuation = courseContinuation({ signedIn: Boolean(authUser?.id), progress, guestProgress, lastVisited });
 
   const handleToggleFourColorDeck = useCallback(() => {
@@ -1254,42 +1268,14 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <style dangerouslySetInnerHTML={{ __html: ACADEMY_COMMAND_CSS }} />
-        <main id="main" className={`smarterdesign sp-academy-main ${styles.home}`} data-training-authority={ACADEMY_PROVENANCE.authority}>
-          <BankrollImageHeader art="training-study-plan" title="Poker Academy" section="poker-academy"
-            className={styles.masthead} artwork={{ scene: '/cards/poker-academy.webp' }}
-            helpContent={<><p>Start With The First Lesson To Learn The Cards. Use The Practice Table To Play Through A Hand With Coaching. You Can Return To Course Home From Any Part Of The Academy.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /></>} />
-          <section className={`sd-panel ${styles.intro}`} aria-labelledby="academy-start">
-            <div className={styles.introCopy}>
-              <strong>Beginner Texas Hold’em</strong>
-              <h2 id="academy-start">{continuation.title}</h2>
-              <p data-preserve-case="true">{continuation.copy}</p>
-              <Link className="sd-button sd-primary" href={continuation.href}>
-                {continuation.label} <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-              <details>
-                <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
-                  Explore The Beginner Guide
-                </summary>
-                <a
-                  href="#first-table"
-                  onClick={() => {
-                    if (typeof window !== 'undefined') {
-                      window.dispatchEvent(
-                        new CustomEvent('sp-academy-open-anchor', { detail: 'first-table' })
-                      );
-                    }
-                  }}
-                  style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-                >
-                  Five Skills For Your First Table
-                </a>
-              </details>
-              {authUser?.id && progress
-                ? <small>{completedCount} Of {totalLessonsCount} Lessons Complete</small>
-                : !loading && !authUser?.id && <small>Try The Opening Lessons For Free. Sign In To Save Course Progress.</small>}
-            </div>
-            <AcademyFirstHand fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
-          </section>
+        <main id="main" className={`smarterdesign sp-academy-main ${styles.home} ${desk.landing}`} data-training-authority={ACADEMY_PROVENANCE.authority}>
+          <BankrollImageHeader art="training-study-plan" title="Poker Academy" parent="Smarter.Poker" section="poker-academy"
+            className={desk.banner} artwork={{ scene: '/images/academy/graduate-poker-room.webp' }}
+            helpContent={<><p>Start With The Opening Lessons, Reopen Your Saved Place, Or Enter A Page Number To Go Straight To A Lesson. Select A Chapter In Course Overview To Explore Its Courses, Practice Labs And Quiz.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /></>}>
+            <p className={desk.bannerCopy} data-preserve-case="true">Your Guide From The First Deal To The Final Table.</p>
+          </BankrollImageHeader>
+          <AcademyCourseDesk continuation={continuation} lastVisited={lastVisited} completed={visibleCredits}
+            signedIn={Boolean(authUser?.id)} loading={loading} hasProgress={Boolean(progress)} highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} />
           <AcademyCourseNav current="lessons" compact />
           {isOffline && (
             <div
@@ -1386,7 +1372,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
             </div>
           )}
 
-          <details className={`sd-panel ${styles.disclosure}`}>
+          <details id="academy-course-map" style={{ scrollMarginTop: 96 }} className={`sd-panel ${styles.disclosure}`}>
             <summary>Browse All 5 Chapters And {totalLessonsCount} Lessons</summary>
             <section className={styles.plan} aria-labelledby="roadmap-h">
             <div className={styles.planHead}>
@@ -1453,6 +1439,19 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
             </div>
             </section>
           </details>
+          <section className={`sd-panel ${desk.practice}`} aria-labelledby="academy-sample-hand">
+            <div>
+              <h2 id="academy-sample-hand">Play Through A Hand</h2>
+              <p data-preserve-case="true">Deal Each Street And See How Your Two Cards Play With The Board.</p>
+              <details className={desk.guide}>
+                <summary>Explore The Beginner Guide</summary>
+                <a href="#first-table" onClick={() => window.dispatchEvent(new CustomEvent('sp-academy-open-anchor', { detail: 'first-table' }))}>
+                  Five Skills For Your First Table
+                </a>
+              </details>
+            </div>
+            <AcademyFirstHand fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
+          </section>
           <FirstTablePath signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
           {/* Verified Graduate Certificate Banner (when graduated) */}
           {certificate && (

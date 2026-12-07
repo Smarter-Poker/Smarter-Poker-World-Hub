@@ -704,8 +704,8 @@ export async function syncGuestProgressToAccount(options = {}) {
 // 3. Exact "Resume Where You Left Off" State
 // ---------------------------------------------------------------------------
 
-export function loadLastVisited() {
-  const raw = readJsonObject(ACADEMY_LAST_VISITED_KEY, {});
+export function loadLastVisited(storageKey = ACADEMY_LAST_VISITED_KEY) {
+  const raw = readJsonObject(storageKey, {});
   if (!raw.phaseId || !raw.courseId) return null;
   return {
     phaseId: String(raw.phaseId),
@@ -714,11 +714,12 @@ export function loadLastVisited() {
     lessonTitle: raw.lessonTitle ? String(raw.lessonTitle) : '',
     courseTitle: raw.courseTitle ? String(raw.courseTitle) : '',
     tab: raw.tab === 'lab' ? 'lab' : 'lesson',
+    ...(raw.tab === 'lab' && raw.labId ? { labId: String(raw.labId) } : {}),
     visitedAt: Number(raw.visitedAt || 0),
   };
 }
 
-export function saveLastVisited(entry = {}) {
+export function saveLastVisited(entry = {}, storageKey = ACADEMY_LAST_VISITED_KEY) {
   if (!entry?.phaseId || !entry?.courseId) return null;
   const rawVisitedAt = entry.visitedAt;
   const preservedTs =
@@ -735,9 +736,10 @@ export function saveLastVisited(entry = {}) {
     lessonTitle: entry.lessonTitle ? String(entry.lessonTitle) : '',
     courseTitle: entry.courseTitle ? String(entry.courseTitle) : '',
     tab: entry.tab === 'lab' ? 'lab' : 'lesson',
+    ...(entry.tab === 'lab' && entry.labId ? { labId: String(entry.labId) } : {}),
     visitedAt: preservedTs,
   };
-  safeSetItem(ACADEMY_LAST_VISITED_KEY, JSON.stringify(payload));
+  safeSetItem(storageKey, JSON.stringify(payload));
   return payload;
 }
 

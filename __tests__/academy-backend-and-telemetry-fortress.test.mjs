@@ -49,6 +49,8 @@ import {
   ACADEMY_LINGO_MASTERED_KEY,
   ACADEMY_STUDY_NOTES_OWNER_KEY,
   clearUserScopedStudyNotesOnSignOut,
+  loadLastVisitedForReader,
+  saveLastVisitedForReader,
   hydrateAcademyStudyNotes,
 } from '../src/lib/academy/studyNotesSync.js';
 import { ACADEMY_LAST_VISITED_KEY } from '../src/lib/academy/academyPrefs.js';
@@ -1176,4 +1178,32 @@ test('10. academy-live-smoke.mjs verifies both /learn/hands/pocket-aces and /lea
   const smokeSrc = fs.readFileSync(path.join(ROOT, 'scripts/ci/academy-live-smoke.mjs'), 'utf8');
   assert.match(smokeSrc, /\/learn\/hands\/pocket-aces/);
   assert.match(smokeSrc, /\/learn\/hands\/aces/);
+});
+
+
+test('reading place preserves legacy visits, separates guests and accounts, and remembers the exact lab', () => {
+  const previousWindow = globalThis.window;
+  const storage = new Map();
+  globalThis.window = { localStorage: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  } };
+  try {
+    const visit = { phaseId: 'phase-1', courseId: 'course-1-1', lessonId: 'lesson-1-1-1' };
+    storage.set(ACADEMY_LAST_VISITED_KEY, JSON.stringify(visit));
+    assert.equal(loadLastVisitedForReader(null).lessonId, visit.lessonId);
+    saveLastVisitedForReader({ ...visit, lessonId: 'lesson-1-1-2' }, 'user-a');
+    assert.equal(loadLastVisitedForReader('user-b'), null);
+    assert.equal(loadLastVisitedForReader(null), null);
+    saveLastVisitedForReader(visit, null);
+    assert.equal(loadLastVisitedForReader(null).lessonId, visit.lessonId);
+    assert.equal(loadLastVisitedForReader('user-a').lessonId, 'lesson-1-1-2');
+    saveLastVisitedForReader({ ...visit, tab: 'lab', labId: 'villain-story' }, 'user-b');
+    assert.equal(loadLastVisitedForReader('user-b').labId, 'villain-story');
+    assert.equal(loadLastVisitedForReader('user-a'), null);
+    assert.equal(loadLastVisitedForReader(null).lessonId, visit.lessonId);
+  } finally {
+    globalThis.window = previousWindow;
+  }
 });
