@@ -364,4 +364,17 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
   assert.match(readRel('src/components/training/academy/labs/LabDispatcher.jsx'), /AcademyInlineVideoButton/);
   assert.match(readRel('pages/api/training/academy/telemetry.js'), /video_watched/);
   assert.match(readRel('src/lib/academy/offlineCache.js'), /cachePhaseVideos/);
+
+  // 4. Spanish caption toggle button must never be gated behind lazy-loaded esEntry
+  for (const rel of [
+    'src/components/training/academy/AcademyVideoLibrarySection.jsx',
+    'src/components/training/academy/AcademyWorkedExample.jsx',
+    'src/components/training/academy/AcademyInlineVideoButton.jsx',
+  ]) {
+    assert.doesNotMatch(
+      readRel(rel),
+      /\{esEntry\s*&&\s*\(\s*<button/,
+      `${rel} must render the English / Español toggle unconditionally so lazy loading can trigger on click`
+    );
+  }
 });

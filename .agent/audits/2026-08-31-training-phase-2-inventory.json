@@ -67715,7 +67715,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 257,
+          "line": 256,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -69514,7 +69514,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 165,
+          "line": 164,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -69524,7 +69524,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 272,
+          "line": 270,
           "handler": "() => setActiveCategory(cat)",
           "destination": null,
           "type": "button",
@@ -69534,7 +69534,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 342,
+          "line": 340,
           "handler": "() => setOpenSlug(isOpen ? '' : clip.slug)",
           "destination": null,
           "type": "button",
@@ -69582,7 +69582,7 @@
         },
         {
           "name": "AcademyVideoLibrarySection",
-          "line": 207,
+          "line": 205,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -69606,7 +69606,7 @@
         },
         {
           "name": "handleWatched",
-          "line": 215,
+          "line": 213,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -69681,7 +69681,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 187,
+          "line": 186,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -69729,7 +69729,7 @@
         },
         {
           "name": "AcademyWorkedExample",
-          "line": 220,
+          "line": 218,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -139127,11 +139127,11 @@
       "effectRef": "src/components/training/academy/AcademyInlineVideoButton.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:257:2",
+      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:256:2",
       "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 257,
+      "line": 256,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -140011,11 +140011,11 @@
       "effectRef": "src/components/training/academy/AcademyTransferCheck.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:165:1",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:164:1",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 165,
+      "line": 164,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -140024,11 +140024,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:272:2",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:270:2",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 272,
+      "line": 270,
       "handler": "() => setActiveCategory(cat)",
       "destination": null,
       "type": "button",
@@ -140037,11 +140037,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:342:3",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:340:3",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 342,
+      "line": 340,
       "handler": "() => setOpenSlug(isOpen ? '' : clip.slug)",
       "destination": null,
       "type": "button",
@@ -140063,11 +140063,11 @@
       "effectRef": "src/components/training/academy/AcademyWidgetErrorBoundary.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyWorkedExample.jsx:187:1",
+      "id": "src/components/training/academy/AcademyWorkedExample.jsx:186:1",
       "file": "src/components/training/academy/AcademyWorkedExample.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 187,
+      "line": 186,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -175826,7 +175826,9 @@
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-ui-and-laws-fortress.test.mjs"
+      ]
     },
     {
       "file": "src/components/training/academy/AcademyInlineWidgets.jsx",
@@ -196009,7 +196011,7 @@
       {
         "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
         "name": "AcademyVideoLibrarySection",
-        "line": 207,
+        "line": 205,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -196024,7 +196026,7 @@
       {
         "file": "src/components/training/academy/AcademyWorkedExample.jsx",
         "name": "AcademyWorkedExample",
-        "line": 220,
+        "line": 218,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -214617,7 +214619,7 @@
       {
         "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
         "name": "AcademyVideoLibrarySection",
-        "line": 207,
+        "line": 205,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -214632,7 +214634,7 @@
       {
         "file": "src/components/training/academy/AcademyWorkedExample.jsx",
         "name": "AcademyWorkedExample",
-        "line": 220,
+        "line": 218,
         "references": 1,
         "exported": true,
         "defaultExport": true,
