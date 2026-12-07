@@ -29,7 +29,6 @@ import {
   ShieldCheck,
   Target,
 } from 'lucide-react';
-import { SD_HEADER_HELP_ICON } from '../../../../../src/components/smarterdesign/headerHelp';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
@@ -65,7 +64,7 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
-import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../../../src/lib/academy/firstTablePath.mjs';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
@@ -463,7 +462,10 @@ export default function AcademyCoursePlayerPage({
   if (!router.isReady && (!phase || !course)) {
     return (
       <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
-        <main style={{ padding: 32, color: '#94A3B8' }}>Loading Course...</main>
+        <main className={`smarterdesign ${lessonStyles.coursePage}`}>
+          <AcademyShellHeader activeTab="chapters" />
+          <p className="sd-panel" role="status">Loading Course...</p>
+        </main>
       </HubPageShell>
     );
   }
@@ -471,8 +473,8 @@ export default function AcademyCoursePlayerPage({
   if (!phase || !course || course.phaseId !== phase.id) {
     return (
       <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
-        <main style={{ padding: 32, color: '#F1F5F9' }}>
-          <h1>Course Not Found</h1>
+        <main className={`smarterdesign ${lessonStyles.coursePage}`}>
+          <AcademyShellHeader activeTab="chapters" pageTitle="Course Not Found" />
           <Link href="/hub/poker-academy" style={{ color: '#00D4FF' }}>
             Return To Course Home
           </Link>
@@ -779,8 +781,14 @@ export default function AcademyCoursePlayerPage({
           className={`sp-academy-course-main smarterdesign ${lessonStyles.coursePage}`}
           data-training-authority={ACADEMY_PROVENANCE.authority}
         >
-          <AcademyCourseNav current="course" compact />
-          <section className={`sd-masthead ${lessonStyles.lessonOrientation}`} aria-label="How to begin this lesson">
+          <AcademyShellHeader activeTab={activeTab === 'lab' ? 'practice' : 'chapters'} interior
+            helpLabel="Open Lesson Help" helpControls="academy-reader-help" onHelp={() => {
+              if (helpRef.current) {
+                helpRef.current.open = true;
+                helpRef.current.querySelector('summary')?.focus();
+              }
+            }} />
+          <section className={`sd-panel ${lessonStyles.lessonOrientation}`} aria-label="How to begin this lesson">
             <div className={lessonStyles.orientationCopy}>
               <p className={lessonStyles.breadcrumb}>Poker Academy <span>/</span> Phase {phase.number} · Course {course.number}</p>
               <h1>{course.title}</h1>
@@ -795,15 +803,6 @@ export default function AcademyCoursePlayerPage({
                 <span>Goal Track: {activeGoalTrackMeta.shortName || activeGoalTrackMeta.name}</span>
               </div>
             </div>
-            <button type="button" className="sd-header-help" data-focus-custom="" aria-label="Open Lesson Help"
-              aria-controls="academy-reader-help" onClick={() => {
-                if (helpRef.current) {
-                  helpRef.current.open = true;
-                  helpRef.current.querySelector('summary')?.focus();
-                }
-              }}>
-              <img src={SD_HEADER_HELP_ICON} width="36" height="36" alt="" />
-            </button>
             <p className={lessonStyles.orientationHint}>Learn One Idea, Practice It, Then Check What You Learned.</p>
           </section>
 

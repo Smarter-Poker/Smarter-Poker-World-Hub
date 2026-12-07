@@ -28,9 +28,8 @@ import {
   ShieldCheck,
   Trophy,
 } from 'lucide-react';
-import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
-import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
@@ -353,8 +352,7 @@ export default function VerifyAcademyCertificatePage({
           id="main"
           className={`smarterdesign ${styles.page}`}
         >
-          <AcademyCourseNav compact />
-          <BankrollImageHeader art="training-achievements" parent="Poker Academy" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
+          <AcademyShellHeader activeTab="study" pageTitle="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
           {loading && (
             <div role="status" className={`sd-panel ${styles.status}`}>

@@ -452,16 +452,18 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
 
     const start = page.getByRole('link', { name: 'Start My First Lesson' });
     await expect(start).toHaveAttribute('href', /course-1-1\?lesson=lesson-1-1-1$/);
+    const nav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
+    await page.getByRole('link', { name: 'Try A Sample Hand', exact: true }).click();
     const hand = page.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
     for (const [action, cards] of [['Deal The Flop', 3], ['Deal The Turn', 4], ['Deal The River', 5], ['Show Both Hands', 5], ['Deal Again', 0]] as const) {
       await hand.getByRole('button', { name: action }).click();
       await expect(hand.getByLabel(`${cards} shared cards`)).toBeVisible();
     }
-    await page.getByText(/Browse All 5 Chapters And 100 Lessons/i).click();
+    await nav.getByRole('link', { name: 'Chapters', exact: true }).click();
     await page.getByRole('button', { name: 'Chapter 2 Table Rules' }).click();
     await expect(page.locator('#academy-chapter h3')).toHaveText('Table Rules');
     await expect(page.locator('#academy-chapter')).toContainText(/Preview this chapter/i);
-    await page.getByText('Practice Hands & Games', { exact: true }).click();
+    await nav.getByRole('link', { name: 'Practice', exact: true }).click();
     const practice = page.getByRole('region', { name: 'Test Your Poker Instinct' });
     await practice.getByRole('button', { name: 'Call 15' }).click();
     await expect(practice.getByRole('status')).toContainText(/dealer returns 85 chips/i);
@@ -471,6 +473,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByText('Interactive Lab Arcade')).toBeVisible();
     await expect(page.getByText(/Daily Academy Hand #\d+/i)).toBeVisible();
 
+    await nav.getByRole('link', { name: 'My Study', exact: true }).click();
     await page.getByText('Review & Warm Up', { exact: true }).click();
     await expect(page.getByText('Live Table Readiness')).toBeVisible();
     await page.getByText('Glossary & Study Tools', { exact: true }).click();
@@ -489,7 +492,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await page.setViewportSize({ width: 390, height: 844 });
 
     for (const [route, readyText] of [
-      ['/hub/poker-academy', /Learn Your First Hand/i],
+      ['/hub/poker-academy', /Meet The Cards/i],
       ['/hub/training/academy/phase-1/course-1-1', /4-Color|Course/i],
       ['/hub/training/academy/felt-lab', /^Your Turn$/i],
     ] as const) {
@@ -711,6 +714,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const res = await gotoReady(page, `${BASE}/hub/training/academy`);
     expect(res?.status()).toBe(200);
+    const nav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
+    await nav.getByRole('link', { name: 'My Study', exact: true }).click();
     await page.getByText('Review & Warm Up', { exact: true }).click();
     await expect(page.getByRole('button', { name: /3-Min Weakest-Spot Warmup/i })).toBeVisible({
       timeout: 15000,
@@ -735,7 +740,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByText(/Preflop & Math/i).first()).toBeVisible();
 
     // 1-Click Save Phase 1 Offline
-    await page.getByText(/Browse All 5 Chapters And 100 Lessons/i).click();
+    await nav.getByRole('link', { name: 'Chapters', exact: true }).click();
     await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
     await expect(page.getByRole('button', { name: /Offline Ready \(20 Lessons\)/i })).toBeVisible();
     const cachedPackSaved = await page.evaluate(() =>
@@ -743,6 +748,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     );
     expect(cachedPackSaved).toBe(true);
 
+    await nav.getByRole('link', { name: 'My Study', exact: true }).click();
+    await page.getByText('Review & Warm Up', { exact: true }).click();
     await page.getByText('Graduation & Next Steps', { exact: true }).click();
     // Tracked Days 31-60 Graduate Bridge checkbox persistence
     await expect(page.getByText(/0\/6 Graduate Bridge Drills Completed/i)).toBeVisible();
@@ -1084,15 +1091,13 @@ test('World Hub Academy home connects Training Games, the practice table and stu
   await page.getByRole('link', { name: 'Open Poker Academy', exact: true }).click();
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   const navigation = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
-  await expect(navigation.getByRole('link', { name: 'Practice Table' })).toBeHidden();
-  await expect(navigation.getByText('More Academy')).toBeVisible();
-  await navigation.getByText('More Academy').click();
-  await expect(navigation.getByRole('link', { name: 'Practice Table' })).toHaveAttribute('href', '/hub/training/academy/felt-lab');
-  await expect(navigation.getByRole('link', { name: 'Training Games' })).toHaveAttribute('href', '/hub/training');
-  await navigation.getByRole('link', { name: 'Roadmaps' }).click();
+  await navigation.getByRole('link', { name: 'Practice', exact: true }).click();
+  await expect(page.locator('main a[href="/hub/training/academy/felt-lab"]').first()).toBeVisible();
+  await navigation.getByRole('link', { name: 'My Study', exact: true }).click();
+  await page.locator('main a[href="/learn/roadmaps"]').first().click();
   await page.getByRole('link', { name: /Live Cash Foundations/ }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Live Cash Foundations');
-  await navigation.getByRole('link', { name: 'Course Home' }).click();
+  await navigation.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Start My First Lesson' })).toBeVisible();
 });
 
@@ -1250,6 +1255,7 @@ test.describe('First table touch path', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installMockAuthAndAcademyRoutes(page);
     await gotoReady(page, BASE + '/hub/poker-academy');
+    await page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'Chapters', exact: true }).tap();
     const path = page.getByRole('region', { name: /Five skills for your first table/i });
     await path.getByText('Explore The Optional Five-Skill Path').tap();
     await expect(path).toContainText(/0 of 5 lessons saved/i);
@@ -1278,7 +1284,7 @@ test.describe('First table touch path', () => {
       if (index === 1) {
         await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[2].id));
         await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-        await path.getByText('Explore The Optional Five-Skill Path').tap();
+        await expect(path.locator('details')).toHaveAttribute('open', '');
         await expect(path).toContainText(/2 of 5 lessons saved/i);
         await path.getByRole('link', { name: /Continue the five skills/i }).tap();
       }
@@ -1288,7 +1294,7 @@ test.describe('First table touch path', () => {
     await page.getByRole('link', { name: /Back to My Lesson/i }).tap();
     await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[4].id));
     await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-    await path.getByText('Explore The Optional Five-Skill Path').tap();
+    await expect(path.locator('details')).toHaveAttribute('open', '');
     await expect(path).toContainText(/5 of 5 lessons saved/i);
     await expect(path.getByRole('link', { name: /Play a free practice hand/i })).toHaveAttribute('href', /mode=free/);
   });
@@ -1296,7 +1302,7 @@ test.describe('First table touch path', () => {
   test('five-skill guest links preserve the selected lesson through sign-in', async ({ page }) => {
     await gotoReady(page, BASE + '/hub/poker-academy#first-table');
     const path = page.getByRole('region', { name: /Five skills for your first table/i });
-    await path.getByText('Explore The Optional Five-Skill Path').tap();
+    await expect(path.locator('details')).toHaveAttribute('open', '');
     await expect(path.getByRole('link', { name: /Try free play/i })).toHaveAttribute('href', /felt-lab.*mode=free/);
     await path.getByRole('link', { name: /Start the five skills/i }).tap();
     await expect(page.getByRole('link', { name: 'Sign In To Continue' })).toHaveAttribute(
@@ -1318,7 +1324,7 @@ test.describe('First table touch path', () => {
     await expect(page.getByRole('status').filter({hasText: /reconnect and save again/i})).toBeVisible();
     await gotoReady(page, BASE + '/hub/poker-academy#first-table');
     const section = (tab: Page) => tab.getByRole('region', { name: /Five skills for your first table/i });
-    await section(page).getByText('Explore The Optional Five-Skill Path').tap();
+    await expect(section(page).locator('details')).toHaveAttribute('open', '');
     await expect(section(page)).toContainText(/0 of 5 lessons saved/i);
     await section(page).getByRole('link', {name: /Start the five skills/i}).tap();
     await page.waitForLoadState('load');
@@ -1327,13 +1333,13 @@ test.describe('First table touch path', () => {
     await save.tap();
     await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[1].id));
     await gotoReady(page, BASE + '/hub/poker-academy#first-table');
-    await section(page).getByText('Explore The Optional Five-Skill Path').tap();
+    await expect(section(page).locator('details')).toHaveAttribute('open', '');
     await expect(section(page)).toContainText(/1 of 5 lessons saved/i);
     const other = await context.newPage();
     await page.close();
     await installMockAuthAndAcademyRoutes(other, '00000000-0000-4000-8000-00000000a002');
     await gotoReady(other, BASE + '/hub/poker-academy#first-table');
-    await section(other).getByText('Explore The Optional Five-Skill Path').tap();
+    await expect(section(other).locator('details')).toHaveAttribute('open', '');
     await expect(section(other)).toContainText(/0 of 5 lessons saved/i);
     await other.close();
   });
@@ -1396,7 +1402,7 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
     page.waitForURL('**/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1'),
     page.getByRole('link', { name: 'Start My First Lesson' }).click(),
   ]);
-  await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'Chapters', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { level: 1, name: 'Cards, Chips and the Pot' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toContainText('Learn One Idea, Practice It, Then Check What You Learned');
   await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toContainText('Start Here · Lesson 1 Of 5');

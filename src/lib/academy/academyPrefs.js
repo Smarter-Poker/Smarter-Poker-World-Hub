@@ -715,6 +715,7 @@ export function loadLastVisited(storageKey = ACADEMY_LAST_VISITED_KEY) {
     courseTitle: raw.courseTitle ? String(raw.courseTitle) : '',
     tab: raw.tab === 'lab' ? 'lab' : 'lesson',
     ...(raw.tab === 'lab' && raw.labId ? { labId: String(raw.labId) } : {}),
+    ...(raw.tab === 'lab' && raw.lastReadLessonId ? { lastReadLessonId: String(raw.lastReadLessonId) } : {}),
     visitedAt: Number(raw.visitedAt || 0),
   };
 }
@@ -729,6 +730,10 @@ export function saveLastVisited(entry = {}, storageKey = ACADEMY_LAST_VISITED_KE
     Number(rawVisitedAt) > 0
       ? Number(rawVisitedAt)
       : Date.now();
+  // A lab has a parent lesson even when the player has never opened its reader.
+  // Keep the last real lesson separately so a practice visit preserves the Home action.
+  const previous = entry.tab === 'lab' ? loadLastVisited(storageKey) : null;
+  const lastReadLessonId = entry.lastReadLessonId || (previous?.tab === 'lesson' ? previous.lessonId : previous?.lastReadLessonId);
   const payload = {
     phaseId: String(entry.phaseId),
     courseId: String(entry.courseId),
@@ -737,6 +742,7 @@ export function saveLastVisited(entry = {}, storageKey = ACADEMY_LAST_VISITED_KE
     courseTitle: entry.courseTitle ? String(entry.courseTitle) : '',
     tab: entry.tab === 'lab' ? 'lab' : 'lesson',
     ...(entry.tab === 'lab' && entry.labId ? { labId: String(entry.labId) } : {}),
+    ...(entry.tab === 'lab' && lastReadLessonId ? { lastReadLessonId: String(lastReadLessonId) } : {}),
     visitedAt: preservedTs,
   };
   safeSetItem(storageKey, JSON.stringify(payload));

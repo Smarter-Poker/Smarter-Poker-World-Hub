@@ -28,8 +28,7 @@ import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
-import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
-import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import { shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 
@@ -224,11 +223,8 @@ export default function AcademyDuelChallengePage({
 
       <HubPageShell className="training" maxWidth={940} header={<UniversalHeader />}>
         <main id="main" className={`smarterdesign ${styles.page}`}>
-          <AcademyCourseNav compact />
-          <BankrollImageHeader
-            art="training-pvp-lobby"
-            parent="Poker Academy"
-            title="Friend Duel"
+          <AcademyShellHeader activeTab="practice"
+            pageTitle="Friend Duel"
             helpContent={<p>Play The Same Five Hands As Your Challenger. Accept The Challenge To Begin, Then Compare Your Scores On The Rematch Leaderboard.</p>}
           />
 
