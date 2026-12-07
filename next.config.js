@@ -3076,10 +3076,6 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
         },
         {
-          source: '/hub/poker-academy/lingo',
-          destination: '/hub/training/academy/lingo',
-        },
-        {
           source: '/hub/training/academy.md',
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
         },

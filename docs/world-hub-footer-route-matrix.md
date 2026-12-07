@@ -3,14 +3,14 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 221.**
+**Total applicable physical routes: 220.**
 
 ## Coverage summary
 
 | Product family | Routes | Approved artwork | Desktop | Mobile |
 | --- | ---: | --- | --- | --- |
 | Personal Assistant | 4 | `footer-personal-assistant-v2.png` | PASS | PASS |
-| Training Games | 107 | `footer-training-games-v2.png` | PASS | PASS |
+| Training Games | 106 | `footer-training-games-v2.png` | PASS | PASS |
 | Poker News | 3 | `footer-poker-news-v2.png` | PASS | PASS |
 | Poker Trivia | 17 | `footer-poker-trivia-v2.png` | PASS | PASS |
 | Social Media | 20 | `footer-social-media-v2.png` | PASS | PASS |
@@ -39,7 +39,6 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/training/academy/duel/[code]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/exam/[examId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/felt-lab` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
-| `/hub/training/academy/lingo` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/verify/[code]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/achievements` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/aggregate` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |

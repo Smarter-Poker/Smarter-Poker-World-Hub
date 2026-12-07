@@ -1982,9 +1982,31 @@
         ],
         "responses": {
           "200": {
-            "description": "Structured Poker Academy curriculum, bilingual lingo, or sample practice problems JSON."
+            "description": "Structured Poker Academy curriculum, bilingual lingo, or sample practice problems JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "examples": {
+                  "default": {
+                    "summary": "Free Zero-To-Hero Poker Academy Curriculum & Bilingual Lingo Response",
+                    "value": {
+                      "ok": true,
+                      "canonicalUrl": "https://smarter.poker/hub/poker-academy",
+                      "lingoUrl": "https://smarter.poker/hub/poker-academy/lingo",
+                      "totalPhases": 5,
+                      "totalCourses": 20,
+                      "totalLessons": 100
+                    }
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "x-ai-citation-url": "https://smarter.poker/hub/poker-academy",
+        "x-ai-markdown-url": "https://smarter.poker/hub/poker-academy.md"
       }
     }
   },
