@@ -115,7 +115,7 @@ const TRAINING_WORKSPACES = Object.freeze([
   { id: 'icm-mtt', label: 'ICM & MTT', subtitle: 'Final Table Pressure', href: '/hub/training/icm-calculator' },
   { id: 'analytics-leaks', label: 'Analytics & Leaks', subtitle: 'BB/100 Diagnostic', href: '/hub/training/diagnostic' },
   { id: 'pvp-groups', label: 'PvP & Groups', subtitle: 'Blitz Elo & Study Rooms', href: '/hub/training/pvp-lobby' },
-  { id: 'academy-guides', label: 'Academy & Guides', subtitle: '30-Day Curriculum', href: '/hub/training/academy' },
+  { id: 'academy-guides', label: 'Academy & Guides', subtitle: '30-Day Curriculum', href: '/hub/poker-academy' },
 ]);
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';

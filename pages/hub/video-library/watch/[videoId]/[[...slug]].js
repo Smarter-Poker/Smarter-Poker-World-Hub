@@ -111,7 +111,14 @@ function pickCard(video) {
 
 export async function getServerSideProps({ req, query, params, res }) {
     const videoId = String(params?.videoId || '');
+    const hasTemplateSeekParam =
+        String(query?.t || '').includes('seek_to_second_number') ||
+        String(req?.url || '').includes('seek_to_second_number') ||
+        String(req?.url || '').includes('%7Bseek_to_second_number%7D');
     if (!YOUTUBE_VIDEO_ID_RE.test(videoId) || BLOCKED_VIDEO_LIBRARY_IDS.includes(videoId)) {
+        if (hasTemplateSeekParam) {
+            return { redirect: { destination: '/hub/video-library', permanent: true } };
+        }
         res.setHeader('Cache-Control', 'public, s-maxage=60');
         return { notFound: true };
     }
@@ -142,8 +149,14 @@ export async function getServerSideProps({ req, query, params, res }) {
         // The same gate the library uses: a fresh verification, embeddable,
         // a supported type, a readable title and the mixed-content rule.
         if (!video || !isVideoLibraryVideoAllowed(video) || !isCuratedFeedVideo(video)) {
+            if (hasTemplateSeekParam) {
+                return { redirect: { destination: '/hub/video-library', permanent: true } };
+            }
             res.setHeader('Cache-Control', 'public, s-maxage=60');
             return { notFound: true };
+        }
+        if (hasTemplateSeekParam) {
+            return { redirect: { destination: watchPath(video), permanent: true } };
         }
 
         const relatedTypes = VIDEO_LIBRARY_POKER_TYPES.includes(video.type) ? VIDEO_LIBRARY_POKER_TYPES : [video.type];
@@ -209,6 +222,8 @@ export async function getServerSideProps({ req, query, params, res }) {
                 description,
             });
             res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+            res.setHeader('X-Robots-Tag', 'noindex, follow');
+            res.setHeader('Link', `<${watchUrl(video)}>; rel="canonical"`);
             res.setHeader('Vary', 'Accept');
             res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
             res.write(mdContent);

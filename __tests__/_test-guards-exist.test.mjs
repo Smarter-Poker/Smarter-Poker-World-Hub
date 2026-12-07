@@ -1338,6 +1338,9 @@ import './reddit-start-landing.test.mjs';
 // 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
 import './check-vercelignore-parity-batch.test.mjs';
 import './crash-triage-enrichment.test.mjs';
+// 2026-12-07: GSC Dec 7 4xx/404 video watch & literal [param] redirects, Markdown canonical Link headers,
+// geo-block crawler/Academy allowlists, and Zero-To-Hero Poker Academy SEO/GEO/AEO publication laws.
+import './gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

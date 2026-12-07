@@ -191,7 +191,7 @@ test('PostGraduationRoadmapCard & GraduationCertificateCard gate localStorage ha
   assert.match(roadmapSrc, /Unlock First 20 Hands At Day 30 Graduation/);
   assert.doesNotMatch(roadmapSrc, /<Link[\s\S]{0,60}href=\{firstTwentyHref\}/);
 
-  assert.match(certSrc, /publicReadOnlyView\s*\?\s*\(\s*<Link\s+href="\/hub\/training\/academy"/);
+  assert.match(certSrc, /publicReadOnlyView\s*\?\s*\(\s*<Link\s+href="\/hub\/(?:poker-academy|training\/academy)"/);
   assert.match(certSrc, /<a\s+href=\{firstTwentyHref\}/);
   assert.doesNotMatch(certSrc, /<Link[\s\S]{0,60}href=\{firstTwentyHref\}/);
 });

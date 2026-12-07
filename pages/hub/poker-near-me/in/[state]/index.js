@@ -16,6 +16,9 @@ import { getVenueStatsProps } from '../../../../../src/lib/server/venueStats.mjs
 
 export async function getServerSideProps({ params, req, res, query }) {
   const rawState = String(params?.state || '').replace(/\.md$/i, '');
+  if (rawState === '[state]' || /^\[.+\]$/.test(rawState.trim())) {
+    return { redirect: { destination: '/hub/poker-near-me/lobby', permanent: true } };
+  }
   const state = resolveStateSlug(rawState);
   if (!state) return { notFound: true };
   if (rawState !== state.slug) {

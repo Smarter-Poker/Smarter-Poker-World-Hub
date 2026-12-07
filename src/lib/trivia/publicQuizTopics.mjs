@@ -940,7 +940,7 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
         eyebrow: 'Live Cash Edge Preview',
         description: 'Build Real Live Poker Room Edge With Table Selection, Seat Positioning, Reliable Physical Tells, And Speech-Play Discipline Across Five Verified Questions.',
         educationalLevel: 'Beginner',
-        relatedTrainingHref: '/hub/training/academy',
+        relatedTrainingHref: '/hub/poker-academy',
         questions: [
             {
                 id: 'lt-q1',

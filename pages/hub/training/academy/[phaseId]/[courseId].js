@@ -537,6 +537,15 @@ export default function AcademyCoursePlayerPage({
         educationalLevel: 'Beginner',
         learningResourceType: 'Interactive Poker Course',
         isAccessibleForFree: true,
+        inLanguage: 'en-US',
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+          category: 'Free',
+          availability: 'https://schema.org/InStock',
+          url: courseUrl,
+        },
         timeRequired: `PT${course.estMinutes || 20}M`,
         isPartOf: {
           '@type': 'Course',
@@ -1169,6 +1178,7 @@ export default function AcademyCoursePlayerPage({
                   </div>
                   <Link
                     href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                    rel="nofollow"
                     style={{
                       minHeight: 44,
                       padding: '0 16px',
@@ -1286,6 +1296,7 @@ export default function AcademyCoursePlayerPage({
                         </div>
                         <Link
                           href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                          rel="nofollow"
                           style={{
                             minHeight: 44,
                             padding: '0 16px',
@@ -1346,6 +1357,7 @@ export default function AcademyCoursePlayerPage({
                     </p>
                     <Link
                       href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                      rel="nofollow"
                       style={{
                         minHeight: 46,
                         padding: '0 20px',
@@ -1567,7 +1579,7 @@ export default function AcademyCoursePlayerPage({
   );
 }
 
-export async function getServerSideProps({ params }) {
+export async function getServerSideProps({ params, res }) {
   const phaseId = typeof params?.phaseId === 'string' ? params.phaseId : '';
   const courseId = typeof params?.courseId === 'string' ? params.courseId : '';
   const phase = getPhaseById(phaseId);
@@ -1575,6 +1587,11 @@ export async function getServerSideProps({ params }) {
 
   if (!phase || !course || course.phaseId !== phase.id) {
     return { notFound: true };
+  }
+
+  if (res && typeof res.setHeader === 'function') {
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
+    res.setHeader('Vary', 'Accept');
   }
 
   const lessonIds = (course.lessons || []).map((l) => l.id);
