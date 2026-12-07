@@ -55,8 +55,14 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
-import { normalizePhone, isValidPhoneE164 } from '../../../src/lib/phoneVerification.mjs';
+import {
+    normalizePhone,
+    isValidPhoneE164,
+    checkPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from '../../../src/lib/phoneVerification.mjs';
 
+const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
 const verifyAccountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const verifyAuthToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
@@ -236,9 +242,33 @@ export default async function handler(req, res) {
               .eq('id', storedOtp.id);
           if (err_sms_otp_codes_e62kk) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_e62kk.message);
 
-          // ── Compare code (local sms_otp_codes OR Twilio Verify for WhatsApp) ─
+          // ── Compare code (Prelude Verify v2, Twilio Verify, or local sms_otp_codes) ─
           let codeMatched = false;
-          if (storedOtp.code === '__TWILIO_VERIFY__') {
+          if (storedOtp.code === PRELUDE_VERIFY_MARKER) {
+              if (!preludeApiKey) {
+                  return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });
+              }
+              try {
+                  const check = await checkPreludeVerification({
+                      apiKey: preludeApiKey,
+                      phone: cleanPhone,
+                      code: trimmedCode,
+                  });
+                  if (check.expired) {
+                      const { error: delExpErr } = await supabase.from('sms_otp_codes').delete().eq('id', storedOtp.id);
+                      if (delExpErr) console.warn('[verify-otp] expired prelude row delete failed:', delExpErr.message);
+                      return res.status(400).json({
+                          success: false,
+                          error: 'Verification code has expired. Please request a new code.',
+                          expired: true,
+                      });
+                  }
+                  codeMatched = check.approved === true;
+              } catch (preludeErr) {
+                  console.warn('[verify-otp] Prelude Verify check failed:', preludeErr?.message || preludeErr);
+                  codeMatched = false;
+              }
+          } else if (storedOtp.code === '__TWILIO_VERIFY__') {
               const verifyClient = getVerifyTwilioClient();
               if (!verifyClient || !verifyServiceSid) {
                   return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });

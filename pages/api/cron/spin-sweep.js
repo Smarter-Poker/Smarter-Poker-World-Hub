@@ -65,6 +65,9 @@ const LOOKBACK_MINS = 14 * 24 * 60;
  */
 const DOUBLE_DEAL_LOOKBACK_MINS = 120;
 
+/** A pool with no ledger movement for this long serves no Spin. */
+const THIN_POOL_IN_USE_MS = 7 * 24 * 60 * 60 * 1000;
+
 let _admin = null;
 function getAdmin() {
   if (_admin) return _admin;
@@ -174,6 +177,13 @@ async function handler(req, res) {
       .from('v_spin_reserve_health')
       .select(
         'club_id, club_name, balance, highest_stake, can_draw_100x, is_thin, shortfall_events, unbooked_24h, null_multiplier_24h, fee_violations_24h'
+      )
+      // 2026-12-07: only pools that have run a Spin or have something wrong.
+      // PostgREST answers at most 1,000 rows and this view held 4,741, all but
+      // three of them empty pools of retired certification clubs. Unfiltered,
+      // the one pool players use could fall outside the page unread.
+      .or(
+        'spin_count.gt.0,shortfall_events.gt.0,unbooked_24h.gt.0,null_multiplier_24h.gt.0,fee_violations_24h.gt.0'
       );
     if (healthErr) {
       return res.status(500).json({
@@ -190,7 +200,26 @@ async function handler(req, res) {
     }
 
     const pools = health || [];
-    const thin = pools.filter((p) => p.is_thin);
+    // A pool is only thin for somebody if Spins still draw on it. A club that
+    // joined a union or closed keeps its row at zero for ever, and paging on it
+    // every run is how this alarm became noise nobody could act on.
+    const thinCandidates = pools.filter((p) => p.is_thin);
+    let thin = thinCandidates;
+    if (thinCandidates.length > 0) {
+      const inUse = await Promise.all(
+        thinCandidates.map(async (p) => {
+          const { data: recent, error: recentErr } = await admin
+            .from('spin_reserve_ledger')
+            .select('id')
+            .eq('club_id', p.club_id)
+            .gte('created_at', new Date(Date.now() - THIN_POOL_IN_USE_MS).toISOString())
+            .limit(1);
+          // An unreadable ledger keeps the alarm on.
+          return Boolean(recentErr) || (recent || []).length > 0;
+        })
+      );
+      thin = thinCandidates.filter((_, i) => inUse[i]);
+    }
     const short = pools.filter((p) => Number(p.shortfall_events || 0) > 0);
     const stillUnbooked = pools.filter((p) => Number(p.unbooked_24h || 0) > 0);
     // A Spin that reached the felt with no multiplier means the draw never
@@ -326,7 +355,10 @@ async function handler(req, res) {
     // the returned { error } is read rather than a promise chain attached.
     const { error: heartbeatErr } = await admin.from('probe_heartbeats').insert({
       probe_name: 'spin-sweep',
-      status: alerts.length === 0 ? 'ok' : 'attention',
+      // The response and the heartbeat are one status. The 2026-08-31 repair
+      // changed only the response; this literal kept being refused by
+      // probe_heartbeats_status_check on every run that had an alert.
+      status: payload.status,
       duration_ms: Date.now() - started,
       details: { settled, failed, expired, expiredChips, alerts },
     });

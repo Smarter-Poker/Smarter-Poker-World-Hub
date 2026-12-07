@@ -953,6 +953,50 @@ test('the engine line says what the 3 AM readiness check found for the same cuto
     assert.equal(engineCutoverRow(fixture({ engine_cutover: { ...base, readiness: null } }))[2], 'since Nov 20 04:01 Central; 2026-11-20 4 AM cutover: Happened');
 });
 
+// Cost watch (cost programme 2026-12-07): fn_sp_digest_cost_watch's shape as the
+// database returns it under fn_sp_daily_digest's 'cost_watch' key. The figures
+// are the ones read from production for Sunday 2026-12-06.
+test('the cost watch card prints the database rows as sent, the worse ones in red', async () => {
+    const { costWatchRows } = await import('../src/lib/dailyDigest/render.mjs');
+    assert.deepEqual(costWatchRows(fixture()), []);
+    assert.deepEqual(costWatchRows(fixture({ cost_watch: { day: '2026-12-06', recorded: false, rows: [] } })), []);
+    const cost = {
+        day: '2026-12-06', recorded: true, cost_recorded: true, unavailable: null,
+        rows: [
+            { label: 'Total Hands', value: '81,942', note: 'day before 75,732 (up 8%); same day last week 133,963 (down 39%)', worse: false },
+            { label: 'Hands With A Person', value: '1,413', note: 'day before 1,679 (down 16%); same day last week 1,918 (down 26%)', worse: true },
+            { label: 'Hands With No Person', value: '80,529', note: '98.3% of all hands; day before 74,053 (up 9%); same day last week 132,045 (down 39%)', worse: false },
+            { label: 'Satellites Dealt With No Person', value: '26', note: 'should be 0; they dealt 10,917 hands; day before 28 (down 7%); same day last week not recorded', worse: false },
+            { label: 'Cash Table Hours With No Person', value: '123.6', note: 'designed limit 86 table hours; day before 129.4 (down 4%); same day last week not recorded', worse: false },
+            { label: 'Database Size', value: '2,030.1 GB', note: 'day before 2,035.7 GB (down 5.6 GB); same day last week 2,001.8 GB (up 28.3 GB)', worse: false },
+            { label: 'Database Change Log Written', value: 'Not Recorded Yet', note: 'needs two nightly readings; the first figure appears on the second morning', worse: false },
+            { label: 'Largest Change For The Worse', value: 'See Note', note: 'Hands With A Person fell 26% against the same day last week (1,413 against 1,918)', worse: true },
+        ],
+        regression: 'Hands With A Person fell 26% against the same day last week (1,413 against 1,918)',
+    };
+    const rows = costWatchRows(fixture({ cost_watch: cost }));
+    assert.equal(rows.length, 8);
+    assert.deepEqual(rows[0], ['Total Hands', '81,942', 'day before 75,732 (up 8%); same day last week 133,963 (down 39%)', false]);
+    assert.deepEqual(rows[1].slice(0, 2).concat(rows[1][3]), ['Hands With A Person', '1,413', true]);
+    assert.deepEqual(rows.at(-1), ['Largest Change For The Worse', 'See Note', 'Hands With A Person fell 26% against the same day last week (1,413 against 1,918)', true]);
+    // A failed nightly cost read is said, never hidden; a row with no value says Unknown, never blank.
+    const degraded = costWatchRows(fixture({ cost_watch: { ...cost, unavailable: 'relation "tournaments" does not exist', rows: [{ label: 'Total Hands', value: null }] } }));
+    assert.deepEqual(degraded, [['Total Hands', 'Unknown', '', false],
+        ['Cost Figures', 'Unavailable', 'The nightly cost read failed: relation "tournaments" does not exist', true]]);
+    const html = buildHtml(fixture({ cost_watch: cost }));
+    assert.match(html, />Cost Watch<\/td>/);
+    // Each label sits in the same table row as its number, and nothing is wider than the card.
+    assert.match(html, /Hands With No Person<\/td><td[^>]*><span[^>]*>80,529<\/span><div[^>]*>98\.3% of all hands;/);
+    assert.match(html, /Satellites Dealt With No Person<\/td>/);
+    assert.doesNotMatch(buildHtml(fixture()), />Cost Watch</);
+    const text = buildText(fixture({ cost_watch: cost }));
+    assert.match(text, /COST WATCH\nTotal Hands: 81,942  \(day before 75,732 \(up 8%\); same day last week 133,963 \(down 39%\)\)/);
+    assert.match(text, /Largest Change For The Worse: See Note  \(Hands With A Person fell 26%/);
+    assert.doesNotMatch(buildText(fixture()), /COST WATCH/);
+    // The email never uses an em dash, and the card adds no sideways scroll (fixed table, wrapping notes).
+    assert.doesNotMatch(costWatchRows(fixture({ cost_watch: cost })).flat().join(' '), /\u2014/);
+});
+
 // Player-felt latency (Dan 2026-11-19): fn_sp_digest_felt_latency's shape as
 // production returns it under fn_sp_daily_digest's 'felt_latency' key.
 test('the felt latency card shows each kind, the slowest table and missing hours', async () => {

@@ -18,7 +18,7 @@
     "dialogs": 46,
     "persistenceFiles": 141,
     "realtimeFiles": 8,
-    "tests": 282,
+    "tests": 283,
     "markerCandidates": 500,
     "possibleUnwiredFunctions": 826,
     "routeStateCells": 816,
@@ -5164,6 +5164,7 @@
             "src/lib/sandbox/handEvaluatorSimple.mjs"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5271,6 +5272,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5373,6 +5375,7 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5458,6 +5461,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5554,6 +5558,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5660,6 +5665,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5737,6 +5743,7 @@
             "src/lib/academy/offlineCache.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5821,6 +5828,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
@@ -5888,6 +5896,7 @@
         }
       },
       "existingTests": [
+        "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-retention-reminders.test.mjs",
@@ -129773,6 +129782,7 @@
   "tests": [
     "__tests__/_test-guards-exist.test.mjs",
     "__tests__/a-bulk-quarantine-never-stalls-the-training-audit.law.test.mjs",
+    "__tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs",
     "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
     "__tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs",
     "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
