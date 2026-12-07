@@ -5,6 +5,7 @@
 
 import Document, { Html, Head, Main, NextScript } from 'next/document';
 import { getWorldFromPath } from '../src/components/WorldThemeProvider';
+import { getSupabaseOrigin, getStorageCdnBaseUrl } from '../src/lib/storageUrl';
 
 export default class MyDocument extends Document {
     // WORLD CLASS IN THE SERVER HTML (2026-10-16). WorldThemeProvider adds
@@ -21,6 +22,8 @@ export default class MyDocument extends Document {
     }
 
     render() {
+        const supabaseOrigin = getSupabaseOrigin();
+        const storageCdnBaseUrl = getStorageCdnBaseUrl();
         return (
             <Html lang="en">
                 <Head>
@@ -29,8 +32,11 @@ export default class MyDocument extends Document {
                     <link rel="preconnect" href="https://auth.smarter.poker" crossOrigin="anonymous" />
                     <link rel="dns-prefetch" href="https://auth.smarter.poker" />
                     {/* Supabase project API — every page's first DB/auth call goes here */}
-                    <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" crossOrigin="anonymous" />
-                    <link rel="dns-prefetch" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
+                    <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+                    <link rel="dns-prefetch" href={supabaseOrigin} />
+                    {storageCdnBaseUrl && (
+                        <link rel="preconnect" href={storageCdnBaseUrl} crossOrigin="anonymous" />
+                    )}
                     {/* No preconnect to Google Fonts: _app.js loads every font
                         through next/font, which self-hosts them under
                         /_next/static/media, so the two connections were opened
