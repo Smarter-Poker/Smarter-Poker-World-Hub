@@ -53,7 +53,9 @@ export default function CommanderHub() {
   async function fetchMyWaitlists() {
     try {
       const token = getAccessToken();
-      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+      // A signed-out visitor has no lists: asking anyway was a 401 on every visit.
+      if (!token) { setMyWaitlists([]); return; }
+      const headers = { 'Authorization': `Bearer ${token}` };
       const res = await fetch('/api/commander/waitlist/my', { headers });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
