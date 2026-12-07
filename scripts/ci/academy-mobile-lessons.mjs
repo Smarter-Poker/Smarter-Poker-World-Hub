@@ -99,11 +99,12 @@ async function exerciseWidgetModes(widget) {
 export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
   const pages = reader.getByRole('navigation', { name: 'Lesson pages' });
   const teaching = reader.locator('[data-reader-screen="teaching"]');
+  const topic = reader.locator('[data-reader-screen]');
   const next = pages.getByRole('button', { name: 'Next', exact: true });
   const headings = [];
   const contents = [];
   await expect(teaching.getByRole('heading', { level: 1, name: insensitive(lesson.headline) })).toBeVisible();
-  while (await teaching.isVisible()) {
+  while (await topic.getAttribute('data-reader-screen') === 'teaching') {
     const heading = await teaching.getByRole('heading', { level: 1 }).innerText();
     headings.push(heading.trim().toLowerCase());
     const text = await teaching.innerText();
@@ -111,7 +112,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
     await expect(pages.getByRole('button')).toHaveCount(2);
     await next.tap();
     // Adjacent screens may expand different paragraphs of the same authored section.
-    await expect.poll(() => teaching.isVisible().then(visible => visible ? teaching.innerText() : null)).not.toBe(text);
+    await expect(topic).not.toHaveText(text, { useInnerText: true });
   }
   if (lessonId === 'lesson-1-1-1') {
     assert.deepEqual(headings, ['meet the cards', 'the four suits', 'compare two cards']);

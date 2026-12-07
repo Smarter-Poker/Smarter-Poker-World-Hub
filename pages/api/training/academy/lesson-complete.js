@@ -129,8 +129,10 @@ export function createLessonCheckpointHandler(deps = {}) {
       if (error) throw error;
       // A concurrent duplicate may have reached this or another later page.
       const { data: saved, error: readErr } = await supabase.from('academy_lesson_progress')
-        .select('status, reader_page').eq('user_id', user.id).eq('lesson_id', lessonId).single();
+        .select('status, reader_page').eq('user_id', user.id).eq('lesson_id', lessonId).maybeSingle();
       if (readErr) throw readErr;
+      if (!saved) return res.status(409).json({ success: false, code: 'ACADEMY_CHECKPOINT_CHANGED',
+        error: 'Your saved lesson changed. Reopen it to continue.' });
       return advanceReceipt(saved.status === 'completed' ? limit : saved.reader_page);
     }
 

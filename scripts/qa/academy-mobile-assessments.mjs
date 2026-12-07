@@ -113,7 +113,8 @@ export async function auditPlacement(page, baseURL, seen) {
   const dialog = page.getByRole('dialog');
   for (const [i, q] of questions.entries()) {
     assert.ok(!Object.hasOwn(q, 'correctOptionId'));
-    const card = dialog.getByText(exact(`${i + 1}. ${q.prompt}`)).locator('..');
+    const card = dialog.getByLabel(`Question ${i + 1} Of ${questions.length}`, { exact: true });
+    await card.getByText(exact(q.prompt)).waitFor();
     const choice = button(card, q.options[i % q.options.length].label);
     await choice.tap();
     assert.equal(await choice.getAttribute('aria-pressed'), 'true');

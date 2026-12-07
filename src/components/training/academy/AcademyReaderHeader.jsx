@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Menu, X } from 'lucide-react';
 import AcademyCourseNav from './AcademyCourseNav';
@@ -9,6 +9,19 @@ export default function AcademyReaderHeader({ children }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    // Fragment links, including reports, can navigate without remounting the reader.
+    const dismissOnNavigation = () => {
+      if (dialog.current?.open) dialog.current.close();
+    };
+    window.addEventListener('hashchange', dismissOnNavigation);
+    window.addEventListener('popstate', dismissOnNavigation);
+    return () => {
+      window.removeEventListener('hashchange', dismissOnNavigation);
+      window.removeEventListener('popstate', dismissOnNavigation);
+    };
+  }, [open]);
   function openMenu() {
     dialog.current.showModal();
     setOpen(true);

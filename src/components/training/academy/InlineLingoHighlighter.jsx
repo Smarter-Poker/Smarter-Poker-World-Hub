@@ -137,6 +137,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
   return (
     <span style={{ display: 'inline' }} onKeyDown={(event) => {
       if (activeItem && event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         closeDefinition();
       }

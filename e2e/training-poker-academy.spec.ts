@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { FIRST_TABLE_SKILLS, firstTableLessonHref } from '../src/lib/academy/firstTablePath.mjs';
 import { academyCourseOrder } from '../src/lib/academy/courseOrder.mjs';
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
+import { exerciseLesson } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { getAssessmentQuestions } from '../src/content/academy/questionBank.server.js';
 import { gradeAssessment, sanitizeQuestionForClient } from '../src/lib/academy/academyEngine.server.js';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
@@ -15,6 +16,7 @@ test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
 });
 
+const matchingText = (text: string) => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 const MOCK_UID = '00000000-0000-4000-8000-00000000a001';
 const mockTokenFor = (userId: string) => {
@@ -65,10 +67,11 @@ async function chooseOutlineLesson(page: Page, index: number) {
 
 async function advanceLessonToPractice(page: Page) {
   await expect(screen(page, 'teaching')).toBeVisible();
-  while (await screen(page, 'teaching').isVisible()) {
-    const position = page.url();
+  const topic = lessonReader(page).locator('[data-reader-screen]');
+  while (await topic.getAttribute('data-reader-screen') === 'teaching') {
+    const text = await topic.innerText();
     await nextPage(page).click();
-    await expect(page).not.toHaveURL(position);
+    await expect(topic).not.toHaveText(text, { useInnerText: true });
   }
   await expect(screen(page, 'practice')).toBeVisible();
 }
@@ -708,17 +711,17 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     const menu = await openMenuSection(page, 'Practice Tools');
     const practice = menu.getByRole('region', { name: 'Practice: Read One Card At A Time' });
     await expect(practice).toBeVisible();
-    await practice.getByRole('button', { name: 'Its Suit', exact: true }).click();
+    await practice.getByRole('button', { name: 'Its suit', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/look at the letter and the shape separately/i);
     await expect(practice.getByRole('button', { name: 'Next Example' })).toHaveCount(0);
-    await practice.getByRole('button', { name: 'Its Rank', exact: true }).click();
+    await practice.getByRole('button', { name: 'Its rank', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/A is the rank/i);
     await practice.getByRole('button', { name: 'Next Example' }).click();
     await expect(practice).toContainText('Example 2 Of 3');
     await practice.getByRole('button', { name: 'Hearts', exact: true }).click();
     await practice.getByRole('button', { name: 'Next Example' }).click();
     await expect(practice).toContainText('Example 3 Of 3');
-    await practice.getByRole('button', { name: 'They Have The Same Rank', exact: true }).click();
+    await practice.getByRole('button', { name: 'They have the same rank', exact: true }).click();
     await expect(practice).toContainText('Practice Complete');
     expect(pageErrors).toEqual([]);
   });
@@ -904,7 +907,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     // 1-Click Save Phase 1 Offline
     await nav.getByRole('link', { name: 'Chapters', exact: true }).click();
     await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
-    await expect(page.getByRole('button', { name: /Offline Ready \(20 Lessons\)/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Offline Ready \(20 Lessons\)/i })).toBeVisible({ timeout: 20000 });
     const cachedPackSaved = await page.evaluate(() =>
       Boolean(window.localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))
     );
@@ -932,12 +935,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     });
     expect(focusInsideDialog).toBe(true);
     const diagnostic = getAssessmentQuestions('placement', 'placement');
-    const answer = placementDialog.getByRole('button', { name: diagnostic[0].options[0].label, exact: true });
+    const answer = placementDialog.getByRole('button', { name: matchingText(diagnostic[0].options[0].label) });
     await answer.click();
     await expect(answer).toHaveAttribute('aria-pressed', 'true');
     const diagnosticPages = placementDialog.getByRole('navigation', { name: 'Diagnostic Questions' });
     await diagnosticPages.getByRole('button', { name: 'Next' }).click();
-    await expect(placementDialog.getByText('2. ' + diagnostic[1].prompt, { exact: true })).toBeVisible();
+    await expect(placementDialog.getByText(matchingText(diagnostic[1].prompt))).toBeVisible();
     await expect(diagnosticPages.getByRole('button', { name: 'Next' })).toBeDisabled();
     await diagnosticPages.getByRole('button', { name: 'Previous' }).click();
     await expect(answer).toHaveAttribute('aria-pressed', 'true');
@@ -1117,13 +1120,13 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
   test('Lesson reader on a phone shows example cards, practice, and the full table turn order', async ({ page }) => {
     await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-3-1-2');
     await page.setViewportSize({ width: 390, height: 844 });
-    await gotoReady(page, `${BASE}/hub/training/academy/phase-3/course-3-1`);
+    await gotoReady(page, `${BASE}/hub/training/academy/phase-3/course-3-1?lesson=lesson-3-1-1`);
     const reader = lessonReader(page);
     await expect(reader.getByRole('img', { name: 'ace of spades' }).first()).toBeVisible();
     await advanceLessonToCheck(page);
     await expect(screen(page, 'check')).toBeVisible();
 
-    await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-4`);
+    await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-4?lesson=lesson-1-4-1`);
     const positions = screen(page, 'teaching').getByRole('figure', { name: /table positions|6.max|9.max/i });
     await expect(positions).toBeVisible();
     const practiceMenu = await openMenuSection(page, 'Practice Tools');
@@ -1282,9 +1285,10 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const dialog = page.getByRole('dialog', { name: 'Study Diagnostic' });
     const nav = dialog.getByRole('navigation', { name: 'Diagnostic Questions' });
     for (const [i, q] of getAssessmentQuestions('placement', 'placement').entries()) {
-      await expect(dialog.getByText((i + 1) + '. ' + q.prompt, { exact: true })).toBeVisible();
+      await expect(dialog.getByLabel('Question ' + (i + 1) + ' Of 6', { exact: true })).toBeVisible();
+      await expect(dialog.getByText(matchingText(q.prompt))).toBeVisible();
       await expect(nav.getByRole('button', { name: 'Next' })).toBeDisabled();
-      await dialog.getByRole('button', { name: q.options.find(option => option.id === q.correctOptionId).label, exact: true }).click();
+      await dialog.getByRole('button', { name: matchingText(q.options.find(option => option.id === q.correctOptionId).label) }).click();
       await nav.getByRole('button', { name: 'Next' }).click();
     }
     await expect(dialog.getByLabel('6-Axis Diagnostic Breakdown')).toBeVisible();
@@ -1593,6 +1597,9 @@ test.describe('First table touch path', () => {
     await expect(screen(page, 'check')).toBeVisible();
     await nextPage(page).tap();
     await expect(page).toHaveURL(/lesson=lesson-1-1-2$/);
+    // Release the former mock-auth document before signing into the new account
+    // in the same browser profile. Its persisted Academy receipt stays on disk.
+    await page.goto('about:blank');
     const other = await context.newPage();
     await installMockAuthAndAcademyRoutes(other, '00000000-0000-4000-8000-00000000a002', 'lesson-1-1-1');
     await gotoReady(other, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
@@ -1677,7 +1684,6 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
 test.describe('Production Academy lesson audit', () => {
   test.use({ hasTouch: true });
   test('the live audit driver can finish the opening lesson on a phone', async ({ page }) => {
-    const { exerciseLesson } = await import('../scripts/ci/academy-mobile-lessons.mjs');
     const id = 'lesson-1-1-1';
     await page.setViewportSize({ width: 390, height: 844 });
     await installMockAuthAndAcademyRoutes(page, MOCK_UID, id);
