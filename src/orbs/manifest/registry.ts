@@ -76,7 +76,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#86daff',
     label: 'Poker Academy',
     gradient: ['#087cfa', '#002b68'],
-    imageUrl: '/cards/poker-academy.webp',
+    imageUrl: '/cards/poker-academy.webp?v=graduate-black-chips-v1',
     description: 'ZERO TO HERO POKER COURSE - 100 LESSONS, 52 CLUB ARENA VIDEOS & LIVE PRACTICE',
   },
   {

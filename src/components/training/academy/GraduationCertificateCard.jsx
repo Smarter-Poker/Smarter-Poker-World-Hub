@@ -52,6 +52,7 @@ const DIPLOMA_PRINT_CSS = `
 export default function GraduationCertificateCard({
   certificate,
   publicReadOnlyView = false,
+  showStandaloneActions = true,
 }) {
   const [copied, setCopied] = useState(false);
   const [prefs] = useAcademyPrefs();
@@ -148,7 +149,7 @@ export default function GraduationCertificateCard({
       </div>
 
       <div className="sp-academy-diploma-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <button
+        {showStandaloneActions && <button
           type="button"
           onClick={handlePrintDiploma}
           style={{
@@ -168,9 +169,9 @@ export default function GraduationCertificateCard({
         >
           <Printer size={15} aria-hidden="true" />
           <span>Print Diploma</span>
-        </button>
+        </button>}
 
-        <button
+        {showStandaloneActions && <button
           type="button"
           onClick={copyLink}
           style={{
@@ -190,9 +191,9 @@ export default function GraduationCertificateCard({
         >
           {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
           <span>{copied ? 'Verification Link Copied' : 'Copy Verification Link'}</span>
-        </button>
+        </button>}
 
-        <Link
+        {showStandaloneActions && <Link
           href={verifyPath}
           style={{
             minHeight: 44,
@@ -211,7 +212,7 @@ export default function GraduationCertificateCard({
         >
           <Award size={15} aria-hidden="true" />
           <span>Public Certificate Page</span>
-        </Link>
+        </Link>}
 
         <Link
           href={`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`}
@@ -233,7 +234,7 @@ export default function GraduationCertificateCard({
           <ExternalLink size={14} aria-hidden="true" />
         </Link>
 
-        {publicReadOnlyView ? (
+        {showStandaloneActions && (publicReadOnlyView ? (
           <Link
             href="/hub/training/academy"
             style={{
@@ -282,7 +283,7 @@ export default function GraduationCertificateCard({
             <span>Start First 20 Hands In Club Arena</span>
             <ExternalLink size={14} aria-hidden="true" />
           </a>
-        )}
+        ))}
       </div>
     </div>
   );

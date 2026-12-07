@@ -29,6 +29,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
@@ -350,31 +351,21 @@ export default function VerifyAcademyCertificatePage({
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
         <main
           id="main"
-          style={{
-            padding: '24px 16px',
-            paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
-            color: '#F1F5F9',
-            display: 'grid',
-            gap: 18,
-          }}
+          className={`smarterdesign ${styles.page}`}
         >
           <AcademyCourseNav compact />
-          <BankrollImageHeader art="training-achievements" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
+          <BankrollImageHeader art="training-achievements" parent="Poker Academy" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
           {loading && (
-            <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
+            <div role="status" className={`sd-panel ${styles.status}`}>
               <Loader2 size={24} aria-hidden="true" />
               <p>Verifying Certificate {code}...</p>
             </div>
           )}
 
           {!loading && error && (
-            <div
+            <div className="sd-panel" role="status"
               style={{
-                padding: 20,
-                borderRadius: 8,
-                background: 'rgba(59, 130, 246, 0.12)',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
                 display: 'flex',
                 gap: 12,
                 alignItems: 'flex-start',
@@ -390,19 +381,12 @@ export default function VerifyAcademyCertificatePage({
 
           {!loading && certificate && (
             <>
-              <GraduationCertificateCard certificate={certificate} publicReadOnlyView />
+              <GraduationCertificateCard certificate={certificate} publicReadOnlyView showStandaloneActions={false} />
 
               {/* Keep the common save action visible and group optional sharing routes. */}
-              <section
+              <section className="sd-panel"
                 aria-label="Credential Actions And Sharing"
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  background: '#06101F',
-                  border: '1px solid rgba(0, 212, 255, 0.32)',
-                  display: 'grid',
-                  gap: 12,
-                }}
+                style={{ display: 'grid', gap: 12 }}
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ display: 'grid', gap: 3 }}>
@@ -416,7 +400,14 @@ export default function VerifyAcademyCertificatePage({
                   href={downloadDiplomaUrl}
                   download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
                   className="sd-button sd-primary"
-                  style={{ minHeight: 48, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 16px', textDecoration: 'none' }}
+                  style={{
+                    minHeight: 48,
+                    justifySelf: 'start',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '0 16px',
+                  }}
                 >
                   <Download size={15} aria-hidden="true" />
                   <span>Download Certificate</span>
@@ -433,13 +424,7 @@ export default function VerifyAcademyCertificatePage({
                     style={{
                       minHeight: 48,
                       padding: '0 16px',
-                      borderRadius: 6,
-                      border: 'none',
-                      background: sharedDiploma ? '#4ADE80' : '#00D4FF',
-                      color: '#06101F',
-                      fontWeight: 800,
                       fontSize: 13,
-                      cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -465,17 +450,7 @@ export default function VerifyAcademyCertificatePage({
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: copiedLink
-                        ? '1px solid #4ADE80'
-                        : '1px solid rgba(56, 189, 248, 0.42)',
-                      background: copiedLink
-                        ? 'rgba(74, 222, 128, 0.16)'
-                        : 'rgba(56, 189, 248, 0.12)',
-                      color: copiedLink ? '#86EFAC' : '#BAE6FD',
-                      fontWeight: 800,
                       fontSize: 13,
-                      cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -485,20 +460,14 @@ export default function VerifyAcademyCertificatePage({
                     <span>{copiedLink ? 'Copied!' : 'Copy Verification Link'}</span>
                   </button>
 
-                  <a
+                  <a className="sd-button"
                     href={shareToXUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(148, 163, 184, 0.35)',
-                      background: '#0B1220',
-                      color: '#F8FAFC',
-                      fontWeight: 700,
                       fontSize: 13,
-                      textDecoration: 'none',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -508,20 +477,14 @@ export default function VerifyAcademyCertificatePage({
                     <span>Share To X</span>
                   </a>
 
-                  <a
+                  <a className="sd-button"
                     href={linkedInUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(56, 189, 248, 0.4)',
-                      background: 'rgba(14, 165, 233, 0.16)',
-                      color: '#E0F2FE',
-                      fontWeight: 700,
                       fontSize: 13,
-                      textDecoration: 'none',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -537,13 +500,7 @@ export default function VerifyAcademyCertificatePage({
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(148, 163, 184, 0.3)',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      color: '#E2E8F0',
-                      fontWeight: 700,
                       fontSize: 13,
-                      cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -557,13 +514,9 @@ export default function VerifyAcademyCertificatePage({
               </section>
 
               {/* Inline Scannable Verification QR Code Panel */}
-              <section
+              <section className="sd-panel"
                 aria-label="Scannable Verification QR Code"
                 style={{
-                  padding: 18,
-                  borderRadius: 8,
-                  background: '#0B1220',
-                  border: '1px solid rgba(148, 163, 184, 0.24)',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -621,24 +574,16 @@ export default function VerifyAcademyCertificatePage({
             aria-label="Next Steps After Graduation"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
               gap: 14,
               marginTop: 4,
             }}
           >
-            <div
-              style={{
-                padding: 18,
-                borderRadius: 8,
-                background: 'rgba(74, 222, 128, 0.08)',
-                border: '1px solid rgba(74, 222, 128, 0.36)',
-                display: 'grid',
-                gap: 10,
-                alignContent: 'space-between',
-              }}
+            <div className={`sd-panel ${styles.destination}`}
+              style={{ display: 'grid', gap: 10, alignContent: 'space-between' }}
             >
               <div style={{ display: 'grid', gap: 6 }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#86EFAC', fontWeight: 800, fontSize: 13 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: 'var(--sd-ice)', fontWeight: 800, fontSize: 13 }}>
                   <Trophy size={16} aria-hidden="true" />
                   <span>{"King's Club Free Play Tables"}</span>
                 </div>
@@ -649,17 +594,12 @@ export default function VerifyAcademyCertificatePage({
                   Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables In Club Arena.
                 </p>
               </div>
-              <a
+              <a className="sd-button sd-primary"
                 href="/hub/club-arena"
                 style={{
                   minHeight: 48,
                   padding: '0 14px',
-                  borderRadius: 6,
-                  background: '#4ADE80',
-                  color: '#06101F',
-                  fontWeight: 800,
                   fontSize: 13,
-                  textDecoration: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -670,12 +610,8 @@ export default function VerifyAcademyCertificatePage({
               </a>
             </div>
 
-            <div
+            <div className={`sd-panel ${styles.destination}`}
               style={{
-                padding: 18,
-                borderRadius: 8,
-                background: 'rgba(0, 212, 255, 0.08)',
-                border: '1px solid rgba(0, 212, 255, 0.34)',
                 display: 'grid',
                 gap: 10,
                 alignContent: 'space-between',
@@ -693,17 +629,12 @@ export default function VerifyAcademyCertificatePage({
                   Go From Complete Beginner To Confident Table Regular With 100 Interactive Lessons, 10 Felt Labs, And A Verified Graduation Diploma.
                 </p>
               </div>
-              <Link
+              <Link className="sd-button sd-primary"
                 href="/hub/training/academy"
                 style={{
                   minHeight: 48,
                   padding: '0 14px',
-                  borderRadius: 6,
-                  background: '#00D4FF',
-                  color: '#06101F',
-                  fontWeight: 800,
                   fontSize: 13,
-                  textDecoration: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',

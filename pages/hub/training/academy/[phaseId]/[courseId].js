@@ -1,3 +1,4 @@
+import { SUPPORTED_LAB_OVERRIDES } from '../../../../../src/lib/academy/courseContinuation.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - INTERACTIVE COURSE & LESSON PLAYER
  * ═══════════════════════════════════════════════════════════════════════════
@@ -28,13 +29,13 @@ import {
   ShieldCheck,
   Target,
 } from 'lucide-react';
+import { SD_HEADER_HELP_ICON } from '../../../../../src/components/smarterdesign/headerHelp';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   recordGuestLessonPreview,
-  saveLastVisited,
   syncGuestProgressToAccount,
 } from '../../../../../src/lib/academy/academyPrefs';
 import {
@@ -45,11 +46,13 @@ import {
   queueOfflineLessonCompletion,
   saveAcademyProgressCache,
 } from '../../../../../src/lib/academy/offlineCache';
+import { hydrateAcademyStudyNotes, saveLastVisitedForReader } from '../../../../../src/lib/academy/studyNotesSync';
 import { courseLabRun } from '../../../../../src/lib/academy/courseLabResult.mjs';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import {
   ACADEMY_PROVENANCE,
   ALL_COURSES,
+  ALL_LESSONS,
   GOAL_TRACKS,
   getCourseById,
   getPhaseById,
@@ -100,19 +103,7 @@ const PHASE_KICKOFF_VIDEO_SLUGS = Object.freeze({
 // also imports framer-motion, which this page would then ship without using.
 const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 
-const COURSE_PLAYER_STYLES = `
-  .sp-academy-course-main button:focus-visible,
-  .sp-academy-course-main a:focus-visible {
-    outline: 2px solid #00D4FF;
-    outline-offset: 2px;
-  }
 
-`;
-
-const SUPPORTED_LAB_OVERRIDES = Object.freeze({
-  'plo-variant-trap': 'PLO 2-Card Trap & Bomb Pot Lab',
-  'villain-story': '3-Street Villain Story Hand-Reading Lab',
-});
 
 const PHASE5_GOAL_TRACK_COACHING = Object.freeze({
   live_cash: {
@@ -191,7 +182,7 @@ export default function AcademyCoursePlayerPage({
   const [labCompletedLocal, setLabCompletedLocal] = useState(false);
   const [shieldActivated, setShieldActivated] = useState(false);
   const [playlistMode, setPlaylistMode] = useState(false);
-  const syncedCourseIdRef = useRef(courseId);
+  const helpRef = useRef(null);
   const labRequestRef = useRef(0);
   const lastViewedLesson = useRef(null);
   const recordLessonView = useCallback((lessonId) => {
@@ -371,7 +362,6 @@ export default function AcademyCoursePlayerPage({
 
   // Reset tab & transient status cleanly whenever switching courses (or honoring ?tab=lab deep link)
   useEffect(() => {
-    syncedCourseIdRef.current = courseId;
     setActiveTab(queryTab === 'lab' ? 'lab' : 'lesson');
     setStatusMsg('');
     setLabStatusMsg('');
@@ -411,32 +401,37 @@ export default function AcademyCoursePlayerPage({
     };
   }, [phase?.id, activeLessonMeta?.id, ssrLessons, clientLessonMap]);
 
-  // Exact "Resume Where You Left Off" persistence (never persist stale tab: 'lab' across course transitions)
+  // Selecting a locked lesson must not replace the last page the reader could open.
+  const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
+  const phaseLocked = phase?.number > highestUnlockedPhase;
+  const isFreePreview = Boolean(activeLessonMeta?.previewFree);
+  const requiresLogin = !authUser?.id && !isFreePreview;
+  const effectiveLabId = labOverrideId || course?.labId;
+
   useEffect(() => {
-    if (!phase?.id || !course?.id) return;
-    const isSyncedCourse = syncedCourseIdRef.current === course.id;
-    const safeTab = isSyncedCourse
-      ? activeTab
-      : queryTab === 'lab'
-        ? 'lab'
-        : 'lesson';
-    saveLastVisited({
+    if (!router.isReady || !activeLessonMeta || phase?.id !== course?.phaseId) return;
+    const routeTab = queryTab === 'lab' ? 'lab' : 'lesson';
+    if (activeTab !== routeTab) return;
+    if (activeTab === 'lab' ? !effectiveLabId : phaseLocked || requiresLogin) return;
+    if (queryLesson && course.lessons.some(lesson => lesson.id === queryLesson) && queryLesson !== activeLessonMeta.id) return;
+    if ((getAuthUser()?.id || null) !== (authUser?.id || null)) return;
+    saveLastVisitedForReader({
       phaseId: phase.id,
       courseId: course.id,
-      lessonId: activeLessonMeta?.id,
-      lessonTitle: activeLessonMeta?.title,
+      lessonId: activeLessonMeta.id,
+      lessonTitle: activeLessonMeta.title,
       courseTitle: course.title,
-      tab: safeTab,
-    });
-  }, [
-    phase?.id,
-    course?.id,
-    course?.title,
-    activeLessonMeta?.id,
-    activeLessonMeta?.title,
-    activeTab,
-    queryTab,
-  ]);
+      tab: activeTab,
+      labId: activeTab === 'lab' ? effectiveLabId : undefined,
+    }, authUser?.id);
+    // LessonCanvas hydrates study notes for lessons. Labs also need their visit synced.
+    if (activeTab === 'lab' && authUser?.id) {
+      hydrateAcademyStudyNotes({
+        userId: authUser.id, authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken,
+      }).catch(() => {});
+    }
+  }, [authUser?.id, router.isReady, phase?.id, course, activeLessonMeta, activeTab, queryTab,
+    queryLesson, effectiveLabId, phaseLocked, requiresLogin]);
 
   // Track in-lesson scroll reading progress for the in-flow hairline progress bar
   useEffect(() => {
@@ -486,13 +481,10 @@ export default function AcademyCoursePlayerPage({
     );
   }
 
-  const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
   const activeGoalTrackMeta = GOAL_TRACKS.find((t) => t.id === goalTrack) || GOAL_TRACKS[0];
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
   const courseQuizId = course.quizId || course.id;
-  const phaseLocked = phase.number > highestUnlockedPhase;
-  const effectiveLabId = labOverrideId || course.labId;
   const effectiveLabTitle =
     (labOverrideId && SUPPORTED_LAB_OVERRIDES[labOverrideId]) || course.labTitle;
   const canOpenLabPreview = Boolean(effectiveLabId) && activeTab === 'lab';
@@ -524,8 +516,7 @@ export default function AcademyCoursePlayerPage({
   );
   const courseGlobalIdx = ALL_COURSES.findIndex((c) => c.id === course.id);
   const nextCourseMeta = courseGlobalIdx >= 0 ? ALL_COURSES[courseGlobalIdx + 1] || null : null;
-  const isFreePreview = Boolean(activeLessonMeta.previewFree);
-  const requiresLogin = !authUser?.id && !isFreePreview;
+  const academyPage = ALL_LESSONS.findIndex(lesson => lesson.id === activeLessonMeta.id) + 1;
   const firstTableIndex = router.query.path === 'first-table' && activeTab === 'lesson'
     ? FIRST_TABLE_SKILLS.findIndex(skill => skill.id === activeLessonMeta.id) : -1;
   const firstTableSkill = FIRST_TABLE_SKILLS[firstTableIndex];
@@ -774,29 +765,37 @@ export default function AcademyCoursePlayerPage({
       />
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
-        <style dangerouslySetInnerHTML={{ __html: COURSE_PLAYER_STYLES }} />
         <main
           id="main"
-          className="sp-academy-course-main smarterdesign"
+          className={`sp-academy-course-main smarterdesign ${lessonStyles.coursePage}`}
           data-training-authority={ACADEMY_PROVENANCE.authority}
-          style={{
-            padding: '20px 16px',
-            paddingBottom: 'max(90px, env(safe-area-inset-bottom))',
-            color: '#F1F5F9',
-            display: 'grid',
-            gap: 18,
-          }}
         >
           <AcademyCourseNav current="course" compact />
-          <section className={lessonStyles.lessonOrientation} aria-label="How to begin this lesson">
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              <span>Phase {phase.number} · Course {course.number}</span>
-              <span>·</span>
-              <span>Goal Track: {activeGoalTrackMeta.shortName || activeGoalTrackMeta.name}</span>
+          <section className={`sd-masthead ${lessonStyles.lessonOrientation}`} aria-label="How to begin this lesson">
+            <div className={lessonStyles.orientationCopy}>
+              <p className={lessonStyles.breadcrumb}>Poker Academy <span>/</span> Phase {phase.number} · Course {course.number}</p>
+              <h1>{course.title}</h1>
+              {course.subtitle && <p className={lessonStyles.courseSubtitle}>{course.subtitle}</p>}
+              <strong className={lessonStyles.pageMarker}>
+                {activeTab === 'lab'
+                  ? 'Interactive Mini-Lab'
+                  : `Page ${academyPage} Of ${ALL_LESSONS.length}`}
+              </strong>
+              <div className={lessonStyles.studyMeta}>
+                <span>Start Here · Lesson {activeLessonNumber} Of {course.lessons.length} · {activeLessonMeta?.durationMin || 4} Min</span>
+                <span>Goal Track: {activeGoalTrackMeta.shortName || activeGoalTrackMeta.name}</span>
+              </div>
             </div>
-            <h1>{course.title}</h1>
-            <strong>Start Here · Lesson {activeLessonNumber} Of {course.lessons.length} · {activeLessonMeta?.durationMin || 4} Min</strong>
-            <span>Follow The Lessons In Order. Learn One Idea, Practice It, Then Check What You Learned.</span>
+            <button type="button" className="sd-header-help" data-focus-custom="" aria-label="Open Lesson Help"
+              aria-controls="academy-reader-help" onClick={() => {
+                if (helpRef.current) {
+                  helpRef.current.open = true;
+                  helpRef.current.querySelector('summary')?.focus();
+                }
+              }}>
+              <img src={SD_HEADER_HELP_ICON} width="36" height="36" alt="" />
+            </button>
+            <p className={lessonStyles.orientationHint}>Learn One Idea, Practice It, Then Check What You Learned.</p>
           </section>
 
           {phase.number === 5 && (
@@ -874,36 +873,14 @@ export default function AcademyCoursePlayerPage({
             <div
               role="tablist"
               aria-label="Course Study And Mini-Lab Mode"
-              style={{
-                display: 'inline-flex',
-                flexWrap: 'wrap',
-                gap: 6,
-                padding: 4,
-                borderRadius: 8,
-                background: '#06101F',
-                border: '1px solid rgba(0, 212, 255, 0.32)',
-                justifySelf: 'start',
-              }}
+              className={lessonStyles.modeTabs}
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'lesson'}
                 onClick={() => selectTab('lesson')}
-                style={{
-                  minHeight: 44,
-                  padding: '0 16px',
-                  borderRadius: 6,
-                  border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid transparent',
-                  background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.18)' : 'transparent',
-                  color: activeTab === 'lesson' ? '#F8FAFC' : '#CBD5E1',
-                  fontSize: 13,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
+                className={`sd-button ${activeTab === 'lesson' ? 'sd-primary' : ''}`}
               >
                 <BookOpen size={15} color="#00D4FF" aria-hidden="true" />
                 <span>Lesson</span>
@@ -913,20 +890,7 @@ export default function AcademyCoursePlayerPage({
                 role="tab"
                 aria-selected={activeTab === 'lab'}
                 onClick={() => selectTab('lab')}
-                style={{
-                  minHeight: 44,
-                  padding: '0 16px',
-                  borderRadius: 6,
-                  border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid transparent',
-                  background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.18)' : 'transparent',
-                  color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
-                  fontSize: 13,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
+                className={`sd-button ${activeTab === 'lab' ? 'sd-primary' : ''}`}
               >
                 <Gamepad2 size={15} color="#4ADE80" aria-hidden="true" />
                 <span>Interactive Mini-Lab{effectiveLabTitle ? `: ${effectiveLabTitle}` : ''}</span>
@@ -936,7 +900,7 @@ export default function AcademyCoursePlayerPage({
               </button>
             </div>
           )}
-          <details className={`${lessonStyles.disclosure} ${lessonStyles.lessonHelp}`}>
+          <details id="academy-reader-help" ref={helpRef} className={`${lessonStyles.disclosure} ${lessonStyles.lessonHelp}`}>
             <summary>Need Help?</summary>
             <div>
               <p>Read The Example First, Then Choose Practice And Check Below. Answer The Check To Continue To The Next Lesson.</p>
@@ -944,68 +908,22 @@ export default function AcademyCoursePlayerPage({
             </div>
           </details>
           <div className={lessonStyles.unitControls}>
-            <div>
+            <div className={lessonStyles.courseMeter}>
               <div>
-                {offlinePack && (
-                  <span
-                    data-offline-ready="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '3px 9px',
-                      borderRadius: 6,
-                      background: 'rgba(74, 222, 128, 0.14)',
-                      border: '1px solid rgba(74, 222, 128, 0.42)',
-                      color: '#86EFAC',
-                      fontSize: 12,
-                      fontWeight: 800,
-                    }}
-                  >
-                    <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" />
-                    <span>Offline Ready</span>
-                  </span>
-                )}
+                <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
+                <strong>{coursePct}%</strong>
               </div>
-
-              {activeTab === 'lab' && <button type="button" className="sd-button"
-                onClick={() => selectTab('lesson', { scrollTop: true })}>Return To The Lesson</button>}
-              {/* Course Progress Bar */}
-              <div style={{ marginBottom: 12, maxWidth: 460 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', marginBottom: 4 }}>
-                  <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
-                  <strong style={{ color: coursePct === 100 ? '#4ADE80' : '#00D4FF' }}>{coursePct}%</strong>
-                </div>
-                <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${coursePct}%`, background: coursePct === 100 ? '#4ADE80' : '#00D4FF', transition: 'width 0.25s ease' }} />
-                </div>
-              </div>
-
+              <progress aria-label="Completed Lessons In This Course" value={doneInCourse} max={course.lessons.length} />
             </div>
-
-            {/* In-Lesson Reading Progress Hairline Bar (In-Flow, 3px Cyan) */}
-            <div
-              role="progressbar"
-              aria-label="Lesson And Lab Reading Progress"
-              aria-valuenow={readingHairlinePct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              style={{
-                margin: 0,
-                width: '100%',
-                height: 3,
-                background: 'rgba(0, 212, 255, 0.14)',
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  height: '100%',
-                  width: `${readingHairlinePct}%`,
-                  background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 65%, #4ADE80 100%)',
-                  transition: 'width 0.18s ease-out',
-                }}
-              />
+            {offlinePack && <span className={lessonStyles.offline} data-offline-ready="true">
+              <ShieldCheck size={16} aria-hidden="true" />Offline Ready
+            </span>}
+            {activeTab === 'lab' && <button type="button" className="sd-button"
+              onClick={() => selectTab('lesson', { scrollTop: true })}>Return To The Lesson</button>}
+            <div role="progressbar" aria-label="Lesson And Lab Reading Progress"
+              aria-valuenow={readingHairlinePct} aria-valuemin={0} aria-valuemax={100}
+              className={lessonStyles.readingProgress}>
+              <div style={{ width: `${readingHairlinePct}%` }} />
             </div>
           </div>
 
@@ -1115,7 +1033,7 @@ export default function AcademyCoursePlayerPage({
             </section>
           )}
           {phaseLocked && !canOpenLabPreview && (!authUser?.id || progress?.enrollment) && (
-            <div style={{ padding: 24, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)' }}>
+            <div className="sd-panel">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#93C5FD', fontWeight: 800, fontSize: 15 }}>
                 <Lock size={18} aria-hidden="true" />
                 <span>Phase {phase.number} Lessons &amp; Exams Are Currently Locked</span>
@@ -1310,21 +1228,7 @@ export default function AcademyCoursePlayerPage({
               {/* Syllabus Selector */}
               <details className={lessonStyles.courseOutline}>
                 <summary>Course Outline · {course.lessons.length} Lessons</summary>
-                <aside
-                  aria-label="Course lessons"
-                  style={{
-                    padding: 14,
-                    borderRadius: 8,
-                    background: 'rgba(15, 23, 42, 0.72)',
-                    border: '1px solid rgba(148, 163, 184, 0.16)',
-                    display: 'grid',
-                    gap: 8,
-                    maxWidth: 360,
-                  }}
-                >
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', padding: '0 4px' }}>
-                  Course {course.number} Syllabus
-                </div>
+                <aside aria-label="Course lessons" className={lessonStyles.syllabus}>
                 {course.lessons.map((l, idx) => {
                   const selected = activeTab === 'lesson' && l.id === activeLessonMeta.id;
                   const done = completedSet.has(l.id);
@@ -1336,26 +1240,13 @@ export default function AcademyCoursePlayerPage({
                       aria-pressed={selected}
                       aria-current={selected ? 'step' : undefined}
                       onClick={() => selectLesson(l.id, { scrollTop: true })}
-                      style={{
-                        minHeight: 48,
-                        padding: '10px 12px',
-                        borderRadius: 8,
-                        border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.14)',
-                        background: selected ? 'rgba(0, 212, 255, 0.14)' : 'rgba(255,255,255,0.02)',
-                        color: '#F1F5F9',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 8,
-                      }}
                     >
                       {done ? (
                         <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                       ) : (
-                        <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', minWidth: 18 }}>{idx + 1}.</span>
+                        <span className={lessonStyles.lessonIndex}>{idx + 1}.</span>
                       )}
-                      <span style={{ fontSize: 13, lineHeight: 1.35, fontWeight: selected ? 700 : 500 }}>
+                      <span>
                         {l.title}
                       </span>
                     </button>
@@ -1447,7 +1338,7 @@ export default function AcademyCoursePlayerPage({
                     </AcademyWidgetErrorBoundary>
                   </div>
                 ) : requiresLogin ? (
-                  <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+                  <div className="sd-panel">
                     {firstTableSkill && <Link href={FIRST_TABLE_HOME}>← Back To The Five Skills</Link>}
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>

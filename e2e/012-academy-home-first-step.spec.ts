@@ -41,3 +41,31 @@ test('Academy home presents one first lesson and keeps other destinations option
   await page.getByRole('button', { name: 'Chapter 2 Table Rules' }).click();
   await expect(page.locator('#academy-chapter h3')).toHaveText('Table Rules');
 });
+
+test('a reader jumps by page number and returns to their actual last lesson', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/hub/poker-academy');
+  await expect(page.getByRole('heading', { name: 'Course Overview' })).toBeVisible();
+  const jump = page.getByRole('region', { name: 'Jump To Page' });
+  const input = jump.getByLabel('Page Number');
+  for (const value of ['0', '1.5', '101', 'abc']) {
+    await input.fill(value);
+    await input.press('Enter');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(page).toHaveURL(/\/hub\/poker-academy$/);
+  }
+  await input.fill('100');
+  await expect(jump).toContainText('Page 100');
+  await expect(jump).toContainText('Chapter 5');
+  await input.fill('2');
+  await expect(jump).toContainText('How a Hand Is Won');
+  await input.press('Enter');
+  await expect(page).toHaveURL(/course-1-1\?lesson=lesson-1-1-2$/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').lessonId)).toBe('lesson-1-1-2');
+  await page.goto('/hub/poker-academy');
+  await expect(page.getByText('Last Opened', { exact: true })).toBeVisible();
+  await expect(page.getByText('Page 2 Of 100 · Chapter 1')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Continue Learning' })).toHaveAttribute('href', /lesson=lesson-1-1-2$/);
+  await page.getByRole('region', { name: 'Course Overview' }).getByRole('button', { name: /After The Flop/i }).click();
+  await expect(page.locator('#academy-chapter h3')).toHaveText('After The Flop');
+});

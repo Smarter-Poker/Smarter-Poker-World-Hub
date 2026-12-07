@@ -169,6 +169,25 @@ function reconcileStudyNotesOwner(userId) {
   return { ownerChanged: false, ownerId: cleanUserId };
 }
 
+const GUEST_READING_PLACE_KEY = 'sp_academy_guest_reading_place_v1';
+
+export function loadLastVisitedForReader(userId) {
+  const storedOwner = readStoredStudyNotesOwner();
+  if (userId) return !storedOwner || storedOwner === userId ? loadLastVisited() : null;
+  return loadLastVisited(GUEST_READING_PLACE_KEY) || (!storedOwner ? loadLastVisited() : null);
+}
+
+export function saveLastVisitedForReader(entry, userId) {
+  if (userId) {
+    reconcileStudyNotesOwner(userId);
+    return saveLastVisited(entry);
+  }
+  const guestVisit = saveLastVisited(entry, GUEST_READING_PLACE_KEY);
+  // Preserve first-sign-in adoption on devices that have never held account notes.
+  if (guestVisit && !readStoredStudyNotesOwner()) saveLastVisited(guestVisit);
+  return guestVisit;
+}
+
 const TOOL_ID = 'academy-study-notes';
 const RECORD_KEY = 'study_notes_snapshot';
 
@@ -439,6 +458,9 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       };
     }
     const json = await res.json();
+    // An earlier account's response may arrive after the learner changes accounts.
+    const currentOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
+    if (resolvedUserId && currentOwner && resolvedUserId !== currentOwner) return { synced: false };
     const records = Array.isArray(json?.records) ? json.records : [];
     const remoteOwnerCandidate =
       resolvedUserId ||

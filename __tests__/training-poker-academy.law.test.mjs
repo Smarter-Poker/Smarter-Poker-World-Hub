@@ -20,6 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { SUPPORTED_LAB_OVERRIDES } from '../src/lib/academy/courseContinuation.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -1743,7 +1744,12 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   assert.match(read('pages/api/training/academy/lab-run.js'), /villain-story/);
   assert.match(read('pages/api/training/academy/lab-run.js'), /felt-lab-orbit/);
   assert.match(read('src/components/training/academy/AcademyLabArcadeCard.jsx'), /villain-story/);
-  assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /villain-story/);
+  assert.equal(SUPPORTED_LAB_OVERRIDES['villain-story'], '3-Street Villain Story Hand-Reading Lab');
+  assert.ok(SUPPORTED_LAB_OVERRIDES['plo-variant-trap']);
+  const courseReader = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(courseReader, /import \{ SUPPORTED_LAB_OVERRIDES \} from [^;]+courseContinuation\.mjs/);
+  assert.match(courseReader, /Object\.prototype\.hasOwnProperty\.call\(SUPPORTED_LAB_OVERRIDES, queryLab\)/);
+  assert.match(read('src/components/training/academy/AcademyCourseDesk.jsx'), /SUPPORTED_LAB_OVERRIDES\[override\]/);
 
   // 4. Hands-Free Audio Course Playlist & MediaSession in LessonCanvas + Course Player
   const canvasSrc = read('src/components/training/academy/LessonCanvas.jsx');

@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { FOUNDATION_DRILLS } from '../../../../src/lib/academy/foundationPractice.mjs';
 import { FIRST_TABLE_HOME, firstTableLessonHref } from '../../../../src/lib/academy/firstTablePath.mjs';
 import { useRouter } from 'next/router';
+import styles from '../../../../src/components/training/academy/AcademyActivities.module.css';
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
 import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
@@ -110,13 +111,8 @@ export default function FeltLabPage() {
           <main
             id="main"
             data-training-authority={ACADEMY_PROVENANCE.authority}
-            style={{
-              padding: '20px 16px',
-              paddingBottom: 'max(80px, env(safe-area-inset-bottom))',
-              color: '#F1F5F9',
-              display: 'grid',
-              gap: 16,
-            }}
+            className={`smarterdesign ${styles.page}`}
+            style={{ paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}
           >
             <AcademyCourseNav current="practice" compact />
             <BankrollImageHeader
@@ -126,9 +122,9 @@ export default function FeltLabPage() {
               helpContent={<><p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p><AcademySpotReport label="Practice Table" includeLab /></>}
             />
             {guided ? <FoundationPractice /> : <>
-              <div className="practice-entries">
+              <div className={styles.practiceEntries}>
                 {freePractice && <p><strong>Free Practice</strong> · Play At Your Own Pace With Practice Chips.</p>}
-                <details className="guided-practice-option">
+                <details className={`guided-practice-option sd-panel ${styles.guided}`}>
                   <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
                   <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
                   <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
@@ -144,30 +140,23 @@ export default function FeltLabPage() {
               {router.isReady ? (
                 <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} onComplete={loadMastery} />
               ) : (
-                <div role="status" style={{ padding: 24, textAlign: 'center', color: '#94A3B8' }}>
+                <div role="status" className={`sd-panel ${styles.status}`}>
                   Loading Practice Table…
                 </div>
               )}
             </>}
-            <style jsx>{`
-              .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
-              .practice-entries > p {width:100%;margin:0;}
-              .guided-practice-option {width:100%;padding:10px 12px;border:1px solid rgba(134,190,220,.45);border-radius:8px;background:rgba(8,22,34,.72);}
-              .guided-practice-option summary {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;}
-              .guided-practice-option summary span {font-size:.88em;font-weight:500;opacity:.78;}
-              .guided-practice-option p {margin:6px 0 10px;}
-              .practice-entries :global(a) {min-height:44px;}
-            `}</style>
-            <details className="sd-panel">
+            <details className={`sd-panel ${styles.reference}`}>
               <summary style={{ cursor: 'pointer', minHeight: 44, alignContent: 'center', fontWeight: 750 }}>Practice Progress And Reference</summary>
               <p>Score At Least 80% In The Ten-Hand Graduation Match To Earn The Felt Lab Champion Badge.</p>
               {masteryStatus === 'guest' && <p>Sign In To Save Practice Levels To Your Account.</p>}
               {masteryStatus === 'loading' && <p role="status">Loading Saved Progress…</p>}
               {masteryStatus === 'error' && <p role="status">Saved Progress Is Unavailable. <button type="button" className="sd-button" onClick={loadMastery}>Try Again</button></p>}
               {masteryStatus === 'ready' && isChampion && <p><strong>Felt Lab Champion</strong></p>}
-              <ul aria-label="Level progress">
+              <ul className={styles.levels} aria-label="Level progress">
                 {[1, 2, 3, 4, 5].map((level) => (
-                  <li key={level}>Tier {level}{clearedTiers.includes(level) ? ' · Cleared' : ''}</li>
+                  <li key={level} className="sd-metric">
+                    <strong>Tier {level}</strong>{clearedTiers.includes(level) && <small>Cleared</small>}
+                  </li>
                 ))}
               </ul>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
