@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(async ({ context }) => {
+  await installRealtimeSessionGuard(context);
+});
 
 test('a fresh phone opens each Academy destination without starting a lesson', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
