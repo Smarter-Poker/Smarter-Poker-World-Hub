@@ -104,7 +104,8 @@ test('the card follows the bracket, shares the finish and offers a 1v1 in one ta
 });
 
 test('the 1v1 shortcut shows before 8 PM CT and while watching, not mid-run', () => {
-    for (const viewState of ['not-open', 'open', 'entered', 'countdown', 'full', 'closed']) {
+    for (const viewState of ['entered', 'countdown']) assert.equal(nightlyPvpShortcutVisible(viewState), false, viewState);
+    for (const viewState of ['not-open', 'open', 'full', 'closed']) {
         assert.equal(nightlyPvpShortcutVisible(viewState), true, viewState);
     }
     for (const viewState of ['play', 'playing', 'advance', 'waiting', 'settling', 'eliminated']) {

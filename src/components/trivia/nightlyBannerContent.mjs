@@ -70,7 +70,7 @@ export function nightlyBannerContent(event, nowMs) {
             ? 'Open My Run'
             : isLive
                 ? 'Watch Live Bracket'
-                : isFreeFirst
+                : isFreeFirst || hasSeatTicket
                     ? `Enter Free ${dayWord}`
                     : `Enter ${slotName}`,
         dismissible: true,

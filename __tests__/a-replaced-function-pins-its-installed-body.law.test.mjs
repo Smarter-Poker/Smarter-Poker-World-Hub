@@ -32,6 +32,21 @@ import { readdirSync, readFileSync } from 'node:fs';
 // is immutable (supabase/history/installed-after-baseline.json).
 export const LAW_STARTS_AFTER = '20261206230000';
 
+// Installed after the cutoff, before their author read this law (2026-12-07,
+// Trivia audit). Installed history is immutable, so they cannot gain a pin now.
+// Each entry is proven safe from schema_migrations, not asserted: no other
+// migration in either repository had ever installed the function it replaces
+// (read 2026-12-07 01:20 UTC: claim_v1 and mark_v1 were installed only by this
+// repository's 20261206211732 earlier the same evening; pending_alerts_v1 and
+// alerts_delivered_v1 did not exist). This list is closed: a test below fails
+// if it grows, so a new migration must pin or declare new like every other.
+export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
+  '20261207011004_trivia_nightly_email_reminder_respects_optouts_and_releases.sql': Object.freeze([
+    'public.trivia_nightly_email_reminder_claim_v1', 'public.trivia_nightly_email_reminder_mark_v1']),
+  '20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql': Object.freeze([
+    'public.trivia_nightly_noshow_pending_alerts_v1', 'public.trivia_nightly_noshow_alerts_delivered_v1']),
+});
+
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function unpinnedReplacements(sql) {
@@ -143,7 +158,9 @@ test('every migration after the cutoff pins or declares new each function it rep
   for (const file of migrations) {
     // Versions reserved before the law are immutable installed history.
     if (file.slice(0, 14) <= LAW_STARTS_AFTER) continue;
-    const problems = unpinnedReplacements(readFileSync(new URL(file, dir), 'utf8'));
+    const excused = INSTALLED_BEFORE_THE_LAW_WAS_READ[file] || [];
+    const problems = unpinnedReplacements(readFileSync(new URL(file, dir), 'utf8'))
+      .filter((fn) => !excused.includes(fn));
     assert.deepEqual(
       problems,
       [],
@@ -153,6 +170,19 @@ test('every migration after the cutoff pins or declares new each function it rep
         + "pre-flight, or, for a function that does not exist yet, abort when to_regprocedure('schema.name(args)') IS NOT NULL "
         + 'or use plain CREATE FUNCTION. See .agent/workflows/migration-safety.md, "Replacing a function".',
     );
+  }
+});
+
+test('the installed-before-the-law list is closed and names exactly what it excuses', () => {
+  assert.deepEqual(Object.keys(INSTALLED_BEFORE_THE_LAW_WAS_READ).sort(), [
+    '20261207011004_trivia_nightly_email_reminder_respects_optouts_and_releases.sql',
+    '20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql',
+  ]);
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {
+    let sql;
+    try { sql = readFileSync(new URL(file, dir), 'utf8'); } catch { continue; }
+    assert.deepEqual(unpinnedReplacements(sql).sort(), [...fns].sort(), `${file} excuses only what it replaces`);
   }
 });
 

@@ -1197,6 +1197,12 @@
       "installedName": "trivia_daily_earns_nightly_seat"
     },
     {
+      "path": "supabase/migrations/20261207011004_trivia_nightly_email_reminder_respects_optouts_and_releases.sql",
+      "sha256": "25fcf36cafab16eb8b377f5765940b098c6b93e8d6f0ee2ed7ae164416126371",
+      "installedVersion": "20261207011004",
+      "installedName": "trivia_nightly_email_reminder_respects_optouts_and_releases"
+    },
+    {
       "path": "supabase/migrations/20261207005800_training_cache_stamp_hydrates_on_reactivation.sql",
       "sha256": "281cf456b3e761f571e02a99bd48e22e6360dc40e6620d4a35ad2e96f9664199",
       "installedVersion": "20261207005800",

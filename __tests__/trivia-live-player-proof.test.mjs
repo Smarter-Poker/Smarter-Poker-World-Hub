@@ -31,11 +31,14 @@ test('the proof plays through real controls at phone width', () => {
     assert.match(proof, /assert\.equal\(state, 'result'/);
 });
 
-test('nightly mode runs a 100-viewer crowd rehearsal through Round 1 alongside the player', async () => {
-    const job = workflow.slice(workflow.indexOf('  trivia-live:'));
-    assert.match(job, /TRIVIA_CROWD_CLIENTS: '100'/);
-    assert.match(job, /node scripts\/qualification\/triviaCrowd\.mjs/);
-    assert.match(job, /exit \$\(\( live_rc \+ crowd_rc \)\)/);
+test('nightly mode runs a 100-viewer crowd rehearsal in its own job, off the player\'s address', async () => {
+    const crowd = workflow.slice(workflow.indexOf('  trivia-crowd:'));
+    assert.match(crowd, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.trivia_live == 'nightly' \}\}/);
+    assert.match(crowd, /TRIVIA_CROWD_CLIENTS: '100'/);
+    assert.match(crowd, /TRIVIA_CROWD_MAX_WAIT_MINUTES: '25'/);
+    assert.match(crowd, /run: node scripts\/qualification\/triviaCrowd\.mjs/);
+    const live = workflow.slice(workflow.indexOf('  trivia-live:'), workflow.indexOf('  trivia-crowd:'));
+    assert.doesNotMatch(live, /triviaCrowd/);
     const { summarize, percentile } = await import('../scripts/qualification/triviaCrowd.mjs');
     assert.equal(percentile([1, 2, 3, 4, 100], 95), 100);
     const ok = summarize([{ path: '/a', status: 200, ms: 100 }, { path: '/a', status: 429, ms: 5 }], 2, 10);

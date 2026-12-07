@@ -69,7 +69,8 @@ async function main() {
     const tournamentId = event?.tournamentId || null;
     if (process.env.TRIVIA_CROWD_WAIT_FOR_START === '1' && event?.startsAt) {
         const wait = Date.parse(event.startsAt) - Date.now();
-        if (wait > 0 && wait <= 45 * 60 * 1000) {
+        const maxWait = Math.min(45, Number(process.env.TRIVIA_CROWD_MAX_WAIT_MINUTES) || 25) * 60 * 1000;
+        if (wait > 0 && wait <= maxWait) {
             console.log(`crowd waits ${Math.round(wait / 1000)}s for round 1`);
             await new Promise((r) => setTimeout(r, wait));
         }
