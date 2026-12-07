@@ -1,7 +1,11 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { FlaskConical, Loader2 } from 'lucide-react';
-import AcademyInlineVideoButton from '../AcademyInlineVideoButton';
+
+const AcademyInlineVideoButton = dynamic(
+  () => import('../AcademyInlineVideoButton'),
+  { ssr: false }
+);
 
 function LabLoadingFallback() {
   return (

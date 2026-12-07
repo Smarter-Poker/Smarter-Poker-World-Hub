@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import bonusVideos from '../../../content/academy/academyBonusVideos.json';
 import lessonVideos from '../../../content/academy/lessonVideos.json';
-import videoCaptionsEs from '../../../content/academy/videoCaptionsEs.json';
 import {
   buildSpanishVttBlobUrl,
   getClipAssetUrl,
   getWatchedVideoSlugs,
+  loadSpanishCaptionEntry,
   markVideoWatched,
 } from '../../../lib/academy/videoProgress';
 import styles from './AcademyLesson.module.css';
@@ -26,17 +26,26 @@ export default function AcademyInlineVideoButton({
   const [failed, setFailed] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [captionLang, setCaptionLang] = useState('en');
+  const [esEntry, setEsEntry] = useState(null);
   const [esVttUrl, setEsVttUrl] = useState(null);
   const [isWatched, setIsWatched] = useState(() => (clip ? getWatchedVideoSlugs().has(clip.slug) : false));
-
-  const esEntry = clip ? videoCaptionsEs[clip.slug] || null : null;
 
   useEffect(() => {
     setIsOpen(false);
     setFailed(false);
     setCaptionLang('en');
+    setEsEntry(null);
     setIsWatched(clip ? getWatchedVideoSlugs().has(clip.slug) : false);
   }, [slug, clip]);
+
+  useEffect(() => {
+    if (!clip || !isOpen || captionLang !== 'es' || esEntry) return undefined;
+    let cancelled = false;
+    loadSpanishCaptionEntry(clip.slug).then((entry) => {
+      if (!cancelled) setEsEntry(entry);
+    });
+    return () => { cancelled = true; };
+  }, [captionLang, clip, esEntry, isOpen]);
 
   useEffect(() => {
     if (!clip || typeof window === 'undefined') return undefined;

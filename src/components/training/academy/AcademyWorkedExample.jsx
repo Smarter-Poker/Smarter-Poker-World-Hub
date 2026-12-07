@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import clips from '../../../content/academy/lessonVideos.json';
-import videoCaptionsEs from '../../../content/academy/videoCaptionsEs.json';
 import {
   buildSpanishVttBlobUrl,
   getClipAssetUrl,
   getWatchedVideoSlugs,
+  loadSpanishCaptionEntry,
   markVideoWatched,
 } from '../../../lib/academy/videoProgress';
 import styles from './AcademyLesson.module.css';
@@ -16,13 +16,26 @@ function LessonVideo({ clip }) {
   const [failed, setFailed] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [captionLang, setCaptionLang] = useState('en');
+  const [esEntry, setEsEntry] = useState(null);
   const [esVttUrl, setEsVttUrl] = useState(null);
   const [isWatched, setIsWatched] = useState(() => getWatchedVideoSlugs().has(clip.slug));
 
-  const esEntry = videoCaptionsEs[clip.slug] || null;
   const mp4Url = getClipAssetUrl(clip.slug, 'mp4');
   const webpUrl = getClipAssetUrl(clip.slug, 'webp');
   const enVttUrl = getClipAssetUrl(clip.slug, 'vtt');
+
+  useEffect(() => {
+    setEsEntry(null);
+  }, [clip.slug]);
+
+  useEffect(() => {
+    if (captionLang !== 'es' || esEntry) return undefined;
+    let cancelled = false;
+    loadSpanishCaptionEntry(clip.slug).then((entry) => {
+      if (!cancelled) setEsEntry(entry);
+    });
+    return () => { cancelled = true; };
+  }, [captionLang, clip.slug, esEntry]);
 
   useEffect(() => {
     setIsWatched(getWatchedVideoSlugs().has(clip.slug));

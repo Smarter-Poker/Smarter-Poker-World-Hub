@@ -648,7 +648,7 @@ const ACADEMY_COMMAND_CSS = `
 }
 `;
 
-export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
+export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoListSchema = null }) {
   const router = useRouter();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -1248,7 +1248,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
           ACADEMY_SEO_META.jsonLd,
           ACADEMY_CURRICULUM_ITEMLIST_SCHEMA,
           ACADEMY_FAQ_SCHEMA,
-          buildAcademyVideoListSchema(),
+          videoListSchema,
         ].filter(Boolean)}
       />
 
@@ -2562,6 +2562,7 @@ export async function getServerSideProps({ query }) {
   return {
     props: {
       ssrDuelQuery,
+      videoListSchema: buildAcademyVideoListSchema(),
     },
   };
 }

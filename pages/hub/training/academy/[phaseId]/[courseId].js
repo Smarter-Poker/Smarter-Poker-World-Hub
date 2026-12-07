@@ -155,6 +155,7 @@ export default function AcademyCoursePlayerPage({
   initialPhaseId = '',
   initialCourseId = '',
   ssrLessons = {},
+  courseVideoSchema = null,
 }) {
   const router = useRouter();
   const phaseId =
@@ -587,7 +588,7 @@ export default function AcademyCoursePlayerPage({
           },
         ],
       },
-      ...[buildCourseVideoSchema((course.lessons || []).map((l) => l.id))].filter(Boolean),
+      ...(courseVideoSchema ? [courseVideoSchema] : []),
     ],
   };
 
@@ -1687,12 +1688,14 @@ export async function getServerSideProps({ params }) {
 
   const lessonIds = (course.lessons || []).map((l) => l.id);
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
+  const courseVideoSchema = buildCourseVideoSchema(lessonIds);
 
   return {
     props: {
       initialPhaseId: phase.id,
       initialCourseId: course.id,
       ssrLessons,
+      courseVideoSchema,
     },
   };
 }

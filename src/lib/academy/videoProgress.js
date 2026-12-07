@@ -174,3 +174,17 @@ export function buildSpanishVttBlobUrl(lines, seconds) {
   const vtt = buildSpanishVttContent(lines, seconds);
   return URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
 }
+
+
+let spanishCaptionsPromise = null;
+
+export async function loadSpanishCaptionEntry(slug) {
+  if (!slug) return null;
+  if (!spanishCaptionsPromise) {
+    spanishCaptionsPromise = import('../../content/academy/videoCaptionsEs.json')
+      .then((mod) => mod?.default || mod || {})
+      .catch(() => ({}));
+  }
+  const map = await spanishCaptionsPromise;
+  return map?.[slug] || null;
+}
