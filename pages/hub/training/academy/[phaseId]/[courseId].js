@@ -587,7 +587,7 @@ export default function AcademyCoursePlayerPage({
           },
         ],
       },
-      ...buildCourseVideoSchema((course.lessons || []).map((l) => l.id)),
+      ...[buildCourseVideoSchema((course.lessons || []).map((l) => l.id))].filter(Boolean),
     ],
   };
 
