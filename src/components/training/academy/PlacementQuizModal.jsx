@@ -399,6 +399,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
             </p>
             <Link
               href="/auth/login?redirect=/hub/poker-academy"
+              rel="nofollow"
               style={{
                 minHeight: 46,
                 padding: '0 18px',

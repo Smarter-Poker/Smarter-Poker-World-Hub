@@ -1,4 +1,5 @@
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
+const { buildRetiredVideoWatchRedirects } = require('./src/config/retiredVideoWatchRedirects');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AUTH-CRITICAL FILES — BUILD-TIME EXISTENCE GUARD
@@ -1506,156 +1507,95 @@ const nextConfig = {
         destination: '/research/mystery-bounty-vs-pko-ev-and-bounty-power-factor-study',
         permanent: true,
       },
-      // Removed YouTube video watch URLs with high GSC organic impressions -> evergreen topic hubs
+      // Removed YouTube video watch URLs with GSC organic impressions / 404 / 4xx -> evergreen hubs
+      ...buildRetiredVideoWatchRedirects(),
+      // Additional legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
       {
-        source: '/hub/video-library/watch/gy5wNpDc_f4/who-is-the-best-poker-player-of-all-time',
-        destination: '/learn/best-poker-players',
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/gy5wNpDc_f4',
-        destination: '/learn/best-poker-players',
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study.md',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study.md',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/gW_J_uIbE20/corey-eyring-getting-steamrolled',
-        destination: '/hub/video-library',
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/gW_J_uIbE20',
-        destination: '/hub/video-library',
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark.md',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark.md',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/xxM8Q76ddHI/hungry-horse-s-downfall-was-expected',
-        destination: '/hub/video-library',
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/xxM8Q76ddHI',
-        destination: '/hub/video-library',
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study.md',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
+        permanent: true,
+      },
+      // Retired GSC 404 reel deep-link query -> canonical Reels feed
+      {
+        source: '/hub/reels',
+        has: [{ type: 'query', key: 'id', value: '40b386e3-2af2-4f67-aa22-ff7791827b6d' }],
+        destination: '/hub/reels',
+        permanent: true,
+      },
+      // Literal Next.js dynamic route placeholders crawled as URLs -> canonical parent directories
+      {
+        source: '/learn/board-textures/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/learn/board-textures',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/u_Yk0kC_4c4/most-ridiculous-fun-hand-of-all-time',
-        destination: '/hub/video-library',
+        source: '/poker-rooms/states/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/poker-rooms/states',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/u_Yk0kC_4c4',
-        destination: '/hub/video-library',
+        source: '/hub/poker-near-me/in/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/IGYA_OwBpYY/how-to-play-live-101',
-        destination: '/poker-rooms/first-time-guide',
+        source: '/hub/poker-near-me/in/:s(\\[state\\]|%5[Bb]state%5[Dd])/:c(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/IGYA_OwBpYY',
-        destination: '/poker-rooms/first-time-guide',
+        source: '/learn/:p(\\[topic\\]|%5[Bb]topic%5[Dd])',
+        destination: '/learn',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/JVVD7d59zuE/ben-vs-gig-em-gage-all-in-for-a-10k-pot',
-        destination: '/hub/video-library',
+        source: '/compare/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/compare',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/JVVD7d59zuE',
-        destination: '/hub/video-library',
+        source: '/hub/series/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-series',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/Qz2tz1JkvfI/garrett-adelstein-calls-out-daniel-negreanu',
-        destination: '/hub/video-library',
+        source: '/hub/tours/:p(\\[code\\]|%5[Bb]code%5[Dd])',
+        destination: '/hub/poker-tours',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/Qz2tz1JkvfI',
-        destination: '/hub/video-library',
+        source: '/hub/venues/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-near-me/venues',
         permanent: true,
       },
       {
-        source: '/hub/video-library/watch/7X5iF4ERDcE/can-the-sickest-fool-make-the-sickest-fold',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/7X5iF4ERDcE',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/bWtzp1aDAUk/doni-and-pat-go-heads-up-for-an-11k-pot',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/bWtzp1aDAUk',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/xjqzhy4XgkU/kings-vs-world-champion-in-all-in-pot',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/xjqzhy4XgkU',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      // Wildcard catch-all redirects for all 10 removed YouTube video IDs so alternate/truncated slugs never 404
-      {
-        source: '/hub/video-library/watch/gy5wNpDc_f4/:slug*',
-        destination: '/learn/best-poker-players',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/gW_J_uIbE20/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/xxM8Q76ddHI/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/u_Yk0kC_4c4/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/IGYA_OwBpYY/:slug*',
-        destination: '/poker-rooms/first-time-guide',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/JVVD7d59zuE/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/Qz2tz1JkvfI/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/7X5iF4ERDcE/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/bWtzp1aDAUk/:slug*',
-        destination: '/hub/video-library',
-        permanent: true,
-      },
-      {
-        source: '/hub/video-library/watch/xjqzhy4XgkU/:slug*',
-        destination: '/hub/video-library',
+        source: '/glossary/:p(\\[term\\]|%5[Bb]term%5[Dd])',
+        destination: '/glossary',
         permanent: true,
       },
       {
@@ -1833,6 +1773,26 @@ const nextConfig = {
         /* [AEO Phase 35] Universal HTTP Accept: text/markdown Content Negotiation
            Routes any AI agent sending `Accept: text/markdown` on static/ISR pages
            directly to the clean Markdown renderer without touching middleware.ts. */
+        {
+          source: '/hub/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/compare',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
@@ -2882,6 +2842,22 @@ const nextConfig = {
         },
         /* LLM RAW MARKDOWN INGESTION (AEO Phase 3). Allows AI agents and crawlers
            to fetch clean Markdown representations via .md URL extensions. */
+        {
+          source: '/hub/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/hub/venues/:id.md',
           destination: '/hub/venues/:id?format=md',

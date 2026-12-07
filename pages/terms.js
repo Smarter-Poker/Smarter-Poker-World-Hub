@@ -43,7 +43,7 @@ export default function TermsOfService() {
                         <div style={styles.logoOrb} />
                         <span style={styles.logoText}>Smarter.Poker</span>
                     </Link>
-                    <Link href="/auth/signup" style={{ display: 'inline-block' }}>
+                    <Link href="/auth/signup" rel="nofollow" style={{ display: 'inline-block' }}>
                         <img src="/images/btn-back.png" alt="Back" style={{ height: 32 }}  loading="lazy" />
                     </Link>
                 </header>

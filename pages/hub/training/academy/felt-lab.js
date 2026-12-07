@@ -45,7 +45,7 @@ const LingoEncyclopediaModal = dynamic(
   { ssr: false }
 );
 
-export default function FeltLabPage() {
+export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/cards/poker-academy.webp' }) {
   const router = useRouter();
   const arenaTheme = useClubArenaTableTheme('NLH');
   const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
@@ -93,9 +93,11 @@ export default function FeltLabPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="The Felt Lab Poker Practice Table"
-        description="Learn Texas Hold’em one decision at a time. Play a guided hand with practice chips and see what each choice means."
+        title="The Felt Lab: Free Playable 6-Max Poker Practice Table"
+        description="Play Guided 6-Max Texas Hold'em Hands Free In Smarter.Poker Academy's Felt Lab: Step-By-Step Coaching Overlays, AI Archetypes & 5 Live Practice Packs."
         canonical="/hub/training/academy/felt-lab"
+        ogImage={feltLabOgImage}
+        jsonLd={feltLabJsonLd}
       />
 
       <div
@@ -176,4 +178,20 @@ export default function FeltLabPage() {
       )}
     </PageTransition>
   );
+}
+
+export async function getServerSideProps({ res }) {
+  if (res && typeof res.setHeader === 'function') {
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
+    res.setHeader('Vary', 'Accept');
+  }
+  const { POKER_ACADEMY_FELT_LAB_OG_IMAGE, buildFeltLabJsonLd } = await import(
+    '../../../../src/lib/seo/pokerAcademySeo.mjs'
+  );
+  return {
+    props: {
+      feltLabOgImage: POKER_ACADEMY_FELT_LAB_OG_IMAGE,
+      feltLabJsonLd: buildFeltLabJsonLd(),
+    },
+  };
 }

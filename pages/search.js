@@ -36,6 +36,7 @@ import { US_POKER_STATES, stateGuidePath } from '../src/content/guides/states';
 import { PLAYER_ARCHETYPES, playerTypePath } from '../src/content/learn/playerTypes';
 import { BOARD_TEXTURES, boardTexturePath } from '../src/content/learn/boardTextures';
 import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../src/content/guides/internationalMarkets';
+import { ALL_COURSES } from '../src/content/academy/curriculum';
 import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
 
 export const POKER_GAMES = POKER_VARIANTS;
@@ -364,6 +365,20 @@ const CALCULATOR_ITEMS = [
 
 const AUTHORITY_HUB_ITEMS = [
   {
+    category: 'Poker Academy',
+    title: 'Zero-To-Hero Poker Academy: Always-Free 100-Lesson Interactive Poker Course',
+    href: '/hub/poker-academy',
+    badge: '100% Free Course',
+    summary: 'One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Poker Curriculum With 10 Skill Labs, Playable Felt Lab Table, 120+ Bilingual Terms, And Verified Graduation Diploma.',
+  },
+  {
+    category: 'Poker Academy',
+    title: 'The Felt Lab: Playable 6-Max Coaching Practice Table (Play Credits Only)',
+    href: '/hub/training/academy/felt-lab',
+    badge: 'Interactive Felt Lab',
+    summary: 'Play Guided 6-Max Texas Hold\'em Coaching Scenarios With Street-By-Street Tactical Feedback Using Free Play Credits Only.',
+  },
+  {
     category: 'Hand Matchups',
     title: 'Poker Hand Vs Hand Matchup Odds Directory (25 Matchups)',
     href: '/learn/matchups',
@@ -605,6 +620,13 @@ const AUTHORITY_HUB_ITEMS = [
 
 const QUICK_ANSWERS = [
   {
+    keywords: ['poker academy', 'zero to hero', 'free poker course', 'beginner poker course', 'felt lab', 'learn how to play poker'],
+    title: 'Zero-To-Hero Poker Academy (100% Always Free Interactive Course)',
+    answer: '5 Phases, 20 Courses, 100 Plain-English Micro-Lessons, 10 Hands-On Skill Labs, The Playable 6-Max Felt Lab Table, 120+ Bilingual English/Spanish Lingo Terms, And A Verifiable Graduation Certificate (100% Always Free, Play Credits Only).',
+    toolLabel: 'Start Free Poker Academy',
+    toolHref: '/hub/poker-academy',
+  },
+  {
     keywords: ['mdf', 'minimum defense frequency'],
     title: 'Minimum Defense Frequency (MDF) Formula',
     answer: 'MDF = Current Pot / (Current Pot + Opponent Bet). Versus A 50% Half-Pot Bet, MDF = 66.7%; Versus A 100% Pot Bet, MDF = 50.0%.',
@@ -671,6 +693,7 @@ const QUICK_ANSWERS = [
 
 const CATEGORIES = [
   'All Categories',
+  'Poker Academy',
   'Interactive Calculators',
   'GTO Lessons',
   'Glossary',
@@ -706,6 +729,13 @@ export const SEARCH_INDEX = [
     title: item.title,
     summary: item.summary,
     badge: item.badge,
+  })),
+  ...ALL_COURSES.map((c) => ({
+    category: 'Poker Academy',
+    href: `/hub/training/academy/${c.phaseId}/${c.id}`,
+    title: `Poker Academy Course ${c.number}: ${c.title}`,
+    summary: `${c.tagline} (${c.phaseTitle} - ${c.lessonIds.length} Micro-Lessons, Always Free).`,
+    badge: `Course ${c.number}`,
   })),
   ...POKER_POSITIONS.map((p) => ({
     category: 'Table Positions',
@@ -876,6 +906,23 @@ export default function UniversalPokerSearchPage() {
       badge: item.badge,
       summary: item.summary,
     }));
+
+    const academyCourses = [
+      ...hubsFor('Poker Academy'),
+      ...ALL_COURSES.filter(
+        (c) =>
+          matchText(c.title) ||
+          matchText(c.tagline) ||
+          matchText(c.summary) ||
+          matchText(c.phaseTitle) ||
+          matchText(`course ${c.number}`)
+      ).map((c) => ({
+        title: `Course ${c.number}: ${c.title}`,
+        href: `/hub/training/academy/${c.phaseId}/${c.id}`,
+        badge: `${c.phaseTitle} (${c.lessonIds.length} Lessons)`,
+        summary: c.summary || c.tagline,
+      })),
+    ];
 
     const matchups = [
       ...hubsFor('Hand Matchups'),
@@ -1103,6 +1150,7 @@ export default function UniversalPokerSearchPage() {
     ];
 
     return [
+      { category: 'Poker Academy', items: academyCourses },
       { category: 'Interactive Calculators', items: calculators },
       { category: 'GTO Lessons', items: lessons },
       { category: 'Glossary', items: glossary },

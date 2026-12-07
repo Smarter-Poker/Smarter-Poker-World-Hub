@@ -49,6 +49,7 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'The World Hub Is The Command Center For Smarter Poker, A Free Online Poker Platform From Smarter Software Inc. Every Product Below Opens From Here: GTO Training, Private Poker Clubs, A Live Poker Room Directory, Home Games, A Bankroll Manager And The Community Feed. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
     links: [
+      { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Beginner-To-Winner Poker Course With The Playable Felt Lab.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Private Online Poker Clubs With Chips, Tournaments And Hand Histories.' },
       { name: 'Club Commander', href: '/hub/commander', text: 'Live Poker Room Waitlists, Tournament Clocks And Seat Alerts.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Hand Analysis.' },
@@ -99,6 +100,7 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'GTO Training Is The Smarter Poker Practice Room. Play Over 100 Scenario Games Graded By The Server, Read Back Where A Decision Left Value Behind, Take The Daily Hand Challenge, And Upload Real Hand Histories For Review. The First Three Levels Of Each Game Are Free; Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
     links: [
+      { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Curriculum With 10 Skill Labs And The Playable Felt Lab.' },
       { name: 'Jarvis Training Insights', href: '/hub/training/jarvis', text: 'A Priority Leak Curriculum Ranked By EV Loss From Your Recorded Sessions.' },
       { name: 'Hand History Upload', href: '/hub/training/hand-history-upload', text: 'Bring Real Sessions In And Have Them Read For Leaks.' },
       { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Audited PioSOLVER Flop Solutions With Action Frequencies And Hand-Class EV.' },
@@ -124,6 +126,19 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Poker Glossary', href: '/glossary', text: 'Plain Definitions For The Terms Used Across The Site.' },
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Quiz Games On Rules, Odds And History, With Leaderboards.' },
       { name: 'Poker Strategy Lessons', href: '/learn', text: 'Forty Free Lessons That Answer The Question Before The Drill.' },
+    ],
+  },
+  'poker-academy': {
+    heading: 'About The Zero-To-Hero Poker Academy',
+    lead:
+      'Zero-To-Hero Poker Academy Is The Always-Free Interactive Poker Course On Smarter Poker, Taking Anyone From Complete Beginner To Confident Table Regular With Zero Paywalls And Zero Credit Card Required. Study 100 Plain-English Micro-Lessons Across 5 Phases And 20 Courses, Drill 10 Hands-On Skill Labs Plus The Playable 6-Max Felt Lab Table Using Play Credits Only, Search 120+ Bilingual English And Spanish Lingo Terms, And Earn A Publicly Verifiable Graduation Diploma.',
+    links: [
+      { name: 'The Felt Lab Practice Table', href: '/hub/training/academy/felt-lab', text: 'Playable 6-Max Texas Holdem Coaching Table Using Free Play Credits Only.' },
+      { name: 'Course 1.1: Welcome To The Poker Table', href: '/hub/training/academy/phase-1/course-1-1', text: 'Seats, Blinds, Streets, And Your Very First Hand Of Texas Holdem.' },
+      { name: 'Course 2.1: Table Talk And Poker Lingo', href: '/hub/training/academy/phase-2/course-2-1', text: 'Decode 120+ Bilingual English And Spanish Live Table Phrases.' },
+      { name: 'Course 3.4: Pot Odds And Equity Made Easy', href: '/hub/training/academy/phase-3/course-3-4', text: 'Turn Rule Of 4 And 2 Into Fast Profitable Calling Decisions.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'Advance Into 107 Server-Graded GTO Scenario Games After Graduation.' },
+      { name: 'Poker Strategy Lessons', href: '/learn', text: 'Forty Free Reference Lessons With Solver Charts Inline.' },
     ],
   },
   'bankroll-manager': {

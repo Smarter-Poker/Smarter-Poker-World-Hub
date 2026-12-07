@@ -15,7 +15,10 @@
  * time the file was generated (AEO phase 1 rule in pages/sitemap.xml.js).
  */
 import { BLOCKED_VIDEO_LIBRARY_IDS, isVideoLibraryVideoAllowed } from '../src/lib/videoLibraryAvailability';
+import { RETIRED_VIDEO_WATCH_IDS } from '../src/config/retiredVideoWatchRedirects';
 import { VIDEO_LIBRARY_POKER_TYPES, isCuratedFeedVideo, mixedContentFilter } from '../src/lib/videoLibraryCuration.mjs';
+
+const RETIRED_VIDEO_WATCH_ID_SET = new Set(RETIRED_VIDEO_WATCH_IDS);
 import { VIDEO_ROW_FIELDS, normaliseVideoRow, videoSitemapEntry } from '../src/lib/videoLibraryWatch.mjs';
 import { getVideoChannel } from '../src/lib/videoLibraryCards';
 import { sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';
@@ -52,7 +55,7 @@ async function fetchPokerVideos() {
     return rows
         .map(normaliseVideoRow)
         .filter(video => {
-            if (!video?.videoId || seen.has(video.videoId)) return false;
+            if (!video?.videoId || seen.has(video.videoId) || RETIRED_VIDEO_WATCH_ID_SET.has(video.videoId)) return false;
             if (!isVideoLibraryVideoAllowed(video) || !isCuratedFeedVideo(video)) return false;
             seen.add(video.videoId);
             return true;
