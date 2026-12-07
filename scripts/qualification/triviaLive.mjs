@@ -78,14 +78,18 @@ async function playNightly(page, crashes) {
         if (['eliminated', 'paid', 'champion', 'settled', 'advance', 'waiting', 'settling'].includes(state) && answered > 0) break;
         const option = page.locator('.tt-options button:not([disabled])').first();
         if (await option.count()) {
+            // Wait for the NEXT question, not for a disabled state: the stage
+            // moves straight to the next question after the server records an
+            // answer, so waiting for disabled buttons sat out the following
+            // question's whole 20-second clock (2026-12-06: 5 taps, 5 expiries).
+            const counter = page.locator('.trivia-play-topbar__count').first();
+            const before = await counter.textContent().catch(() => '');
             await option.click();
             answered += 1;
-            await page.waitForFunction((n) => {
-                const disabled = document.querySelectorAll('.tt-options button[disabled]').length;
-                const enabled = document.querySelectorAll('.tt-options button:not([disabled])').length;
-                return disabled > 0 || enabled === 0 || n === 0;
-            }, answered, { timeout: 20_000 }).catch(() => {});
-            await sleep(1200);
+            await page.waitForFunction((prev) => {
+                const now = document.querySelector('.trivia-play-topbar__count')?.textContent || '';
+                return now !== prev || !document.querySelector('.tt-options button:not([disabled])');
+            }, before, { timeout: 25_000, polling: 100 }).catch(() => {});
             continue;
         }
         await sleep(3000);
