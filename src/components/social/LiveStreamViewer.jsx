@@ -689,7 +689,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
       const path = `clips/${userId}/${Date.now()}.${ext}`;
       const { error: uploadErr } = await supabase.storage
         .from('live-recordings')
-        .upload(path, blob, { contentType: blob.type });
+        .upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
 
       if (uploadErr) throw uploadErr;
 

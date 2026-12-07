@@ -2196,7 +2196,7 @@ export function ShareHandModal({ isOpen, onClose, results, scenario, heroHand, b
             if (!blob || blob.size > 4 * 1024 * 1024) return null;
             const path = `sandbox/hand-${Date.now()}.png`;
             const { error } = await supabase.storage.from('social-media').upload(path, blob, {
-                contentType: 'image/png', upsert: true,
+                contentType: 'image/png', cacheControl: '31536000', upsert: true,
             });
             if (error) { console.warn('[ShareHandModal] Image upload skipped:', error.message || error); return null; }
             const { data } = supabase.storage.from('social-media').getPublicUrl(path);
