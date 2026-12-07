@@ -45114,7 +45114,7 @@
         {
           "element": "link",
           "name": "Sign In Free To Sync & Claim Diamonds",
-          "line": 1309,
+          "line": 1319,
           "handler": null,
           "destination": "/auth/login?redirect=/hub/poker-academy",
           "type": null,
@@ -45124,7 +45124,7 @@
         {
           "element": "link",
           "name": "Try A Sample Hand",
-          "line": 1342,
+          "line": 1352,
           "handler": null,
           "destination": "`${router.pathname}?tab=practice#academy-sample-hand`",
           "type": null,
@@ -45134,7 +45134,7 @@
         {
           "element": "button",
           "name": "Chapter",
-          "line": 1359,
+          "line": 1369,
           "handler": "() => openChapter(phase.id)",
           "destination": null,
           "type": "button",
@@ -45144,7 +45144,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1389,
+          "line": 1399,
           "handler": null,
           "destination": "firstUnfinished ? `${href}?lesson=${firstUnfinished.id}` : href",
           "type": null,
@@ -45154,7 +45154,7 @@
         {
           "element": "link",
           "name": "Page",
-          "line": 1402,
+          "line": 1412,
           "handler": null,
           "destination": "`${href}?lesson=${lesson.id}`",
           "type": null,
@@ -45164,7 +45164,7 @@
         {
           "element": "link",
           "name": "Chapter Quiz",
-          "line": 1415,
+          "line": 1425,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${selectedPhase.examId}`",
           "type": null,
@@ -45174,7 +45174,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1418,
+          "line": 1428,
           "handler": "() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)",
           "destination": null,
           "type": "button",
@@ -45184,7 +45184,7 @@
         {
           "element": "link",
           "name": "Practice Table",
-          "line": 1441,
+          "line": 1451,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -45194,7 +45194,7 @@
         {
           "element": "link",
           "name": "Training Games",
-          "line": 1442,
+          "line": 1452,
           "handler": null,
           "destination": "/hub/training",
           "type": null,
@@ -45204,7 +45204,7 @@
         {
           "element": "button",
           "name": "5-Hand Friend Duel",
-          "line": 1446,
+          "line": 1456,
           "handler": "() => setDuelOpen(!duelOpen)",
           "destination": null,
           "type": "button",
@@ -45214,7 +45214,7 @@
         {
           "element": "link",
           "name": "Play Felt Lab",
-          "line": 1550,
+          "line": 1560,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -45224,7 +45224,7 @@
         {
           "element": "button",
           "name": "3-Min Weakest-Spot Warmup",
-          "line": 1606,
+          "line": 1616,
           "handler": "() => setWeakestWarmupOpen(!weakestWarmupOpen)",
           "destination": null,
           "type": "button",
@@ -45234,7 +45234,7 @@
         {
           "element": "button",
           "name": "Start 5-Min Smart Session",
-          "line": 1607,
+          "line": 1617,
           "handler": "() => setSmartSessionOpen(!smartSessionOpen)",
           "destination": null,
           "type": "button",
@@ -45244,7 +45244,7 @@
         {
           "element": "button",
           "name": "60-Sec Placement Check",
-          "line": 1608,
+          "line": 1618,
           "handler": "() => {\n                if (authUser?.id) setPlacementOpen(true);\n                else router.push('/auth/login?redirect=/hub/poker-academy');\n              }",
           "destination": null,
           "type": "button",
@@ -45254,7 +45254,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 1647,
+          "line": 1657,
           "handler": null,
           "destination": "weakestSpotPlan.primaryLaunch.href",
           "type": null,
@@ -45264,7 +45264,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1667,
+          "line": 1677,
           "handler": null,
           "destination": "weakestSpotPlan.primaryLaunch.href",
           "type": null,
@@ -45274,7 +45274,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 1688,
+          "line": 1698,
           "handler": "() => setWeakestWarmupOpen(false)",
           "destination": null,
           "type": "button",
@@ -45284,7 +45284,7 @@
         {
           "element": "a",
           "name": "MIN 1 · MISTAKE VAULT FOCUS",
-          "line": 1709,
+          "line": 1719,
           "handler": null,
           "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
           "type": null,
@@ -45294,7 +45294,7 @@
         {
           "element": "link",
           "name": "MIN 2 · LOWEST-SCORING LAB Run 5 Fast Reps To Raise Your Weakest Unlocked Lab",
-          "line": 1737,
+          "line": 1747,
           "handler": null,
           "destination": "weakestSpotPlan.lowestLab.href",
           "type": null,
@@ -45304,7 +45304,7 @@
         {
           "element": "link",
           "name": "MIN 3 · WEAKEST PILLAR REVIEW ( %) Close Your Biggest Gap In",
-          "line": 1762,
+          "line": 1772,
           "handler": null,
           "destination": "weakestSpotPlan.reviewLessonHref",
           "type": null,
@@ -45314,7 +45314,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 1807,
+          "line": 1817,
           "handler": "() => setSmartSessionOpen(false)",
           "destination": null,
           "type": "button",
@@ -45324,7 +45324,7 @@
         {
           "element": "a",
           "name": "STEP 1 · 1 MIN WARM-UP Sharpen Active Recall Before New Material",
-          "line": 1827,
+          "line": 1837,
           "handler": null,
           "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
           "type": null,
@@ -45334,7 +45334,7 @@
         {
           "element": "link",
           "name": "STEP 2 · 2 MIN WEAKEST PILLAR ( %) Targeted Drill For",
-          "line": 1849,
+          "line": 1859,
           "handler": null,
           "destination": "weakestPillar.href",
           "type": null,
@@ -45344,7 +45344,7 @@
         {
           "element": "link",
           "name": "STEP 3 · 2 MIN MICRO-LESSON Advance Your 30-Day Journey Streak",
-          "line": 1871,
+          "line": 1881,
           "handler": null,
           "destination": "`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`",
           "type": null,
@@ -45354,7 +45354,7 @@
         {
           "element": "button",
           "name": "Poker Glossary",
-          "line": 1978,
+          "line": 1988,
           "handler": "() => setLingoOpen(true)",
           "destination": null,
           "type": "button",
@@ -45364,7 +45364,7 @@
         {
           "element": "button",
           "name": "Pocket Cheat Sheet",
-          "line": 1979,
+          "line": 1989,
           "handler": "() => setCheatSheetOpen(true)",
           "destination": null,
           "type": "button",
@@ -45374,7 +45374,7 @@
         {
           "element": "button",
           "name": "4-Color Deck",
-          "line": 1980,
+          "line": 1990,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -45384,7 +45384,7 @@
         {
           "element": "button",
           "name": "Download Coaching Dossier",
-          "line": 1981,
+          "line": 1991,
           "handler": "handleDownloadCoachingDossier",
           "destination": null,
           "type": "button",
@@ -45394,7 +45394,7 @@
         {
           "element": "button",
           "name": "Study Data & Language",
-          "line": 1982,
+          "line": 1992,
           "handler": "() => setStudyDataOpen(true)",
           "destination": null,
           "type": "button",
@@ -45404,7 +45404,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1986,
+          "line": 1996,
           "handler": "() => handleSelectDailyPace(pace.id)",
           "destination": null,
           "type": "button",
@@ -45414,7 +45414,7 @@
         {
           "element": "button",
           "name": "Add 30-Day Calendar Reminder (ICS)",
-          "line": 2043,
+          "line": 2053,
           "handler": "handleDownloadStudyCalendar",
           "destination": null,
           "type": "button",
@@ -45424,7 +45424,7 @@
         {
           "element": "button",
           "name": "Print 30-Day Wall Tracker",
-          "line": 2064,
+          "line": 2074,
           "handler": "handlePrintWallTracker",
           "destination": null,
           "type": "button",
@@ -45434,7 +45434,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2169,
+          "line": 2179,
           "handler": "() => handleSelectGoalTrack(track.id)",
           "destination": null,
           "type": "button",
@@ -45444,7 +45444,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 2216,
+          "line": 2226,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${gid}`",
           "type": null,
@@ -45454,7 +45454,7 @@
         {
           "element": "a",
           "name": "Open Hub",
-          "line": 2241,
+          "line": 2251,
           "handler": null,
           "destination": "selectedTrack.primaryRoute",
           "type": null,
@@ -45464,7 +45464,7 @@
         {
           "element": "link",
           "name": "Open Hub",
-          "line": 2262,
+          "line": 2272,
           "handler": null,
           "destination": "selectedTrack.primaryRoute",
           "type": null,
@@ -45474,7 +45474,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 2313,
+          "line": 2323,
           "handler": null,
           "destination": "/hub/training/academy/exam/capstone",
           "type": null,
@@ -45484,7 +45484,7 @@
         {
           "element": "link",
           "name": "`Open ${drill.area}`",
-          "line": 2469,
+          "line": 2479,
           "handler": null,
           "destination": "drill.href",
           "type": null,
@@ -45494,7 +45494,7 @@
         {
           "element": "link",
           "name": "Roadmaps",
-          "line": 2500,
+          "line": 2510,
           "handler": null,
           "destination": "/learn/roadmaps",
           "type": null,
@@ -45553,7 +45553,7 @@
         },
         {
           "name": "academyTab",
-          "line": 438,
+          "line": 441,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45561,7 +45561,7 @@
         },
         {
           "name": "StudySection",
-          "line": 447,
+          "line": 450,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -45569,7 +45569,7 @@
         },
         {
           "name": "openTargetAnchor",
-          "line": 460,
+          "line": 463,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -45577,14 +45577,6 @@
         },
         {
           "name": "handleHashChange",
-          "line": 470,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "handleCustomOpen",
           "line": 473,
           "references": 3,
           "exported": false,
@@ -45592,8 +45584,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "handleCustomOpen",
+          "line": 476,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "PokerAcademyCommandCenter",
-          "line": 571,
+          "line": 574,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -45601,7 +45601,7 @@
         },
         {
           "name": "selectTab",
-          "line": 611,
+          "line": 621,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45609,7 +45609,7 @@
         },
         {
           "name": "handleSelectDailyPace",
-          "line": 713,
+          "line": 723,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45617,7 +45617,7 @@
         },
         {
           "name": "handleSelectGoalTrack",
-          "line": 916,
+          "line": 926,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45625,7 +45625,7 @@
         },
         {
           "name": "openChapter",
-          "line": 1146,
+          "line": 1156,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45633,7 +45633,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 2563,
+          "line": 2572,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -45641,7 +45641,7 @@
         },
         {
           "name": "syncAnchor",
-          "line": 584,
+          "line": 587,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -45649,7 +45649,7 @@
         },
         {
           "name": "scrollToAnchor",
-          "line": 597,
+          "line": 600,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45657,7 +45657,7 @@
         },
         {
           "name": "handleOffline",
-          "line": 888,
+          "line": 898,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45665,7 +45665,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 889,
+          "line": 899,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45673,7 +45673,7 @@
         },
         {
           "name": "cleanup",
-          "line": 956,
+          "line": 966,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -45687,7 +45687,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 904,
+          "line": 914,
           "excerpt": "// Fallback to normal progress reload",
           "disposition": "visible-ui-resilience",
           "review": "accepted",
@@ -45696,7 +45696,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1188,
+          "line": 1198,
           "excerpt": "// Safe fallback",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -132781,11 +132781,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1309:1",
+      "id": "pages/hub/training/academy/index.js:1319:1",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Sign In Free To Sync & Claim Diamonds",
-      "line": 1309,
+      "line": 1319,
       "handler": null,
       "destination": "/auth/login?redirect=/hub/poker-academy",
       "type": null,
@@ -132794,11 +132794,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1342:2",
+      "id": "pages/hub/training/academy/index.js:1352:2",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Try A Sample Hand",
-      "line": 1342,
+      "line": 1352,
       "handler": null,
       "destination": "`${router.pathname}?tab=practice#academy-sample-hand`",
       "type": null,
@@ -132807,11 +132807,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1359:3",
+      "id": "pages/hub/training/academy/index.js:1369:3",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Chapter",
-      "line": 1359,
+      "line": 1369,
       "handler": "() => openChapter(phase.id)",
       "destination": null,
       "type": "button",
@@ -132820,11 +132820,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1389:4",
+      "id": "pages/hub/training/academy/index.js:1399:4",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1389,
+      "line": 1399,
       "handler": null,
       "destination": "firstUnfinished ? `${href}?lesson=${firstUnfinished.id}` : href",
       "type": null,
@@ -132833,11 +132833,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1402:5",
+      "id": "pages/hub/training/academy/index.js:1412:5",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Page",
-      "line": 1402,
+      "line": 1412,
       "handler": null,
       "destination": "`${href}?lesson=${lesson.id}`",
       "type": null,
@@ -132846,11 +132846,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1415:6",
+      "id": "pages/hub/training/academy/index.js:1425:6",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Chapter Quiz",
-      "line": 1415,
+      "line": 1425,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${selectedPhase.examId}`",
       "type": null,
@@ -132859,11 +132859,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1418:7",
+      "id": "pages/hub/training/academy/index.js:1428:7",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1418,
+      "line": 1428,
       "handler": "() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)",
       "destination": null,
       "type": "button",
@@ -132872,11 +132872,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1441:8",
+      "id": "pages/hub/training/academy/index.js:1451:8",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Practice Table",
-      "line": 1441,
+      "line": 1451,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -132885,11 +132885,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1442:9",
+      "id": "pages/hub/training/academy/index.js:1452:9",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Training Games",
-      "line": 1442,
+      "line": 1452,
       "handler": null,
       "destination": "/hub/training",
       "type": null,
@@ -132898,11 +132898,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1446:10",
+      "id": "pages/hub/training/academy/index.js:1456:10",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "5-Hand Friend Duel",
-      "line": 1446,
+      "line": 1456,
       "handler": "() => setDuelOpen(!duelOpen)",
       "destination": null,
       "type": "button",
@@ -132911,11 +132911,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1550:11",
+      "id": "pages/hub/training/academy/index.js:1560:11",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Play Felt Lab",
-      "line": 1550,
+      "line": 1560,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -132924,11 +132924,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1606:12",
+      "id": "pages/hub/training/academy/index.js:1616:12",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "3-Min Weakest-Spot Warmup",
-      "line": 1606,
+      "line": 1616,
       "handler": "() => setWeakestWarmupOpen(!weakestWarmupOpen)",
       "destination": null,
       "type": "button",
@@ -132937,11 +132937,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1607:13",
+      "id": "pages/hub/training/academy/index.js:1617:13",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Start 5-Min Smart Session",
-      "line": 1607,
+      "line": 1617,
       "handler": "() => setSmartSessionOpen(!smartSessionOpen)",
       "destination": null,
       "type": "button",
@@ -132950,11 +132950,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1608:14",
+      "id": "pages/hub/training/academy/index.js:1618:14",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "60-Sec Placement Check",
-      "line": 1608,
+      "line": 1618,
       "handler": "() => {\n                if (authUser?.id) setPlacementOpen(true);\n                else router.push('/auth/login?redirect=/hub/poker-academy');\n              }",
       "destination": null,
       "type": "button",
@@ -132963,11 +132963,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1647:15",
+      "id": "pages/hub/training/academy/index.js:1657:15",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "<dynamic>",
-      "line": 1647,
+      "line": 1657,
       "handler": null,
       "destination": "weakestSpotPlan.primaryLaunch.href",
       "type": null,
@@ -132976,11 +132976,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1667:16",
+      "id": "pages/hub/training/academy/index.js:1677:16",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1667,
+      "line": 1677,
       "handler": null,
       "destination": "weakestSpotPlan.primaryLaunch.href",
       "type": null,
@@ -132989,11 +132989,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1688:17",
+      "id": "pages/hub/training/academy/index.js:1698:17",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Close",
-      "line": 1688,
+      "line": 1698,
       "handler": "() => setWeakestWarmupOpen(false)",
       "destination": null,
       "type": "button",
@@ -133002,11 +133002,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1709:18",
+      "id": "pages/hub/training/academy/index.js:1719:18",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "MIN 1 · MISTAKE VAULT FOCUS",
-      "line": 1709,
+      "line": 1719,
       "handler": null,
       "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
       "type": null,
@@ -133015,11 +133015,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1737:19",
+      "id": "pages/hub/training/academy/index.js:1747:19",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "MIN 2 · LOWEST-SCORING LAB Run 5 Fast Reps To Raise Your Weakest Unlocked Lab",
-      "line": 1737,
+      "line": 1747,
       "handler": null,
       "destination": "weakestSpotPlan.lowestLab.href",
       "type": null,
@@ -133028,11 +133028,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1762:20",
+      "id": "pages/hub/training/academy/index.js:1772:20",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "MIN 3 · WEAKEST PILLAR REVIEW ( %) Close Your Biggest Gap In",
-      "line": 1762,
+      "line": 1772,
       "handler": null,
       "destination": "weakestSpotPlan.reviewLessonHref",
       "type": null,
@@ -133041,11 +133041,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1807:21",
+      "id": "pages/hub/training/academy/index.js:1817:21",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Close",
-      "line": 1807,
+      "line": 1817,
       "handler": "() => setSmartSessionOpen(false)",
       "destination": null,
       "type": "button",
@@ -133054,11 +133054,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1827:22",
+      "id": "pages/hub/training/academy/index.js:1837:22",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "STEP 1 · 1 MIN WARM-UP Sharpen Active Recall Before New Material",
-      "line": 1827,
+      "line": 1837,
       "handler": null,
       "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
       "type": null,
@@ -133067,11 +133067,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1849:23",
+      "id": "pages/hub/training/academy/index.js:1859:23",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "STEP 2 · 2 MIN WEAKEST PILLAR ( %) Targeted Drill For",
-      "line": 1849,
+      "line": 1859,
       "handler": null,
       "destination": "weakestPillar.href",
       "type": null,
@@ -133080,11 +133080,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1871:24",
+      "id": "pages/hub/training/academy/index.js:1881:24",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "STEP 3 · 2 MIN MICRO-LESSON Advance Your 30-Day Journey Streak",
-      "line": 1871,
+      "line": 1881,
       "handler": null,
       "destination": "`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`",
       "type": null,
@@ -133093,11 +133093,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1978:25",
+      "id": "pages/hub/training/academy/index.js:1988:25",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Poker Glossary",
-      "line": 1978,
+      "line": 1988,
       "handler": "() => setLingoOpen(true)",
       "destination": null,
       "type": "button",
@@ -133106,11 +133106,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1979:26",
+      "id": "pages/hub/training/academy/index.js:1989:26",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Pocket Cheat Sheet",
-      "line": 1979,
+      "line": 1989,
       "handler": "() => setCheatSheetOpen(true)",
       "destination": null,
       "type": "button",
@@ -133119,11 +133119,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1980:27",
+      "id": "pages/hub/training/academy/index.js:1990:27",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "4-Color Deck",
-      "line": 1980,
+      "line": 1990,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -133132,11 +133132,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1981:28",
+      "id": "pages/hub/training/academy/index.js:1991:28",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Download Coaching Dossier",
-      "line": 1981,
+      "line": 1991,
       "handler": "handleDownloadCoachingDossier",
       "destination": null,
       "type": "button",
@@ -133145,11 +133145,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1982:29",
+      "id": "pages/hub/training/academy/index.js:1992:29",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Study Data & Language",
-      "line": 1982,
+      "line": 1992,
       "handler": "() => setStudyDataOpen(true)",
       "destination": null,
       "type": "button",
@@ -133158,11 +133158,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1986:30",
+      "id": "pages/hub/training/academy/index.js:1996:30",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1986,
+      "line": 1996,
       "handler": "() => handleSelectDailyPace(pace.id)",
       "destination": null,
       "type": "button",
@@ -133171,11 +133171,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2043:31",
+      "id": "pages/hub/training/academy/index.js:2053:31",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Add 30-Day Calendar Reminder (ICS)",
-      "line": 2043,
+      "line": 2053,
       "handler": "handleDownloadStudyCalendar",
       "destination": null,
       "type": "button",
@@ -133184,11 +133184,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2064:32",
+      "id": "pages/hub/training/academy/index.js:2074:32",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Print 30-Day Wall Tracker",
-      "line": 2064,
+      "line": 2074,
       "handler": "handlePrintWallTracker",
       "destination": null,
       "type": "button",
@@ -133197,11 +133197,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2169:33",
+      "id": "pages/hub/training/academy/index.js:2179:33",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2169,
+      "line": 2179,
       "handler": "() => handleSelectGoalTrack(track.id)",
       "destination": null,
       "type": "button",
@@ -133210,11 +133210,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2216:34",
+      "id": "pages/hub/training/academy/index.js:2226:34",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 2216,
+      "line": 2226,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${gid}`",
       "type": null,
@@ -133223,11 +133223,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2241:35",
+      "id": "pages/hub/training/academy/index.js:2251:35",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "Open Hub",
-      "line": 2241,
+      "line": 2251,
       "handler": null,
       "destination": "selectedTrack.primaryRoute",
       "type": null,
@@ -133236,11 +133236,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2262:36",
+      "id": "pages/hub/training/academy/index.js:2272:36",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Open Hub",
-      "line": 2262,
+      "line": 2272,
       "handler": null,
       "destination": "selectedTrack.primaryRoute",
       "type": null,
@@ -133249,11 +133249,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2313:37",
+      "id": "pages/hub/training/academy/index.js:2323:37",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 2313,
+      "line": 2323,
       "handler": null,
       "destination": "/hub/training/academy/exam/capstone",
       "type": null,
@@ -133262,11 +133262,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2469:38",
+      "id": "pages/hub/training/academy/index.js:2479:38",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "`Open ${drill.area}`",
-      "line": 2469,
+      "line": 2479,
       "handler": null,
       "destination": "drill.href",
       "type": null,
@@ -133275,11 +133275,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2500:39",
+      "id": "pages/hub/training/academy/index.js:2510:39",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Roadmaps",
-      "line": 2500,
+      "line": 2510,
       "handler": null,
       "destination": "/learn/roadmaps",
       "type": null,
@@ -188897,7 +188897,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 904,
+        "line": 914,
         "excerpt": "// Fallback to normal progress reload",
         "disposition": "visible-ui-resilience",
         "review": "accepted",
@@ -188907,7 +188907,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 1188,
+        "line": 1198,
         "excerpt": "// Safe fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -194273,7 +194273,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "PokerAcademyCommandCenter",
-        "line": 571,
+        "line": 574,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -194288,7 +194288,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "getServerSideProps",
-        "line": 2563,
+        "line": 2572,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -207613,7 +207613,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 904,
+        "line": 914,
         "excerpt": "// Fallback to normal progress reload",
         "disposition": "visible-ui-resilience",
         "review": "accepted",
@@ -207623,7 +207623,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 1188,
+        "line": 1198,
         "excerpt": "// Safe fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -212989,7 +212989,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "PokerAcademyCommandCenter",
-        "line": 571,
+        "line": 574,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -213004,7 +213004,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "getServerSideProps",
-        "line": 2563,
+        "line": 2572,
         "references": 1,
         "exported": true,
         "defaultExport": false,

@@ -422,6 +422,9 @@ const PREVIEW_LESSON_COUNT = ALL_LESSONS.filter(lesson => lesson.previewFree).le
 const LESSON_PAGES = new Map(ALL_LESSONS.map((lesson, index) => [lesson.id, index + 1]));
 
 const ANCHOR_TABS = {
+  'academy-aeo-summary': 'home',
+  'academy-syllabus-directory-heading': 'home',
+  'academy-faq-section': 'home',
   'video-library': 'videos',
   'academy-course-map': 'chapters',
   'academy-chapter': 'chapters',
@@ -598,6 +601,13 @@ export default function PokerAcademyCommandCenter({
       const target = document.getElementById(anchor);
       if (!target) return false;
       window.dispatchEvent(new CustomEvent('sp-academy-open-anchor', { detail: anchor }));
+      const dialog = target.closest('dialog');
+      if (dialog) {
+        if (!dialog.open) dialog.showModal();
+        for (let disclosure = target.closest('details'); disclosure; disclosure = disclosure.parentElement?.closest('details')) {
+          disclosure.open = true;
+        }
+      }
       target.scrollIntoView({ block: 'start' });
       return true;
     };
@@ -1230,7 +1240,7 @@ export default function PokerAcademyCommandCenter({
         <main id="main" className={`smarterdesign sp-academy-main ${styles.home} ${desk.landing}`} data-training-authority={ACADEMY_PROVENANCE.authority}>
           <AcademyShellHeader activeTab={activeTab} onTabChange={selectTab}
             counts={{ chapters: ACADEMY_PHASES.length, courses: ALL_COURSES.length, lessons: ALL_LESSONS.length }}
-            helpContent={<><p>Start Your First Lesson Or Continue From Your Saved Place. Browse Chapters, Watch Narrated Guides In Videos, Or Open Practice And My Study.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /></>} />
+            helpContent={<><p>Start Your First Lesson Or Continue From Your Saved Place. Browse Chapters, Watch Narrated Guides In Videos, Or Open Practice And My Study.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /><AcademySeoGeoAeoSection data={seoSectionData} /></>} />
           {isOffline && (
             <div
               role="status"
@@ -2499,7 +2509,6 @@ export default function PokerAcademyCommandCenter({
           <nav aria-label="Study Resources" className={`sd-panel ${desk.tabLinks}`}>
             <Link href="/learn/roadmaps" className="sd-button">Roadmaps</Link>
           </nav>
-          <AcademySeoGeoAeoSection data={seoSectionData} />
           {/* Honest Provenance Footer */}
           <footer
             style={{
