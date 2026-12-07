@@ -113,7 +113,7 @@ export async function ensurePortalConfiguration(stripe) {
             invoice_history: { enabled: true },
             subscription_cancel: { enabled: true, mode: 'at_period_end' },
         },
-        default_return_url: `${COMMANDER_ORIGIN}/commander/settings/billing`,
+        default_return_url: `${COMMANDER_ORIGIN}/commander/settings?billing=1`,
         metadata: { app: COMMANDER_APP },
     });
     return conf.id;
@@ -138,8 +138,8 @@ export async function createCommanderCheckout(stripe, input) {
         client_reference_id: String(venueId),
         metadata: meta,
         subscription_data: { metadata: meta },
-        success_url: `${COMMANDER_ORIGIN}/commander/settings/billing?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${COMMANDER_ORIGIN}/commander/settings/billing?canceled=1`,
+        success_url: `${COMMANDER_ORIGIN}/commander/settings?billing=1&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${COMMANDER_ORIGIN}/commander/settings?billing=canceled`,
         billing_address_collection: 'auto',
     };
     if (input.firstMonth !== false) params.discounts = [{ coupon: await ensureFirstMonthCoupon(stripe, tier) }];
@@ -187,7 +187,7 @@ export async function createCommanderPortal(stripe, customerId) {
     const portal = await stripe.billingPortal.sessions.create({
         customer: customerId,
         configuration,
-        return_url: `${COMMANDER_ORIGIN}/commander/settings/billing`,
+        return_url: `${COMMANDER_ORIGIN}/commander/settings?billing=1`,
     });
     return { url: portal.url };
 }

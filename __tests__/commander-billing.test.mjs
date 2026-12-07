@@ -76,7 +76,7 @@ test('checkout: subscription mode, the $1 coupon, room tagged on session and sub
     assert.deepEqual(p.metadata, { app: 'club_commander', venue_id: '42', tier: 'home_game' });
     assert.deepEqual(p.subscription_data.metadata, p.metadata);
     assert.equal(p.customer_email, 'owner@room.com');
-    assert.match(p.success_url, /^https:\/\/commander\.smarter\.poker\/commander\/settings\/billing\?session_id=\{CHECKOUT_SESSION_ID\}$/);
+    assert.equal(p.success_url, 'https://commander.smarter.poker/commander/settings?billing=1&session_id={CHECKOUT_SESSION_ID}');
     const again = fakeStripe();
     await createCommanderCheckout(again, { venueId: 42, tier: 'club', customerId: 'cus_ABC123', firstMonth: false });
     const q = again.calls.find(([k]) => k === 'session')[1];
