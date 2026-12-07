@@ -52,6 +52,8 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         report.persistedLessonCompletions = ids.length;
       }
       const activate = locator => mobile ? locator.tap() : locator.click();
+      const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
+      await activate(page.getByRole('link', { name: 'Try A Sample Hand', exact: true }));
       const deal = page.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
       for (const [action, cards] of [['Deal The Flop', 3], ['Deal The Turn', 4], ['Deal The River', 5]]) {
         await activate(deal.getByRole('button', { name: action, exact: true }));
@@ -62,17 +64,19 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       await deal.getByText(/your pair of queens beats king-high/i).waitFor();
       await activate(deal.getByRole('button', { name: 'Deal Again' }));
       await deal.getByRole('group', { name: /^0 shared cards$/i }).waitFor();
+      await activate(academyNav.getByRole('link', { name: 'Videos', exact: true }));
       const videoLibrary = page.locator('section#video-library');
       await videoLibrary.waitFor();
       assert.ok(await videoLibrary.isVisible(), 'section#video-library must be visible on /hub/poker-academy');
-      const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
-      await activate(academyNav.locator('summary').filter({ hasText: /^More Academy$/i }));
-      await activate(academyNav.getByRole('link', { name: 'Practice Table' }));
+      assert.equal(await videoLibrary.getByRole('button', { name: /Watch Club Arena Guide/i }).count(), 52);
+      await activate(academyNav.getByRole('link', { name: 'Practice', exact: true }));
+      await activate(page.locator('main a[href="/hub/training/academy/felt-lab"]').first());
       await page.getByRole('heading', { name: 'Your Turn' }).waitFor();
       await page.locator('[data-arena-hero-cards]').waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
       // The study tools read the signed-in account, and a practice pack opens on the shared table.
       await page.goto(base + '/hub/training/academy', { waitUntil: 'domcontentloaded' });
+      await activate(academyNav.getByRole('link', { name: 'My Study', exact: true }));
       await activate(page.locator('summary').filter({ hasText: 'Review & Warm Up' }).first());
       await page.getByText('Mastery Freshness', { exact: false }).first().waitFor();
       await page.goto(base + '/hub/training/academy/felt-lab?pack=bubble', { waitUntil: 'domcontentloaded' });

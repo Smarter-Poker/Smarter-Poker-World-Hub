@@ -17,7 +17,7 @@ export async function auditFirstTablePath({ page, baseURL, report, auditUserId, 
     const previous = await response.json();
     assert.equal(previous.userId, auditUserId);
     const path = page.getByRole('region', { name: /Five skills for your first table/i });
-    await path.locator('summary').filter({ hasText: /^Explore The Optional Five-Skill Path$/i }).tap();
+    await expect(path.locator('details')).toHaveAttribute('open', '');
     const completed = firstTableProgress(previous.completedLessonIds).saved.length;
     await expect(path).toContainText(new RegExp(completed + ' of 5 lessons saved', 'i'));
     await path.locator('a[href="' + firstTableLessonHref(skill.id) + '"]').first().tap();
@@ -49,7 +49,7 @@ export async function auditFirstTablePath({ page, baseURL, report, auditUserId, 
   await page.waitForURL(baseURL + firstTableLessonHref(FIRST_TABLE_SKILLS.at(-1).id));
   await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
   const path = page.getByRole('region', { name: /Five skills for your first table/i });
-  await path.locator('summary').filter({ hasText: /^Explore The Optional Five-Skill Path$/i }).tap();
+  await expect(path.locator('details')).toHaveAttribute('open', '');
   await expect(path.getByText(/5 of 5 lessons saved/i)).toBeVisible();
   report.firstTable.returnedToLessonAndMilestone = true;
 }

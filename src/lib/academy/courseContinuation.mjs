@@ -28,17 +28,19 @@ export function courseContinuation({ signedIn, progress, guestProgress, lastVisi
   if (signedIn && ALL_LESSONS.every(lesson => credits.has(lesson.id))) {
     return { title: 'Final Quiz', copy: `You finished all ${ALL_LESSONS.length} lessons. Take the final quiz to complete Poker Academy.`, label: 'Take The Final Quiz', href: '/hub/training/academy/exam/capstone' };
   }
-  const last = lastVisited?.tab !== 'lab' && ALL_LESSONS.find(lesson =>
-    lesson.id === lastVisited?.lessonId && lesson.phaseId === lastVisited.phaseId &&
-    lesson.courseId === lastVisited.courseId && lesson.phaseNumber <= unlocked.number &&
-    (signedIn || lesson.previewFree) && !credits.has(lesson.id));
+  const lastRead = lastVisited?.tab === 'lab'
+    ? ALL_LESSONS.find(item => item.id === lastVisited.lastReadLessonId)
+    : ALL_LESSONS.find(item => item.id === lastVisited?.lessonId &&
+      item.phaseId === lastVisited.phaseId && item.courseId === lastVisited.courseId);
+  const last = lastRead && lastRead.phaseNumber <= unlocked.number &&
+    (signedIn || lastRead.previewFree) && !credits.has(lastRead.id) ? lastRead : null;
   const lesson = last || ALL_LESSONS.find(item => item.phaseNumber <= unlocked.number && !credits.has(item.id)) || first;
   const href = lessonHref(lesson);
   if (!signedIn && !lesson.previewFree) {
     return { title: 'Continue Your Course', copy: `You finished the opening lessons. Sign in to save your progress and start ${lesson.title}.`, label: 'Sign In To Continue', href: `/auth/login?redirect=${encodeURIComponent(href)}` };
   }
   if (!last && lesson.id === first.id && !credits.size) {
-    return { title: 'Learn Your First Hand', copy: 'Start with the cards in your hand. We’ll teach the rest one step at a time.', label: `Start My First Lesson · ${first.durationMin || 4} Min`, href };
+    return { title: 'Learn Your First Hand', copy: 'Start with the cards in your hand. We’ll teach the rest one step at a time.', label: 'Start My First Lesson', lesson, isFirstLesson: true, href };
   }
-  return { title: `Chapter ${lesson.phaseNumber} · ${CHAPTER_NAMES[lesson.phaseNumber - 1]}`, copy: last ? `Continue reading ${lesson.title}.` : `Your next lesson is ${lesson.title}.`, label: 'Continue Learning', href };
+  return { title: `Chapter ${lesson.phaseNumber} · ${CHAPTER_NAMES[lesson.phaseNumber - 1]}`, copy: last ? `Continue reading ${lesson.title}.` : `Your next lesson is ${lesson.title}.`, label: 'Continue Learning', lesson, isFirstLesson: false, href };
 }

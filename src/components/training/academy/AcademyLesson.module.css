@@ -52,22 +52,8 @@
   outline: 2px solid var(--sd-ice);
   outline-offset: 3px;
 }
-.lessonOrientation {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: clamp(18px, 3vw, 34px);
-  background: #06101b;
-}
-.lessonOrientation::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 3px;
-  background: linear-gradient(90deg, #081b2e 0%, #0a1c2e 52%, transparent 77%),
-    url('/images/academy/graduate-black-chips.webp') right 48% / 38% auto no-repeat, #071320;
-}
-.orientationCopy { display: grid; gap: 8px; max-width: 70%; }
+.lessonOrientation { padding: clamp(16px, 2.8vw, 28px); }
+.orientationCopy { display: grid; gap: 8px; min-width: 0; }
 .lessonOrientation h1, .courseSubtitle, .breadcrumb, .orientationHint { margin: 0; }
 .lessonOrientation h1 { text-wrap: balance; }
 .breadcrumb, .pageMarker, .reader > header > small {
@@ -81,11 +67,11 @@
 .courseSubtitle { font-size: clamp(.91rem, 1.6vw, 1.04rem); }
 .pageMarker { margin-top: 6px; }
 .studyMeta { display: flex; flex-wrap: wrap; gap: 3px 16px; color: var(--sd-text); font-size: .86rem; }
-.orientationHint { margin-top: 6px; max-width: 70%; font-size: .83rem; }
+.orientationHint { margin-top: 6px; font-size: .83rem; }
 .modeTabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .modeTabs button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; text-align: start; }
 .modeTabs svg { flex: none; }
-.lessonHelp { margin: 0; border-bottom: 1px solid #344d65; scroll-margin-top: 90px; }
+.lessonHelp { margin: 0; border-bottom: 1px solid #344d65; scroll-margin-top: calc(var(--sp-header-height, 56px) + 54px); }
 .lessonHelp > summary { padding: 4px 0; }
 .unitControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
 .courseMeter { flex: 1 1 320px; min-width: 0; }
@@ -133,12 +119,5 @@
 .controls button[aria-current='step'] { background: var(--sd-cobalt); }
 .ideaSection { display: grid; gap: 12px; min-width: 0; }
 @media (max-width: 600px) {
-  .orientationCopy { max-width: 100%; }
-  .lessonOrientation::before {
-    background: linear-gradient(90deg, #081b2e 6%, #081b2ef2 45%, #081b2eb0),
-      url('/images/academy/graduate-black-chips.webp') right center / auto 110% no-repeat, #081b2e;
-  }
-  .breadcrumb, .lessonOrientation h1 { padding-right: 30px; }
-  .orientationHint { max-width: 100%; }
   .stepNumber { width: 17px; height: 17px; font-size: .68rem; }
 }
