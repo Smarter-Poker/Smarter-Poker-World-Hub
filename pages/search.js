@@ -36,8 +36,22 @@ import { US_POKER_STATES, stateGuidePath } from '../src/content/guides/states';
 import { PLAYER_ARCHETYPES, playerTypePath } from '../src/content/learn/playerTypes';
 import { BOARD_TEXTURES, boardTexturePath } from '../src/content/learn/boardTextures';
 import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../src/content/guides/internationalMarkets';
-import { ALL_COURSES } from '../src/content/academy/curriculum';
+import { ACADEMY_PHASES } from '../src/content/academy/curriculum';
 import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
+
+const ACADEMY_COURSE_ITEMS = ACADEMY_PHASES.flatMap((phase) =>
+  (phase.courses || []).map((c) => {
+    const lessonCount = Array.isArray(c.lessons) ? c.lessons.length : 5;
+    const lessonNames = Array.isArray(c.lessons) ? c.lessons.map((l) => l.title).join(', ') : '';
+    return {
+      category: 'Poker Academy',
+      href: `/hub/training/academy/${phase.id}/${c.id}`,
+      title: `Course ${c.number}: ${c.title}`,
+      badge: `Phase ${phase.number}: ${phase.title} (${lessonCount} Lessons)`,
+      summary: `${lessonNames}${c.labTitle ? ` · Hands-On Lab: ${c.labTitle}` : ''} (100% Always Free).`,
+    };
+  })
+);
 
 export const POKER_GAMES = POKER_VARIANTS;
 export const POKER_MARKETS = POKER_MARKET_GUIDES;
@@ -730,13 +744,7 @@ export const SEARCH_INDEX = [
     summary: item.summary,
     badge: item.badge,
   })),
-  ...ALL_COURSES.map((c) => ({
-    category: 'Poker Academy',
-    href: `/hub/training/academy/${c.phaseId}/${c.id}`,
-    title: `Poker Academy Course ${c.number}: ${c.title}`,
-    summary: `${c.tagline} (${c.phaseTitle} - ${c.lessonIds.length} Micro-Lessons, Always Free).`,
-    badge: `Course ${c.number}`,
-  })),
+  ...ACADEMY_COURSE_ITEMS,
   ...POKER_POSITIONS.map((p) => ({
     category: 'Table Positions',
     href: positionPath(p.slug),
@@ -909,18 +917,13 @@ export default function UniversalPokerSearchPage() {
 
     const academyCourses = [
       ...hubsFor('Poker Academy'),
-      ...ALL_COURSES.filter(
-        (c) =>
-          matchText(c.title) ||
-          matchText(c.tagline) ||
-          matchText(c.summary) ||
-          matchText(c.phaseTitle) ||
-          matchText(`course ${c.number}`)
-      ).map((c) => ({
-        title: `Course ${c.number}: ${c.title}`,
-        href: `/hub/training/academy/${c.phaseId}/${c.id}`,
-        badge: `${c.phaseTitle} (${c.lessonIds.length} Lessons)`,
-        summary: c.summary || c.tagline,
+      ...ACADEMY_COURSE_ITEMS.filter(
+        (item) => matchText(item.title) || matchText(item.badge) || matchText(item.summary)
+      ).map((item) => ({
+        title: item.title,
+        href: item.href,
+        badge: item.badge,
+        summary: item.summary,
       })),
     ];
 

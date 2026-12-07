@@ -201867,11 +201867,11 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs"
+          "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
@@ -201882,11 +201882,11 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs"
+          "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
@@ -201916,7 +201916,6 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
           "pages/api/hub-tool-markdown.js"
         ]
       },
@@ -201932,7 +201931,6 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
           "pages/api/hub-tool-markdown.js"
         ]
       },
@@ -220607,11 +220605,11 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs"
+          "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
@@ -220622,11 +220620,11 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs"
+          "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
@@ -220656,7 +220654,6 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
           "pages/api/hub-tool-markdown.js"
         ]
       },
@@ -220672,7 +220669,6 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
           "pages/api/hub-tool-markdown.js"
         ]
       },

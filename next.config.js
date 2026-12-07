@@ -1,5 +1,4 @@
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
-const { buildRetiredVideoWatchRedirects } = require('./src/config/retiredVideoWatchRedirects');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AUTH-CRITICAL FILES — BUILD-TIME EXISTENCE GUARD
@@ -1507,8 +1506,38 @@ const nextConfig = {
         destination: '/research/mystery-bounty-vs-pko-ev-and-bounty-power-factor-study',
         permanent: true,
       },
-      // Removed YouTube video watch URLs with GSC organic impressions / 404 / 4xx -> evergreen hubs
-      ...buildRetiredVideoWatchRedirects(),
+      // Removed YouTube video watch URLs with GSC organic impressions / 404 / 4xx -> evergreen hubs.
+      // Self-contained inside async redirects() so __tests__/menu-routes-exist.test.mjs can evaluate
+      // async redirects() via Function() without external scope; parity-locked against
+      // src/config/retiredVideoWatchRedirects.js by gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs.
+      ...[
+        '7X5iF4ERDcE', 'IGYA_OwBpYY', 'JVVD7d59zuE', 'Qz2tz1JkvfI', 'bWtzp1aDAUk',
+        'gW_J_uIbE20', 'gy5wNpDc_f4', 'u_Yk0kC_4c4', 'xjqzhy4XgkU', 'xxM8Q76ddHI',
+        '-e0LzDNXE28', '00vZjPwyTeA', '0LsnshkCkSQ', '0b5XUAlkyuc', '1ZhDk_dOCd8',
+        '2QpUn-DqNn0', '2fNVhS5ByCQ', '2hO1J1yDiF8', '4crSFFpA8Cc', '7oxoTHzxSD8',
+        '92SifNpqI7w', 'AvuPShS-aU0', 'BEDUhsBwidQ', 'C-QUUH-s8aE', 'D-5FNo0Gr50',
+        'EOoMCT7w8i4', 'EgYBH95bzcc', 'F8eRxivgaZM', 'H9LK7WvDD9U', 'IijzOOZkxcY',
+        'JUmM8LFYiy0', 'Khrwm408MWU', 'KqNW3oglGEU', 'L-IXNyFKbbk', 'Q8WZ15AY7R8',
+        'R0boH_NBVBM', 'SCQw4LWfxxo', 'UauXWPGlufk', 'UerGpwN5ikk', 'WPidXmxIr44',
+        'WXkPMwMZjgs', 'X2ATJ0P0G6E', 'YA98wr8wxfc', 'aEptR2fifgU', 'anYr45OS5vU',
+        'b0zHiXoiVs0', 'bVAQUcttRyI', 'cbOcSP2pK0E', 'dr2uwnzRKP4', 'eRG3g5qovZA',
+        'elTqjp5_LuI', 'gMDqx0ue1JM', 'jA3UCgJMpNw', 'kRNfxbSKmf0', 'ncNzAIscuSA',
+        'ng-MTMw8uv4', 'niA7P7S_7Fg', 'pO-KXF2pxlk', 'q4QVrSpTiao', 'qKWqnM186I0',
+        'r_kNXbCLxWk', 'trLmZbqlhiE', 'uLpuN3c1cIA', 'ux9TpSubTbU', 'vUB2YRXZmNQ',
+        'vdKKGrqoyKk', 'wSeftfuN7WI', 'xUcjIQTh0uw', 'y-KtGPUFC2Q', 'yWxmnwLr4UQ',
+        'ykc8nMyGFME', 'yl1zW1gO5_Q',
+      ].flatMap((id) => {
+        const destination =
+          id === 'gy5wNpDc_f4'
+            ? '/learn/best-poker-players'
+            : id === 'IGYA_OwBpYY'
+              ? '/poker-rooms/first-time-guide'
+              : '/hub/video-library';
+        return [
+          { source: `/hub/video-library/watch/${id}`, destination, permanent: true },
+          { source: `/hub/video-library/watch/${id}/:slug*`, destination, permanent: true },
+        ];
+      }),
       // Additional legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
       {
         source: '/research/tournament-blind-structure-pace-and-m-ratio-study',

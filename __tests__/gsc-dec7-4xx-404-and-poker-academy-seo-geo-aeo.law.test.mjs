@@ -34,12 +34,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import {
-  buildPokerAcademyJsonLd,
-  buildFeltLabJsonLd,
-  renderPokerAcademyFeltLabMarkdown,
-  renderPokerAcademyCourseMarkdown,
-} from '../src/lib/seo/pokerAcademySeo.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -79,7 +73,18 @@ test('Law 1: All 71 retired YouTube watch IDs generate permanent redirects, stay
     );
   }
   const nextConfigSrc = read('next.config.js');
-  assert.match(nextConfigSrc, /\.\.\.buildRetiredVideoWatchRedirects\(\)/, 'next.config.js redirects() must spread buildRetiredVideoWatchRedirects()');
+  const start = nextConfigSrc.indexOf('async redirects()');
+  const end = nextConfigSrc.indexOf('async rewrites()', start);
+  const method = nextConfigSrc.slice(start, end).replace(/,\s*$/, '');
+  const evaluatedRedirects = await Function(`return ({${method}})`)().redirects();
+  const evaluatedWatchRedirects = evaluatedRedirects.filter((r) =>
+    String(r.source || '').startsWith('/hub/video-library/watch/')
+  );
+  assert.deepEqual(
+    evaluatedWatchRedirects,
+    rules,
+    'next.config.js async redirects() must stay in 100% parity with buildRetiredVideoWatchRedirects()'
+  );
 
   const sitemapVideosSrc = read('pages/sitemap-videos.xml.js');
   assert.match(sitemapVideosSrc, /RETIRED_VIDEO_WATCH_ID_SET|RETIRED_VIDEO_WATCH_IDS/, 'sitemap-videos.xml.js must exclude retired watch IDs');
@@ -92,31 +97,31 @@ test('Law 1: All 71 retired YouTube watch IDs generate permanent redirects, stay
 test('Law 2: Legacy /research/* 404 slugs, retired reel 404, and all 10 literal [param] routes match raw and URL-encoded paths in path-to-regexp', async () => {
   const { pathToRegexp } = require('next/dist/compiled/path-to-regexp');
   const nextConfigSrc = read('next.config.js');
-  const redirectsSection = nextConfigSrc.split('async redirects()')[1] || '';
+  const start = nextConfigSrc.indexOf('async redirects()');
+  const end = nextConfigSrc.indexOf('async rewrites()', start);
+  const method = nextConfigSrc.slice(start, end).replace(/,\s*$/, '');
+  const redirects = await Function(`return ({${method}})`)().redirects();
 
   for (const researchSlug of [
     'tournament-blind-structure-pace-and-m-ratio-study',
     'us-poker-tax-w2g-and-session-accounting-benchmark',
     'texas-social-poker-club-time-rake-and-membership-study',
   ]) {
-    assert.ok(
-      redirectsSection.includes(`source: '/research/${researchSlug}'`),
-      `Missing permanent redirect for /research/${researchSlug}`
-    );
-    assert.ok(
-      redirectsSection.includes(`source: '/research/${researchSlug}.md'`),
-      `Missing permanent redirect for /research/${researchSlug}.md`
-    );
+    const baseRule = redirects.find((r) => r.source === `/research/${researchSlug}`);
+    const mdRule = redirects.find((r) => r.source === `/research/${researchSlug}.md`);
+    assert.ok(baseRule && baseRule.permanent, `Missing permanent redirect for /research/${researchSlug}`);
+    assert.ok(mdRule && mdRule.permanent, `Missing permanent redirect for /research/${researchSlug}.md`);
   }
 
-  assert.ok(
-    redirectsSection.includes('40b386e3-2af2-4f67-aa22-ff7791827b6d'),
-    'Retired reel 40b386e3-2af2-4f67-aa22-ff7791827b6d must permanently redirect to /hub/reels'
+  const reelRule = redirects.find(
+    (r) =>
+      r.source === '/hub/reels' &&
+      Array.isArray(r.has) &&
+      r.has.some((h) => h.key === 'id' && h.value === '40b386e3-2af2-4f67-aa22-ff7791827b6d')
   );
+  assert.ok(reelRule && reelRule.permanent, 'Retired reel 40b386e3-2af2-4f67-aa22-ff7791827b6d must permanently redirect to /hub/reels');
 
-  const sourceLiterals = [...redirectsSection.matchAll(/source:\s*'([^']+)'/g)].map((m) =>
-    m[1].replace(/\\\\/g, '\\')
-  );
+  const sourceLiterals = redirects.map((r) => r.source);
 
   const literalCases = [
     ['/learn/board-textures/[slug]', '/learn/board-textures/%5Bslug%5D', '/learn/board-textures/ace-high-dry-rainbow'],
@@ -281,9 +286,13 @@ test('Law 5: Poker Academy is published across Sitemaps, Features, Search, Feed,
 
   assert.ok(read('pages/features/index.js').includes("slug: 'poker-academy'"), '/features must list poker-academy');
   assert.ok(read('pages/feed.xml.js').includes('/hub/poker-academy'), '/feed.xml must syndicate /hub/poker-academy');
-  assert.ok(read('pages/sitemap.js').includes('Zero-To-Hero Poker Academy'), '/sitemap HTML directory must list Zero-To-Hero Poker Academy & all 20 courses');
-  assert.ok(!read('pages/sitemap.js').includes("href: '/hub/training/academy'"), '/sitemap must not link non-canonical /hub/training/academy');
-  assert.ok(read('pages/search.js').includes("href: '/hub/poker-academy'"), '/search must index /hub/poker-academy and all 20 courses');
+  const sitemapSrc = read('pages/sitemap.js');
+  const searchSrc = read('pages/search.js');
+  assert.ok(sitemapSrc.includes('Zero-To-Hero Poker Academy'), '/sitemap HTML directory must list Zero-To-Hero Poker Academy & all 20 courses');
+  assert.ok(!sitemapSrc.includes("href: '/hub/training/academy'"), '/sitemap must not link non-canonical /hub/training/academy');
+  assert.doesNotMatch(sitemapSrc, /c\.lessonIds|c\.phaseTitle|c\.tagline/, '/sitemap must use verified ACADEMY_PHASES properties');
+  assert.ok(searchSrc.includes("href: '/hub/poker-academy'"), '/search must index /hub/poker-academy and all 20 courses');
+  assert.doesNotMatch(searchSrc, /c\.lessonIds|c\.phaseTitle|c\.tagline/, '/search must use verified ACADEMY_PHASES properties');
   assert.ok(read('public/llms.txt').includes('https://smarter.poker/hub/poker-academy.md'), 'llms.txt must publish /hub/poker-academy and its .md mirror');
   assert.ok(read('public/llms-full.txt').includes('https://smarter.poker/hub/poker-academy.md'), 'llms-full.txt must publish /hub/poker-academy and its .md mirror');
 

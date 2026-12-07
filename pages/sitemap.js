@@ -110,14 +110,16 @@ const FEATURED_TOOL_LINKS = [
 ];
 
 export async function getStaticProps() {
-  const { ALL_COURSES } = await import('../src/content/academy/curriculum.js');
+  const { ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
   const academyCourses = [
     { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy Command Center (5 Phases, 20 Courses, 100 Lessons)' },
     { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Playable 6-Max Practice Table (Play Credits Only)' },
-    ...ALL_COURSES.map((c) => ({
-      href: `/hub/training/academy/${c.phaseId}/${c.id}`,
-      label: `Course ${c.number}: ${c.title} (${c.phaseTitle})`,
-    })),
+    ...ACADEMY_PHASES.flatMap((phase) =>
+      (phase.courses || []).map((c) => ({
+        href: `/hub/training/academy/${phase.id}/${c.id}`,
+        label: `Course ${c.number}: ${c.title} (Phase ${phase.number}: ${phase.title})`,
+      }))
+    ),
   ];
   return {
     props: {

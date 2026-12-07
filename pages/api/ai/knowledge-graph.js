@@ -36,7 +36,11 @@ import { getHubPageSummaries } from '../../../src/lib/seo/hubPageSummariesData.j
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY.js';
 import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
-import { buildPokerAcademyCourseEntity } from '../../../src/lib/seo/pokerAcademySeo.mjs';
+import {
+  buildPokerAcademyCourseEntity,
+  buildPokerAcademyJsonLd,
+  buildFeltLabJsonLd,
+} from '../../../src/lib/seo/pokerAcademySeo.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -157,7 +161,12 @@ const VERTICAL_APPLICATIONS = [
 ];
 
 export function buildKnowledgeGraph() {
-  const { '@context': _academyCtx, ...academyCourseNode } = buildPokerAcademyCourseEntity();
+  const academyNodes = buildPokerAcademyJsonLd();
+  const rawAcademyCourse =
+    academyNodes.find((n) => n['@type'] === 'Course') || buildPokerAcademyCourseEntity();
+  const { '@context': _academyCtx, ...academyCourseNode } = rawAcademyCourse;
+  const rawFeltLabNode = buildFeltLabJsonLd().find((n) => n['@type'] === 'LearningResource');
+  const { '@context': _feltCtx, ...feltLabLearningResourceNode } = rawFeltLabNode || {};
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -258,6 +267,7 @@ export function buildKnowledgeGraph() {
         numberOfItems: LESSONS.length,
       },
       academyCourseNode,
+      ...(rawFeltLabNode ? [feltLabLearningResourceNode] : []),
       {
         '@type': 'CollectionPage',
         '@id': `${SITE}/hub/poker-academy#collection`,
