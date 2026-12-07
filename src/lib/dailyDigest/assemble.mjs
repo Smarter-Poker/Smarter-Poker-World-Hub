@@ -248,12 +248,11 @@ export function commanderFailedSavesTitle(f) {
  *   - seats still held in a room with no game running and no session open
  *     (they are refused as "taken" when the table reopens).
  */
-const COMMANDER_LIVE_EVENT = ['running', 'paused', 'final_table'];
 export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
     try {
         const [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes] = await Promise.all([
             sb.from('commander_tournaments').select('id, venue_id, name, status, settings, actual_start, scheduled_start')
-                .in('status', COMMANDER_LIVE_EVENT).limit(2000),
+                .in('status', ['running', 'paused', 'final_table']).limit(2000),
             sb.from('commander_venue_settings').select('venue_id, room_open, updated_at').eq('room_open', true).limit(2000),
             sb.from('commander_table_seats').select('venue_id').neq('status', 'empty').limit(5000),
             sb.from('commander_games').select('venue_id').in('status', ['running', 'breaking']).limit(5000),
