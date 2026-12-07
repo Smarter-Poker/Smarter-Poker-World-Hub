@@ -531,6 +531,9 @@ jobs:
               node scripts/qualify-player-control-pg17.mjs
               node scripts/qualify-operator-export-artifacts-pg17.mjs
 
+          - name: Academy Milestones Grant One Shield Atomically
+            run: node scripts/ci/test-academy-milestone-postgres.mjs
+
           - name: Messenger Saved Statements And Received Payments PostgreSQL
             run: node scripts/ci/test-messenger-accounting-postgres.mjs
 

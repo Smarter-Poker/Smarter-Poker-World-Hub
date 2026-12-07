@@ -734,6 +734,7 @@ export default function LessonCanvas({
     writeBookmarksSafe(updated);
     setBookmarks(updated);
     persistAcademyStudyNotes({
+      deletedBookmarkIds: exists ? [bookmarkId] : [],
       bookmarks: updated,
       notes: readLessonNotesSafe(),
       authedFetchFn: authedFetch,
@@ -893,6 +894,7 @@ export default function LessonCanvas({
     setNoteDraft('');
     setNoteSavedNotice(false);
     persistAcademyStudyNotes({
+      deletedNoteIds: current.filter(item => item.lessonId === lessonId || item.id === noteId).map(item => item.id),
       bookmarks: readBookmarksSafe(),
       notes: updated,
       authedFetchFn: authedFetch,
@@ -963,7 +965,7 @@ export default function LessonCanvas({
     <article className={reader.reader} data-academy-reader="" data-preserve-case="true" data-reading-comfort={readingComfort || undefined}
       style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) + 'px',
         '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
-      <section className={reader.screen} data-reader-screen={page.kind} aria-labelledby="academy-topic">
+      <section className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber} aria-labelledby="academy-topic">
         {lessonNumber && <p className={reader.number}>Lesson {lessonNumber} Of {totalLessons}</p>}
         <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.title, 'topic-title')}</h1>
         {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}

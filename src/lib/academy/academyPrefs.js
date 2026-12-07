@@ -9,7 +9,8 @@
 
 import { useEffect, useState } from 'react';
 import { normalizeReaderPage } from './readerPage.mjs';
-import { FIVE_PILLARS } from '../../content/academy/curriculum.js';
+import { readGuestReceipt, forgetGuestReceipt, latestGuestCompletion, readGuestItem, writeGuestItem } from './guestReaderReceipts.mjs';
+import { FIVE_PILLARS, ALL_LESSONS } from '../../content/academy/curriculum.js';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
 export const CLUB_ARENA_TABLE_SETTINGS_KEY = 'club-arena-table-settings';
@@ -467,9 +468,17 @@ const DEFAULT_GUEST_PROGRESS = Object.freeze({
   updatedAt: null,
 });
 
+const guestPreviewIds = ALL_LESSONS.filter(lesson => lesson.previewFree).map(lesson => lesson.id);
+
 export function loadGuestProgress() {
-  const raw = readJsonObject(ACADEMY_GUEST_PROGRESS_KEY, DEFAULT_GUEST_PROGRESS);
+  let raw;
+  try { raw = JSON.parse(readGuestItem(ACADEMY_GUEST_PROGRESS_KEY)); } catch { /* old or unavailable storage */ }
+  if (!raw || typeof raw !== 'object') raw = DEFAULT_GUEST_PROGRESS;
+  const partial = guestPreviewIds.map(readGuestReceipt).find(receipt => receipt && !receipt.completed && receipt.readerPage > 1);
+
   return {
+    partialPreview: partial || null,
+    syncOwnerId: typeof raw.syncOwnerId === 'string' ? raw.syncOwnerId : null,
     sessionId: typeof raw.sessionId === 'string' && raw.sessionId.trim() ? raw.sessionId.trim() : null,
     heroHookCompleted: Boolean(raw.heroHookCompleted),
     heroHookCorrect: Boolean(raw.heroHookCorrect),
@@ -498,7 +507,8 @@ function saveGuestProgress(next) {
     sessionId: existingSessionId,
     updatedAt: new Date().toISOString(),
   };
-  safeSetItem(ACADEMY_GUEST_PROGRESS_KEY, JSON.stringify(payload));
+  const { partialPreview, ...stored } = payload;
+  writeGuestItem(ACADEMY_GUEST_PROGRESS_KEY, JSON.stringify(stored));
   return payload;
 }
 
@@ -523,6 +533,7 @@ export function recordGuestLessonPreview(lessonId, guestProof) {
 }
 
 export function clearGuestPreviewCredits() {
+  for (const id of [...guestPreviewIds, latestGuestCompletion]) forgetGuestReceipt(id);
   return saveGuestProgress({ ...loadGuestProgress(), previewedLessons: [], previewProofs: {} });
 }
 
@@ -545,10 +556,16 @@ export function recordGuestDailyHand(dateKey) {
   });
 }
 
+export function hasGuestCourseToTransfer(userId) {
+  const guest = loadGuestProgress();
+  return Boolean(userId && (!guest.syncOwnerId || guest.syncOwnerId === userId) &&
+    (guest.partialPreview || guest.previewedLessons.length));
+}
+
 export function hasGuestProgress(guest) {
   const g = guest || loadGuestProgress();
   return Boolean(
-    g.heroHookCompleted ||
+    g.partialPreview || g.heroHookCompleted ||
       g.previewedLessons.length > 0 ||
       g.feltLabHandsPlayed > 0 ||
       g.dailyHandSolvedDates.length > 0
@@ -556,7 +573,7 @@ export function hasGuestProgress(guest) {
 }
 
 export function clearGuestProgress() {
-  safeRemoveItem(ACADEMY_GUEST_PROGRESS_KEY);
+  writeGuestItem(ACADEMY_GUEST_PROGRESS_KEY, null);
 }
 
 function fnv32(input, seed = 2166136261) {
@@ -595,6 +612,7 @@ export function buildDeterministicGuestLabRunId(userId, guestSessionSeed) {
 }
 
 let guestSyncPromise = null;
+let guestSyncOwner = null;
 
 async function executeSyncGuestProgressToAccount({
   authedFetchFn,
@@ -602,7 +620,7 @@ async function executeSyncGuestProgressToAccount({
   userId = null,
 } = {}) {
   const guest = loadGuestProgress();
-  if (!hasGuestProgress(guest) || typeof authedFetchFn !== 'function') {
+  if (!hasGuestProgress(guest) || typeof authedFetchFn !== 'function' || (guest.syncOwnerId && userId !== guest.syncOwnerId)) {
     return {
       syncedLessons: 0,
       discardedLessonsCount: 0,
@@ -610,6 +628,10 @@ async function executeSyncGuestProgressToAccount({
       syncedLabRun: false,
       hadGuestData: false,
     };
+  }
+  if (userId && !guest.syncOwnerId) {
+    guest.syncOwnerId = userId;
+    saveGuestProgress(guest);
   }
   const doneSet = new Set(Array.isArray(completedLessons) ? completedLessons : []);
   const pendingLessons = [...new Set(guest.previewedLessons)].filter((id) => !doneSet.has(id)).sort();
@@ -626,13 +648,41 @@ async function executeSyncGuestProgressToAccount({
       });
       if (res?.ok) {
         syncedLessons += 1;
-      } else if (res?.status === 400 || res?.status === 403) {
+      } else if ([400, 403, 422].includes(res?.status)) {
         discardedLessonsCount += 1;
       } else {
         failedLessons.push(lessonId);
       }
     } catch {
       failedLessons.push(lessonId);
+    }
+  }
+
+  // Read the original per-lesson receipt so already-installed browsers transfer
+  // an unfinished preview even if they never created a completion record.
+  let syncedReaderPage = 0;
+  let partialRetry = false;
+  const partial = guest.partialPreview;
+  if (partial && !doneSet.has(partial.lessonId)) {
+    try {
+      const res = await authedFetchFn('/api/training/academy/lesson-complete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim-preview-page', lessonId: partial.lessonId,
+          guestProof: partial.guestProof, expectedUserId: userId }),
+      });
+      if (res?.ok) {
+        const receipt = await res.json();
+        if (receipt?.success && receipt.userId === userId && Number.isInteger(receipt.readerPage) &&
+            receipt.readerPage >= partial.readerPage) syncedReaderPage = receipt.readerPage;
+        else partialRetry = true;
+      } else if (![400, 403, 422].includes(res?.status)) partialRetry = true;
+    } catch { partialRetry = true; }
+  }
+  if (partial && !partialRetry) forgetGuestReceipt(partial.lessonId, partial.guestProof);
+  for (const id of guest.previewedLessons) {
+    if (!failedLessons.includes(id)) {
+      forgetGuestReceipt(id, guest.previewProofs[id]);
+      forgetGuestReceipt(latestGuestCompletion, guest.previewProofs[id]);
     }
   }
 
@@ -657,7 +707,7 @@ async function executeSyncGuestProgressToAccount({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           labId: 'felt-lab',
-          mode: 'guest_sync',
+          mode: 'guest_sync', expectedUserId: userId,
           tier: 1,
           correctCount: boundedCorrect,
           totalCount: guest.feltLabHandsPlayed,
@@ -665,7 +715,7 @@ async function executeSyncGuestProgressToAccount({
           metadata: { source: 'guest_continuity_sync' },
         }),
       });
-      if (labRes?.ok || labRes?.status === 409) {
+      if (labRes?.ok) {
         syncedLabRun = true;
       } else if (labRes?.status !== 400 && labRes?.status !== 403) {
         labSyncRetryNeeded = true;
@@ -675,7 +725,7 @@ async function executeSyncGuestProgressToAccount({
     }
   }
 
-  if (failedLessons.length === 0 && !labSyncRetryNeeded) {
+  if (failedLessons.length === 0 && !labSyncRetryNeeded && !partialRetry) {
     clearGuestProgress();
   } else {
     // Preserve only unsynced transient failures for retry; drop completed and 400/403 lessons
@@ -688,7 +738,8 @@ async function executeSyncGuestProgressToAccount({
   }
 
   return {
-    syncedLessons,
+    syncedLessons, syncedReaderPage,
+    courseTransferPending: partialRetry || failedLessons.length > 0,
     discardedLessonsCount,
     failedLessonsCount: failedLessons.length,
     syncedLabRun,
@@ -701,8 +752,11 @@ async function executeSyncGuestProgressToAccount({
 
 export async function syncGuestProgressToAccount(options = {}) {
   if (guestSyncPromise) {
-    return guestSyncPromise;
+    if (guestSyncOwner === (options.userId || null)) return guestSyncPromise;
+    await guestSyncPromise.catch(() => {});
+    return syncGuestProgressToAccount(options);
   }
+  guestSyncOwner = options.userId || null;
   guestSyncPromise = executeSyncGuestProgressToAccount(options).finally(() => {
     guestSyncPromise = null;
   });

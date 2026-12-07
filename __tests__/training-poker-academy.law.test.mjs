@@ -1414,7 +1414,9 @@ test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding
   assert.match(labRunSrc, /ignoreDuplicates:\s*true/, 'lab-run milestone write must use ignoreDuplicates: true');
 
   const gradeSrc = read('pages/api/training/academy/grade.js');
-  assert.match(gradeSrc, /ignoreDuplicates:\s*true/, 'grade.js milestone write must use ignoreDuplicates: true');
+  assert.match(gradeSrc, /rpc\('record_academy_pass_milestone'/, 'badge and shield must be awarded atomically');
+  const milestoneSql = read('supabase/migrations/20261207222720_academy_atomic_milestone_shield.sql');
+  assert.match(milestoneSql, /ON CONFLICT \(user_id, milestone_key\) DO NOTHING/);
   assert.match(gradeSrc, /23505/, 'grade.js must retry certificate_code unique collisions (23505)');
   assert.match(gradeSrc, /assessmentType === 'course_testout' \|\| !order.canTakeAssessment/, 'course test-outs cannot create unearned lesson credit');
 

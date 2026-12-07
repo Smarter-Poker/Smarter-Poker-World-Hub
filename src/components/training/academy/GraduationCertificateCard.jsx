@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { Award, Check, Copy, ExternalLink, Printer, ShieldCheck, Trophy } from 'lucide-react';
 import { GOAL_TRACKS } from '../../../content/academy/curriculum';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { copyAcademyText } from '../../../lib/academy/shareUtils';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import {
@@ -55,6 +56,7 @@ export default function GraduationCertificateCard({
   showStandaloneActions = true,
 }) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
 
@@ -75,14 +77,11 @@ export default function GraduationCertificateCard({
     : 'Verified';
 
   async function copyLink() {
-    try {
-      const url = `${window.location.origin}${verifyPath}`;
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
-    } catch {
-      setCopied(false);
-    }
+    const url = `${window.location.origin}${verifyPath}`;
+    const result = await copyAcademyText(url);
+    setCopied(result.ok);
+    setCopyError(result.ok ? '' : 'Open Verify Certificate To Select And Copy The Link.');
+    if (result.ok) setTimeout(() => setCopied(false), 2200);
   }
 
   function handlePrintDiploma() {
@@ -192,6 +191,7 @@ export default function GraduationCertificateCard({
           {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
           <span>{copied ? 'Verification Link Copied' : 'Copy Verification Link'}</span>
         </button>}
+        {copyError && <span role="status">{copyError}</span>}
 
         {showStandaloneActions && <Link
           href={verifyPath}

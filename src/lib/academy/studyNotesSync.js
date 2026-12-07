@@ -17,7 +17,11 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { storedAcademySessionUserId } from './storedSession.mjs';
 import {
+  safeGetItem,
+  safeSetItem,
+  safeRemoveItem,
   ACADEMY_LAST_VISITED_KEY,
   ACADEMY_PREFS_KEY,
   loadAcademyPrefs,
@@ -69,26 +73,8 @@ function resolveCurrentAuthUserId(explicitUserId, getAccessTokenFn) {
   if (typeof explicitUserId === 'string' && explicitUserId.trim()) {
     return explicitUserId.trim();
   }
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      const explicitAuth = window.localStorage.getItem('smarter-poker-auth');
-      if (explicitAuth) {
-        const parsed = JSON.parse(explicitAuth);
-        if (typeof parsed?.user?.id === 'string' && parsed.user.id.trim()) {
-          return parsed.user.id.trim();
-        }
-      }
-      const cachedHeader = window.localStorage.getItem('sp-cached-header-user');
-      if (cachedHeader) {
-        const parsedHeader = JSON.parse(cachedHeader);
-        if (typeof parsedHeader?.id === 'string' && parsedHeader.id.trim()) {
-          return parsedHeader.id.trim();
-        }
-      }
-    } catch {
-      // Ignore storage access or JSON errors
-    }
-  }
+  const sessionUser = storedAcademySessionUserId();
+  if (sessionUser) return sessionUser;
   if (typeof getAccessTokenFn === 'function') {
     try {
       const sub = decodeJwtSubject(getAccessTokenFn());
@@ -101,49 +87,54 @@ function resolveCurrentAuthUserId(explicitUserId, getAccessTokenFn) {
 }
 
 function readStoredStudyNotesOwner() {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    const raw = window.localStorage.getItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
-    return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
-  } catch {
-    return null;
-  }
+  const raw = safeGetItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
 }
 
 function writeStoredStudyNotesOwner(userId) {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
-  if (typeof userId !== 'string' || !userId.trim()) return false;
-  try {
-    window.localStorage.setItem(ACADEMY_STUDY_NOTES_OWNER_KEY, userId.trim());
-    return true;
-  } catch {
-    return false;
-  }
+  return typeof userId === 'string' && userId.trim() && safeSetItem(ACADEMY_STUDY_NOTES_OWNER_KEY, userId.trim());
 }
 
 function clearSixStudyNoteStorageKeys() {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
-  try {
-    for (const key of USER_SCOPED_STUDY_NOTE_KEYS) {
-      window.localStorage.removeItem(key);
-    }
-    window.localStorage.removeItem(LEGACY_FIRST_NIGHT_KEY);
-    return true;
-  } catch {
-    return false;
+  let cleared = true;
+  for (const key of [...USER_SCOPED_STUDY_NOTE_KEYS, LEGACY_FIRST_NIGHT_KEY]) {
+    if (!safeRemoveItem(key)) cleared = false;
   }
+  return cleared;
 }
 
 export function clearUserScopedStudyNotesOnSignOut() {
   const cleared = clearSixStudyNoteStorageKeys();
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.removeItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
-    } catch {
-      // Ignore storage removal errors
-    }
-  }
+  safeRemoveItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
   return cleared;
+}
+
+function pendingStudyKey(userId) {
+  return `sp_academy_pending_study_v1:${userId}`;
+}
+
+function deletedStudyIds(previous, current, deleted = []) {
+  const retained = new Set(current.map(item => item?.id));
+  return [...new Set([...deleted, ...previous.map(item => item?.id)])].filter(id => id && !retained.has(id));
+}
+
+// Both the direct and debounced writers journal before yielding to a request or an account switch.
+function savePendingStudy(userId, bookmarks, notes, deletedBookmarkIds = [], deletedNoteIds = []) {
+  if (!userId) return null;
+  const key = pendingStudyKey(userId);
+  const prior = readJsonObject(key);
+  const pending = {
+    bookmarks,
+    notes,
+    deletedBookmarkIds: deletedStudyIds(readJsonArray(ACADEMY_BOOKMARKS_KEY), bookmarks, [
+      ...(Array.isArray(prior.deletedBookmarkIds) ? prior.deletedBookmarkIds : []), ...deletedBookmarkIds,
+    ]),
+    deletedNoteIds: deletedStudyIds(readJsonArray(ACADEMY_LESSON_NOTES_KEY), notes, [
+      ...(Array.isArray(prior.deletedNoteIds) ? prior.deletedNoteIds : []), ...deletedNoteIds,
+    ]),
+  };
+  const serialized = JSON.stringify(pending);
+  return safeSetItem(key, serialized) ? serialized : null;
 }
 
 /**
@@ -160,13 +151,23 @@ function reconcileStudyNotesOwner(userId) {
   const storedOwner = readStoredStudyNotesOwner();
   if (storedOwner && storedOwner !== cleanUserId) {
     clearSixStudyNoteStorageKeys();
-    writeStoredStudyNotesOwner(cleanUserId);
-    return { ownerChanged: true, ownerId: cleanUserId };
   }
-  if (!storedOwner) {
+  if (storedOwner !== cleanUserId) {
+    const pending = readJsonObject(pendingStudyKey(cleanUserId));
+    if (Array.isArray(pending.bookmarks)) {
+      writeJsonArray(ACADEMY_BOOKMARKS_KEY, mergeStudyItems(pending.bookmarks, readJsonArray(ACADEMY_BOOKMARKS_KEY)));
+    }
+    if (Array.isArray(pending.notes)) {
+      writeJsonArray(ACADEMY_LESSON_NOTES_KEY, mergeStudyItems(pending.notes, readJsonArray(ACADEMY_LESSON_NOTES_KEY)));
+    }
     writeStoredStudyNotesOwner(cleanUserId);
   }
-  return { ownerChanged: false, ownerId: cleanUserId };
+  return { ownerChanged: Boolean(storedOwner && storedOwner !== cleanUserId), ownerId: cleanUserId };
+}
+
+export function prepareAcademyStudyOwner(userId) {
+  if (userId) reconcileStudyNotesOwner(userId);
+  else if (readStoredStudyNotesOwner()) clearUserScopedStudyNotesOnSignOut();
 }
 
 const GUEST_READING_PLACE_KEY = 'sp_academy_guest_reading_place_v1';
@@ -409,6 +410,12 @@ function hasLocalAdditionsOrUpdates(mergedItems = [], remoteItems = []) {
   return false;
 }
 
+// A learner can save or remove a card before the cloud read finishes.
+function mergeHydratedItems(before, current, remote, deleted = []) {
+  const removedIds = new Set(deletedStudyIds(before, current, deleted));
+  return mergeStudyItems(current, remote.filter(item => !removedIds.has(item?.id)));
+}
+
 export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOptions = {}) {
   const opts =
     typeof userIdOrOptions === 'string'
@@ -418,13 +425,15 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
         : {};
   const { authedFetchFn, getAccessTokenFn } = opts;
   const resolvedUserId = resolveCurrentAuthUserId(opts.userId, getAccessTokenFn);
+  const sessionOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
+  if (opts.userId && sessionOwner && opts.userId !== sessionOwner) return { synced: false };
 
-  if (typeof window !== 'undefined' && resolvedUserId) {
-    reconcileStudyNotesOwner(resolvedUserId);
-  }
+  prepareAcademyStudyOwner(resolvedUserId);
 
-  let localBookmarks = readJsonArray(ACADEMY_BOOKMARKS_KEY);
-  let localNotes = readJsonArray(ACADEMY_LESSON_NOTES_KEY);
+  const initialBookmarks = readJsonArray(ACADEMY_BOOKMARKS_KEY);
+  const initialNotes = readJsonArray(ACADEMY_LESSON_NOTES_KEY);
+  let localBookmarks = initialBookmarks;
+  let localNotes = initialNotes;
   let localLingoMastered = readLocalLingoMastered();
   let localCasinoWalkthrough = readLocalCasinoWalkthrough();
   let localGradBridge = readLocalGradBridge();
@@ -445,9 +454,14 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
     };
   }
 
+  const sameAccount = () => {
+    const currentOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
+    return Boolean(getAccessTokenFn()) && (!resolvedUserId || !currentOwner || resolvedUserId === currentOwner);
+  };
   try {
     const res = await authedFetchFn(`/api/training/tool-records?tool_id=${TOOL_ID}&limit=5`);
     if (!res.ok) {
+      if (!sameAccount()) return { synced: false };
       return {
         bookmarks: localBookmarks,
         notes: localNotes,
@@ -459,8 +473,7 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
     }
     const json = await res.json();
     // An earlier account's response may arrive after the learner changes accounts.
-    const currentOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
-    if (resolvedUserId && currentOwner && resolvedUserId !== currentOwner) return { synced: false };
+    if (!sameAccount()) return { synced: false };
     const records = Array.isArray(json?.records) ? json.records : [];
     const remoteOwnerCandidate =
       resolvedUserId ||
@@ -468,16 +481,12 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       (typeof records[0]?.user_id === 'string' && records[0].user_id.trim()) ||
       null;
 
-    if (remoteOwnerCandidate) {
-      const { ownerChanged } = reconcileStudyNotesOwner(remoteOwnerCandidate);
-      if (ownerChanged) {
-        localBookmarks = [];
-        localNotes = [];
-        localLingoMastered = [];
-        localCasinoWalkthrough = {};
-        localGradBridge = [];
-      }
-    }
+    if (remoteOwnerCandidate) reconcileStudyNotesOwner(remoteOwnerCandidate);
+    localBookmarks = readJsonArray(ACADEMY_BOOKMARKS_KEY);
+    localNotes = readJsonArray(ACADEMY_LESSON_NOTES_KEY);
+    localLingoMastered = readLocalLingoMastered();
+    localCasinoWalkthrough = readLocalCasinoWalkthrough();
+    localGradBridge = readLocalGradBridge();
 
     const latest = records.find(
       (r) =>
@@ -489,8 +498,11 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
           (r.payload.casinoWalkthrough && typeof r.payload.casinoWalkthrough === 'object') ||
           (r.payload.prefs && typeof r.payload.prefs === 'object'))
     );
+    const pending = remoteOwnerCandidate ? readJsonObject(pendingStudyKey(remoteOwnerCandidate)) : {};
+    const hasPendingStudy = Array.isArray(pending.notes);
     const localVisited = loadLastVisited();
     const hasAnyLocalState =
+      hasPendingStudy ||
       localBookmarks.length > 0 ||
       localNotes.length > 0 ||
       Boolean(localVisited) ||
@@ -498,10 +510,12 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       Object.keys(localCasinoWalkthrough).length > 0 ||
       localGradBridge.length > 0;
 
+    let synced = true;
     if (!latest) {
       // Push pre-login local notes, bookmarks, or extended state so they are never stranded
       if (hasAnyLocalState) {
-        await persistAcademyStudyNotes({
+        synced = await persistAcademyStudyNotes({
+          userId: remoteOwnerCandidate,
           bookmarks: localBookmarks,
           notes: localNotes,
           prefs: loadAcademyPrefs(),
@@ -521,7 +535,7 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
         lingoMastered: localLingoMastered,
         casinoWalkthrough: localCasinoWalkthrough,
         gradBridge: localGradBridge,
-        synced: true,
+        synced,
       };
     }
 
@@ -536,8 +550,8 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
         : {};
     const remoteGradBridge = extractStringList(latest.payload.gradBridge);
 
-    const mergedBookmarks = mergeStudyItems(localBookmarks, remoteBookmarks);
-    const mergedNotes = mergeStudyItems(localNotes, remoteNotes);
+    const mergedBookmarks = mergeHydratedItems(initialBookmarks, localBookmarks, remoteBookmarks, pending.deletedBookmarkIds);
+    const mergedNotes = mergeHydratedItems(initialNotes, localNotes, remoteNotes, pending.deletedNoteIds);
     const mergedLingoMastered = mergeLingoMastered(localLingoMastered, remoteLingoMastered);
     const mergedCasinoWalkthrough = mergeCasinoWalkthrough(
       localCasinoWalkthrough,
@@ -571,6 +585,9 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
 
     const nextLastVisited = loadLastVisited();
     const needsPushBack =
+      hasPendingStudy ||
+      mergedBookmarks.length < remoteBookmarks.length ||
+      mergedNotes.length < remoteNotes.length ||
       hasLocalAdditionsOrUpdates(mergedBookmarks, remoteBookmarks) ||
       hasLocalAdditionsOrUpdates(mergedNotes, remoteNotes) ||
       Boolean(localVisited && localTs > remoteTs) ||
@@ -579,7 +596,10 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       hasWalkthroughAdditions(mergedCasinoWalkthrough, remoteCasinoWalkthrough);
 
     if (needsPushBack) {
-      await persistAcademyStudyNotes({
+      synced = await persistAcademyStudyNotes({
+        userId: remoteOwnerCandidate,
+        deletedBookmarkIds: deletedStudyIds(initialBookmarks, mergedBookmarks),
+        deletedNoteIds: deletedStudyIds(initialNotes, mergedNotes),
         bookmarks: mergedBookmarks,
         notes: mergedNotes,
         prefs: loadAcademyPrefs(),
@@ -600,9 +620,10 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       lingoMastered: mergedLingoMastered,
       casinoWalkthrough: mergedCasinoWalkthrough,
       gradBridge: mergedGradBridge,
-      synced: true,
+      synced,
     };
   } catch {
+    if (!sameAccount()) return { synced: false };
     return {
       bookmarks: localBookmarks,
       notes: localNotes,
@@ -614,8 +635,25 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
   }
 }
 
+const studyWritesByOwner = new Map();
+
+// Send this tab's snapshots in edit order. A slower prior save must never overwrite a newer one.
+async function inStudyWriteOrder(userId, send) {
+  if (!userId) return send();
+  const previous = studyWritesByOwner.get(userId);
+  const write = previous ? previous.then(send, send) : send();
+  studyWritesByOwner.set(userId, write);
+  try {
+    return await write;
+  } finally {
+    if (studyWritesByOwner.get(userId) === write) studyWritesByOwner.delete(userId);
+  }
+}
+
 export async function persistAcademyStudyNotes({
   userId,
+  deletedBookmarkIds,
+  deletedNoteIds,
   bookmarks,
   notes,
   prefs,
@@ -627,6 +665,8 @@ export async function persistAcademyStudyNotes({
   getAccessTokenFn,
 } = {}) {
   const resolvedUserId = resolveCurrentAuthUserId(userId, getAccessTokenFn);
+  const currentOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
+  if (userId && currentOwner && userId !== currentOwner) return false;
   if (typeof window !== 'undefined' && resolvedUserId) {
     reconcileStudyNotesOwner(resolvedUserId);
   }
@@ -648,6 +688,10 @@ export async function persistAcademyStudyNotes({
   const nextGradBridge =
     gradBridge !== undefined ? mergeGradBridge(gradBridge, []) : readLocalGradBridge();
 
+  const pendingKey = resolvedUserId && pendingStudyKey(resolvedUserId);
+  const pending = Array.isArray(bookmarks) || Array.isArray(notes)
+    ? savePendingStudy(resolvedUserId, nextBookmarks, nextNotes, deletedBookmarkIds, deletedNoteIds)
+    : pendingKey && safeGetItem(pendingKey);
   writeJsonArray(ACADEMY_BOOKMARKS_KEY, nextBookmarks);
   writeJsonArray(ACADEMY_LESSON_NOTES_KEY, nextNotes);
   writeJsonArray(ACADEMY_LINGO_MASTERED_KEY, nextLingoMastered);
@@ -665,18 +709,19 @@ export async function persistAcademyStudyNotes({
 
   try {
     const total = nextBookmarks.length + nextNotes.length;
-    const res = await authedFetchFn('/api/training/tool-records', {
+    const options = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        expectedUserId: resolvedUserId || undefined,
         tool_id: TOOL_ID,
         record_key: RECORD_KEY,
         record_type: RECORD_KEY,
         title: `Academy Study Notes (${total})`,
         summary: `${nextBookmarks.length} Bookmarks, ${nextNotes.length} Personal Notes`,
         payload: {
-          bookmarks: nextBookmarks.slice(0, 120),
-          notes: nextNotes.slice(0, 120),
+          bookmarks: nextBookmarks,
+          notes: nextNotes,
           prefs: nextPrefs,
           lastVisited: nextLastVisited,
           lingoMastered: nextLingoMastered.slice(0, 300),
@@ -691,7 +736,13 @@ export async function persistAcademyStudyNotes({
           ],
         },
       }),
+    };
+    const res = await inStudyWriteOrder(resolvedUserId, async () => {
+      const ownerAtSend = resolveCurrentAuthUserId(null, getAccessTokenFn);
+      if (!getAccessTokenFn() || (resolvedUserId && ownerAtSend && ownerAtSend !== resolvedUserId)) return null;
+      return authedFetchFn('/api/training/tool-records', options);
     });
+    if (res?.ok && pending && safeGetItem(pendingKey) === pending) safeRemoveItem(pendingKey);
     return Boolean(res?.ok);
   } catch {
     return false;
@@ -710,6 +761,11 @@ let _extendedSyncTimer = null;
 export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
   const patch = partialPatch && typeof partialPatch === 'object' ? partialPatch : {};
   const opts = options && typeof options === 'object' ? options : {};
+  const suppliedFetch = opts.authedFetchFn || patch.authedFetchFn;
+  const suppliedTokenFn = opts.getAccessTokenFn || patch.getAccessTokenFn;
+  const originOwner = resolveCurrentAuthUserId(null, suppliedTokenFn);
+  const originToken = !originOwner && typeof suppliedTokenFn === 'function' ? suppliedTokenFn() : null;
+  prepareAcademyStudyOwner(originOwner);
 
   let nextPrefs = loadAcademyPrefs();
   if (patch.prefs && typeof patch.prefs === 'object') {
@@ -721,15 +777,11 @@ export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
     nextLastVisited = saveLastVisited(patch.lastVisited);
   }
 
-  let nextBookmarks = readJsonArray(ACADEMY_BOOKMARKS_KEY);
-  if (Array.isArray(patch.bookmarks)) {
-    nextBookmarks = patch.bookmarks;
+  const nextBookmarks = Array.isArray(patch.bookmarks) ? patch.bookmarks : readJsonArray(ACADEMY_BOOKMARKS_KEY);
+  const nextNotes = Array.isArray(patch.notes) ? patch.notes : readJsonArray(ACADEMY_LESSON_NOTES_KEY);
+  if (Array.isArray(patch.bookmarks) || Array.isArray(patch.notes)) {
+    savePendingStudy(originOwner, nextBookmarks, nextNotes);
     writeJsonArray(ACADEMY_BOOKMARKS_KEY, nextBookmarks);
-  }
-
-  let nextNotes = readJsonArray(ACADEMY_LESSON_NOTES_KEY);
-  if (Array.isArray(patch.notes)) {
-    nextNotes = patch.notes;
     writeJsonArray(ACADEMY_LESSON_NOTES_KEY, nextNotes);
   }
 
@@ -778,8 +830,6 @@ export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
     return snapshot;
   }
 
-  const suppliedFetch = opts.authedFetchFn || patch.authedFetchFn;
-  const suppliedTokenFn = opts.getAccessTokenFn || patch.getAccessTokenFn;
   const debounceMs =
     opts.immediate === true
       ? 0
@@ -806,7 +856,10 @@ export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
         return;
       }
 
+      const currentOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
+      if (originOwner ? currentOwner !== originOwner : !originToken || getAccessTokenFn() !== originToken) return;
       await persistAcademyStudyNotes({
+        userId: originOwner,
         authedFetchFn,
         getAccessTokenFn,
       });

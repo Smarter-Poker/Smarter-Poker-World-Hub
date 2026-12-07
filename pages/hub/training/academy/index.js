@@ -18,7 +18,7 @@ import { academyCourseOrder } from '../../../../src/lib/academy/courseOrder.mjs'
 
 import { CHAPTER_NAMES as PHASE_NAMES, courseContinuation, lastPractice } from '../../../../src/lib/academy/courseContinuation.mjs';
 import FirstTablePath from '../../../../src/components/training/academy/FirstTablePath';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -43,6 +43,7 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
+import AvatarContext from '../../../../src/contexts/AvatarContext';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../src/lib/authUtils';
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
@@ -62,6 +63,7 @@ import {
   buildCoachingDossierMarkdown,
   downloadStudyScheduleIcs,
   downloadTextFile,
+  hasGuestCourseToTransfer,
   hasGuestProgress,
   loadGuestProgress,
   safeGetItem,
@@ -70,6 +72,7 @@ import {
 } from '../../../../src/lib/academy/academyPrefs';
 import {
   ACADEMY_BOOKMARKS_KEY,
+  prepareAcademyStudyOwner,
   loadLastVisitedForReader,
   ACADEMY_LESSON_NOTES_KEY,
   hydrateAcademyStudyNotes,
@@ -577,7 +580,36 @@ const ACADEMY_COMMAND_CSS = `
 }
 `;
 
-export default function PokerAcademyCommandCenter({
+function currentAcademySession() {
+  return JSON.stringify([getAuthUser()?.id || null, Boolean(getAccessToken())]);
+}
+
+export default function PokerAcademyCommandCenter(props) {
+  const avatarUserId = useContext(AvatarContext)?.user?.id;
+  const session = useRef(null);
+  const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    function refreshSession() {
+      const next = currentAcademySession();
+      if (session.current !== null && next !== session.current) setGeneration(value => value + 1);
+      session.current = next;
+    }
+    refreshSession();
+    window.addEventListener('storage', refreshSession);
+    window.addEventListener('focus', refreshSession);
+    window.addEventListener('pageshow', refreshSession);
+    return () => {
+      window.removeEventListener('storage', refreshSession);
+      window.removeEventListener('focus', refreshSession);
+      window.removeEventListener('pageshow', refreshSession);
+    };
+  }, [avatarUserId]);
+
+  return <AcademyForReader key={generation} {...props} />;
+}
+
+function AcademyForReader({
   ssrDuelQuery = '',
   videoListSchema = null,
   seoTitle = 'Free Poker Academy: 100-Lesson Course & Lab',
@@ -587,6 +619,7 @@ export default function PokerAcademyCommandCenter({
   seoSectionData = null,
 }) {
   const router = useRouter();
+  const progressRequest = useRef(0);
   const [anchor, setAnchor] = useState('');
   const activeTab = academyTab(router.query, anchor);
   useEffect(() => {
@@ -652,6 +685,7 @@ export default function PokerAcademyCommandCenter({
   const [guestProgress, setGuestProgress] = useState(null);
   const [lastVisited, setLastVisited] = useState(null);
   const [readingPlacePending, setReadingPlacePending] = useState(false);
+  const [courseTransferPending, setCourseTransferPending] = useState(false);
   const [smartSessionOpen, setSmartSessionOpen] = useState(false);
   const [weakestWarmupOpen, setWeakestWarmupOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
@@ -662,6 +696,7 @@ export default function PokerAcademyCommandCenter({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    prepareAcademyStudyOwner(getAuthUser()?.id);
     try {
       const saved = window.localStorage.getItem(DAILY_PACE_STORAGE_KEY);
       if (saved && DAILY_PACE_OPTIONS.some((opt) => opt.id === saved)) {
@@ -782,14 +817,41 @@ export default function PokerAcademyCommandCenter({
   }, [queryChallenge, queryDuel, querySeed, router]);
 
   const loadProgress = useCallback(async (user) => {
-    if (!user?.id || !getAccessToken()) {
+    const request = ++progressRequest.current;
+    const current = () => request === progressRequest.current && user?.id === getAuthUser()?.id && Boolean(getAccessToken());
+    if (!user?.id || !current()) {
       setLoading(false);
       return;
     }
+    setCourseTransferPending(hasGuestCourseToTransfer(user.id));
     try {
       const res = await authedFetch('/api/training/academy/progress');
-      const data = await res.json();
-      if (data?.success) {
+      let data = await res.json();
+      if (!current()) return;
+      if (res.ok && data?.success && data.userId === user.id) {
+        const synced = await syncGuestProgressToAccount({
+          userId: user.id,
+          authedFetchFn: authedFetch,
+          completedLessons: data.completedLessonIds || [],
+        });
+        if (!current()) return;
+        if (synced.hadGuestData) {
+          const remaining = loadGuestProgress();
+          setGuestProgress(hasGuestProgress(remaining) ? remaining : null);
+        }
+        if (synced.courseTransferPending) {
+          setCourseTransferPending(true);
+          throw new Error('Guest course transfer needs a retry');
+        }
+        if (synced.syncedLessons > 0 || synced.syncedReaderPage > 0) {
+          const refreshed = await authedFetch('/api/training/academy/progress');
+          data = refreshed.ok ? await refreshed.json() : null;
+          if (!current()) return;
+          if (!data?.success || data.userId !== user.id) throw new Error('No transferred progress receipt');
+          setSyncNotice(synced.syncedLessons > 0 ?
+            `Synced ${countLabel(synced.syncedLessons, 'Guest Preview Lesson')} Into Your Academy Account!` : 'Your Reading Place Was Saved.');
+        }
+        setCourseTransferPending(false);
         setProgress(data);
         saveAcademyProgressCache(data, user.id);
         if (data.enrollment?.currentPhase) {
@@ -798,44 +860,20 @@ export default function PokerAcademyCommandCenter({
         if (data.userId === user.id) setConfirmedFirstTable(data);
         // Hydrate cross-device study notes, prefs, gradBridge, and exact resume target
         setReadingPlacePending(true);
-        hydrateAcademyStudyNotes({
+        hydrateAcademyStudyNotes(user.id, {
           authedFetchFn: authedFetch,
           getAccessTokenFn: getAccessToken,
         }).then((hydrated) => {
-          if (hydrated?.synced && getAuthUser()?.id === user.id) setLastVisited(loadLastVisitedForReader(user.id));
+          if (!current()) return;
+          setLastVisited(loadLastVisitedForReader(user.id));
           if (Array.isArray(hydrated?.gradBridge)) {
             setGradBridgeCompleted(hydrated.gradBridge.filter((id) => ALL_BRIDGE_DRILL_IDS.has(id)));
           }
-        }).catch(() => {}).finally(() => setReadingPlacePending(false));
-        // Sync any signed-out guest preview progress into the newly logged-in account
-        syncGuestProgressToAccount({
-          authedFetchFn: authedFetch,
-          completedLessons: data.completedLessonIds || [],
-        }).then(async (synced) => {
-          if (synced?.hadGuestData) {
-            setGuestProgress(null);
-            if (synced.syncedLessons > 0) {
-              setSyncNotice(
-                `Synced ${countLabel(synced.syncedLessons, 'Guest Preview Lesson')} Into Your Academy Account!`
-              );
-              try {
-                const refreshed = await authedFetch('/api/training/academy/progress');
-                const refreshedJson = await refreshed.json();
-                if (refreshedJson?.success) {
-                  setProgress(refreshedJson);
-                  if (refreshedJson.userId === user.id) setConfirmedFirstTable(refreshedJson);
-                  saveAcademyProgressCache(refreshedJson, user.id);
-                }
-              } catch {
-                // Keep existing progress snapshot
-              }
-            }
-          }
-        }).catch(() => {});
+        }).catch(() => {}).finally(() => { if (current()) setReadingPlacePending(false); });
         if (data.enrollment?.graduatedAt) {
           const certRes = await authedFetch('/api/training/academy/certificate');
           const certData = await certRes.json();
-          if (certData?.success && certData.certificate) {
+          if (current() && certRes.ok && certData?.success && certData.certificate) {
             setCertificate(certData.certificate);
           }
         }
@@ -843,18 +881,21 @@ export default function PokerAcademyCommandCenter({
     } catch {
       // Honest degraded state: use user-scoped cached snapshot if present, or browse Phase 1 preview
       const cached = loadAcademyProgressCache(user.id);
-      if (cached) {
+      if (cached && current()) {
         setProgress((prev) => prev || cached);
       }
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   }, []);
+
+  useEffect(() => () => { progressRequest.current++; }, []);
 
   useEffect(() => {
     let active = true;
     const user = getAuthUser();
     setAuthUser(user);
+    setCourseTransferPending(hasGuestCourseToTransfer(user?.id));
     if (!user?.id) {
       setProgress(null);
       setCertificate(null);
@@ -880,7 +921,7 @@ export default function PokerAcademyCommandCenter({
       if (getAccessToken()) {
         try {
           const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
-          if (active && flushed.flushedCount > 0 && flushed.lastProgress) {
+          if (active && user.id === getAuthUser()?.id && flushed.flushedCount > 0 && flushed.lastProgress?.userId === user.id) {
             setProgress(flushed.lastProgress);
             saveAcademyProgressCache(flushed.lastProgress, user.id);
             setSyncNotice(
@@ -891,7 +932,7 @@ export default function PokerAcademyCommandCenter({
           // Keep queue intact and proceed to fresh load
         }
       }
-      if (active) {
+      if (active && getAuthUser()?.id === user.id) {
         loadProgress(user);
       }
     })();
@@ -910,7 +951,8 @@ export default function PokerAcademyCommandCenter({
       if (!user?.id || !getAccessToken()) return;
       try {
         const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
-        if (flushed.flushedCount > 0 && flushed.lastProgress) {
+        if (getAuthUser()?.id !== user.id) return;
+        if (flushed.flushedCount > 0 && flushed.lastProgress?.userId === user.id) {
           setProgress(flushed.lastProgress);
           saveAcademyProgressCache(flushed.lastProgress, user.id);
           setSyncNotice(
@@ -946,7 +988,8 @@ export default function PokerAcademyCommandCenter({
         body: JSON.stringify({ goalTrack: trackId }),
       });
       const data = await res.json();
-      if (res.ok && data?.success) {
+      if (getAuthUser()?.id !== authUser.id) return;
+      if (res.ok && data?.success && data.userId === authUser.id) {
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
       } else {
@@ -1350,7 +1393,7 @@ export default function PokerAcademyCommandCenter({
           {activeTab === 'home' && (
             <>
               <AcademyCourseDesk continuation={continuation} signedIn={Boolean(authUser?.id)}
-                hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
+                hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
                 <div className={desk.sampleCards} aria-hidden="true">
@@ -1920,7 +1963,7 @@ export default function PokerAcademyCommandCenter({
                   dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
                   onCompleted={(fresh) => {
-                    if (fresh) {
+                    if (authUser?.id && fresh?.userId === authUser.id && getAuthUser()?.id === authUser.id) {
                       setProgress(fresh);
                       if (authUser?.id) saveAcademyProgressCache(fresh, authUser.id);
                     }
@@ -2571,7 +2614,7 @@ export default function PokerAcademyCommandCenter({
           isOpen={placementOpen}
           onClose={() => setPlacementOpen(false)}
           onCompleted={(data) => {
-            if (data?.progress) {
+            if (authUser?.id && data?.progress?.userId === authUser.id && getAuthUser()?.id === authUser.id) {
               setProgress(data.progress);
               if (authUser?.id) saveAcademyProgressCache(data.progress, authUser.id);
             }

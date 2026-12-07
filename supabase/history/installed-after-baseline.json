@@ -1237,6 +1237,12 @@
       "sha256": "4006a5e5bd278408ff929a7530ce64a3ce57cb03eebecd65de88827b65934997",
       "installedVersion": "20261207202855",
       "installedName": "academy_reader_topic_checkpoint"
+    },
+    {
+      "path": "supabase/migrations/20261207222720_academy_atomic_milestone_shield.sql",
+      "sha256": "b761c64d8f96086d38932289000c53eed902e9add48e24c2eff8fd3c59be7f4c",
+      "installedVersion": "20261207222914",
+      "installedName": "academy_atomic_milestone_shield"
     }
   ]
 }

@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { readGuestReceipt, saveGuestReceipt } from '../src/lib/academy/guestReaderReceipts.mjs';
 import { resolveArenaCardUrl } from '../src/lib/clubArenaCardUrl.js';
 import {
   ACADEMY_GUEST_PROGRESS_KEY,
@@ -15,6 +16,7 @@ import {
   DEFAULT_ACADEMY_PREFS,
   buildDeterministicGuestLabRunId,
   getSuitPalette,
+  hasGuestCourseToTransfer,
   loadAcademyPrefs,
   loadGuestProgress,
   recordGuestFeltLabHand,
@@ -564,4 +566,68 @@ test('a legacy guest visit list confers no course credit and can be re-earned on
     assert.deepEqual(recordGuestLessonPreview('lesson-1-1-1', 'signed-by-preview-service').previewedLessons, ['lesson-1-1-1']);
     assert.equal(loadGuestProgress().feltLabHandsPlayed, 4);
   });
+});
+
+
+test('sign-in picks up an existing unfinished preview receipt, retries once for its owner and clears it after confirmation', async () => {
+  const oldWindow = globalThis.window;
+  const key = 'sp_academy_guest_topic_receipt_v1:lesson-1-1-1';
+  const receipt = { lessonId: 'lesson-1-1-1', lessonNumber: 1, readerPage: 2, guestProof: 'page-two-proof', completed: false };
+  const storage = createMemoryStorage({ [key]: JSON.stringify(receipt) });
+  globalThis.window = { localStorage: storage };
+  const calls = [];
+  let status = 503;
+  async function authedFetchFn(url, options) {
+    assert.equal(url, '/api/training/academy/lesson-complete');
+    calls.push(JSON.parse(options.body));
+    return { ok: status === 200, status, json: async () => ({ success: true, userId: 'returning-user', readerPage: 3 }) };
+  }
+  try {
+    const sync = userId => syncGuestProgressToAccount({ userId, authedFetchFn });
+    assert.equal(hasGuestCourseToTransfer('returning-user'), true);
+    assert.equal((await sync('returning-user')).courseTransferPending, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].action, 'claim-preview-page');
+    assert.equal(calls[0].guestProof, receipt.guestProof);
+    assert.equal(calls[0].expectedUserId, 'returning-user');
+    assert.equal(hasGuestCourseToTransfer('second-account'), false);
+    await sync('second-account');
+    assert.equal(calls.length, 1, 'a transient failure remains with the original account');
+    assert.ok(storage.getItem(key));
+    status = 200;
+    const result = await sync('returning-user');
+    assert.equal(result.courseTransferPending, false);
+    assert.equal(hasGuestCourseToTransfer('returning-user'), false);
+    assert.equal(result.syncedLessons, 0);
+    assert.equal(result.syncedReaderPage, 3);
+    assert.equal(storage.getItem(key), null);
+    await sync('second-account');
+    assert.equal(calls.length, 2);
+  } finally {
+    if (oldWindow === undefined) delete globalThis.window;
+    else globalThis.window = oldWindow;
+  }
+});
+
+test('a denied storage write preserves active guest preview and account handoff for this tab', async () => {
+  const oldWindow = globalThis.window;
+  const denied = () => { throw new Error('Storage disabled for this window'); };
+  globalThis.window = { localStorage: { getItem: denied, setItem: denied, removeItem: denied } };
+  try {
+    const id = 'lesson-1-1-1';
+    saveGuestReceipt(id, 1, { readerPage: 3, guestProof: 'verified-three', completed: false });
+    saveGuestReceipt(id, 1, { readerPage: 2, guestProof: 'verified-two', completed: false });
+    assert.equal(readGuestReceipt(id).readerPage, 3);
+    assert.equal(loadGuestProgress().partialPreview.guestProof, 'verified-three');
+    const result = await syncGuestProgressToAccount({ userId: 'account',
+      authedFetchFn: async (url, options) => {
+        assert.equal(JSON.parse(options.body).guestProof, 'verified-three');
+        return { ok: true, json: async () => ({ success: true, userId: 'account', readerPage: 3 }) };
+      } });
+    assert.equal(result.syncedReaderPage, 3);
+    assert.equal(readGuestReceipt(id), null);
+  } finally {
+    if (oldWindow === undefined) delete globalThis.window;
+    else globalThis.window = oldWindow;
+  }
 });

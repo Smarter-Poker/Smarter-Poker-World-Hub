@@ -15,6 +15,8 @@ import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
 
+import { loadCertificateDetails } from '../../../../src/lib/academy/certificateDetails.server.mjs';
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -85,49 +87,12 @@ export default async function handler(req, res) {
       });
     }
 
-    const [profileRes, capstoneRes, milestonesRes] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('username, display_name, avatar_url')
-        .eq('id', enrollment.user_id)
-        .maybeSingle(),
-      supabase
-        .from('academy_assessment_attempts')
-        .select('score_pct, correct_count, total_count, graded_at')
-        .eq('user_id', enrollment.user_id)
-        .eq('assessment_type', 'capstone')
-        .eq('passed', true)
-        .order('score_pct', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('academy_milestones')
-        .select('badge_slug, awarded_at')
-        .eq('user_id', enrollment.user_id),
-    ]);
-
-    if (profileRes.error) throw profileRes.error;
-    if (capstoneRes.error) throw capstoneRes.error;
-    if (milestonesRes.error) throw milestonesRes.error;
-
-    const profile = profileRes.data || {};
-    const displayName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
-
+    const certificate = await loadCertificateDetails(supabase, enrollment);
     return res.status(200).json({
       success: true,
       verified: true,
       authority: ACADEMY_PROVENANCE.authority,
-      certificate: {
-        code: enrollment.certificate_code,
-        recipientName: displayName,
-        graduatedAt: enrollment.graduated_at,
-        startedAt: enrollment.started_at,
-        goalTrack: enrollment.goal_track,
-        bestStreakDays: enrollment.best_streak_days || 0,
-        capstoneScorePct: capstoneRes.data?.score_pct ?? null,
-        badgesEarned: (milestonesRes.data || []).map((m) => m.badge_slug),
-        issuer: 'Smarter.Poker Training Academy',
-      },
+      certificate,
     });
   } catch (error) {
     try {

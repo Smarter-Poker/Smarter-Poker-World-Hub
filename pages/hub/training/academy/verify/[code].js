@@ -34,83 +34,12 @@ import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import { authedFetch } from '../../../../../src/lib/authUtils';
-import { shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
+import { authedFetch } from '../../../../../src/lib/authUtils.js';
+import { loadCertificateDetails } from '../../../../../src/lib/academy/certificateDetails.server.mjs';
+import { copyAcademyText, shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
-
-function buildVerificationMatrixCells(seedText) {
-  const size = 21;
-  const cells = [];
-  let h = 2166136261 >>> 0;
-  const src = String(seedText || 'SMARTER-POKER-VERIFIED');
-  for (let i = 0; i < src.length; i += 1) {
-    h ^= src.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  const inFinder = (r, c) =>
-    (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
-  const inCenterSeal = (r, c) => r >= 8 && r <= 12 && c >= 8 && c <= 12;
-
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      if (inFinder(r, c) || inCenterSeal(r, c)) continue;
-      if (r === 6 || c === 6) {
-        if ((r + c) % 2 === 0) cells.push({ r, c });
-        continue;
-      }
-      h ^= ((r * 31 + c * 17 + 13) & 0xff) >>> 0;
-      h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
-      if ((h & 3) === 0 || (h & 7) === 3) {
-        cells.push({ r, c });
-      }
-    }
-  }
-  return cells;
-}
-
-function FirstPartyVerificationSeal({ code, verifyUrl }) {
-  const matrixCells = buildVerificationMatrixCells(`${code}|${verifyUrl}`);
-  const renderFinder = (ox, oy) => (
-    <g key={`finder-${ox}-${oy}`}>
-      <rect x={ox} y={oy} width="7" height="7" rx="1" fill="#06101F" />
-      <rect x={ox + 1} y={oy + 1} width="5" height="5" rx="0.6" fill="#FFFFFF" />
-      <rect x={ox + 2} y={oy + 2} width="3" height="3" rx="0.4" fill="#00D4FF" />
-    </g>
-  );
-
-  return (
-    <svg
-      viewBox="0 0 25 25"
-      width="140"
-      height="140"
-      role="img"
-      aria-label={`First-Party Verification Matrix Seal For Certificate ${code}`}
-      style={{ display: 'block', width: 140, height: 140 }}
-    >
-      <rect x="0" y="0" width="25" height="25" rx="1.5" fill="#FFFFFF" />
-      <g transform="translate(2, 2)">
-        {renderFinder(0, 0)}
-        {renderFinder(14, 0)}
-        {renderFinder(0, 14)}
-        <rect x="8" y="8" width="5" height="5" rx="0.8" fill="#06101F" />
-        <rect x="9" y="9" width="3" height="3" rx="0.5" fill="#10B981" />
-        {matrixCells.map(({ r, c }) => (
-          <rect
-            key={`m-${r}-${c}`}
-            x={c + 0.1}
-            y={r + 0.1}
-            width="0.82"
-            height="0.82"
-            rx="0.15"
-            fill="#06101F"
-          />
-        ))}
-      </g>
-    </svg>
-  );
-}
 
 export async function getServerSideProps(context) {
   const rawCode = typeof context.params?.code === 'string' ? context.params.code.trim().toUpperCase() : '';
@@ -159,44 +88,11 @@ export async function getServerSideProps(context) {
       };
     }
 
-    const [profileRes, capstoneRes, milestonesRes] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('username, display_name')
-        .eq('id', enrollment.user_id)
-        .maybeSingle(),
-      supabase
-        .from('academy_assessment_attempts')
-        .select('score_pct')
-        .eq('user_id', enrollment.user_id)
-        .eq('assessment_type', 'capstone')
-        .eq('passed', true)
-        .order('score_pct', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('academy_milestones')
-        .select('badge_slug')
-        .eq('user_id', enrollment.user_id),
-    ]);
-
-    const profile = profileRes.data || {};
-    const recipientName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
-
+    const initialCertificate = await loadCertificateDetails(supabase, enrollment);
     return {
       props: {
         initialCode: rawCode,
-        initialCertificate: {
-          code: enrollment.certificate_code,
-          recipientName,
-          graduatedAt: enrollment.graduated_at,
-          startedAt: enrollment.started_at,
-          goalTrack: enrollment.goal_track,
-          bestStreakDays: enrollment.best_streak_days || 0,
-          capstoneScorePct: capstoneRes.data?.score_pct ?? null,
-          badgesEarned: (milestonesRes.data || []).map((m) => m.badge_slug),
-          issuer: 'Smarter.Poker Training Academy',
-        },
+        initialCertificate,
         initialError: null,
         ssrChecked: true,
       },
@@ -227,6 +123,9 @@ export default function VerifyAcademyCertificatePage({
   const [loading, setLoading] = useState(!ssrChecked);
   const [certificate, setCertificate] = useState(initialCertificate);
   const [error, setError] = useState(initialError);
+  const [retryable, setRetryable] = useState(false);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [copyError, setCopyError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [sharedDiploma, setSharedDiploma] = useState(false);
   const [shareMethod, setShareMethod] = useState('clipboard');
@@ -238,6 +137,8 @@ export default function VerifyAcademyCertificatePage({
     setLoading(!ssrChecked);
     setCopiedLink(false);
     setSharedDiploma(false);
+    setRetryable(false);
+    setCopyError('');
   }, [initialCode, router.query.code, initialCertificate, initialError, ssrChecked]);
 
   useEffect(() => {
@@ -245,18 +146,25 @@ export default function VerifyAcademyCertificatePage({
     let active = true;
     setLoading(true);
     setError(null);
-    authedFetch(`/api/training/academy/certificate?code=${encodeURIComponent(code)}`)
-      .then((res) => res.json())
-      .then((data) => {
+    setRetryable(false);
+    authedFetch(`/api/training/academy/certificate?code=${encodeURIComponent(code)}`, { anonymous: true })
+      .then(async (res) => {
+        const data = await res.json();
         if (!active) return;
-        if (data?.success && data.verified && data.certificate) {
+        if (res.ok && data?.verified && data.certificate?.code === code) {
           setCertificate(data.certificate);
-        } else {
+        } else if (res.status === 400 || res.status === 404) {
           setError(data?.error || 'Certificate Could Not Be Verified.');
+        } else {
+          setError('Please Try Again To Verify This Certificate.');
+          setRetryable(true);
         }
       })
       .catch(() => {
-        if (active) setError('Unable To Verify Certificate Right Now.');
+        if (active) {
+          setError('Please Try Again To Verify This Certificate.');
+          setRetryable(true);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -264,7 +172,7 @@ export default function VerifyAcademyCertificatePage({
     return () => {
       active = false;
     };
-  }, [ssrChecked, router.isReady, code]);
+  }, [ssrChecked, router.isReady, code, lookupAttempt]);
 
   const recipientName = certificate?.recipientName || 'Smarter.Poker Graduate';
   const parsedGradDate = certificate?.graduatedAt ? new Date(certificate.graduatedAt) : null;
@@ -319,12 +227,14 @@ export default function VerifyAcademyCertificatePage({
 
   async function handleCopyVerificationLink() {
     if (typeof window === 'undefined') return;
-    const result = await shareOrCopy({ url: canonicalVerifyUrl });
+    setCopyError('');
+    const result = await copyAcademyText(canonicalVerifyUrl);
     if (result?.ok) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2400);
     } else {
       setCopiedLink(false);
+      setCopyError('Select And Copy The Verification Link Below.');
     }
   }
 
@@ -371,8 +281,9 @@ export default function VerifyAcademyCertificatePage({
             >
               <AlertTriangle size={20} color="#60A5FA" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <div>
-                <strong style={{ display: 'block', marginBottom: 4 }}>Certificate Not Found</strong>
+                <strong style={{ display: 'block', marginBottom: 4 }}>{retryable ? 'Verification Unavailable' : 'Certificate Not Found'}</strong>
                 <span style={{ fontSize: 13.5, color: '#CBD5E1' }}>{error}</span>
+                {retryable && <button type="button" className="sd-button" onClick={() => setLookupAttempt(attempt => attempt + 1)}>Try Again</button>}
               </div>
             </div>
           )}
@@ -458,6 +369,7 @@ export default function VerifyAcademyCertificatePage({
                     <span>{copiedLink ? 'Copied!' : 'Copy Verification Link'}</span>
                   </button>
 
+                  {copyError && <p role="status">{copyError}</p>}
                   <a className="sd-button"
                     href={shareToXUrl}
                     target="_blank"
@@ -530,7 +442,7 @@ export default function VerifyAcademyCertificatePage({
                   <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
                     Anyone Can Verify This Diploma Instantly By Scanning The QR Code Or Visiting The Canonical Verification Link Below.
                   </p>
-                  <code
+                  <a href={canonicalVerifyUrl}
                     style={{
                       fontSize: 12,
                       color: '#BAE6FD',
@@ -542,7 +454,7 @@ export default function VerifyAcademyCertificatePage({
                     }}
                   >
                     {canonicalVerifyUrl}
-                  </code>
+                  </a>
                 </div>
 
                 <div
@@ -557,7 +469,11 @@ export default function VerifyAcademyCertificatePage({
                   }}
                 >
                   <div style={{ padding: 6, borderRadius: 6, background: '#FFFFFF', lineHeight: 0 }}>
-                    <FirstPartyVerificationSeal code={code} verifyUrl={canonicalVerifyUrl} />
+                    <img
+                      src={`/api/seo/qr?path=${encodeURIComponent(new URL(canonicalVerifyUrl).pathname)}&label=Verify%20Academy%20Certificate`}
+                      alt={`Scan To Verify Certificate ${code}`}
+                      width={160} height={160} style={{ display: 'block' }}
+                    />
                   </div>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
                     First-Party Verification Seal

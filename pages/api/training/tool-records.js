@@ -322,6 +322,9 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const toolId = String(req.body?.toolId || req.body?.toolKey || req.body?.tool_id || '');
+      if (toolId === 'academy-study-notes' && req.body?.expectedUserId && req.body.expectedUserId !== user.id) {
+        return res.status(409).json({ success: false, error: 'The study account changed before this save.' });
+      }
       const recordType = String(req.body?.recordType || req.body?.record_type || 'state');
       const rawData = validObject(req.body?.data)
         ? req.body.data

@@ -9,6 +9,8 @@
  * ===========================================================================
  */
 
+import { storedAcademySessionUserId } from './storedSession.mjs';
+
 export const ACADEMY_CLIPS_BASE_URL = (
   process.env.NEXT_PUBLIC_ACADEMY_CLIPS_CDN_URL || '/academy/clips'
 ).replace(/\/$/, '');
@@ -23,37 +25,14 @@ export function getClipAssetUrl(slug, ext) {
   return `${ACADEMY_CLIPS_BASE_URL}/${cleanSlug}.${cleanExt}`;
 }
 
-function resolveCurrentUserId() {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    const rawAuth = window.localStorage.getItem('smarter-poker-auth');
-    if (rawAuth) {
-      const parsed = JSON.parse(rawAuth);
-      if (typeof parsed?.user?.id === 'string' && parsed.user.id.trim()) {
-        return parsed.user.id.trim();
-      }
-    }
-    const rawHeader = window.localStorage.getItem('sp-cached-header-user');
-    if (rawHeader) {
-      const parsedHeader = JSON.parse(rawHeader);
-      if (typeof parsedHeader?.id === 'string' && parsedHeader.id.trim()) {
-        return parsedHeader.id.trim();
-      }
-    }
-  } catch {
-    // Ignore storage access or JSON errors
-  }
-  return null;
-}
-
 function resolveWatchedStorageKey() {
-  const uid = resolveCurrentUserId();
+  const uid = storedAcademySessionUserId();
   return uid ? `${WATCHED_VIDEOS_STORAGE_KEY}:${uid}` : WATCHED_VIDEOS_STORAGE_KEY;
 }
 
 export function getWatchedVideoSlugs() {
   const result = new Set();
-  if (typeof window === 'undefined' || !window.localStorage) return result;
+  if (typeof window === 'undefined') return result;
   try {
     const key = resolveWatchedStorageKey();
     const raw = window.localStorage.getItem(key);
@@ -103,7 +82,7 @@ export function markVideoWatched(slug) {
   const alreadyWatched = watched.has(cleanSlug);
   watched.add(cleanSlug);
 
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       const key = resolveWatchedStorageKey();
       window.localStorage.setItem(key, JSON.stringify(Array.from(watched)));

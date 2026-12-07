@@ -91,3 +91,44 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await page.getByRole('region', { name: 'Course Overview' }).getByRole('button', { name: /After The Flop/i }).click();
   await expect(page.locator('#academy-chapter h3')).toHaveText('After The Flop');
 });
+
+test('an open Academy follows account changes and discards a delayed progress response after sign-out', async ({ page }) => {
+  let received!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>(resolve => { received = resolve; });
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  const uid = 'a8000000-0000-4000-8000-000000000001';
+  const cacheKey = 'sp_academy_progress_cache_v1';
+  await page.route('**/api/training/academy/progress', async route => {
+    received();
+    await delayed;
+    await route.fulfill({ json: { success: true, userId: uid, completedLessonIds: ['lesson-1-1-1'], bestScoresByTarget: {} } });
+  });
+  await page.goto('/hub/poker-academy');
+  const first = page.getByRole('link', { name: 'Start My First Lesson', exact: true });
+  await expect(first).toBeVisible();
+  await page.evaluate(id => {
+    const payload = btoa(JSON.stringify({ sub: id, exp: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.setItem('smarter-poker-auth', JSON.stringify({
+      access_token: 'eyJhbGciOiJIUzI1NiJ9.' + payload + '.mock', user: { id }, expires_at: Math.floor(Date.now() / 1000) + 3600,
+    }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'smarter-poker-auth' }));
+  }, uid);
+  try {
+    await expect(page.getByText('Loading Your Progress…')).toBeVisible({ timeout: 5000 });
+    await requested;
+    await page.evaluate(() => {
+      localStorage.removeItem('smarter-poker-auth');
+      localStorage.removeItem('sp-cached-header-user');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'smarter-poker-auth' }));
+    });
+    await expect(first).toBeVisible();
+    const response = page.waitForResponse('**/api/training/academy/progress');
+    release();
+    await response;
+    await expect(page.getByRole('link', { name: 'Continue Learning' })).toHaveCount(0);
+    expect(await page.evaluate(key => localStorage.getItem(key), cacheKey)).toBeNull();
+  } finally {
+    release();
+  }
+});
