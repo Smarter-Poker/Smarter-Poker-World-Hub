@@ -30,12 +30,20 @@ import { emitTriviaRealtimeBroadcast } from './realtimeBroadcast.mjs';
  * no-show the platform caused can be told apart from a player who stayed away
  * (trivia_nightly_noshow_review_v1). Awaited so serverless never drops it;
  * a failure here never changes the player's answer.
+ *
+ * Every authenticated open/view is recorded, including a request the server
+ * refused before or while asking the database (invalid input, a thrown RPC, a
+ * refused response): those are exactly the platform-side failures the review
+ * must see (2026-12-06 audit; Nov 28 was a request the server could not use).
  */
-async function recordPlayAttempt(sb, action, input, userId, built, outcome) {
-    if (action !== 'play' || !userId || !built?.ok) return;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function recordPlayAttempt(sb, action, input, userId, built, outcome) {
+    if (action !== 'play' || !userId) return;
     const playAction = typeof input?.action === 'string' ? input.action.trim().toLowerCase() : '';
     if (playAction !== 'open' && playAction !== 'view') return;
-    const tournamentId = built.args?.p_tournament_id;
+    const raw = String(input?.tournamentId ?? input?.tournament_id ?? '').trim();
+    const tournamentId = built?.args?.p_tournament_id || (UUID_RE.test(raw) ? raw : null);
     if (!tournamentId) return;
     try {
         const { error } = await sb.rpc('trivia_tournament_record_play_attempt_v1', {
@@ -67,10 +75,18 @@ export async function runNightlyAction(action, req, res, sb) {
     const input = req.method === 'GET' ? (req.query || {}) : (req.body || {});
     const built = buildNightlyRpc(action, input, user?.id || null);
     if (!built.ok) {
+        await recordPlayAttempt(sb, action, input, user?.id, built, `refused_${built.error}`);
         return res.status(nightlyErrorStatus(built.error)).json({ success: false, error: built.error });
     }
     const rpcStartMs = Date.now();
-    const { data, error } = await sb.rpc(built.rpc, built.args);
+    let rpcResult;
+    try {
+        rpcResult = await sb.rpc(built.rpc, built.args);
+    } catch (e) {
+        await recordPlayAttempt(sb, action, input, user?.id, built, 'rpc_threw');
+        throw e;
+    }
+    const { data, error } = rpcResult;
     const rpcMs = Math.max(0, Date.now() - rpcStartMs);
     const totalMs = Math.max(rpcMs, Date.now() - requestStartMs);
     res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${totalMs}`);
@@ -94,6 +110,7 @@ export async function runNightlyAction(action, req, res, sb) {
     const leaked = findForbiddenKeys(data);
     if (leaked.length > 0) {
         console.error('[trivia nightly] refused to forward forbidden keys:', action, leaked.slice(0, 5));
+        await recordPlayAttempt(sb, action, input, user?.id, built, 'forbidden_keys');
         return res.status(500).json({ success: false, error: 'internal_error' });
     }
     const projected = projectNightlyDto(action, data);

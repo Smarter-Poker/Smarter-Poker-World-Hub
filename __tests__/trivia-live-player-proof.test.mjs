@@ -47,3 +47,9 @@ test('nightly mode runs a 100-viewer crowd rehearsal in its own job, off the pla
     assert.equal(summarize([{ path: '/a', status: 502, ms: 100 }], 1, 10).pass, false);
     assert.equal(summarize([{ path: '/a', status: 0, ms: 100 }, { path: '/a', status: 200, ms: 1 }], 1, 10).pass, false);
 });
+
+test('the proof waits for the next question, never for a disabled state, after each tap', () => {
+    assert.match(proof, /const before = await counter\.textContent\(\)/);
+    assert.match(proof, /return now !== prev \|\| !document\.querySelector\('\.tt-options button:not\(\[disabled\]\)'\);/);
+    assert.doesNotMatch(proof, /return disabled > 0 \|\| enabled === 0 \|\| n === 0;/);
+});

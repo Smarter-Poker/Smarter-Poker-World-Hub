@@ -300,5 +300,5 @@ test('H9, H10, M13, M14: session-start awaits history writes, generate-trivia re
     assert.match(genSrc, /const auditStarted = Date\.now\(\);[\s\S]{0,200}auditStarted \+ AUDIT_BUDGET_MS/, 'M14: Phase D measures AUDIT_BUDGET_MS from Phase D start');
 
     const guardSrc = read('pages/api/cron/trivia-pool-guard.js');
-    assert.match(guardSrc, /const phase3 = await runPhase3Health\(supabase\);[\s\S]{0,600}const healthy = poolHealthy && phase3Healthy;/, 'M13: trivia-pool-guard folds phase3 health into top-level healthy');
+    assert.match(guardSrc, /const phase3 = await runPhase3Health\(supabase\);[\s\S]{0,900}const healthy = poolHealthy && phase3Healthy && stepsHealthy;/, 'M13: trivia-pool-guard folds phase3 health into top-level healthy');
 });

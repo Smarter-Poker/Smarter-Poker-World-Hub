@@ -123,9 +123,14 @@ test('entry points show the pool and the players entered, horses counted as play
 
     const now = Date.parse('2026-12-06T20:00:00Z');
     const base = { tournamentId: 't', startsAt: '2026-12-07T02:00:00Z', prizePoolBasis: 'projected', projectedPrizePool: 23040, state: 'registration' };
-    assert.match(nightlyBannerContent({ ...base, humansEntered: 12 }, now).line, /^Starts In .+ \| 23,040 Diamond Projected Pool \| 12 Entered$/);
+    assert.match(nightlyBannerContent({ ...base, humansEntered: 12 }, now).line, /^Starts In .+ \| 23,040 Projected Pool \| 12 Entered$/);
     assert.match(nightlyBannerContent(base, now).line, /Projected Pool$/, 'no count when nobody is entered yet');
 
+    // One pool reading on every surface (2026-12-06 audit): never 'Projected'
+    // when the projected figure is zero and the estimate is shown.
+    const fallback = { ...base, projectedPrizePool: 0, estimatedPrizePool: 5000 };
+    assert.equal(nightlyEventFacts(fallback).poolLabel, '5,000 Diamond Pool');
+    assert.match(nightlyBannerContent(fallback, now).line, /\| 5,000 Diamond Pool$/);
     assert.match(plate, /const \{ event, countdown \} = useNextNightly\(\{ enabled: active \}\);/, 'same single shared read');
     assert.match(plate, /nightlyEventFacts\(event\)/);
     assert.doesNotMatch(plate, /fetch\(/);

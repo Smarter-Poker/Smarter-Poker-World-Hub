@@ -61,3 +61,23 @@ test('the digest names a champion only when there is one', () => {
     assert.match(render, /n\.champion_kind === 'human' \? 'champion was a real player' : n\.champion_kind === 'horse' \? 'champion was a horse' : 'no champion'/);
     assert.doesNotMatch(render, /champion was a \$\{n\.champion_kind === 'human' \? 'real player' : 'horse'\}/);
 });
+
+test('the digest names a seat-ticket entry and unfinished emails for what they are', () => {
+    const digest = {
+        trivia: {
+            day: '2026-12-07',
+            nightly: { name: 'N', state: 'settled', entrants: 256, real_players: 2, horses: 254, diamonds_paid_out: 100, paid_to_real_players: 0, champion_kind: null, rounds_played: 8, total_rounds: 8, entry_fee: 100 },
+            real_players: [
+                { name: 'A', funding: 'promo_treasury', seat_ticket: true, entry_fee: 100, final_rank: 9, payout: 0, out_in_round: 2, rounds_played: 1, no_show: false },
+                { name: 'B', funding: 'promo_treasury', seat_ticket: false, entry_fee: 100, final_rank: 20, payout: 0, out_in_round: 1, rounds_played: 0, no_show: false },
+            ],
+            reminders: { push_sent: 0, push_no_device: 2, push_other: 0, emails_sent: 0, emails_failed: 0, emails_pending: 1 },
+            no_shows: [], pvp: { matches: 0, completed: 0, stakes_total: 0 }, treasury: 1, open_reports: 0, reports_today: 0,
+        },
+    };
+    const text = JSON.stringify(triviaRows(digest));
+    assert.match(text, /Daily seat ticket entry/);
+    assert.match(text, /free first entry/);
+    assert.match(text, /1 emails never finished/);
+    assert.match(text, /no champion/);
+});

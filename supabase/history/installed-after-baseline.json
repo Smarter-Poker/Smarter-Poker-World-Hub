@@ -1207,6 +1207,12 @@
       "sha256": "281cf456b3e761f571e02a99bd48e22e6360dc40e6620d4a35ad2e96f9664199",
       "installedVersion": "20261207005800",
       "installedName": "training_cache_stamp_hydrates_on_reactivation"
+    },
+    {
+      "path": "supabase/migrations/20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql",
+      "sha256": "245b9ebf886459b685630d8fcc3a5db784295325fa4ef35bebf5f26e066fece0",
+      "installedVersion": "20261207011357",
+      "installedName": "trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy"
     }
   ]
 }
