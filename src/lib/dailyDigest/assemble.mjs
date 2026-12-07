@@ -239,6 +239,68 @@ export function commanderFailedSavesTitle(f) {
 }
 
 /**
+ * Club Commander rooms left in a state nobody meant (2026-12-07). Three
+ * things a room never notices on its own, each seen on the review room:
+ *   - a tournament still marked live with no clock activity for twelve hours
+ *     (nothing ever finishes an event by itself);
+ *   - a business day still open twenty hours after it was opened (Close Day
+ *     was skipped, so tonight's money lands in yesterday's count);
+ *   - seats still held in a room with no game running and no session open
+ *     (they are refused as "taken" when the table reopens).
+ */
+export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
+    try {
+        const [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes] = await Promise.all([
+            sb.from('commander_tournaments').select('id, venue_id, name, status, settings, actual_start, scheduled_start')
+                .in('status', ['running', 'paused', 'final_table']).limit(2000),
+            sb.from('commander_venue_settings').select('venue_id, room_open, updated_at').eq('room_open', true).limit(2000),
+            sb.from('commander_table_seats').select('venue_id').neq('status', 'empty').limit(5000),
+            sb.from('commander_games').select('venue_id').in('status', ['running', 'breaking']).limit(5000),
+            sb.from('commander_table_sessions').select('venue_id').in('status', ['active', 'paused', 'meal_break']).limit(5000),
+        ]);
+        const failed = [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes].find((r) => r.error);
+        if (failed) return { error: failed.error.message };
+
+        const idleSince = (t) => {
+            const c = t?.settings?.clock_state || {};
+            const stamps = [c.levelStartedAt, c.pausedAt, t.actual_start, t.scheduled_start].map((v) => Date.parse(v || '')).filter(Number.isFinite);
+            return stamps.length ? Math.max(...stamps) : 0;
+        };
+        const unfinished = (eventsRes.data || []).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
+            .map((t) => ({ venue_id: t.venue_id, name: t.name || 'Tournament' }));
+        const daysLeftOpen = (daysRes.data || []).filter((d) => {
+            const at = Date.parse(d.updated_at || '');
+            return Number.isFinite(at) && nowMs - at >= 20 * 3600000;
+        }).map((d) => d.venue_id);
+        const liveVenues = new Set([...(gamesRes.data || []), ...(sessionsRes.data || [])].map((r) => r.venue_id));
+        const strandedByVenue = {};
+        for (const r of seatsRes.data || []) {
+            if (liveVenues.has(r.venue_id)) continue;
+            strandedByVenue[r.venue_id] = (strandedByVenue[r.venue_id] || 0) + 1;
+        }
+        const strandedSeats = Object.values(strandedByVenue).reduce((a, b) => a + b, 0);
+        return {
+            unfinished_events: unfinished,
+            days_left_open: daysLeftOpen,
+            stranded_seats: strandedSeats,
+            stranded_seat_venues: Object.keys(strandedByVenue).map(Number),
+            total: unfinished.length + daysLeftOpen.length + (strandedSeats > 0 ? 1 : 0),
+        };
+    } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+export function commanderRoomHealthTitle(h) {
+    const parts = [];
+    const ev = (h?.unfinished_events || []).length;
+    const days = (h?.days_left_open || []).length;
+    const seats = Number(h?.stranded_seats) || 0;
+    if (ev) parts.push(`${ev} event${ev === 1 ? '' : 's'} never finished`);
+    if (days) parts.push(`${days} day${days === 1 ? '' : 's'} left open`);
+    if (seats) parts.push(`${seats} seat${seats === 1 ? '' : 's'} held in closed rooms`);
+    return `Club Commander rooms: ${parts.join('; ')}`;
+}
+
+/**
  * Texts the carrier did not deliver that day (Dan, 2026-11-05). "Sent" only
  * ever meant Twilio accepted a text; the carrier's final result lands in
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
@@ -647,6 +709,18 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             status: 'not_picked_up',
             title: commanderFailedSavesTitle(commanderFailedSaves),
             detail: commanderFailedSaves,
+            dispatch: false,
+        });
+    }
+    const commanderRoomHealth = await loadCommanderRoomHealth(sb);
+    if (digest) digest.commander_room_health = commanderRoomHealth;
+    if (digest && commanderRoomHealth && !commanderRoomHealth.error && commanderRoomHealth.total > 0) {
+        pushAttention(digest, {
+            rule: 'commander_room_health',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: commanderRoomHealthTitle(commanderRoomHealth),
+            detail: commanderRoomHealth,
             dispatch: false,
         });
     }

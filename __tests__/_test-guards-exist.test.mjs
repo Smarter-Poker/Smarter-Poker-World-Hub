@@ -1018,6 +1018,7 @@ import './twilio-status-webhook.test.mjs';
 import './sms-carrier-refused-numbers.test.mjs';
 import './digest-shows-the-fix.test.mjs';
 import './digest-commander-failed-saves.test.mjs';
+import './digest-commander-room-health.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
