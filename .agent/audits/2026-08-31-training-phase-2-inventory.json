@@ -5227,6 +5227,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5336,6 +5337,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5440,6 +5442,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5528,6 +5531,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5626,6 +5630,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5734,6 +5739,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5814,6 +5820,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5900,6 +5907,7 @@
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
@@ -5969,6 +5977,7 @@
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs",
         "__tests__/freeroll-prizes-are-chips.test.mjs",
+        "__tests__/global-header-approved.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
         "__tests__/horse-poker-gto-policy.test.mjs",
@@ -7751,6 +7760,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7781,6 +7791,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7817,6 +7828,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7838,6 +7850,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7867,6 +7880,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7901,6 +7915,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7915,6 +7930,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7934,6 +7950,7 @@
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
+            "__tests__/global-header-approved.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7942,6 +7959,7 @@
       "existingTests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/bottom-nav-clearance.test.mjs",
+        "__tests__/global-header-approved.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ],
@@ -198139,6 +198157,7 @@
           "pages/authors/index.js",
           "pages/compare/[slug].js",
           "pages/compare/decision-matrix.js",
+          "pages/compare/free-poker-academy-vs-paid-poker-courses.js",
           "pages/compare/index.js",
           "pages/editorial-standards.js",
           "pages/facts.js",
@@ -217174,6 +217193,7 @@
           "pages/authors/index.js",
           "pages/compare/[slug].js",
           "pages/compare/decision-matrix.js",
+          "pages/compare/free-poker-academy-vs-paid-poker-courses.js",
           "pages/compare/index.js",
           "pages/editorial-standards.js",
           "pages/facts.js",

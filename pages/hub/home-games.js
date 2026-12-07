@@ -1105,7 +1105,7 @@ export default function HomeGamesPage() {
                         gap: 10,
                     }}
                 >
-                    <div style={{ fontSize: 11.5, fontWeight: 800, color: '#4ade80', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#4ade80', letterSpacing: '0.03em' }}>
                         Free Home-Game Host Onboarding Kit · Zero Paywall
                     </div>
                     <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>

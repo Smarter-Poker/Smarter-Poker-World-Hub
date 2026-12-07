@@ -15,6 +15,7 @@
 import React from 'react';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -293,6 +294,14 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             </div>
           ))}
         </section>
+
+        <div>
+          <SmarterAccountUnlockGate
+            variant="dataset-export"
+            context="compare-academy"
+            redirectPath={CANONICAL_PATH}
+          />
+        </div>
       </main>
     </div>
   );
