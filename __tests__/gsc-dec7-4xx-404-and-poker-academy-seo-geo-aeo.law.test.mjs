@@ -123,7 +123,25 @@ test('Law 2: Legacy /research/* 404 slugs, retired reel 404, and all 10 literal 
       Array.isArray(r.has) &&
       r.has.some((h) => h.key === 'id' && h.value === '40b386e3-2af2-4f67-aa22-ff7791827b6d')
   );
-  assert.ok(reelRule && reelRule.permanent, 'Retired reel 40b386e3-2af2-4f67-aa22-ff7791827b6d must permanently redirect to /hub/reels');
+  assert.ok(
+    reelRule && reelRule.permanent && reelRule.destination === '/hub/video-library',
+    'Retired reel 40b386e3-2af2-4f67-aa22-ff7791827b6d must permanently redirect to /hub/video-library without query-preserving self-redirect'
+  );
+
+  // Global Zero Self-Redirect Loop Law across every rule in next.config.js
+  const selfRedirectLoops = redirects.filter(
+    (r) =>
+      r.source === r.destination ||
+      (Array.isArray(r.has) &&
+        r.has.some((h) => h.type === 'query') &&
+        !String(r.destination || '').includes('?') &&
+        r.source === String(r.destination || '').split('?')[0])
+  );
+  assert.deepEqual(
+    selfRedirectLoops,
+    [],
+    `next.config.js must contain zero self-redirect or query-preserving self-redirect loop rules: ${JSON.stringify(selfRedirectLoops)}`
+  );
 
   const sourceLiterals = redirects.map((r) => r.source);
 
@@ -138,6 +156,11 @@ test('Law 2: Legacy /research/* 404 slugs, retired reel 404, and all 10 literal 
     ['/hub/venues/[id]', '/hub/venues/%5Bid%5D', '/hub/poker-near-me/venues'],
     ['/hub/tours/[code]', '/hub/tours/%5Bcode%5D', '/hub/poker-tours'],
     ['/glossary/[term]', '/glossary/%5Bterm%5D', '/glossary'],
+    ['/hub/training/academy/[phaseId]/[courseId]', '/hub/training/academy/%5BphaseId%5D/%5BcourseId%5D', '/hub/training/academy/phase-1/course-1-1'],
+    ['/rules/[slug]', '/rules/%5Bslug%5D', '/rules/texas-holdem'],
+    ['/poker-rooms/guides/[city]', '/poker-rooms/guides/%5Bcity%5D', '/poker-rooms/guides/las-vegas'],
+    ['/learn/positions/[pos]', '/learn/positions/%5Bpos%5D', '/learn/positions/button'],
+    ['/hub/news/archive/[page]', '/hub/news/archive/%5Bpage%5D', '/hub/news/archive/1'],
   ];
 
   for (const [rawUrl, encodedUrl, normalUrl] of literalCases) {
