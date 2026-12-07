@@ -698,11 +698,12 @@ export async function runPhase7Gsc4xxAndPokerAcademyCanary({
     );
   }
 
-  // 32. Literal [param], legacy /research/*, and retired reel permanent redirects
+  // 32. Literal [param], legacy /research/*, and retired reel permanent redirects (zero self-redirect loops + 200 landing)
   {
     const probes = [
       '/learn/board-textures/%5Bslug%5D',
       '/hub/poker-near-me/in/%5Bstate%5D',
+      '/hub/training/academy/%5BphaseId%5D/%5BcourseId%5D',
       '/research/tournament-blind-structure-pace-and-m-ratio-study',
       '/hub/reels?id=40b386e3-2af2-4f67-aa22-ff7791827b6d',
     ];
@@ -711,9 +712,16 @@ export async function runPhase7Gsc4xxAndPokerAcademyCanary({
     for (const p of probes) {
       const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
       const loc = r.headers.get('location') || '';
-      const ok = (r.status === 308 || r.status === 301) && Boolean(loc);
+      const isSelfRedirect = loc === p || loc === `${base}${p}`;
+      let landedOk = false;
+      if (loc && !isSelfRedirect) {
+        const targetUrl = loc.startsWith('http') ? loc : `${base}${loc}`;
+        const landed = await fetchImpl(targetUrl);
+        landedOk = landed.status === 200;
+      }
+      const ok = (r.status === 308 || r.status === 301) && Boolean(loc) && !isSelfRedirect && landedOk;
       if (!ok) allOk = false;
-      parts.push(`${p}:${r.status}->${loc}`);
+      parts.push(`${p}:${r.status}->${loc}(200=${landedOk})`);
     }
     record('phase7-literal-param-and-research-redirects', allOk, parts.join(' | '));
   }
