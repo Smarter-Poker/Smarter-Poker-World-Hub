@@ -60,10 +60,6 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
-import {
-  buildAcademyCourseSeoTitle,
-  buildPokerAcademyCourseSeoBundle,
-} from '../../../../../src/lib/seo/pokerAcademySeo.mjs';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import { academyCourseOrder } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
@@ -823,7 +819,7 @@ export default function AcademyCoursePlayerPage({
   return (
     <div className="" style={STATIC_PAGE_STYLE}>
       <SEOHead
-        title={courseSeoTitle || buildAcademyCourseSeoTitle(course)}
+        title={courseSeoTitle || `Course ${course.number}: ${course.title}`.slice(0, 44)}
         description={courseSeoDescription || courseDescription}
         canonical={`/hub/training/academy/${phase.id}/${course.id}`}
         ogImage={`/api/og/academy-certificate?course=${encodeURIComponent(course.id)}`}
@@ -1245,6 +1241,10 @@ export async function getServerSideProps({ params, res }) {
     res.setHeader('Vary', 'Accept');
   }
 
+  const {
+    buildAcademyCourseSeoTitle,
+    buildPokerAcademyCourseSeoBundle,
+  } = await import('../../../../../src/lib/seo/pokerAcademySeo.mjs');
   const lessonIds = (course.lessons || []).map((l) => l.id);
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
   const courseVideoSchema = buildCourseVideoSchema(lessonIds, 'https://smarter.poker', {

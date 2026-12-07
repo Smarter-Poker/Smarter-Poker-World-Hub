@@ -278,6 +278,14 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 52-Film Video Sitemap, P
   }
   const coursePageSrc = readRepoFile('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.ok(coursePageSrc.includes('CourseSeoGeoAeoSection'));
+  assert.ok(
+    !coursePageSrc.includes("from '../../../../../src/lib/seo/pokerAcademySeo.mjs'"),
+    '[phaseId]/[courseId].js must never statically import pokerAcademySeo.mjs into client JS chunks (exceeds 300KB Academy bundle budget)',
+  );
+  assert.ok(
+    coursePageSrc.includes("await import('../../../../../src/lib/seo/pokerAcademySeo.mjs')"),
+    '[phaseId]/[courseId].js must dynamically import pokerAcademySeo.mjs inside getServerSideProps',
+  );
 
   // Item 8: 52 first-party Academy films wired in pages/sitemap-videos.xml.js
   const videoSitemapSrc = readRepoFile('pages/sitemap-videos.xml.js');
