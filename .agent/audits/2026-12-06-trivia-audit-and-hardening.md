@@ -21,7 +21,7 @@ code or the installed database before it was fixed.
 | 12 | Crowd rehearsal: two failures could sum to exit 0, the wait could outlast the job, and it shared the player's rate-limit address | Shell arithmetic exit codes; unrelated timeouts; one runner | Own job on its own runner, explicit `exit 1`, 25-minute wait cap | live-proof test |
 | 13 | Hub card and banner showed the pool differently, and both said "Projected" over a zero projection | Two copies of the same calculation | One `nightlyPoolFact` | retention-screens test covers the zero-projection case |
 | 14 | Two installed migrations replaced functions without the md5 pin the same-day law (#3747) requires | The law merged while the work was in flight and was not read before writing | Named in a closed, test-enforced list with schema_migrations proof | law test fails if the list grows |
-| 15 | A Daily score earned its seat ticket only at the next hourly run | Issuance lived only in the hourly guard | Row trigger issues at submit; hourly stays as backstop | migration 2026120702xxxx (installed after the Nightly) |
+| 15 | A Daily score earned its seat ticket only at the next hourly run | Issuance lived only in the hourly guard | Row trigger issues at submit; hourly stays as backstop | migration 20261207023846 (installed after the Nightly settled) + seat-ticket test |
 
 Not changed, by decision: a ticket or first-free entry is not restored when an
 event is cancelled (consistent with the first-free grant); the email is
