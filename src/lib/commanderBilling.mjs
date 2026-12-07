@@ -1,0 +1,269 @@
+/**
+ * CLUB COMMANDER BILLING - the Stripe side, run by this project because it
+ * holds the platform's Stripe account. Commander asks through
+ * /api/internal/commander-billing with a relay ticket (src/lib/relayTicket.js);
+ * Stripe's answers about Commander subscriptions come back through the store
+ * webhook, which hands them to Commander (forwardCommanderBillingEvent).
+ *
+ * Prices (owner decision, 2026-12-07): Home Game $49/month, Charity
+ * $199/month, Club $299/month, and the first month of any plan is $1.
+ * The $1 month is a one-time coupon worth (price - $1) on the first invoice.
+ *
+ * Every Stripe object is found by a stable key before it is created, so
+ * ensuring the catalog twice never makes a second product, price or coupon.
+ * A price change is a NEW lookup key (the amount is part of it); Stripe
+ * prices are immutable and an old subscriber keeps the price they signed up at.
+ */
+export const COMMANDER_APP = 'club_commander';
+export const FIRST_MONTH_CENTS = 100;
+export const COMMANDER_PLANS = Object.freeze({
+    home_game: { name: 'Home Game', cents: 4900 },
+    charity: { name: 'Charity', cents: 19900 },
+    club: { name: 'Club', cents: 29900 },
+});
+const COMMANDER_ORIGIN = 'https://commander.smarter.poker';
+
+export function priceLookupKey(tier) {
+    const plan = COMMANDER_PLANS[tier];
+    return plan ? `commander_${tier}_monthly_${plan.cents}` : null;
+}
+
+export function firstMonthCouponId(tier) {
+    const plan = COMMANDER_PLANS[tier];
+    return plan ? `commander-first-month-${tier.replace(/_/g, '-')}-${plan.cents - FIRST_MONTH_CENTS}` : null;
+}
+
+let _stripe = null;
+/** The Stripe client, loaded on first use. null when no key is configured. */
+export async function getStripe(env = process.env) {
+    if (!env.STRIPE_SECRET_KEY) return null;
+    if (!_stripe) {
+        const { default: Stripe } = await import('stripe');
+        _stripe = new Stripe(env.STRIPE_SECRET_KEY, { apiVersion: '2023-10-16', timeout: 15000, maxNetworkRetries: 2, telemetry: false });
+    }
+    return _stripe;
+}
+
+/** The plan's monthly price, created on first use. Returns the Stripe price id. */
+export async function ensurePlanPrice(stripe, tier) {
+    const plan = COMMANDER_PLANS[tier];
+    if (!plan) throw new Error(`unknown plan ${tier}`);
+    const lookupKey = priceLookupKey(tier);
+    const found = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
+    if (found.data[0]) return found.data[0].id;
+
+    const productId = `commander_${tier}`;
+    let product = null;
+    try {
+        product = await stripe.products.retrieve(productId);
+    } catch (err) {
+        if (err?.statusCode !== 404 && err?.code !== 'resource_missing') throw err;
+    }
+    if (!product) {
+        product = await stripe.products.create({
+            id: productId,
+            name: `Club Commander - ${plan.name}`,
+            metadata: { app: COMMANDER_APP, tier },
+        }, { idempotencyKey: `commander-product-${tier}` });
+    } else if (!product.active) {
+        await stripe.products.update(productId, { active: true });
+    }
+    const price = await stripe.prices.create({
+        product: productId,
+        currency: 'usd',
+        unit_amount: plan.cents,
+        recurring: { interval: 'month' },
+        lookup_key: lookupKey,
+        nickname: `${plan.name} $${plan.cents / 100}/month`,
+        metadata: { app: COMMANDER_APP, tier },
+    }, { idempotencyKey: `commander-price-${lookupKey}` });
+    return price.id;
+}
+
+/** The one-time coupon that makes the first month $1. Returns its id. */
+export async function ensureFirstMonthCoupon(stripe, tier) {
+    const plan = COMMANDER_PLANS[tier];
+    const id = firstMonthCouponId(tier);
+    try {
+        const c = await stripe.coupons.retrieve(id);
+        if (c && c.valid !== false) return c.id;
+    } catch (err) {
+        if (err?.statusCode !== 404 && err?.code !== 'resource_missing') throw err;
+    }
+    const c = await stripe.coupons.create({
+        id,
+        name: 'First Month $1',
+        amount_off: plan.cents - FIRST_MONTH_CENTS,
+        currency: 'usd',
+        duration: 'once',
+        metadata: { app: COMMANDER_APP, tier },
+    });
+    return c.id;
+}
+
+/** A billing portal set up for Commander (update card, invoices, cancel at period end). */
+export async function ensurePortalConfiguration(stripe) {
+    const list = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
+    const mine = list.data.find((c) => c.metadata?.app === COMMANDER_APP);
+    if (mine) return mine.id;
+    const conf = await stripe.billingPortal.configurations.create({
+        business_profile: { headline: 'Club Commander Billing' },
+        features: {
+            payment_method_update: { enabled: true },
+            invoice_history: { enabled: true },
+            subscription_cancel: { enabled: true, mode: 'at_period_end' },
+        },
+        default_return_url: `${COMMANDER_ORIGIN}/commander/settings/billing`,
+        metadata: { app: COMMANDER_APP },
+    });
+    return conf.id;
+}
+
+const ID = { customer: /^cus_[A-Za-z0-9]{6,64}$/, session: /^cs_(live|test)_[A-Za-z0-9]{10,200}$/ };
+
+/**
+ * Start a Stripe Checkout for one room's plan.
+ * @param {{venueId:number, tier:string, email?:string, customerId?:string, firstMonth?:boolean}} input
+ */
+export async function createCommanderCheckout(stripe, input) {
+    const tier = String(input?.tier || '');
+    const venueId = Number(input?.venueId);
+    if (!COMMANDER_PLANS[tier]) return { error: 'Unknown Plan' };
+    if (!Number.isInteger(venueId) || venueId <= 0) return { error: 'Room Required' };
+    const price = await ensurePlanPrice(stripe, tier);
+    const meta = { app: COMMANDER_APP, venue_id: String(venueId), tier };
+    const params = {
+        mode: 'subscription',
+        line_items: [{ price, quantity: 1 }],
+        client_reference_id: String(venueId),
+        metadata: meta,
+        subscription_data: { metadata: meta },
+        success_url: `${COMMANDER_ORIGIN}/commander/settings/billing?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${COMMANDER_ORIGIN}/commander/settings/billing?canceled=1`,
+        billing_address_collection: 'auto',
+    };
+    if (input.firstMonth !== false) params.discounts = [{ coupon: await ensureFirstMonthCoupon(stripe, tier) }];
+    if (input.customerId && ID.customer.test(input.customerId)) params.customer = input.customerId;
+    else if (input.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.email)) params.customer_email = String(input.email).trim();
+    const session = await stripe.checkout.sessions.create(params);
+    return { url: session.url, id: session.id };
+}
+
+/** What happened to a Checkout Session, in the shape Commander stores. */
+export async function readCommanderCheckout(stripe, sessionId) {
+    if (!ID.session.test(String(sessionId || ''))) return { error: 'Bad Session' };
+    const s = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['subscription'] });
+    if (s?.metadata?.app !== COMMANDER_APP) return { error: 'Not A Commander Session' };
+    const sub = s.subscription && typeof s.subscription === 'object' ? s.subscription : null;
+    return {
+        venue_id: Number(s.metadata.venue_id),
+        tier: s.metadata.tier,
+        session_status: s.status,
+        payment_status: s.payment_status,
+        customer_id: typeof s.customer === 'string' ? s.customer : s.customer?.id || null,
+        email: s.customer_details?.email || s.customer_email || null,
+        subscription: sub ? summarizeSubscription(sub) : null,
+    };
+}
+
+export function summarizeSubscription(sub) {
+    const item = sub?.items?.data?.[0];
+    return {
+        id: sub.id,
+        status: sub.status,
+        tier: sub.metadata?.tier || null,
+        venue_id: sub.metadata?.venue_id ? Number(sub.metadata.venue_id) : null,
+        customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null,
+        cents: item?.price?.unit_amount ?? null,
+        current_period_end: sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null,
+        cancel_at_period_end: sub.cancel_at_period_end === true,
+        canceled_at: sub.canceled_at ? new Date(sub.canceled_at * 1000).toISOString() : null,
+    };
+}
+
+export async function createCommanderPortal(stripe, customerId) {
+    if (!ID.customer.test(String(customerId || ''))) return { error: 'No Billing Account Yet' };
+    const configuration = await ensurePortalConfiguration(stripe);
+    const portal = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        configuration,
+        return_url: `${COMMANDER_ORIGIN}/commander/settings/billing`,
+    });
+    return { url: portal.url };
+}
+
+/**
+ * Is this Stripe event about a Club Commander subscription? Returns the
+ * metadata that says so, or null. Checkout sessions and subscriptions carry it
+ * directly; invoices carry it on their subscription's details.
+ */
+export function commanderEventMetadata(event) {
+    const o = event?.data?.object;
+    if (!o || typeof o !== 'object') return null;
+    const candidates = [
+        o.metadata,
+        o.subscription_details?.metadata,
+        o.parent?.subscription_details?.metadata,
+        o.lines?.data?.[0]?.metadata,
+    ];
+    for (const m of candidates) if (m && m.app === COMMANDER_APP) return m;
+    return null;
+}
+
+/** The part of an event Commander needs, never the whole object. */
+export function commanderEventSummary(event) {
+    const o = event.data.object;
+    const meta = commanderEventMetadata(event) || {};
+    const base = { event_id: event.id, type: event.type, venue_id: meta.venue_id ? Number(meta.venue_id) : null, tier: meta.tier || null };
+    if (o.object === 'subscription') return { ...base, subscription: summarizeSubscription(o) };
+    if (o.object === 'invoice') {
+        return {
+            ...base,
+            invoice: {
+                id: o.id,
+                subscription_id: typeof o.subscription === 'string' ? o.subscription : o.subscription?.id || null,
+                customer_id: typeof o.customer === 'string' ? o.customer : null,
+                amount_paid_cents: o.amount_paid ?? null,
+                status: o.status || null,
+                paid_at: o.status_transitions?.paid_at ? new Date(o.status_transitions.paid_at * 1000).toISOString() : null,
+                next_attempt: o.next_payment_attempt ? new Date(o.next_payment_attempt * 1000).toISOString() : null,
+            },
+        };
+    }
+    if (o.object === 'checkout.session') {
+        return {
+            ...base,
+            session: {
+                id: o.id,
+                status: o.status,
+                payment_status: o.payment_status,
+                customer_id: typeof o.customer === 'string' ? o.customer : null,
+                subscription_id: typeof o.subscription === 'string' ? o.subscription : null,
+                email: o.customer_details?.email || null,
+            },
+        };
+    }
+    return base;
+}
+
+const DEFAULT_EVENT_URL = `${COMMANDER_ORIGIN}/api/internal/billing-event`;
+
+/**
+ * Hand a Commander billing event to Commander. Throws when Commander does not
+ * confirm, so the webhook answers 5xx and Stripe delivers the event again.
+ */
+export async function forwardCommanderBillingEvent(event, { env = process.env, fetchImpl = fetch, mint } = {}) {
+    if (!env.SUPABASE_JWT_SECRET) throw new Error('commander billing relay: SUPABASE_JWT_SECRET not configured');
+    const payload = JSON.stringify(commanderEventSummary(event));
+    const res = await fetchImpl(env.COMMANDER_BILLING_EVENT_URL || DEFAULT_EVENT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-relay-ticket': mint(env.SUPABASE_JWT_SECRET, payload) },
+        body: JSON.stringify({ payload }),
+        signal: AbortSignal.timeout(15000),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body?.ok !== true) {
+        throw new Error(`commander billing relay: ${res.status} ${String(body?.error || '').slice(0, 160)}`);
+    }
+    return body;
+}
