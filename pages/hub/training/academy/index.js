@@ -47,12 +47,15 @@ import { getAuthUser, getAccessToken, authedFetch } from '../../../../src/lib/au
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
   clearAcademyProgressCache,
+  cachePhaseVideos,
   flushOfflineCompletionQueue,
+  getCachedPhaseVideosCount,
   listOfflineCachedPhases,
   loadAcademyProgressCache,
   saveAcademyProgressCache,
   savePhasePackOffline,
 } from '../../../../src/lib/academy/offlineCache';
+import { buildAcademyVideoListSchema } from '../../../../src/content/academy/videoSchema';
 import { loadPhaseLessons } from '../../../../src/content/academy/phases/loadPhaseLessons';
 import { recordAcademyFunnelEvent } from '../../../../src/lib/academy/academyTelemetry';
 import {
@@ -97,6 +100,18 @@ const AcademyVideoLibrarySection = dynamic(
   () => import('../../../../src/components/training/academy/AcademyVideoLibrarySection'),
   { ssr: false }
 );
+const AcademyInlineVideoButton = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyInlineVideoButton'),
+  { ssr: false }
+);
+
+const PHASE_KICKOFF_VIDEO_SLUGS = Object.freeze({
+  1: 'phase-1-intro-absolute-basics',
+  2: 'phase-2-intro-lingo-and-live-etiquette',
+  3: 'phase-3-intro-preflop-and-math',
+  4: 'phase-4-intro-postflop-mastery',
+  5: 'phase-5-intro-exploits-tournaments-mindset',
+});
 
 const GOAL_TRACK_GAME_NAMES = Object.freeze({
   'cash-001': 'Preflop Blueprint',
@@ -714,9 +729,15 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
       const saved = savePhasePackOffline(phaseId, lessonsMap);
       if (saved) {
         setCachedPhases(listOfflineCachedPhases());
+        const phaseVideoSlug = PHASE_KICKOFF_VIDEO_SLUGS[phaseNumber];
+        let cachedVideos = 0;
+        if (phaseVideoSlug) {
+          await cachePhaseVideos(phaseNumber, [phaseVideoSlug]).catch(() => null);
+          cachedVideos = await getCachedPhaseVideosCount(phaseNumber, [phaseVideoSlug]).catch(() => 0);
+        }
         recordAcademyFunnelEvent({ eventType: 'offline_pack_save', phaseId });
         setSyncNotice(
-          `Saved Phase ${phaseNumber} Offline (${countLabel(saved.lessonCount, 'Lesson')} Ready For Commute / Flight Mode).`
+          `Saved Phase ${phaseNumber} Offline (${countLabel(saved.lessonCount, 'Lesson')}${cachedVideos > 0 ? ' And Kickoff Video' : ''} Ready For Commute / Flight Mode).`
         );
       }
     } catch {
@@ -1227,6 +1248,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
           ACADEMY_SEO_META.jsonLd,
           ACADEMY_CURRICULUM_ITEMLIST_SCHEMA,
           ACADEMY_FAQ_SCHEMA,
+          buildAcademyVideoListSchema(),
         ].filter(Boolean)}
       />
 
@@ -1387,6 +1409,14 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 <p data-preserve-case="true">{selectedPhase.number > highestUnlockedPhase
                   ? 'Preview this chapter now. Pass the previous chapter’s quiz to unlock all its activities.'
                   : PHASE_OUTCOMES[selectedPhase.number - 1]}</p>
+                {PHASE_KICKOFF_VIDEO_SLUGS[selectedPhase.number] && (
+                  <div style={{ marginTop: 10 }}>
+                    <AcademyInlineVideoButton
+                      slug={PHASE_KICKOFF_VIDEO_SLUGS[selectedPhase.number]}
+                      label={`Watch Chapter ${selectedPhase.number} Kickoff Video`}
+                    />
+                  </div>
+                )}
               </div>
               <ol className={styles.courseList}>
                 {selectedPhase.courses.map((course) => {

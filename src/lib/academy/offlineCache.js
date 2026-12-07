@@ -10,10 +10,13 @@
  * ===========================================================================
  */
 
+import { getClipAssetUrl } from './videoProgress.js';
+
 export const PROGRESS_CACHE_KEY = 'sp_academy_progress_cache_v1';
 export const OFFLINE_QUEUE_KEY = 'sp_academy_offline_queue_v1';
 export const OFFLINE_PHASE_PACK_PREFIX = 'sp_academy_phase_pack_v1:';
 export const OFFLINE_CACHE_API_NAME = 'sp-academy-offline-v1';
+export const OFFLINE_VIDEO_CACHE_API_NAME = 'sp-academy-videos-v1';
 const CANONICAL_PHASE_IDS = ['phase-1', 'phase-2', 'phase-3', 'phase-4', 'phase-5'];
 const CORE_ARENA_STATIC_ASSETS = Object.freeze([
   '/hub/table-theme/tables/skin_classic_green.png',
@@ -501,3 +504,111 @@ export async function clearOfflinePhasePacks(phaseId = null) {
 export const savePhaseOfflinePack = savePhasePackOffline;
 export const getOfflinePhasePack = loadOfflinePhasePack;
 export const getAllOfflinePhasePacks = listOfflineCachedPhases;
+
+function hasGlobalCachesApi() {
+  return typeof caches !== 'undefined' && Boolean(caches) && typeof caches.open === 'function';
+}
+
+function normalizeClipSlugs(slugs) {
+  if (!Array.isArray(slugs)) return [];
+  const unique = new Set();
+  for (const slug of slugs) {
+    if (typeof slug === 'string' && slug.trim()) {
+      unique.add(slug.trim());
+    }
+  }
+  return Array.from(unique);
+}
+
+/**
+ * Cache all phase Club Arena video clips (.mp4, .vtt, .webp) inside the browser
+ * Cache API ('sp-academy-videos-v1') for offline playback.
+ * Graceful no-op when `typeof caches === 'undefined'`.
+ */
+export async function cachePhaseVideos(phaseNumber, slugs = []) {
+  const uniqueSlugs = normalizeClipSlugs(slugs);
+  if (!hasGlobalCachesApi() || uniqueSlugs.length === 0) {
+    return {
+      phaseNumber,
+      cachedClips: 0,
+      totalClips: uniqueSlugs.length,
+      cachedAssets: 0,
+      attemptedAssets: uniqueSlugs.length * 3,
+      supported: hasGlobalCachesApi(),
+    };
+  }
+
+  try {
+    const cache = await caches.open(OFFLINE_VIDEO_CACHE_API_NAME);
+    let cachedClips = 0;
+    let cachedAssets = 0;
+
+    await Promise.allSettled(
+      uniqueSlugs.map(async (slug) => {
+        const assets = ['mp4', 'vtt', 'webp'].map((ext) => ({
+          ext,
+          url: getClipAssetUrl(slug, ext),
+        }));
+        let mp4Ok = false;
+        await Promise.allSettled(
+          assets.map(async ({ ext, url }) => {
+            if (!url) return;
+            try {
+              await cache.add(url);
+              cachedAssets += 1;
+              if (ext === 'mp4') mp4Ok = true;
+            } catch {
+              // Ignore individual clip asset failures cleanly
+            }
+          })
+        );
+        if (mp4Ok) cachedClips += 1;
+      })
+    );
+
+    return {
+      phaseNumber,
+      cachedClips,
+      totalClips: uniqueSlugs.length,
+      cachedAssets,
+      attemptedAssets: uniqueSlugs.length * 3,
+      supported: true,
+    };
+  } catch {
+    return {
+      phaseNumber,
+      cachedClips: 0,
+      totalClips: uniqueSlugs.length,
+      cachedAssets: 0,
+      attemptedAssets: uniqueSlugs.length * 3,
+      supported: false,
+    };
+  }
+}
+
+/**
+ * Count how many video clips for a phase are currently cached in
+ * Cache API ('sp-academy-videos-v1'). Graceful no-op returning 0 when
+ * `typeof caches === 'undefined'`.
+ */
+export async function getCachedPhaseVideosCount(phaseNumber, slugs = []) {
+  const uniqueSlugs = normalizeClipSlugs(slugs);
+  if (!hasGlobalCachesApi() || uniqueSlugs.length === 0) {
+    return 0;
+  }
+
+  try {
+    const cache = await caches.open(OFFLINE_VIDEO_CACHE_API_NAME);
+    const checks = await Promise.allSettled(
+      uniqueSlugs.map(async (slug) => {
+        const mp4Url = getClipAssetUrl(slug, 'mp4');
+        if (!mp4Url) return false;
+        const match = await cache.match(mp4Url);
+        return Boolean(match);
+      })
+    );
+    return checks.filter((res) => res.status === 'fulfilled' && res.value === true).length;
+  } catch {
+    return 0;
+  }
+}

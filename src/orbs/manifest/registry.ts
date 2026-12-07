@@ -77,7 +77,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     label: 'Poker Academy',
     gradient: ['#087cfa', '#002b68'],
     imageUrl: '/cards/poker-academy.webp',
-    description: 'Learn the cards, follow your first hand and practice at the table.',
+    description: 'ZERO TO HERO POKER COURSE - 100 LESSONS, 52 CLUB ARENA VIDEOS & LIVE PRACTICE',
   },
   {
     id: 'news',
@@ -164,6 +164,7 @@ export const PINNED_ORB_IDS: string[] = [
   'bankroll-manager',
   'poker-tools',
   'training',
+  'poker-academy',
   'toke-tracker',
 ];
 

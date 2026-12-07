@@ -54,6 +54,7 @@ import {
   getCourseById,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
+import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import {
   loadCourseLessonMap,
@@ -80,6 +81,18 @@ const JarvisBeginnerTutor = dynamic(
   () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
   { ssr: false }
 );
+const AcademyInlineVideoButton = dynamic(
+  () => import('../../../../../src/components/training/academy/AcademyInlineVideoButton'),
+  { ssr: false }
+);
+
+const PHASE_KICKOFF_VIDEO_SLUGS = Object.freeze({
+  1: 'phase-1-intro-absolute-basics',
+  2: 'phase-2-intro-lingo-and-live-etiquette',
+  3: 'phase-3-intro-preflop-and-math',
+  4: 'phase-4-intro-postflop-mastery',
+  5: 'phase-5-intro-exploits-tournaments-mindset',
+});
 
 // The static page wrapper. This is exactly what PageTransition renders for
 // `disableInitialAnimation` (an ordinary div, so server-rendered lesson text is
@@ -574,6 +587,7 @@ export default function AcademyCoursePlayerPage({
           },
         ],
       },
+      ...buildCourseVideoSchema((course.lessons || []).map((l) => l.id)),
     ],
   };
 
@@ -1202,6 +1216,13 @@ export default function AcademyCoursePlayerPage({
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
+
+              {PHASE_KICKOFF_VIDEO_SLUGS[phase.number] && (
+                <AcademyInlineVideoButton
+                  slug={PHASE_KICKOFF_VIDEO_SLUGS[phase.number]}
+                  label={`Watch Phase ${phase.number} Kickoff Video`}
+                />
+              )}
 
               {labGuestNotice && !authUser?.id && (
                 <div

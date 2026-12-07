@@ -550,6 +550,13 @@ test('resume requires curriculum evidence before crediting a finite game on eith
   }
 });
 
+test('academy live certificate checks section#video-library presence on /hub/poker-academy', () => {
+  const live = readFileSync(new URL('../scripts/ci/academy-browser-live.mjs', import.meta.url), 'utf8');
+  assert.match(live, /page\.goto\(base \+ '\/hub\/poker-academy'/);
+  assert.match(live, /page\.locator\('section#video-library'\)/);
+  assert.match(live, /videoLibrarySection:\s*true/);
+});
+
 test('browser timing starts on trusted pointer or keyboard activation, survives a hand reload and includes saving', async t => {
   const { chromium } = await import('playwright');
   const { existsSync } = await import('node:fs');

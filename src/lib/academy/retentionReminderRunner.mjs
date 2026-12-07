@@ -125,7 +125,7 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
     // recency window, not yet today. The pure module checks all of it again.
     let query = supabase
       .from('academy_enrollments')
-      .select('user_id, streak_days, streak_shields, last_activity_date, graduated_at')
+      .select('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at')
       .is('graduated_at', null)
       .gte('last_activity_date', oldestActivity)
       .lt('last_activity_date', today)
@@ -187,6 +187,7 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
         gateContext,
         subscribedUserIds: new Set(subRows.map((r) => r.user_id)),
         alreadyReminded: remindedUserIds(noticeRows, today),
+        nextCourseHrefs: opts.nextCourseHrefs,
         now,
         cap: room,
       });

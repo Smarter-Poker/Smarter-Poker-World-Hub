@@ -42,6 +42,7 @@ export const ALLOWED_EVENT_TYPES = new Set([
   'seo_micro_try',
   'placement_start',
   'placement_complete',
+  'video_watched',
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([

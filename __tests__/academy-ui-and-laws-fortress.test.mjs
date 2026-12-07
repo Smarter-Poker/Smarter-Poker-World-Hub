@@ -332,3 +332,36 @@ test('All Academy pages and components enforce borderRadius <= 8 (excluding 999+
   }
   assert.deepEqual(issues, []);
 });
+
+
+test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions, watched progress, inline video triggers, and offline video cache are permanently wired', () => {
+  const readRel = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+  // 1. World Hub Poker Academy card pinned & wired across all hub surfaces (with club-arena still first)
+  const registry = readRel('src/orbs/manifest/registry.ts');
+  assert.match(registry, /PINNED_ORB_IDS[\s\S]*'poker-academy'/);
+  assert.match(readRel('src/world/components/CardCustomizerPanel.tsx'), /'poker-academy'/);
+  assert.match(readRel('src/world/components/GlobalSearch.tsx'), /'poker-academy'/);
+  assert.match(readRel('src/world/PremiumHub.tsx'), /\/hub\/poker-academy/);
+  assert.match(readRel('pages/hub/index.js'), /Poker Academy/);
+
+  // 2. Compact 1-file Spanish captions cover all 52 clips
+  const lv = JSON.parse(readRel('src/content/academy/lessonVideos.json'));
+  const bv = JSON.parse(readRel('src/content/academy/academyBonusVideos.json'));
+  const es = JSON.parse(readRel('src/content/academy/videoCaptionsEs.json'));
+  const allSlugs = [...lv.map((c) => c.slug), ...bv.map((c) => c.slug)];
+  assert.equal(allSlugs.length, 52);
+  for (const slug of allSlugs) {
+    assert.ok(es[slug] && typeof es[slug].titleEs === 'string' && Array.isArray(es[slug].transcriptEs) && es[slug].transcriptEs.length > 0, `Missing Spanish captions for ${slug}`);
+  }
+
+  // 3. VideoObject SEO, inline video triggers, watched telemetry, and offline video cache wiring
+  assert.match(readRel('pages/hub/training/academy/index.js'), /buildAcademyVideoListSchema/);
+  assert.match(readRel('pages/hub/training/academy/index.js'), /AcademyInlineVideoButton/);
+  assert.match(readRel('pages/hub/training/academy/index.js'), /cachePhaseVideos/);
+  assert.match(readRel('pages/hub/training/academy/[phaseId]/[courseId].js'), /buildCourseVideoSchema/);
+  assert.match(readRel('pages/hub/training/academy/[phaseId]/[courseId].js'), /AcademyInlineVideoButton/);
+  assert.match(readRel('src/components/training/academy/labs/LabDispatcher.jsx'), /AcademyInlineVideoButton/);
+  assert.match(readRel('pages/api/training/academy/telemetry.js'), /video_watched/);
+  assert.match(readRel('src/lib/academy/offlineCache.js'), /cachePhaseVideos/);
+});
