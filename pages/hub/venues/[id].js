@@ -44,6 +44,8 @@ import { supabase } from '../../../src/lib/supabase';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
+import VenueWarmupAndSessionCard from '../../../src/components/poker-near-me/VenueWarmupAndSessionCard';
+import CasinoFloorModeToggle from '../../../src/components/poker-near-me/CasinoFloorModeToggle';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
 import { detectActiveSeriesConflict } from '../../../src/lib/poker-near-me/scheduleIntelligence.mjs';
@@ -2862,6 +2864,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 scheduleFreshness={venue.schedule_freshness}
                 liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
               />
+              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
+              <div style={{ margin: '10px 0' }}>
+                <CasinoFloorModeToggle />
+              </div>
               {(() => {
                 const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);
                 if (!activeSeries) return null;

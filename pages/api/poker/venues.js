@@ -15,6 +15,7 @@
  *   featured   - if 'true', only featured venues
  */
 import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayName.mjs';
+import { normalizeUsStateCode } from '../../../src/lib/poker-near-me/constants.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isPublicCanonicalVenue } from '../../../src/lib/poker-near-me/venueIntegrity';
@@ -999,11 +1000,11 @@ export default async function handler(req, res) {
                       const userLat = parseFloat(effectiveLat);
                       const userLng = parseFloat(effectiveLng);
                       const radiusMi = Math.min(Math.max(0, parseFloat(effectiveRadius) || 50), 150); // server cap: 150mi max
-                      if (!isNaN(userLat) && !isNaN(userLng)) {
+                      if (Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 89.5 && Math.abs(userLng) <= 180) {
                           // 1 degree latitude ≈ 69 miles; 1 degree longitude ≈ 69*cos(lat) miles.
                           // Pad by 20% so bounding box is always larger than the radius circle.
                           const latDelta = (radiusMi / 69) * 1.2;
-                          const lngDelta = (radiusMi / (69 * Math.cos(userLat * Math.PI / 180))) * 1.2;
+                          const lngDelta = (radiusMi / (69 * Math.max(0.05, Math.cos(userLat * Math.PI / 180)))) * 1.2;
                           q = q.gte('latitude', userLat - latDelta)
                                .lte('latitude', userLat + latDelta)
                                .gte('longitude', userLng - lngDelta)
@@ -1011,7 +1012,8 @@ export default async function handler(req, res) {
                       }
                   } else {
                       if (state) {
-                          q = q.ilike('state', state.length === 2 ? state.toUpperCase() : `%${state}%`);
+                          const normSt = normalizeUsStateCode(state);
+                          q = q.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
                       } else if (lat && lng && user_state) {
                           // GPS active without radius — fallback: same-state filter to avoid global top-500
                           q = q.ilike('state', user_state.toUpperCase());

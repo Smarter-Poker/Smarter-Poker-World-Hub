@@ -183,15 +183,24 @@ const CACHE_TTL_MS = 60000; // 60 seconds
 async function handler(req, res) {
     try {
       if (req.method !== 'GET') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Allow', 'GET');
         return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
       if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      // Include platform CST business day in the cache key with canonicalized
-      // sorted query keys so query-param ordering never fragments the cache.
+      // Include platform CST business day in the cache key using ONLY known query keys
+      // so arbitrary random query parameters cannot evict the 200-entry routeCache.
+      const KNOWN_EC_KEYS = [
+        'date', 'calMonth', 'dateRange', 'type', 'game', 'state', 'city', 'search',
+        'minBuyin', 'maxBuyin', 'minGuaranteed', 'lat', 'lng', 'radius', 'sort',
+        'limit', 'offset', 'compact', 'tour', 'venue_id',
+      ];
       const cacheDayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
-      const sortedQuery = Object.keys(req.query || {}).sort().map((k) => [k, req.query[k]]);
+      const sortedQuery = KNOWN_EC_KEYS
+        .filter((k) => req.query && req.query[k] !== undefined && req.query[k] !== '')
+        .map((k) => [k, req.query[k]]);
       const routeCacheKey = `${cacheDayKey}:${JSON.stringify(sortedQuery)}`;
 
       const computeWeakEtag = (obj) => {
@@ -269,12 +278,15 @@ async function handler(req, res) {
     calMonth = safeString(calMonth);
 
     if (date && !isValidIsoDate(date)) {
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ success: false, error: 'date must be a valid YYYY-MM-DD date' });
     }
     if (calMonth && !isValidIsoMonth(calMonth)) {
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ success: false, error: 'calMonth must be a valid YYYY-MM month' });
     }
     if (date && calMonth) {
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ success: false, error: 'Use either date or calMonth, not both' });
     }
 
@@ -291,9 +303,10 @@ async function handler(req, res) {
     const parsedLimit = Math.max(1, Math.min(parseInt(limit) || 200, responseLimit));
     const userLat = parseFloat(lat);
     const userLng = parseFloat(lng);
-    const hasGps = !isNaN(userLat) && !isNaN(userLng);
+    const hasGps = Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 90 && Math.abs(userLng) <= 180;
     const hasExplicitRadius = hasGps && req.query.radius != null;
-    const maxRadius = parseFloat(radius) || 100;
+    const rawRad = parseFloat(radius);
+    const maxRadius = Number.isFinite(rawRad) && rawRad > 0 ? Math.min(rawRad, 500) : 100;
 
     // Determine date range for projection (server-local midnight of the
     // platform date; getDateKey reads the same local fields back).

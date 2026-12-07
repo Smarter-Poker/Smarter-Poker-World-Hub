@@ -13,6 +13,7 @@ import {
   writeDistanceUnit,
 } from '../../lib/poker-near-me/constants.mjs';
 import { PNM_HOME_MARKET_EVENT } from '../../lib/poker-near-me/personalRanker.mjs';
+import CasinoFloorModeToggle from './CasinoFloorModeToggle';
 
 /**
  * Saved Home Market & One-Tap Travel Mode Bar for the Poker Near Me lobby.
@@ -80,6 +81,9 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
 
   const handleSelectPreset = (preset) => {
     setActiveId(preset.id);
+    if (preset.defaultUnit === 'km' || preset.defaultUnit === 'mi') {
+      handleUnitChange(preset.defaultUnit);
+    }
     if (typeof onSelectMarket === 'function') {
       onSelectMarket(preset);
     }
@@ -166,6 +170,7 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
             Km
           </button>
         </div>
+        <CasinoFloorModeToggle />
         <Link href="/hub/poker-near-me/compare" className="pnm-hm-compare">
           Compare Rooms
         </Link>

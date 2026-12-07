@@ -88,3 +88,50 @@ export function formatDistance(miles, unit = 'mi') {
   if (n < 0.25) return `${Math.max(100, Math.round((n * 5280) / 100) * 100)} ft`;
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} mi`;
 }
+
+export function formatRadiusOption(miles, unit = 'mi') {
+  const n = Number(miles);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const u = normalizeDistanceUnit(unit);
+  if (u === 'km') {
+    return `${Math.round(n * MILES_TO_KM)} Km`;
+  }
+  return `${Math.round(n)} Mi`;
+}
+
+export const CURRENCY_SYMBOLS = Object.freeze({
+  USD: '$',
+  CAD: 'CA$',
+  GBP: '£',
+  EUR: '€',
+});
+
+export function formatBuyInCurrency(amount, currency = 'USD') {
+  if (amount === null || amount === undefined || amount === '' || typeof amount === 'boolean') return '';
+  const n = Number(String(amount).replace(/[$,\s]/g, ''));
+  if (!Number.isFinite(n) || n < 0) return '';
+  const code = String(currency || 'USD').trim().toUpperCase();
+  const sym = CURRENCY_SYMBOLS[code] || '$';
+  return `${sym}${Math.round(n).toLocaleString('en-US')}`;
+}
+
+export const US_STATE_NAME_TO_CODE = Object.freeze({
+  ALABAMA: 'AL', ALASKA: 'AK', ARIZONA: 'AZ', ARKANSAS: 'AR', CALIFORNIA: 'CA',
+  COLORADO: 'CO', CONNECTICUT: 'CT', DELAWARE: 'DE', 'DISTRICT OF COLUMBIA': 'DC',
+  FLORIDA: 'FL', GEORGIA: 'GA', HAWAII: 'HI', IDAHO: 'ID', ILLINOIS: 'IL',
+  INDIANA: 'IN', IOWA: 'IA', KANSAS: 'KS', KENTUCKY: 'KY', LOUISIANA: 'LA',
+  MAINE: 'ME', MARYLAND: 'MD', MASSACHUSETTS: 'MA', MICHIGAN: 'MI', MINNESOTA: 'MN',
+  MISSISSIPPI: 'MS', MISSOURI: 'MO', MONTANA: 'MT', NEBRASKA: 'NE', NEVADA: 'NV',
+  'NEW HAMPSHIRE': 'NH', 'NEW JERSEY': 'NJ', 'NEW MEXICO': 'NM', 'NEW YORK': 'NY',
+  'NORTH CAROLINA': 'NC', 'NORTH DAKOTA': 'ND', OHIO: 'OH', OKLAHOMA: 'OK',
+  OREGON: 'OR', PENNSYLVANIA: 'PA', 'RHODE ISLAND': 'RI', 'SOUTH CAROLINA': 'SC',
+  'SOUTH DAKOTA': 'SD', TENNESSEE: 'TN', TEXAS: 'TX', UTAH: 'UT', VERMONT: 'VT',
+  VIRGINIA: 'VA', WASHINGTON: 'WA', 'WEST VIRGINIA': 'WV', WISCONSIN: 'WI', WYOMING: 'WY',
+});
+
+export function normalizeUsStateCode(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (/^[A-Z]{2}$/.test(s)) return s;
+  return US_STATE_NAME_TO_CODE[s] || '';
+}

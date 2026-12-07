@@ -101,6 +101,7 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     } else {
       const ymd = eventDate.replace(/-/g, '');
       lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+      lines.push(`DTEND;VALUE=DATE:${nextIsoDayCompact(eventDate)}`);
     }
     lines.push(`SUMMARY:${cleanIcsText(summary)}`);
     if (location) lines.push(`LOCATION:${cleanIcsText(location)}`);
@@ -112,6 +113,19 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
 
   lines.push('END:VCALENDAR');
   return `${lines.join('\r\n')}\r\n`;
+}
+
+function isRealIsoDate(raw) {
+  if (!ISO_DATE_RE.test(raw)) return false;
+  const [y, m, d] = raw.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function nextIsoDayCompact(ymdDash) {
+  const [y, m, d] = ymdDash.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
 }
 
 export default async function handler(req, res) {
@@ -191,16 +205,20 @@ export default async function handler(req, res) {
       error: 'Provide 1 to 6 numeric series_ids values',
     });
   }
-  if (rawStart && !ISO_DATE_RE.test(String(rawStart).trim())) {
+  if (rawStart && !isRealIsoDate(String(rawStart).trim())) {
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.status(400).json({ success: false, error: 'start must be YYYY-MM-DD' });
+    return res.status(400).json({ success: false, error: 'start must be a valid YYYY-MM-DD date' });
   }
-  if (rawEnd && !ISO_DATE_RE.test(String(rawEnd).trim())) {
+  if (rawEnd && !isRealIsoDate(String(rawEnd).trim())) {
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.status(400).json({ success: false, error: 'end must be YYYY-MM-DD' });
+    return res.status(400).json({ success: false, error: 'end must be a valid YYYY-MM-DD date' });
   }
   const startDate = rawStart ? String(rawStart).trim() : '';
   const endDate = rawEnd ? String(rawEnd).trim() : '';
+  if (startDate && endDate && startDate > endDate) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({ success: false, error: 'start must be on or before end' });
+  }
 
   if (hasSeriesMode) {
     const seriesIds = [...new Set(seriesTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, 6);
@@ -405,7 +423,7 @@ export default async function handler(req, res) {
       }
       const { data: stateVenues, error: svErr } = await stateQuery
         .order('id', { ascending: true })
-        .limit(MAX_VENUE_IDS);
+        .limit(50);
       if (svErr) throw svErr;
       activeVenues = (stateVenues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
       if (activeVenues.length === 0) {
@@ -450,7 +468,16 @@ export default async function handler(req, res) {
       return true;
     });
 
-    qualified.sort((a, b) => String(a.event_date || '').localeCompare(String(b.event_date || '')) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
+    qualified.sort((a, b) => {
+      const dateCmp = String(a.event_date || '').localeCompare(String(b.event_date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      const ma = parseTimeToMinutes(a.start_time);
+      const mb = parseTimeToMinutes(b.start_time);
+      if (ma != null && mb != null) return ma - mb;
+      if (ma != null) return -1;
+      if (mb != null) return 1;
+      return String(a.start_time || '').localeCompare(String(b.start_time || ''));
+    });
 
     const calName = hasStateOrDayMode
       ? (stateToken
