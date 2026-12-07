@@ -38,9 +38,13 @@ import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
 import {
   buildPokerAcademyCourseEntity,
+  buildPokerAcademyCredentialEntity,
+  buildPokerAcademyPracticeQuizEntity,
   buildPokerAcademyJsonLd,
+  buildPokerAcademyLingoJsonLd,
   buildFeltLabJsonLd,
 } from '../../../src/lib/seo/pokerAcademySeo.mjs';
+import { resolveClipsBaseUrl } from '../../../src/content/academy/videoSchema.js';
 
 const SITE = 'https://smarter.poker';
 

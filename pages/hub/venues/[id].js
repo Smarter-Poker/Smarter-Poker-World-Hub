@@ -4669,7 +4669,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             <div style={{ margin: '0 0 18px' }}>
               <Link
-                href="/hub/training/academy?walkthrough=1"
+                href="/hub/poker-academy?walkthrough=1"
                 data-venue-academy-walkthrough="true"
                 style={{
                   display: 'flex',

@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 82,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 636,
-    "componentFiles": 162,
+    "dependencyFiles": 637,
+    "componentFiles": 163,
     "hookFiles": 17,
-    "ctas": 1229,
+    "ctas": 1243,
     "dialogs": 47,
     "persistenceFiles": 143,
     "realtimeFiles": 8,
-    "tests": 283,
+    "tests": 284,
     "markerCandidates": 499,
-    "possibleUnwiredFunctions": 849,
+    "possibleUnwiredFunctions": 853,
     "routeStateCells": 816,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -1010,7 +1010,7 @@
         "success": false,
         "authExpiry": false
       },
-      "ctaCount": 5,
+      "ctaCount": 7,
       "dialogCount": 0,
       "apiReferences": [
         "/api/og/academy-certificate"
@@ -5229,6 +5229,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5337,6 +5338,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5440,6 +5442,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5527,6 +5530,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5625,6 +5629,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5733,6 +5738,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5812,6 +5818,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5897,6 +5904,7 @@
             "__tests__/training-wave15-hardening.law.test.mjs",
             "__tests__/trivia-study-pool-curation.test.mjs",
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -5965,6 +5973,7 @@
         "__tests__/training-wave15-hardening.law.test.mjs",
         "__tests__/trivia-study-pool-curation.test.mjs",
         "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-hub-connection-hardening.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -6020,6 +6029,7 @@
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
         "src/components/training/academy/AcademyWorkedExample.jsx",
+        "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
         "src/components/training/academy/FirstSessionChecklist.jsx",
         "src/components/training/academy/InlineLingoHighlighter.jsx",
         "src/components/training/academy/JarvisBeginnerTutor.jsx",
@@ -6060,6 +6070,7 @@
         "src/config/worldMenuNavigation.js",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
+        "src/content/academy/lessonsIndex.js",
         "src/content/academy/lingo.js",
         "src/content/academy/lingoBilingual.js",
         "src/content/academy/phases/loadPhaseLessons.js",
@@ -6117,6 +6128,7 @@
         "src/lib/sandbox/handEvaluatorSimple.mjs",
         "src/lib/seo/eventSchemaHelpers.mjs",
         "src/lib/seo/matchupMathInsights.mjs",
+        "src/lib/seo/pokerAcademySeo.mjs",
         "src/lib/seo/productOgImage.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/server/fetchJsonWithDeadline.js",
@@ -6167,6 +6179,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6211,6 +6224,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6257,6 +6271,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6285,6 +6300,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6332,6 +6348,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6388,6 +6405,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6398,7 +6416,8 @@
             "src/components/training/academy/AcademyInlineWidgets.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/lib/academy/offlineCache.js"
+            "src/lib/academy/offlineCache.js",
+            "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -6406,6 +6425,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6431,6 +6451,7 @@
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-wave11-wave12.test.mjs",
             "__tests__/training-wave15-hardening.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         }
@@ -6441,6 +6462,7 @@
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/training-wave11-wave12.test.mjs",
         "__tests__/training-wave15-hardening.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
@@ -6575,6 +6597,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6608,6 +6631,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6649,6 +6673,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6673,6 +6698,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6709,6 +6735,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6747,6 +6774,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6762,6 +6790,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -6783,6 +6812,7 @@
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         }
@@ -6792,6 +6822,7 @@
         "__tests__/bottom-nav-clearance.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
@@ -7715,6 +7746,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7745,6 +7777,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7781,6 +7814,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7804,6 +7838,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7834,6 +7869,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7871,6 +7907,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7884,6 +7921,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         },
@@ -7903,6 +7941,7 @@
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         }
@@ -7911,6 +7950,7 @@
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
@@ -34163,7 +34203,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "empty": {
@@ -34204,7 +34245,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "error": {
@@ -34250,7 +34292,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "retry": {
@@ -34282,7 +34325,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "success": {
@@ -34322,7 +34366,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "stale": {
@@ -34368,7 +34413,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "offline": {
@@ -34393,7 +34439,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         },
         "authExpiry": {
@@ -34426,7 +34473,8 @@
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
-            "__tests__/training-wave9-wave10.test.mjs"
+            "__tests__/training-wave9-wave10.test.mjs",
+            "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
         }
       },
@@ -34446,7 +34494,8 @@
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/training-reference-is-public-c.test.mjs",
-        "__tests__/training-wave9-wave10.test.mjs"
+        "__tests__/training-wave9-wave10.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ],
       "uncoveredStates": []
     },
@@ -44027,6 +44076,7 @@
         "src/components/training/academy/AcademyShellHeader.jsx",
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
+        "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
         "src/components/training/academy/FirstSessionChecklist.jsx",
         "src/components/training/academy/JarvisBeginnerTutor.jsx",
         "src/components/training/academy/LessonCanvas.jsx",
@@ -44047,6 +44097,7 @@
         "src/lib/academy/readerPage.mjs",
         "src/lib/academy/studyNotesSync.js",
         "src/lib/authUtils.js",
+        "src/lib/seo/pokerAcademySeo.mjs",
         "src/utils/trainingSounds.js"
       ],
       "links": [
@@ -44067,7 +44118,7 @@
         {
           "element": "link",
           "name": "Return To Course Home",
-          "line": 536,
+          "line": 569,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -44077,7 +44128,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 855,
+          "line": 889,
           "handler": "() => selectLesson(l.id, { scrollTop: true })",
           "destination": null,
           "type": "button",
@@ -44087,7 +44138,7 @@
         {
           "element": "link",
           "name": "Interactive Mini-Lab:",
-          "line": 878,
+          "line": 912,
           "handler": null,
           "destination": "`/hub/training/academy/${phase.id}/${course.id}?tab=lab&lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`",
           "type": null,
@@ -44097,7 +44148,7 @@
         {
           "element": "link",
           "name": "Take Course Quiz",
-          "line": 887,
+          "line": 921,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${courseQuizId}`",
           "type": null,
@@ -44107,7 +44158,7 @@
         {
           "element": "link",
           "name": "Take Phase Boss Exam",
-          "line": 888,
+          "line": 922,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${phase.examId}`",
           "type": null,
@@ -44117,7 +44168,7 @@
         {
           "element": "link",
           "name": "Continue To Next Course",
-          "line": 889,
+          "line": 923,
           "handler": null,
           "destination": "`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`",
           "type": null,
@@ -44127,7 +44178,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 891,
+          "line": 925,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${encodeURIComponent(gid)}`",
           "type": null,
@@ -44137,7 +44188,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 895,
+          "line": 929,
           "handler": null,
           "destination": "phase5Coaching.ctaHref",
           "type": null,
@@ -44147,7 +44198,7 @@
         {
           "element": "button",
           "name": "Return To The Lesson",
-          "line": 918,
+          "line": 952,
           "handler": "() => selectTab('lesson', { scrollTop: true })",
           "destination": null,
           "type": "button",
@@ -44157,7 +44208,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 935,
+          "line": 969,
           "handler": "() => setProgressRequest(n => n + 1)",
           "destination": null,
           "type": "button",
@@ -44167,7 +44218,7 @@
         {
           "element": "link",
           "name": "Go To My Next Page",
-          "line": 939,
+          "line": 973,
           "handler": null,
           "destination": "orderedCourse.next.href",
           "type": null,
@@ -44177,7 +44228,7 @@
         {
           "element": "link",
           "name": "Course Home",
-          "line": 969,
+          "line": 1003,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -44187,7 +44238,7 @@
         {
           "element": "link",
           "name": "Sign In To Save Your Lab Badge",
-          "line": 1022,
+          "line": 1056,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
           "type": null,
@@ -44197,7 +44248,7 @@
         {
           "element": "link",
           "name": "Sign In To Save Your Lab Badge",
-          "line": 1109,
+          "line": 1143,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
           "type": null,
@@ -44207,7 +44258,7 @@
         {
           "element": "link",
           "name": "Sign In To Continue",
-          "line": 1169,
+          "line": 1203,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
           "type": null,
@@ -44247,7 +44298,7 @@
       "functions": [
         {
           "name": "AcademyCoursePlayerPage",
-          "line": 143,
+          "line": 144,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -44255,7 +44306,7 @@
         },
         {
           "name": "refreshIdentity",
-          "line": 370,
+          "line": 403,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -44263,7 +44314,7 @@
         },
         {
           "name": "handleLabComplete",
-          "line": 651,
+          "line": 684,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -44271,7 +44322,7 @@
         },
         {
           "name": "rememberEarnedPage",
-          "line": 704,
+          "line": 737,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -44279,7 +44330,7 @@
         },
         {
           "name": "withReceipt",
-          "line": 708,
+          "line": 741,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -44287,7 +44338,7 @@
         },
         {
           "name": "changeReaderPage",
-          "line": 717,
+          "line": 750,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -44295,7 +44346,7 @@
         },
         {
           "name": "previousReaderLesson",
-          "line": 726,
+          "line": 759,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -44303,7 +44354,7 @@
         },
         {
           "name": "resetGuestPreview",
-          "line": 735,
+          "line": 768,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -44311,7 +44362,7 @@
         },
         {
           "name": "markLessonComplete",
-          "line": 744,
+          "line": 777,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -44319,7 +44370,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 1234,
+          "line": 1269,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -44327,7 +44378,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 388,
+          "line": 421,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -44335,7 +44386,7 @@
         },
         {
           "name": "updateScroll",
-          "line": 496,
+          "line": 529,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -44343,7 +44394,7 @@
         },
         {
           "name": "queueOfflineFallback",
-          "line": 764,
+          "line": 797,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -44357,7 +44408,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 284,
+          "line": 317,
           "excerpt": "// Offline Commute / Flight Mode Pack detection + seamless lesson body fallback",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -44366,7 +44417,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 417,
+          "line": 450,
           "excerpt": "// Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -44443,6 +44494,26 @@
           "line": 367,
           "handler": null,
           "destination": "/hub/poker-academy",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "a",
+          "name": "Challenge On X",
+          "line": 371,
+          "handler": null,
+          "destination": "`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Can You Beat This ${duel.score}/${duel.total} Poker Academy 1v1 Spot Duel On Smarter.Poker? Play Free:`)}&url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}`",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "a",
+          "name": "Share To Reddit",
+          "line": 381,
+          "handler": null,
+          "destination": "`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}&title=${encodeURIComponent(`Beat My ${duel.score}/${duel.total} Score In This Free Smarter.Poker Academy 5-Hand Spot Duel`)}`",
           "type": null,
           "disabled": null,
           "wiring": "destination"
@@ -45236,7 +45307,7 @@
         {
           "element": "link",
           "name": "Sign In Free To Sync & Claim Diamonds",
-          "line": 1372,
+          "line": 1371,
           "handler": null,
           "destination": "/auth/login?redirect=/hub/poker-academy",
           "type": null,
@@ -45246,7 +45317,7 @@
         {
           "element": "link",
           "name": "Try A Sample Hand",
-          "line": 1405,
+          "line": 1404,
           "handler": null,
           "destination": "`${router.pathname}?tab=practice#academy-sample-hand`",
           "type": null,
@@ -45256,7 +45327,7 @@
         {
           "element": "button",
           "name": "Chapter",
-          "line": 1422,
+          "line": 1421,
           "handler": "() => openChapter(phase.id)",
           "destination": null,
           "type": "button",
@@ -45266,7 +45337,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1483,
+          "line": 1482,
           "handler": "() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)",
           "destination": null,
           "type": "button",
@@ -45276,7 +45347,7 @@
         {
           "element": "link",
           "name": "Resume Practice ·",
-          "line": 1506,
+          "line": 1505,
           "handler": null,
           "destination": "practiceVisit.href",
           "type": null,
@@ -45286,7 +45357,7 @@
         {
           "element": "link",
           "name": "Practice Table",
-          "line": 1507,
+          "line": 1506,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -45296,7 +45367,7 @@
         {
           "element": "link",
           "name": "Training Games",
-          "line": 1508,
+          "line": 1507,
           "handler": null,
           "destination": "/hub/training",
           "type": null,
@@ -45306,7 +45377,7 @@
         {
           "element": "button",
           "name": "5-Hand Friend Duel",
-          "line": 1512,
+          "line": 1511,
           "handler": "() => setDuelOpen(!duelOpen)",
           "destination": null,
           "type": "button",
@@ -45316,7 +45387,7 @@
         {
           "element": "link",
           "name": "Play Felt Lab",
-          "line": 1616,
+          "line": 1615,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -45326,7 +45397,7 @@
         {
           "element": "button",
           "name": "3-Min Weakest-Spot Warmup",
-          "line": 1672,
+          "line": 1671,
           "handler": "() => setWeakestWarmupOpen(!weakestWarmupOpen)",
           "destination": null,
           "type": "button",
@@ -45336,7 +45407,7 @@
         {
           "element": "button",
           "name": "Start 5-Min Smart Session",
-          "line": 1673,
+          "line": 1672,
           "handler": "() => setSmartSessionOpen(!smartSessionOpen)",
           "destination": null,
           "type": "button",
@@ -45346,7 +45417,7 @@
         {
           "element": "button",
           "name": "Study Diagnostic",
-          "line": 1674,
+          "line": 1673,
           "handler": "() => {\n                if (authUser?.id) setPlacementOpen(true);\n                else router.push('/auth/login?redirect=/hub/poker-academy');\n              }",
           "destination": null,
           "type": "button",
@@ -45356,7 +45427,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 1713,
+          "line": 1712,
           "handler": null,
           "destination": "weakestSpotPlan.primaryLaunch.href",
           "type": null,
@@ -45366,7 +45437,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1733,
+          "line": 1732,
           "handler": null,
           "destination": "weakestSpotPlan.primaryLaunch.href",
           "type": null,
@@ -45376,7 +45447,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 1754,
+          "line": 1753,
           "handler": "() => setWeakestWarmupOpen(false)",
           "destination": null,
           "type": "button",
@@ -45386,7 +45457,7 @@
         {
           "element": "a",
           "name": "MIN 1 · MISTAKE VAULT FOCUS",
-          "line": 1775,
+          "line": 1774,
           "handler": null,
           "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
           "type": null,
@@ -45396,7 +45467,7 @@
         {
           "element": "link",
           "name": "MIN 2 · LOWEST-SCORING LAB Run 5 Fast Reps To Raise Your Weakest Unlocked Lab",
-          "line": 1803,
+          "line": 1802,
           "handler": null,
           "destination": "weakestSpotPlan.lowestLab.href",
           "type": null,
@@ -45406,7 +45477,7 @@
         {
           "element": "link",
           "name": "MIN 3 · WEAKEST PILLAR REVIEW ( %) Close Your Biggest Gap In",
-          "line": 1828,
+          "line": 1827,
           "handler": null,
           "destination": "weakestSpotPlan.reviewLessonHref",
           "type": null,
@@ -45416,7 +45487,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 1873,
+          "line": 1872,
           "handler": "() => setSmartSessionOpen(false)",
           "destination": null,
           "type": "button",
@@ -45426,7 +45497,7 @@
         {
           "element": "a",
           "name": "STEP 1 · 1 MIN WARM-UP Sharpen Active Recall Before New Material",
-          "line": 1893,
+          "line": 1892,
           "handler": null,
           "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
           "type": null,
@@ -45436,7 +45507,7 @@
         {
           "element": "link",
           "name": "STEP 2 · 2 MIN WEAKEST PILLAR ( %) Targeted Drill For",
-          "line": 1915,
+          "line": 1914,
           "handler": null,
           "destination": "weakestPillar.href",
           "type": null,
@@ -45446,7 +45517,7 @@
         {
           "element": "link",
           "name": "STEP 3 · 2 MIN MICRO-LESSON Advance Your 30-Day Journey Streak",
-          "line": 1937,
+          "line": 1936,
           "handler": null,
           "destination": "`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`",
           "type": null,
@@ -45456,7 +45527,7 @@
         {
           "element": "button",
           "name": "Poker Glossary",
-          "line": 2044,
+          "line": 2043,
           "handler": "() => setLingoOpen(true)",
           "destination": null,
           "type": "button",
@@ -45466,7 +45537,7 @@
         {
           "element": "button",
           "name": "Pocket Cheat Sheet",
-          "line": 2045,
+          "line": 2044,
           "handler": "() => setCheatSheetOpen(true)",
           "destination": null,
           "type": "button",
@@ -45476,7 +45547,7 @@
         {
           "element": "button",
           "name": "4-Color Deck",
-          "line": 2046,
+          "line": 2045,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -45486,7 +45557,7 @@
         {
           "element": "button",
           "name": "Download Coaching Dossier",
-          "line": 2047,
+          "line": 2046,
           "handler": "handleDownloadCoachingDossier",
           "destination": null,
           "type": "button",
@@ -45496,7 +45567,7 @@
         {
           "element": "button",
           "name": "Study Data & Language",
-          "line": 2048,
+          "line": 2047,
           "handler": "() => setStudyDataOpen(true)",
           "destination": null,
           "type": "button",
@@ -45506,7 +45577,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2052,
+          "line": 2051,
           "handler": "() => handleSelectDailyPace(pace.id)",
           "destination": null,
           "type": "button",
@@ -45516,7 +45587,7 @@
         {
           "element": "button",
           "name": "Add 30-Day Calendar Reminder (ICS)",
-          "line": 2109,
+          "line": 2108,
           "handler": "handleDownloadStudyCalendar",
           "destination": null,
           "type": "button",
@@ -45526,7 +45597,7 @@
         {
           "element": "button",
           "name": "Print 30-Day Wall Tracker",
-          "line": 2130,
+          "line": 2129,
           "handler": "handlePrintWallTracker",
           "destination": null,
           "type": "button",
@@ -45536,7 +45607,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2235,
+          "line": 2234,
           "handler": "() => handleSelectGoalTrack(track.id)",
           "destination": null,
           "type": "button",
@@ -45546,7 +45617,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 2282,
+          "line": 2281,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${gid}`",
           "type": null,
@@ -45556,7 +45627,7 @@
         {
           "element": "a",
           "name": "Open Hub",
-          "line": 2307,
+          "line": 2306,
           "handler": null,
           "destination": "selectedTrack.primaryRoute",
           "type": null,
@@ -45566,7 +45637,7 @@
         {
           "element": "link",
           "name": "Open Hub",
-          "line": 2328,
+          "line": 2327,
           "handler": null,
           "destination": "selectedTrack.primaryRoute",
           "type": null,
@@ -45576,7 +45647,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 2379,
+          "line": 2378,
           "handler": null,
           "destination": "/hub/training/academy/exam/capstone",
           "type": null,
@@ -45586,7 +45657,7 @@
         {
           "element": "link",
           "name": "`Open ${drill.area}`",
-          "line": 2535,
+          "line": 2534,
           "handler": null,
           "destination": "drill.href",
           "type": null,
@@ -45596,7 +45667,7 @@
         {
           "element": "link",
           "name": "Roadmaps",
-          "line": 2566,
+          "line": 2565,
           "handler": null,
           "destination": "/learn/roadmaps",
           "type": null,
@@ -45735,7 +45806,7 @@
         },
         {
           "name": "selectTab",
-          "line": 662,
+          "line": 661,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45743,7 +45814,7 @@
         },
         {
           "name": "handleSelectDailyPace",
-          "line": 766,
+          "line": 765,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45751,7 +45822,7 @@
         },
         {
           "name": "handleSelectGoalTrack",
-          "line": 976,
+          "line": 975,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -45759,7 +45830,7 @@
         },
         {
           "name": "openChapter",
-          "line": 1207,
+          "line": 1206,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45767,7 +45838,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 2628,
+          "line": 2627,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -45775,7 +45846,7 @@
         },
         {
           "name": "syncAnchor",
-          "line": 626,
+          "line": 625,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -45783,7 +45854,7 @@
         },
         {
           "name": "scrollToAnchor",
-          "line": 639,
+          "line": 638,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45791,7 +45862,7 @@
         },
         {
           "name": "current",
-          "line": 821,
+          "line": 820,
           "references": 16,
           "exported": false,
           "defaultExport": false,
@@ -45799,7 +45870,7 @@
         },
         {
           "name": "handleOffline",
-          "line": 947,
+          "line": 946,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45807,7 +45878,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 948,
+          "line": 947,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -45815,7 +45886,7 @@
         },
         {
           "name": "cleanup",
-          "line": 1017,
+          "line": 1016,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -45829,7 +45900,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 964,
+          "line": 963,
           "excerpt": "// Fallback to normal progress reload",
           "disposition": "visible-ui-resilience",
           "review": "accepted",
@@ -45838,7 +45909,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1251,
+          "line": 1250,
           "excerpt": "// Safe fallback",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -61681,7 +61752,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 100,
+          "line": 101,
           "handler": null,
           "destination": "p.href",
           "type": null,
@@ -61691,7 +61762,7 @@
         {
           "element": "link",
           "name": "Universal Search (Cmd+K)",
-          "line": 121,
+          "line": 122,
           "handler": null,
           "destination": "/search",
           "type": null,
@@ -62849,9 +62920,19 @@
           "wiring": "destination"
         },
         {
+          "element": "link",
+          "name": "Zero-To-Hero Poker Academy · Always Free Course",
+          "line": 837,
+          "handler": "() => dismiss('gravity-/hub/poker-academy')",
+          "destination": "/hub/poker-academy",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
           "element": "button",
           "name": "<dynamic>",
-          "line": 872,
+          "line": 882,
           "handler": "handleCopyInviteLink",
           "destination": null,
           "type": "button",
@@ -63044,7 +63125,7 @@
         {
           "name": "dismiss",
           "line": 636,
-          "references": 9,
+          "references": 10,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -68037,7 +68118,7 @@
         {
           "element": "button",
           "name": "( s)",
-          "line": 125,
+          "line": 126,
           "handler": "() => setIsOpen((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -68047,7 +68128,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 256,
+          "line": 257,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -68111,7 +68192,7 @@
         },
         {
           "name": "applySpeed",
-          "line": 108,
+          "line": 109,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -69586,7 +69667,7 @@
         {
           "element": "link",
           "name": "The Felt Lab Playable 6-Max Coaching Table",
-          "line": 58,
+          "line": 60,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -69595,8 +69676,18 @@
         },
         {
           "element": "link",
+          "name": "143-Term Bilingual English And Spanish Poker Lingo Dictionary",
+          "line": 64,
+          "handler": null,
+          "destination": "/hub/poker-academy/lingo",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
           "name": "Course :",
-          "line": 95,
+          "line": 101,
           "handler": null,
           "destination": "`/hub/training/academy/${phase.id}/${course.id}`",
           "type": null,
@@ -69606,7 +69697,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 191,
+          "line": 228,
           "handler": null,
           "destination": "item.href",
           "type": null,
@@ -69646,7 +69737,7 @@
       "functions": [
         {
           "name": "AcademySeoGeoAeoSection",
-          "line": 17,
+          "line": 18,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -70094,7 +70185,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 168,
+          "line": 169,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -70104,7 +70195,7 @@
         {
           "element": "button",
           "name": "( )",
-          "line": 233,
+          "line": 234,
           "handler": "() => { setCollectionId(item.id); setOpenSlug(''); }",
           "destination": null,
           "type": "button",
@@ -70114,7 +70205,7 @@
         {
           "element": "button",
           "name": "`${isOpen ? 'Hide Video Player' : 'Watch Club Arena Guide'}: ${clip.title}`",
-          "line": 258,
+          "line": 259,
           "handler": "() => setOpenSlug(isOpen ? '' : clip.slug)",
           "destination": null,
           "type": "button",
@@ -70124,7 +70215,7 @@
         {
           "element": "link",
           "name": "Open Lesson ·",
-          "line": 278,
+          "line": 279,
           "handler": null,
           "destination": "`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`",
           "type": null,
@@ -70172,7 +70263,7 @@
         },
         {
           "name": "AcademyVideoLibrarySection",
-          "line": 194,
+          "line": 195,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -70196,7 +70287,7 @@
         },
         {
           "name": "readWatched",
-          "line": 201,
+          "line": 202,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -70271,7 +70362,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 186,
+          "line": 187,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -70319,7 +70410,7 @@
         },
         {
           "name": "AcademyWorkedExample",
-          "line": 218,
+          "line": 219,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -71773,6 +71864,128 @@
       "markers": []
     },
     {
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "imports": [],
+      "links": [
+        "/hub/training/academy/felt-lab"
+      ],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [
+        {
+          "element": "link",
+          "name": "Smarter.Poker Zero-To-Hero Poker Academy",
+          "line": 84,
+          "handler": null,
+          "destination": "/hub/poker-academy",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "The Felt Lab Playable 6-Max Table",
+          "line": 89,
+          "handler": null,
+          "destination": "/hub/training/academy/felt-lab",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "Bilingual English & Spanish Poker Lingo Dictionary",
+          "line": 97,
+          "handler": null,
+          "destination": "/hub/poker-academy/lingo",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "Previous: Course ( )",
+          "line": 135,
+          "handler": null,
+          "destination": "data.prevCourse.href",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "Next: Course ( )",
+          "line": 156,
+          "handler": null,
+          "destination": "data.nextCourse.href",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "<dynamic>",
+          "line": 178,
+          "handler": null,
+          "destination": "bridge.toolHref",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "<dynamic>",
+          "line": 197,
+          "handler": null,
+          "destination": "bridge.ecosystemHref",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        }
+      ],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "CourseSeoGeoAeoSection",
+          "line": 21,
+          "references": 2,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "imports": [
         "src/lib/academy/academyPrefs.js",
@@ -72315,9 +72528,39 @@
           "wiring": "destination"
         },
         {
+          "element": "a",
+          "name": "Add To LinkedIn Profile",
+          "line": 218,
+          "handler": null,
+          "destination": "`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent('Zero-To-Hero Poker Academy Graduate Certificate')}&organizationName=${encodeURIComponent('Smarter.Poker')}&certUrl=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&certId=${encodeURIComponent(String(certificate.code || certificate.verificationCode || ''))}`",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "a",
+          "name": "Share On X",
+          "line": 243,
+          "handler": null,
+          "destination": "`https://twitter.com/intent/tweet?text=${encodeURIComponent('I Just Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy! Verify My Diploma Or Take The Course Free:')}&url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}`",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "a",
+          "name": "Share To Reddit",
+          "line": 267,
+          "handler": null,
+          "destination": "`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&title=${encodeURIComponent('Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy')}`",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
           "element": "link",
           "name": "Launch First GTO Drill",
-          "line": 217,
+          "line": 290,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`",
           "type": null,
@@ -72327,7 +72570,7 @@
         {
           "element": "link",
           "name": "Start Your Own Free Zero-To-Hero Course",
-          "line": 238,
+          "line": 311,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -72337,7 +72580,7 @@
         {
           "element": "a",
           "name": "Start First 20 Hands In Club Arena",
-          "line": 259,
+          "line": 332,
           "handler": "() =>\n              prepareClubArenaGraduationHandoff({\n                certificate: { ...certificate, goalTrack: track.id },\n                prefs,\n                arenaTheme,\n              })",
           "destination": "firstTwentyHref",
           "type": null,
@@ -86947,7 +87190,9 @@
     {
       "file": "src/content/academy/videoSchema.js",
       "imports": [],
-      "links": [],
+      "links": [
+        "/hub/training/academy/"
+      ],
       "apiReferences": [],
       "apiReferencePrefixes": [],
       "ctas": [],
@@ -86984,7 +87229,7 @@
         {
           "name": "normalizeOrigin",
           "line": 15,
-          "references": 3,
+          "references": 4,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -86992,6 +87237,22 @@
         {
           "name": "resolveClipsBaseUrl",
           "line": 19,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resolveOwningAcademyPath",
+          "line": 32,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildKeyMomentClips",
+          "line": 43,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86999,7 +87260,7 @@
         },
         {
           "name": "buildVideoObject",
-          "line": 32,
+          "line": 72,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -87007,15 +87268,23 @@
         },
         {
           "name": "uniqueClips",
-          "line": 60,
-          "references": 3,
+          "line": 125,
+          "references": 4,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "listAllAcademyClips",
+          "line": 140,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "buildAcademyVideoListSchema",
-          "line": 75,
+          "line": 174,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87023,7 +87292,7 @@
         },
         {
           "name": "buildCourseVideoSchema",
-          "line": 94,
+          "line": 197,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87031,6 +87300,7 @@
         }
       ],
       "possibleUnwiredFunctions": [
+        "listAllAcademyClips",
         "buildAcademyVideoListSchema",
         "buildCourseVideoSchema"
       ],
@@ -105831,9 +106101,12 @@
       "file": "src/lib/seo/pokerAcademySeo.mjs",
       "imports": [
         "src/content/academy/curriculum.js",
-        "src/content/academy/lessonsIndex.js"
+        "src/content/academy/lessonsIndex.js",
+        "src/content/academy/lingo.js",
+        "src/content/academy/lingoBilingual.js"
       ],
       "links": [
+        "/hub/training/academy/",
         "/hub/training/academy/felt-lab"
       ],
       "apiReferences": [
@@ -105872,8 +106145,24 @@
       },
       "functions": [
         {
+          "name": "buildPokerAcademyCredentialEntity",
+          "line": 268,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildPokerAcademyPracticeQuizEntity",
+          "line": 287,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "buildPokerAcademyCourseEntity",
-          "line": 195,
+          "line": 322,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -105881,7 +106170,23 @@
         },
         {
           "name": "buildPokerAcademyJsonLd",
-          "line": 290,
+          "line": 429,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildAcademyCourseSeoTitle",
+          "line": 549,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildPokerAcademyCourseSeoBundle",
+          "line": 565,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105889,7 +106194,23 @@
         },
         {
           "name": "buildFeltLabJsonLd",
-          "line": 364,
+          "line": 759,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildPokerAcademyLingoJsonLd",
+          "line": 798,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "renderPokerAcademyLingoMarkdown",
+          "line": 882,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105897,7 +106218,7 @@
         },
         {
           "name": "renderPokerAcademyMarkdown",
-          "line": 403,
+          "line": 917,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105905,7 +106226,7 @@
         },
         {
           "name": "renderPokerAcademyFeltLabMarkdown",
-          "line": 467,
+          "line": 988,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105913,7 +106234,7 @@
         },
         {
           "name": "renderPokerAcademyCourseMarkdown",
-          "line": 486,
+          "line": 1007,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105922,7 +106243,10 @@
       ],
       "possibleUnwiredFunctions": [
         "buildPokerAcademyJsonLd",
+        "buildPokerAcademyCourseSeoBundle",
         "buildFeltLabJsonLd",
+        "buildPokerAcademyLingoJsonLd",
+        "renderPokerAcademyLingoMarkdown",
         "renderPokerAcademyMarkdown",
         "renderPokerAcademyFeltLabMarkdown",
         "renderPokerAcademyCourseMarkdown"
@@ -121428,7 +121752,8 @@
         "src/tutorials/training.js"
       ],
       "links": [
-        "/hub/training"
+        "/hub/training",
+        "/hub/training/academy"
       ],
       "apiReferences": [],
       "apiReferencePrefixes": [],
@@ -121465,7 +121790,7 @@
       "functions": [
         {
           "name": "normalisePath",
-          "line": 61,
+          "line": 62,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -121473,7 +121798,7 @@
         },
         {
           "name": "getTutorialForPath",
-          "line": 68,
+          "line": 69,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -121481,15 +121806,15 @@
         },
         {
           "name": "read",
-          "line": 80,
-          "references": 4,
+          "line": 81,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "write",
-          "line": 89,
+          "line": 90,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -121497,7 +121822,7 @@
         },
         {
           "name": "hasSeenTutorial",
-          "line": 98,
+          "line": 99,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -121505,7 +121830,7 @@
         },
         {
           "name": "markTutorialSeen",
-          "line": 102,
+          "line": 103,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -121513,7 +121838,7 @@
         },
         {
           "name": "promptKey",
-          "line": 106,
+          "line": 107,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -121521,7 +121846,7 @@
         },
         {
           "name": "hasSeenPrompt",
-          "line": 110,
+          "line": 111,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -121529,7 +121854,7 @@
         },
         {
           "name": "markPromptSeen",
-          "line": 114,
+          "line": 115,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -121537,7 +121862,7 @@
         },
         {
           "name": "requestPageTutorial",
-          "line": 122,
+          "line": 123,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -124689,6 +125014,10 @@
     },
     {
       "from": "pages/hub/training/academy/[phaseId]/[courseId].js",
+      "to": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "from": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "to": "src/components/training/academy/FirstSessionChecklist.jsx"
     },
     {
@@ -124766,6 +125095,10 @@
     {
       "from": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "to": "src/lib/authUtils.js"
+    },
+    {
+      "from": "pages/hub/training/academy/[phaseId]/[courseId].js",
+      "to": "src/lib/seo/pokerAcademySeo.mjs"
     },
     {
       "from": "pages/hub/training/academy/[phaseId]/[courseId].js",
@@ -130532,6 +130865,14 @@
       "to": "src/content/academy/lessonsIndex.js"
     },
     {
+      "from": "src/lib/seo/pokerAcademySeo.mjs",
+      "to": "src/content/academy/lingo.js"
+    },
+    {
+      "from": "src/lib/seo/pokerAcademySeo.mjs",
+      "to": "src/content/academy/lingoBilingual.js"
+    },
+    {
       "from": "src/lib/seo/productOgImage.js",
       "to": "src/lib/venueCount.mjs"
     },
@@ -131128,6 +131469,7 @@
     "src/components/training/academy/CheatSheetDrawer.jsx",
     "src/components/training/academy/CheatSheetEquityTab.jsx",
     "src/components/training/academy/CheatSheetPreflopAndTools.jsx",
+    "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
     "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
     "src/components/training/academy/FirstSessionChecklist.jsx",
     "src/components/training/academy/FirstTablePath.jsx",
@@ -131483,6 +131825,7 @@
     "__tests__/unlock-gate-shows-no-fabricated-data.law.test.mjs",
     "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
     "__tests__/world-command-navigation-state.test.mjs",
+    "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
     "__tests__/world-hub-connection-hardening.test.mjs",
     "__tests__/world-menu-mobile-phase3.test.mjs",
     "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
@@ -133155,11 +133498,11 @@
   ],
   "ctaLedger": [
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:536:1",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:569:1",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Return To Course Home",
-      "line": 536,
+      "line": 569,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -133168,11 +133511,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:855:2",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:889:2",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 855,
+      "line": 889,
       "handler": "() => selectLesson(l.id, { scrollTop: true })",
       "destination": null,
       "type": "button",
@@ -133181,11 +133524,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:878:3",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:912:3",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Interactive Mini-Lab:",
-      "line": 878,
+      "line": 912,
       "handler": null,
       "destination": "`/hub/training/academy/${phase.id}/${course.id}?tab=lab&lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`",
       "type": null,
@@ -133194,11 +133537,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:887:4",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:921:4",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Take Course Quiz",
-      "line": 887,
+      "line": 921,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${courseQuizId}`",
       "type": null,
@@ -133207,11 +133550,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:888:5",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:922:5",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Take Phase Boss Exam",
-      "line": 888,
+      "line": 922,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${phase.examId}`",
       "type": null,
@@ -133220,11 +133563,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:889:6",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:923:6",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Continue To Next Course",
-      "line": 889,
+      "line": 923,
       "handler": null,
       "destination": "`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`",
       "type": null,
@@ -133233,11 +133576,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:891:7",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:925:7",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 891,
+      "line": 925,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${encodeURIComponent(gid)}`",
       "type": null,
@@ -133246,11 +133589,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:895:8",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:929:8",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 895,
+      "line": 929,
       "handler": null,
       "destination": "phase5Coaching.ctaHref",
       "type": null,
@@ -133259,11 +133602,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:918:9",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:952:9",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "button",
       "name": "Return To The Lesson",
-      "line": 918,
+      "line": 952,
       "handler": "() => selectTab('lesson', { scrollTop: true })",
       "destination": null,
       "type": "button",
@@ -133272,11 +133615,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:935:10",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:969:10",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "button",
       "name": "Try Again",
-      "line": 935,
+      "line": 969,
       "handler": "() => setProgressRequest(n => n + 1)",
       "destination": null,
       "type": "button",
@@ -133285,11 +133628,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:939:11",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:973:11",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Go To My Next Page",
-      "line": 939,
+      "line": 973,
       "handler": null,
       "destination": "orderedCourse.next.href",
       "type": null,
@@ -133298,11 +133641,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:969:12",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1003:12",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Course Home",
-      "line": 969,
+      "line": 1003,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -133311,11 +133654,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1022:13",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1056:13",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Sign In To Save Your Lab Badge",
-      "line": 1022,
+      "line": 1056,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
       "type": null,
@@ -133324,11 +133667,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1109:14",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1143:14",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Sign In To Save Your Lab Badge",
-      "line": 1109,
+      "line": 1143,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
       "type": null,
@@ -133337,11 +133680,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1169:15",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1203:15",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Sign In To Continue",
-      "line": 1169,
+      "line": 1203,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
       "type": null,
@@ -133409,6 +133752,32 @@
       "line": 367,
       "handler": null,
       "destination": "/hub/poker-academy",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "pages/hub/training/academy/duel/[code].js"
+    },
+    {
+      "id": "pages/hub/training/academy/duel/[code].js:371:6",
+      "file": "pages/hub/training/academy/duel/[code].js",
+      "element": "a",
+      "name": "Challenge On X",
+      "line": 371,
+      "handler": null,
+      "destination": "`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Can You Beat This ${duel.score}/${duel.total} Poker Academy 1v1 Spot Duel On Smarter.Poker? Play Free:`)}&url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}`",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "pages/hub/training/academy/duel/[code].js"
+    },
+    {
+      "id": "pages/hub/training/academy/duel/[code].js:381:7",
+      "file": "pages/hub/training/academy/duel/[code].js",
+      "element": "a",
+      "name": "Share To Reddit",
+      "line": 381,
+      "handler": null,
+      "destination": "`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}&title=${encodeURIComponent(`Beat My ${duel.score}/${duel.total} Score In This Free Smarter.Poker Academy 5-Hand Spot Duel`)}`",
       "type": null,
       "disabled": null,
       "wiring": "destination",
@@ -133779,11 +134148,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1372:2",
+      "id": "pages/hub/training/academy/index.js:1371:2",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Sign In Free To Sync & Claim Diamonds",
-      "line": 1372,
+      "line": 1371,
       "handler": null,
       "destination": "/auth/login?redirect=/hub/poker-academy",
       "type": null,
@@ -133792,11 +134161,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1405:3",
+      "id": "pages/hub/training/academy/index.js:1404:3",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Try A Sample Hand",
-      "line": 1405,
+      "line": 1404,
       "handler": null,
       "destination": "`${router.pathname}?tab=practice#academy-sample-hand`",
       "type": null,
@@ -133805,11 +134174,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1422:4",
+      "id": "pages/hub/training/academy/index.js:1421:4",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Chapter",
-      "line": 1422,
+      "line": 1421,
       "handler": "() => openChapter(phase.id)",
       "destination": null,
       "type": "button",
@@ -133818,11 +134187,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1483:5",
+      "id": "pages/hub/training/academy/index.js:1482:5",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1483,
+      "line": 1482,
       "handler": "() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)",
       "destination": null,
       "type": "button",
@@ -133831,11 +134200,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1506:6",
+      "id": "pages/hub/training/academy/index.js:1505:6",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Resume Practice ·",
-      "line": 1506,
+      "line": 1505,
       "handler": null,
       "destination": "practiceVisit.href",
       "type": null,
@@ -133844,11 +134213,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1507:7",
+      "id": "pages/hub/training/academy/index.js:1506:7",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Practice Table",
-      "line": 1507,
+      "line": 1506,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -133857,11 +134226,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1508:8",
+      "id": "pages/hub/training/academy/index.js:1507:8",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Training Games",
-      "line": 1508,
+      "line": 1507,
       "handler": null,
       "destination": "/hub/training",
       "type": null,
@@ -133870,11 +134239,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1512:9",
+      "id": "pages/hub/training/academy/index.js:1511:9",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "5-Hand Friend Duel",
-      "line": 1512,
+      "line": 1511,
       "handler": "() => setDuelOpen(!duelOpen)",
       "destination": null,
       "type": "button",
@@ -133883,11 +134252,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1616:10",
+      "id": "pages/hub/training/academy/index.js:1615:10",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Play Felt Lab",
-      "line": 1616,
+      "line": 1615,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -133896,11 +134265,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1672:11",
+      "id": "pages/hub/training/academy/index.js:1671:11",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "3-Min Weakest-Spot Warmup",
-      "line": 1672,
+      "line": 1671,
       "handler": "() => setWeakestWarmupOpen(!weakestWarmupOpen)",
       "destination": null,
       "type": "button",
@@ -133909,11 +134278,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1673:12",
+      "id": "pages/hub/training/academy/index.js:1672:12",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Start 5-Min Smart Session",
-      "line": 1673,
+      "line": 1672,
       "handler": "() => setSmartSessionOpen(!smartSessionOpen)",
       "destination": null,
       "type": "button",
@@ -133922,11 +134291,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1674:13",
+      "id": "pages/hub/training/academy/index.js:1673:13",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Study Diagnostic",
-      "line": 1674,
+      "line": 1673,
       "handler": "() => {\n                if (authUser?.id) setPlacementOpen(true);\n                else router.push('/auth/login?redirect=/hub/poker-academy');\n              }",
       "destination": null,
       "type": "button",
@@ -133935,11 +134304,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1713:14",
+      "id": "pages/hub/training/academy/index.js:1712:14",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "<dynamic>",
-      "line": 1713,
+      "line": 1712,
       "handler": null,
       "destination": "weakestSpotPlan.primaryLaunch.href",
       "type": null,
@@ -133948,11 +134317,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1733:15",
+      "id": "pages/hub/training/academy/index.js:1732:15",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1733,
+      "line": 1732,
       "handler": null,
       "destination": "weakestSpotPlan.primaryLaunch.href",
       "type": null,
@@ -133961,11 +134330,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1754:16",
+      "id": "pages/hub/training/academy/index.js:1753:16",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Close",
-      "line": 1754,
+      "line": 1753,
       "handler": "() => setWeakestWarmupOpen(false)",
       "destination": null,
       "type": "button",
@@ -133974,11 +134343,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1775:17",
+      "id": "pages/hub/training/academy/index.js:1774:17",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "MIN 1 · MISTAKE VAULT FOCUS",
-      "line": 1775,
+      "line": 1774,
       "handler": null,
       "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
       "type": null,
@@ -133987,11 +134356,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1803:18",
+      "id": "pages/hub/training/academy/index.js:1802:18",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "MIN 2 · LOWEST-SCORING LAB Run 5 Fast Reps To Raise Your Weakest Unlocked Lab",
-      "line": 1803,
+      "line": 1802,
       "handler": null,
       "destination": "weakestSpotPlan.lowestLab.href",
       "type": null,
@@ -134000,11 +134369,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1828:19",
+      "id": "pages/hub/training/academy/index.js:1827:19",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "MIN 3 · WEAKEST PILLAR REVIEW ( %) Close Your Biggest Gap In",
-      "line": 1828,
+      "line": 1827,
       "handler": null,
       "destination": "weakestSpotPlan.reviewLessonHref",
       "type": null,
@@ -134013,11 +134382,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1873:20",
+      "id": "pages/hub/training/academy/index.js:1872:20",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Close",
-      "line": 1873,
+      "line": 1872,
       "handler": "() => setSmartSessionOpen(false)",
       "destination": null,
       "type": "button",
@@ -134026,11 +134395,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1893:21",
+      "id": "pages/hub/training/academy/index.js:1892:21",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "STEP 1 · 1 MIN WARM-UP Sharpen Active Recall Before New Material",
-      "line": 1893,
+      "line": 1892,
       "handler": null,
       "destination": "authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`",
       "type": null,
@@ -134039,11 +134408,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1915:22",
+      "id": "pages/hub/training/academy/index.js:1914:22",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "STEP 2 · 2 MIN WEAKEST PILLAR ( %) Targeted Drill For",
-      "line": 1915,
+      "line": 1914,
       "handler": null,
       "destination": "weakestPillar.href",
       "type": null,
@@ -134052,11 +134421,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1937:23",
+      "id": "pages/hub/training/academy/index.js:1936:23",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "STEP 3 · 2 MIN MICRO-LESSON Advance Your 30-Day Journey Streak",
-      "line": 1937,
+      "line": 1936,
       "handler": null,
       "destination": "`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`",
       "type": null,
@@ -134065,11 +134434,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2044:24",
+      "id": "pages/hub/training/academy/index.js:2043:24",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Poker Glossary",
-      "line": 2044,
+      "line": 2043,
       "handler": "() => setLingoOpen(true)",
       "destination": null,
       "type": "button",
@@ -134078,11 +134447,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2045:25",
+      "id": "pages/hub/training/academy/index.js:2044:25",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Pocket Cheat Sheet",
-      "line": 2045,
+      "line": 2044,
       "handler": "() => setCheatSheetOpen(true)",
       "destination": null,
       "type": "button",
@@ -134091,11 +134460,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2046:26",
+      "id": "pages/hub/training/academy/index.js:2045:26",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "4-Color Deck",
-      "line": 2046,
+      "line": 2045,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -134104,11 +134473,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2047:27",
+      "id": "pages/hub/training/academy/index.js:2046:27",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Download Coaching Dossier",
-      "line": 2047,
+      "line": 2046,
       "handler": "handleDownloadCoachingDossier",
       "destination": null,
       "type": "button",
@@ -134117,11 +134486,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2048:28",
+      "id": "pages/hub/training/academy/index.js:2047:28",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Study Data & Language",
-      "line": 2048,
+      "line": 2047,
       "handler": "() => setStudyDataOpen(true)",
       "destination": null,
       "type": "button",
@@ -134130,11 +134499,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2052:29",
+      "id": "pages/hub/training/academy/index.js:2051:29",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2052,
+      "line": 2051,
       "handler": "() => handleSelectDailyPace(pace.id)",
       "destination": null,
       "type": "button",
@@ -134143,11 +134512,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2109:30",
+      "id": "pages/hub/training/academy/index.js:2108:30",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Add 30-Day Calendar Reminder (ICS)",
-      "line": 2109,
+      "line": 2108,
       "handler": "handleDownloadStudyCalendar",
       "destination": null,
       "type": "button",
@@ -134156,11 +134525,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2130:31",
+      "id": "pages/hub/training/academy/index.js:2129:31",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Print 30-Day Wall Tracker",
-      "line": 2130,
+      "line": 2129,
       "handler": "handlePrintWallTracker",
       "destination": null,
       "type": "button",
@@ -134169,11 +134538,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2235:32",
+      "id": "pages/hub/training/academy/index.js:2234:32",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2235,
+      "line": 2234,
       "handler": "() => handleSelectGoalTrack(track.id)",
       "destination": null,
       "type": "button",
@@ -134182,11 +134551,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2282:33",
+      "id": "pages/hub/training/academy/index.js:2281:33",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 2282,
+      "line": 2281,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${gid}`",
       "type": null,
@@ -134195,11 +134564,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2307:34",
+      "id": "pages/hub/training/academy/index.js:2306:34",
       "file": "pages/hub/training/academy/index.js",
       "element": "a",
       "name": "Open Hub",
-      "line": 2307,
+      "line": 2306,
       "handler": null,
       "destination": "selectedTrack.primaryRoute",
       "type": null,
@@ -134208,11 +134577,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2328:35",
+      "id": "pages/hub/training/academy/index.js:2327:35",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Open Hub",
-      "line": 2328,
+      "line": 2327,
       "handler": null,
       "destination": "selectedTrack.primaryRoute",
       "type": null,
@@ -134221,11 +134590,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2379:36",
+      "id": "pages/hub/training/academy/index.js:2378:36",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 2379,
+      "line": 2378,
       "handler": null,
       "destination": "/hub/training/academy/exam/capstone",
       "type": null,
@@ -134234,11 +134603,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2535:37",
+      "id": "pages/hub/training/academy/index.js:2534:37",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "`Open ${drill.area}`",
-      "line": 2535,
+      "line": 2534,
       "handler": null,
       "destination": "drill.href",
       "type": null,
@@ -134247,11 +134616,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:2566:38",
+      "id": "pages/hub/training/academy/index.js:2565:38",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Roadmaps",
-      "line": 2566,
+      "line": 2565,
       "handler": null,
       "destination": "/learn/roadmaps",
       "type": null,
@@ -138797,11 +139166,11 @@
       "effectRef": "src/components/sandbox/SandboxPokerTable.jsx"
     },
     {
-      "id": "src/components/seo/AiPromptLauncher.js:100:1",
+      "id": "src/components/seo/AiPromptLauncher.js:101:1",
       "file": "src/components/seo/AiPromptLauncher.js",
       "element": "a",
       "name": "<dynamic>",
-      "line": 100,
+      "line": 101,
       "handler": null,
       "destination": "p.href",
       "type": null,
@@ -138810,11 +139179,11 @@
       "effectRef": "src/components/seo/AiPromptLauncher.js"
     },
     {
-      "id": "src/components/seo/AiPromptLauncher.js:121:2",
+      "id": "src/components/seo/AiPromptLauncher.js:122:2",
       "file": "src/components/seo/AiPromptLauncher.js",
       "element": "link",
       "name": "Universal Search (Cmd+K)",
-      "line": 121,
+      "line": 122,
       "handler": null,
       "destination": "/search",
       "type": null,
@@ -139200,11 +139569,24 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:872:6",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:837:6",
+      "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
+      "element": "link",
+      "name": "Zero-To-Hero Poker Academy · Always Free Course",
+      "line": 837,
+      "handler": "() => dismiss('gravity-/hub/poker-academy')",
+      "destination": "/hub/poker-academy",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
+    },
+    {
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:882:7",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 872,
+      "line": 882,
       "handler": "handleCopyInviteLink",
       "destination": null,
       "type": "button",
@@ -140682,11 +141064,11 @@
       "effectRef": "src/components/training/academy/AcademyHeroInstantHook.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:125:1",
+      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:126:1",
       "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
       "element": "button",
       "name": "( s)",
-      "line": 125,
+      "line": 126,
       "handler": "() => setIsOpen((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -140695,11 +141077,11 @@
       "effectRef": "src/components/training/academy/AcademyInlineVideoButton.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:256:2",
+      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:257:2",
       "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 256,
+      "line": 257,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -141475,11 +141857,11 @@
       "effectRef": "src/components/training/academy/AcademyReaderHeader.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:58:1",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:60:1",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "The Felt Lab Playable 6-Max Coaching Table",
-      "line": 58,
+      "line": 60,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -141488,11 +141870,24 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:95:2",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:64:2",
+      "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "143-Term Bilingual English And Spanish Poker Lingo Dictionary",
+      "line": 64,
+      "handler": null,
+      "destination": "/hub/poker-academy/lingo",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:101:3",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "Course :",
-      "line": 95,
+      "line": 101,
       "handler": null,
       "destination": "`/hub/training/academy/${phase.id}/${course.id}`",
       "type": null,
@@ -141501,11 +141896,11 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:191:3",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:228:4",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 191,
+      "line": 228,
       "handler": null,
       "destination": "item.href",
       "type": null,
@@ -141657,11 +142052,11 @@
       "effectRef": "src/components/training/academy/AcademyTransferCheck.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:168:1",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:169:1",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 168,
+      "line": 169,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -141670,11 +142065,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:233:2",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:234:2",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "( )",
-      "line": 233,
+      "line": 234,
       "handler": "() => { setCollectionId(item.id); setOpenSlug(''); }",
       "destination": null,
       "type": "button",
@@ -141683,11 +142078,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:258:3",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:259:3",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "`${isOpen ? 'Hide Video Player' : 'Watch Club Arena Guide'}: ${clip.title}`",
-      "line": 258,
+      "line": 259,
       "handler": "() => setOpenSlug(isOpen ? '' : clip.slug)",
       "destination": null,
       "type": "button",
@@ -141696,11 +142091,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:278:4",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:279:4",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "link",
       "name": "Open Lesson ·",
-      "line": 278,
+      "line": 279,
       "handler": null,
       "destination": "`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`",
       "type": null,
@@ -141722,11 +142117,11 @@
       "effectRef": "src/components/training/academy/AcademyWidgetErrorBoundary.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyWorkedExample.jsx:186:1",
+      "id": "src/components/training/academy/AcademyWorkedExample.jsx:187:1",
       "file": "src/components/training/academy/AcademyWorkedExample.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 186,
+      "line": 187,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -142593,6 +142988,97 @@
       "effectRef": "src/components/training/academy/CheatSheetPreflopAndTools.jsx"
     },
     {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:84:1",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "Smarter.Poker Zero-To-Hero Poker Academy",
+      "line": 84,
+      "handler": null,
+      "destination": "/hub/poker-academy",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:89:2",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "The Felt Lab Playable 6-Max Table",
+      "line": 89,
+      "handler": null,
+      "destination": "/hub/training/academy/felt-lab",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:97:3",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "Bilingual English & Spanish Poker Lingo Dictionary",
+      "line": 97,
+      "handler": null,
+      "destination": "/hub/poker-academy/lingo",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:135:4",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "Previous: Course ( )",
+      "line": 135,
+      "handler": null,
+      "destination": "data.prevCourse.href",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:156:5",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "Next: Course ( )",
+      "line": 156,
+      "handler": null,
+      "destination": "data.nextCourse.href",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:178:6",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "<dynamic>",
+      "line": 178,
+      "handler": null,
+      "destination": "bridge.toolHref",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
+      "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:197:7",
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "element": "link",
+      "name": "<dynamic>",
+      "line": 197,
+      "handler": null,
+      "destination": "bridge.ecosystemHref",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+    },
+    {
       "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:799:1",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "button",
@@ -142892,11 +143378,50 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:217:4",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:218:4",
+      "file": "src/components/training/academy/GraduationCertificateCard.jsx",
+      "element": "a",
+      "name": "Add To LinkedIn Profile",
+      "line": 218,
+      "handler": null,
+      "destination": "`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent('Zero-To-Hero Poker Academy Graduate Certificate')}&organizationName=${encodeURIComponent('Smarter.Poker')}&certUrl=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&certId=${encodeURIComponent(String(certificate.code || certificate.verificationCode || ''))}`",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
+    },
+    {
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:243:5",
+      "file": "src/components/training/academy/GraduationCertificateCard.jsx",
+      "element": "a",
+      "name": "Share On X",
+      "line": 243,
+      "handler": null,
+      "destination": "`https://twitter.com/intent/tweet?text=${encodeURIComponent('I Just Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy! Verify My Diploma Or Take The Course Free:')}&url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}`",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
+    },
+    {
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:267:6",
+      "file": "src/components/training/academy/GraduationCertificateCard.jsx",
+      "element": "a",
+      "name": "Share To Reddit",
+      "line": 267,
+      "handler": null,
+      "destination": "`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&title=${encodeURIComponent('Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy')}`",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
+    },
+    {
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:290:7",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "link",
       "name": "Launch First GTO Drill",
-      "line": 217,
+      "line": 290,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`",
       "type": null,
@@ -142905,11 +143430,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:238:5",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:311:8",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "link",
       "name": "Start Your Own Free Zero-To-Hero Course",
-      "line": 238,
+      "line": 311,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -142918,11 +143443,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:259:6",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:332:9",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "a",
       "name": "Start First 20 Hands In Club Arena",
-      "line": 259,
+      "line": 332,
       "handler": "() =>\n              prepareClubArenaGraduationHandoff({\n                certificate: { ...certificate, goalTrack: track.id },\n                prefs,\n                arenaTheme,\n              })",
       "destination": "firstTwentyHref",
       "type": null,
@@ -155286,6 +155811,7 @@
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
         "src/components/training/academy/AcademyWorkedExample.jsx",
+        "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
         "src/components/training/academy/FirstSessionChecklist.jsx",
         "src/components/training/academy/InlineLingoHighlighter.jsx",
         "src/components/training/academy/JarvisBeginnerTutor.jsx",
@@ -155326,6 +155852,7 @@
         "src/config/worldMenuNavigation.js",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
+        "src/content/academy/lessonsIndex.js",
         "src/content/academy/lingo.js",
         "src/content/academy/lingoBilingual.js",
         "src/content/academy/phases/loadPhaseLessons.js",
@@ -155383,6 +155910,7 @@
         "src/lib/sandbox/handEvaluatorSimple.mjs",
         "src/lib/seo/eventSchemaHelpers.mjs",
         "src/lib/seo/matchupMathInsights.mjs",
+        "src/lib/seo/pokerAcademySeo.mjs",
         "src/lib/seo/productOgImage.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/server/fetchJsonWithDeadline.js",
@@ -155418,6 +155946,7 @@
         "/api/messenger/get-conversations",
         "/api/notifications/mark-read",
         "/api/og/academy-certificate",
+        "/api/og/tool-card",
         "/api/push/subscribe",
         "/api/push/test",
         "/api/push/vapid-public-key",
@@ -155863,7 +156392,8 @@
         "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/training-wave11-wave12.test.mjs",
-        "__tests__/training-wave15-hardening.law.test.mjs"
+        "__tests__/training-wave15-hardening.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -156295,6 +156825,7 @@
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ]
     },
@@ -157881,6 +158412,7 @@
         "__tests__/training-wave13-wave14.test.mjs",
         "__tests__/trivia-study-pool-curation.test.mjs",
         "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-hub-connection-hardening.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
@@ -158272,6 +158804,7 @@
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ]
     },
@@ -173968,7 +174501,8 @@
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/training-reference-is-public-c.test.mjs",
-        "__tests__/training-wave9-wave10.test.mjs"
+        "__tests__/training-wave9-wave10.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -175085,7 +175619,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/all-105-clicked-pages-hardening-20261127.law.test.mjs"
+        "__tests__/all-105-clicked-pages-hardening-20261127.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -175436,7 +175971,8 @@
       "tests": [
         "__tests__/otc-tier2-leak-finder-and-activation-20261127.law.test.mjs",
         "__tests__/otc-tier8-hand-paste-teaser-and-link-mesh-20261128.law.test.mjs",
-        "__tests__/otc-tier8-returning-guest-and-day0-onboarding-20261128.law.test.mjs"
+        "__tests__/otc-tier8-returning-guest-and-day0-onboarding-20261128.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -178523,6 +179059,16 @@
       ]
     },
     {
+      "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
+      "reachableFiles": [
+        "src/components/training/academy/CourseSeoGeoAeoSection.jsx"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "reachableFiles": [
         "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
@@ -178683,7 +179229,8 @@
       "tests": [
         "__tests__/academy-deck-and-handoff.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
-        "__tests__/training-poker-academy.law.test.mjs"
+        "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -182987,7 +183534,8 @@
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-phase6-public-certificate.test.mjs",
-        "__tests__/training-poker-academy.law.test.mjs"
+        "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -183032,7 +183580,8 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
-        "__tests__/training-poker-academy.law.test.mjs"
+        "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -183160,7 +183709,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
+      ]
     },
     {
       "file": "src/content/glossary/terms.js",
@@ -187390,6 +187941,8 @@
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lessonsIndex.js",
+        "src/content/academy/lingo.js",
+        "src/content/academy/lingoBilingual.js",
         "src/content/academy/phases/phase1.js",
         "src/content/academy/phases/phase2.js",
         "src/content/academy/phases/phase3.js",
@@ -187404,7 +187957,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs"
+        "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ]
     },
     {
@@ -190172,6 +190726,7 @@
         "__tests__/training-wave13-wave14.test.mjs",
         "__tests__/trivia-study-pool-curation.test.mjs",
         "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-hub-connection-hardening.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
@@ -190366,6 +190921,7 @@
         "__tests__/newsletter-zero-broken-links-and-images.law.test.mjs",
         "__tests__/otc-tier8-returning-guest-and-day0-onboarding-20261128.law.test.mjs",
         "__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs",
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
       ]
     }
@@ -190764,7 +191320,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 284,
+        "line": 317,
         "excerpt": "// Offline Commute / Flight Mode Pack detection + seamless lesson body fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -190774,7 +191330,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 417,
+        "line": 450,
         "excerpt": "// Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -190784,7 +191340,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 964,
+        "line": 963,
         "excerpt": "// Fallback to normal progress reload",
         "disposition": "visible-ui-resilience",
         "review": "accepted",
@@ -190794,7 +191350,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 1251,
+        "line": 1250,
         "excerpt": "// Safe fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -196060,7 +196616,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "AcademyCoursePlayerPage",
-        "line": 143,
+        "line": 144,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -196073,7 +196629,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "getServerSideProps",
-        "line": 1234,
+        "line": 1269,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -196166,7 +196722,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "getServerSideProps",
-        "line": 2628,
+        "line": 2627,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -197690,6 +198246,7 @@
           "pages/authors/index.js",
           "pages/compare/[slug].js",
           "pages/compare/decision-matrix.js",
+          "pages/compare/free-poker-academy-vs-paid-poker-courses.js",
           "pages/compare/index.js",
           "pages/editorial-standards.js",
           "pages/facts.js",
@@ -198640,7 +199197,7 @@
       {
         "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
         "name": "AcademyVideoLibrarySection",
-        "line": 194,
+        "line": 195,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -198655,7 +199212,7 @@
       {
         "file": "src/components/training/academy/AcademyWorkedExample.jsx",
         "name": "AcademyWorkedExample",
-        "line": 218,
+        "line": 219,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -200382,8 +200939,8 @@
       },
       {
         "file": "src/content/academy/videoSchema.js",
-        "name": "buildAcademyVideoListSchema",
-        "line": 75,
+        "name": "listAllAcademyClips",
+        "line": 140,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -200392,13 +200949,30 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/sitemap-videos.xml.js"
+        ]
+      },
+      {
+        "file": "src/content/academy/videoSchema.js",
+        "name": "buildAcademyVideoListSchema",
+        "line": 174,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
           "pages/hub/training/academy/index.js"
         ]
       },
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "buildCourseVideoSchema",
-        "line": 94,
+        "line": 197,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -200407,6 +200981,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
           "pages/hub/training/academy/[phaseId]/[courseId].js"
         ]
       },
@@ -204142,7 +204717,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyJsonLd",
-        "line": 290,
+        "line": 429,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204151,13 +204726,30 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
           "pages/api/ai/knowledge-graph.js"
+        ]
+      },
+      {
+        "file": "src/lib/seo/pokerAcademySeo.mjs",
+        "name": "buildPokerAcademyCourseSeoBundle",
+        "line": 565,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/api/ai/poker-academy.js"
         ]
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildFeltLabJsonLd",
-        "line": 364,
+        "line": 759,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204171,8 +204763,41 @@
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
+        "name": "buildPokerAcademyLingoJsonLd",
+        "line": 798,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/api/ai/knowledge-graph.js",
+          "pages/hub/poker-academy/lingo.js"
+        ]
+      },
+      {
+        "file": "src/lib/seo/pokerAcademySeo.mjs",
+        "name": "renderPokerAcademyLingoMarkdown",
+        "line": 882,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/api/hub-tool-markdown.js"
+        ]
+      },
+      {
+        "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 403,
+        "line": 917,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204187,7 +204812,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 467,
+        "line": 988,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204202,7 +204827,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 486,
+        "line": 1007,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -208914,7 +209539,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "hasSeenTutorial",
-        "line": 98,
+        "line": 99,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -208929,7 +209554,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "markTutorialSeen",
-        "line": 102,
+        "line": 103,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -208944,7 +209569,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "hasSeenPrompt",
-        "line": 110,
+        "line": 111,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -208959,7 +209584,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "markPromptSeen",
-        "line": 114,
+        "line": 115,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -208974,7 +209599,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "requestPageTutorial",
-        "line": 122,
+        "line": 123,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -209768,7 +210393,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 284,
+        "line": 317,
         "excerpt": "// Offline Commute / Flight Mode Pack detection + seamless lesson body fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -209778,7 +210403,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 417,
+        "line": 450,
         "excerpt": "// Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -209788,7 +210413,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 964,
+        "line": 963,
         "excerpt": "// Fallback to normal progress reload",
         "disposition": "visible-ui-resilience",
         "review": "accepted",
@@ -209798,7 +210423,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 1251,
+        "line": 1250,
         "excerpt": "// Safe fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -215064,7 +215689,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "AcademyCoursePlayerPage",
-        "line": 143,
+        "line": 144,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -215077,7 +215702,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "getServerSideProps",
-        "line": 1234,
+        "line": 1269,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215170,7 +215795,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "getServerSideProps",
-        "line": 2628,
+        "line": 2627,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -216694,6 +217319,7 @@
           "pages/authors/index.js",
           "pages/compare/[slug].js",
           "pages/compare/decision-matrix.js",
+          "pages/compare/free-poker-academy-vs-paid-poker-courses.js",
           "pages/compare/index.js",
           "pages/editorial-standards.js",
           "pages/facts.js",
@@ -217644,7 +218270,7 @@
       {
         "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
         "name": "AcademyVideoLibrarySection",
-        "line": 194,
+        "line": 195,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -217659,7 +218285,7 @@
       {
         "file": "src/components/training/academy/AcademyWorkedExample.jsx",
         "name": "AcademyWorkedExample",
-        "line": 218,
+        "line": 219,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -219386,8 +220012,8 @@
       },
       {
         "file": "src/content/academy/videoSchema.js",
-        "name": "buildAcademyVideoListSchema",
-        "line": 75,
+        "name": "listAllAcademyClips",
+        "line": 140,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -219396,13 +220022,30 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/sitemap-videos.xml.js"
+        ]
+      },
+      {
+        "file": "src/content/academy/videoSchema.js",
+        "name": "buildAcademyVideoListSchema",
+        "line": 174,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
           "pages/hub/training/academy/index.js"
         ]
       },
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "buildCourseVideoSchema",
-        "line": 94,
+        "line": 197,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -219411,6 +220054,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
           "pages/hub/training/academy/[phaseId]/[courseId].js"
         ]
       },
@@ -223146,7 +223790,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyJsonLd",
-        "line": 290,
+        "line": 429,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223155,13 +223799,30 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
           "pages/api/ai/knowledge-graph.js"
+        ]
+      },
+      {
+        "file": "src/lib/seo/pokerAcademySeo.mjs",
+        "name": "buildPokerAcademyCourseSeoBundle",
+        "line": 565,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/api/ai/poker-academy.js"
         ]
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildFeltLabJsonLd",
-        "line": 364,
+        "line": 759,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223175,8 +223836,41 @@
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
+        "name": "buildPokerAcademyLingoJsonLd",
+        "line": 798,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/api/ai/knowledge-graph.js",
+          "pages/hub/poker-academy/lingo.js"
+        ]
+      },
+      {
+        "file": "src/lib/seo/pokerAcademySeo.mjs",
+        "name": "renderPokerAcademyLingoMarkdown",
+        "line": 882,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+          "pages/api/hub-tool-markdown.js"
+        ]
+      },
+      {
+        "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 403,
+        "line": 917,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223191,7 +223885,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 467,
+        "line": 988,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223206,7 +223900,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 486,
+        "line": 1007,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -227918,7 +228612,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "hasSeenTutorial",
-        "line": 98,
+        "line": 99,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -227933,7 +228627,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "markTutorialSeen",
-        "line": 102,
+        "line": 103,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -227948,7 +228642,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "hasSeenPrompt",
-        "line": 110,
+        "line": 111,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -227963,7 +228657,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "markPromptSeen",
-        "line": 114,
+        "line": 115,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -227978,7 +228672,7 @@
       {
         "file": "src/tutorials/index.js",
         "name": "requestPageTutorial",
-        "line": 122,
+        "line": 123,
         "references": 1,
         "exported": true,
         "defaultExport": false,

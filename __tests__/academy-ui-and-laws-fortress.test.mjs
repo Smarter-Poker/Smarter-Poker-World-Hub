@@ -148,7 +148,7 @@ test('course tools are reached through the reader menu and labs keep the Academy
   assert.match(dialog, /\{open &&/);
   assert.match(header, /showModal\(/);
   assert.match(header, /onClose=[\s\S]*?trigger\.current\?\.focus/);
-  const menuContents = course.match(/<AcademyReaderHeader>([\s\S]*?)<\/AcademyReaderHeader>/)?.[1];
+  const menuContents = course.match(/<AcademyReaderHeader\b[^>]*>([\s\S]*?)<\/AcademyReaderHeader>/)?.[1];
   assert.ok(menuContents, 'course-specific links need to be available inside the menu');
   for (const resource of ['Course Outline', 'courseQuizId', 'phase.examId', 'gtoBridgeGames', 'phase5Coaching', 'JarvisBeginnerTutor', '?tab=lab']) {
     assert.ok(menuContents.includes(resource), `Missing reader menu resource ${resource}`);
@@ -330,8 +330,8 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   assert.equal(expectedSlugs.size, 52, 'Expected exactly 52 unique Academy video slugs');
   const clipsDir = join(ROOT, 'public/academy/clips');
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
-  assert.ok(diskFiles.length >= 156, 'Expected at least 156 clip assets on disk');
-  const diskSlugs = new Set(diskFiles.map((f) => f.replace(/\.(mp4|vtt|webp)$/, '')));
+  assert.ok(diskFiles.length >= 208, 'Expected at least 208 clip assets on disk (52 mp4 + 52 en vtt + 52 es vtt + 52 webp)');
+  const diskSlugs = new Set(diskFiles.map((f) => f.replace(/(?:\.es)?\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
 

@@ -5,7 +5,7 @@ import AcademyCourseNav from './AcademyCourseNav';
 import { ReportedSpotPreview } from './AcademySpotReport';
 import styles from './AcademyReaderHeader.module.css';
 
-export default function AcademyReaderHeader({ children }) {
+export default function AcademyReaderHeader({ children, courseReference }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
@@ -52,7 +52,10 @@ export default function AcademyReaderHeader({ children }) {
         </button>
       </div>
       <AcademyCourseNav activeTab="chapters" />
-      {open && <div className={styles.tools}>{children}</div>}
+      <div className={styles.tools}>
+        {open && children}
+        {courseReference}
+      </div>
     </dialog>
     <ReportedSpotPreview />
   </>;

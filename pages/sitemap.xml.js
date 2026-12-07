@@ -178,6 +178,7 @@ const staticPages = [
   { path: '/authors', priority: '0.8', changefreq: 'monthly', lastmod: AUTHORS_AS_OF },
   ...EDITORIAL_AUTHORS.map((a) => ({ path: authorPath(a.slug), priority: '0.75', changefreq: 'monthly', lastmod: AUTHORS_AS_OF })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/search', priority: '0.8', changefreq: 'weekly' },
   { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
   { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
@@ -198,6 +199,7 @@ const staticPages = [
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/poker-academy/lingo', priority: '0.88', changefreq: 'weekly' },
   { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,

@@ -12,6 +12,29 @@ import { openQuickSignup } from './SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
 
+export function resolveCalcAcademyCourseHref(toolSlug = '') {
+  const s = String(toolSlug || '').toLowerCase();
+  if (/(icm|bubble|payout)/.test(s)) {
+    return '/hub/training/academy/phase-5/course-5-2';
+  }
+  if (/(push-fold|bounty|satellite|m-ratio|late-reg|blind-structure|mtt)/.test(s)) {
+    return '/hub/training/academy/phase-5/course-5-3';
+  }
+  if (/(bankroll|variance|winrate|tax|staking|shot-taking|session|warmup)/.test(s)) {
+    return '/hub/training/academy/phase-5/course-5-4';
+  }
+  if (/(preflop|3bet|iso|straddle|blind-vs-blind|table-selection)/.test(s)) {
+    return '/hub/training/academy/phase-3/course-3-1';
+  }
+  if (/(board-texture|spr|geometric|bluff-catching|multi-street)/.test(s)) {
+    return '/hub/training/academy/phase-4/course-4-1';
+  }
+  if (/(who-wins|side-pot|chop|home-game|mixed-game|shot-clock)/.test(s)) {
+    return '/hub/training/academy/phase-1/course-1-2';
+  }
+  return '/hub/training/academy/phase-3/course-3-4';
+}
+
 export const CALC_ENGAGEMENTS_SESSION_KEY = 'sp_calc_engagements_v1';
 export const CALC_SAVED_SPOTS_STORAGE_KEY = 'sp_saved_spots_v1';
 const MAX_CALC_ENGAGEMENTS = 25;
@@ -354,6 +377,14 @@ export default function SmarterCalculatorSaveBar({
         >
           {copiedSpot ? 'Spot Link Copied' : 'Share Spot'}
         </button>
+        <a
+          href={resolveCalcAcademyCourseHref(toolSlug)}
+          className={styles.ctaSecondary}
+          data-testid={`calculator-academy-cta-${toolSlug}`}
+          style={{ textDecoration: 'none' }}
+        >
+          Study Free In Academy
+        </a>
       </div>
       {engagementCount >= 2 && !milestoneDismissed ? (
         <div

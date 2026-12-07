@@ -16,6 +16,8 @@
    CommonJS on purpose: next.config.js is CommonJS and requires this at build
    time to compose the directive. */
 
+const { getStorageCdnOrigin } = require('../storageUrl');
+
 /** Hosts the policy allows, as CSP source expressions. */
 const IMAGE_SOURCES = [
     "'self'",
@@ -43,6 +45,11 @@ const IMAGE_SOURCES = [
     // them blocked on /hub and /commander/login (2026-10-22).
     'https://lh3.googleusercontent.com',
 ];
+
+const storageCdnOrigin = getStorageCdnOrigin();
+if (storageCdnOrigin && !IMAGE_SOURCES.includes(storageCdnOrigin)) {
+    IMAGE_SOURCES.push(storageCdnOrigin);
+}
 
 /** The img-src directive, so the policy cannot drift from the guard. */
 const imgSrcDirective = () => `img-src ${IMAGE_SOURCES.join(' ')}`;

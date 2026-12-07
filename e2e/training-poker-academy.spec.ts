@@ -609,9 +609,14 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
         heading: article?.querySelector('h1')?.textContent,
         pages: [...(article?.querySelectorAll('nav[aria-label="Lesson pages"] button') || [])].map(b => b.textContent?.trim()),
         openMenu: Boolean(doc.querySelector('#academy-reader-menu[open]')),
+        references: [...doc.querySelectorAll('[data-course-seo-geo-aeo]')].map(ref => ref.closest('dialog')?.id),
       };
     }, html);
-    expect(initial).toEqual({ topics: ['teaching'], heading: 'Meet the Cards', pages: ['Previous', 'Next'], openMenu: false });
+    expect(initial).toEqual({
+      topics: ['teaching'], heading: 'Meet the Cards', pages: ['Previous', 'Next'],
+      openMenu: false, references: ['academy-reader-menu'],
+    });
+    await page.clock.install();
     await start.click();
     const reader = lessonReader(page);
     const title = reader.getByRole('heading', { level: 1 });
@@ -630,6 +635,13 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByRole('complementary', { name: 'Course lessons' })).toBeHidden();
     await expect(page.getByText(/^Course Progress:/i)).toBeHidden();
     await expect(page.getByText('Reading & Audio Settings', { exact: true })).toBeHidden();
+    await page.clock.fastForward(1500);
+    await expect(page.getByRole('dialog', { name: 'Tutorial Offer For Training Games' })).toHaveCount(0);
+    await expect(page.locator('[data-course-seo-geo-aeo]')).toBeHidden();
+    const menu = await openCourseMenu(page);
+    await menu.locator('[data-course-seo-geo-aeo] > summary').click();
+    await expect(menu.locator('#course-aeo-summary')).toBeVisible();
+    await menu.getByRole('button', { name: 'Close Course Menu' }).click();
 
     await nextPage(page).click();
     await expect(title).toHaveText('The Four Suits', { ignoreCase: true });

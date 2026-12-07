@@ -1093,7 +1093,81 @@ export default function HomeGamesPage() {
                 />
             </div>
 
-            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px', display: 'grid', gap: 18 }}>
+                <section
+                    aria-label="Home Game Beginner Crash Course Invite Kit"
+                    style={{
+                        padding: '18px 20px',
+                        background: 'linear-gradient(160deg, #0b192c 0%, #050d1a 100%)',
+                        border: '1px solid rgba(56, 189, 248, 0.34)',
+                        borderRadius: 0,
+                        display: 'grid',
+                        gap: 10,
+                    }}
+                >
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#4ade80', letterSpacing: '0.03em' }}>
+                        Free Home-Game Host Onboarding Kit · Zero Paywall
+                    </div>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>
+                        Hosting First-Time Players Tonight? Send The Free 10-Minute Poker Crash Course
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
+                        Help Invited Friends Learn Hand Rankings, Betting Order, And Table Etiquette Before Game Night Using The Always-Free Smarter.Poker Zero-To-Hero Academy And Playable 6-Max Felt Lab Table.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                        <Link
+                            href="/hub/poker-academy"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: '#00d4ff',
+                                color: '#06101f',
+                                fontSize: 13,
+                                fontWeight: 900,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Open Free 10-Minute Beginner Crash Course
+                        </Link>
+                        <Link
+                            href="/hub/training/academy/felt-lab"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: 'rgba(56, 189, 248, 0.14)',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                color: '#bae6fd',
+                                fontSize: 13,
+                                fontWeight: 800,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Practice 5 Free Hands At The Felt Lab
+                        </Link>
+                        <Link
+                            href="/hub/poker-academy/lingo"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: '#06101f',
+                                border: '1px solid rgba(148, 163, 184, 0.3)',
+                                color: '#e2e8f0',
+                                fontSize: 13,
+                                fontWeight: 700,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Bilingual English &amp; Spanish Table Lingo
+                        </Link>
+                    </div>
+                </section>
+
                 <SmarterAccountUnlockGate
                     variant="live-venue-intel"
                     context="hub-home-games"

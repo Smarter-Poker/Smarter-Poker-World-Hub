@@ -1,4 +1,10 @@
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
+const {
+  getStorageCdnBaseUrl,
+  getStorageCdnHostname,
+  getStorageCdnOrigin,
+  buildPublicStorageUrl,
+} = require('./src/lib/storageUrl');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AUTH-CRITICAL FILES — BUILD-TIME EXISTENCE GUARD
@@ -828,6 +834,21 @@ const nextConfig = {
       { protocol: 'https', hostname: 'api.qrserver.com' }, // QR code generation
       { protocol: 'https', hostname: 'img.youtube.com' }, // YouTube thumbnails
       // Club Arena images now served from public/hub/club-arena/ (native)
+      ...(() => {
+        const cdnHost = getStorageCdnHostname();
+        if (!cdnHost) return [];
+        const existingHosts = new Set([
+          'kuklfnapbkmacvwxktbh.supabase.co',
+          '*.supabase.co',
+          'images.unsplash.com',
+          'smarter.poker',
+          'auth.smarter.poker',
+          '*.smarter.poker',
+          'api.qrserver.com',
+          'img.youtube.com',
+        ]);
+        return existingHosts.has(cdnHost) ? [] : [{ protocol: 'https', hostname: cdnHost }];
+      })(),
     ],
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [375, 640, 750, 828, 1080, 1200, 1920],
@@ -916,7 +937,12 @@ const nextConfig = {
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
       // report-only policy on 2026-10-22; neither can reach another origin.
-      "media-src 'self' blob: data: https://*.supabase.co",
+      (() => {
+        const cdnOrigin = getStorageCdnOrigin();
+        return cdnOrigin
+          ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
+          : "media-src 'self' blob: data: https://*.supabase.co";
+      })(),
       // Workers: self + blob (service worker, workbox)
       "worker-src 'self' blob:",
       // Frames: self (needed for our own iframe modals)
@@ -1708,6 +1734,24 @@ const nextConfig = {
         destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
         permanent: true,
       },
+      // Retired GSC 404 series ID -> canonical Poker Series directory
+      {
+        source: '/hub/series/5001340',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/5001340.md',
+        destination: '/hub/poker-series.md',
+        permanent: true,
+      },
+      // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'club-arena.smarter.poker' }],
+        destination: 'https://smarter.poker/hub/club-arena',
+        permanent: true,
+      },
       // Retired GSC 404 reel deep-link query -> canonical Video Library (distinct path avoids Next.js query-preserving self-redirect loop)
       {
         source: '/hub/reels',
@@ -1970,6 +2014,16 @@ const nextConfig = {
           source: '/hub/poker-academy',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
         },
         {
           source: '/hub/training/academy',
@@ -3016,6 +3070,14 @@ const nextConfig = {
            host. This rewrite is where the path actually resolves. The bucket
            is public-read; writes are storage-RLS'd to the club's own staff.
            Pinned by __tests__/house-ads-hub-promotions.test.mjs. */
+        ...(getStorageCdnBaseUrl()
+          ? [
+              {
+                source: '/ad-creatives/:path*',
+                destination: buildPublicStorageUrl('ad-creatives', ':path*'),
+              },
+            ]
+          : []),
         {
           source: '/ad-creatives/:path*',
           destination:
@@ -3038,6 +3100,14 @@ const nextConfig = {
         {
           source: '/hub/poker-academy.md',
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
         },
         {
           source: '/hub/training/academy.md',

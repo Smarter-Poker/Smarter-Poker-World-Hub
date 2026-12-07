@@ -611,7 +611,6 @@ export default function PokerAcademyCommandCenter(props) {
 
 function AcademyForReader({
   ssrDuelQuery = '',
-  videoListSchema = null,
   seoTitle = 'Free Poker Academy: 100-Lesson Course & Lab',
   seoDescription = "Learn Texas Hold'em Free At Smarter.Poker Academy: 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Labs, Playable 6-Max Coaching Table & Certificate.",
   seoOgImage = '/cards/poker-academy.webp',
@@ -1285,7 +1284,7 @@ function AcademyForReader({
         description={seoDescription}
         canonical="/hub/poker-academy"
         ogImage={dynamicDuelOgImage || seoOgImage}
-        jsonLd={academyJsonLd}
+        jsonLd={[...(Array.isArray(academyJsonLd) ? academyJsonLd : []), buildAcademyVideoListSchema()]}
       />
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
@@ -2635,19 +2634,18 @@ export async function getServerSideProps({ query, res }) {
     POKER_ACADEMY_FAQS,
     POKER_ACADEMY_OG_IMAGE,
     POKER_ACADEMY_REGIONAL_GEO_BRIDGES,
+    POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS,
     POKER_ACADEMY_SEO_DESCRIPTION,
     POKER_ACADEMY_SEO_TITLE,
     buildPokerAcademyJsonLd,
   } = await import('../../../../src/lib/seo/pokerAcademySeo.mjs');
   const ssrDuelQuery = typeof query?.duel === 'string' ? query.duel.trim().slice(0, 512) : '';
-  const videoListSchema = buildAcademyVideoListSchema();
-  const academyJsonLd = buildPokerAcademyJsonLd({ videoListSchema });
+  const academyJsonLd = buildPokerAcademyJsonLd();
   const ACADEMY_FAQ_SCHEMA = academyJsonLd.find((node) => node['@type'] === 'FAQPage') || null;
   const academyCourseItemList = academyJsonLd.find((node) => node['@type'] === 'ItemList') || null;
   return {
     props: {
       ssrDuelQuery,
-      videoListSchema,
       seoTitle: POKER_ACADEMY_SEO_TITLE,
       seoDescription: POKER_ACADEMY_SEO_DESCRIPTION,
       seoOgImage: POKER_ACADEMY_OG_IMAGE,
@@ -2656,6 +2654,7 @@ export async function getServerSideProps({ query, res }) {
         comparisonRows: POKER_ACADEMY_COMPARISON_ROWS,
         regionalLinks: POKER_ACADEMY_REGIONAL_GEO_BRIDGES,
         faqEntries: POKER_ACADEMY_FAQS,
+        sampleProblems: POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS,
       },
       hasFaqSchema: Boolean(ACADEMY_FAQ_SCHEMA && academyCourseItemList),
     },

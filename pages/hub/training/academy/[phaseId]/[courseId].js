@@ -60,6 +60,7 @@ import {
   loadPhaseLessons,
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
+import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import { academyCourseOrder } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
@@ -145,6 +146,10 @@ export default function AcademyCoursePlayerPage({
   initialCourseId = '',
   ssrLessons = {},
   courseVideoSchema = null,
+  courseSeoTitle = '',
+  courseSeoDescription = '',
+  courseJsonLd = null,
+  courseSeoSectionData = null,
 }) {
   const router = useRouter();
   const phaseId =
@@ -206,6 +211,34 @@ export default function AcademyCoursePlayerPage({
     lastViewedLesson.current = lessonId;
     recordAcademyFunnelEvent({ eventType: 'lesson_view', phaseId, courseId, lessonId });
   }, [phaseId, courseId]);
+
+  const routerRef = useRef(router);
+  routerRef.current = router;
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      window.navigator?.webdriver ||
+      !phase?.id ||
+      !course?.id
+    ) {
+      return undefined;
+    }
+    const idx = ALL_COURSES.findIndex((c) => c.id === course.id);
+    const upcomingCourse = idx >= 0 ? ALL_COURSES[idx + 1] : null;
+    const timer = window.setTimeout(() => {
+      if (upcomingCourse && typeof routerRef.current?.prefetch === 'function') {
+        routerRef.current
+          .prefetch(`/hub/training/academy/${upcomingCourse.phaseId}/${upcomingCourse.id}`)
+          .catch(() => {});
+      }
+      const kickoffSlug = PHASE_KICKOFF_VIDEO_SLUGS[phase.number];
+      if (kickoffSlug && typeof window.fetch === 'function') {
+        window.fetch(`/academy/clips/${kickoffSlug}.vtt`, { cache: 'force-cache' }).catch(() => {});
+        window.fetch(`/academy/clips/${kickoffSlug}.es.vtt`, { cache: 'force-cache' }).catch(() => {});
+      }
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [phase?.id, phase?.number, course?.id]);
 
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
@@ -824,14 +857,15 @@ export default function AcademyCoursePlayerPage({
     }
   }
 
+  const courseReference = <CourseSeoGeoAeoSection data={courseSeoSectionData} />;
   return (
     <div className="" style={STATIC_PAGE_STYLE}>
       <SEOHead
-        title={`Course ${course.number}: ${course.title} | Poker Academy`}
-        description={courseDescription}
+        title={courseSeoTitle || `Course ${course.number}: ${course.title}`.slice(0, 44)}
+        description={courseSeoDescription || courseDescription}
         canonical={`/hub/training/academy/${phase.id}/${course.id}`}
         ogImage={`/api/og/academy-certificate?course=${encodeURIComponent(course.id)}`}
-        jsonLd={learningResourceJsonLd}
+        jsonLd={courseJsonLd || learningResourceJsonLd}
       />
 
       <HubPageShell className="training" maxWidth={activeTab === 'lesson' ? 760 : 1180} header={activeTab === 'lesson' ? null : <UniversalHeader />}>
@@ -841,7 +875,7 @@ export default function AcademyCoursePlayerPage({
           data-training-authority={ACADEMY_PROVENANCE.authority}
         >
           {activeTab === 'lesson' ? (
-            <AcademyReaderHeader>
+            <AcademyReaderHeader courseReference={courseReference}>
               <div ref={setReaderToolsHost} />
               <AcademySpotReport label={activeLessonMeta.title}
                 href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
@@ -1224,6 +1258,7 @@ export default function AcademyCoursePlayerPage({
               </div>
             </div>
           )}
+          {activeTab !== 'lesson' && courseReference}
         </main>
       </HubPageShell>
 
@@ -1246,9 +1281,16 @@ export async function getServerSideProps({ params, res }) {
     res.setHeader('Vary', 'Accept');
   }
 
+  const {
+    buildAcademyCourseSeoTitle,
+    buildPokerAcademyCourseSeoBundle,
+  } = await import('../../../../../src/lib/seo/pokerAcademySeo.mjs');
   const lessonIds = (course.lessons || []).map((l) => l.id);
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
-  const courseVideoSchema = buildCourseVideoSchema(lessonIds);
+  const courseVideoSchema = buildCourseVideoSchema(lessonIds, 'https://smarter.poker', {
+    pagePath: `/hub/training/academy/${phase.id}/${course.id}`,
+  });
+  const seoBundle = buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons, courseVideoSchema);
 
   return {
     props: {
@@ -1256,6 +1298,10 @@ export async function getServerSideProps({ params, res }) {
       initialCourseId: course.id,
       ssrLessons,
       courseVideoSchema,
+      courseSeoTitle: seoBundle?.seoTitle || buildAcademyCourseSeoTitle(course),
+      courseSeoDescription: seoBundle?.seoDescription || '',
+      courseJsonLd: seoBundle?.jsonLd || null,
+      courseSeoSectionData: seoBundle?.sectionData || null,
     },
   };
 }

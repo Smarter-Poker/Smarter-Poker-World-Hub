@@ -670,6 +670,28 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
             <span>Try Felt Lab Free</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
+
+          <Link
+            href="/hub/poker-academy"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 6,
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(74, 222, 128, 0.38)',
+              color: '#86EFAC',
+              fontSize: 13,
+              fontWeight: 800,
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>All 20 Free Courses</span>
+          </Link>
         </div>
       </div>
     </section>

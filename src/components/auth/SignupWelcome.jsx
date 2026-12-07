@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Check, Diamond } from 'lucide-react';
 import styles from './SignupWelcome.module.css';
 
@@ -18,6 +19,9 @@ export default function SignupWelcome({ playerNumber, alias, city, state, onCont
             </div>
             <button type="button" className="bridge-primary" onClick={onVerifyPhone}>Verify Phone And Claim Welcome Package</button>
             <button type="button" className="bridge-link bridge-lobby-link" onClick={onContinue}>Skip For Now And Enter The Club Lobby</button>
+            <Link href="/hub/poker-academy" className="bridge-link bridge-lobby-link" style={{ textAlign: 'center', display: 'block' }}>
+                New To Poker? Start The Free 100-Lesson Poker Academy &amp; 6-Max Felt Lab
+            </Link>
         </div>
     );
 }

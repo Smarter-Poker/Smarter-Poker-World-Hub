@@ -2,9 +2,10 @@
  * AcademySeoGeoAeoSection.jsx
  * ============================================================================
  * Ultra-lean server-rendered SEO, GEO & AEO discovery block for /hub/poker-academy.
- * Receives comparison rows, regional live-cardroom GEO bridges, and AEO FAQs
- * from getServerSideProps so zero static copy bloats the client JS bundle while
- * 100% of the syllabus, comparison table, GEO links, and FAQs render in SSR HTML.
+ * Receives comparison rows, sample Practice Problems, regional live-cardroom GEO
+ * bridges, and AEO FAQs from getServerSideProps so zero static copy bloats the
+ * client JS bundle while 100% of the syllabus, comparison table, sample quiz
+ * problems, Bilingual Lingo bridge, GEO links, and FAQs render in SSR HTML.
  *
  * House style: Title Case, zero em/en dashes, zero $<digit> or ~<digit>.
  * ============================================================================
@@ -18,6 +19,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
   const comparisonRows = data?.comparisonRows || [];
   const regionalLinks = data?.regionalLinks || [];
   const faqs = data?.faqEntries || [];
+  const sampleProblems = data?.sampleProblems || [];
 
   return (
     <section
@@ -58,8 +60,12 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           <Link href="/hub/training/academy/felt-lab" style={{ color: '#38BDF8', fontWeight: 700 }}>
             The Felt Lab Playable 6-Max Coaching Table
           </Link>
-          , A 120+ Term Bilingual English And Spanish Lingo Vault, 316 Server-Graded Exam Questions,
-          And A Verifiable Graduate Diploma With Zero Paywalls And Zero Real-Money Gambling.
+          , The{' '}
+          <Link href="/hub/poker-academy/lingo" style={{ color: '#38BDF8', fontWeight: 700 }}>
+            143-Term Bilingual English And Spanish Poker Lingo Dictionary
+          </Link>
+          , 316 Server-Graded Exam Questions, And A Verifiable Graduate Diploma With Zero Paywalls
+          And Zero Real-Money Gambling.
         </p>
       </div>
 
@@ -132,7 +138,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
             color: '#86DAFF',
           }}
         >
-          Why Poker Academy Is Unique Online, Regional Live Room Guides &amp; Course FAQ
+          Why Poker Academy Is Unique Online, Sample Practice Problems, Regional Guides &amp; FAQ
         </summary>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, paddingTop: 12 }}>
@@ -175,10 +181,41 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
             </div>
           )}
 
+          {sampleProblems.length > 0 && (
+            <div id="academy-practice-problems" style={{ display: 'grid', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#F8FAFC' }}>
+                Sample Server-Graded Practice Problems (1 Per Phase)
+              </h3>
+              {sampleProblems.map((prob) => (
+                <div
+                  key={prob.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    background: '#06101F',
+                    border: '1px solid rgba(74, 222, 128, 0.22)',
+                    display: 'grid',
+                    gap: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
+                    {prob.phaseLabel}
+                  </span>
+                  <strong style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.4 }}>
+                    {prob.question}
+                  </strong>
+                  <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+                    {prob.acceptedAnswer}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
           {regionalLinks.length > 0 && (
             <div style={{ display: 'grid', gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#F8FAFC' }}>
-                Live Cardroom &amp; Regional Poker Readiness Guides
+                Live Cardroom, Bilingual Lingo &amp; Regional Poker Readiness Guides
               </h3>
               <div
                 style={{

@@ -214,6 +214,79 @@ export default function GraduationCertificateCard({
           <span>Public Certificate Page</span>
         </Link>}
 
+        {showStandaloneActions && (
+          <a
+            href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent('Zero-To-Hero Poker Academy Graduate Certificate')}&organizationName=${encodeURIComponent('Smarter.Poker')}&certUrl=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&certId=${encodeURIComponent(String(certificate.code || certificate.verificationCode || ''))}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid rgba(56, 189, 248, 0.5)',
+              background: 'rgba(14, 116, 144, 0.22)',
+              color: '#E0F2FE',
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Add To LinkedIn Profile</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+
+        {showStandaloneActions && (
+          <a
+            href={`https://twitter.com/intent/tweet?text=${encodeURIComponent('I Just Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy! Verify My Diploma Or Take The Course Free:')}&url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 8,
+              border: '1px solid rgba(148,163,184,0.32)',
+              background: 'rgba(255,255,255,0.05)',
+              color: '#E2E8F0',
+              fontWeight: 700,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Share On X</span>
+          </a>
+        )}
+
+        {showStandaloneActions && (
+          <a
+            href={`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&title=${encodeURIComponent('Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 8,
+              border: '1px solid rgba(148,163,184,0.32)',
+              background: 'rgba(255,255,255,0.05)',
+              color: '#E2E8F0',
+              fontWeight: 700,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Share To Reddit</span>
+          </a>
+        )}
+
         <Link
           href={`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`}
           style={{

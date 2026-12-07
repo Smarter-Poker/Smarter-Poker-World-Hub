@@ -298,7 +298,7 @@ export default function PokerHandRankingsPage() {
           <div style={styles.badgeRow}>
             <span style={styles.primaryBadge}>Official 10-Tier Hand Hierarchy</span>
             <span style={styles.cyanBadge}>2,598,960 5-Card &amp; 133,784,560 7-Card Combos</span>
-            <a href="/learn/poker-hand-rankings.md" style={styles.mdBadge}>
+            <a href="/learn/poker-hand-rankings.md" rel="nofollow" style={styles.mdBadge}>
               Raw Markdown (.MD)
             </a>
           </div>
