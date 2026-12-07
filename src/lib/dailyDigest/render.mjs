@@ -1697,11 +1697,11 @@ export function triviaRows(digest) {
         for (const p of Array.isArray(r.real_players) ? r.real_players : []) {
             const how = p.no_show ? 'No-show' : `Out in Round ${fmtInt(p.out_in_round ?? p.rounds_played)}`;
             rows.push([`Player: ${p.name}`, `Rank ${fmtInt(p.final_rank)}, ${fmtNum(p.payout)} Diamonds`,
-                `${how}; ${p.funding === 'promo_treasury' ? 'free first entry' : `${fmtInt(p.entry_fee)} Diamond entry`}`]);
+                `${how}; ${p.seat_ticket === true ? 'Daily seat ticket entry' : p.funding === 'promo_treasury' ? 'free first entry' : `${fmtInt(p.entry_fee)} Diamond entry`}`]);
         }
         const rem = r.reminders || {};
         rows.push(['Reminders', `${fmtInt(rem.push_sent)} Device Pushes, ${fmtInt(rem.emails_sent)} Emails`,
-            `${fmtInt(rem.push_no_device)} entrants had no device for the push${Number(rem.emails_failed) ? `; ${fmtInt(rem.emails_failed)} emails failed` : ''}`]);
+            `${fmtInt(rem.push_no_device)} entrants had no device for the push${Number(rem.emails_failed) ? `; ${fmtInt(rem.emails_failed)} emails failed` : ''}${Number(rem.emails_pending) ? `; ${fmtInt(rem.emails_pending)} emails never finished` : ''}`]);
         for (const x of Array.isArray(r.no_shows) ? r.no_shows : []) {
             rows.push([`No-Show: ${x.name}`, Number(x.amount) ? `${fmtNum(x.amount)} Diamonds Returned` : 'Nothing Returned',
                 x.cause === 'system' ? 'Platform-caused: they tried to open the round' : `Absent; ${String(x.action).replace(/_/g, ' ')}`]);

@@ -70,3 +70,26 @@ test('the hourly guard runs the review and delivers each case as an alert', () =
     assert.match(guard, /const noShowReview = await runNightlyNoShowReview\(supabase\);/);
     assert.match(guard, /if \(noShowReview\.error\) actions\.push/);
 });
+
+// 2026-12-06 audit hardening: an alert is delivered from the durable pending
+// list and stamped only after a good receipt, so an alerts outage delays it
+// instead of losing it; the money and alert steps run before anything that
+// can throw, and a failed step makes the run unhealthy.
+test('no-show alerts stay pending until delivered, worded by cause', () => {
+    const fix = readFileSync(new URL('../supabase/migrations/20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql', import.meta.url), 'utf8');
+    assert.match(fix, /ADD COLUMN IF NOT EXISTS alert_delivered_at timestamptz/);
+    assert.match(fix, /WHERE o\.alert_delivered_at IS NULL\s+AND \(o\.cause = 'system' OR o\.action = 'refund_failed'\)/);
+    assert.match(fix, /ELSE 'missed Round ' \|\| o\.round_number \|\| ' \(no requests\)/);
+    const g = guard;
+    const pendingAt = g.indexOf("supabase.rpc('trivia_nightly_noshow_pending_alerts_v1')");
+    const recordAt = g.indexOf('await record(events.map(', pendingAt);
+    const stampAt = g.indexOf("supabase.rpc('trivia_nightly_noshow_alerts_delivered_v1'", recordAt);
+    assert.ok(pendingAt > 0 && recordAt > pendingAt && stampAt > recordAt, 'read pending, deliver, then stamp');
+    assert.doesNotMatch(g, /data\.events\) \? data\.events : \[\];\n\s+if \(events\.length > 0\) \{\n\s+await record\(events\.map\(e => \(\{\n[\s\S]{0,400}\}\)\)\);\n\s+out\.delivered = events\.length;\n\s+\}\n\s+\} catch/, 'never delivers from the review return');
+    const handlerStart = g.indexOf('async function handler(');
+    const moneyAt = g.indexOf('const noShowReview = await runNightlyNoShowReview(supabase);', handlerStart);
+    const poolAt = g.indexOf('getPoolDepthReport(', handlerStart);
+    assert.ok(moneyAt > handlerStart && moneyAt < poolAt, 'money and alerts run before the pool-depth checks');
+    assert.match(g, /const stepsHealthy = !seatTickets\.error && !noShowReview\.error;/);
+    assert.match(g, /const healthy = poolHealthy && phase3Healthy && stepsHealthy;/);
+});
