@@ -153,6 +153,16 @@ test('the home action follows earned lesson progress for guests and signed-in le
   const [first, second, third] = ALL_LESSONS;
   const lastVisited = { phaseId: first.phaseId, courseId: first.courseId, lessonId: first.id, tab: 'lesson' };
   const guest = previewedLessons => courseContinuation({ signedIn: false, lastVisited, guestProgress: { previewedLessons } });
+  const fresh = courseContinuation({ signedIn: false });
+  assert.equal(fresh.label, 'Start My First Lesson');
+  assert.equal(fresh.lesson.id, first.id);
+  assert.equal(fresh.isFirstLesson, true);
+  assert.equal(guest([]).label, 'Continue Learning');
+  const labOnly = { ...lastVisited, tab: 'lab' };
+  assert.equal(courseContinuation({ signedIn: false, lastVisited: labOnly }).isFirstLesson, true);
+  const afterLab = courseContinuation({ signedIn: false, lastVisited: { ...labOnly, lastReadLessonId: second.id } });
+  assert.equal(afterLab.label, 'Continue Learning');
+  assert.equal(afterLab.lesson.id, second.id);
   assert.match(guest([first.id]).href, /lesson=lesson-1-1-2$/);
   const signIn = guest([first.id, second.id, third.id, 'unknown']);
   assert.equal(signIn.label, 'Sign In To Continue');

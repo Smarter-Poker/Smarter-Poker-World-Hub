@@ -1708,11 +1708,11 @@ const nextConfig = {
         destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
         permanent: true,
       },
-      // Retired GSC 404 reel deep-link query -> canonical Reels feed
+      // Retired GSC 404 reel deep-link query -> canonical Video Library (distinct path avoids Next.js query-preserving self-redirect loop)
       {
         source: '/hub/reels',
         has: [{ type: 'query', key: 'id', value: '40b386e3-2af2-4f67-aa22-ff7791827b6d' }],
-        destination: '/hub/reels',
+        destination: '/hub/video-library',
         permanent: true,
       },
       // Literal Next.js dynamic route placeholders crawled as URLs -> canonical parent directories
@@ -1764,6 +1764,31 @@ const nextConfig = {
       {
         source: '/glossary/:p(\\[term\\]|%5[Bb]term%5[Dd])',
         destination: '/glossary',
+        permanent: true,
+      },
+      {
+        source: '/hub/training/academy/:p(\\[phaseId\\]|%5[Bb]phaseId%5[Dd])/:c(\\[courseId\\]|%5[Bb]courseId%5[Dd])',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/rules/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/rules',
+        permanent: true,
+      },
+      {
+        source: '/poker-rooms/guides/:p(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/poker-rooms/guides',
+        permanent: true,
+      },
+      {
+        source: '/learn/positions/:p(\\[pos\\]|%5[Bb]pos%5[Dd])',
+        destination: '/learn/positions',
+        permanent: true,
+      },
+      {
+        source: '/hub/news/archive/:p(\\[page\\]|%5[Bb]page%5[Dd])',
+        destination: '/hub/news/archive',
         permanent: true,
       },
       {

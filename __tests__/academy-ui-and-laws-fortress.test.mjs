@@ -128,9 +128,10 @@ test('[courseId].js exposes the Mini-Lab tab switcher for unlocked learners, Cou
   const courseSrc = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
   const navSrc = readRel('src/components/training/academy/AcademyCourseNav.jsx');
 
-  assert.match(navSrc, /Academy Home/);
-  assert.match(navSrc, /Felt Lab/);
-  assert.match(navSrc, /Cheat Sheet/);
+  for (const label of ['Home', 'Chapters', 'Videos', 'Practice', 'My Study']) {
+    assert.ok(navSrc.includes(`label: '${label}'`), `Missing Academy menu destination ${label}`);
+  }
+  assert.match(courseSrc, /<AcademyShellHeader activeTab=\{activeTab === 'lab' \? 'practice' : 'chapters'\}/);
 
   assert.match(courseSrc, /Boolean\(effectiveLabId\)\s*&&/);
   assert.match(courseSrc, /role="tablist"\s+aria-label="Course Study And Mini-Lab Mode"/);
@@ -211,7 +212,7 @@ test('PlacementQuizModal, exam/[examId].js, duel/[code].js, ChallengeFriendDuelC
 
   assert.match(examSrc, /saveAcademyProgressCache\(data\.progress,\s*authUser\.id\)/);
 
-  assert.match(duelPageSrc, /<AcademyCourseNav\s+compact\s*\/>/);
+  assert.match(duelPageSrc, /<AcademyShellHeader\s+activeTab="practice"/);
   assert.match(duelPageSrc, /\^SP-D-\[A-Z0-9\]\{4,24\}\$\/i/);
   assert.match(duelPageSrc, /dynamic\(\s*\(\)\s*=>\s*import\([^)]*ChallengeFriendDuelCard/);
 

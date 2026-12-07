@@ -88,6 +88,7 @@ export async function auditExam(page, baseURL, target, count, needPass, seenIds)
 
 export async function auditPlacement(page, baseURL, seen) {
   await page.goto(baseURL + '/hub/poker-academy', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'My Study', exact: true }).tap();
   await page.getByText(/^Review & Warm Up$/i).tap();
   const [blind] = await Promise.all([
     page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/assessment'),
@@ -137,6 +138,7 @@ export async function openWarmupProgress(page, baseURL, auditUserId) {
 export async function auditWarmup(page, baseURL, auditUserId) {
   const progress = await openWarmupProgress(page, baseURL, auditUserId);
   assert.ok(Number.isInteger(progress.summary.dueWarmupCount));
+  await page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'My Study', exact: true }).tap();
   await page.getByText(/^Review & Warm Up$/i).tap();
   const vault = page.locator('#mistake-vault');
   if (!progress.summary.dueWarmupCount) {
@@ -182,6 +184,7 @@ export async function auditWarmup(page, baseURL, auditUserId) {
 
 export async function auditStudyTools(page, baseURL) {
   await page.goto(baseURL + '/hub/poker-academy', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'My Study', exact: true }).tap();
   await page.getByText(/^Glossary & Study Tools$/i).tap();
   await button(page, 'Poker Glossary').tap();
   const glossary = page.getByRole('dialog');

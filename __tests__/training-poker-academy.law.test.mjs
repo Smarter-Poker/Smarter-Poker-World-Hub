@@ -243,7 +243,7 @@ test('course pages keep lessons in order and gate advancement on the check', () 
   const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
-  assert.match(player, /<AcademyCourseNav current="course" compact \/>/);
+  assert.match(player, /<AcademyShellHeader activeTab=\{activeTab === 'lab' \? 'practice' : 'chapters'\}/);
   assert.doesNotMatch(player, /Optional Course Tools And Quizzes|data-academy-spot-lab-bridge|Related Training Games/);
   assert.match(canvas, /completionAction\.saving \|\| selectedQuickIdx !== lesson\.quickCheck\?\.answerIndex/);
   assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);

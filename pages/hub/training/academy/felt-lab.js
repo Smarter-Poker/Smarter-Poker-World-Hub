@@ -17,8 +17,7 @@ import { FOUNDATION_DRILLS } from '../../../../src/lib/academy/foundationPractic
 import { FIRST_TABLE_HOME, firstTableLessonHref } from '../../../../src/lib/academy/firstTablePath.mjs';
 import { useRouter } from 'next/router';
 import styles from '../../../../src/components/training/academy/AcademyActivities.module.css';
-import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
-import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
+import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
 import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -116,11 +115,8 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
             className={`smarterdesign ${styles.page}`}
             style={{ paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}
           >
-            <AcademyCourseNav current="practice" compact />
-            <BankrollImageHeader
-              art="training-hand-lab"
-              title="Practice Table"
-              parent="Poker Academy"
+            <AcademyShellHeader activeTab="practice"
+              pageTitle="Practice Table"
               helpContent={<><p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p><AcademySpotReport label="Practice Table" includeLab /></>}
             />
             {guided ? <FoundationPractice /> : <>

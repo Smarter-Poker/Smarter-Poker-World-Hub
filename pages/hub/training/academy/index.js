@@ -84,11 +84,10 @@ import {
   GOAL_TRACKS,
   getLessonsForDay,
 } from '../../../../src/content/academy/curriculum';
-import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
+import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
 import AcademyCourseDesk from '../../../../src/components/training/academy/AcademyCourseDesk';
 import desk from '../../../../src/components/training/academy/AcademyCourseDesk.module.css';
 import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
-import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import AcademySeoGeoAeoSection from '../../../../src/components/training/academy/AcademySeoGeoAeoSection';
@@ -419,6 +418,35 @@ const PHASE_OUTCOMES = [
   'Read common betting patterns and plan a practice session.',
 ];
 
+const PREVIEW_LESSON_COUNT = ALL_LESSONS.filter(lesson => lesson.previewFree).length;
+const LESSON_PAGES = new Map(ALL_LESSONS.map((lesson, index) => [lesson.id, index + 1]));
+
+const ANCHOR_TABS = {
+  'academy-aeo-summary': 'home',
+  'academy-syllabus-directory-heading': 'home',
+  'academy-faq-section': 'home',
+  'video-library': 'videos',
+  'academy-course-map': 'chapters',
+  'academy-chapter': 'chapters',
+  'roadmap-h': 'chapters',
+  'first-table': 'chapters',
+  'academy-sample-hand': 'practice',
+  'daily-hand-of-the-day': 'practice',
+  'mistake-vault': 'study',
+  'pillars-h': 'study',
+  'first-night-walkthrough': 'study',
+  'grad-bridge-tracker-h': 'study',
+};
+
+function academyTab(query, anchor) {
+  if (Object.hasOwn(ANCHOR_TABS, anchor)) return ANCHOR_TABS[anchor];
+  if (['home', 'chapters', 'videos', 'practice', 'study'].includes(query.tab)) return query.tab;
+  if (query.duel || query.challenge) return 'practice';
+  if (query.tool === 'cheat-sheet' || query.walkthrough === '1') return 'study';
+  if (query.section === 'roadmap') return 'chapters';
+  return 'home';
+}
+
 function StudySection({ title, children, anchors = '', reveal = false }) {
   const [open, setOpen] = useState(false);
   const [visited, setVisited] = useState(false);
@@ -553,6 +581,50 @@ export default function PokerAcademyCommandCenter({
   seoSectionData = null,
 }) {
   const router = useRouter();
+  const [anchor, setAnchor] = useState('');
+  const activeTab = academyTab(router.query, anchor);
+  useEffect(() => {
+    const syncAnchor = () => setAnchor(window.location.hash.slice(1));
+    syncAnchor();
+    window.addEventListener('hashchange', syncAnchor);
+    router.events.on('hashChangeComplete', syncAnchor);
+    return () => {
+      window.removeEventListener('hashchange', syncAnchor);
+      router.events.off('hashChangeComplete', syncAnchor);
+    };
+  }, [router.asPath, router.events]);
+
+  useEffect(() => {
+    if (!anchor || !Object.hasOwn(ANCHOR_TABS, anchor)) return;
+    // Deep links also work on a cold visit, after the tab or lazy module mounts.
+    const scrollToAnchor = () => {
+      const target = document.getElementById(anchor);
+      if (!target) return false;
+      window.dispatchEvent(new CustomEvent('sp-academy-open-anchor', { detail: anchor }));
+      const dialog = target.closest('dialog');
+      if (dialog) {
+        if (!dialog.open) dialog.showModal();
+        // Fragment targets must land below the dialog's sticky title bar.
+        dialog.style.scrollPaddingBlockStart = `${dialog.firstElementChild.offsetHeight + 8}px`;
+        for (let disclosure = target.closest('details'); disclosure; disclosure = disclosure.parentElement?.closest('details')) {
+          disclosure.open = true;
+        }
+      }
+      target.scrollIntoView({ block: 'start' });
+      return true;
+    };
+    if (scrollToAnchor()) return;
+    const observer = new MutationObserver(() => { if (scrollToAnchor()) observer.disconnect(); });
+    const content = document.getElementById('main');
+    if (content) observer.observe(content, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [activeTab, anchor]);
+
+  function selectTab(tab) {
+    const query = tab === 'home' ? {} : { tab };
+    return router.push({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: true });
+  }
+
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [confirmedFirstTable, setConfirmedFirstTable] = useState(null);
@@ -573,6 +645,7 @@ export default function PokerAcademyCommandCenter({
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [guestProgress, setGuestProgress] = useState(null);
   const [lastVisited, setLastVisited] = useState(null);
+  const [readingPlacePending, setReadingPlacePending] = useState(false);
   const [smartSessionOpen, setSmartSessionOpen] = useState(false);
   const [weakestWarmupOpen, setWeakestWarmupOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
@@ -698,7 +771,7 @@ export default function PokerAcademyCommandCenter({
   const handleCloseDuel = useCallback(() => {
     setDuelOpen(false);
     if (queryChallenge || queryDuel || querySeed) {
-      router.replace(router.pathname, undefined, { shallow: true });
+      router.replace({ pathname: router.pathname, query: { tab: 'practice' } }, undefined, { shallow: true });
     }
   }, [queryChallenge, queryDuel, querySeed, router]);
 
@@ -718,6 +791,7 @@ export default function PokerAcademyCommandCenter({
         }
         if (data.userId === user.id) setConfirmedFirstTable(data);
         // Hydrate cross-device study notes, prefs, gradBridge, and exact resume target
+        setReadingPlacePending(true);
         hydrateAcademyStudyNotes({
           authedFetchFn: authedFetch,
           getAccessTokenFn: getAccessToken,
@@ -726,7 +800,7 @@ export default function PokerAcademyCommandCenter({
           if (Array.isArray(hydrated?.gradBridge)) {
             setGradBridgeCompleted(hydrated.gradBridge.filter((id) => ALL_BRIDGE_DRILL_IDS.has(id)));
           }
-        }).catch(() => {});
+        }).catch(() => {}).finally(() => setReadingPlacePending(false));
         // Sync any signed-out guest preview progress into the newly logged-in account
         syncGuestProgressToAccount({
           authedFetchFn: authedFetch,
@@ -910,7 +984,8 @@ export default function PokerAcademyCommandCenter({
   const pillars = progress?.pillars || FIVE_PILLARS.map((p) => ({ ...p, scorePct: 0, lessonsCompleted: 0, lessonsTotal: 20 }));
 
   const nextLesson = progress?.nextLesson || ALL_LESSONS[0];
-  const selectedPhase = ACADEMY_PHASES.find((p) => p.id === activePhaseId) || ACADEMY_PHASES[0];
+  const selectedPhase = ACADEMY_PHASES.find(phase => phase.id === router.query.chapter)
+    || ACADEMY_PHASES.find(phase => phase.id === activePhaseId) || ACADEMY_PHASES[0];
   const selectedTrack = GOAL_TRACKS.find((t) => t.id === goalTrackId) || GOAL_TRACKS[0];
   const activeBridgeDrills =
     goalTrackId === 'mtt' ? MTT_GRADUATE_BRIDGE_DRILLS : GRADUATE_BRIDGE_DRILLS;
@@ -1081,13 +1156,14 @@ export default function PokerAcademyCommandCenter({
     ALL_LESSONS.filter(lesson => lesson.previewFree && guestProgress?.previewedLessons?.includes(lesson.id)).map(lesson => lesson.id)
   ), [authUser?.id, completedSet, guestProgress]);
   function openChapter(phaseId) {
-    setActivePhaseId(phaseId);
-    const map = document.getElementById('academy-course-map');
-    if (map) {
-      map.open = true;
-      map.querySelector('summary')?.focus({ preventScroll: true });
-      map.scrollIntoView({ block: 'start' });
-    }
+    router.push({ pathname: router.pathname, query: { tab: 'chapters', chapter: phaseId } }, undefined, { shallow: true, scroll: false })
+      .then(changed => {
+        if (changed) requestAnimationFrame(() => {
+          const chapter = document.getElementById('academy-chapter-heading');
+          chapter?.focus({ preventScroll: true });
+          chapter?.scrollIntoView({ block: 'nearest' });
+        });
+      });
   }
 
   const continuation = courseContinuation({ signedIn: Boolean(authUser?.id), progress, guestProgress, lastVisited });
@@ -1164,14 +1240,9 @@ export default function PokerAcademyCommandCenter({
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <style dangerouslySetInnerHTML={{ __html: ACADEMY_COMMAND_CSS }} />
         <main id="main" className={`smarterdesign sp-academy-main ${styles.home} ${desk.landing}`} data-training-authority={ACADEMY_PROVENANCE.authority}>
-          <BankrollImageHeader art="training-study-plan" title="Poker Academy" parent="Smarter.Poker" section="poker-academy"
-            className={desk.banner} artwork={{ scene: '/images/academy/graduate-poker-room.webp' }}
-            helpContent={<><p>Start With The Opening Lessons, Reopen Your Saved Place, Or Enter A Page Number To Go Straight To A Lesson. Select A Chapter In Course Overview To Explore Its Courses, Practice Labs And Quiz.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /></>}>
-            <p className={desk.bannerCopy} data-preserve-case="true">{ACADEMY_PHASES.length} Chapters · {ALL_COURSES.length} Courses · {ALL_LESSONS.length} Lessons</p>
-          </BankrollImageHeader>
-          <AcademyCourseDesk continuation={continuation} lastVisited={lastVisited} completed={visibleCredits}
-            signedIn={Boolean(authUser?.id)} loading={loading} hasProgress={Boolean(progress)} highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} />
-          <AcademyCourseNav current="lessons" compact />
+          <AcademyShellHeader activeTab={activeTab} onTabChange={selectTab}
+            counts={{ chapters: ACADEMY_PHASES.length, courses: ALL_COURSES.length, lessons: ALL_LESSONS.length }}
+            helpContent={<><p>Start Your First Lesson Or Continue From Your Saved Place. Browse Chapters, Watch Narrated Guides In Videos, Or Open Practice And My Study.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" />{activeTab === 'home' && <AcademySeoGeoAeoSection data={seoSectionData} />}</>} />
           {isOffline && (
             <div
               role="status"
@@ -1214,7 +1285,7 @@ export default function PokerAcademyCommandCenter({
             </div>
           )}
 
-          {!authUser?.id && guestProgress && (
+          {activeTab === 'study' && !authUser?.id && guestProgress && (
             <div
               role="status"
               style={{
@@ -1268,8 +1339,28 @@ export default function PokerAcademyCommandCenter({
             </div>
           )}
 
-          <details id="academy-course-map" style={{ scrollMarginTop: 96 }} className={`sd-panel ${styles.disclosure}`}>
-            <summary>Browse All 5 Chapters And {totalLessonsCount} Lessons</summary>
+          {activeTab === 'home' && (
+            <>
+              <AcademyCourseDesk continuation={continuation} lastVisited={lastVisited} signedIn={Boolean(authUser?.id)}
+                hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
+                highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} />
+              <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
+                <div className={desk.sampleCards} aria-hidden="true">
+                  <img src="/cards/hearts_a.png" alt="" width="50" height="70" />
+                  <img src="/cards/diamonds_q.png" alt="" width="50" height="70" />
+                </div>
+                <div className={desk.sampleAction}>
+                  <h2 id="academy-home-sample">Play Through A Hand</h2>
+                  <Link className="sd-button" prefetch={false} href={`${router.pathname}?tab=practice#academy-sample-hand`} shallow>
+                    Try A Sample Hand
+                  </Link>
+                </div>
+              </section>
+            </>
+          )}
+
+          {activeTab === 'chapters' && <>
+          <div id="academy-course-map" className={`sd-panel ${desk.directory}`}>
             <section className={styles.plan} aria-labelledby="roadmap-h">
             <div className={styles.planHead}>
               <h2 id="roadmap-h">Your Lesson Map</h2>
@@ -1279,7 +1370,7 @@ export default function PokerAcademyCommandCenter({
               {ACADEMY_PHASES.map((phase, i) => (
                 <button key={phase.id} type="button" className="sd-button"
                   aria-pressed={phase.id === selectedPhase.id} aria-controls="academy-chapter"
-                  onClick={() => setActivePhaseId(phase.id)}>
+                  onClick={() => openChapter(phase.id)}>
                   <small>Chapter {phase.number}</small>
                   {PHASE_NAMES[i]}
                 </button>
@@ -1287,7 +1378,7 @@ export default function PokerAcademyCommandCenter({
             </div>
             <div className={styles.phaseBody} id="academy-chapter">
               <div>
-                <h3>{PHASE_NAMES[selectedPhase.number - 1]}</h3>
+                <h3 id="academy-chapter-heading" tabIndex={-1}>{PHASE_NAMES[selectedPhase.number - 1]}</h3>
                 <p data-preserve-case="true">{selectedPhase.number > highestUnlockedPhase
                   ? 'Preview this chapter now. Pass the previous chapter’s quiz to unlock all its activities.'
                   : PHASE_OUTCOMES[selectedPhase.number - 1]}</p>
@@ -1302,8 +1393,8 @@ export default function PokerAcademyCommandCenter({
               </div>
               <ol className={styles.courseList}>
                 {selectedPhase.courses.map((course) => {
-                  const done = course.lessons.filter(lesson => completedSet.has(lesson.id)).length;
-                  const firstUnfinished = course.lessons.find(lesson => !completedSet.has(lesson.id));
+                  const done = course.lessons.filter(lesson => visibleCredits.has(lesson.id)).length;
+                  const firstUnfinished = course.lessons.find(lesson => !visibleCredits.has(lesson.id));
                   const href = `/hub/training/academy/${selectedPhase.id}/${course.id}`;
                   return (
                     <li key={course.id}>
@@ -1316,6 +1407,18 @@ export default function PokerAcademyCommandCenter({
                         </small></span>
                         {selectedPhase.number > highestUnlockedPhase ? <Lock size={17} aria-label="Preview" /> : <ArrowRight size={17} aria-hidden="true" />}
                       </Link>
+                      <details className={desk.courseLessons}>
+                        <summary>View {course.lessons.length} Lessons</summary>
+                        <ol>{course.lessons.map(lesson => (
+                          <li key={lesson.id}>
+                            <Link href={`${href}?lesson=${lesson.id}`} prefetch={false}>
+                              <small>Page {LESSON_PAGES.get(lesson.id)}</small>
+                              <span>{lesson.title}</span>
+                              {visibleCredits.has(lesson.id) && <CheckCircle2 size={16} aria-label="Completed" />}
+                            </Link>
+                          </li>
+                        ))}</ol>
+                      </details>
                     </li>
                   );
                 })}
@@ -1334,34 +1437,23 @@ export default function PokerAcademyCommandCenter({
               </div>
             </div>
             </section>
-          </details>
-          <section className={`sd-panel ${desk.practice}`} aria-labelledby="academy-sample-hand">
-            <div>
-              <h2 id="academy-sample-hand">Play Through A Hand</h2>
-              <p data-preserve-case="true">Deal Each Street And See How Your Two Cards Play With The Board.</p>
-              <details className={desk.guide}>
-                <summary>Explore The Beginner Guide</summary>
-                <a href="#first-table" onClick={() => window.dispatchEvent(new CustomEvent('sp-academy-open-anchor', { detail: 'first-table' }))}>
-                  Five Skills For Your First Table
-                </a>
-              </details>
-            </div>
-            <AcademyFirstHand fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
-          </section>
+          </div>
           <FirstTablePath signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
-          {/* Verified Graduate Certificate Banner (when graduated) */}
-          {certificate && (
-            <AcademyWidgetErrorBoundary label="Graduation Certificate">
-              <GraduationCertificateCard certificate={certificate} />
-            </AcademyWidgetErrorBoundary>
-          )}
+          </>}
 
-
-          {(progress?.enrollment?.graduatedAt || progress?.summary?.capstonePassed) && (
-            <AcademyGraduateBadge graduatedAt={progress?.enrollment?.graduatedAt} capstonePassed={progress?.summary?.capstonePassed}
-              certificateCode={certificate?.code || progress?.enrollment?.certificateCode || ''} />
-          )}
-          <StudySection title="Practice Hands & Games" anchors="daily-hand-of-the-day" reveal={Boolean(queryDuel || queryChallenge)}>
+          {activeTab === 'practice' && <>
+            <section id="academy-sample-hand" className={`sd-panel ${desk.practice}`} aria-labelledby="academy-sample-title">
+              <div>
+                <h2 id="academy-sample-title">Play Through A Hand</h2>
+                <p>Deal Each Street And See How Your Two Cards Play With The Board.</p>
+              </div>
+              <AcademyFirstHand fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
+            </section>
+          <nav aria-label="More Practice" className={`sd-panel ${desk.tabLinks}`}>
+            <Link href="/hub/training/academy/felt-lab" className="sd-button">Practice Table</Link>
+            <Link href="/hub/training" className="sd-button">Training Games</Link>
+          </nav>
+          <StudySection title="Practice Hands & Games" anchors="daily-hand-of-the-day" reveal>
             <div className={styles.toolRow}>
               <button type="button" className="sd-button" aria-expanded={duelOpen} onClick={() => setDuelOpen(!duelOpen)}>5-Hand Friend Duel</button>
             </div>
@@ -1500,7 +1592,28 @@ export default function PokerAcademyCommandCenter({
           </AcademyWidgetErrorBoundary>
 
           </StudySection>
-          <StudySection title="Review & Warm Up" anchors="mistake-vault pillars-h" reveal={router.query.walkthrough === '1'}>
+          </>}
+          {activeTab === 'study' && <>
+          <section className={`sd-panel ${desk.studyProgress}`} aria-label="My Study Progress">
+            <label htmlFor="academy-course-progress">{authUser?.id ? 'Lessons Completed' : 'Preview Lessons Completed'}</label>
+            {authUser?.id && !progress
+              ? <span role="status">{loading ? 'Loading…' : 'Progress Unavailable'}</span>
+              : <><strong>{visibleCredits.size} / {authUser?.id ? ALL_LESSONS.length : PREVIEW_LESSON_COUNT}</strong>
+                <progress id="academy-course-progress" value={visibleCredits.size} max={authUser?.id ? ALL_LESSONS.length : PREVIEW_LESSON_COUNT} /></>}
+          </section>
+          {/* Verified Graduate Certificate Banner (when graduated) */}
+          {certificate && (
+            <AcademyWidgetErrorBoundary label="Graduation Certificate">
+              <GraduationCertificateCard certificate={certificate} />
+            </AcademyWidgetErrorBoundary>
+          )}
+
+
+          {(progress?.enrollment?.graduatedAt || progress?.summary?.capstonePassed) && (
+            <AcademyGraduateBadge graduatedAt={progress?.enrollment?.graduatedAt} capstonePassed={progress?.summary?.capstonePassed}
+              certificateCode={certificate?.code || progress?.enrollment?.certificateCode || ''} />
+          )}
+          <StudySection title="Review & Warm Up" anchors="mistake-vault pillars-h first-night-walkthrough" reveal={router.query.walkthrough === '1'}>
             <div className={styles.toolRow}>
               <button type="button" className="sd-button" aria-expanded={weakestWarmupOpen} onClick={() => setWeakestWarmupOpen(!weakestWarmupOpen)}>3-Min Weakest-Spot Warmup</button>
               <button type="button" className="sd-button" aria-expanded={smartSessionOpen} onClick={() => setSmartSessionOpen(!smartSessionOpen)}>Start 5-Min Smart Session</button>
@@ -1606,7 +1719,7 @@ export default function PokerAcademyCommandCenter({
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 <a
-                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : '#daily-hand-of-the-day'}
+                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`}
                   style={{
                     padding: 12,
                     borderRadius: 8,
@@ -1724,7 +1837,7 @@ export default function PokerAcademyCommandCenter({
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 <a
-                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : '#daily-hand-of-the-day'}
+                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`}
                   style={{
                     padding: 12,
                     borderRadius: 8,
@@ -2395,10 +2508,9 @@ export default function PokerAcademyCommandCenter({
           </div>
 
           </StudySection>
-          <AcademyWidgetErrorBoundary label="Club Arena Video Library">
-            <AcademyVideoLibrarySection />
-          </AcademyWidgetErrorBoundary>
-          <AcademySeoGeoAeoSection data={seoSectionData} />
+          <nav aria-label="Study Resources" className={`sd-panel ${desk.tabLinks}`}>
+            <Link href="/learn/roadmaps" className="sd-button">Roadmaps</Link>
+          </nav>
           {/* Honest Provenance Footer */}
           <footer
             style={{
@@ -2413,6 +2525,12 @@ export default function PokerAcademyCommandCenter({
           >
             <strong>Curriculum Provenance:</strong> {ACADEMY_PROVENANCE.notice}
           </footer>
+          </>}
+          {activeTab === 'videos' && (
+          <AcademyWidgetErrorBoundary label="Club Arena Video Library">
+            <AcademyVideoLibrarySection />
+          </AcademyWidgetErrorBoundary>
+          )}
         </main>
       </HubPageShell>
 
