@@ -13,13 +13,16 @@ function LessonVideo({ clip }) {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleMediaPlay = (event) => {
-      if (event?.detail?.source === 'tts' && video.current && !video.current.paused) {
+      const source = event?.detail?.source;
+      const slug = event?.detail?.slug;
+      const isCompetingMedia = source === 'tts' || (source === 'video' && slug !== clip.slug);
+      if (isCompetingMedia && video.current && !video.current.paused) {
         video.current.pause();
       }
     };
     window.addEventListener('sp-academy-media-play', handleMediaPlay);
     return () => window.removeEventListener('sp-academy-media-play', handleMediaPlay);
-  }, []);
+  }, [clip.slug]);
 
   const applyPlaybackSpeed = (next) => {
     setSpeed(next);
@@ -48,7 +51,7 @@ function LessonVideo({ clip }) {
         onPlay={() => {
           if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
             window.dispatchEvent(
-              new CustomEvent('sp-academy-media-play', { detail: { source: 'video' } }),
+              new CustomEvent('sp-academy-media-play', { detail: { source: 'video', slug: clip.slug } }),
             );
           }
         }}
@@ -88,7 +91,7 @@ function LessonVideo({ clip }) {
       )}
       <details className={styles.disclosure} open={failed || undefined}>
         <summary>Read The Transcript</summary>
-        {clip.transcript.map(line => <p key={line} data-preserve-case="true">{line}</p>)}
+        {clip.transcript.map((line, idx) => <p key={`${clip.slug}-${idx}`} data-preserve-case="true">{line}</p>)}
       </details>
     </div>
   );
@@ -97,8 +100,13 @@ function LessonVideo({ clip }) {
 export default function AcademyWorkedExample({ lessonId, children }) {
   const clip = clipsByLesson.get(lessonId);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [lessonId]);
+
   return (
-    <details className={styles.disclosure} onToggle={event => {
+    <details key={lessonId} className={styles.disclosure} onToggle={event => {
       if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
     }}>
       {children}
