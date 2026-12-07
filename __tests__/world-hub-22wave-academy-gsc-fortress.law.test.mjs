@@ -84,6 +84,7 @@ function pageRouteExistsOnDisk(urlPath, rewriteSources) {
     const seg = segments[idx];
     const isLast = idx === segments.length - 1;
     const entries = fs.readdirSync(dir, { withFileTypes: true });
+    assert.ok(entries.length > 0, `Expected non-empty route directory: ${dir}`);
 
     if (isLast) {
       for (const ext of exts) {

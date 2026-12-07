@@ -7750,6 +7750,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7779,6 +7780,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7814,6 +7816,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7834,6 +7837,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7862,6 +7866,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7895,6 +7900,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7908,6 +7914,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7926,6 +7933,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
           ]
@@ -7933,6 +7941,7 @@
       },
       "existingTests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+        "__tests__/bottom-nav-clearance.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
       ],
@@ -46105,7 +46114,7 @@
         {
           "element": "link",
           "name": "Smarter.Poker Zero-To-Hero Poker Academy",
-          "line": 118,
+          "line": 116,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -46115,7 +46124,7 @@
         {
           "element": "link",
           "name": "The Felt Lab Playable 6-Max Practice Table",
-          "line": 122,
+          "line": 120,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -46125,7 +46134,7 @@
         {
           "element": "link",
           "name": "Open Free 20-Course Poker Academy",
-          "line": 151,
+          "line": 149,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -46135,7 +46144,7 @@
         {
           "element": "link",
           "name": "Play Free 6-Max Felt Lab Table",
-          "line": 168,
+          "line": 166,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -46145,7 +46154,7 @@
         {
           "element": "link",
           "name": "Explore Advanced GTO Glossary",
-          "line": 186,
+          "line": 184,
           "handler": null,
           "destination": "/glossary",
           "type": null,
@@ -46155,7 +46164,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 292,
+          "line": 290,
           "handler": "() => setDisplayLang(opt.id)",
           "destination": null,
           "type": "button",
@@ -46165,7 +46174,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 338,
+          "line": 336,
           "handler": "() => setSelectedCategory(cat)",
           "destination": null,
           "type": "button",
@@ -46175,7 +46184,7 @@
         {
           "element": "link",
           "name": "Deep-Dive Strategy Entry",
-          "line": 424,
+          "line": 422,
           "handler": null,
           "destination": "`/glossary/${entry.glossarySlug}`",
           "type": null,
@@ -46215,7 +46224,7 @@
       "functions": [
         {
           "name": "PokerAcademyBilingualLingoPage",
-          "line": 38,
+          "line": 37,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -46223,7 +46232,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 493,
+          "line": 491,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -46237,7 +46246,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 324,
+          "line": 322,
           "excerpt": "placeholder=\"Search Any Term In English Or Spanish (Button, Ciega, Nuts, Straddle, ICM...)\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -134666,11 +134675,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:118:1",
+      "id": "pages/hub/training/academy/lingo.js:116:1",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "link",
       "name": "Smarter.Poker Zero-To-Hero Poker Academy",
-      "line": 118,
+      "line": 116,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -134679,11 +134688,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:122:2",
+      "id": "pages/hub/training/academy/lingo.js:120:2",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "link",
       "name": "The Felt Lab Playable 6-Max Practice Table",
-      "line": 122,
+      "line": 120,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -134692,11 +134701,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:151:3",
+      "id": "pages/hub/training/academy/lingo.js:149:3",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "link",
       "name": "Open Free 20-Course Poker Academy",
-      "line": 151,
+      "line": 149,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -134705,11 +134714,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:168:4",
+      "id": "pages/hub/training/academy/lingo.js:166:4",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "link",
       "name": "Play Free 6-Max Felt Lab Table",
-      "line": 168,
+      "line": 166,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -134718,11 +134727,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:186:5",
+      "id": "pages/hub/training/academy/lingo.js:184:5",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "link",
       "name": "Explore Advanced GTO Glossary",
-      "line": 186,
+      "line": 184,
       "handler": null,
       "destination": "/glossary",
       "type": null,
@@ -134731,11 +134740,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:292:6",
+      "id": "pages/hub/training/academy/lingo.js:290:6",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 292,
+      "line": 290,
       "handler": "() => setDisplayLang(opt.id)",
       "destination": null,
       "type": "button",
@@ -134744,11 +134753,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:338:7",
+      "id": "pages/hub/training/academy/lingo.js:336:7",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 338,
+      "line": 336,
       "handler": "() => setSelectedCategory(cat)",
       "destination": null,
       "type": "button",
@@ -134757,11 +134766,11 @@
       "effectRef": "pages/hub/training/academy/lingo.js"
     },
     {
-      "id": "pages/hub/training/academy/lingo.js:424:8",
+      "id": "pages/hub/training/academy/lingo.js:422:8",
       "file": "pages/hub/training/academy/lingo.js",
       "element": "link",
       "name": "Deep-Dive Strategy Entry",
-      "line": 424,
+      "line": 422,
       "handler": null,
       "destination": "`/glossary/${entry.glossarySlug}`",
       "type": null,
@@ -191200,7 +191209,7 @@
       {
         "file": "pages/hub/training/academy/lingo.js",
         "kind": "PLACEHOLDER",
-        "line": 324,
+        "line": 322,
         "excerpt": "placeholder=\"Search Any Term In English Or Spanish (Button, Ciega, Nuts, Straddle, ICM...)\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -196595,7 +196604,7 @@
       {
         "file": "pages/hub/training/academy/lingo.js",
         "name": "PokerAcademyBilingualLingoPage",
-        "line": 38,
+        "line": 37,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -196608,7 +196617,7 @@
       {
         "file": "pages/hub/training/academy/lingo.js",
         "name": "getServerSideProps",
-        "line": 493,
+        "line": 491,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -210235,7 +210244,7 @@
       {
         "file": "pages/hub/training/academy/lingo.js",
         "kind": "PLACEHOLDER",
-        "line": 324,
+        "line": 322,
         "excerpt": "placeholder=\"Search Any Term In English Or Spanish (Button, Ciega, Nuts, Straddle, ICM...)\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -215630,7 +215639,7 @@
       {
         "file": "pages/hub/training/academy/lingo.js",
         "name": "PokerAcademyBilingualLingoPage",
-        "line": 38,
+        "line": 37,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -215643,7 +215652,7 @@
       {
         "file": "pages/hub/training/academy/lingo.js",
         "name": "getServerSideProps",
-        "line": 493,
+        "line": 491,
         "references": 1,
         "exported": true,
         "defaultExport": false,

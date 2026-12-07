@@ -15,7 +15,6 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -63,12 +62,11 @@ export default function PokerAcademyBilingualLingoPage({ lingoJsonLd = null }) {
         canonical="/hub/poker-academy/lingo"
         ogImage={POKER_ACADEMY_LINGO_OG_IMAGE}
         jsonLd={lingoJsonLd}
-      />
-      <Head>
+      >
         <link rel="alternate" hrefLang="en" href={POKER_ACADEMY_LINGO_URL} />
         <link rel="alternate" hrefLang="es" href={`${POKER_ACADEMY_LINGO_URL}#lingo-es-overview`} />
         <link rel="alternate" hrefLang="x-default" href={POKER_ACADEMY_LINGO_URL} />
-      </Head>
+      </SEOHead>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <main
