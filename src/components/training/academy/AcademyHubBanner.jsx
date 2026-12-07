@@ -9,6 +9,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { academyCourseOrder } from '../../../lib/academy/courseOrder.mjs';
 import { GraduationCap } from 'lucide-react';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
@@ -47,7 +48,6 @@ export default function AcademyHubBanner({ authUser }) {
   const completed = progress?.summary?.completedLessonsCount || 0;
   const total = progress?.summary?.totalLessonsCount || 100;
   const pct = progress?.summary?.overallCompletionPct || 0;
-  const currentDay = progress?.enrollment?.currentDay || 1;
   const streakDays = progress?.enrollment?.streakDays || 0;
   const dueWarmupCount = progress?.summary?.dueWarmupCount || 0;
   const feltLabTiersClearedCount = progress?.summary?.feltLabTiersClearedCount || 0;
@@ -61,11 +61,9 @@ export default function AcademyHubBanner({ authUser }) {
   const showWarmupNudge = Boolean(authUser?.id && progress && dueWarmupCount > 0);
   const showStreakNudge = Boolean(authUser?.id && progress && streakDays > 0 && !todayCompleted);
   const graduated = Boolean(progress?.enrollment?.graduatedAt || progress?.summary?.capstonePassed);
-  const nextLesson = progress?.nextLesson || null;
-
-  const resumeHref = !graduated && nextLesson && completed > 0
-    ? `/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`
-    : null;
+  const next = progress && academyCourseOrder(progress.completedLessonIds, progress.bestScoresByTarget).next;
+  // Home restores the specific topic. An earned assessment can be opened directly.
+  const resumeHref = next && next.kind !== 'lesson' && next.kind !== 'complete' ? next.href : null;
 
   return (
     <section className="sd-panel academy-training-entry" aria-labelledby="academy-banner-h"
@@ -78,9 +76,9 @@ export default function AcademyHubBanner({ authUser }) {
       <div className="academy-entry-actions">
         <Link href="/hub/poker-academy" className="sd-button sd-primary">
           <GraduationCap size={22} aria-hidden="true" />
-          {graduated ? 'Open Graduation Hub' : 'Open Poker Academy'}
+          {graduated ? 'Open Graduation Hub' : completed > 0 ? 'Continue Learning' : 'Open Poker Academy'}
         </Link>
-        {resumeHref && <Link href={resumeHref} className="sd-button">Continue Day {currentDay}</Link>}
+        {resumeHref && <Link href={resumeHref} className="sd-button">{next.title}</Link>}
         <Link href="/hub/training/academy/felt-lab" className="sd-button">Practice Table</Link>
       </div>
       {(showWarmupNudge || showStreakNudge || feltLabTiersClearedCount > 0) && (

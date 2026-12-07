@@ -62,7 +62,16 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     });
     expect(res?.status()).toBe(200);
 
-    await expect(page.locator('main').first()).toBeVisible({ timeout: 15000 });
+    const reader = page.locator('article[data-academy-reader]');
+    const pager = reader.getByRole('navigation', { name: 'Lesson pages' });
+    await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
+    await expect(pager.getByRole('button')).toHaveText(['Previous', 'Next']);
+    await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await pager.getByRole('button', { name: 'Next' }).tap();
+    await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await pager.getByRole('button', { name: 'Previous' }).tap();
+    await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
+    await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth

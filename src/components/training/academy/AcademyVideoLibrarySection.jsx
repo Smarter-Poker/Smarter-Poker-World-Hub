@@ -192,7 +192,7 @@ function AcademyClipPlayer({ clip }) {
   );
 }
 
-export default function AcademyVideoLibrarySection() {
+export default function AcademyVideoLibrarySection({ courseOrder } = {}) {
   const [collectionId, setCollectionId] = useState('all');
   const [category, setCategory] = useState('');
   const [openSlug, setOpenSlug] = useState('');
@@ -275,12 +275,12 @@ export default function AcademyVideoLibrarySection() {
                   <div id={`player-${clip.slug}`} className={styles.openGuide}>
                     {clip.subtitle && <p className={styles.subtitle}>{clip.subtitle}</p>}
                     <AcademyClipPlayer clip={clip} />
-                    {lesson && (
+                    {lesson && (courseOrder?.canReadLesson(lesson.id) ? (
                       <Link prefetch={false} className={styles.lessonLink}
                         href={`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`}>
                         Open Lesson · {lesson.title} <ChevronRight size={16} aria-hidden="true" />
                       </Link>
-                    )}
+                    ) : <span className={styles.lessonLink} aria-disabled="true">Lesson Locked · {lesson.title}</span>)}
                   </div>
                 )}
               </article>

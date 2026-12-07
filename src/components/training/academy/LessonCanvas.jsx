@@ -1,22 +1,5 @@
-/**
- * LessonCanvas.jsx
- * ===========================================================================
- * Renders a complete Zero-To-Hero micro-lesson with:
- *   - Real custom deck visuals via Card.tsx
- *   - Real chip denomination visuals via Chip.tsx
- *   - Responsive 6-Max / 9-Max SVG Oval Poker Table diagrams
- *   - Contextual interactive sandboxes across all 5 Phases (13 inline widgets)
- *   - Live math boxes (computed by pokerMath.js)
- *   - Clickable inline definitions from the Academy glossary
- *   - In-lesson bookmarks ("Save To My Study Sheet") & personal 1-sentence takeaways
- *   - Hands-free Web Speech Audio Narrator with 0.85x / 1.0x / 1.25x speed toggle
- *   - Reading Comfort Toggle ("Large / High-Contrast Mode")
- *   - Myth-Buster card, Beginner Trap alert, Winning Habit box
- *   - Ungraded inline Quick Comprehension Check
- * ===========================================================================
- */
-
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -29,7 +12,6 @@ import {
   CheckCircle2,
   Eye,
   Headphones,
-  HelpCircle,
   Lightbulb,
   PenLine,
   Save,
@@ -43,6 +25,9 @@ import AcademyWorkedExample from './AcademyWorkedExample';
 import AcademyFirstHand from './AcademyFirstHand';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
+import reader from './LessonReader.module.css';
+import { buildLessonReaderPages } from './lessonReaderPages.mjs';
+import useLessonReaderProgress from './useLessonReaderProgress';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
 import {
   getLessonFontScale,
@@ -55,7 +40,6 @@ import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
-const AcademyTransferCheck = dynamic(() => import('./AcademyTransferCheck'));
 
 // Chip.tsx draws with framer-motion, and only the few lessons that show chip
 // values render it. Server rendering stays on, so those lessons keep their
@@ -276,27 +260,69 @@ function writeLessonNotesSafe(items) {
   } catch {}
 }
 
-function CardRow({ codes = [], label, fourColorDeck, colorBlindDeck = false }) {
+function ReaderCards({ codes, labels }) {
   if (!codes?.length) return null;
-  return (
-    <div>
-      <strong>{label}</strong>
-      <div className={styles.cards}>
-        {codes.map((code, index) => {
-          const card = code.replace(/^10/, 'T');
-          return (
-            <AcademyLessonCard
-              key={card + index}
-              rank={card[0]}
-              suit={card[1]}
-              fourColorDeck={fourColorDeck}
-              colorBlindDeck={colorBlindDeck}
-            />
-          );
+  return <div className={reader.cards}>{codes.map((code, index) => {
+    const normalized = code.replace(/^10/, 'T');
+    return <div className={reader.card} key={code + index}>
+      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} />
+      {labels?.[index] && <span>{labels[index]}</span>}
+    </div>;
+  })}</div>;
+}
+
+function ReaderIllustration({ page, deckPrefs }) {
+  if (page.diagram === 'card-anatomy') return (
+    <figure className={reader.anatomy} aria-label="Anatomy of the ace of hearts">
+      <AcademyLessonCard rank="A" suit="h" size="medium" {...deckPrefs} />
+      <dl>
+        <div><dt>Rank</dt><dd>A <span>·</span> Ace</dd></div>
+        <div><dt>Suit</dt><dd><b aria-hidden="true">♥</b> <span>·</span> Hearts</dd></div>
+      </dl>
+    </figure>
+  );
+  if (page.cards) {
+    const groups = Array.isArray(page.cards)
+      ? [{ codes: page.cards, labels: page.cardLabels }]
+      : [{ text: 'Your cards', codes: page.cards.hero }, { text: 'Shared cards', codes: page.cards.board },
+          { text: 'Opponent’s cards', codes: page.cards.villain }].filter(group => group.codes?.length);
+    return <figure className={reader.board} aria-label="Cards in this example">
+      {groups.map((group, index) => <div className={reader.cardGroup} key={index}>
+        {group.text && <strong>{group.text}</strong>}
+        <ReaderCards codes={group.codes} labels={group.labels} />
+      </div>)}
+      {page.cards.caption && <figcaption>{page.cards.caption}</figcaption>}
+    </figure>;
+  }
+  if (page.chips?.length) return <figure className={reader.chips} aria-label="Chip values in this example">
+    {page.chips.map((chip, index) => <div key={index}>
+      <Chip denomination={chip.denomination} size="medium" animate={false} />
+      <span>{chip.label}{chip.count != null && <strong> × {chip.count}</strong>}</span>
+    </div>)}
+  </figure>;
+  if (page.tableHighlight) {
+    const { seats, highlightSeats, label, caption } = buildTableHighlightProps(page.tableHighlight);
+    return <figure className={reader.table} aria-label={label || 'Table positions'}>
+      <div className={reader.seats}>
+        {seats.map((seat, index) => {
+          const angle = index * Math.PI * 2 / seats.length + Math.PI / 2;
+          return <span key={seat} className={reader.seat} data-active={highlightSeats.includes(seat)}
+            style={{ left: (50 + 41 * Math.cos(angle)) + '%', top: (50 + 40 * Math.sin(angle)) + '%' }}>{seat}</span>;
         })}
       </div>
-    </div>
-  );
+      {(caption || label) && <figcaption>{caption || label}</figcaption>}
+    </figure>;
+  }
+  if (page.mathBox) return <figure className={reader.calculation}>
+    <strong>{page.mathBox.formula}</strong>
+    {page.mathBox.inputs && <span>{page.mathBox.inputs}</span>}
+    <figcaption>{page.mathBox.result}</figcaption>
+    {page.mathBox.ruleOf4And2 && <span>{page.mathBox.ruleOf4And2}</span>}
+  </figure>;
+  if (page.situation) return <dl className={reader.situation}>
+    {page.situation.map(([label, action]) => <div key={label}><dt>{label}</dt><dd>{action}</dd></div>)}
+  </dl>;
+  return null;
 }
 
 function buildTableHighlightProps(tableHighlight) {
@@ -336,6 +362,18 @@ function buildTableHighlightProps(tableHighlight) {
 export default function LessonCanvas({
   lesson,
   course = null,
+  lessonNumber,
+  totalLessons,
+  readerToolsHost = null,
+  readerPage,
+  onReaderPageChange,
+  readerUserId = null,
+  readerAccountPending = false,
+  readerMaxPage = 1,
+  readerCompleted = false,
+  onReaderPageEarned,
+  onReaderPageVisible,
+  onGuestReaderProofInvalid,
   playlistMode = false,
   onTogglePlaylistMode,
   onLessonView,
@@ -350,10 +388,31 @@ export default function LessonCanvas({
   const haptic = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [lingoLookup, setLingoLookup] = useState(null);
-  const [step, setStep] = useState(0);
-  const [learnSectionIndex, setLearnSectionIndex] = useState(0);
-  const stepRef = useRef(null);
+  const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
+  const [localPage, setLocalPage] = useState(1);
+  const progress = useLessonReaderProgress({
+    lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
+    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+  });
+  const { pageNumber } = progress;
+  const visibleLessonId = lesson?.id;
+  useEffect(() => {
+    if (progress.ready && visibleLessonId) onReaderPageVisible?.(visibleLessonId, pageNumber);
+  }, [visibleLessonId, pageNumber, progress.ready, onReaderPageVisible]);
+  const page = pages[pageNumber - 1];
+  const heading = useRef(null);
+  const previousPage = useRef(pageNumber);
+  const [practiceChoice, setPracticeChoice] = useState(null);
+  const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
+  useEffect(() => {
+    if (pageNumber === previousPage.current) return;
+    previousPage.current = pageNumber;
+    stopSpeechRef.current?.();
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pageNumber]);
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
+  const completing = useRef(false);
   const [activeLingo, setActiveLingo] = useState(null);
   const [speaking, setSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
@@ -370,7 +429,7 @@ export default function LessonCanvas({
   const prevSavedNoteTextRef = useRef('');
 
   const isPlaylistControlled = typeof onTogglePlaylistMode === 'function';
-  const activePlaylistMode = isPlaylistControlled ? Boolean(playlistMode) : localPlaylistMode;
+  const activePlaylistMode = progress.completed && (isPlaylistControlled ? Boolean(playlistMode) : localPlaylistMode);
   const playlistModeRef = useRef(activePlaylistMode);
   const hasNextLessonRef = useRef(Boolean(hasNextLesson));
   const hasPrevLessonRef = useRef(Boolean(hasPrevLesson));
@@ -382,7 +441,7 @@ export default function LessonCanvas({
   const lastAutoPlayedLessonRef = useRef('');
 
   playlistModeRef.current = activePlaylistMode;
-  hasNextLessonRef.current = Boolean(hasNextLesson);
+  hasNextLessonRef.current = progress.completed && Boolean(hasNextLesson);
   hasPrevLessonRef.current = Boolean(hasPrevLesson);
   onRequestNextLessonRef.current = onRequestNextLesson;
   onRequestPrevLessonRef.current = onRequestPrevLesson;
@@ -479,8 +538,9 @@ export default function LessonCanvas({
 
   // Reset per-lesson interactive state & stop narration cleanly whenever lesson changes
   useEffect(() => {
-    setStep(0);
-    setLearnSectionIndex(0);
+    setLocalPage(1);
+    setPracticeChoice(null);
+    setPracticeToolsOpen(false);
     setSelectedQuickIdx(null);
     setActiveLingo(null);
     speechSeqRef.current += 1;
@@ -505,7 +565,7 @@ export default function LessonCanvas({
         }
       } catch {}
     };
-  }, [lesson?.id, lesson?.headline]);
+  }, [lesson?.id, lesson?.headline, readerUserId]);
 
   useEffect(() => {
     if (lesson?.id) onLessonView?.(lesson.id);
@@ -600,21 +660,20 @@ export default function LessonCanvas({
         // Ignore cleanup errors
       }
     };
-  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson]);
+  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson, progress.completed]);
 
-  if (!lesson) return null;
+  if (!lesson || !page) return null;
 
   const lessonId = String(lesson.id || '');
   const fourColorDeck = Boolean(prefs.fourColorDeck);
   const colorBlindDeck = Boolean(prefs?.colorBlindDeck);
-  const activeIdeaIdx = learnSectionIndex;
   const fontScale = getLessonFontScale(prefs.fontSize);
   const fontBump = readingComfort ? 2.5 : 0;
   const fontOffset = (fontScale.body - 15) + fontBump;
   const bodyLineHeight = readingComfort ? Math.max(1.75, fontScale.lineHeight) : fontScale.lineHeight;
   const primaryTextColor = readingComfort ? '#FFFFFF' : '#E2E8F0';
-  const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
   const cardSurfaceBg = readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.72)';
+  const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
 
   function handleToggleFourColorDeck() {
     const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck, colorBlindDeck: false });
@@ -683,6 +742,15 @@ export default function LessonCanvas({
   }
 
   function buildLessonSpeechText() {
+    if (!progress.completed) {
+      const parts = [page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
+      if (page.diagram === 'card-anatomy') parts.push('Rank: ace. Suit: hearts.');
+      if (page.situation) parts.push(...page.situation.flat());
+      if (page.tableHighlight) parts.push(page.tableHighlight.label, page.tableHighlight.note);
+      if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result);
+      if (page.question) parts.push(...page.question.options);
+      return parts.filter(Boolean).join('. ');
+    }
     const parts = [lesson.headline, lesson.summary, lesson.workedExample].filter(Boolean);
     for (const sec of lesson.sections || []) {
       if (sec.heading) parts.push(sec.heading);
@@ -853,14 +921,82 @@ export default function LessonCanvas({
   const trapSaved = isBookmarked('trap');
   const takeawaySaved = isBookmarked('takeaway');
   const proTipSaved = isBookmarked('proTip');
+  function turnPage(number) {
+    setLocalPage(number);
+    onReaderPageChange?.(number);
+  }
+
+  const isCheck = page.kind === 'check';
+  const choice = isCheck ? selectedQuickIdx : practiceChoice;
+  const answer = page.question?.answerIndex;
+  const feedback = page.question?.feedback || page.question?.explanation;
+  const isLast = pageNumber === pages.length;
+  const deckPrefs = { fourColorDeck, colorBlindDeck };
+  const hasIllustration = Boolean(page.diagram || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
+  const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
+
+  const alreadyPassed = pageNumber < progress.frontier || progress.completed;
+  const needsAnswer = page.question && choice !== answer && !alreadyPassed;
+  const nextDisabled = !progress.ready || progress.sending || completionAction?.saving ||
+    Boolean(needsAnswer) || (isLast && !completionAction && !hasNextLesson);
+  async function goNext() {
+    if (nextDisabled || completing.current) return;
+    if (!isLast) {
+      const accepted = await progress.earnPage(pageNumber, page.question ? choice : undefined);
+      if (accepted) turnPage(pageNumber + 1);
+      return;
+    }
+    completing.current = true;
+    try {
+      const receipt = readerUserId ? null : await progress.earnPage(pageNumber, choice, true);
+      if (!readerUserId && !receipt) return;
+      if (completionAction) await completionAction.onSave({
+        page: pageNumber, answerIndex: choice, ...(receipt ? { guestProof: receipt.guestProof } : {}),
+      });
+      else if (hasNextLesson) onRequestNextLesson?.();
+    } finally {
+      completing.current = false;
+    }
+  }
+
   return (
-    <article className={styles.reader}>
-      <header className="sd-panel">
-        <small>Lesson {lessonId.split('-').at(-1)} · {lesson.durationMin || 4} Min</small>
-        <h2>{lesson.headline}</h2>
-        <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
-          {renderTextWithCardPills(lesson.summary, fourColorDeck, 'summary', colorBlindDeck)}
-        </p>
+    <article className={reader.reader} data-academy-reader="" data-preserve-case="true" data-reading-comfort={readingComfort || undefined}
+      style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) + 'px',
+        '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
+      <section className={reader.screen} data-reader-screen={page.kind} aria-labelledby="academy-topic">
+        {lessonNumber && <p className={reader.number}>Lesson {lessonNumber} Of {totalLessons}</p>}
+        <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.title, 'topic-title')}</h1>
+        {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
+        {page.blocks?.map((block, index) => block.type === 'bullet'
+          ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
+          : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
+        {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} />}
+
+        {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
+          {page.question.options.map((option, index) => <button key={index} type="button" data-training-raw-control="true"
+            aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
+            onClick={() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)}>
+            {renderText(option, 'option-' + index)}
+          </button>)}
+        </div>}
+        {page.question && choice !== null && <p role="status" className={reader.feedback}>
+          <strong>{choice === answer ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>{renderText(feedback, 'feedback')}
+        </p>}
+        {progress.error && <p role="status" className={reader.feedback}>{progress.error}</p>}
+        {isLast && completionAction?.status && <p role="status" className={reader.feedback}>{completionAction.status}</p>}
+      </section>
+      <nav aria-label="Lesson pages" className={reader.turns}>
+        <button type="button" data-training-raw-control="true" disabled={progress.sending || (pageNumber === 1 && !hasPrevLesson)}
+          onClick={() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')}>
+          <ArrowLeft size={18} aria-hidden="true" /> Previous
+        </button>
+        <button type="button" data-training-raw-control="true"
+          disabled={nextDisabled}
+          aria-busy={progress.sending || (isLast && completionAction?.saving) || undefined} onClick={goNext}>
+          Next <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </nav>
+      {readerToolsHost && createPortal(<div className={reader.tools} data-preserve-case="true">
         <details className={styles.disclosure}>
           <summary>Reading &amp; Audio Settings</summary>
           <div
@@ -981,9 +1117,9 @@ export default function LessonCanvas({
                   }}
                 >
                   {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
-                  <span>{speaking ? 'Stop Audio' : 'Listen To Lesson'}</span>
+                  <span>{speaking ? 'Stop Audio' : progress.completed ? 'Listen To Lesson' : 'Listen To This Page'}</span>
                 </button>
-                <button
+                {progress.completed && <button
                   type="button"
                   onClick={handleToggleAudioPlaylist}
                   aria-pressed={activePlaylistMode}
@@ -1009,7 +1145,7 @@ export default function LessonCanvas({
                 >
                   <Headphones size={14} aria-hidden="true" />
                   <span>{activePlaylistMode ? 'Course Audio Playlist: On' : 'Course Audio Playlist'}</span>
-                </button>
+                </button>}
                 <div
                   role="group"
                   aria-label="Audio Playback Speed"
@@ -1045,231 +1181,14 @@ export default function LessonCanvas({
             )}
           </div>
         </details>
-      </header>
-      <div ref={stepRef} className={styles.stepBody} tabIndex={-1} aria-label="Lesson activities">
-        <div className={styles.controls} role="group" aria-label="Lesson steps">
-          {['Learn', 'Practice', 'Check'].map((name, index) => (
-            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} disabled={index > step} onClick={() => setStep(index)}>
-              <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
-              <span>{name}</span>
-            </button>
-          ))}
-        </div>
-        <div className={styles.stepBody} key={step}>
-      {step === 0 && <>
-      {(lesson.sections || []).length > 1 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            padding: '8px 12px',
-            borderRadius: 8,
-            background: 'rgba(6, 16, 31, 0.78)',
-            border: '1px solid rgba(0, 212, 255, 0.24)',
-          }}
-        >
-          <p aria-live="polite" style={{ margin: 0, color: '#bdd0e2', fontSize: 13, fontWeight: 700 }}>
-            Idea {activeIdeaIdx + 1} Of {(lesson.sections || []).length}
-          </p>
-          <div
-            role="group"
-            aria-label="Lesson Idea Navigation"
-            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}
-          >
-            <button
-              type="button"
-              className="sd-button"
-              disabled={activeIdeaIdx === 0}
-              onClick={() => setLearnSectionIndex((i) => Math.max(0, i - 1))}
-              style={{
-                minHeight: 44,
-                padding: '0 12px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                cursor: activeIdeaIdx === 0 ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Previous Idea</span>
-            </button>
 
-            {(lesson.sections || []).map((secItem, sIdx) => {
-              const isCurrentIdea = sIdx === activeIdeaIdx;
-              return (
-                <button
-                  key={`idea-pill-${sIdx}`}
-                  type="button"
-                  aria-label={`Idea ${sIdx + 1}: ${secItem.heading || `Step ${sIdx + 1}`}`}
-                  aria-current={isCurrentIdea ? 'step' : undefined}
-                  aria-pressed={isCurrentIdea}
-                  onClick={() => setLearnSectionIndex(sIdx)}
-                  style={{
-                    minWidth: 44,
-                    minHeight: 44,
-                    padding: '0 8px',
-                    borderRadius: 6,
-                    border: isCurrentIdea
-                      ? '1px solid #00D4FF'
-                      : '1px solid rgba(148, 163, 184, 0.26)',
-                    background: isCurrentIdea
-                      ? 'rgba(0, 212, 255, 0.2)'
-                      : 'rgba(15, 23, 42, 0.7)',
-                    color: isCurrentIdea ? '#F8FAFC' : '#CBD5E1',
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {sIdx + 1}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {lesson.workedExample && (lesson.sections || []).length > 0 && (
-        <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
-          <summary>Optional: See One More Example</summary>
-          <section className={styles.example}>
-            <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
-              {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example', colorBlindDeck)}
-            </p>
-          </section>
-        </AcademyWorkedExample>
-      )}
-      {lesson.workedExample && (lesson.sections || []).length === 0 && (
-        <section className={styles.example}>
-          <h3>At The Table</h3>
-          <p data-preserve-case="true" style={{ fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
-            {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example', colorBlindDeck)}
-          </p>
-        </section>
-      )}
-      {/* Rich Lesson Sections */}
-      {(lesson.sections || []).map((section, idx) => (idx === learnSectionIndex && (section.cards || section.chips?.length || section.tableHighlight || section.mathBox || section.paragraphs?.length || section.bullets?.length)) && (
-        <section
-          key={idx}
-          className={`sd-panel ${styles.ideaSection}`}
-          style={readingComfort ? { background: cardSurfaceBg } : undefined}
-        >
-          <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
-
-          {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
-            <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, color: secondaryTextColor, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
-              <InlineLingoHighlighter text={paragraph} maxHighlights={2} concise
-                renderText={(value) => renderTextWithCardPills(value, fourColorDeck, `p-${idx}-${paragraphIndex}`, colorBlindDeck)} />
-            </p>
-          ))}
-
-          {Array.isArray(section.bullets) && section.bullets.length > 0 && (
-            <ul
-              data-preserve-case="true"
-              style={{
-                margin: 0,
-                padding: '10px 14px 10px 30px',
-                borderRadius: 6,
-                background: readingComfort ? '#040D18' : 'rgba(6, 16, 31, 0.72)',
-                border: '1px solid rgba(0, 212, 255, 0.22)',
-                display: 'grid',
-                gap: 6,
-                fontSize: Math.max(13.5, fontScale.body - 0.5) + fontBump,
-                lineHeight: bodyLineHeight,
-                color: primaryTextColor,
-              }}
-            >
-              {section.bullets.slice(0, 3).map((b, bIdx) => (
-                <li key={bIdx}>
-                  {renderTextWithCardPills(b, fourColorDeck, `idea-bul-${idx}-${bIdx}`, colorBlindDeck)}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {lessonId === 'lesson-1-1-2' && idx === 0 ? (
-            <AcademyFirstHand fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />
-          ) : section.cards && (
-            <figure className={styles.figure}>
-              {Array.isArray(section.cards) ? (
-                <CardRow codes={section.cards} label="Cards In This Example" fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />
-              ) : (
-                <>
-                  <CardRow codes={section.cards.hero} label="Your Cards" fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />
-                  <CardRow codes={section.cards.board} label="Shared Cards" fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />
-                  <CardRow codes={section.cards.villain} label="Opponent’s Cards" fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} />
-                  {section.cards.caption && <figcaption data-preserve-case="true">{renderTextWithCardPills(section.cards.caption, fourColorDeck, `cap-${idx}`, colorBlindDeck)}</figcaption>}
-                </>
-              )}
-            </figure>
-          )}
-
-          {Array.isArray(section.chips) && section.chips.length > 0 && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(6, 16, 31, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.18)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 16,
-                alignItems: 'center',
-              }}
-            >
-              {section.chips.map((c, cIdx) => (
-                <div key={cIdx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Chip denomination={c.denomination} size="medium" animate={false} />
-                  <div style={{ fontSize: 12.5 + fontOffset }}>
-                    <strong style={{ color: '#F8FAFC', display: 'block' }}>{c.label}</strong>
-                    {c.count != null && <span style={{ color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>X {countLabel(c.count, 'Chip')}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {section.tableHighlight && (
-            <AcademyWidgetErrorBoundary label="Interactive Poker Table Diagram">
-              <SvgOvalPokerTable {...buildTableHighlightProps(section.tableHighlight)} />
-            </AcademyWidgetErrorBoundary>
-          )}
-
-          {section.mathBox && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.08)',
-                border: '1px solid rgba(74, 222, 128, 0.35)',
-                display: 'grid',
-                gap: 6,
-                fontSize: 13.5 + fontOffset,
-                lineHeight: bodyLineHeight,
-              }}
-            >
-              <strong style={{ color: '#4ADE80' }}>{section.mathBox.formula}</strong>
-              {section.mathBox.inputs && (
-                <div style={{ color: secondaryTextColor }}>
-                  {renderTextWithCardPills(section.mathBox.inputs, fourColorDeck, `math-in-${idx}`, colorBlindDeck)}
-                </div>
-              )}
-              <div style={{ color: '#FFFFFF', fontWeight: 700 }}>
-                {renderTextWithCardPills(section.mathBox.result, fourColorDeck, `math-res-${idx}`, colorBlindDeck)}
-              </div>
-              {section.mathBox.ruleOf4And2 && (
-                <div style={{ fontSize: 12.5 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>
-                  {renderTextWithCardPills(section.mathBox.ruleOf4And2, fourColorDeck, `math-r42-${idx}`, colorBlindDeck)}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-      ))}
+      {progress.completed && <>
+      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
+        <summary>Worked Example &amp; Video</summary>
+        <p>{renderText(lesson.workedExample, 'worked-example')}</p>
+      </AcademyWorkedExample>}
       <details className={styles.disclosure}>
-        <summary>Optional: Read The Full Lesson</summary>
+        <summary>Full Lesson Text</summary>
         <div className={styles.content}>
           {(lesson.sections || []).map((section, idx) => (
             <section key={idx} className={styles.content}>
@@ -1293,9 +1212,14 @@ export default function LessonCanvas({
           ))}
         </div>
       </details>
-
-      </>}
-      {step === 1 && <>
+      <details className={styles.disclosure} onToggle={event => {
+        if (event.currentTarget === event.target) setPracticeToolsOpen(event.currentTarget.open);
+      }}>
+        <summary>Practice Tools</summary>
+        {practiceToolsOpen && <div aria-label="Lesson activities" className={styles.content}>
+          {lessonId === 'lesson-1-1-2' && <AcademyFirstHand {...deckPrefs} />}
+          {(lesson.sections || []).filter(section => section.tableHighlight).map((section, index) =>
+            <SvgOvalPokerTable key={index} {...buildTableHighlightProps(section.tableHighlight)} />)}
       {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
           query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
@@ -1436,82 +1360,14 @@ export default function LessonCanvas({
         </AcademyWidgetErrorBoundary>
       )}
 
+
+        </div>}
+      </details>
       </>}
-      {step === 2 && <>
-      {/* Ungraded Quick Check */}
-      {lesson.quickCheck && (
-        <div style={{ padding: 16, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 8 }}>
-            <HelpCircle size={15} aria-hidden="true" /> Try It Yourself
-          </div>
-          <p data-preserve-case="true" style={{ margin: '0 0 10px', fontSize: 14 + fontOffset, lineHeight: bodyLineHeight, fontWeight: 700, color: '#FFFFFF' }}>
-            {renderTextWithCardPills(lesson.quickCheck.prompt, fourColorDeck, 'qc-prompt', colorBlindDeck)}
-          </p>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {(lesson.quickCheck.options || []).map((opt, idx) => {
-              const chosen = selectedQuickIdx === idx;
-              const isAnswer = idx === lesson.quickCheck.answerIndex;
-              const showState = selectedQuickIdx !== null;
-              let border = '1px solid rgba(148,163,184,0.22)';
-              let bg = 'rgba(255,255,255,0.03)';
-              if (showState && isAnswer) {
-                border = '1px solid #4ADE80';
-                bg = 'rgba(74, 222, 128, 0.14)';
-              } else if (showState && chosen && !isAnswer) {
-                border = '1px solid #F87171';
-                bg = 'rgba(248, 113, 113, 0.14)';
-              }
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  aria-pressed={chosen}
-                  onClick={() => handleSelectQuick(idx)}
-                  style={{
-                    minHeight: 44,
-                    padding: '10px 14px',
-                    borderRadius: 8,
-                    border,
-                    background: bg,
-                    color: '#FFFFFF',
-                    fontSize: 13.5 + fontOffset,
-                    lineHeight: bodyLineHeight,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showState && isAnswer && <strong>Correct Answer · </strong>}
-                  {renderTextWithCardPills(opt, fourColorDeck, `qc-opt-${idx}`, colorBlindDeck)}
-                </button>
-              );
-            })}
-          </div>
-          {selectedQuickIdx !== null && (
-            <div role="status" data-preserve-case="true" className={styles.feedback}>
-              <strong>{selectedQuickIdx === lesson.quickCheck.answerIndex ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>
-              <span>{renderTextWithCardPills(lesson.quickCheck.feedback, fourColorDeck, 'qc-fb', colorBlindDeck)}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {completionAction && (
-        <div className={styles.pathSave}>
-          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose The Correct Answer Above To Continue.</p>}
-          <button type="button" className="sd-button sd-primary" disabled={completionAction.saving || selectedQuickIdx !== lesson.quickCheck?.answerIndex} onClick={completionAction.onSave}>
-            {completionAction.saving ? 'Saving…' : completionAction.label}
-          </button>
-          {completionAction.status && <p role="status">{completionAction.status}</p>}
-        </div>
-      )}
-
-      {selectedQuickIdx !== null && selectedQuickIdx !== lesson.quickCheck?.answerIndex && (
-        <AcademyTransferCheck key={lesson.id} lessonId={lesson.id} />
-      )}
-
       <details className={styles.disclosure}>
-        <summary>Review Tips &amp; My Notes</summary>
+        <summary>{progress.completed ? 'Review Tips & My Notes' : 'My Notes'}</summary>
         <div className={styles.content}>
+      {progress.completed && <>
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {lesson.mythBuster && (
@@ -1694,6 +1550,7 @@ export default function LessonCanvas({
         </div>
       )}
 
+      </>}
       {/* Personal 1-Sentence Lesson Takeaway Scratchpad */}
       <section
         aria-label="My 1-Sentence Lesson Takeaway"
@@ -1820,25 +1677,7 @@ export default function LessonCanvas({
       </section>
         </div>
       </details>
-      </>}
-      {step < 2 && (
-        <button className={`sd-button sd-primary ${styles.next}`} type="button" onClick={() => {
-          const sectionCount = (lesson.sections || []).length;
-          if (step === 0 && learnSectionIndex + 1 < sectionCount) {
-            setLearnSectionIndex((index) => index + 1);
-          } else {
-            setStep(step + 1);
-          }
-          stepRef.current?.focus();
-          stepRef.current?.scrollIntoView({ block: 'start' });
-        }}>
-          {step === 0 && learnSectionIndex + 1 < (lesson.sections || []).length
-            ? 'Next Idea'
-            : step === 0 ? 'Try The Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      )}
-        </div>
-      </div>
+      </div>, readerToolsHost)}
     </article>
   );
 }

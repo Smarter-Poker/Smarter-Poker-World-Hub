@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -53,13 +54,40 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(jump).toContainText('Chapter 5');
   await input.fill('2');
   await expect(jump).toContainText('How a Hand Is Won');
+  await expect(jump.getByRole('button', { name: 'Go', exact: true })).toBeDisabled();
+  await input.press('Enter');
+  await expect(page).toHaveURL(/\/hub\/poker-academy$/);
+  await page.getByRole('link', { name: 'Start My First Lesson' }).click();
+  const next = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next' });
+  for (let step = 2; step <= 4; step++) {
+    await next.click();
+    await expect(page).toHaveURL(new RegExp('step=' + step + '$'));
+  }
+  await page.locator('[data-reader-screen="practice"]').getByRole('button', { name: 'Neither' }).click();
+  await next.click();
+  const check = getLessonContent('lesson-1-1-1').quickCheck;
+  await page.locator('[data-reader-screen="check"] button[aria-pressed]').nth(check.answerIndex).click();
+  await next.click();
+  await expect(page).toHaveURL(/lesson=lesson-1-1-2$/);
+  await page.goto('/hub/poker-academy');
+  await input.fill('2');
+  await expect(jump.getByRole('button', { name: 'Go', exact: true })).toBeEnabled();
   await input.press('Enter');
   await expect(page).toHaveURL(/course-1-1\?lesson=lesson-1-1-2$/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').lessonId)).toBe('lesson-1-1-2');
+  const pager = page.getByRole('navigation', { name: 'Lesson pages' });
+  await pager.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page).toHaveURL(/lesson=lesson-1-1-2&step=2$/);
+  const topic = await page.locator('article[data-academy-reader] h1').innerText();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').readerPage)).toBe(2);
   await page.goto('/hub/poker-academy');
   await expect(page.getByRole('heading', { name: /^How A Hand Is Won$/i })).toBeVisible();
   await expect(page.getByText(/Page 2 Of 100/i).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Continue Learning' })).toHaveAttribute('href', /lesson=lesson-1-1-2$/);
+  const resume = page.getByRole('link', { name: 'Continue Learning' });
+  await expect(resume).toHaveAttribute('href', /lesson=lesson-1-1-2&step=2$/);
+  await resume.click();
+  await expect(page.locator('article[data-academy-reader] h1')).toHaveText(topic);
+  await page.goto('/hub/poker-academy');
   await page.getByRole('region', { name: 'Course Overview' }).getByRole('button', { name: /After The Flop/i }).click();
   await expect(page.locator('#academy-chapter h3')).toHaveText('After The Flop');
 });

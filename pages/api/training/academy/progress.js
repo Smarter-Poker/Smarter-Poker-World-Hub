@@ -30,6 +30,7 @@ import {
   summarizeAcademyLabRuns,
 } from '../../../../src/lib/academy/academyEngine.server.js';
 
+import { isCurriculumAttempt, loadPassedTargets, loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
 let _supabase = null;
@@ -52,34 +53,7 @@ function isTableMissing(err) {
 }
 
 export async function loadAcademyProgressSnapshot(supabase, userId) {
-  let { data: enrollment, error: enrollErr } = await supabase
-    .from('academy_enrollments')
-    .select(ACADEMY_ENROLLMENT_COLUMNS)
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (enrollErr) throw enrollErr;
-
-  if (!enrollment) {
-    const { data: inserted, error: insertErr } = await supabase
-      .from('academy_enrollments')
-      .upsert(
-        {
-          user_id: userId,
-          current_phase: 1,
-          current_day: 1,
-          highest_unlocked_phase: 1,
-          goal_track: 'live_cash',
-          streak_shields: 1,
-        },
-        { onConflict: 'user_id' }
-      )
-      .select(ACADEMY_ENROLLMENT_COLUMNS)
-      .maybeSingle();
-    if (insertErr) throw insertErr;
-    enrollment = inserted;
-  }
-
+  const enrollment = await loadReaderEnrollment(supabase, userId, ACADEMY_ENROLLMENT_COLUMNS);
   const snapshotNow = new Date();
   const snapshotNowIso = snapshotNow.toISOString();
 
@@ -94,7 +68,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   ] = await Promise.all([
     supabase
       .from('academy_lesson_progress')
-      .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
+      .select('phase_id, course_id, lesson_id, status, reader_page, lab_completed, completed_at')
       .eq('user_id', userId),
     supabase
       .from('academy_assessment_attempts')
@@ -182,8 +156,9 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   const recentAttemptsAll = recentAttemptsRes.data || [];
   const bestScoresByTarget = {};
   for (const row of [...coreAttempts, ...recentAttemptsAll]) {
+    if (/^(course-|phase-|capstone$)/.test(row.target_id) && !isCurriculumAttempt(row)) continue;
     const prev = bestScoresByTarget[row.target_id];
-    if (!prev || row.score_pct > prev.scorePct || (row.passed && !prev.passed)) {
+    if (!prev || (Boolean(row.passed) === prev.passed && row.score_pct > prev.scorePct) || (row.passed && !prev.passed)) {
       bestScoresByTarget[row.target_id] = {
         assessmentType: row.assessment_type,
         targetId: row.target_id,
@@ -196,6 +171,12 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     }
   }
 
+  if (coreAttempts.length === 500) {
+    const passed = await loadPassedTargets(supabase, userId);
+    for (const target of Object.keys(passed)) {
+      bestScoresByTarget[target] = { ...bestScoresByTarget[target], targetId: target, passed: true };
+    }
+  }
   const pillars = computeFivePillarReadiness({ completedLessonIds, bestScoresByTarget });
   const nextLesson = computeNextRecommendedLesson({
     completedLessonIds,
@@ -256,6 +237,8 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       feltLabChampion: labSummary.feltLabChampion,
     },
     completedLessonIds: [...completedLessonIds],
+    readerPages: Object.fromEntries(lessonRows.filter(row => row.status === 'in_progress')
+      .map(row => [row.lesson_id, row.reader_page || 1])),
     completedLabCourseIds: [...completedLabCourseIds],
     completedCourseLabs,
     bestScoresByTarget,

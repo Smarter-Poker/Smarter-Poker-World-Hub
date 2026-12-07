@@ -149,7 +149,7 @@ test('a lost endless-practice receipt can be recovered only by its owner with id
 
 test('the home action follows earned lesson progress for guests and signed-in learners', async () => {
   const { courseContinuation } = await import('../src/lib/academy/courseContinuation.mjs');
-  const { ALL_LESSONS } = await import('../src/content/academy/curriculum.js');
+  const { ALL_LESSONS, ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
   const [first, second, third] = ALL_LESSONS;
   const lastVisited = { phaseId: first.phaseId, courseId: first.courseId, lessonId: first.id, tab: 'lesson' };
   const guest = previewedLessons => courseContinuation({ signedIn: false, lastVisited, guestProgress: { previewedLessons } });
@@ -161,8 +161,8 @@ test('the home action follows earned lesson progress for guests and signed-in le
   const labOnly = { ...lastVisited, tab: 'lab' };
   assert.equal(courseContinuation({ signedIn: false, lastVisited: labOnly }).isFirstLesson, true);
   const afterLab = courseContinuation({ signedIn: false, lastVisited: { ...labOnly, lastReadLessonId: second.id } });
-  assert.equal(afterLab.label, 'Continue Learning');
-  assert.equal(afterLab.lesson.id, second.id);
+  assert.equal(afterLab.label, 'Start My First Lesson');
+  assert.equal(afterLab.lesson.id, first.id);
   assert.match(guest([first.id]).href, /lesson=lesson-1-1-2$/);
   const signIn = guest([first.id, second.id, third.id, 'unknown']);
   assert.equal(signIn.label, 'Sign In To Continue');
@@ -175,11 +175,77 @@ test('the home action follows earned lesson progress for guests and signed-in le
   const next = signed([first.id]);
   assert.match(next.href, /lesson=lesson-1-1-2$/);
   assert.ok(next.copy.includes(second.title));
-  assert.match(signed(ALL_LESSONS.filter(item => item.phaseNumber === 1).map(item => item.id)).href, /exam\/phase-1$/);
+  const firstChapterIds = ALL_LESSONS.filter(item => item.phaseNumber === 1).map(item => item.id);
+  const passedCourses = Object.fromEntries(ACADEMY_PHASES.flatMap(phase => phase.courses.map(course => [course.id, { passed: true }])));
+  assert.match(signed(firstChapterIds).href, /exam\/course-1-1$/);
+  assert.match(signed(firstChapterIds, { bestScoresByTarget: passedCourses }).href, /exam\/phase-1$/);
   const allIds = ALL_LESSONS.map(item => item.id);
-  const phaseFive = { enrollment: { highestUnlockedPhase: 5 }, bestScoresByTarget: { 'phase-5': { passed: true } } };
-  assert.match(signed(allIds, phaseFive).href, /exam\/capstone$/);
-  const graduate = signed(allIds, { ...phaseFive, summary: { capstonePassed: true } });
+  const priorExams = { ...passedCourses, ...Object.fromEntries(ACADEMY_PHASES.map(phase => [phase.examId, { passed: true }])) };
+  assert.match(signed(allIds, { bestScoresByTarget: priorExams }).href, /exam\/capstone$/);
+  const graduate = signed(allIds, { bestScoresByTarget: { ...priorExams, capstone: { passed: true } } });
   assert.equal(graduate.title, 'Poker Academy Complete');
   assert.match(graduate.href, /lesson=lesson-1-1-1$/);
+});
+
+test('Home remembers the exact unfinished teaching page across lab visits and older bookmarks', async t => {
+  const { loadLastVisited, saveLastVisited } = await import('../src/lib/academy/academyPrefs.js');
+  const { courseContinuation } = await import('../src/lib/academy/courseContinuation.mjs');
+  const { ALL_LESSONS } = await import('../src/content/academy/curriculum.js');
+  const [first, second] = ALL_LESSONS;
+  const storage = storageFixture(t);
+  const guestKey = 'guest-reading', memberKey = 'member-reading';
+  const visit = { phaseId: first.phaseId, courseId: first.courseId, lessonId: first.id, tab: 'lesson' };
+  const resume = (key, extra) => courseContinuation({ signedIn: false, ...extra, lastVisited: loadLastVisited(key) });
+
+  storage.setItem(guestKey, JSON.stringify(visit));
+  assert.match(resume(guestKey).href, /lesson=lesson-1-1-1$/);
+  saveLastVisited({ ...visit, readerPage: 3 }, guestKey);
+  saveLastVisited({ ...visit, lessonId: second.id, readerPage: 2 }, memberKey);
+  assert.match(resume(guestKey).href, /lesson=lesson-1-1-1&step=3$/);
+  assert.match(resume(memberKey, { signedIn: true, progress: { completedLessonIds: [first.id], readerPages: { [second.id]: 2 } } }).href, /lesson=lesson-1-1-2&step=2$/);
+
+  for (const labId of ['chip-stack-speed', 'felt-lab']) {
+    saveLastVisited({ ...visit, lessonId: second.id, tab: 'lab', labId }, guestKey);
+    assert.match(resume(guestKey).href, /lesson=lesson-1-1-1&step=3$/);
+  }
+  const completed = resume(guestKey, { guestProgress: { previewedLessons: [first.id] } });
+  assert.match(completed.href, /lesson=lesson-1-1-2$/);
+  assert.match(resume(memberKey, { signedIn: true, progress: { completedLessonIds: [first.id], readerPages: { [second.id]: 2 } } }).href, /lesson=lesson-1-1-2&step=2$/);
+});
+
+test('all lessons and assessments open in order, preserve adjacent review and stop at the first missing credit', async () => {
+  const { academyCourseOrder } = await import('../src/lib/academy/courseOrder.mjs');
+  const { courseContinuation } = await import('../src/lib/academy/courseContinuation.mjs');
+  const { ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
+  const completed = [];
+  const passed = {};
+  const route = [];
+  for (const phase of ACADEMY_PHASES) {
+    for (const course of phase.courses) {
+      route.push(...course.lessons.map(lesson => lesson.id), course.id);
+    }
+    route.push(phase.examId);
+  }
+  route.push('capstone');
+  assert.equal(route.length, 126);
+  for (const [index, id] of route.entries()) {
+    const order = academyCourseOrder(completed, passed);
+    const eligible = unit => unit.startsWith('lesson-') ? order.canReadLesson(unit) : order.canTakeAssessment(unit);
+    assert.equal(order.next.id, id);
+    assert.equal(eligible(id), true);
+    for (const future of route.slice(index + 1)) assert.equal(eligible(future), false);
+    if (index) {
+      assert.equal(order.previousUnit(id).id, route[index - 1]);
+      assert.equal(order.nextAfter(route[index - 1]).id, id);
+    } else assert.equal(order.previousUnit(id), null);
+    if (id.startsWith('lesson-')) completed.push(id);
+    else passed[id] = { passed: true };
+  }
+  assert.equal(academyCourseOrder(completed, passed).next.kind, 'complete');
+  const legacy = academyCourseOrder([route[3]], { [route[6]]: { passed: false } });
+  assert.equal(legacy.canReadLesson(route[3]), true);
+  assert.equal(legacy.nextAfter(route[3]).id, route[0]);
+  const returned = courseContinuation({ signedIn: true, progress: { readerPages: { [route[0]]: 3 } } });
+  assert.equal(returned.label, 'Continue Learning');
+  assert.match(returned.href, /step=3$/);
 });

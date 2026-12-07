@@ -32,3 +32,8 @@
 .destination { position: relative; }
 .destination a::after { content: ''; position: absolute; inset: 0; }
 .destination:focus-within { outline: 2px solid var(--sd-ice); outline-offset: 2px; }
+
+.review > summary { display: flex; align-items: center; min-height: 44px; font-weight: 700; }
+.review[open] > * + * { margin-block-start: 12px; }
+
+.examAnswer[aria-pressed='true'] { border-color: #7cdeff; background: #164367; box-shadow: inset 0 0 0 1px #63ccff; }

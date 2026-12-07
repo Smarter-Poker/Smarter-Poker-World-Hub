@@ -1,3 +1,4 @@
+import { academyCourseOrder } from '../../../../src/lib/academy/courseOrder.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - COMMAND CENTER
  * ═══════════════════════════════════════════════════════════════════════════
@@ -15,7 +16,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { CHAPTER_NAMES as PHASE_NAMES, courseContinuation } from '../../../../src/lib/academy/courseContinuation.mjs';
+import { CHAPTER_NAMES as PHASE_NAMES, courseContinuation, lastPractice } from '../../../../src/lib/academy/courseContinuation.mjs';
 import FirstTablePath from '../../../../src/components/training/academy/FirstTablePath';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -437,6 +438,11 @@ const ANCHOR_TABS = {
   'first-night-walkthrough': 'study',
   'grad-bridge-tracker-h': 'study',
 };
+
+function ChapterEntry({ href, className, children }) {
+  return href ? <Link href={href} prefetch={false} className={className}>{children}</Link>
+    : <span aria-disabled="true" className={className}>{children}</span>;
+}
 
 function academyTab(query, anchor) {
   if (Object.hasOwn(ANCHOR_TABS, anchor)) return ANCHOR_TABS[anchor];
@@ -1165,6 +1171,8 @@ export default function PokerAcademyCommandCenter({
       });
   }
 
+  const courseOrder = academyCourseOrder(visibleCredits, bestScores);
+  const practiceVisit = lastPractice(lastVisited);
   const continuation = courseContinuation({ signedIn: Boolean(authUser?.id), progress, guestProgress, lastVisited });
 
   const handleToggleFourColorDeck = useCallback(() => {
@@ -1340,9 +1348,9 @@ export default function PokerAcademyCommandCenter({
 
           {activeTab === 'home' && (
             <>
-              <AcademyCourseDesk continuation={continuation} lastVisited={lastVisited} signedIn={Boolean(authUser?.id)}
+              <AcademyCourseDesk continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
-                highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} />
+                highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
                 <div className={desk.sampleCards} aria-hidden="true">
                   <img src="/cards/hearts_a.png" alt="" width="50" height="70" />
@@ -1393,28 +1401,30 @@ export default function PokerAcademyCommandCenter({
               <ol className={styles.courseList}>
                 {selectedPhase.courses.map((course) => {
                   const done = course.lessons.filter(lesson => visibleCredits.has(lesson.id)).length;
-                  const firstUnfinished = course.lessons.find(lesson => !visibleCredits.has(lesson.id));
                   const href = `/hub/training/academy/${selectedPhase.id}/${course.id}`;
+                  const firstOpenLesson = course.lessons.find(lesson => courseOrder.canReadLesson(lesson.id));
+                  const courseStart = courseOrder.next.lesson?.courseId === course.id ? courseOrder.next.lesson : firstOpenLesson;
                   return (
                     <li key={course.id}>
-                      <Link className={styles.courseRow} href={firstUnfinished ? `${href}?lesson=${firstUnfinished.id}` : href}>
+                      <ChapterEntry href={courseStart ? `${href}?lesson=${courseStart.id}` : null} className={styles.courseRow}>
                         <BookOpen size={21} aria-hidden="true" />
                         <span><strong>{course.title}</strong><small>
                           {done > 0 ? `${done} Of ${course.lessons.length} Lessons Complete` : countLabel(course.lessons.length, 'Lesson')}
                           {completedLabSet.has(course.id) ? ' · Practice Complete' : ''}
                           {bestScores[course.id] ? ` · Quiz ${bestScores[course.id].scorePct}%` : ''}
                         </small></span>
-                        {selectedPhase.number > highestUnlockedPhase ? <Lock size={17} aria-label="Preview" /> : <ArrowRight size={17} aria-hidden="true" />}
-                      </Link>
+                        {!courseStart ? <Lock size={17} aria-label="Locked" /> : <ArrowRight size={17} aria-hidden="true" />}
+                      </ChapterEntry>
                       <details className={desk.courseLessons}>
                         <summary>View {course.lessons.length} Lessons</summary>
                         <ol>{course.lessons.map(lesson => (
                           <li key={lesson.id}>
-                            <Link href={`${href}?lesson=${lesson.id}`} prefetch={false}>
+                            <ChapterEntry href={courseOrder.canReadLesson(lesson.id) ? `${href}?lesson=${lesson.id}` : null}>
                               <small>Page {LESSON_PAGES.get(lesson.id)}</small>
                               <span>{lesson.title}</span>
                               {visibleCredits.has(lesson.id) && <CheckCircle2 size={16} aria-label="Completed" />}
-                            </Link>
+                            {!courseOrder.canReadLesson(lesson.id) && <Lock size={14} aria-label="Locked" />}
+                            </ChapterEntry>
                           </li>
                         ))}</ol>
                       </details>
@@ -1423,9 +1433,9 @@ export default function PokerAcademyCommandCenter({
                 })}
               </ol>
               <div className={styles.toolRow}>
-                <Link href={`/hub/training/academy/exam/${selectedPhase.examId}`} className="sd-button">
+                <ChapterEntry href={courseOrder.canTakeAssessment(selectedPhase.examId) ? `/hub/training/academy/exam/${selectedPhase.examId}` : null} className="sd-button">
                   {bestScores[selectedPhase.examId]?.passed ? 'Review' : 'Take'} Chapter {selectedPhase.number} Quiz
-                </Link>
+                </ChapterEntry>
                 <button type="button" className="sd-button" disabled={Boolean(savingOfflinePhaseId)}
                   onClick={() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)}>
                   <Download size={16} aria-hidden="true" />
@@ -1437,7 +1447,7 @@ export default function PokerAcademyCommandCenter({
             </div>
             </section>
           </div>
-          <FirstTablePath signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
+          <FirstTablePath courseOrder={courseOrder} signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
           </>}
 
           {activeTab === 'practice' && <>
@@ -1449,6 +1459,7 @@ export default function PokerAcademyCommandCenter({
               <AcademyFirstHand fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
             </section>
           <nav aria-label="More Practice" className={`sd-panel ${desk.tabLinks}`}>
+            {practiceVisit && <Link href={practiceVisit.href} className="sd-button">Resume Practice · {practiceVisit.title}</Link>}
             <Link href="/hub/training/academy/felt-lab" className="sd-button">Practice Table</Link>
             <Link href="/hub/training" className="sd-button">Training Games</Link>
           </nav>
@@ -1619,7 +1630,7 @@ export default function PokerAcademyCommandCenter({
               <button type="button" className="sd-button" onClick={() => {
                 if (authUser?.id) setPlacementOpen(true);
                 else router.push('/auth/login?redirect=/hub/poker-academy');
-              }}>60-Sec Placement Check</button>
+              }}>Study Diagnostic</button>
             </div>
           {/* Adaptive 3-Minute Weakest-Spot Warmup Diagnostic Panel */}
           {weakestWarmupOpen && (
@@ -1920,7 +1931,7 @@ export default function PokerAcademyCommandCenter({
 
           {/* Today's Adaptive 15-Minute Focus Mission */}
           <AcademyWidgetErrorBoundary label="Daily Focus Mission">
-            <AcademyDailyMissionBar
+            <AcademyDailyMissionBar courseOrder={courseOrder}
               pillars={pillars}
               nextLesson={nextLesson}
               dueWarmupCount={dueWarmupCount}
@@ -1939,12 +1950,12 @@ export default function PokerAcademyCommandCenter({
 
           {/* Beginner Leak Radar (Top 3 Focus Areas) */}
           <AcademyWidgetErrorBoundary label="Beginner Leak Radar">
-            <BeginnerLeakRadarCard leaks={progress?.beginnerLeakRadar || []} />
+            <BeginnerLeakRadarCard courseOrder={courseOrder} leaks={progress?.beginnerLeakRadar || []} />
           </AcademyWidgetErrorBoundary>
 
           {/* Live Table Readiness Score & Session Bankroll Planner */}
           <AcademyWidgetErrorBoundary label="Live Table Readiness">
-            <AcademyLiveReadinessCard
+            <AcademyLiveReadinessCard courseOrder={courseOrder}
               pillars={pillars}
               labSummary={progress?.labSummary}
               summary={progress?.summary}
@@ -1971,7 +1982,7 @@ export default function PokerAcademyCommandCenter({
 
           {/* Assessment Score History & Shareable Milestones */}
           <AcademyWidgetErrorBoundary label="Assessment Score History">
-            <AcademyAttemptHistoryCard
+            <AcademyAttemptHistoryCard courseOrder={courseOrder}
               recentAttempts={progress?.recentAttempts || []}
               milestones={progress?.milestones || []}
               bestScoresByTarget={progress?.bestScoresByTarget}
@@ -2000,7 +2011,7 @@ export default function PokerAcademyCommandCenter({
             <p>At This Pace, Allow About {countLabel(estimatedDaysToGraduation, 'Day')} For Your Remaining Lessons.</p>
           {/* Instant Curriculum & Lingo Search */}
           <AcademyWidgetErrorBoundary label="Curriculum & Lingo Search">
-            <AcademyCurriculumSearch
+            <AcademyCurriculumSearch courseOrder={courseOrder}
               onOpenLingoTerm={(item) => {
                 setInitialLingoQuery(item?.term || '');
                 setLingoOpen(true);
@@ -2097,9 +2108,9 @@ export default function PokerAcademyCommandCenter({
             </div>
 
             <AcademyWidgetErrorBoundary label="30-Day Interactive Calendar">
-              <ThirtyDayCalendarStrip
+              <ThirtyDayCalendarStrip courseOrder={courseOrder}
                 currentDay={currentDay}
-                completedLessonIds={progress?.completedLessonIds || []}
+                completedLessonIds={visibleCredits}
                 bestScores={bestScores}
                 highestUnlockedPhase={highestUnlockedPhase}
               />
@@ -2527,7 +2538,7 @@ export default function PokerAcademyCommandCenter({
           </>}
           {activeTab === 'videos' && (
           <AcademyWidgetErrorBoundary label="Club Arena Video Library">
-            <AcademyVideoLibrarySection />
+            <AcademyVideoLibrarySection courseOrder={courseOrder} />
           </AcademyWidgetErrorBoundary>
           )}
         </main>
@@ -2555,7 +2566,7 @@ export default function PokerAcademyCommandCenter({
         />
       )}
       {placementOpen && (
-        <PlacementQuizModal
+        <PlacementQuizModal courseOrder={courseOrder}
           isOpen={placementOpen}
           onClose={() => setPlacementOpen(false)}
           onCompleted={(data) => {

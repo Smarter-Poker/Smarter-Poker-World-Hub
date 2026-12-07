@@ -2,27 +2,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
-import { ACADEMY_PHASES, ALL_COURSES, ALL_LESSONS } from '../../../content/academy/curriculum';
-import { CHAPTER_NAMES, SUPPORTED_LAB_OVERRIDES } from '../../../lib/academy/courseContinuation.mjs';
+import { ACADEMY_PHASES, ALL_LESSONS } from '../../../content/academy/curriculum';
+import { CHAPTER_NAMES } from '../../../lib/academy/courseContinuation.mjs';
 import styles from './AcademyCourseDesk.module.css';
 
 function lessonPath(lesson) {
   return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
-}
-
-function savedPlace(visit, signedIn, highestUnlockedPhase, hasProgress) {
-  if (!visit) return null;
-  const course = ALL_COURSES.find(item => item.id === visit.courseId && item.phaseId === visit.phaseId);
-  if (!course) return null;
-  if (visit.tab === 'lab' && course.labId) {
-    const override = Object.hasOwn(SUPPORTED_LAB_OVERRIDES, visit.labId) ? visit.labId : '';
-    const href = `/hub/training/academy/${course.phaseId}/${course.id}?tab=lab`;
-    return { title: SUPPORTED_LAB_OVERRIDES[override] || course.labTitle, href: override ? `${href}&lab=${encodeURIComponent(override)}` : href };
-  }
-  const lesson = ALL_LESSONS.find(item => item.id === visit.lessonId && item.courseId === course.id);
-  if (!lesson) return null;
-  if ((!signedIn && !lesson.previewFree) || (signedIn && hasProgress && lesson.phaseNumber > highestUnlockedPhase)) return null;
-  return { title: lesson.title, href: lessonPath(lesson) };
 }
 
 const chapters = ACADEMY_PHASES.map(phase => {
@@ -31,14 +16,14 @@ const chapters = ACADEMY_PHASES.map(phase => {
   return { id: phase.id, start, end: start + count - 1 };
 });
 
-export default function AcademyCourseDesk({ continuation, lastVisited, signedIn, hasProgress, loading, readingPlacePending, onRetry, highestUnlockedPhase, onChooseChapter }) {
+export default function AcademyCourseDesk({ continuation, signedIn, hasProgress, loading, readingPlacePending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const pageNumber = /^\d+$/.test(input.trim()) ? Number(input.trim()) : 0;
   const target = ALL_LESSONS[pageNumber - 1];
+  const mayJump = target && courseOrder.canReadLesson(target.id) && (signedIn || target.previewFree);
   const showError = !target && (submitted || input !== '');
-  const last = savedPlace(lastVisited, signedIn, highestUnlockedPhase, hasProgress);
   const { lesson, isFirstLesson } = continuation;
   const unknownProgress = signedIn && isFirstLesson && (!hasProgress || loading || readingPlacePending);
   const page = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
@@ -47,7 +32,7 @@ export default function AcademyCourseDesk({ continuation, lastVisited, signedIn,
   function openPage(event) {
     event.preventDefault();
     setSubmitted(true);
-    if (target) router.push(lessonPath(target));
+    if (mayJump) router.push(lessonPath(target));
   }
 
   return (
@@ -68,9 +53,6 @@ export default function AcademyCourseDesk({ continuation, lastVisited, signedIn,
           {continuation.label} <ArrowRight size={20} aria-hidden="true" />
         </Link>
         </>}
-        {last && last.href !== continuation.href && (
-          <Link className={styles.savedLink} href={last.href} prefetch={false}>Reopen Saved Place · {last.title}<ChevronRight size={16} aria-hidden="true" /></Link>
-        )}
       </section>
 
       <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">
@@ -82,11 +64,11 @@ export default function AcademyCourseDesk({ continuation, lastVisited, signedIn,
               onChange={event => { setInput(event.target.value); setSubmitted(false); }}
               type="text" inputMode="numeric" autoComplete="off" placeholder={`1-${ALL_LESSONS.length}`}
               aria-describedby="academy-page-hint" aria-invalid={showError} />
-            <button type="submit" className="sd-button">Go</button>
+            <button type="submit" className="sd-button" disabled={Boolean(target && !mayJump)}>Go</button>
           </form>
           <div id="academy-page-hint" className={styles.hint} aria-live="polite" data-invalid={showError || undefined}>
             {target ? <><strong>Page {pageNumber} · {target.title}</strong><span>Chapter {target.phaseNumber} · {target.courseTitle}</span>
-              {!signedIn && !target.previewFree ? <span>Sign In Required</span> : signedIn && target.phaseNumber > highestUnlockedPhase && <span>Chapter Locked</span>}</>
+              {!mayJump && <span>{courseOrder.canReadLesson(target.id) ? 'Sign In To Continue.' : `Complete ${courseOrder.next.title} First.`}</span>}</>
               : showError ? `Enter A Whole Page Number From 1 To ${ALL_LESSONS.length}.` : null}
           </div>
         </section>
