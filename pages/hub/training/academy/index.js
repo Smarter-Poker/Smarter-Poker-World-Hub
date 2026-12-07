@@ -1240,7 +1240,7 @@ export default function PokerAcademyCommandCenter({
         <main id="main" className={`smarterdesign sp-academy-main ${styles.home} ${desk.landing}`} data-training-authority={ACADEMY_PROVENANCE.authority}>
           <AcademyShellHeader activeTab={activeTab} onTabChange={selectTab}
             counts={{ chapters: ACADEMY_PHASES.length, courses: ALL_COURSES.length, lessons: ALL_LESSONS.length }}
-            helpContent={<><p>Start Your First Lesson Or Continue From Your Saved Place. Browse Chapters, Watch Narrated Guides In Videos, Or Open Practice And My Study.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /><AcademySeoGeoAeoSection data={seoSectionData} /></>} />
+            helpContent={<><p>Start Your First Lesson Or Continue From Your Saved Place. Browse Chapters, Watch Narrated Guides In Videos, Or Open Practice And My Study.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" />{activeTab === 'home' && <AcademySeoGeoAeoSection data={seoSectionData} />}</>} />
           {isOffline && (
             <div
               role="status"

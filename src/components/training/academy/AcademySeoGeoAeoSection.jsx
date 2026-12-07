@@ -29,6 +29,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
         background: 'rgba(6, 16, 31, 0.86)',
         border: '1px solid rgba(56, 189, 248, 0.24)',
         display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
         gap: 16,
       }}
     >
@@ -66,7 +67,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
             gap: 10,
           }}
         >
@@ -134,7 +135,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           Why Poker Academy Is Unique Online, Regional Live Room Guides &amp; Course FAQ
         </summary>
 
-        <div style={{ display: 'grid', gap: 16, paddingTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, paddingTop: 12 }}>
           {comparisonRows.length > 0 && (
             <div style={{ overflowX: 'auto' }}>
               <table
@@ -182,7 +183,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
                   gap: 8,
                 }}
               >

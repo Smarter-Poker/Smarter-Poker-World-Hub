@@ -69388,7 +69388,7 @@
         {
           "element": "link",
           "name": "The Felt Lab Playable 6-Max Coaching Table",
-          "line": 57,
+          "line": 58,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -69398,7 +69398,7 @@
         {
           "element": "link",
           "name": "Course :",
-          "line": 94,
+          "line": 95,
           "handler": null,
           "destination": "`/hub/training/academy/${phase.id}/${course.id}`",
           "type": null,
@@ -69408,7 +69408,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 190,
+          "line": 191,
           "handler": null,
           "destination": "item.href",
           "type": null,
@@ -140477,11 +140477,11 @@
       "effectRef": "src/components/training/academy/AcademyPreSessionRitual.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:57:1",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:58:1",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "The Felt Lab Playable 6-Max Coaching Table",
-      "line": 57,
+      "line": 58,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -140490,11 +140490,11 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:94:2",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:95:2",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "Course :",
-      "line": 94,
+      "line": 95,
       "handler": null,
       "destination": "`/hub/training/academy/${phase.id}/${course.id}`",
       "type": null,
@@ -140503,11 +140503,11 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:190:3",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:191:3",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 190,
+      "line": 191,
       "handler": null,
       "destination": "item.href",
       "type": null,
