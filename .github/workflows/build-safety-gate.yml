@@ -280,6 +280,11 @@ jobs:
         # route 'unknown' because reportApiError ignored a context's route.
         run: node --test __tests__/an-api-error-names-its-route.law.test.mjs
 
+      - name: A Crash Count Is Players And A Heartbeat Is Recorded
+        # 2026-12-07: 42 of 45 digest crashes were one local build writing to
+        # production, and spin-sweep's heartbeat used a refused status.
+        run: node --test __tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs
+
       - name: Poker Near Me Installed Collector Contracts
         run: |
           python3 scripts/test_scraper_data_truth.py

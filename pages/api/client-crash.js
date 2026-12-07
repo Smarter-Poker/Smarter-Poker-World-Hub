@@ -16,6 +16,7 @@
 
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../src/lib/apiRateLimit';
+import { nonProductionCrashReason } from '../../src/lib/crashSource.mjs';
 import { buildPersistedCrashStack, enrichClientCrash } from '../../src/lib/crashTriage.mjs';
 
 let _supabase = null;
@@ -97,6 +98,19 @@ export default async function handler(req, res) {
         // Always persist deterministic [fp:<hash>|<freshness>] digestTag in
         // client_crash_log.stack, even when private source maps are absent.
         const persistedStack = buildPersistedCrashStack(triage, stack);
+
+        // A local or preview build is not a player. Its crash is in the log
+        // line above; it never becomes a row the digest counts.
+        const notProduction = nonProductionCrashReason({ url });
+        if (notProduction) {
+            console.warn('[client-crash] not persisted (%s):', notProduction, message);
+            return res.status(200).json({
+                ok: false,
+                reason: notProduction,
+                fingerprint: triage?.fingerprint || null,
+                freshness: triage?.freshness?.status || 'active_regression',
+            });
+        }
 
         const supabase = getSupabase();
         if (!supabase) {

@@ -2,6 +2,7 @@
 
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { nonProductionCrashReason } from '../../../src/lib/crashSource.mjs';
 
 // Keep a durable record even after the browser tab closes.
 let _supabase = null;
@@ -63,6 +64,13 @@ export default async function handler(req, res) {
 
         if (!safeMessage && !safeStack && !safeCode) {
             return res.status(400).json({ error: 'message, stack, or code required' });
+        }
+
+        // Same rule as /api/client-crash: a local or preview build is not a player.
+        const notProduction = nonProductionCrashReason({ url: safeUrl });
+        if (notProduction) {
+            console.warn('[log-client-error] not persisted (%s):', notProduction, safeMessage);
+            return res.status(200).json({ ok: false, reason: notProduction });
         }
 
         // Write the durable first-party record.
