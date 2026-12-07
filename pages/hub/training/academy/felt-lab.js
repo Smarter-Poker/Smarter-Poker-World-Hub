@@ -93,7 +93,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="The Felt Lab: Free Playable 6-Max Poker Practice Table"
+        title="The Felt Lab: Free 6-Max Practice Table"
         description="Play Guided 6-Max Texas Hold'em Hands Free In Smarter.Poker Academy's Felt Lab: Step-By-Step Coaching Overlays, AI Archetypes & 5 Live Practice Packs."
         canonical="/hub/training/academy/felt-lab"
         ogImage={feltLabOgImage}

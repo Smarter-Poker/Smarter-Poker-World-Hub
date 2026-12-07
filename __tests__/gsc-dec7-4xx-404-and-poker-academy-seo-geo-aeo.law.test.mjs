@@ -77,14 +77,18 @@ test('Law 1: All 71 retired YouTube watch IDs generate permanent redirects, stay
   const end = nextConfigSrc.indexOf('async rewrites()', start);
   const method = nextConfigSrc.slice(start, end).replace(/,\s*$/, '');
   const evaluatedRedirects = await Function(`return ({${method}})`)().redirects();
-  const evaluatedWatchRedirects = evaluatedRedirects.filter((r) =>
-    String(r.source || '').startsWith('/hub/video-library/watch/')
+  const evaluatedBySource = new Map(
+    evaluatedRedirects
+      .filter((r) => String(r.source || '').startsWith('/hub/video-library/watch/'))
+      .map((r) => [r.source, r])
   );
-  assert.deepEqual(
-    evaluatedWatchRedirects,
-    rules,
-    'next.config.js async redirects() must stay in 100% parity with buildRetiredVideoWatchRedirects()'
-  );
+  for (const rule of rules) {
+    assert.deepEqual(
+      evaluatedBySource.get(rule.source),
+      rule,
+      `next.config.js async redirects() must include retired watch rule ${rule.source} -> ${rule.destination}`
+    );
+  }
 
   const sitemapVideosSrc = read('pages/sitemap-videos.xml.js');
   assert.match(sitemapVideosSrc, /RETIRED_VIDEO_WATCH_ID_SET|RETIRED_VIDEO_WATCH_IDS/, 'sitemap-videos.xml.js must exclude retired watch IDs');

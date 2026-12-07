@@ -546,7 +546,7 @@ const ACADEMY_COMMAND_CSS = `
 export default function PokerAcademyCommandCenter({
   ssrDuelQuery = '',
   videoListSchema = null,
-  seoTitle = "Free Poker Academy: 100-Lesson Texas Hold'em Course & Felt Lab",
+  seoTitle = 'Free Poker Academy: 100-Lesson Course & Lab',
   seoDescription = "Learn Texas Hold'em Free At Smarter.Poker Academy: 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Labs, Playable 6-Max Coaching Table & Certificate.",
   seoOgImage = '/cards/poker-academy.webp',
   academyJsonLd = [],
@@ -2483,7 +2483,7 @@ export async function getServerSideProps({ query, res }) {
       seoSectionData: {
         comparisonRows: POKER_ACADEMY_COMPARISON_ROWS,
         regionalLinks: POKER_ACADEMY_REGIONAL_GEO_BRIDGES,
-        faqs: POKER_ACADEMY_FAQS,
+        faqEntries: POKER_ACADEMY_FAQS,
       },
       hasFaqSchema: Boolean(ACADEMY_FAQ_SCHEMA && academyCourseItemList),
     },

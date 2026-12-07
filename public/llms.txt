@@ -117,10 +117,10 @@ https://smarter.poker/about is the page that states it.
 ### 0. Zero-To-Hero Poker Academy (Always Free, One-Of-A-Kind Interactive Poker Course)
 The only 100% always-free interactive poker academy online combining structured curriculum, live playable hands-on labs, bilingual table vocabulary, and server-verified certification with zero paywalls, zero subscriptions, and play credits only.
 - 5 progressive mastery phases, 20 structured courses, and 100 plain-English micro-lessons with zero login required to start Lesson 1.
-- 10 hands-on interactive skill labs plus The Felt Lab playable 6-Max Texas Hold'em coaching table (`https://smarter.poker/hub/training/academy/felt-lab`).
+- 10 hands-on interactive skill labs plus The Felt Lab playable 6-Max Texas Hold'em coaching table: https://smarter.poker/hub/training/academy/felt-lab
 - 120+ bilingual English and Spanish live cardroom lingo terms with inline pronunciation and context.
 - 316 server-graded assessment questions across 20 course quizzes, 5 phase boss exams, and a final capstone graduation exam.
-- Publicly verifiable cryptographic graduation diploma (`https://smarter.poker/hub/training/academy/verify/{code}`) and signed 5-hand friend duels.
+- Publicly verifiable cryptographic graduation diplomas and signed 5-hand friend duels.
 - Canonical Academy Hub: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
 
 ### 1. Bankroll Manager & Tax / W-2G Ledger

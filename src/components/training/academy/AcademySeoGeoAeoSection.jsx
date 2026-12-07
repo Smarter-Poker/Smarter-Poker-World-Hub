@@ -17,7 +17,7 @@ import { ACADEMY_PHASES } from '../../../content/academy/curriculum';
 export default function AcademySeoGeoAeoSection({ data = null }) {
   const comparisonRows = data?.comparisonRows || [];
   const regionalLinks = data?.regionalLinks || [];
-  const faqs = data?.faqs || [];
+  const faqs = data?.faqEntries || [];
 
   return (
     <section

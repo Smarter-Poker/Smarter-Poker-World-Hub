@@ -1506,13 +1506,160 @@ const nextConfig = {
         destination: '/research/mystery-bounty-vs-pko-ev-and-bounty-power-factor-study',
         permanent: true,
       },
-      // Removed YouTube video watch URLs with GSC organic impressions / 404 / 4xx -> evergreen hubs.
-      // Self-contained inside async redirects() so __tests__/menu-routes-exist.test.mjs can evaluate
-      // async redirects() via Function() without external scope; parity-locked against
-      // src/config/retiredVideoWatchRedirects.js by gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs.
+      // Removed YouTube video watch URLs with high GSC organic impressions -> evergreen topic hubs
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4/who-is-the-best-poker-player-of-all-time',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20/corey-eyring-getting-steamrolled',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI/hungry-horse-s-downfall-was-expected',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4/most-ridiculous-fun-hand-of-all-time',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY/how-to-play-live-101',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE/ben-vs-gig-em-gage-all-in-for-a-10k-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI/garrett-adelstein-calls-out-daniel-negreanu',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE/can-the-sickest-fool-make-the-sickest-fold',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk/doni-and-pat-go-heads-up-for-an-11k-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU/kings-vs-world-champion-in-all-in-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      // Wildcard catch-all redirects for all 10 removed YouTube video IDs so alternate/truncated slugs never 404
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4/:slug*',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY/:slug*',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      // Additional 61 retired YouTube video watch IDs from GSC Dec 2026 404/4xx reports
       ...[
-        '7X5iF4ERDcE', 'IGYA_OwBpYY', 'JVVD7d59zuE', 'Qz2tz1JkvfI', 'bWtzp1aDAUk',
-        'gW_J_uIbE20', 'gy5wNpDc_f4', 'u_Yk0kC_4c4', 'xjqzhy4XgkU', 'xxM8Q76ddHI',
         '-e0LzDNXE28', '00vZjPwyTeA', '0LsnshkCkSQ', '0b5XUAlkyuc', '1ZhDk_dOCd8',
         '2QpUn-DqNn0', '2fNVhS5ByCQ', '2hO1J1yDiF8', '4crSFFpA8Cc', '7oxoTHzxSD8',
         '92SifNpqI7w', 'AvuPShS-aU0', 'BEDUhsBwidQ', 'C-QUUH-s8aE', 'D-5FNo0Gr50',
@@ -1526,18 +1673,10 @@ const nextConfig = {
         'r_kNXbCLxWk', 'trLmZbqlhiE', 'uLpuN3c1cIA', 'ux9TpSubTbU', 'vUB2YRXZmNQ',
         'vdKKGrqoyKk', 'wSeftfuN7WI', 'xUcjIQTh0uw', 'y-KtGPUFC2Q', 'yWxmnwLr4UQ',
         'ykc8nMyGFME', 'yl1zW1gO5_Q',
-      ].flatMap((id) => {
-        const destination =
-          id === 'gy5wNpDc_f4'
-            ? '/learn/best-poker-players'
-            : id === 'IGYA_OwBpYY'
-              ? '/poker-rooms/first-time-guide'
-              : '/hub/video-library';
-        return [
-          { source: `/hub/video-library/watch/${id}`, destination, permanent: true },
-          { source: `/hub/video-library/watch/${id}/:slug*`, destination, permanent: true },
-        ];
-      }),
+      ].flatMap((id) => [
+        { source: `/hub/video-library/watch/${id}`, destination: '/hub/video-library', permanent: true },
+        { source: `/hub/video-library/watch/${id}/:slug*`, destination: '/hub/video-library', permanent: true },
+      ]),
       // Additional legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
       {
         source: '/research/tournament-blind-structure-pace-and-m-ratio-study',

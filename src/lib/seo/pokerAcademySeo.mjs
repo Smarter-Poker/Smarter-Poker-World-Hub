@@ -39,7 +39,7 @@ export const POKER_ACADEMY_FELT_LAB_URL = `${SITE_URL}${POKER_ACADEMY_FELT_LAB_P
 export const POKER_ACADEMY_LASTMOD = '2026-12-07';
 
 export const POKER_ACADEMY_SEO_TITLE =
-  "Free Poker Academy: 100-Lesson Texas Hold'em Course & Felt Lab";
+  'Free Poker Academy: 100-Lesson Course & Lab';
 export const POKER_ACADEMY_SEO_DESCRIPTION =
   "Learn Texas Hold'em Free At Smarter.Poker Academy: 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Labs, Playable 6-Max Coaching Table & Certificate.";
 
