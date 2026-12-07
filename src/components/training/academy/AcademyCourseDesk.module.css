@@ -44,7 +44,7 @@
 .practice p { margin:0; line-height:1.5; color:#c4d6e6; }
 .guide summary,.guide a { min-height:44px; align-content:center; cursor:pointer; color:#9be1ff; font-weight:700; }
 .guide a { display:inline-grid; }
-@media(max-width:780px) {
+@media(max-width:768px) {
   .desk,.practice { grid-template-columns:minmax(0,1fr); }
   .chapters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .chapters li + li { border:0; }
@@ -52,7 +52,7 @@
   .chapters li:last-child { border-bottom:0 !important; }
   .banner.banner { min-height:135px; }
 }
-@media(max-width:550px) {
+@media(max-width:600px) {
   .banner.banner h1 { max-width:8ch; }
   .bannerCopy { max-width:15ch; font-size:.8rem; }
   .banner.banner > img:first-child { right:0; width:48%; max-width:48%; object-position:77% center; mask-image:linear-gradient(90deg,transparent,#000 42%); }

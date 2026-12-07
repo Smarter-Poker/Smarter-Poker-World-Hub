@@ -132,7 +132,7 @@
 .reader .controls button { flex: none; min-width: 0; padding-inline: 4px; }
 .controls button[aria-current='step'] { background: var(--sd-cobalt); }
 .ideaSection { display: grid; gap: 12px; min-width: 0; }
-@media (max-width: 580px) {
+@media (max-width: 600px) {
   .orientationCopy { max-width: 100%; }
   .lessonOrientation::before {
     background: linear-gradient(90deg, #081b2e 6%, #081b2ef2 45%, #081b2eb0),

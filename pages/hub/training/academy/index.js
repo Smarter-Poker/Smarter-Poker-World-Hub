@@ -85,16 +85,22 @@ import {
   GOAL_TRACKS,
   getLessonsForDay,
 } from '../../../../src/content/academy/curriculum';
-import AcademyHeroInstantHook from '../../../../src/components/training/academy/AcademyHeroInstantHook';
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
 import AcademyCourseDesk from '../../../../src/components/training/academy/AcademyCourseDesk';
 import desk from '../../../../src/components/training/academy/AcademyCourseDesk.module.css';
 import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
-import AcademyGraduateBadge from '../../../../src/components/training/academy/AcademyGraduateBadge';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 
+const AcademyHeroInstantHook = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyHeroInstantHook'),
+  { ssr: false }
+);
+const AcademyGraduateBadge = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyGraduateBadge'),
+  { ssr: false }
+);
 const AcademySpotReport = dynamic(
   () => import('../../../../src/components/training/academy/AcademySpotReport'),
   { ssr: false }

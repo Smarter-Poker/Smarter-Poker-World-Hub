@@ -970,6 +970,10 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     await installMockAuthAndAcademyRoutes(page);
+    await page.route('**/rest/v1/table_seats?**', route => route.fulfill({
+      json: [{ id: 'study-seat', table_id: 'study-table', tables: { name: 'Practice Table' } }],
+    }));
+    await page.route('**/rest/v1/rpc/fn_lightning_my_sessions', route => route.fulfill({ json: [] }));
 
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -991,6 +995,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.getByRole('button', { name: /Next Question/i }).click();
     const answer = page.getByRole('button', { name: /Always fold because draws never hit/i });
     await answer.click();
+    const returnToSeat = page.getByRole('button', { name: 'Sit Down: Practice Table' });
+    await expect(returnToSeat).toBeInViewport();
+    await returnToSeat.click({ trial: true });
     await page.route('**/api/training/academy/grade', route =>
       route.fulfill({ status: 503, json: { success: false, error: 'Grading temporarily unavailable.' } }), { times: 1 });
     await page.getByRole('button', { name: /Check My Answers/i }).click();
