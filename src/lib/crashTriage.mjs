@@ -184,9 +184,15 @@ export function normalizeCrashSignature({
   };
 }
 
+const HEX_SHA_RE = /^[0-9a-f]{7,40}$/i;
+
 function normalizeSha(val) {
   if (!val || typeof val !== 'string') return '';
   return val.trim().toLowerCase();
+}
+
+function isHexSha(val) {
+  return Boolean(val && HEX_SHA_RE.test(val));
 }
 
 function shasMatch(a, b) {
@@ -205,6 +211,19 @@ function parseEnvList(envValue) {
     .filter(Boolean);
 }
 
+function hasKnownFixedFingerprint(fingerprint, knownFixedFingerprints) {
+  if (!fingerprint || !knownFixedFingerprints) return false;
+  if (knownFixedFingerprints instanceof Set) return knownFixedFingerprints.has(fingerprint);
+  if (Array.isArray(knownFixedFingerprints)) return knownFixedFingerprints.includes(fingerprint);
+  if (typeof knownFixedFingerprints === 'string') {
+    return parseEnvList(knownFixedFingerprints).includes(fingerprint);
+  }
+  if (typeof knownFixedFingerprints === 'object') {
+    return Boolean(knownFixedFingerprints[fingerprint]);
+  }
+  return false;
+}
+
 /**
  * Classifies whether a crash comes from a stale browser bundle already fixed
  * on the live server vs an active regression on the current build.
@@ -217,7 +236,10 @@ export function classifyCrashFreshness({
   fingerprint = '',
   knownFixedFingerprints = undefined,
 } = {}) {
-  const normClient = normalizeSha(clientSha || buildId);
+  const rawClient = normalizeSha(clientSha || buildId);
+  const clientIsHexSha = isHexSha(rawClient);
+  const normClient = clientIsHexSha ? rawClient : '';
+
   const resolvedServer =
     serverSha !== undefined
       ? serverSha
@@ -230,9 +252,14 @@ export function classifyCrashFreshness({
       ? [...knownFixedShas]
       : parseEnvList(process.env.CRASH_KNOWN_FIXED_SHAS);
 
-  const normFixedShas = fixedShaList.map(normalizeSha).filter(Boolean);
+  const normFixedShas = fixedShaList.map(normalizeSha).filter(isHexSha);
 
-  // 1. Explicit known-fixed SHA match
+  const resolvedKnownFixedFingerprints =
+    knownFixedFingerprints !== undefined
+      ? knownFixedFingerprints
+      : parseEnvList(process.env.CRASH_KNOWN_FIXED_FINGERPRINTS);
+
+  // 1. Explicit known-fixed SHA match (hex git SHAs only)
   if (normClient && normFixedShas.some((fixed) => shasMatch(normClient, fixed))) {
     return {
       status: 'stale_bundle_already_fixed',
@@ -243,7 +270,8 @@ export function classifyCrashFreshness({
     };
   }
 
-  // 2. Compare client SHA against current live server SHA
+  // 2. Compare valid hex client SHA against current live server SHA.
+  //    Never compare a non-hex Next.js nanoid buildId against a git commit SHA.
   if (normClient && normServer) {
     if (shasMatch(normClient, normServer)) {
       return {
@@ -263,26 +291,30 @@ export function classifyCrashFreshness({
     };
   }
 
-  // 3. Known-fixed fingerprint match when client SHA was omitted (legacy tab)
-  if (fingerprint && knownFixedFingerprints) {
-    const isFixedFp =
-      knownFixedFingerprints instanceof Set
-        ? knownFixedFingerprints.has(fingerprint)
-        : Array.isArray(knownFixedFingerprints)
-          ? knownFixedFingerprints.includes(fingerprint)
-          : Boolean(knownFixedFingerprints[fingerprint]);
-    if (isFixedFp) {
-      return {
-        status: 'stale_bundle_already_fixed',
-        stale: true,
-        reason: 'known_fixed_fingerprint',
-        clientSha: normClient || null,
-        serverSha: normServer || null,
-      };
-    }
+  // 3. Known-fixed fingerprint match when client SHA was omitted or non-hex
+  if (hasKnownFixedFingerprint(fingerprint, resolvedKnownFixedFingerprints)) {
+    return {
+      status: 'stale_bundle_already_fixed',
+      stale: true,
+      reason: 'known_fixed_fingerprint',
+      clientSha: normClient || null,
+      serverSha: normServer || null,
+    };
   }
 
-  // 4. Fail-safe default: never silence an active/untagged crash
+  // 4. Non-hex client build identifier (e.g., Next.js nanoid buildId):
+  //    never misclassify as stale_bundle_already_fixed.
+  if (rawClient && !clientIsHexSha) {
+    return {
+      status: 'active_regression',
+      stale: false,
+      reason: 'non_sha_client_build_id',
+      clientSha: null,
+      serverSha: normServer || null,
+    };
+  }
+
+  // 5. Fail-safe default: never silence an active/untagged crash
   return {
     status: 'active_regression',
     stale: false,
@@ -538,6 +570,23 @@ export function symbolicateStackTrace(
     frames,
     symbolicatedStack: outLines.join('\n'),
   };
+}
+
+/**
+ * Formats the stack string persisted to `public.client_crash_log.stack`.
+ * Always prepends `triage.digestTag` (`[fp:<hash>|<freshness>]`) when
+ * available, even when private source-map symbolication did not run.
+ */
+export function buildPersistedCrashStack(triage, rawStack, maxLength = 6000) {
+  const raw = rawStack === undefined || rawStack === null ? '' : String(rawStack);
+  const baseStack = triage?.symbolication?.symbolicated
+    ? String(triage.symbolication.symbolicatedStack || '')
+    : raw;
+  if (triage?.digestTag) {
+    const combined = baseStack ? `${triage.digestTag}\n${baseStack}` : triage.digestTag;
+    return combined.slice(0, maxLength);
+  }
+  return raw ? raw.slice(0, maxLength) : null;
 }
 
 /**

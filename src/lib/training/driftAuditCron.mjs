@@ -8,6 +8,7 @@ export const DRIFT_AUDIT_ALERT_SOURCE = 'openclaw';
 export const DRIFT_AUDIT_ALERT_NAME = 'OpenClawOperationalAlert';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_VERIFY_CLEAR_AGE_MS = 26 * 60 * 60 * 1000;
 
 export function isHealthyAuditResult(audit) {
   if (!audit || typeof audit !== 'object') return false;
@@ -36,7 +37,7 @@ export function parseAuditRunDate(rawDate) {
 export async function findOpenDriftAuditAlerts(supabase) {
   const { data, error } = await supabase
     .from('operational_alert_events')
-    .select('id, event_key')
+    .select('id, event_key, received_at')
     .eq('source', DRIFT_AUDIT_ALERT_SOURCE)
     .eq('alertname', DRIFT_AUDIT_ALERT_NAME)
     .eq('status', 'firing')
@@ -54,6 +55,7 @@ export async function resolveOpenDriftAuditAlerts({
   supabase,
   audit,
   mode = 'audit',
+  nowMs = Date.now(),
   findOpen = findOpenDriftAuditAlerts,
   record = recordOperationalAlerts,
 }) {
@@ -64,8 +66,47 @@ export async function resolveOpenDriftAuditAlerts({
   if (!openRows.length) {
     return { checked: true, openCount: 0, resolvedAlertIds: [] };
   }
+
+  let eligibleRows = openRows;
+  if (mode === 'verify-clear') {
+    const completedRaw = audit?.completedAt ?? audit?.completed_at ?? null;
+    const completedMs = completedRaw ? Date.parse(String(completedRaw)) : NaN;
+    if (!Number.isFinite(completedMs)) {
+      return {
+        checked: true,
+        openCount: openRows.length,
+        resolvedAlertIds: [],
+        skippedStaleCount: openRows.length,
+        skippedReason: 'missing_completed_at',
+      };
+    }
+    if (nowMs - completedMs > MAX_VERIFY_CLEAR_AGE_MS) {
+      return {
+        checked: true,
+        openCount: openRows.length,
+        resolvedAlertIds: [],
+        skippedStaleCount: openRows.length,
+        skippedReason: 'audit_older_than_26h',
+      };
+    }
+    eligibleRows = openRows.filter((row) => {
+      const receivedRaw = row?.received_at ?? row?.receivedAt ?? null;
+      const receivedMs = receivedRaw ? Date.parse(String(receivedRaw)) : NaN;
+      return Number.isFinite(receivedMs) && completedMs > receivedMs;
+    });
+    if (!eligibleRows.length) {
+      return {
+        checked: true,
+        openCount: openRows.length,
+        resolvedAlertIds: [],
+        skippedStaleCount: openRows.length,
+        skippedReason: 'audit_older_than_open_alert',
+      };
+    }
+  }
+
   const runDate = audit.runDate || audit.run_date || null;
-  const events = openRows.map((row) => {
+  const events = eligibleRows.map((row) => {
     const baseKey = String(row.event_key).trim();
     const resolvedKey = baseKey.endsWith(':resolved') ? baseKey : `${baseKey}:resolved`;
     return {
@@ -94,12 +135,16 @@ export async function resolveOpenDriftAuditAlerts({
     checked: true,
     openCount: openRows.length,
     resolvedAlertIds,
+    ...(eligibleRows.length < openRows.length
+      ? { skippedStaleCount: openRows.length - eligibleRows.length }
+      : {}),
   };
 }
 
 export async function handleTrainingCacheDriftAudit(req, res, {
   cronSecret = process.env.CRON_SECRET,
   getSupabase,
+  nowMs = Date.now(),
   findOpen = findOpenDriftAuditAlerts,
   record = recordOperationalAlerts,
 } = {}) {
@@ -187,6 +232,7 @@ export async function handleTrainingCacheDriftAudit(req, res, {
       supabase,
       audit,
       mode,
+      nowMs,
       findOpen,
       record,
     });
@@ -201,6 +247,8 @@ export async function handleTrainingCacheDriftAudit(req, res, {
     audit,
     openFiringAlertsFound: resolution.openCount,
     resolvedAlertIds: resolution.resolvedAlertIds,
+    ...(resolution.skippedStaleCount ? { skippedStaleCount: resolution.skippedStaleCount } : {}),
+    ...(resolution.skippedReason ? { skippedReason: resolution.skippedReason } : {}),
     ...(alertResolutionError ? { alertResolutionError } : {}),
   });
 }
