@@ -18,6 +18,16 @@ import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 
 const WIDGETS = [
   {
+    id: 'poker-academy-spot',
+    title: 'Zero-To-Hero Free Poker Academy Spot Trainer',
+    description: 'Zero-cookie interactive 3-spot poker rules, pot odds, and tournament ICM quiz widget with direct launch into the 100% free 20-course Poker Academy and playable 6-Max Felt Lab.',
+    embedUrl: 'https://smarter.poker/embed/poker-academy-spot',
+    landerUrl: 'https://smarter.poker/hub/poker-academy',
+    height: 680,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker Free Zero-To-Hero Poker Academy',
+  },
+  {
     id: 'odds-calculator',
     title: 'Multiway Poker Odds Calculator',
     description: 'Real-time Texas Hold\'em equity calculator supporting 2 to 10 players, exact card pickers, dead cards, and instant simulation.',

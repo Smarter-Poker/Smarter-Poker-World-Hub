@@ -1459,7 +1459,15 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["en", "es", "pt", "de", "fr", "it", "ja"],
+              "enum": [
+                "en",
+                "es",
+                "pt",
+                "de",
+                "fr",
+                "it",
+                "ja"
+              ],
               "default": "en"
             }
           }
@@ -1478,7 +1486,15 @@
                     "value": {
                       "ok": true,
                       "requested_language": "es",
-                      "available_languages": ["en", "es", "pt", "de", "fr", "it", "ja"]
+                      "available_languages": [
+                        "en",
+                        "es",
+                        "pt",
+                        "de",
+                        "fr",
+                        "it",
+                        "ja"
+                      ]
                     }
                   }
                 }
@@ -1534,7 +1550,54 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["odds", "potodds", "pushfold", "icm", "bounty", "winrate", "plo", "rake", "3bet", "rule", "chop", "outs", "variance", "matchup", "tax", "stake", "iso", "series", "board", "mratio", "straddle", "sat", "bbj", "position", "pos", "math", "iq", "wrap", "latereg", "confidence", "trip", "geo", "table", "exploit", "intl", "3way", "mystery", "bf", "bluffcatch", "barrel", "hu", "bvb", "shot", "formula", "corridor", "help"],
+              "enum": [
+                "odds",
+                "potodds",
+                "pushfold",
+                "icm",
+                "bounty",
+                "winrate",
+                "plo",
+                "rake",
+                "3bet",
+                "rule",
+                "chop",
+                "outs",
+                "variance",
+                "matchup",
+                "tax",
+                "stake",
+                "iso",
+                "series",
+                "board",
+                "mratio",
+                "straddle",
+                "sat",
+                "bbj",
+                "position",
+                "pos",
+                "math",
+                "iq",
+                "wrap",
+                "latereg",
+                "confidence",
+                "trip",
+                "geo",
+                "table",
+                "exploit",
+                "intl",
+                "3way",
+                "mystery",
+                "bf",
+                "bluffcatch",
+                "barrel",
+                "hu",
+                "bvb",
+                "shot",
+                "formula",
+                "corridor",
+                "help"
+              ],
               "default": "help"
             }
           },
@@ -1702,9 +1765,18 @@
                     "summary": "OpenSearch Suggestions Tuple",
                     "value": [
                       "icm",
-                      ["Tournament ICM Calculator", "Final Table Deal & ICM Chop Calculator"],
-                      ["Malmuth-Harville ICM Equity Solver", "Compare ICM Chop Vs Chip Chop"],
-                      ["https://smarter.poker/tools/icm-calculator", "https://smarter.poker/tools/chop-calculator"]
+                      [
+                        "Tournament ICM Calculator",
+                        "Final Table Deal & ICM Chop Calculator"
+                      ],
+                      [
+                        "Malmuth-Harville ICM Equity Solver",
+                        "Compare ICM Chop Vs Chip Chop"
+                      ],
+                      [
+                        "https://smarter.poker/tools/icm-calculator",
+                        "https://smarter.poker/tools/chop-calculator"
+                      ]
                     ]
                   }
                 }
@@ -1852,6 +1924,67 @@
         },
         "x-ai-citation-url": "https://smarter.poker/tools/embeds",
         "x-ai-markdown-url": "https://smarter.poker/tools/embeds.md"
+      }
+    },
+    "/api/ai/poker-academy": {
+      "get": {
+        "operationId": "getPokerAcademyCurriculumAndLingo",
+        "summary": "Query Free Zero-To-Hero Poker Academy Curriculum, 143 Bilingual EN/ES/PT Lingo Terms & Sample Practice Problems",
+        "description": "Zero-auth endpoint returning the 100% always-free 5-Phase, 20-Course, 100-Lesson Poker Academy syllabus, course recommendations by skill level or keyword, 143 bilingual English/Spanish/Portuguese poker lingo definitions, and sample server-graded Practice Problems.",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "overview",
+                "courses",
+                "lingo",
+                "quiz"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "es",
+                "pt"
+              ]
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "beginner",
+                "intermediate"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Structured Poker Academy curriculum, bilingual lingo, or sample practice problems JSON."
+          }
+        }
       }
     }
   },

@@ -129,7 +129,7 @@ export default function PokerVariantDetailPage({ variant, peerVariants = [] }) {
             <div style={styles.badgeRow}>
               <span style={styles.primaryBadge}>{variant.category}</span>
               <span style={styles.cyanBadge}>{variant.bettingStructure}</span>
-              <a href={mdPath} style={styles.mdBadge}>
+              <a href={mdPath} rel="nofollow" style={styles.mdBadge}>
                 RAW MARKDOWN ({mdPath})
               </a>
             </div>
@@ -303,7 +303,7 @@ export default function PokerVariantDetailPage({ variant, peerVariants = [] }) {
             <Link href={GAMES_BASE_PATH} style={styles.backBtn}>
               Back To All 15 Poker Variants &amp; Mixed Games
             </Link>
-            <a href="/games.md" style={styles.rawIndexLink}>
+            <a href="/games.md" rel="nofollow" style={styles.rawIndexLink}>
               View Complete {'/games.md'} Specification
             </a>
           </div>

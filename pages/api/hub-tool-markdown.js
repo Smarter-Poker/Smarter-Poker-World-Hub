@@ -127,8 +127,10 @@ import {
 } from '../../src/lib/seo/markdownIngestion.mjs';
 import {
   POKER_ACADEMY_PATH,
+  POKER_ACADEMY_LINGO_PATH,
   renderPokerAcademyCourseMarkdown,
   renderPokerAcademyFeltLabMarkdown,
+  renderPokerAcademyLingoMarkdown,
   renderPokerAcademyMarkdown,
 } from '../../src/lib/seo/pokerAcademySeo.mjs';
 // Room counts state the read this request made: the handler renders inside
@@ -913,6 +915,9 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
 
   if (cleanPath === '/hub/poker-academy' || cleanPath === '/hub/training/academy') {
     return renderPokerAcademyMarkdown();
+  }
+  if (cleanPath === POKER_ACADEMY_LINGO_PATH || cleanPath === '/hub/training/academy/lingo') {
+    return renderPokerAcademyLingoMarkdown();
   }
   if (cleanPath === '/hub/training/academy/felt-lab') {
     return renderPokerAcademyFeltLabMarkdown();

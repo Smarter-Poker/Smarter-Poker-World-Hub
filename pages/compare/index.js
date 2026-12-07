@@ -980,6 +980,44 @@ function CompareHubPage() {
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: '14px'
           }}>
+            <Link
+              href="/compare/free-poker-academy-vs-paid-poker-courses"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                padding: '18px 20px',
+                backgroundColor: '#101924',
+                border: '1px solid #38BDF8',
+                borderRadius: 0,
+                textDecoration: 'none',
+                color: '#FFFFFF',
+              }}
+            >
+              <div>
+                <span style={{
+                  display: 'inline-block',
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: '#4ADE80',
+                  marginBottom: '6px'
+                }}>
+                  Free Course Comparison
+                </span>
+                <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 8px', lineHeight: 1.4 }}>
+                  Free Zero-To-Hero Poker Academy Vs Paid Poker Courses
+                </h3>
+                <p style={{ fontSize: '13px', color: '#8BA5C2', margin: '0 0 12px', lineHeight: 1.5 }}>
+                  Side-By-Side Architecture Breakdown Of Smarter.Poker Always-Free 20-Course, 100-Lesson Interactive Academy And Playable 6-Max Felt Lab Against Paid Video Subscriptions.
+                </p>
+              </div>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 700, color: '#4E9CFF' }}>
+                <span>Read Sourced Comparison</span>
+                <ArrowRight size={14} />
+              </span>
+            </Link>
             {COMPARE_PAGES.map((page) => (
               <Link
                 key={page.slug}

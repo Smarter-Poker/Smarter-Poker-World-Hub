@@ -280,8 +280,8 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   assert.equal(expectedSlugs.size, 52, 'Expected exactly 52 unique Academy video slugs');
   const clipsDir = join(ROOT, 'public/academy/clips');
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
-  assert.ok(diskFiles.length >= 156, 'Expected at least 156 clip assets on disk');
-  const diskSlugs = new Set(diskFiles.map((f) => f.replace(/\.(mp4|vtt|webp)$/, '')));
+  assert.ok(diskFiles.length >= 208, 'Expected at least 208 clip assets on disk (52 mp4 + 52 en vtt + 52 es vtt + 52 webp)');
+  const diskSlugs = new Set(diskFiles.map((f) => f.replace(/(?:\.es)?\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
 

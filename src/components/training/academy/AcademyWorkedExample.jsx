@@ -88,7 +88,8 @@ function LessonVideo({ clip }) {
       ? esEntry.transcriptEs
       : clip.transcript;
 
-  const activeTrackSrc = captionLang === 'es' && esVttUrl ? esVttUrl : enVttUrl;
+  const staticEsVttUrl = getClipAssetUrl(clip.slug, 'es.vtt');
+  const activeTrackSrc = captionLang === 'es' ? (esVttUrl || staticEsVttUrl) : enVttUrl;
   const activeTrackLang = captionLang === 'es' ? 'es' : 'en';
   const activeTrackLabel = captionLang === 'es' ? 'Español' : 'English';
 

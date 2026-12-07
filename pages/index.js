@@ -58,6 +58,8 @@ export default function LandingPage() {
         </main>
         <footer className="bridge-footer">
           <span>© {new Date().getFullYear()} Smarter.Poker</span>
+          <Link href="/hub/poker-academy">Free Poker Academy</Link>
+          <Link href="/sitemap">Site Directory</Link>
           <Link href="/terms">Terms Of Service</Link>
           <Link href="/privacy">Privacy Policy</Link>
         </footer>

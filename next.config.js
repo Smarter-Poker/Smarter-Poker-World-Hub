@@ -1708,6 +1708,24 @@ const nextConfig = {
         destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
         permanent: true,
       },
+      // Retired GSC 404 series ID -> canonical Poker Series directory
+      {
+        source: '/hub/series/5001340',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/5001340.md',
+        destination: '/hub/poker-series.md',
+        permanent: true,
+      },
+      // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'club-arena.smarter.poker' }],
+        destination: 'https://smarter.poker/hub/club-arena',
+        permanent: true,
+      },
       // Retired GSC 404 reel deep-link query -> canonical Video Library (distinct path avoids Next.js query-preserving self-redirect loop)
       {
         source: '/hub/reels',
@@ -1970,6 +1988,16 @@ const nextConfig = {
           source: '/hub/poker-academy',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
         },
         {
           source: '/hub/training/academy',
@@ -3038,6 +3066,18 @@ const nextConfig = {
         {
           source: '/hub/poker-academy.md',
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/poker-academy/lingo',
+          destination: '/hub/training/academy/lingo',
         },
         {
           source: '/hub/training/academy.md',

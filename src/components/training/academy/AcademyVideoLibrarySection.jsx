@@ -94,8 +94,9 @@ function AcademyClipPlayer({ clip }) {
       ? esEntry.transcriptEs
       : clip.transcript;
 
-  const activeTrackSrc = captionLang === 'es' && esVttUrl ? esVttUrl : enVttUrl;
-  const activeTrackLang = captionLang === 'es' && esVttUrl ? 'es' : 'en';
+  const staticEsVttUrl = getClipAssetUrl(clip.slug, 'es.vtt');
+  const activeTrackSrc = captionLang === 'es' ? (esVttUrl || staticEsVttUrl) : enVttUrl;
+  const activeTrackLang = captionLang === 'es' ? 'es' : 'en';
   const activeTrackLabel = activeTrackLang === 'es' ? 'Español' : 'English';
 
   return (

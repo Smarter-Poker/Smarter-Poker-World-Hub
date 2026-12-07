@@ -808,6 +808,133 @@ export async function runPhase7Gsc4xxAndPokerAcademyCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+export async function runPhase8Wave22FortressCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = fetch,
+} = {}) {
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok, detail });
+
+  // 35. /hub/poker-academy slimmed HTML (<210KB) + UTC VideoObject uploadDate + Quiz + Credential + /sitemap-videos.xml 52 clips
+  {
+    const res = await fetchImpl(`${origin}/hub/poker-academy`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = await res.text();
+    const bytes = Buffer.byteLength(html, 'utf8');
+    const vsRes = await fetchImpl(`${origin}/sitemap-videos.xml`, {
+      headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+    });
+    const vsXml = await vsRes.text();
+    const ok =
+      res.status === 200 &&
+      bytes < 210000 &&
+      html.includes('2026-12-06T00:00:00Z') &&
+      html.includes('"@type":"Quiz"') &&
+      html.includes('EducationalOccupationalCredential') &&
+      vsRes.status === 200 &&
+      vsXml.includes('/academy/clips/deal-to-pot.mp4');
+    record(
+      'phase8-academy-slim-html-quiz-credential-and-video-sitemap',
+      ok,
+      `status=${res.status} bytes=${bytes} videoSitemap=${vsRes.status} hasClipMp4=${vsXml.includes('/academy/clips/deal-to-pot.mp4')}`,
+    );
+  }
+
+  // 36. Bilingual Poker Lingo Hub (/hub/poker-academy/lingo + .md mirror + real .es.vtt Spanish track)
+  {
+    const [htmlRes, mdRes, vttRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/poker-academy/lingo.md`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/academy/clips/deal-to-pot.es.vtt`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const html = await htmlRes.text();
+    const md = await mdRes.text();
+    const vtt = await vttRes.text();
+    const ok =
+      htmlRes.status === 200 &&
+      html.includes('DefinedTermSet') &&
+      html.includes('hrefLang="es"') &&
+      mdRes.status === 200 &&
+      md.includes('-Term Poker Lingo Lexicon') &&
+      vttRes.status === 200 &&
+      vtt.startsWith('WEBVTT');
+    record(
+      'phase8-bilingual-lingo-hub-and-spanish-vtt',
+      ok,
+      `html=${htmlRes.status} md=${mdRes.status} esVtt=${vttRes.status}`,
+    );
+  }
+
+  // 37. Individual Course AEO/FAQ/Speakable SSR + Retired Series /hub/series/5001340 -> /hub/poker-series 308
+  {
+    const [courseRes, seriesRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/phase-1/course-1-1`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/series/5001340`, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const courseHtml = await courseRes.text();
+    const seriesLoc = seriesRes.headers.get('location') || '';
+    const ok =
+      courseRes.status === 200 &&
+      courseHtml.includes('id="course-aeo-summary"') &&
+      courseHtml.includes('SpeakableSpecification') &&
+      courseHtml.includes('"@type":"FAQPage"') &&
+      (seriesRes.status === 308 || seriesRes.status === 301) &&
+      seriesLoc.includes('/hub/poker-series');
+    record(
+      'phase8-course-aeo-ssr-and-retired-series-308',
+      ok,
+      `course=${courseRes.status} series=${seriesRes.status} loc=${seriesLoc}`,
+    );
+  }
+
+  // 38. AI Tool Endpoint (/api/ai/poker-academy) + Compare Flagship + Embeddable Spot Widget
+  {
+    const [aiRes, cmpRes, embRes] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/poker-academy?q=pot+odds`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/embed/poker-academy-spot`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const aiJson = aiRes.status === 200 ? await aiRes.json() : null;
+    const cmpHtml = await cmpRes.text();
+    const embHtml = await embRes.text();
+    const ok =
+      aiRes.status === 200 &&
+      aiJson?.ok === true &&
+      Array.isArray(aiJson?.matchedCourses) &&
+      aiJson.matchedCourses.length >= 1 &&
+      cmpRes.status === 200 &&
+      cmpHtml.includes('Free Poker Academy Vs Paid Poker Courses') &&
+      embRes.status === 200 &&
+      embHtml.includes('Smarter.Poker Free Poker Academy');
+    record(
+      'phase8-ai-academy-endpoint-compare-and-embed',
+      ok,
+      `ai=${aiRes.status} matched=${aiJson?.matchedCourses?.length || 0} compare=${cmpRes.status} embed=${embRes.status}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -827,8 +954,9 @@ if (isCli) {
     runPhase5IndexationCanary({ origin }),
     runPhase6ForensicClsUiCanary({ origin }),
     runPhase7Gsc4xxAndPokerAcademyCanary({ origin }),
+    runPhase8Wave22FortressCanary({ origin }),
   ])
-    .then(([p1, p2, p3, p4, p5, p6, p7]) => {
+    .then(([p1, p2, p3, p4, p5, p6, p7, p8]) => {
       const all = [
         ...p1.results,
         ...p2.results,
@@ -837,14 +965,15 @@ if (isCli) {
         ...p5.results,
         ...p6.results,
         ...p7.results,
+        ...p8.results,
       ];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed + p7.passed;
-      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total + p7.total;
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed + p7.passed + p8.passed;
+      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total + p7.total + p8.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok || !p7.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok || !p7.ok || !p8.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);

@@ -634,6 +634,69 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
 
 const POS_ROUTE_SLUGS = new Set(['utg', 'hj', 'co', 'btn', 'sb', 'bb']);
 
+const ACADEMY_TOPIC_COURSES = Object.freeze([
+  {
+    pattern: /(?:icm|push-fold|bounty|chop|satellite|m-ratio|payout|tournament-stages|series|mtt)/i,
+    href: '/hub/training/academy/phase-5/course-5-2',
+    label: 'Free Course 5.2: Tournament Push/Fold & Bubble ICM',
+  },
+  {
+    pattern: /(?:pot-odds|outs|plo|formulas|math|odds|matchups)/i,
+    href: '/hub/training/academy/phase-3/course-3-2',
+    label: 'Free Course 3.2: Pot Odds, Outs & Equity Math',
+  },
+  {
+    pattern: /(?:preflop|hands|3bet|iso|positions)/i,
+    href: '/hub/training/academy/phase-3/course-3-1',
+    label: 'Free Course 3.1: Starting Hands & The 169 Matrix',
+  },
+  {
+    pattern: /(?:board-texture|cbet|spr|barrel)/i,
+    href: '/hub/training/academy/phase-4/course-4-1',
+    label: 'Free Course 4.1: Flop Board Textures & C-Betting',
+  },
+  {
+    pattern: /(?:bankroll|variance|winrate|tax|staking|stakes|session-planner|rake)/i,
+    href: '/hub/training/academy/phase-5/course-5-3',
+    label: 'Free Course 5.3: Bankroll Discipline & Variance',
+  },
+  {
+    pattern: /(?:player-types|hud-stats|leaks|myths)/i,
+    href: '/hub/training/academy/phase-5/course-5-1',
+    label: 'Free Course 5.1: Exploiting Low-Stakes Player Pools',
+  },
+  {
+    pattern: /(?:who-wins|showdown|hand-rankings|side-pot)/i,
+    href: '/hub/training/academy/phase-1/course-1-2',
+    label: 'Free Course 1.2: Hand Rankings, Kickers & Split Pots',
+  },
+  {
+    pattern: /(?:home-game|straddle|live|rules|tells|first-time)/i,
+    href: '/hub/training/academy/phase-2/course-2-2',
+    label: 'Free Course 2.2: Live Cardroom Etiquette & TDA Rules',
+  },
+]);
+
+export function resolveAcademyCourseBridge(topicOrToolSlug = '') {
+  const key = String(topicOrToolSlug || '').trim().toLowerCase();
+  for (const rule of ACADEMY_TOPIC_COURSES) {
+    if (rule.pattern.test(key)) {
+      return {
+        href: rule.href,
+        homeHref: '/hub/poker-academy',
+        feltLabHref: '/hub/training/academy/felt-lab',
+        label: rule.label,
+      };
+    }
+  }
+  return {
+    href: '/hub/poker-academy',
+    homeHref: '/hub/poker-academy',
+    feltLabHref: '/hub/training/academy/felt-lab',
+    label: 'Free Zero-To-Hero Poker Academy (20 Courses)',
+  };
+}
+
 /**
  * Resolve deterministic interactive tool bridge + 4-link Internal Link Equity Mesh
  * for all 11 programmatic /learn/* clusters and /games/[variant].
@@ -660,6 +723,7 @@ export function resolveLearnClusterConversionBridge(clusterType, slug = '', labe
     slug: cleanSlug,
     label: String(label || '').trim() || 'Poker Strategy Guide',
     primaryTool,
+    academyCourse: resolveAcademyCourseBridge(`${key} ${cleanSlug}`),
     mesh: preset.mesh.map((item) => ({ ...item })),
   };
 }
