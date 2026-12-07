@@ -40,8 +40,7 @@ const CORE_HUB_LINKS = [
   { href: '/hub/home-games', label: 'Local Poker Home Games' },
   { href: '/hub/home-games/in', label: 'Poker Home Games By US State' },
   { href: '/hub/training', label: 'GTO Poker Training Platform' },
-  { href: '/hub/poker-academy', label: 'Poker Academy' },
-  { href: '/hub/training/academy', label: 'Poker Academy Course' },
+  { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy (Free 100-Lesson Course)' },
   { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Interactive Practice Table' },
   { href: '/hub/preflop-charts', label: 'Interactive Preflop Charts' },
   { href: '/hub/bankroll-manager', label: 'Bankroll & Tax Manager' },
@@ -111,8 +110,20 @@ const FEATURED_TOOL_LINKS = [
 ];
 
 export async function getStaticProps() {
+  const { ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
+  const academyCourses = [
+    { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy Command Center (5 Phases, 20 Courses, 100 Lessons)' },
+    { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Playable 6-Max Practice Table (Play Credits Only)' },
+    ...ACADEMY_PHASES.flatMap((phase) =>
+      (phase.courses || []).map((c) => ({
+        href: `/hub/training/academy/${phase.id}/${c.id}`,
+        label: `Course ${c.number}: ${c.title} (Phase ${phase.number}: ${phase.title})`,
+      }))
+    ),
+  ];
   return {
     props: {
+      academyCourses,
       states: US_POKER_STATES.map((s) => ({ href: stateGuidePath(s.slug), label: `${s.name} (${s.code})` })),
       markets: POKER_MARKET_GUIDES.map((m) => ({ href: marketGuidePath(m.slug), label: `${m.regionName} (${m.stateCode})` })),
       lessons: LESSONS.map((l) => ({ href: `/learn/${l.slug}`, label: l.title })),
@@ -153,6 +164,7 @@ function SitemapSection({ title, items }) {
 }
 
 export default function HtmlSitemapPage({
+  academyCourses = [],
   states = [],
   markets = [],
   lessons = [],
@@ -234,6 +246,7 @@ export default function HtmlSitemapPage({
         </p>
 
         <SitemapSection title="Core Platform & Live Directory Hubs" items={CORE_HUB_LINKS} />
+        <SitemapSection title="Zero-To-Hero Poker Academy (Free 20-Course Interactive Curriculum)" items={academyCourses} />
         <SitemapSection title="All 50 US States & DC Poker Law & Tax Guides" items={states} />
         <SitemapSection title="US Regional Live Poker Market Guides" items={markets} />
         <SitemapSection title="Featured Free Poker Calculators & Tools" items={FEATURED_TOOL_LINKS} />

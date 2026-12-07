@@ -14,6 +14,11 @@ import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-
 // city being lost.
 
 export async function getServerSideProps({ params, req, res, query }) {
+  const rawStateParam = String(params?.state || '').trim();
+  const rawCityParam = String(params?.city || '').replace(/\.md$/i, '').trim();
+  if (/^\[.+\]$/.test(rawStateParam) || /^\[.+\]$/.test(rawCityParam)) {
+    return { redirect: { destination: '/hub/poker-near-me/lobby', permanent: true } };
+  }
   const state = resolveStateSlug(params?.state);
   if (!state) return { notFound: true };
   const rawCitySlug = String(params?.city || '').replace(/\.md$/i, '');

@@ -1670,7 +1670,7 @@ export function renderEventsCalendarMarkdown({ canonicalUrl = 'https://smarter.p
     '- **Chronological Date & Month Picker**: Browse Today\'s Action, Weekend Festival Schedules, Or Plan Multi-Stop Poker Road Trips Months In Advance.',
     '- **Multi-Source Categorization**: Color-Coded Badges Distinguish Daily Room Tournaments, Major Series Events, Traveling Tour Stops, And Local Home Games.',
     '- **Buy-In & Guarantee Filters**: Narrow Thousands Of Scheduled Events By Exact Buy-In Tier, Guaranteed Prize Pool ($GTD), And Variant (NLH, PLO, Mixed).',
-    '- **Direct Venue & Series Cross-Links**: Every Calendar Entry Links Directly To The Host Venue Profile (/hub/venues/[id]) Or Series Schedule (/hub/series/[id]).',
+    '- **Direct Venue & Series Cross-Links**: Every Calendar Entry Links Directly To Its Verified Host Venue Profile (/hub/poker-near-me/venues) Or Series Schedule (/hub/poker-series).',
     '- **100% Free To Browse**: Unrestricted Public Calendar Access Across Desktop And Mobile Browsers Without Registration Walls.',
     '',
     '## Related Live Poker Discovery Hubs',
@@ -1756,7 +1756,7 @@ export function renderPokerSeriesMarkdown({ canonicalUrl = 'https://smarter.poke
     'The Poker Tours Directory (/hub/poker-tours) Groups Events By Traveling Brand (Such As WSOP, WPT, MSPT, And RGPS), While The Poker Series Directory (/hub/poker-series) Lists Every Individual Dated Tournament Festival And Multi-Week Casino Series Chronologically.',
     '',
     '### Can I View Individual Event Schedules Inside A Poker Series?',
-    'Yes. Clicking Any Series Opens Its Dedicated Page (/hub/series/[id]) With The Complete Numbered Event Schedule, Buy-Ins, Dates, And Host Venue Details.',
+    'Yes. Clicking Any Series In The Directory (/hub/poker-series) Opens Its Dedicated Schedule Page With The Complete Numbered Event Schedule, Buy-Ins, Dates, And Host Venue Details.',
     '',
   ].join('\n');
 }

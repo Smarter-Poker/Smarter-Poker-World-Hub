@@ -36,10 +36,23 @@ import { getHubPageSummaries } from '../../../src/lib/seo/hubPageSummariesData.j
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY.js';
 import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import {
+  buildPokerAcademyCourseEntity,
+  buildPokerAcademyJsonLd,
+  buildFeltLabJsonLd,
+} from '../../../src/lib/seo/pokerAcademySeo.mjs';
 
 const SITE = 'https://smarter.poker';
 
 const VERTICAL_APPLICATIONS = [
+  {
+    id: 'poker-academy',
+    name: 'Smarter.Poker Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course)',
+    category: 'EducationalApplication',
+    url: `${SITE}/hub/poker-academy`,
+    description:
+      'One-Of-A-Kind 100% Always-Free Interactive Poker Course Combining 5 Phases, 20 Courses, 100 Micro-Lessons, 10 Skill Labs, The Felt Lab Playable 6-Max Coaching Table, 120+ Bilingual English/Spanish Lingo Terms, 316 Server-Graded Questions, And A Verifiable Graduate Certificate.',
+  },
   {
     id: 'poker-near-me',
     name: 'Smarter.Poker Live Poker Near Me Directory',
@@ -148,6 +161,12 @@ const VERTICAL_APPLICATIONS = [
 ];
 
 export function buildKnowledgeGraph() {
+  const academyNodes = buildPokerAcademyJsonLd();
+  const rawAcademyCourse =
+    academyNodes.find((n) => n['@type'] === 'Course') || buildPokerAcademyCourseEntity();
+  const { '@context': _academyCtx, ...academyCourseNode } = rawAcademyCourse;
+  const rawFeltLabNode = buildFeltLabJsonLd().find((n) => n['@type'] === 'LearningResource');
+  const { '@context': _feltCtx, ...feltLabLearningResourceNode } = rawFeltLabNode || {};
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -246,6 +265,16 @@ export function buildKnowledgeGraph() {
         publisher: { '@id': `${SITE}/#organization` },
         about: LEARN_CATEGORIES,
         numberOfItems: LESSONS.length,
+      },
+      academyCourseNode,
+      ...(rawFeltLabNode ? [feltLabLearningResourceNode] : []),
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/hub/poker-academy#collection`,
+        name: 'Smarter.Poker Zero-To-Hero Poker Academy (20-Course, 100-Lesson Free Interactive Curriculum)',
+        url: `${SITE}/hub/poker-academy`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 20,
       },
       {
         '@type': 'CollectionPage',

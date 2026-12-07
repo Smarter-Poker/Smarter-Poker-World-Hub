@@ -39,7 +39,6 @@ import {
   Zap,
 } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { buildTrainingSeoMeta } from '../../../../src/lib/training/trainingSeoSchema.mjs';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
@@ -92,6 +91,7 @@ import AcademyFirstHand from '../../../../src/components/training/academy/Academ
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
+import AcademySeoGeoAeoSection from '../../../../src/components/training/academy/AcademySeoGeoAeoSection';
 
 const AcademyHeroInstantHook = dynamic(
   () => import('../../../../src/components/training/academy/AcademyHeroInstantHook'),
@@ -411,120 +411,6 @@ function buildDuelOgImageUrl(rawDuel) {
   }
 }
 
-const ACADEMY_COURSE_SCHEMA = {
-  '@context': 'https://schema.org',
-  '@type': 'Course',
-  name: 'Smarter.Poker Beginner Poker Academy',
-  description:
-    'Learn Texas Hold’em from the deck through a complete hand. Practice reading cards, choosing an action, and comparing hands with play credits.',
-  url: 'https://smarter.poker/hub/poker-academy',
-  provider: {
-    '@type': 'Organization',
-    name: 'Smarter.Poker',
-    url: 'https://smarter.poker',
-  },
-  educationalLevel: 'Beginner',
-  isAccessibleForFree: true,
-  numberOfCredits: 0,
-  hasCourseInstance: {
-    '@type': 'CourseInstance',
-    courseMode: 'online',
-    courseWorkload: 'PT15H',
-  },
-  hasPart: ACADEMY_PHASES.flatMap((phase) =>
-    phase.courses.map((course) => ({
-      '@type': 'Course',
-      name: `Course ${course.number}: ${course.title}`,
-      description: `${phase.title} (${phase.daysLabel}) - ${course.labTitle}`,
-      url: `https://smarter.poker/hub/training/academy/${phase.id}/${course.id}`,
-    }))
-  ),
-};
-
-const ACADEMY_SEO_META = buildTrainingSeoMeta({
-  pageKey: 'academy/index',
-  title: 'Zero-To-Hero Poker Academy | Smarter.Poker',
-  description: 'Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 120+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice.',
-  path: '/hub/training/academy',
-  courseList: ACADEMY_PHASES.flatMap((phase) =>
-    phase.courses.map((course) => ({
-      id: course.id,
-      title: `Course ${course.number}: ${course.title}`,
-      description: `${phase.title} (${phase.daysLabel}) - ${course.labTitle}`,
-      path: `/hub/training/academy/${phase.id}/${course.id}`,
-      level: phase.title,
-    }))
-  ),
-});
-
-const ACADEMY_CURRICULUM_ITEMLIST_SCHEMA = {
-  '@context': 'https://schema.org',
-  '@type': 'ItemList',
-  name: 'Zero-To-Hero Poker Academy 5 Phases & 20 Courses',
-  numberOfItems: ACADEMY_PHASES.reduce((acc, p) => acc + p.courses.length, 0),
-  itemListElement: ACADEMY_PHASES.flatMap((phase) => phase.courses).map((course, idx) => ({
-    '@type': 'ListItem',
-    position: idx + 1,
-    name: `Course ${course.number}: ${course.title}`,
-    url: `https://smarter.poker/hub/training/academy/${course.phaseId}/${course.id}`,
-  })),
-};
-
-const ACADEMY_FAQ_SCHEMA = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: 'Is The Smarter.Poker Zero-To-Hero Poker Academy Free For Beginners?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. All 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Practice Labs, And The Felt Lab Training Table Are Accessible For Free Inside Smarter.Poker Training Games. Smarter.Poker Is Play-Credit Only With No Real-Money Gambling.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'Do I Need Any Prior Poker Experience To Start Day 1?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'No Prior Experience Is Required. Phase 1 Begins With The 52-Card Deck, Equal Suit Value, Hand Rankings, Kicker Tie-Breakers, Betting Rounds, And Seat Positions Before Advancing To Live Etiquette, Pot Odds, And Strategy.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'How Long Does The 30-Day Poker Academy Take Each Day?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Study at your own pace. The calendar groups lessons into 30 days. Your selected daily pace gives you an estimate based on how many lessons remain.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'What Are The 10 Interactive Labs And The Felt Lab Table?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Each Course Pairs Short Lessons With Hands-On Drills Including Showdown Judge, Chip Stack Speed, Position Radar, Floor Ruling TDA Scenarios, Pot Odds Math, Board Texture Action, And The Felt Lab 6-Max Playable Training Table.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'How Do Phase Boss Exams And The Graduation Certificate Work?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Passing Each Server-Graded Phase Boss Exam At 85% Or Higher Unlocks The Next Phase And Awards Lifetime Smarter.Poker Diamonds. Passing The 25-Question Day 30 Capstone Grants A Publicly Verifiable Graduate Certificate.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'Can Experienced Beginners Skip Ahead Without Repeating Basics?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. You Can Take The 60-Second Placement Diagnostic Or Any 5-Question Rapid Course Test-Out (80% Pass Threshold) To Verify What You Already Know And Jump Straight To Your Next Skill Gap.',
-      },
-    },
-  ],
-};
-
 const PHASE_OUTCOMES = [
   'Learn the deck, compare hands, and follow the action around the table.',
   'Understand table talk and know what to do when it is your turn.',
@@ -657,7 +543,15 @@ const ACADEMY_COMMAND_CSS = `
 }
 `;
 
-export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoListSchema = null }) {
+export default function PokerAcademyCommandCenter({
+  ssrDuelQuery = '',
+  videoListSchema = null,
+  seoTitle = 'Free Poker Academy: 100-Lesson Course & Lab',
+  seoDescription = "Learn Texas Hold'em Free At Smarter.Poker Academy: 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Labs, Playable 6-Max Coaching Table & Certificate.",
+  seoOgImage = '/cards/poker-academy.webp',
+  academyJsonLd = [],
+  seoSectionData = null,
+}) {
   const router = useRouter();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -1260,17 +1154,11 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="Poker Academy | Learn Texas Hold’em"
-        description="Learn Texas Hold’em from your first two cards. Follow short lessons, see how a hand unfolds, and try your decisions at a guided practice table."
+        title={seoTitle}
+        description={seoDescription}
         canonical="/hub/poker-academy"
-        ogImage={dynamicDuelOgImage || ACADEMY_SEO_META.ogImage}
-        jsonLd={[
-          ACADEMY_COURSE_SCHEMA,
-          ACADEMY_SEO_META.jsonLd,
-          ACADEMY_CURRICULUM_ITEMLIST_SCHEMA,
-          ACADEMY_FAQ_SCHEMA,
-          videoListSchema,
-        ].filter(Boolean)}
+        ogImage={dynamicDuelOgImage || seoOgImage}
+        jsonLd={academyJsonLd}
       />
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
@@ -1361,6 +1249,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
               </span>
               <Link
                 href="/auth/login?redirect=/hub/poker-academy"
+                rel="nofollow"
                 style={{
                   minHeight: 44,
                   padding: '0 14px',
@@ -2509,6 +2398,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
           <AcademyWidgetErrorBoundary label="Club Arena Video Library">
             <AcademyVideoLibrarySection />
           </AcademyWidgetErrorBoundary>
+          <AcademySeoGeoAeoSection data={seoSectionData} />
           {/* Honest Provenance Footer */}
           <footer
             style={{
@@ -2563,12 +2453,39 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
   );
 }
 
-export async function getServerSideProps({ query }) {
+export async function getServerSideProps({ query, res }) {
+  if (res && typeof res.setHeader === 'function') {
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
+    res.setHeader('Vary', 'Accept');
+  }
+  const {
+    POKER_ACADEMY_COMPARISON_ROWS,
+    POKER_ACADEMY_FAQS,
+    POKER_ACADEMY_OG_IMAGE,
+    POKER_ACADEMY_REGIONAL_GEO_BRIDGES,
+    POKER_ACADEMY_SEO_DESCRIPTION,
+    POKER_ACADEMY_SEO_TITLE,
+    buildPokerAcademyJsonLd,
+  } = await import('../../../../src/lib/seo/pokerAcademySeo.mjs');
   const ssrDuelQuery = typeof query?.duel === 'string' ? query.duel.trim().slice(0, 512) : '';
+  const videoListSchema = buildAcademyVideoListSchema();
+  const academyJsonLd = buildPokerAcademyJsonLd({ videoListSchema });
+  const ACADEMY_FAQ_SCHEMA = academyJsonLd.find((node) => node['@type'] === 'FAQPage') || null;
+  const academyCourseItemList = academyJsonLd.find((node) => node['@type'] === 'ItemList') || null;
   return {
     props: {
       ssrDuelQuery,
-      videoListSchema: buildAcademyVideoListSchema(),
+      videoListSchema,
+      seoTitle: POKER_ACADEMY_SEO_TITLE,
+      seoDescription: POKER_ACADEMY_SEO_DESCRIPTION,
+      seoOgImage: POKER_ACADEMY_OG_IMAGE,
+      academyJsonLd,
+      seoSectionData: {
+        comparisonRows: POKER_ACADEMY_COMPARISON_ROWS,
+        regionalLinks: POKER_ACADEMY_REGIONAL_GEO_BRIDGES,
+        faqEntries: POKER_ACADEMY_FAQS,
+      },
+      hasFaqSchema: Boolean(ACADEMY_FAQ_SCHEMA && academyCourseItemList),
     },
   };
 }

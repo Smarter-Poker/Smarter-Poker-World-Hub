@@ -630,7 +630,7 @@ export default function VerifyAcademyCertificatePage({
                 </p>
               </div>
               <Link className="sd-button sd-primary"
-                href="/hub/training/academy"
+                href="/hub/poker-academy"
                 style={{
                   minHeight: 48,
                   padding: '0 14px',

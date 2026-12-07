@@ -647,6 +647,159 @@ export async function runPhase6ForensicClsUiCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+/**
+ * Phase 7 GSC Dec 7 4xx/404 Resolution & Poker Academy SEO/GEO/AEO Canary (checks 31-34)
+ *  31. Retired YouTube watch URLs (ux9TpSubTbU, 1ZhDk_dOCd8) & literal ?t={seek_to_second_number}
+ *      emit 308 permanent redirects (zero 404/4xx) and are excluded from /sitemap-videos.xml
+ *  32. Literal [param] traps (%5Bslug%5D, %5Bstate%5D), legacy /research/* 404 slugs, and retired reel
+ *      40b386e3-2af2-4f67-aa22-ff7791827b6d emit 308 permanent redirects
+ *  33. /hub/poker-academy & /hub/training/academy/felt-lab emit public Cache-Control, Vary: Accept,
+ *      rich Course + Free Offer + SpeakableSpecification + FAQPage JSON-LD, all 20 SSR course links,
+ *      and tailored /api/og/tool-card og:image
+ *  34. /hub/poker-academy.md & /hub/training/academy/phase-1/course-1-1.md serve text/markdown with
+ *      X-Robots-Tag: noindex, follow and Link: <canonical>; rel="canonical", and AI discovery feeds
+ *      (llms.txt, /api/ai/facts, /knowledge-graph.jsonld, /api/ai/rag-chunks?category=poker-academy)
+ *      all publish https://smarter.poker/hub/poker-academy
+ */
+export async function runPhase7Gsc4xxAndPokerAcademyCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 31. Retired YouTube watch 308 redirects + literal seek template redirect + sitemap exclusion
+  {
+    const redirectProbes = [
+      '/hub/video-library/watch/ux9TpSubTbU/don-t-wait-for-it-to-take-off',
+      '/hub/video-library/watch/1ZhDk_dOCd8/barry-greenstein-vs-tom-dwan-epic',
+      '/hub/video-library/watch/F8eRxivgaZM?t=%7Bseek_to_second_number%7D',
+    ];
+    let redirOk = true;
+    const parts = [];
+    for (const p of redirectProbes) {
+      const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
+      const loc = r.headers.get('location') || '';
+      const ok = (r.status === 308 || r.status === 301 || r.status === 307) && Boolean(loc);
+      if (!ok) redirOk = false;
+      parts.push(`${p.slice(0, 42)}:${r.status}->${loc}`);
+    }
+    const smRes = await fetchImpl(`${base}/sitemap-videos.xml`);
+    const smXml = await smRes.text();
+    const smClean =
+      smRes.status === 200 &&
+      !smXml.includes('/watch/ux9TpSubTbU') &&
+      !smXml.includes('/watch/1ZhDk_dOCd8');
+    record(
+      'phase7-retired-watch-and-seek-redirects',
+      redirOk && smClean,
+      `${parts.join(' | ')} | smClean=${smClean}`,
+    );
+  }
+
+  // 32. Literal [param], legacy /research/*, and retired reel permanent redirects
+  {
+    const probes = [
+      '/learn/board-textures/%5Bslug%5D',
+      '/hub/poker-near-me/in/%5Bstate%5D',
+      '/research/tournament-blind-structure-pace-and-m-ratio-study',
+      '/hub/reels?id=40b386e3-2af2-4f67-aa22-ff7791827b6d',
+    ];
+    let allOk = true;
+    const parts = [];
+    for (const p of probes) {
+      const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
+      const loc = r.headers.get('location') || '';
+      const ok = (r.status === 308 || r.status === 301) && Boolean(loc);
+      if (!ok) allOk = false;
+      parts.push(`${p}:${r.status}->${loc}`);
+    }
+    record('phase7-literal-param-and-research-redirects', allOk, parts.join(' | '));
+  }
+
+  // 33. /hub/poker-academy & /hub/training/academy/felt-lab SSR SEO/GEO/AEO + Cache-Control
+  {
+    const [ra, rf] = await Promise.all([
+      fetchImpl(`${base}/hub/poker-academy`),
+      fetchImpl(`${base}/hub/training/academy/felt-lab`),
+    ]);
+    const [ha, hf] = await Promise.all([ra.text(), rf.text()]);
+    const cc = ra.headers.get('cache-control') || '';
+    const vary = ra.headers.get('vary') || '';
+    const hasCourseOffer =
+      /"@type"\s*:\s*"Course"/.test(ha) &&
+      /"price"\s*:\s*"0"/.test(ha) &&
+      /"@type"\s*:\s*"SpeakableSpecification"/.test(ha) &&
+      /"@type"\s*:\s*"FAQPage"/.test(ha);
+    const hasSsrSection = ha.includes('data-academy-seo-geo-aeo="true"');
+    const courseLinkMatches = new Set(
+      [...ha.matchAll(/\/hub\/training\/academy\/phase-[1-5]\/course-[1-5]-[1-4]/g)].map((m) => m[0]),
+    );
+    const hasOg = ha.includes('/api/og/tool-card') && hf.includes('/api/og/tool-card');
+    const ok =
+      ra.status === 200 &&
+      rf.status === 200 &&
+      cc.includes('public') &&
+      !cc.includes('no-store') &&
+      /accept/i.test(vary) &&
+      hasCourseOffer &&
+      hasSsrSection &&
+      courseLinkMatches.size === 20 &&
+      hasOg;
+    record(
+      'phase7-poker-academy-seo-geo-aeo-ssr',
+      ok,
+      `status=${ra.status}/${rf.status} cc=${cc} courseLinks=${courseLinkMatches.size}/20 schema=${hasCourseOffer} ssr=${hasSsrSection} og=${hasOg}`,
+    );
+  }
+
+  // 34. /hub/poker-academy.md canonical Link header + AI discovery feeds
+  {
+    const [rmd, rcmd, rllms, rfacts, rkg, rrag] = await Promise.all([
+      fetchImpl(`${base}/hub/poker-academy.md`),
+      fetchImpl(`${base}/hub/training/academy/phase-1/course-1-1.md`),
+      fetchImpl(`${base}/llms.txt`),
+      fetchImpl(`${base}/api/ai/facts`),
+      fetchImpl(`${base}/knowledge-graph.jsonld`),
+      fetchImpl(`${base}/api/ai/rag-chunks?category=poker-academy`),
+    ]);
+    const [mdText, cmdText, llmsText, factsJson, kgText, ragJson] = await Promise.all([
+      rmd.text(),
+      rcmd.text(),
+      rllms.text(),
+      rfacts.json(),
+      rkg.text(),
+      rrag.json(),
+    ]);
+    const mdCt = rmd.headers.get('content-type') || '';
+    const mdLink = rmd.headers.get('link') || '';
+    const mdRobots = rmd.headers.get('x-robots-tag') || '';
+    const mdOk =
+      rmd.status === 200 &&
+      rcmd.status === 200 &&
+      mdCt.includes('text/markdown') &&
+      mdLink.includes('<https://smarter.poker/hub/poker-academy>; rel="canonical"') &&
+      mdRobots.includes('noindex') &&
+      mdText.includes('Zero-To-Hero Poker Academy') &&
+      cmdText.includes('Course 1.1');
+    const aiOk =
+      llmsText.includes('https://smarter.poker/hub/poker-academy.md') &&
+      factsJson?.pokerAcademyUrl === 'https://smarter.poker/hub/poker-academy' &&
+      kgText.includes('https://smarter.poker/hub/poker-academy#course') &&
+      Array.isArray(ragJson?.chunks) &&
+      ragJson.chunks.length === 6;
+    record(
+      'phase7-poker-academy-markdown-and-ai-feeds',
+      mdOk && aiOk,
+      `mdOk=${mdOk} link=${mdLink} aiOk=${aiOk} ragAcademyChunks=${ragJson?.chunks?.length || 0}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -665,16 +818,25 @@ if (isCli) {
     runPhase4GscSitemapCanary({ origin }),
     runPhase5IndexationCanary({ origin }),
     runPhase6ForensicClsUiCanary({ origin }),
+    runPhase7Gsc4xxAndPokerAcademyCanary({ origin }),
   ])
-    .then(([p1, p2, p3, p4, p5, p6]) => {
-      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results, ...p5.results, ...p6.results];
+    .then(([p1, p2, p3, p4, p5, p6, p7]) => {
+      const all = [
+        ...p1.results,
+        ...p2.results,
+        ...p3.results,
+        ...p4.results,
+        ...p5.results,
+        ...p6.results,
+        ...p7.results,
+      ];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed;
-      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total;
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed + p7.passed;
+      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total + p7.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok || !p7.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);

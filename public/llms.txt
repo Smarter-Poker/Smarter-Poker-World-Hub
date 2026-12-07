@@ -29,7 +29,7 @@ https://smarter.poker/about is the page that states it.
 - How To Play Pocket Pairs Preflop: https://smarter.poker/learn/how-to-play-pocket-pairs-preflop
 - Bankroll Discipline For Poker Players: https://smarter.poker/learn/bankroll-discipline-for-poker-players
 - Pot Odds Made Simple: https://smarter.poker/learn/pot-odds-made-simple
-- Poker Academy beginner course (100 lessons, guided table practice, knowledge checks and study roadmaps): https://smarter.poker/hub/poker-academy (Felt Lab: https://smarter.poker/hub/training/academy/felt-lab)
+- Zero-To-Hero Poker Academy (One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, 120+ Bilingual English/Spanish Lingo Terms, 316 Server-Graded Questions, And Verifiable Graduation Certificate): https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Felt Lab Markdown: https://smarter.poker/hub/training/academy/felt-lab.md)
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Sitemap: https://smarter.poker/sitemap.xml
 - Calculators & Preflop Odds Sitemap (210 URLs): https://smarter.poker/sitemap-tools.xml
@@ -60,6 +60,7 @@ https://smarter.poker/about is the page that states it.
 
 ## Public Feature Landers & Software Guides
 
+- Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
 - Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
@@ -111,7 +112,16 @@ https://smarter.poker/about is the page that states it.
 - Borgata Vs Parx Poker Room Comparison: https://smarter.poker/compare/borgata-vs-parx-poker (Markdown: https://smarter.poker/compare/borgata-vs-parx-poker.md)
 - Best Poker Rooms In Florida: https://smarter.poker/compare/best-poker-rooms-in-florida (Markdown: https://smarter.poker/compare/best-poker-rooms-in-florida.md)
 
-## Core Features Across All Fifteen Verticals
+## Core Features Across All Platforms & Verticals
+
+### 0. Zero-To-Hero Poker Academy (Always Free, One-Of-A-Kind Interactive Poker Course)
+The only 100% always-free interactive poker academy online combining structured curriculum, live playable hands-on labs, bilingual table vocabulary, and server-verified certification with zero paywalls, zero subscriptions, and play credits only.
+- 5 progressive mastery phases, 20 structured courses, and 100 plain-English micro-lessons with zero login required to start Lesson 1.
+- 10 hands-on interactive skill labs plus The Felt Lab playable 6-Max Texas Hold'em coaching table: https://smarter.poker/hub/training/academy/felt-lab
+- 120+ bilingual English and Spanish live cardroom lingo terms with inline pronunciation and context.
+- 316 server-graded assessment questions across 20 course quizzes, 5 phase boss exams, and a final capstone graduation exam.
+- Publicly verifiable cryptographic graduation diplomas and signed 5-hand friend duels.
+- Canonical Academy Hub: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
 
 ### 1. Bankroll Manager & Tax / W-2G Ledger
 Full-featured, 100% free poker accounting and tax documentation software.

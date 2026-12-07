@@ -243,11 +243,11 @@ export default function AcademyDuelChallengePage({
               </p>
               {duelCode && <small>Challenge Code · {duelCode}</small>}
               <div style={S.actionsRow}>
-                <Link href="/hub/training/academy?challenge=showdown" className="sd-button sd-primary" style={S.primaryBtnLink}>
+                <Link href="/hub/poker-academy?challenge=showdown" className="sd-button sd-primary" style={S.primaryBtnLink}>
                   <Swords size={16} aria-hidden="true" />
                   <span>Start A Fresh 5-Hand Duel</span>
                 </Link>
-                <Link href="/hub/training/academy" className="sd-button" style={S.secondaryBtnLink}>
+                <Link href="/hub/poker-academy" className="sd-button" style={S.secondaryBtnLink}>
                   <span>Explore Poker Academy</span>
                 </Link>
               </div>
@@ -368,7 +368,7 @@ export default function AcademyDuelChallengePage({
                     </span>
                   </button>
 
-                  <Link href="/hub/training/academy" className="sd-button" style={S.ghostBtnLink}>
+                  <Link href="/hub/poker-academy" className="sd-button" style={S.ghostBtnLink}>
                     <span>Visit Poker Academy</span>
                   </Link>
                 </div>

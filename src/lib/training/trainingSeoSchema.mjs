@@ -45,9 +45,9 @@ const PAGE_DEFAULTS = Object.freeze({
     ogImage: DEFAULT_OG_IMAGE,
   },
   'academy/index': {
-    title: 'GTO Poker Academy Courses & Study Tracks | Smarter.Poker',
-    description: 'Structured Poker Study Courses Covering Preflop Ranges, Flop C-Betting, Multi-Street Barreling, And ICM Endgame Theory.',
-    path: '/hub/training/academy',
+    title: 'Zero-To-Hero Poker Academy: Free 100-Lesson Beginner Course | Smarter.Poker',
+    description: 'Always Free 5-Phase, 20-Course, 100-Lesson Interactive Poker Academy With 10 Skill Labs, Playable Felt Lab Table, Bilingual Lingo, And Verified Graduation Diploma.',
+    path: '/hub/poker-academy',
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,
   },

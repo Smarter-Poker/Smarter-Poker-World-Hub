@@ -11,9 +11,9 @@ const destinations = [
 ];
 
 const coursePlayerDestinations = [
-  { id: 'academy-home', href: '/hub/training/academy', label: 'Academy Home', icon: BookOpen },
+  { id: 'academy-home', href: '/hub/poker-academy', label: 'Academy Home', icon: BookOpen },
   { id: 'felt-lab', href: '/hub/training/academy/felt-lab', label: 'Felt Lab', icon: Club },
-  { id: 'cheat-sheet', href: '/hub/training/academy?tool=cheat-sheet', label: 'Cheat Sheet', icon: FileText },
+  { id: 'cheat-sheet', href: '/hub/poker-academy?tool=cheat-sheet', label: 'Cheat Sheet', icon: FileText },
 ];
 
 export default function AcademyCourseNav({
@@ -52,7 +52,7 @@ export default function AcademyCourseNav({
           ))}
           {phaseLabel && (
             <Link
-              href="/hub/training/academy?section=roadmap"
+              href="/hub/poker-academy?section=roadmap"
               prefetch={false}
               className="sd-button"
               style={{
