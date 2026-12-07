@@ -350,7 +350,7 @@ test('matchesStakesFilter & sortVenuesByLiveMetric filter and sort accurately, a
       { id: 'sp-2', slug: null, name: 'Midway Union', linked_venue_id: '2', is_public: true },
     ],
     commander_tables: [{ id: 't1', venue_id: 1, table_number: 1, max_seats: 9, status: 'in_use', mode: 'cash', game_type: 'PLO', stakes: '2/5' }],
-    commander_table_sessions: [{ id: 's1', venue_id: 1, table_number: 1, seat_number: 1, player_name: 'Tom Dwan', status: 'active' }],
+    commander_table_sessions: [{ id: 's1', venue_id: 1, table_number: 1, seat_number: 1, player_name: 'Tom Dwan', status: 'active', started_at: new Date().toISOString() }],
     commander_waitlist: [],
     commander_tournaments: [],
     commander_high_hands: [],
@@ -376,7 +376,7 @@ test('fetchCommanderLiveBridge merges Commander floors & public home games with 
       { id: 'ct1', venue_id: 77, table_number: 1, table_name: 'Table 1', max_seats: 9, status: 'in_use', mode: 'cash', game_type: 'NLH', stakes: '1/3' },
     ],
     commander_table_sessions: [
-      { id: 'cs1', venue_id: 77, table_number: 1, seat_number: 1, player_name: 'Jason Koon', status: 'active' },
+      { id: 'cs1', venue_id: 77, table_number: 1, seat_number: 1, player_name: 'Jason Koon', status: 'active', started_at: new Date().toISOString() },
     ],
     commander_waitlist: [
       { id: 'cw1', venue_id: 77, game_type: 'NLH', stakes: '1/3', player_name: 'Bryn Kenney', status: 'waiting', signup_method: 'kiosk', created_at: new Date().toISOString() },
