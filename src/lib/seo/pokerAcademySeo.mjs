@@ -166,9 +166,9 @@ export const POKER_ACADEMY_FAQS = Object.freeze([
       'You Choose Your Own Daily Study Pace Of 10, 15, Or 30 Minutes Per Day Across A Structured 30-Day Calendar (15 Hours Total Workload). Offline Phase Caching Lets You Study On Mobile Or Flights And Sync Progress Automatically When Back Online.',
   },
   {
-    question: 'Can Players Who Already Know Basic Rules Skip Ahead?',
+    question: 'How Does Course Progress Work For Experienced Players?',
     answer:
-      'Yes. Take The 60-Second Server-Graded Placement Diagnostic Or Use Any 5-Question Rapid Course Test-Out (80% Pass Threshold) To Prove Existing Mastery And Jump Straight To Your Next Strategic Skill Gap.',
+      'Every learner completes the Academy pages and assessments in order. You can revisit completed lessons at any time. The optional study diagnostic in My Study identifies topics to review.',
   },
   {
     question: 'How Do Phase Boss Exams And The Verifiable Graduate Certificate Work?',

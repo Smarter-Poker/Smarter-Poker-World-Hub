@@ -8,10 +8,10 @@
  *      and src/components/training/academy/**.
  *   3. Zero external api.qrserver.com URLs in verify/[code].js + first-party
  *      inline SVG Verification Seal + publicReadOnlyView safe handoff.
- *   4. Unlocked [courseId].js Mini-Lab tab switcher, Course Quiz vs Boss Exam
- *      progression, Next Step GTO Drills, and Phase 5 Goal-Track banner.
- *   5. LessonCanvas Previous Idea navigation, inline key points, colorBlindDeck
- *      suit badges, and TTS/video audio collision protection.
+ *   4. The focused reader and its optional Course Menu, with Academy navigation
+ *      retained on dedicated practice pages.
+ *   5. One set of lesson page controls, accessible suits, and TTS/video audio
+ *      collision protection.
  *   6. AcademyMasteryRadarCard 5-Axis SVG Pentagon Radar, PostGraduationRoadmapCard
  *      isGraduated handoff gate, DailyMissionBar & DailyHandCard America/Chicago,
  *      PlacementQuizModal visuals & telemetry, Duel dynamic split & scoreboard,
@@ -124,35 +124,60 @@ test('verify/[code].js uses a 100% first-party inline SVG Verification Seal with
   assert.match(verifySrc, /King's Club Free Play Tables/);
 });
 
-test('[courseId].js exposes the Mini-Lab tab switcher for unlocked learners, Course Quiz & Boss Exam CTAs, GTO drills, and Phase 5 Goal-Track coaching', () => {
-  const courseSrc = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
-  const navSrc = readRel('src/components/training/academy/AcademyCourseNav.jsx');
+test('course tools are reached through the reader menu and labs keep the Academy shell', () => {
+  const course = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const nav = readRel('src/components/training/academy/AcademyCourseNav.jsx');
+  const header = readRel('src/components/training/academy/AcademyReaderHeader.jsx');
 
   for (const label of ['Home', 'Chapters', 'Videos', 'Practice', 'My Study']) {
-    assert.ok(navSrc.includes(`label: '${label}'`), `Missing Academy menu destination ${label}`);
+    assert.ok(nav.includes(`label: '${label}'`), `Missing Academy menu destination ${label}`);
   }
-  assert.match(courseSrc, /<AcademyShellHeader activeTab=\{activeTab === 'lab' \? 'practice' : 'chapters'\}/);
-
-  assert.match(courseSrc, /Boolean\(effectiveLabId\)\s*&&/);
-  assert.match(courseSrc, /role="tablist"\s+aria-label="Course Study And Mini-Lab Mode"/);
-  assert.match(courseSrc, /Interactive Mini-Lab/);
-  assert.match(courseSrc, /Complete & Take Course Quiz/);
-  assert.match(courseSrc, /Take Course Quiz/);
-  assert.match(courseSrc, /Take Phase Boss Exam/);
-  assert.match(courseSrc, /Next Step GTO Drills/);
-  assert.match(courseSrc, /Phase 5 Goal-Track Coaching Focus/);
-  assert.match(courseSrc, /<JarvisBeginnerTutor[\s\S]*?goalTrack=\{goalTrack\}[\s\S]*?defaultOpen/);
+  assert.match(course, /<AcademyReaderHeader\b/);
+  assert.match(course, /<AcademyShellHeader\b/);
+  const bar = header.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1];
+  const dialog = header.match(/<dialog\b[\s\S]*?<\/dialog>/)?.[0];
+  assert.ok(bar && dialog, 'the compact bar and its native dialog must both render');
+  assert.match(bar, /aria-haspopup="dialog"/);
+  assert.match(bar, /Course Menu/);
+  assert.doesNotMatch(bar, /AcademyCourseNav|graduate-poker-room|<h1\b/);
+  assert.match(dialog, /<AcademyCourseNav\b/);
+  assert.match(dialog, /\{open &&/);
+  assert.match(header, /showModal\(/);
+  assert.match(header, /onClose=[\s\S]*?trigger\.current\?\.focus/);
+  const menuContents = course.match(/<AcademyReaderHeader>([\s\S]*?)<\/AcademyReaderHeader>/)?.[1];
+  assert.ok(menuContents, 'course-specific links need to be available inside the menu');
+  for (const resource of ['Course Outline', 'courseQuizId', 'phase.examId', 'gtoBridgeGames', 'phase5Coaching', 'JarvisBeginnerTutor', '?tab=lab']) {
+    assert.ok(menuContents.includes(resource), `Missing reader menu resource ${resource}`);
+  }
+  assert.match(menuContents, /!phaseLocked && !requiresLogin &&[\s\S]*?<JarvisBeginnerTutor/);
+  assert.match(course, /<LabDispatcher\b/);
+  assert.match(course, /<LessonCanvas\b/);
 });
 
-test('LessonCanvas renders Previous Idea navigation, inline key points, colorBlindDeck suit badges, and TTS/video audio collision guard', () => {
-  const canvasSrc = readRel('src/components/training/academy/LessonCanvas.jsx');
-  assert.match(canvasSrc, /Previous Idea/);
-  assert.match(canvasSrc, /Next Idea/);
-  assert.match(canvasSrc, /section\.bullets\.slice\(0,\s*3\)/);
-  assert.match(canvasSrc, /getSuitPalette\(suit,\s*fourColorDeck,\s*false,\s*isColorBlind\)/);
-  assert.match(canvasSrc, /palette\.badge/);
-  assert.match(canvasSrc, /sp-academy-media-play/);
-  assert.match(canvasSrc, /Try The Practice/);
+test('the lesson presents one teaching screen and one pair of page controls', () => {
+  const canvas = readRel('src/components/training/academy/LessonCanvas.jsx');
+
+  const surface = canvas.match(/<article\b[\s\S]*?\{readerToolsHost && createPortal/)?.[0];
+  assert.ok(surface, 'reader tools must live in the menu portal, outside the teaching surface');
+  assert.match(surface, /data-academy-reader/);
+  assert.equal(surface.match(/<section\b/g)?.length, 1);
+  assert.match(surface, /data-reader-screen=\{page\.kind\}/);
+  assert.equal(surface.match(/<h1\b/g)?.length, 1);
+  assert.match(surface, /<h1\b[^>]*>[\s\S]*?page\.title/);
+  assert.doesNotMatch(surface, /<aside\b|<details\b|<AcademyWorkedExample\b|<AcademyBeginnerPractice\b/);
+
+  const pager = surface.match(/<nav\b[^>]*aria-label="Lesson pages"[\s\S]*?<\/nav>/i)?.[0];
+  assert.ok(pager);
+  assert.equal(surface.match(/<nav\b/g)?.length, 1);
+  assert.equal(pager.match(/<button\b/g)?.length, 2);
+  assert.match(pager, /> Previous\s*<\/button>/);
+  assert.match(pager, />\s*Next </);
+  assert.match(pager, /onRequestPrevLesson\?\.\('last'\)/);
+  assert.match(canvas, /<AcademyLessonCard\s+rank="A"\s+suit="h"/);
+  assert.doesNotMatch(canvas, /Previous Idea|Next Idea|Try The Practice|aria-label="Lesson Steps"/);
+  assert.match(canvas, /getSuitPalette\(suit,\s*fourColorDeck,\s*false,\s*isColorBlind\)/);
+  assert.match(canvas, /palette\.badge/);
+  assert.match(canvas, /sp-academy-media-play/);
 });
 
 test('AcademyMasteryRadarCard renders the 5-Axis SVG Pentagon Radar and Command Center wires Goal-Track drills & Lingo search', () => {
@@ -205,7 +230,28 @@ test('PlacementQuizModal, exam/[examId].js, duel/[code].js, ChallengeFriendDuelC
   const trainingSrc = readRel('pages/hub/training.js');
 
   assert.match(placementSrc, /PlacementQuestionVisual/);
-  assert.match(placementSrc, /Next Question/);
+  assert.match(placementSrc, /const currentQuestion = questions\[questionIndex\]/);
+  assert.match(placementSrc, /aria-label="Diagnostic Questions"/);
+  assert.match(placementSrc, />Previous<\/button>/);
+  assert.match(placementSrc, />Next<\/button>/);
+  assert.match(placementSrc, /allowed\.canReadLesson\(lessonMeta\.id\)/);
+  assert.doesNotMatch(placementSrc, /Fast-Track|Automatically Unlock Phase|Recommended Starting Phase/i);
+  const calendar = readRel('src/components/training/academy/ThirtyDayCalendarStrip.jsx');
+  assert.match(calendar, /order\.canReadLesson\(lesson\.id\)/);
+  assert.match(calendar, /order\.canTakeAssessment\(selectedExam\.id\)/);
+  assert.match(calendar, /aria-disabled="true"/);
+  const search = readRel('src/components/training/academy/AcademyCurriculumSearch.jsx');
+  assert.match(search, /canReadLesson\(lesson\.id\)/);
+  assert.match(search, /canReadLesson\(course\.lessons\[0\]\.id\)/);
+  const videos = readRel('src/components/training/academy/AcademyVideoLibrarySection.jsx');
+  assert.match(videos, /<AcademyClipPlayer clip=\{clip\} \/>/);
+  assert.match(videos, /canReadLesson\(lesson\.id\)/);
+  for (const name of ['AcademyAttemptHistoryCard', 'BeginnerLeakRadarCard']) {
+    const source = readRel(`src/components/training/academy/${name}.jsx`);
+    assert.match(source, /canTakeAssessment\('course-1-1'\)/);
+    assert.match(source, /courseOrder\?\.next\.href/);
+  }
+
   assert.match(placementSrc, /recordAcademyFunnelEvent\('placement_start'/);
   assert.match(placementSrc, /recordAcademyFunnelEvent\('placement_complete'/);
   assert.match(placementSrc, /document\.body\.style\.overflow\s*=\s*'hidden'/);

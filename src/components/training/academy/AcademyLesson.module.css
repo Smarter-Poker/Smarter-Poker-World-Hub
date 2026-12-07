@@ -121,3 +121,13 @@
 @media (max-width: 600px) {
   .stepNumber { width: 17px; height: 17px; font-size: .68rem; }
 }
+
+.coursePage.focusPage {
+  gap: clamp(10px, 2vw, 18px);
+  padding: 0 clamp(8px, 2.7vw, 20px) max(16px, env(safe-area-inset-bottom));
+}
+.resourceLinks { display: grid; gap: 10px; margin: 8px 0; }
+.resourceLinks a { display: flex; align-items: center; min-height: 44px; }
+
+.orderLock { display: grid; gap: 12px; padding: 20px; }
+.orderLock h1, .orderLock p { margin: 0; }

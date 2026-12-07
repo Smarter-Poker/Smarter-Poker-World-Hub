@@ -20,7 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { SUPPORTED_LAB_OVERRIDES } from '../src/lib/academy/courseContinuation.mjs';
+import { SUPPORTED_LAB_OVERRIDES, lastPractice } from '../src/lib/academy/courseContinuation.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,6 +40,7 @@ import {
   getMilestoneMetaByKey,
 } from '../src/content/academy/curriculum.js';
 import { ALL_LESSON_CONTENT, getLessonContent } from '../src/content/academy/lessonsIndex.js';
+import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { ACADEMY_LINGO, LINGO_CATEGORIES, getLingoBySlug, getLingoByTerm } from '../src/content/academy/lingo.js';
 import {
   ALL_ACADEMY_QUESTIONS,
@@ -239,26 +240,75 @@ test('in-lesson tutor reproduces every authored quick check and answer key', () 
   }
 });
 
-test('course pages keep lessons in order and gate advancement on the check', () => {
+test('the reader preserves the authored curriculum one teaching topic at a time across all 100 lessons', async () => {
+  const { buildLessonReaderPages, resolveLessonReaderPage } = await import(
+    '../src/components/training/academy/lessonReaderPages.mjs'
+  );
+  const firstLessonId = ALL_LESSONS[0].id;
+  for (const { id } of ALL_LESSONS) {
+    const lesson = getLessonContent(id);
+    const pages = buildLessonReaderPages(lesson);
+    assert.ok(pages.length >= 3, id);
+    const teaching = pages.slice(0, -2);
+    assert.ok(teaching.every(page => page.kind === 'teaching' && page.title?.trim()), id);
+    const [practice, check] = pages.slice(-2);
+    assert.deepEqual([practice.kind, check.kind], ['practice', 'check'], id);
+    assert.deepEqual(practice.question, getTransferExample(id), id);
+    assert.deepEqual(check.question, lesson.quickCheck, id);
+    if (id === firstLessonId) {
+      assert.deepEqual(teaching.map(page => page.title), ['Meet the Cards', 'The Four Suits', 'Compare Two Cards']);
+      assert.equal(teaching[0].diagram, 'card-anatomy');
+      assert.deepEqual(teaching[1].cards, ['As', 'Ah', 'Ad', 'Ac']);
+    } else {
+      assert.equal(teaching[0].title, lesson.headline, id);
+      assert.equal(teaching[0].copy, lesson.summary, id);
+      assert.equal(teaching.at(-1).copy, lesson.workedExample, id);
+      const sectionPages = teaching.slice(1, -1);
+      const sectionTitles = sectionPages.map(page => page.title).filter((title, i, titles) => i === 0 || title !== titles[i - 1]);
+      assert.deepEqual(sectionTitles, lesson.sections.map(section => section.heading), id);
+      for (const section of lesson.sections) {
+        const pagesForSection = sectionPages.filter(page => page.title === section.heading);
+        assert.deepEqual(pagesForSection.flatMap(page => page.blocks || []), [
+          ...(section.paragraphs || []).map(text => ({ type: 'paragraph', text })),
+          ...(section.bullets || []).map(text => ({ type: 'bullet', text })),
+        ], `${id}: ${section.heading} must retain all of its authored teaching text in order`);
+        for (const key of ['cards', 'chips', 'tableHighlight', 'mathBox']) {
+          if (!section[key] || (Array.isArray(section[key]) && !section[key].length)) continue;
+          const illustratedPage = pagesForSection.find(page => page[key]);
+          assert.deepEqual(illustratedPage?.[key], section[key], `${id}: ${section.heading} is missing its ${key} illustration`);
+        }
+      }
+    }
+    assert.equal(resolveLessonReaderPage(undefined, pages.length), 1, id);
+    assert.equal(resolveLessonReaderPage('last', pages.length), pages.length, id);
+    assert.equal(resolveLessonReaderPage(pages.length + 1, pages.length), pages.length, id);
+    for (const invalid of [0, -1, 'wrong', '1.5']) {
+      assert.equal(resolveLessonReaderPage(invalid, pages.length), 1, id);
+    }
+    for (let page = 1; page <= pages.length; page++) {
+      assert.equal(resolveLessonReaderPage(String(page), pages.length), page, `${id}, page ${page}`);
+    }
+  }
+});
+
+test('the reader opens directly on teaching and keeps lesson-specific practice and graded completion', () => {
   const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
-  assert.match(player, /<AcademyShellHeader activeTab=\{activeTab === 'lab' \? 'practice' : 'chapters'\}/);
-  assert.doesNotMatch(player, /Optional Course Tools And Quizzes|data-academy-spot-lab-bridge|Related Training Games/);
-  assert.match(canvas, /completionAction\.saving \|\| selectedQuickIdx !== lesson\.quickCheck\?\.answerIndex/);
-  assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);
-  assert.doesNotMatch(player, /Lessons \(\{course\.lessons\.length\}\)/,
-    'a second lesson/lab mode switch must not compete with the active lesson');
-  assert.match(player, /<summary>Optional: Ask For Another Explanation<\/summary>/,
-    'the tutor remains reachable without taking over every lesson page');
-  assert.match(canvas, /disabled=\{index > step\}/,
-    'future steps must be unavailable until the learner reaches them in order');
-  assert.match(canvas, /idx === learnSectionIndex/,
-    'only the active lesson idea may be expanded in the Learn step');
-  assert.match(canvas, /<summary>Optional: Read The Full Lesson<\/summary>/,
-    'the complete reading remains available as a deliberate secondary action');
-  assert.match(canvas, /<summary>Optional: See One More Example<\/summary>/,
-    'the second worked example cannot compete with the active lesson idea');
+
+  assert.match(player, /<AcademyReaderHeader\b/);
+  assert.match(canvas, /createPortal\(/, 'optional in-lesson tools belong in the Course Menu');
+  assert.match(canvas, /readerToolsHost/);
+  assert.match(canvas, /lesson\.quickCheck/);
+  const forward = canvas.match(/function goNext\(\) \{([\s\S]*?)\n  \}/)?.[1];
+  assert.ok(forward);
+  assert.match(canvas, /needsAnswer = page.question && choice !== answer/);
+  assert.match(forward, /if \(nextDisabled \|\| completing.current\) return/);
+  assert.match(forward, /await progress.earnPage\(pageNumber,[\s\S]*?if \(accepted\) turnPage\(pageNumber \+ 1\)/);
+  assert.match(forward, /completionAction\.onSave\(\{[\s\S]*?page: pageNumber, answerIndex: choice/);
+  assert.match(canvas, /practiceToolsOpen &&[\s\S]*?<AcademyBeginnerPractice/);
+  assert.match(canvas, /<AcademyWorkedExample\b/);
+  assert.doesNotMatch(canvas, /<summary>Optional: Read The Full Lesson|aria-label="Lesson Steps"/);
   for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-1-5']) {
     assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
   }
@@ -531,11 +581,12 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
   assert.doesNotMatch(coursePlayer, /LingoEncyclopediaModal/);
   assert.match(coursePlayer, /key=\{activeLessonMeta\.id\}/);
 
-  // 5. Exam Runner supports Focus Card Mode, keyboard hotkeys, and smart next-step CTA
+  // 5. Exam Runner has a single answer-gated pager and a continuation after grading
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
-  assert.match(examPage, /Focus Card Mode/);
+  assert.match(examPage, /aria-label="Assessment pages"/);
+  assert.doesNotMatch(examPage, /Jump To A Question|All Questions Mode|setFocusMode/);
   assert.match(examPage, /nextStepLink/);
-  assert.match(examPage, /keydown/);
+  assert.match(examPage, /disabled=\{submitting \|\| \(!answers\[activeQuestion\.id\] && !reviewingPassed\)\}/);
 
   // 6. Mistake Vault renders visual cards & Felt Lab exports 15-Second Hand Logs
   const warmup = read('src/components/training/academy/MistakeVaultWarmup.jsx');
@@ -749,7 +800,8 @@ test('Phase 4-5 UI, Visual Sandboxes, Endless Procedural Labs, Multiway, Verbal 
 
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(examPage, /course_testout/);
-  assert.match(examPage, /testedOutLessonIds/);
+  assert.match(examPage, /ACADEMY_SEQUENCE_LOCKED/);
+  assert.doesNotMatch(examPage, /testedOutLessonIds/);
 
   const studyPlan = read('pages/hub/training/study-plan.js');
   assert.match(studyPlan, /\/api\/training\/academy\/progress/);
@@ -1028,7 +1080,7 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.match(coursePlayer, /coursePct === 100/);
   const readerCss = read('src/components/training/academy/AcademyLesson.module.css');
   assert.match(readerCss, /@media\s*\(max-width:[^)]+\)[^{]*\{\s*\.workspace\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(coursePlayer, /onSave: \(\) => markLessonComplete\(\)/);
+  assert.match(coursePlayer, /onSave: markLessonComplete/);
 
   // 4. Cheat Sheet active-recall quiz mode, 3-player side-pot splitter & cloud sync + Spoken Lingo Vault
   const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
@@ -1331,6 +1383,7 @@ test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding
     // 5. syncGuestProgressToAccount keeps unsynced lessons on HTTP failure
     store.set('sp_academy_guest_progress_v1', JSON.stringify({
       previewedLessons: ['lesson-1-1-1', 'lesson-1-1-2'],
+      previewProofs: { 'lesson-1-1-1': 'first-proof', 'lesson-1-1-2': 'second-proof' },
       feltLabHandsPlayed: 1,
       heroHookCompleted: true,
     }));
@@ -1363,7 +1416,7 @@ test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding
   const gradeSrc = read('pages/api/training/academy/grade.js');
   assert.match(gradeSrc, /ignoreDuplicates:\s*true/, 'grade.js milestone write must use ignoreDuplicates: true');
   assert.match(gradeSrc, /23505/, 'grade.js must retry certificate_code unique collisions (23505)');
-  assert.match(gradeSrc, /course_testout/, 'grade.js must advance progression on course_testout');
+  assert.match(gradeSrc, /assessmentType === 'course_testout' \|\| !order.canTakeAssessment/, 'course test-outs cannot create unearned lesson credit');
 
   const progressSrc = read('pages/api/training/academy/progress.js');
   assert.match(progressSrc, /neq\(['"]assessment_type['"],\s*['"]warmup['"]\)/, 'progress.js must fetch non-warmup attempts separately so warmups never evict exams');
@@ -1384,7 +1437,7 @@ test('Forensic Hardening #3: Pages, ?lesson= non-snap-back, exam/[examId] guards
   // 2. Exam runner fixes
   const examSrc = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(examSrc, /queryMode|mode === ['"]testout['"]/, 'Exam runner must support ?mode=testout query param');
-  assert.match(examSrc, /BUTTON/, 'Exam runner Focus-Mode Enter handler must not hijack focused BUTTON controls');
+  assert.doesNotMatch(examSrc, /addEventListener\(['"]keydown/, 'Assessment navigation leaves native keyboard interactions intact');
   assert.match(examSrc, /!resolved/, 'Exam runner must handle invalid examId cleanly instead of spinning forever');
 
   // 3. Command center fixes
@@ -1749,7 +1802,10 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   const courseReader = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(courseReader, /import \{ SUPPORTED_LAB_OVERRIDES \} from [^;]+courseContinuation\.mjs/);
   assert.match(courseReader, /Object\.prototype\.hasOwnProperty\.call\(SUPPORTED_LAB_OVERRIDES, queryLab\)/);
-  assert.match(read('src/components/training/academy/AcademyCourseDesk.jsx'), /SUPPORTED_LAB_OVERRIDES\[override\]/);
+  const practiceResume = lastPractice({ tab: 'lab', phaseId: 'phase-1', courseId: 'course-1-1', labId: 'villain-story' });
+  assert.equal(practiceResume.title, SUPPORTED_LAB_OVERRIDES['villain-story']);
+  assert.match(practiceResume.href, /lab=villain-story/);
+  assert.match(read('pages/hub/training/academy/index.js'), /lastPractice\(lastVisited\)/);
 
   // 4. Hands-Free Audio Course Playlist & MediaSession in LessonCanvas + Course Player
   const canvasSrc = read('src/components/training/academy/LessonCanvas.jsx');

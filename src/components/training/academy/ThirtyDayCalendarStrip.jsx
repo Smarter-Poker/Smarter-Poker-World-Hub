@@ -3,34 +3,50 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * Interactive Day 1-30 visual roadmap strip inside /hub/training/academy.
  * Lets absolute beginners tap any day (1..30) to inspect that day's lessons
- * or Boss Exam and launch straight in with one tap.
+ * and open their current lesson or an assessment they have earned.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Award, Calendar, CheckCircle2, Play } from 'lucide-react';
-import { ACADEMY_PHASES, CAPSTONE_EXAM, getLessonsForDay } from '../../../content/academy/curriculum';
+import { ArrowRight, Award, Calendar, CheckCircle2, Lock, Play } from 'lucide-react';
+import { academyCourseOrder } from '../../../lib/academy/courseOrder.mjs';
+import { ACADEMY_PHASES, CAPSTONE_EXAM, getCourseById, getLessonsForDay } from '../../../content/academy/curriculum';
 
 const BOSS_EXAM_DAYS = {
   5: { id: 'phase-1', title: 'Phase 1 Boss Exam: Rules & Mechanics', phaseNumber: 1 },
   10: { id: 'phase-2', title: 'Phase 2 Boss Exam: Casino Rules & Etiquette', phaseNumber: 2 },
   16: { id: 'phase-3', title: 'Phase 3 Boss Exam: Preflop & Poker Math', phaseNumber: 3 },
   23: { id: 'phase-4', title: 'Phase 4 Boss Exam: Postflop Tactics', phaseNumber: 4 },
-  29: { id: 'phase-5', title: 'Phase 5 Boss Exam: Winning Player & Mindset', phaseNumber: 5 },
-  30: { id: 'capstone', title: CAPSTONE_EXAM.title, phaseNumber: 5 },
+  30: { id: 'phase-5', title: 'Phase 5 Boss Exam: Winning Player & Mindset', phaseNumber: 5 },
 };
 
 const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
+
+function dayAssessments(day, lessons) {
+  const exams = lessons.flatMap(lesson => {
+    const course = getCourseById(lesson.courseId);
+    return course?.lessons.at(-1)?.id === lesson.id ? [{ id: course.id, title: `Course ${course.number} Quiz` }] : [];
+  });
+  if (BOSS_EXAM_DAYS[day]) exams.push(BOSS_EXAM_DAYS[day]);
+  if (day === 30) exams.push({ id: CAPSTONE_EXAM.id, title: CAPSTONE_EXAM.title });
+  return exams;
+}
+
+function CalendarRow({ href, style, children }) {
+  return href ? <Link href={href} style={style}>{children}</Link>
+    : <div aria-disabled="true" style={style}>{children}</div>;
+}
 
 export default function ThirtyDayCalendarStrip({
   currentDay = 1,
   completedLessonIds = [],
   bestScores = {},
-  highestUnlockedPhase = 1,
+  courseOrder,
 }) {
   const [selectedDay, setSelectedDay] = useState(Math.min(30, Math.max(1, Number(currentDay) || 1)));
   const userPickedRef = useRef(false);
+  const order = useMemo(() => courseOrder || academyCourseOrder(completedLessonIds, bestScores), [courseOrder, completedLessonIds, bestScores]);
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
 
   // Sync to learner's real server-loaded currentDay unless they manually selected another day
@@ -41,7 +57,7 @@ export default function ThirtyDayCalendarStrip({
   }, [currentDay]);
 
   const selectedLessons = useMemo(() => getLessonsForDay(selectedDay), [selectedDay]);
-  const selectedExam = BOSS_EXAM_DAYS[selectedDay] || null;
+  const selectedExams = dayAssessments(selectedDay, selectedLessons);
   const selectedPhase = useMemo(
     () => ACADEMY_PHASES.find((p) => selectedDay >= p.dayRange[0] && selectedDay <= p.dayRange[1]) || ACADEMY_PHASES[0],
     [selectedDay]
@@ -67,7 +83,7 @@ export default function ThirtyDayCalendarStrip({
           </h2>
         </div>
         <span style={{ fontSize: 12, color: '#94A3B8' }}>
-          Tap Any Day To Jump Straight Into Its Lessons Or Boss Exam
+          Choose A Day To View Its Lessons And Exams
         </span>
       </div>
 
@@ -83,9 +99,10 @@ export default function ThirtyDayCalendarStrip({
       >
         {DAYS.map((day) => {
           const dayLessons = getLessonsForDay(day);
+          const exams = dayAssessments(day, dayLessons);
           const exam = BOSS_EXAM_DAYS[day];
-          const allLessonsDone = dayLessons.length > 0 && dayLessons.every((l) => completedSet.has(l.id));
-          const examDone = exam ? Boolean(bestScores[exam.id]?.passed) : true;
+          const allLessonsDone = dayLessons.every((l) => completedSet.has(l.id));
+          const examDone = exams.every(item => bestScores[item.id]?.passed);
           const isComplete = (dayLessons.length > 0 || Boolean(exam)) && allLessonsDone && examDone;
           const isToday = day === currentDay;
           const isSelected = day === selectedDay;
@@ -168,18 +185,17 @@ export default function ThirtyDayCalendarStrip({
           <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
             Day {selectedDay} Mission · {selectedPhase.title}
           </strong>
-          <span style={{ fontSize: 12, color: selectedPhase.number <= highestUnlockedPhase ? '#86EFAC' : '#94A3B8' }}>
-            {selectedPhase.number <= highestUnlockedPhase ? 'Unlocked' : `Unlocks With Phase ${selectedPhase.number}`}
-          </span>
+
         </div>
 
         <div style={{ display: 'grid', gap: 6 }}>
           {selectedLessons.map((lesson) => {
             const done = completedSet.has(lesson.id);
+            const available = order.canReadLesson(lesson.id);
             return (
-              <Link
+              <CalendarRow
                 key={lesson.id}
-                href={`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`}
+                href={available ? `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}` : null}
                 style={{
                   minHeight: 44,
                   padding: '8px 12px',
@@ -199,7 +215,7 @@ export default function ThirtyDayCalendarStrip({
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {done ? (
                     <CheckCircle2 size={15} color="#4ADE80" aria-hidden="true" />
-                  ) : (
+                  ) : !available ? <Lock size={14} aria-hidden="true" /> : (
                     <Play size={14} color="#00D4FF" aria-hidden="true" />
                   )}
                   <span>
@@ -207,16 +223,16 @@ export default function ThirtyDayCalendarStrip({
                   </span>
                 </span>
                 <span style={{ fontSize: 12, color: '#00D4FF', fontWeight: 700, flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <span>{done ? 'Review' : 'Start'}</span>
-                  <ArrowRight size={12} aria-hidden="true" />
+                  <span>{done ? 'Review' : available ? 'Start' : 'Locked'}</span>
+                  {available && <ArrowRight size={12} aria-hidden="true" />}
                 </span>
-              </Link>
+              </CalendarRow>
             );
           })}
 
-          {selectedExam && (
-            <Link
-              href={`/hub/training/academy/exam/${selectedExam.id}`}
+          {selectedExams.map(selectedExam => (
+            <CalendarRow key={selectedExam.id}
+              href={order.canTakeAssessment(selectedExam.id) ? `/hub/training/academy/exam/${selectedExam.id}` : null}
               style={{
                 minHeight: 44,
                 padding: '8px 12px',
@@ -238,11 +254,11 @@ export default function ThirtyDayCalendarStrip({
                 <span>{selectedExam.title}</span>
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <span>Launch Exam</span>
-                <ArrowRight size={13} aria-hidden="true" />
+                <span>{bestScores[selectedExam.id]?.passed ? 'Review Exam' : order.canTakeAssessment(selectedExam.id) ? 'Open Exam' : 'Locked'}</span>
+                {order.canTakeAssessment(selectedExam.id) ? <ArrowRight size={13} aria-hidden="true" /> : <Lock size={13} aria-hidden="true" />}
               </span>
-            </Link>
-          )}
+            </CalendarRow>
+          ))}
         </div>
       </div>
     </section>

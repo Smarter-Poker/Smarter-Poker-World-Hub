@@ -1,3 +1,4 @@
+import { auditCourseLessons } from '../ci/academy-mobile-lessons.mjs';
 import assert from 'node:assert/strict';
 import { ACADEMY_PHASES, CAPSTONE_EXAM } from '../../src/content/academy/curriculum.js';
 import { auditAcademyCourseLabs } from './academy-mobile-labs.mjs';
@@ -8,12 +9,14 @@ const button = (page, name) => page.getByRole('button', { name: exact(name) });
 async function answerAndGrade(page, questions, reviewedAnswers, measureSlowPhone = false) {
   // Exercise all four controls across a first attempt. A retake uses only the
   // feedback already visible to this learner after their graded submission.
-  await button(page, 'All Questions').tap();
+  const flow = page.getByRole('article', { name: 'Assessment' });
+  const next = button(flow.getByRole('navigation', { name: 'Assessment pages' }), 'Next');
   for (const [index, question] of questions.entries()) {
-    const card = page.locator(`[id="exam-q-${question.id}"]`);
+    await flow.getByRole('heading', { name: exact(question.prompt) }).waitFor();
     const label = reviewedAnswers?.get(question.prompt) ?? question.options[index % question.options.length].label;
-    await button(card, label).tap();
-    assert.equal(await button(card, label).getAttribute('aria-pressed'), 'true', question.id);
+    await button(flow, label).tap();
+    assert.equal(await button(flow, label).getAttribute('aria-pressed'), 'true', question.id);
+    if (index < questions.length - 1) await next.tap();
   }
   // Measure one normal mobile quiz submission under the same constrained
   // connection and CPU profile as the public lesson/table measurements.
@@ -27,12 +30,13 @@ async function answerAndGrade(page, questions, reviewedAnswers, measureSlowPhone
     const submittedAt = Date.now();
     const [response] = await Promise.all([
       page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/grade' && res.request().method() === 'POST'),
-      button(page, 'Check My Answers').tap(),
+      next.tap(),
     ]);
     assert.equal(response.status(), 200);
     const result = await response.json();
     assert.equal(result.success, true);
     assert.equal(result.graded.totalCount, questions.length);
+    await page.locator('summary').filter({ hasText: /^Detailed Answer Review$/i }).tap();
     await page.getByRole('heading', { name: /Detailed Answer Review/i }).waitFor();
     assert.ok(result.attemptId, 'missing persisted assessment receipt');
     return { ...result.graded, attemptId: result.attemptId, submitToReviewMs: Date.now() - submittedAt };
@@ -58,10 +62,19 @@ export async function auditExam(page, baseURL, target, count, needPass, seenIds)
   for (const q of questions) {
     assert.ok(q.prompt && q.options.length > 1 && !Object.hasOwn(q, 'correctOptionId') && !Object.hasOwn(q, 'explanation'));
   }
+  const pages = page.getByRole('navigation', { name: 'Assessment pages' });
+  assert.ok(assessment.previousHref, target + ' must return to the adjacent earned course unit');
+  assert.equal(await button(pages, 'Previous').isEnabled(), true);
+  assert.equal(await button(pages, 'Next').isDisabled(), true);
+  await button(page, 'Course Menu').tap();
   await button(page, 'Flag For Review').tap();
-  await button(page, 'Next Question').tap();
-  await button(page, 'Previous').tap();
+  await button(page, 'Close Course Menu').tap();
+  await button(page, questions[0].options[0].label).tap();
+  await button(pages, 'Next').tap();
+  await button(pages, 'Previous').tap();
+  await button(page, 'Course Menu').tap();
   assert.equal(await button(page, 'Flagged').getAttribute('aria-pressed'), 'true');
+  await button(page, 'Close Course Menu').tap();
   let graded = await answerAndGrade(page, questions, undefined, target === 'course-1-1');
   if (seenIds) for (const item of graded.results) seenIds.add(item.questionId);
   const submitToReviewMs = [graded.submitToReviewMs];
@@ -92,7 +105,7 @@ export async function auditPlacement(page, baseURL, seen) {
   await page.getByText(/^Review & Warm Up$/i).tap();
   const [blind] = await Promise.all([
     page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/assessment'),
-    button(page, '60-Sec Placement Check').tap(),
+    button(page, 'Study Diagnostic').tap(),
   ]);
   assert.equal(blind.status(), 200);
   const { questions } = await blind.json();
@@ -104,10 +117,11 @@ export async function auditPlacement(page, baseURL, seen) {
     const choice = button(card, q.options[i % q.options.length].label);
     await choice.tap();
     assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+    if (i + 1 < questions.length) await button(dialog.getByRole('navigation', { name: 'Diagnostic Questions' }), 'Next').tap();
   }
   const [response] = await Promise.all([
     page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/grade' && res.request().method() === 'POST'),
-    button(dialog, 'Get My Recommended Starting Phase').tap(),
+    button(dialog.getByRole('navigation', { name: 'Diagnostic Questions' }), 'Next').tap(),
   ]);
   assert.equal(response.status(), 200);
   const payload = await response.json();
@@ -217,11 +231,14 @@ export async function auditStudyTools(page, baseURL) {
   return { target: 'study-tools', flashcardReviewed: true, flashcardMastered: true, referenceTabs: names.length, rankingRevealed: true };
 }
 
-export async function auditAcademyAssessments({ page, baseURL, report, auditUserId, saveEvidence }) {
+export async function auditAcademyAssessments(options) {
+  const { page, baseURL, report, auditUserId, saveEvidence } = options;
   assert.equal(baseURL, 'https://smarter.poker');
   page.setDefaultTimeout(15000);
   assert.equal(auditUserId, '2d1cd6c3-5700-4af9-a271-d4863fdab20d');
   assert.ok(page.viewportSize()?.width <= 430, 'mobile viewport required');
+  report.lessons = [];
+  const verifiedWidgets = new Set();
   report.assessments = [];
   report.courseLabs = [];
   const seen = new Set();
@@ -238,9 +255,21 @@ export async function auditAcademyAssessments({ page, baseURL, report, auditUser
   await collect('placement', () => auditPlacement(page, baseURL, seen));
   for (const phase of ACADEMY_PHASES) {
     for (const course of phase.courses) {
-      await collect(course.id, () => auditExam(page, baseURL, course.id, 10, false, seen));
+      await auditCourseLessons(options, course, verifiedWidgets);
+      assert.ok(report.lessons.filter(row => row.course === course.id).every(row => row.stage === 'passed'), 'Course lessons before ' + course.id);
+      await collect(course.id, () => auditExam(page, baseURL, course.id, 10, true, seen));
+      assert.ok(report.assessments.at(-1).passed, 'Passed course quiz before continuing from ' + course.id);
       const testout = 'testout-' + course.id;
-      await collect(testout, () => auditExam(page, baseURL, testout, 5, false));
+      const [denied] = await Promise.all([
+        page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/assessment'),
+        page.goto(baseURL + '/hub/training/academy/exam/' + testout),
+      ]);
+      assert.equal(denied.status(), 409);
+      const recovery = await denied.json();
+      assert.equal(recovery.code, 'ACADEMY_SEQUENCE_LOCKED');
+      const recoveryLink = page.getByRole('link', { name: 'Go To My Next Page', exact: true });
+      await recoveryLink.waitFor();
+      assert.equal(await recoveryLink.getAttribute('href'), recovery.nextHref);
     }
     await collect(phase.id, () => auditExam(page, baseURL, phase.id, phase.examQuestionCount, true, seen));
     await auditAcademyCourseLabs({ page, baseURL, phase, report, saveEvidence, auditUserId });

@@ -1,8 +1,10 @@
+import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lessonHasFeltSpot } from '../../src/components/training/academy/labs/feltLabSpotLessons.js';
 import { expect } from '@playwright/test';
-import { ALL_COURSES, ALL_LESSONS, getPhaseById } from '../../src/content/academy/curriculum.js';
+import { ALL_LESSONS } from '../../src/content/academy/curriculum.js';
+import { academyCourseOrder } from '../../src/lib/academy/courseOrder.mjs';
 import { getTransferExample } from '../../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../../src/content/academy/lessonsIndex.js';
 
@@ -94,22 +96,37 @@ async function exerciseWidgetModes(widget) {
 
 // Walk the authored ideas exactly as a learner must, including the last idea's
 // transition into Practice. The same sequence gates the optional five-skill path.
-export async function learnIdeasAndStartPractice(reader, lesson) {
-  const steps = reader.getByRole('group', { name: 'Lesson steps' });
-  await expect(steps.getByRole('button', { name: 'Learn', exact: true })).toHaveAttribute('aria-current', 'step');
-  await expect(steps.getByRole('button', { name: 'Practice', exact: true })).toBeDisabled();
-  await expect(steps.getByRole('button', { name: 'Check', exact: true })).toBeDisabled();
-  for (const [index, section] of lesson.sections.entries()) {
-    if (lesson.sections.length > 1) {
-      await expect(reader.getByText(`Idea ${index + 1} Of ${lesson.sections.length}`, { exact: true })).toBeVisible();
-    }
-    await expect(reader.getByRole('heading', { level: 3, name: insensitive(section.heading) })).toBeVisible();
-    if (index + 1 < lesson.sections.length) {
-      await reader.getByRole('button', { name: 'Next Idea', exact: true }).tap();
-    }
+export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
+  const pages = reader.getByRole('navigation', { name: 'Lesson pages' });
+  const teaching = reader.locator('[data-reader-screen="teaching"]');
+  const next = pages.getByRole('button', { name: 'Next', exact: true });
+  const headings = [];
+  const contents = [];
+  await expect(teaching.getByRole('heading', { level: 1, name: insensitive(lesson.headline) })).toBeVisible();
+  while (await teaching.isVisible()) {
+    const heading = await teaching.getByRole('heading', { level: 1 }).innerText();
+    headings.push(heading.trim().toLowerCase());
+    const text = await teaching.innerText();
+    contents.push(text);
+    await expect(pages.getByRole('button')).toHaveCount(2);
+    await next.tap();
+    // Adjacent screens may expand different paragraphs of the same authored section.
+    await expect.poll(() => teaching.isVisible().then(visible => visible ? teaching.innerText() : null)).not.toBe(text);
   }
-  await reader.getByRole('button', { name: /^Try The Practice$/i }).tap();
-  await expect(steps.getByRole('button', { name: 'Practice', exact: true })).toHaveAttribute('aria-current', 'step');
+  if (lessonId === 'lesson-1-1-1') {
+    assert.deepEqual(headings, ['meet the cards', 'the four suits', 'compare two cards']);
+  } else {
+    let position = 0;
+    for (const section of lesson.sections) {
+      const found = headings.indexOf(section.heading.toLowerCase(), position);
+      assert.ok(found >= 0, `Missing ordered teaching section in ${lessonId}: ${section.heading}`);
+      position = found + 1;
+    }
+    const normalize = value => value.toLowerCase().replace(/\s+/g, ' ').trim();
+    const text = normalize(contents.join(' '));
+    if (lesson.workedExample) assert.ok(text.includes(normalize(lesson.workedExample)), 'Missing worked example on the teaching path');
+  }
+  await expect(reader.locator('[data-reader-screen="practice"]')).toBeVisible();
 }
 
 // Check the visible controls and poker answers independently of the UI data.
@@ -159,42 +176,83 @@ async function exerciseOpeningPractice(widget, answers) {
 }
 
 // Keep all evidence tied to a real, visible lesson reader and the canonical authored lesson.
-export async function exerciseLesson(page, meta, record, verifiedWidgets = new Set()) {
+export async function exerciseLesson(page, meta, record, progress = {}) {
   const lesson = getLessonContent(meta.id);
-  const reader = page.locator('article').filter({ has: page.getByRole('heading', { name: insensitive(lesson.headline), level: 2 }) });
-  const steps = reader.getByRole('group', { name: 'Lesson steps' });
+  const reader = page.locator('article[data-academy-reader]');
+  const pages = reader.getByRole('navigation', { name: 'Lesson pages' });
   record.stage = 'learn';
-  record.learnAction = 'select reader';
-  await steps.getByRole('button', { name: 'Learn', exact: true }).tap();
-  const disclosure = reader.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Optional: Read The Full Lesson$/i }) });
-  record.learnAction = 'open full lesson';
+  await expect(reader.locator('[data-reader-screen="teaching"]')).toBeVisible();
+  await mobileFits(page);
+  record.learn = { headline: lesson.headline, sections: lesson.sections.length };
+  record.stage = 'practice';
+  await learnIdeasAndStartPractice(reader, lesson, meta.id);
+  const transfer = reader.locator('[data-reader-screen="practice"]');
+  const example = getTransferExample(meta.id);
+  await expect(transfer).toContainText(example.prompt);
+  const transferChoices = transfer.locator('button[aria-pressed]');
+  await expect(transferChoices).toHaveCount(example.options.length);
+  const complete = progress.completedLessonIds?.includes(meta.id);
+  const practiced = complete || (progress.readerPages?.[meta.id] || 1) >= buildLessonReaderPages(lesson).length;
+  const practiceNext = pages.getByRole('button', { name: 'Next', exact: true });
+  await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
+  await transferChoices.nth((example.answerIndex + 1) % example.options.length).tap();
+  await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
+  await expect(transfer.getByRole('status')).toBeVisible();
+  await transferChoices.nth(example.answerIndex).tap();
+  await expect(transfer.getByRole('status')).toContainText(example.explanation);
+  record.stage = 'check';
+  const finish = pages.getByRole('button', { name: 'Next', exact: true });
+  await finish.tap();
+  const check = reader.locator('[data-reader-screen="check"]');
+  await expect(check).toBeVisible();
+  await expect(finish).toBeEnabled({ enabled: Boolean(complete) });
+  const options = check.locator('button[aria-pressed]');
+  await expect(options).toHaveCount(lesson.quickCheck.options.length);
+  const correct = lesson.quickCheck.answerIndex;
+  await options.nth((correct + 1) % lesson.quickCheck.options.length).tap();
+  const feedback = check.getByRole('status');
+  await expect(feedback).toContainText('Let’s look at the answer.');
+  await expect(finish).toBeEnabled({ enabled: Boolean(complete) });
+  await options.nth(correct).tap();
+  await expect(feedback).toContainText('That’s right.');
+  await expect(options.nth(correct)).toHaveAttribute('aria-pressed', 'true');
+  await expect(finish).toBeEnabled();
+  await mobileFits(page);
+  record.check = { correct: true, correction: true, transfer: true, choices: lesson.quickCheck.options.length };
+  record.mobileFit = true;
+}
+
+async function reviewCompletedLessonTools(page, meta, record, verifiedWidgets) {
+  const lesson = getLessonContent(meta.id);
+  const menuButton = page.getByRole('button', { name: 'Course Menu', exact: true });
+  const menu = page.getByRole('dialog', { name: 'Course Menu', exact: true });
+  const closeMenu = menu.getByRole('button', { name: 'Close Course Menu', exact: true });
+  await menuButton.tap();
+  const disclosure = menu.locator('summary').filter({ hasText: /^Full Lesson Text$/i }).locator('..');
   if (!(await disclosure.evaluate(node => node.open))) await disclosure.locator('summary').tap();
   await expect(disclosure).toHaveJSProperty('open', true);
-  record.learnAction = 'read section headings';
   const headings = disclosure.getByRole('heading', { level: 3 });
   await expect(headings).toHaveCount(lesson.sections.length);
   await expect(headings.first()).toBeVisible();
-  record.learnAction = 'read expanded text';
   assert.ok((await disclosure.innerText()).length > lesson.headline.length);
-  record.learnAction = 'check reader width';
   await mobileFits(page);
   record.learn = { headline: lesson.headline, sections: lesson.sections.length };
-  delete record.learnAction;
-
-  record.stage = 'practice';
   await disclosure.locator('summary').tap();
-  await learnIdeasAndStartPractice(reader, lesson);
-  await expect(steps.getByRole('button', { name: 'Practice', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await closeMenu.tap();
+  await menuButton.tap();
+  const practiceTools = menu.locator('summary').filter({ hasText: /^Practice Tools$/i }).locator('..');
+  if (!(await practiceTools.evaluate(node => node.open))) await practiceTools.locator('summary').tap();
   if (lessonHasFeltSpot(meta.id)) {
     // A lesson with a matching practice-pack hand offers it from its practice step.
-    const spot = reader.getByRole('link', { name: 'Practice This Spot At The Table', exact: true });
+    const spot = practiceTools.getByRole('link', { name: 'Practice This Spot At The Table', exact: true });
     await expect(spot).toBeVisible();
     assert.match(await spot.getAttribute('href'), new RegExp('spot=' + meta.id + '$'));
     record.tableSpotLink = true;
   }
-  const widget = reader.locator('[aria-label="Lesson activities" i] section[aria-label]').first();
-  await expect(widget).toBeVisible();
   const answers = openingPracticeAnswers[meta.id];
+  const activities = practiceTools.locator('[aria-label="Lesson activities" i]');
+  const widget = answers ? activities.getByRole('region', { name: /^Practice:/i }).first() : activities.locator('section[aria-label]').filter({ hasNot: page.getByRole('group', { name: 'Betting round', exact: true }) }).first();
+  await expect(widget).toBeVisible();
   if (answers) {
     record.practice = await exerciseOpeningPractice(widget, answers);
   } else {
@@ -213,35 +271,28 @@ export async function exerciseLesson(page, meta, record, verifiedWidgets = new S
     }
   }
 
-  record.stage = 'check';
-  await reader.getByRole('button', { name: 'Check My Understanding' }).tap();
-  await expect(steps.getByRole('button', { name: 'Check', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const finish = reader.getByRole('button', { name: /^Complete &/i });
-  await expect(finish).toBeDisabled();
-  const check = reader.getByText('Try It Yourself', { exact: true }).locator('..');
-  const options = check.getByRole('button');
-  await expect(options).toHaveCount(lesson.quickCheck.options.length);
-  const correct = lesson.quickCheck.answerIndex;
-  await options.nth((correct + 1) % lesson.quickCheck.options.length).tap();
-  const feedback = check.getByRole('status');
-  await expect(feedback).toContainText('Let’s look at the answer.');
-  await expect(finish).toBeDisabled();
-  const transfer = reader.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Try Another Example$/i }) });
-  await transfer.locator('summary').tap();
-  const example = getTransferExample(meta.id);
-  await transfer.getByRole('button').nth(example.answerIndex).tap();
-  await expect(transfer.getByRole('status')).toContainText('That’s right.');
-  await options.nth(correct).tap();
-  await expect(feedback).toContainText('That’s right.');
-  await expect(options.nth(correct)).toHaveAttribute('aria-pressed', 'true');
-  await expect(finish).toBeEnabled();
-  await mobileFits(page);
-  record.check = { correct: true, correction: true, transfer: true, choices: lesson.quickCheck.options.length };
-  record.mobileFit = true;
+  await closeMenu.tap();
 }
 
-async function saveAndVerifyContinuation(page, baseURL, meta, auditUserId) {
-  const finish = page.getByRole('button', { name: /^Complete &/i });
+async function saveAndVerifyContinuation(page, baseURL, meta, auditUserId, progress) {
+  const finish = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next', exact: true });
+  if (progress.completedLessonIds.includes(meta.id)) {
+    assert.equal(progress.userId, auditUserId);
+    const next = academyCourseOrder(progress.completedLessonIds, progress.bestScoresByTarget).nextAfter(meta.id).href;
+    const writes = [];
+    const capture = req => {
+      if (req.method() === 'POST' && req.url() === baseURL + '/api/training/academy/lesson-complete') writes.push(req.url());
+    };
+    page.on('request', capture);
+    try {
+      await finish.tap();
+      await page.waitForURL(baseURL + next);
+      assert.deepEqual(writes, [], 'Review must preserve the existing receipt without another save');
+    } finally {
+      page.off('request', capture);
+    }
+    return { receipt: true, existing: true, next };
+  }
   const [receipt] = await Promise.all([
     page.waitForResponse(res => res.url() === baseURL + '/api/training/academy/lesson-complete' &&
       res.request().method() === 'POST' && res.request().postDataJSON()?.lessonId === meta.id).then(async response => {
@@ -252,10 +303,7 @@ async function saveAndVerifyContinuation(page, baseURL, meta, auditUserId) {
   ]);
   assert.ok(receipt.success && receipt.userId === auditUserId && receipt.lessonId === meta.id &&
     receipt.completedLessonIds.includes(meta.id), 'Completion must persist on the designated account');
-  const next = ALL_LESSONS[ALL_LESSONS.findIndex(lesson => lesson.id === meta.id) + 1];
-  const destination = next?.phaseId === meta.phaseId
-    ? `/hub/training/academy/${next.phaseId}/${next.courseId}?lesson=${next.id}`
-    : '/hub/training/academy/exam/' + getPhaseById(meta.phaseId).examId;
+  const destination = academyCourseOrder(receipt.completedLessonIds, receipt.bestScoresByTarget).nextAfter(meta.id).href;
   await page.waitForURL(baseURL + destination);
   return { receipt: true, next: destination };
 }
@@ -272,58 +320,51 @@ export async function collectCourseViewReceipts(lessons, receivedViews, timeoutM
   return { expected: expected.length, missing: missing() };
 }
 
-export async function auditAcademyLessons({ page, baseURL, report, auditUserId, saveEvidence, receivedLessonViews }) {
+export async function auditCourseLessons({ page, baseURL, report, auditUserId, saveEvidence, receivedLessonViews }, course, verifiedWidgets) {
   assert.ok(await page.evaluate(() => navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches));
-  report.lessons = [];
-  const verifiedWidgets = new Set();
-  for (const course of ALL_COURSES) {
-    const courseURL = baseURL + '/hub/training/academy/' + course.phaseId + '/' + course.id;
-    // Finish unloading the previous document before subscribing to its successor's progress.
-    // Its pending progress request can otherwise match the next course with an unreadable body.
-    await page.goto('about:blank');
-    const [progress] = await Promise.all([
-      page.waitForResponse(res => res.url().split('?')[0] === baseURL + '/api/training/academy/progress' && res.request().method() === 'GET')
-        .then(response => {
-          assert.equal(response.status(), 200);
-          return response.json();
-        }),
-      page.goto(courseURL, { waitUntil: 'domcontentloaded' }),
-    ]);
-    assert.equal(progress.success, true);
-    assert.equal(progress.userId, auditUserId);
-    const courseLessons = ALL_LESSONS.filter(lesson => lesson.courseId === course.id);
-    if (courseLessons[0].phaseNumber <= progress.enrollment.highestUnlockedPhase) {
-      await page.locator('summary').filter({ hasText: /^Course Outline/i }).tap();
+  const courseURL = baseURL + '/hub/training/academy/' + course.phaseId + '/' + course.id;
+  const courseLessons = ALL_LESSONS.filter(lesson => lesson.courseId === course.id);
+  // Finish unloading the previous document before subscribing to its successor's progress.
+  // Its pending progress request can otherwise match the next course with an unreadable body.
+  await page.goto('about:blank');
+  const [progress] = await Promise.all([
+    page.waitForResponse(res => res.url().split('?')[0] === baseURL + '/api/training/academy/progress' && res.request().method() === 'GET')
+      .then(response => {
+        assert.equal(response.status(), 200);
+        return response.json();
+      }),
+    page.goto(courseURL + '?lesson=' + courseLessons[0].id, { waitUntil: 'domcontentloaded' }),
+  ]);
+  assert.equal(progress.success, true);
+  assert.equal(progress.userId, auditUserId);
+  for (const meta of courseLessons) {
+    const record = { id: meta.id, course: course.id, previewFree: Boolean(meta.previewFree), stage: 'select' };
+    report.lessons.push(record);
+    if (meta.phaseNumber > progress.enrollment.highestUnlockedPhase) {
+      record.stage = 'phase locked';
+      continue;
     }
-    const syllabus = page.getByRole('complementary', { name: 'Course lessons' });
-    for (const meta of courseLessons) {
-      const record = { id: meta.id, course: course.id, previewFree: Boolean(meta.previewFree), stage: 'select' };
-      report.lessons.push(record);
-      if (meta.phaseNumber > progress.enrollment.highestUnlockedPhase) {
-        record.stage = 'phase locked';
-        continue;
-      }
-      try {
-        const button = syllabus.getByRole('button').filter({ has: page.getByText(insensitive(meta.title)) });
-        await button.tap();
-        await page.waitForURL(url => url.pathname === new URL(courseURL).pathname && url.searchParams.get('lesson') === meta.id);
-        await expect(button).toHaveAttribute('aria-current', 'step');
-        await exerciseLesson(page, meta, record, verifiedWidgets);
-        record.stage = 'save';
-        record.completion = await saveAndVerifyContinuation(page, baseURL, meta, auditUserId);
-        record.stage = 'passed';
-      } catch (error) {
-        // Public artifacts contain only the lesson/stage and failure class, never browser/session diagnostics.
-        record.failure = error.name;
-        console.error('Mobile Academy lesson failed', meta.id, record.stage, record.failure);
-      }
+    try {
+      const lessonURL = courseURL + '?lesson=' + meta.id;
+      if (page.url() !== lessonURL) await page.goto(lessonURL, { waitUntil: 'domcontentloaded' });
+      await expect(page).toHaveURL(lessonURL);
+      await exerciseLesson(page, meta, record, progress);
+      record.stage = 'save';
+      record.completion = await saveAndVerifyContinuation(page, baseURL, meta, auditUserId, progress);
+      record.stage = 'review completed lesson';
+      await page.goto(lessonURL, { waitUntil: 'domcontentloaded' });
+      await reviewCompletedLessonTools(page, meta, record, verifiedWidgets);
+      record.stage = 'passed';
+    } catch (error) {
+      // Public artifacts contain only the lesson/stage and failure class, never browser/session diagnostics.
+      record.failure = error.name;
+      console.error('Mobile Academy lesson failed', meta.id, record.stage, record.failure);
     }
-    if (receivedLessonViews) {
-      const lessons = report.lessons.filter(lesson => lesson.course === course.id);
-      report.courseViewReceipts ??= {};
-      report.courseViewReceipts[course.id] = await collectCourseViewReceipts(lessons, receivedLessonViews);
-    }
-    await saveEvidence();
   }
-  verifyLessonCoverage(report.lessons);
+  if (receivedLessonViews) {
+    const lessons = report.lessons.filter(lesson => lesson.course === course.id);
+    report.courseViewReceipts ??= {};
+    report.courseViewReceipts[course.id] = await collectCourseViewReceipts(lessons, receivedLessonViews);
+  }
+  await saveEvidence();
 }

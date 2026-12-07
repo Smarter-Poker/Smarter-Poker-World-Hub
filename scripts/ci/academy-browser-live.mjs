@@ -29,6 +29,9 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
           if (event?.eventType === 'lesson_view') receivedLessonViews.add(event.lessonId);
         }
         if (response.status() < 400) return;
+        // The operator explicitly verifies the denial and the reachable recovery link.
+        if (full && mobile && response.status() === 409 && pathname === '/api/training/academy/assessment' &&
+            new URL(response.url()).searchParams.get('type') === 'course_testout') return;
         const type = response.request().resourceType();
         if (pathname.startsWith('/api/training/academy/') || ['script', 'stylesheet', 'image', 'document'].includes(type)) {
           report.browserFailures.push({ width, page: new URL(page.url()).pathname, path: pathname, status: response.status() });
@@ -150,13 +153,14 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       if (full && mobile) {
         const { auditAcademyAssessments } = await import('../qa/academy-mobile-assessments.mjs');
         const { verifyAcademyFeltMobile } = await import('../verify-academy-felt-mobile.mjs');
-        const { auditAcademyLessons } = await import('./academy-mobile-lessons.mjs');
+        const { verifyLessonCoverage } = await import('./academy-mobile-lessons.mjs');
         const { auditFirstTablePath } = await import('./academy-first-table-live.mjs');
         const options = { page, baseURL: base, report, auditUserId, saveEvidence, receivedLessonViews };
-        // Completing phase exams through the learner UI unlocks the gated lesson readers.
+        // Read each course in order, qualify its quiz, then qualify the chapter exam.
         report.tasks = {};
         for (const [name, run] of Object.entries({
-          assessments: auditAcademyAssessments, lessons: auditAcademyLessons, felt: verifyAcademyFeltMobile, firstTable: auditFirstTablePath,
+          assessments: auditAcademyAssessments, lessons: () => verifyLessonCoverage(report.lessons),
+          felt: verifyAcademyFeltMobile, firstTable: auditFirstTablePath,
         })) {
           report.tasks[name] = 'running';
           await saveEvidence();

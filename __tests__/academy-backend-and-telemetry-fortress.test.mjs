@@ -65,6 +65,8 @@ import * as duelContractMod from '../src/lib/academy/duelContract.mjs';
 import * as storePracticeRunMod from '../src/lib/academy/storePracticeRun.mjs';
 import * as courseLabResultMod from '../src/lib/academy/courseLabResult.mjs';
 
+import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -98,6 +100,7 @@ function loadNextApiModule(relPath) {
     if (specifier.includes('academyEngine.server')) return academyEngineMod;
     if (specifier.includes('duelContract')) return duelContractMod;
     if (specifier.includes('storePracticeRun')) return storePracticeRunMod;
+    if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
     if (specifier.includes('courseLabResult')) return courseLabResultMod;
     if (specifier === './progress' || specifier === './progress.js') {
       return loadNextApiModule('pages/api/training/academy/progress.js');
@@ -134,6 +137,8 @@ function loadNextApiModule(relPath) {
   return mod.exports;
 }
 
+const { createLessonCheckpointHandler } = loadNextApiModule('pages/api/training/academy/lesson-complete.js');
+const { createAcademyAssessmentHandler } = loadNextApiModule('pages/api/training/academy/assessment.js');
 const { createAcademyGradeHandler } = loadNextApiModule('pages/api/training/academy/grade.js');
 const { createAcademyLabRunHandler } = loadNextApiModule('pages/api/training/academy/lab-run.js');
 const { loadAcademyProgressSnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
@@ -348,6 +353,7 @@ function createStatefulAcademyDb(initial = {}) {
         limitCount = n;
         return builder;
       },
+      single() { return execute(true); },
       maybeSingle() {
         return execute(true);
       },
@@ -367,6 +373,18 @@ function createStatefulAcademyDb(initial = {}) {
   };
 }
 
+function completedFirstChapter(uid) {
+  const phase = curriculumMod.ACADEMY_PHASES[0];
+  return {
+    academy_lesson_progress: phase.courses.flatMap(course => course.lessons.map(lesson => ({
+      user_id: uid, lesson_id: lesson.id, status: 'completed',
+    }))),
+    academy_assessment_attempts: phase.courses.map(course => ({
+      user_id: uid, assessment_type: 'course_quiz', target_id: course.id, passed: true, score_pct: 100,
+    })),
+  };
+}
+
 test('1. grade.js retries stranded unpaid milestone diamonds without extra shields and enforces concurrent duplicate idempotency', async () => {
   const phase1Questions = getAssessmentQuestions('phase_exam', 'phase-1');
   const allCorrectAnswers = phase1Questions.map((q) => ({
@@ -376,6 +394,7 @@ test('1. grade.js retries stranded unpaid milestone diamonds without extra shiel
 
   // Part A: Stranded diamonds_awarded === 0 retry recovery
   const dbRetry = createStatefulAcademyDb({
+    ...completedFirstChapter('user-grade-1'),
     academy_enrollments: [
       {
         user_id: 'user-grade-1',
@@ -449,6 +468,7 @@ test('1. grade.js retries stranded unpaid milestone diamonds without extra shiel
 
   // Part B: Concurrent double-submit race when !existingMilestone
   const dbRace = createStatefulAcademyDb({
+    ...completedFirstChapter('user-race-1'),
     academy_enrollments: [
       {
         user_id: 'user-race-1',
@@ -1206,4 +1226,129 @@ test('reading place preserves legacy visits, separates guests and accounts, and 
   } finally {
     globalThis.window = previousWindow;
   }
+});
+
+test('lesson service enforces each topic, correct practice/check answers, non-prefix credit and idempotent concurrent retries', async () => {
+  const [first, second, third] = curriculumMod.ALL_LESSONS;
+  const db = createStatefulAcademyDb({
+    academy_enrollments: [{ user_id: 'reader', highest_unlocked_phase: 5 }],
+    academy_lesson_progress: [{ user_id: 'reader', lesson_id: third.id, status: 'completed', reader_page: 1, completed_at: 'original' }],
+  });
+  const topics = readerCheckpointMod.readerTopics(first.id);
+  const handler = createLessonCheckpointHandler({
+    supabase: db, getUser: async () => ({ user: { id: 'reader' } }), rateLimitFn: () => true,
+    loadSnapshot: async () => ({ userId: 'reader', completedLessonIds: db.state.academy_lesson_progress
+      .filter(row => row.user_id === 'reader' && row.status === 'completed').map(row => row.lesson_id) }),
+  });
+  async function post(body) {
+    const res = makeRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body }, res);
+    return res;
+  }
+  assert.equal((await post({ lessonId: first.id, action: 'advance', page: 1, expectedUserId: 'other-reader' })).body.code, 'ACADEMY_READER_ACCOUNT_CHANGED');
+  assert.equal((await post({ lessonId: second.id, action: 'advance', page: 1 })).statusCode, 409);
+  assert.equal((await post({ lessonId: first.id })).statusCode, 409);
+  assert.equal((await post({ lessonId: first.id, page: topics.length, answerIndex: topics.at(-1).question.answerIndex })).statusCode, 409);
+  assert.equal((await post({ lessonId: first.id, action: 'claim-preview' })).statusCode, 422);
+  for (const [index, topic] of topics.entries()) {
+    const page = index + 1;
+    const req = { lessonId: first.id, action: page === topics.length ? 'complete' : 'advance', page };
+    if (topic.question) {
+      assert.equal((await post({ ...req, answerIndex: -1 })).statusCode, 422);
+      req.answerIndex = topic.question.answerIndex;
+    }
+    const responses = await Promise.all([post(req), post(req)]);
+    assert.ok(responses.every(r => r.statusCode === 200), JSON.stringify(responses.map(r => r.body)));
+    if (page < topics.length) {
+      assert.ok(responses.every(r => r.body.readerPage === page + 1));
+      assert.equal((await post({ lessonId: second.id, action: 'advance', page: 1 })).statusCode, 409);
+    }
+  }
+  const row = db.state.academy_lesson_progress.find(item => item.lesson_id === first.id);
+  const earnedAt = row.completed_at;
+  assert.equal(row.status, 'completed');
+  assert.equal((await post({ lessonId: first.id })).statusCode, 200);
+  assert.equal(row.completed_at, earnedAt);
+  assert.equal(db.state.academy_lesson_progress.find(item => item.lesson_id === third.id).completed_at, 'original');
+  assert.equal((await post({ lessonId: second.id, action: 'advance', page: 1 })).statusCode, 200);
+});
+
+test('guest previews require a browser-bound signed chain and cannot grant out-of-order account credit', async () => {
+  const [first, second, third] = curriculumMod.ALL_LESSONS;
+  const secret = 'isolated-test-signing-key', browser = '00000000-0000-4000-abcd-000000000001';
+  const guest = (body, client = browser) => readerCheckpointMod.guestCheckpoint(body, secret, client);
+  assert.equal(guest({ action: 'guest-advance', lessonId: second.id, page: 1 }).status, 409);
+  assert.equal(guest({ action: 'guest-advance', lessonId: third.id, page: 1 }).status, 403);
+  let proof;
+  for (const lesson of [first, second]) {
+    const topics = readerCheckpointMod.readerTopics(lesson.id);
+    for (const [index, topic] of topics.entries()) {
+      const req = { action: index + 1 === topics.length ? 'guest-complete' : 'guest-advance',
+        lessonId: lesson.id, page: index + 1, answerIndex: topic.question?.answerIndex, guestProof: proof };
+      if (topic.question) assert.equal(guest({ ...req, answerIndex: -1 }).status, 422);
+      const receipt = guest(req);
+      assert.equal(receipt.status, 200);
+      proof = receipt.data.guestProof;
+    }
+    assert.ok(readerCheckpointMod.canClaimPreview(lesson.id, readerCheckpointMod.readGuestReceipt(proof, secret, browser)));
+  }
+  assert.equal(readerCheckpointMod.readGuestReceipt(proof, secret, 'another-browser'), null);
+  assert.equal(readerCheckpointMod.readGuestReceipt(proof, 'another-secret', browser), null);
+  assert.equal(readerCheckpointMod.readGuestReceipt('tampered.' + proof.split('.')[1], secret, browser), null);
+  const db = createStatefulAcademyDb();
+  const handler = createLessonCheckpointHandler({ supabase: db, rateLimitFn: () => true, guestSecret: secret,
+    getUser: async () => ({ user: { id: 'claimed' } }), loadSnapshot: async () => ({ userId: 'claimed' }) });
+  async function claim(lessonId, guestProof) {
+    const res = makeRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, cookies: { sp_academy_preview: browser },
+      body: { action: 'claim-preview', lessonId, guestProof } }, res);
+    return res.statusCode;
+  }
+  assert.equal(await claim(second.id, proof), 409);
+  assert.equal(await claim(first.id, 'forged'), 422);
+  assert.equal(await claim(first.id, proof), 200);
+  assert.equal(await claim(second.id, proof), 200);
+  assert.equal(await claim(third.id, proof), 422);
+});
+
+test('official assessments require preceding lessons and quizzes on fetch and submit and cannot be replaced by placement or a test-out', async () => {
+  const uid = 'exam-reader', course = curriculumMod.ACADEMY_PHASES[0].courses[0];
+  const db = createStatefulAcademyDb({ academy_enrollments: [{
+    user_id: uid, current_phase: 1, highest_unlocked_phase: 5, current_day: 1, goal_track: 'live_cash',
+  }], academy_assessment_attempts: [
+    { user_id: uid, assessment_type: 'placement', target_id: course.id, passed: true },
+  ] });
+  const deps = { supabase: db, getUser: async () => ({ user: { id: uid } }), rateLimitFn: () => true,
+    serviceRoleConfigured: true, loadProgressSnapshotFn: async () => ({ userId: uid }) };
+  const fetchExam = createAcademyAssessmentHandler(deps), gradeExam = createAcademyGradeHandler(deps);
+  async function exam(type, targetId, answers) {
+    const res = makeRes();
+    const req = { method: answers ? 'POST' : 'GET', headers: { authorization: 'Bearer fixture' },
+      query: { type, targetId }, body: { assessmentType: type, targetId, answers } };
+    await (answers ? gradeExam : fetchExam)(req, res);
+    return res;
+  }
+  const bank = questionBankMod.getAssessmentQuestions('course_quiz', course.id);
+  const answers = bank.map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
+  for (const [type, target] of [['course_quiz', course.id], ['course_testout', course.id], ['phase_exam', 'phase-1'], ['capstone', 'capstone']]) {
+    assert.equal((await exam(type, target)).statusCode, 409);
+    assert.equal((await exam(type, target, answers)).statusCode, 409);
+  }
+  assert.equal(db.state.academy_assessment_attempts.length, 1);
+  db.state.academy_lesson_progress.push(...course.lessons.map(lesson => ({ user_id: uid, lesson_id: lesson.id, status: 'completed' })));
+  const delivered = await exam('course_quiz', course.id);
+  assert.equal(delivered.statusCode, 200);
+  assert.equal(delivered.body.passedBefore, false);
+  assert.equal(delivered.body.nextHref, null);
+  assert.match(delivered.body.previousHref, /lesson=lesson-1-1-5&step=last$/);
+  assert.deepEqual(delivered.body.questions.map(q => q.id), bank.map(q => q.id));
+  assert.ok(delivered.body.questions.every(q => q.correctOptionId === undefined && q.explanation === undefined));
+  assert.equal((await exam('course_testout', course.id, answers)).statusCode, 409);
+  assert.equal((await exam('course_quiz', course.id, answers.slice(1))).statusCode, 422);
+  assert.equal((await exam('course_quiz', course.id, answers)).statusCode, 200);
+  const review = await exam('course_quiz', course.id);
+  assert.equal(review.body.passedBefore, true);
+  assert.match(review.body.nextHref, /lesson=lesson-1-2-1$/);
+  const { order } = await readerCheckpointMod.loadReaderOrder(db, uid);
+  assert.equal(order.next.id, curriculumMod.ACADEMY_PHASES[0].courses[1].lessons[0].id);
 });

@@ -33,9 +33,9 @@ import {
 import {
   passThresholdFor,
   sanitizeQuestionForClient,
-  selectCourseTestoutQuestions,
-  shuffleAssessmentForAttempt,
 } from '../../../../src/lib/academy/academyEngine.server';
+
+import { loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -57,7 +57,8 @@ const ALLOWED_TYPES = new Set([
   'warmup',
 ]);
 
-export default async function handler(req, res) {
+export function createAcademyAssessmentHandler(deps = {}) {
+  return async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -68,15 +69,15 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!(deps.rateLimitFn || applyRateLimit)(req, res, LIMITS.read)) return;
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
 
-    const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const supabase = deps.supabase || getSupabase();
+    const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, supabase);
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
@@ -92,6 +93,18 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'targetId is required for this assessment type' });
     }
 
+    let previousHref = null, nextHref = null, passedBefore = false;
+    if (!['placement', 'warmup'].includes(type)) {
+      const { order } = await loadReaderOrder(supabase, user.id);
+      if (type === 'course_testout' || !order.canTakeAssessment(targetId)) {
+        const blocked = outOfOrder(order.next);
+        return res.status(blocked.status).json(blocked.data);
+      }
+      const previous = order.previousUnit(targetId);
+      if (previous) previousHref = previous.href + (previous.kind === 'lesson' ? '&step=last' : '?step=last');
+      passedBefore = order.next.id !== targetId;
+      if (passedBefore) nextHref = order.nextAfter(targetId).href;
+    }
     // Check enrollment for unlock gates (placement and warmup are always eligible)
     const { data: enrollment, error: enrollErr } = await supabase
       .from('academy_enrollments')
@@ -115,17 +128,16 @@ export default async function handler(req, res) {
       if (dueErr) throw dueErr;
       const ids = (dueRows || []).map((r) => r.question_id);
       const rawQuestions = getQuestionsByIds(ids);
-      // Shuffle question and option order while preserving option IDs for blind grading
-      const deliveredWarmup = shuffleAssessmentForAttempt(rawQuestions);
+      const deliveredWarmup = rawQuestions;
       return res.status(200).json({
         success: true,
         authority: ACADEMY_PROVENANCE.authority,
-        assessmentType: 'warmup',
+        assessmentType: 'warmup', previousHref, nextHref, passedBefore,
         targetId: 'mistake-vault',
         title: '2-Minute Mistake Vault Warm-Up',
         passThreshold: passThresholdFor('warmup'),
         totalQuestions: deliveredWarmup.length,
-        shuffled: true,
+        shuffled: false,
         questions: deliveredWarmup.map(sanitizeQuestionForClient).filter(Boolean),
       });
     }
@@ -133,7 +145,7 @@ export default async function handler(req, res) {
     let title = 'Academy Assessment';
     if (type === 'placement') {
       title = '60-Second Diagnostic Placement Check';
-    } else if (type === 'course_quiz' || type === 'course_testout') {
+    } else if (type === 'course_quiz') {
       const course = getCourseById(targetId);
       if (!course) return res.status(404).json({ success: false, error: 'Course not found' });
       const phase = getPhaseById(course.phaseId);
@@ -144,10 +156,7 @@ export default async function handler(req, res) {
           error: `Unlock Phase ${phase.number} first to take this quiz.`,
         });
       }
-      title =
-        type === 'course_testout'
-          ? `Course ${course.number} Rapid Test-Out: ${course.title}`
-          : `Course ${course.number} Quiz: ${course.title}`;
+      title = `Course ${course.number} Quiz: ${course.title}`;
     } else if (type === 'phase_exam') {
       const phase = getPhaseById(targetId);
       if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
@@ -175,23 +184,16 @@ export default async function handler(req, res) {
       return res.status(404).json({ success: false, error: 'Assessment questions not found' });
     }
 
-    const deliveredQuestions =
-      type === 'course_testout'
-        ? selectCourseTestoutQuestions(rawQuestions)
-        : type === 'placement'
-          ? rawQuestions
-          : shuffleAssessmentForAttempt(rawQuestions);
-
     return res.status(200).json({
       success: true,
       authority: ACADEMY_PROVENANCE.authority,
-      assessmentType: type,
+      assessmentType: type, previousHref, nextHref, passedBefore,
       targetId: targetId || type,
       title,
       passThreshold: passThresholdFor(type),
-      totalQuestions: deliveredQuestions.length,
-      shuffled: type !== 'placement',
-      questions: deliveredQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+      totalQuestions: rawQuestions.length,
+      shuffled: false,
+      questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
     });
   } catch (error) {
     try {
@@ -200,4 +202,7 @@ export default async function handler(req, res) {
     console.warn('[AcademyAssessment] Error:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+  };
 }
+
+export default createAcademyAssessmentHandler();

@@ -277,7 +277,7 @@ test('bidirectional club-arena-table-settings sync carries into Academy and writ
   );
 });
 
-test('syncGuestProgressToAccount enforces in-flight mutex, drops 400/403 lessons, sends labCompleted:false, and syncs deterministic Felt Lab run', async () => {
+test('syncGuestProgressToAccount enforces in-flight mutex, drops 400/403 lessons, claims verified guest receipts in order, and syncs deterministic Felt Lab run', async () => {
   const prevWindow = globalThis.window;
   const storage = createMemoryStorage({
     'smarter-poker-auth': JSON.stringify({ user: { id: 'user-sync-42' } }),
@@ -285,9 +285,10 @@ test('syncGuestProgressToAccount enforces in-flight mutex, drops 400/403 lessons
   globalThis.window = { localStorage: storage, dispatchEvent: () => true };
 
   try {
-    recordGuestLessonPreview('lesson-1-1-1');
-    recordGuestLessonPreview('lesson-bad-400');
-    recordGuestLessonPreview('lesson-locked-403');
+    recordGuestLessonPreview('lesson-1-1-2', 'second-proof');
+    recordGuestLessonPreview('lesson-1-1-1', 'first-proof');
+    recordGuestLessonPreview('lesson-bad-400', 'invalid-proof');
+    recordGuestLessonPreview('lesson-locked-403', 'invalid-proof');
     recordGuestFeltLabHand({ correct: true });
     recordGuestFeltLabHand({ correct: false });
     recordGuestFeltLabHand({ correct: true });
@@ -325,7 +326,7 @@ test('syncGuestProgressToAccount enforces in-flight mutex, drops 400/403 lessons
     const [res1, res2] = await Promise.all([p1, p2]);
 
     assert.deepEqual(res1, res2, 'concurrent callers must share the in-flight guestSyncPromise mutex');
-    assert.equal(res1.syncedLessons, 1);
+    assert.equal(res1.syncedLessons, 2);
     assert.equal(res1.discardedLessonsCount, 2);
     assert.equal(res1.failedLessonsCount, 0);
     assert.equal(res1.syncedLabRun, true);
@@ -340,10 +341,11 @@ test('syncGuestProgressToAccount enforces in-flight mutex, drops 400/403 lessons
     assert.equal(storage.getItem(ACADEMY_GUEST_PROGRESS_KEY), null, '400/403 lessons must not keep guest storage alive');
 
     const lessonCalls = calls.filter((c) => c.url === '/api/training/academy/lesson-complete');
-    assert.equal(lessonCalls.length, 3);
+    assert.equal(lessonCalls.length, 4);
+    assert.deepEqual(lessonCalls.slice(0, 2).map(call => call.body.guestProof), ['first-proof', 'second-proof']);
     for (const lc of lessonCalls) {
-      assert.deepEqual(Object.keys(lc.body).sort(), ['labCompleted', 'lessonId']);
-      assert.equal(lc.body.labCompleted, false);
+      assert.equal(lc.body.action, 'claim-preview');
+      assert.equal(lc.body.labCompleted, undefined);
     }
 
     const labCalls = calls.filter((c) => c.url === '/api/training/academy/lab-run');
@@ -551,4 +553,15 @@ test('all wired Academy UI components uphold #SMARTERDESIGN and wiring contracts
     assert.doesNotMatch(src, /#F59E0B|#FBBF24|#D97706|#FDE68A|\bamber\b/i, `${name} contains forbidden amber`);
     assert.doesNotMatch(src, /[—–]/, `${name} contains forbidden em/en dash`);
   }
+});
+
+test('a legacy guest visit list confers no course credit and can be re-earned on this browser', () => {
+  withMockWindowStorage({
+    [ACADEMY_GUEST_PROGRESS_KEY]: JSON.stringify({ previewedLessons: ['lesson-1-1-2'], heroHookCompleted: true, feltLabHandsPlayed: 4 }),
+  }, () => {
+    assert.deepEqual(loadGuestProgress().previewedLessons, []);
+    assert.deepEqual(recordGuestLessonPreview('lesson-1-1-1').previewedLessons, []);
+    assert.deepEqual(recordGuestLessonPreview('lesson-1-1-1', 'signed-by-preview-service').previewedLessons, ['lesson-1-1-1']);
+    assert.equal(loadGuestProgress().feltLabHandsPlayed, 4);
+  });
 });

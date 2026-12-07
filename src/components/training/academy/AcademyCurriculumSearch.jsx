@@ -34,7 +34,12 @@ const QUICK_CHIPS = Object.freeze([
 
 const GROUP_CAP = 6;
 
-export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
+function SearchResultLink({ href, style, children }) {
+  return href ? <Link href={href} style={style}>{children}<ArrowRight size={14} color="#00D4FF" aria-hidden="true" /></Link>
+    : <div style={style} aria-disabled="true">{children}<span style={{ fontSize: 12, color: '#acc2cf' }}>Locked</span></div>;
+}
+
+export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, courseOrder }) {
   const [query, setQuery] = useState('');
   const trimmed = query.trim();
   const normalized = trimmed.toLowerCase();
@@ -279,9 +284,9 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
                     }}
                   >
                     {results.lessons.map((lesson) => (
-                      <Link
+                      <SearchResultLink
                         key={lesson.id}
-                        href={`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`}
+                        href={courseOrder?.canReadLesson(lesson.id) ? `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}` : null}
                         style={{
                           minHeight: 44,
                           padding: '10px 12px',
@@ -303,8 +308,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
                             {lesson.title}
                           </strong>
                         </div>
-                        <ArrowRight size={14} color="#00D4FF" aria-hidden="true" style={{ flexShrink: 0 }} />
-                      </Link>
+                      </SearchResultLink>
                     ))}
                   </div>
                 </div>
@@ -338,9 +342,9 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
                     }}
                   >
                     {results.courses.map((course) => (
-                      <Link
+                      <SearchResultLink
                         key={course.id}
-                        href={`/hub/training/academy/${course.phaseId}/${course.id}`}
+                        href={courseOrder?.canReadLesson(course.lessons[0].id) ? `/hub/training/academy/${course.phaseId}/${course.id}` : null}
                         style={{
                           minHeight: 44,
                           padding: '10px 12px',
@@ -365,8 +369,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null }) {
                             Lab: {course.labTitle}
                           </span>
                         </div>
-                        <ArrowRight size={14} color="#4ADE80" aria-hidden="true" style={{ flexShrink: 0 }} />
-                      </Link>
+                      </SearchResultLink>
                     ))}
                   </div>
                 </div>

@@ -1,5 +1,10 @@
 import { test, expect, Page } from '@playwright/test';
 import { FIRST_TABLE_SKILLS, firstTableLessonHref } from '../src/lib/academy/firstTablePath.mjs';
+import { academyCourseOrder } from '../src/lib/academy/courseOrder.mjs';
+import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
+import { getAssessmentQuestions } from '../src/content/academy/questionBank.server.js';
+import { gradeAssessment, sanitizeQuestionForClient } from '../src/lib/academy/academyEngine.server.js';
+import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
@@ -30,22 +35,52 @@ async function gotoReady(page: Page, url: string) {
   return res;
 }
 
+const lessonReader = (page: Page) => page.locator('article[data-academy-reader]');
+const lessonPages = (page: Page) => lessonReader(page).getByRole('navigation', { name: 'Lesson pages' });
+const nextPage = (page: Page) => lessonPages(page).getByRole('button', { name: 'Next', exact: true });
+const previousPage = (page: Page) => lessonPages(page).getByRole('button', { name: 'Previous', exact: true });
+const screen = (page: Page, stage: 'teaching' | 'practice' | 'check') =>
+  lessonReader(page).locator(`[data-reader-screen="${stage}"]`);
+const checkChoices = (page: Page) => screen(page, 'check').locator('button[aria-pressed]');
+
+async function openCourseMenu(page: Page) {
+  await page.getByRole('button', { name: 'Course Menu', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Course Menu', exact: true });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+async function openMenuSection(page: Page, name: string) {
+  const menu = await openCourseMenu(page);
+  const summary = menu.locator('summary').filter({ hasText: new RegExp('^' + name + '$', 'i') });
+  await summary.click();
+  return menu;
+}
+
+async function chooseOutlineLesson(page: Page, index: number) {
+  const menu = await openMenuSection(page, 'Course Outline · 5 Lessons');
+  await menu.getByRole('complementary', { name: 'Course lessons' }).getByRole('button').nth(index).click();
+  await expect(menu).not.toBeVisible();
+}
+
 async function advanceLessonToPractice(page: Page) {
-  await expect(page.getByRole('group', { name: 'Lesson Steps' })).toBeVisible();
-  const nextIdea = page.getByRole('button', { name: 'Next Idea', exact: true });
-  const ideaIndicator = page.getByText(/^Idea \d+ Of \d+$/);
-  while (await nextIdea.isVisible().catch(() => false)) {
-    const previousIdea = await ideaIndicator.textContent();
-    await nextIdea.click();
-    await expect.poll(() => ideaIndicator.textContent().catch(() => null)).not.toBe(previousIdea);
+  await expect(screen(page, 'teaching')).toBeVisible();
+  while (await screen(page, 'teaching').isVisible()) {
+    const position = page.url();
+    await nextPage(page).click();
+    await expect(page).not.toHaveURL(position);
   }
-  await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Try The Practice', exact: true }).click();
+  await expect(screen(page, 'practice')).toBeVisible();
 }
 
 async function advanceLessonToCheck(page: Page) {
   await advanceLessonToPractice(page);
-  await page.getByRole('button', { name: 'Check My Understanding', exact: true }).click();
+  const practice = screen(page, 'practice');
+  const lessonId = new URL(page.url()).searchParams.get('lesson')!;
+  const item = getTransferExample(lessonId);
+  await practice.locator('button[aria-pressed]').nth(item.answerIndex).click();
+  await nextPage(page).click();
+  await expect(screen(page, 'check')).toBeVisible();
 }
 
 function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1'], userId = MOCK_UID) {
@@ -148,9 +183,21 @@ function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1'], user
   };
 }
 
-async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID) {
+async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID, nextId = 'lesson-1-1-2') {
   const token = mockTokenFor(userId);
-  const completedLessons = new Set<string>(['lesson-1-1-1']);
+  // Seed only contiguous, earned curriculum units. Labs, placement and test-outs never unlock lessons.
+  const completedLessons = new Set<string>();
+  const passed: Record<string, { passed: boolean }> = {};
+  const readerPages: Record<string, number> = {};
+  const order = () => academyCourseOrder([...completedLessons], passed);
+  for (let unit = order().next; unit.id !== nextId; unit = order().next) {
+    if (unit.kind === 'complete') throw Error('Unknown fixture frontier: ' + nextId);
+    if (unit.kind === 'lesson') completedLessons.add(unit.id);
+    else passed[unit.id] = { passed: true };
+  }
+  const snapshot = () => ({
+    ...buildMockProgress([...completedLessons], userId), bestScoresByTarget: passed, readerPages,
+  });
   const themeRows = [
     {
       game_type: 'ALL',
@@ -257,25 +304,30 @@ async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildMockProgress([...completedLessons], userId)),
+      body: JSON.stringify(snapshot()),
     });
   });
 
-  await page.route('**/api/training/academy/lesson-complete*', async (route) => {
-    try {
-      const body = route.request().postDataJSON();
-      if (body?.lessonId) completedLessons.add(String(body.lessonId));
-    } catch {
-      // Ignore malformed mock payload
+  await page.route('**/api/training/academy/lesson-complete*', async route => {
+    const { lessonId, action, page: position, answerIndex } = route.request().postDataJSON();
+    const next = order().next;
+    const pages = buildLessonReaderPages(getLessonContent(lessonId));
+    const frontier = completedLessons.has(lessonId) ? pages.length : readerPages[lessonId] || 1;
+    const topic = pages[position - 1];
+    if (!order().canReadLesson(lessonId) || !topic || position > frontier) {
+      return route.fulfill({ status: 409, json: { success: false, code: 'ACADEMY_SEQUENCE_LOCKED', nextHref: next.href, readerPage: frontier } });
     }
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ...buildMockProgress([...completedLessons], userId),
-        shieldConsumed: false,
-      }),
-    });
+    if (topic.question && answerIndex !== topic.question.answerIndex) {
+      return route.fulfill({ status: 422, json: { success: false, code: 'ACADEMY_ANSWER_REQUIRED', readerPage: frontier } });
+    }
+    if (action === 'advance' && position < pages.length) {
+      readerPages[lessonId] = Math.max(frontier, position + 1);
+    } else if (position === pages.length && !action) {
+      completedLessons.add(lessonId);
+    } else {
+      return route.fulfill({ status: 409, json: { success: false, code: 'ACADEMY_SEQUENCE_LOCKED', readerPage: frontier } });
+    }
+    await route.fulfill({ json: { ...snapshot(), lessonId, readerPage: readerPages[lessonId] || pages.length, shieldConsumed: false } });
   });
 
   await page.route('**/api/training/academy/lab-run*', async (route) => {
@@ -285,7 +337,7 @@ async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID) {
       body: JSON.stringify({
         success: true,
         run: { id: 'academy-test-receipt', accuracy_pct: route.request().postDataJSON().accuracyPct },
-        progress: buildMockProgress([...completedLessons], userId),
+        progress: snapshot(),
       }),
     });
   });
@@ -346,11 +398,24 @@ async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID) {
   await page.route('**/api/training/academy/assessment*', async (route) => {
     const reqUrl = new URL(route.request().url());
     const targetId = reqUrl.searchParams.get('targetId') || 'course-1-1';
+    const assessmentType = reqUrl.searchParams.get('type');
+    if (assessmentType === 'course_testout' || (['course_quiz', 'phase_exam', 'capstone'].includes(assessmentType || '') && !passed[targetId] && order().next.id !== targetId)) {
+      return route.fulfill({ status: 409, json: { success: false, code: 'ACADEMY_SEQUENCE_LOCKED', nextHref: order().next.href } });
+    }
+    if (assessmentType === 'placement') {
+      const items = getAssessmentQuestions('placement', 'placement');
+      return route.fulfill({ json: { success: true, targetId: 'placement', questions: items.map(sanitizeQuestionForClient) } });
+    }
+    const previous = order().previousUnit(targetId);
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
+        targetId,
+        previousHref: previous ? previous.href + (previous.kind === 'lesson' ? '&' : '?') + 'step=last' : null,
+        passedBefore: Boolean(passed[targetId]),
+        nextHref: passed[targetId] ? order().nextAfter(targetId).href : null,
         title: `Mocked Assessment (${targetId})`,
         passThreshold: 80,
         questions: [
@@ -382,6 +447,12 @@ async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID) {
   });
 
   await page.route('**/api/training/academy/grade*', async (route) => {
+    const data = route.request().postDataJSON();
+    if (data.assessmentType === 'placement') {
+      const questions = getAssessmentQuestions('placement', 'placement');
+      const graded = gradeAssessment({ assessmentType: 'placement', targetId: 'placement', questions, submittedAnswers: data.answers });
+      return route.fulfill({ json: { success: true, graded, progress: snapshot() } });
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -493,13 +564,14 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
 
     for (const [route, readyText] of [
       ['/hub/poker-academy', /Meet The Cards/i],
-      ['/hub/training/academy/phase-1/course-1-1', /4-Color|Course/i],
+      ['/hub/training/academy/phase-1/course-1-1', /^Meet The Cards$/i],
       ['/hub/training/academy/felt-lab', /^Your Turn$/i],
     ] as const) {
       const res = await gotoReady(page, `${BASE}${route}`);
       expect(res?.status()).toBe(200);
       await expect(page.getByText(readyText).first()).toBeVisible({ timeout: 15000 });
-      await expect(page.locator('.sp-header-frame'), route).toHaveCount(1);
+      if (route.endsWith('course-1-1')) await expect(page.getByRole('button', { name: 'Course Menu' })).toBeVisible();
+      else await expect(page.locator('.sp-header-frame'), route).toHaveCount(1);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       );
@@ -519,11 +591,97 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('opening a lesson paints one topic and one usable pager before the course tools open', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await gotoReady(page, BASE + '/hub/poker-academy');
+    const start = page.getByRole('link', { name: 'Start My First Lesson', exact: true });
+    const href = await start.getAttribute('href');
+    expect(href).toBe('/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1');
+    const html = await (await page.request.get(BASE + href)).text();
+    const initial = await page.evaluate(markup => {
+      const doc = new DOMParser().parseFromString(markup, 'text/html');
+      const article = doc.querySelector('article[data-academy-reader]');
+      return {
+        topics: [...(article?.querySelectorAll('[data-reader-screen]') || [])].map(item => item.getAttribute('data-reader-screen')),
+        heading: article?.querySelector('h1')?.textContent,
+        pages: [...(article?.querySelectorAll('nav[aria-label="Lesson pages"] button') || [])].map(b => b.textContent?.trim()),
+        openMenu: Boolean(doc.querySelector('#academy-reader-menu[open]')),
+      };
+    }, html);
+    expect(initial).toEqual({ topics: ['teaching'], heading: 'Meet the Cards', pages: ['Previous', 'Next'], openMenu: false });
+    await start.click();
+    const reader = lessonReader(page);
+    const title = reader.getByRole('heading', { level: 1 });
+    const nav = lessonPages(page);
+    await expect(title).toHaveText('Meet The Cards', { ignoreCase: true });
+    await expect(reader.locator('[data-reader-screen]')).toHaveCount(1);
+    await expect(reader.getByRole('navigation')).toHaveCount(1);
+    await expect(nav.getByRole('button')).toHaveText(['Previous', 'Next']);
+    await expect(previousPage(page)).toBeDisabled();
+    await expect(nextPage(page)).toBeInViewport();
+    await expect(screen(page, 'teaching')).toContainText(/rank and a suit/i);
+    await expect(screen(page, 'teaching').getByRole('img', { name: 'ace of hearts' })).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toBeHidden();
+    await expect(page.getByRole('group', { name: 'Lesson steps' })).toBeHidden();
+    await expect(page.getByRole('complementary', { name: 'Course lessons' })).toBeHidden();
+    await expect(page.getByText(/^Course Progress:/i)).toBeHidden();
+    await expect(page.getByText('Reading & Audio Settings', { exact: true })).toBeHidden();
+
+    await nextPage(page).click();
+    await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
+    await expect(screen(page, 'teaching').getByRole('img', { name: /^ace of /i })).toHaveCount(4);
+    await expect(page).toHaveURL(/[?&]step=2(?:&|$)/);
+    await page.reload();
+    await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
+    await previousPage(page).click();
+    await expect(title).toHaveText('Meet The Cards', { ignoreCase: true });
+    await expect(previousPage(page)).toBeDisabled();
+    await nextPage(page).click();
+    await nextPage(page).click();
+    await expect(title).toHaveText('Compare Two Cards', { ignoreCase: true });
+    await expect(screen(page, 'teaching').getByRole('img', { name: /^king of /i })).toHaveCount(2);
+    await previousPage(page).click();
+    await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
+  });
+
+  test('the pager crosses a lesson boundary both ways and a backward visit never grants credit', async ({ page }) => {
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    const completed: string[] = [];
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/training/academy/lesson-complete' && !request.postDataJSON().action) {
+        completed.push(request.postDataJSON().lessonId);
+      }
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const first = BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1';
+    const second = BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2';
+    await gotoReady(page, first + '&step=last');
+    await expect(page).toHaveURL(first);
+    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/meet the cards/i);
+    await advanceLessonToCheck(page);
+    expect(completed).toEqual([]);
+    await checkChoices(page).nth(getLessonContent('lesson-1-1-1').quickCheck.answerIndex).click();
+    await nextPage(page).click();
+    await expect(page).toHaveURL(second);
+    await previousPage(page).click();
+    await expect(screen(page, 'check')).toBeVisible();
+    await previousPage(page).click();
+    await expect(screen(page, 'practice')).toBeVisible();
+    await nextPage(page).click();
+    await page.reload();
+    await expect(nextPage(page)).toBeEnabled();
+    await nextPage(page).click();
+    await expect(page).toHaveURL(second);
+    expect(completed).toEqual(['lesson-1-1-1']);
+  });
+
   test('Course 1.1 teaches one idea at a time and keeps the large reference optional', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
     const res = await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1`);
     expect(res?.status()).toBe(200);
 
@@ -532,20 +690,24 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       return scripts.some((s) => (s.textContent || '').includes('LearningResource'));
     });
     expect(hasLearningResource).toBe(true);
-    await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'At The Table', exact: true })).toHaveCount(0);
-    await expect(page.getByText('Optional: See One More Example', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Check', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
-    await expect(page.getByText('Idea 2 Of 2', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Compare Two Cards', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Read A Card', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Try The Practice', exact: true }).click();
-    const practice = page.getByRole('region', { name: 'Practice: Read One Card At A Time' });
+    await expect(previousPage(page)).toBeDisabled();
+    await expect(screen(page, 'teaching').getByRole('heading', { name: 'Meet The Cards', level: 1 })).toBeVisible();
+    await expect(screen(page, 'teaching').getByRole('img', { name: 'ace of hearts' })).toBeVisible();
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching').getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching').getByRole('heading', { name: 'Compare Two Cards' })).toBeVisible();
+    await expect(screen(page, 'teaching').getByRole('heading', { name: 'Meet The Cards' })).toHaveCount(0);
+    await nextPage(page).click();
+    const transfer = screen(page, 'practice');
+    await expect(transfer).toContainText(/queen of spades faces a queen of diamonds/i);
+    await transfer.getByRole('button', { name: 'The spade', exact: true }).click();
+    await expect(transfer.getByRole('status')).toBeVisible();
+    await transfer.getByRole('button', { name: 'Neither', exact: true }).click();
+    await expect(transfer.getByRole('status')).toContainText(/both are queens/i);
+    const menu = await openMenuSection(page, 'Practice Tools');
+    const practice = menu.getByRole('region', { name: 'Practice: Read One Card At A Time' });
     await expect(practice).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Explore the Deck and Chips/i })).toHaveCount(0);
-    await expect(page.getByText('Course Outline · 5 Lessons', { exact: true })).toBeVisible();
     await practice.getByRole('button', { name: 'Its Suit', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/look at the letter and the shape separately/i);
     await expect(practice.getByRole('button', { name: 'Next Example' })).toHaveCount(0);
@@ -760,7 +922,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByText(/1\/6 Graduate Bridge Drills Completed/i)).toBeVisible();
 
     // Placement Quiz Modal: Tab focus-trap + Escape dismissal
-    await page.getByRole('button', { name: /60-Sec Placement Check/i }).click();
+    await page.getByRole('button', { name: /Study Diagnostic/i }).click();
     const placementDialog = page.locator('[role="dialog"][aria-labelledby="placement-quiz-modal-title"]');
     await expect(placementDialog).toBeVisible({ timeout: 10000 });
     await page.keyboard.press('Tab');
@@ -769,12 +931,19 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       return Boolean(dlg && document.activeElement && dlg.contains(document.activeElement));
     });
     expect(focusInsideDialog).toBe(true);
-    const answer = placementDialog.getByRole('button', { name: /The Button \(BTN\)/i });
+    const diagnostic = getAssessmentQuestions('placement', 'placement');
+    const answer = placementDialog.getByRole('button', { name: diagnostic[0].options[0].label, exact: true });
     await answer.click();
+    await expect(answer).toHaveAttribute('aria-pressed', 'true');
+    const diagnosticPages = placementDialog.getByRole('navigation', { name: 'Diagnostic Questions' });
+    await diagnosticPages.getByRole('button', { name: 'Next' }).click();
+    await expect(placementDialog.getByText('2. ' + diagnostic[1].prompt, { exact: true })).toBeVisible();
+    await expect(diagnosticPages.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await diagnosticPages.getByRole('button', { name: 'Previous' }).click();
     await expect(answer).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await expect(placementDialog).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /60-Sec Placement Check/i })).toBeFocused();
+    await expect(page.getByRole('button', { name: /Study Diagnostic/i })).toBeFocused();
 
     // Pre-Session Ritual card on Command Center
     await expect(page.getByText(/60-Second Pre-Session Ritual/i)).toBeVisible();
@@ -809,7 +978,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /Pocket Cheat Sheet/i })).toBeFocused();
 
-    for (const name of ['Pocket Cheat Sheet', 'Poker Glossary', '60-Sec Placement Check']) {
+    for (const name of ['Pocket Cheat Sheet', 'Poker Glossary', 'Study Diagnostic']) {
       const trigger = page.getByRole('button', { name, exact: true });
       await trigger.focus();
       await page.keyboard.press('Enter');
@@ -825,7 +994,23 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
   test('3. Course Player: Offline Ready badge, ?lesson= deep-link switching without snap-back & lesson completion', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
-    await installMockAuthAndAcademyRoutes(page);
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-3');
+
+    await page.addInitScript(() => {
+      // Headless Chromium has no speaker. Record the exact utterance sent to its browser API.
+      if (!window.SpeechSynthesisUtterance) {
+        Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {
+          constructor(public text: string) {}
+        } });
+      }
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+        cancel() { sessionStorage.setItem('test-speech-cancelled', 'true'); },
+        speak(utterance: SpeechSynthesisUtterance) {
+          sessionStorage.removeItem('test-speech-cancelled');
+          sessionStorage.setItem('test-spoken-lesson', JSON.stringify({ text: utterance.text, rate: utterance.rate }));
+        },
+      } });
+    });
 
     // Pre-seed cached Phase 1 offline pack so Offline Ready badge is immediately active
     await page.addInitScript(() => {
@@ -854,97 +1039,109 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     expect(res?.status()).toBe(200);
     await page.waitForLoadState('load');
 
-    await expect(page.getByText('Offline Ready').first()).toBeVisible({ timeout: 15000 });
+    const resources = await openMenuSection(page, 'Course Resources');
+    await expect(resources.getByText('Offline Ready', { exact: true })).toBeVisible();
+    await resources.getByRole('button', { name: 'Close Course Menu' }).click();
 
-    const reader = page.locator('article').filter({ has: page.getByRole('heading', { name: 'How a Hand Is Won' }) });
+    const settings = await openMenuSection(page, 'Reading & Audio Settings');
+    await settings.getByRole('button', { name: 'Set narration playback speed to 1.25x' }).click();
+    await settings.getByRole('button', { name: 'Listen To Lesson' }).click();
+    const spoken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-spoken-lesson') || '{}'));
+    expect(spoken.rate).toBe(1.25);
+    expect(spoken.text).toContain('How a Hand Is Won');
+    await settings.getByRole('button', { name: 'Stop Audio' }).click();
+    expect(await page.evaluate(() => sessionStorage.getItem('test-speech-cancelled'))).toBe('true');
+    await settings.getByRole('button', { name: 'Close Course Menu' }).click();
+
+    const reader = lessonReader(page);
     await expect(reader.getByRole('img', { name: 'queen of diamonds' })).toBeVisible();
-    const hand = reader.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
+    const interactive = await openMenuSection(page, 'Practice Tools');
+    const hand = interactive.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
     await expect(hand.getByRole('img', { name: 'king of clubs' })).toHaveCount(0);
     for (const action of ['Deal The Flop', 'Deal The Turn', 'Deal The River', 'Show Both Hands']) {
       await hand.getByRole('button', { name: action }).click();
     }
     await expect(hand.getByRole('img', { name: 'king of clubs' })).toBeVisible();
     await expect(hand.getByText(/your pair of queens beats king-high/i)).toBeVisible();
-    const term = reader.getByRole('button', { name: 'showdown', exact: true }).first();
+    await interactive.getByRole('button', { name: 'Close Course Menu' }).click();
+    const full = await openMenuSection(page, 'Full Lesson Text');
+    const term = full.getByRole('button', { name: 'showdown', exact: true }).first();
     await term.click();
-    const definition = reader.getByRole('region', { name: 'Poker lingo definition for Showdown' });
+    const definition = full.getByRole('region', { name: 'Poker lingo definition for Showdown' });
     await expect(definition).toBeVisible();
-    await expect(definition.getByRole('link')).toHaveCount(0);
+    await expect(definition).toContainText(/showdown/i);
     await definition.getByRole('button', { name: 'Close' }).focus();
     await page.keyboard.press('Escape');
     await expect(term).toBeFocused();
     await expect(definition).toHaveCount(0);
+    await full.getByRole('button', { name: 'Close Course Menu' }).click();
     await advanceLessonToPractice(page);
-    const practice = page.getByRole('region', { name: 'Practice: Follow One Hand To Its End' });
+    const transfer = screen(page, 'practice');
+    await transfer.getByRole('button', { name: 'No', exact: true }).click();
+    await expect(transfer.getByRole('status')).toContainText('One opponent still has cards');
+    const practiceMenu = await openMenuSection(page, 'Practice Tools');
+    const practice = practiceMenu.getByRole('region', { name: 'Practice: Follow One Hand To Its End' });
     await practice.getByRole('button', { name: /You Collect It Now/i }).click();
     await expect(practice.getByRole('status')).toContainText(/last player with cards/i);
     await practice.getByRole('button', { name: 'Next Example' }).click();
     await practice.getByRole('button', { name: /They Compare Their Best Five Cards/i }).click();
     await expect(practice.getByRole('status')).toContainText(/best five-card hand/i);
-    await reader.getByRole('button', { name: 'Check My Understanding', exact: true }).click();
+    await practiceMenu.getByRole('button', { name: 'Close Course Menu' }).click();
+    await nextPage(page).click();
     await reader.getByRole('button', { name: 'The dealer puts out one more shared card.' }).click();
     await expect(reader.getByRole('status')).toContainText(/Let’s look at the answer/i);
-    await reader.getByText('Try Another Example', { exact: true }).click();
-    const recovery = reader.locator('details[open]').filter({ hasText: 'Three players see the flop' });
-    await recovery.getByRole('button', { name: 'No', exact: true }).click();
-    await expect(recovery.getByRole('status')).toContainText('One opponent still has cards');
     await expect(page).toHaveURL(/lesson=lesson-1-1-2/);
     await reader.getByRole('button', { name: /You collect the pot immediately/i }).click();
     await expect(reader.getByRole('status')).toContainText(/That’s right/i);
-    await reader.getByRole('button', { name: 'Learn', exact: true }).click();
-
-    // Open the optional course outline and verify its ordered URL does not snap back.
-    await page.getByText('Course Outline · 5 Lessons', { exact: true }).click();
-    const syllabusButtons = page.locator('aside[aria-label="Course Lessons" i] button');
-    await expect(syllabusButtons.nth(2)).toBeVisible({ timeout: 10000 });
-    await syllabusButtons.nth(2).click();
+    // The course outline is explicit navigation. Selecting a lesson closes the menu.
+    await chooseOutlineLesson(page, 2);
     await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
     await page.waitForTimeout(300);
     await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
 
     // Complete lesson and confirm progress increments and advances to Lesson 4
-    await expect(page.getByRole('button', { name: /complete & next lesson/i })).toHaveCount(0);
+    await expect(screen(page, 'check')).toHaveCount(0);
     await advanceLessonToCheck(page);
-    await expect(page.getByRole('button', { name: /complete & next lesson/i })).toBeDisabled();
-    await page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button')
+    await expect(nextPage(page)).toBeDisabled();
+    await checkChoices(page)
       .nth(getLessonContent('lesson-1-1-3').quickCheck.answerIndex).click();
-    const completeBtn = page.getByRole('button', { name: /Complete & Next Lesson|Mark Lesson Complete/i }).first();
+    const completeBtn = nextPage(page);
     await completeBtn.click();
     await expect(page).toHaveURL(/lesson=lesson-1-1-4/, { timeout: 10000 });
-    await expect(page.getByText(/Course Progress:\s*2\/5 Lessons/i)).toBeVisible({ timeout: 10000 });
+    const updated = await openMenuSection(page, 'Course Resources');
+    await expect(updated.getByText(/Course Progress:\s*3\/5 Lessons/i)).toBeVisible({ timeout: 10000 });
 
     expect(pageErrors).toEqual([]);
   });
 
   test('Lesson reader on a phone shows example cards, practice, and the full table turn order', async ({ page }) => {
-    await installMockAuthAndAcademyRoutes(page);
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-3-1-2');
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoReady(page, `${BASE}/hub/training/academy/phase-3/course-3-1`);
-    const reader = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Read a Starting-Hand Chart' }) });
+    const reader = lessonReader(page);
     await expect(reader.getByRole('img', { name: 'ace of spades' }).first()).toBeVisible();
     await advanceLessonToCheck(page);
-    await expect(reader.getByText('Try It Yourself')).toBeVisible();
+    await expect(screen(page, 'check')).toBeVisible();
 
     await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-4`);
-    const tables = page.locator('article [data-arena-table]');
-    await expect(tables).toHaveCount(1);
-    await expect(tables.first().locator('[data-arena-seat]')).toHaveCount(6);
-    await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
-    await expect(page.getByRole('heading', { name: /Scaling Up To 9-Max/i })).toBeVisible();
-    await expect(tables).toHaveCount(1);
-    await expect(tables.first().locator('[data-arena-seat]')).toHaveCount(9);
-    const diagram = tables.first().locator('xpath=ancestor::section[1]');
+    const positions = screen(page, 'teaching').getByRole('figure', { name: /table positions|6.max|9.max/i });
+    await expect(positions).toBeVisible();
+    const practiceMenu = await openMenuSection(page, 'Practice Tools');
+    const tables = practiceMenu.locator('[data-arena-table]');
+    await expect(tables).toHaveCount(2);
+    await expect(tables.nth(0).locator('[data-arena-seat]')).toHaveCount(6);
+    await expect(tables.nth(1).locator('[data-arena-seat]')).toHaveCount(9);
+    const diagram = tables.nth(1).locator('xpath=ancestor::section[1]');
     await diagram.getByRole('button', { name: 'After the Flop' }).click();
     await expect(diagram.getByText(/First to act/i)).toContainText('SB');
     await diagram.getByRole('button', { name: 'Show the Next Seat' }).click();
     await expect(diagram.getByText(/Next to act/i)).toContainText('BB');
+    await practiceMenu.getByRole('button', { name: 'Close Course Menu' }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.getByRole('button', { name: /complete & next lesson/i })).toHaveCount(0);
+    await expect(screen(page, 'check')).toHaveCount(0);
     await advanceLessonToCheck(page);
-    await expect(page.getByRole('button', { name: /complete & next lesson/i })).toBeDisabled();
-    await page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button')
-      .nth(getLessonContent('lesson-1-4-1').quickCheck.answerIndex).click();
-    await page.getByRole('button', { name: /complete & next lesson/i }).click();
+    await expect(nextPage(page)).toBeEnabled();
+    await nextPage(page).click();
     await expect(page).toHaveURL(/lesson=lesson-1-4-2/);
   });
 
@@ -976,13 +1173,13 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
   test('4. Exam Runner: invalid examId recovery + mocked graded review with Inline Lingo Highlighter', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
-    await installMockAuthAndAcademyRoutes(page);
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'course-1-1');
     await page.route('**/rest/v1/table_seats?**', route => route.fulfill({
       json: [{ id: 'study-seat', table_id: 'study-table', tables: { name: 'Practice Table' } }],
     }));
     await page.route('**/rest/v1/rpc/fn_lightning_my_sessions', route => route.fulfill({ json: [] }));
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
 
     // Invalid examId recovery
     const invalidRes = await gotoReady(page, `${BASE}/hub/training/academy/exam/not-a-valid-exam`);
@@ -991,28 +1188,52 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByRole('link', { name: /Back To Academy/i }).first()).toBeVisible();
 
     // Valid mocked exam -> answer both questions -> submit -> inspect Inline Lingo Highlighter
-    const examRes = await gotoReady(page, `${BASE}/hub/training/academy/exam/course-1-1`);
+    const examRes = await gotoReady(page, `${BASE}/hub/training/academy/exam/course-1-1?question=e2e-q-2&step=last`);
     expect(examRes?.status()).toBe(200);
 
+    const exam = page.getByRole('article', { name: 'Assessment' });
+    const turns = exam.getByRole('navigation', { name: 'Assessment pages' });
+    const advance = turns.getByRole('button', { name: 'Next', exact: true });
+    await expect(turns.getByRole('button')).toHaveText(['Previous', 'Next']);
+    await expect(advance).toBeDisabled();
+    const back = turns.getByRole('button', { name: 'Previous' });
+    await expect(back).toBeEnabled();
+    await back.click();
+    await expect(page).toHaveURL(/lesson=lesson-1-1-5&step=(?:last|\d+)/);
+    await expect(screen(page, 'check')).toBeVisible();
+    await expect(nextPage(page)).toBeEnabled();
+    await nextPage(page).click();
+    await expect(page).toHaveURL(/exam\/course-1-1$/);
+    await expect(exam.getByRole('heading', { level: 1 })).toHaveText(/which seat acts last/i);
+    await expect(exam.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'All Questions' })).toBeHidden();
     await expect(page.getByRole('button', { name: /The Button \(BTN\)/i })).toBeVisible({
       timeout: 15000,
     });
     await page.getByRole('button', { name: /The Button \(BTN\)/i }).click();
     await expect(page.getByRole('button', { name: /The Button \(BTN\)/i })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: /Next Question/i }).click();
+    await advance.click();
+    await expect(advance).toBeDisabled();
     const answer = page.getByRole('button', { name: /Always fold because draws never hit/i });
     await answer.click();
+    await back.click();
+    await expect(exam.getByRole('button', { name: /The Button \(BTN\)/i })).toHaveAttribute('aria-pressed', 'true');
+    await advance.click();
+    await expect(answer).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(answer).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     const returnToSeat = page.getByRole('button', { name: 'Sit Down: Practice Table' });
-    await expect(returnToSeat).toBeInViewport();
-    await returnToSeat.click({ trial: true });
+    await expect(returnToSeat).toBeHidden();
     await page.route('**/api/training/academy/grade', route =>
       route.fulfill({ status: 503, json: { success: false, error: 'Grading temporarily unavailable.' } }), { times: 1 });
-    await page.getByRole('button', { name: /Check My Answers/i }).click();
+    await advance.click();
     await expect(page.getByRole('alert').filter({ hasText: /Grading temporarily unavailable/i })).toBeVisible();
     await expect(answer).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: /Check My Answers/i }).click();
+    await advance.click();
 
-    await expect(page.getByText(/Detailed Answer Review/i)).toBeVisible({ timeout: 15000 });
+    await page.locator('summary').filter({ hasText: /^Detailed Answer Review$/i }).click();
+    await expect(page.getByRole('heading', { name: /Detailed Answer Review/i })).toBeVisible();
 
     // Wait for lazy InlineLingoHighlighter to highlight a lingo term inside the explanation
     const lingoBtn = page.getByRole('button', { name: /Pot Odds|Continuation Bet|Button/i }).first();
@@ -1022,7 +1243,75 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       page.locator('[role="region"][aria-label*="Poker lingo definition" i]').first()
     ).toBeVisible({ timeout: 10000 });
 
+    await gotoReady(page, BASE + '/hub/poker-academy');
+    await expect(returnToSeat).toBeInViewport();
+    await returnToSeat.click({ trial: true });
     expect(pageErrors).toEqual([]);
+  });
+
+  test('a completed quiz can be reviewed backward from the next lesson and returned to without another grade', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-2-1');
+    const grades: string[] = [];
+    page.on('request', req => {
+      if (req.url().endsWith('/api/training/academy/grade')) grades.push(req.url());
+    });
+    const nextCourse = '/hub/training/academy/phase-1/course-1-2?lesson=lesson-1-2-1';
+    await gotoReady(page, BASE + nextCourse);
+    await previousPage(page).click();
+    await expect(page).toHaveURL(/exam\/course-1-1\?step=last$/);
+    const exam = page.getByRole('article', { name: 'Assessment' });
+    const nav = exam.getByRole('navigation', { name: 'Assessment pages' });
+    await expect(exam.getByRole('heading', { level: 1 })).toHaveText(/when facing a flop/i);
+    await nav.getByRole('button', { name: 'Previous' }).click();
+    await expect(exam.getByRole('heading', { level: 1 })).toHaveText(/which seat acts last/i);
+    await exam.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+    await nav.getByRole('button', { name: 'Next' }).click();
+    await exam.getByRole('button', { name: /Compare Pot Odds/i }).click();
+    await nav.getByRole('button', { name: 'Next' }).click();
+    await expect(page).toHaveURL(BASE + nextCourse);
+    expect(grades).toEqual([]);
+  });
+
+  test('a study diagnostic answers all six questions without granting later course access', async ({ page }) => {
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    await page.setViewportSize({ width: 360, height: 780 });
+    await gotoReady(page, BASE + '/hub/poker-academy?tab=study');
+    await page.getByText('Review & Warm Up', { exact: true }).click();
+    await page.getByRole('button', { name: 'Study Diagnostic', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Study Diagnostic' });
+    const nav = dialog.getByRole('navigation', { name: 'Diagnostic Questions' });
+    for (const [i, q] of getAssessmentQuestions('placement', 'placement').entries()) {
+      await expect(dialog.getByText((i + 1) + '. ' + q.prompt, { exact: true })).toBeVisible();
+      await expect(nav.getByRole('button', { name: 'Next' })).toBeDisabled();
+      await dialog.getByRole('button', { name: q.options.find(option => option.id === q.correctOptionId).label, exact: true }).click();
+      await nav.getByRole('button', { name: 'Next' }).click();
+    }
+    await expect(dialog.getByLabel('6-Axis Diagnostic Breakdown')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Return To My Study' }).click();
+    await gotoReady(page, BASE + '/hub/training/academy/phase-2/course-2-1?lesson=lesson-2-1-1');
+    await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', /lesson-1-1-1$/);
+  });
+
+  test('an exam submission rejected by the course checkpoint returns one reachable next step', async ({ page }) => {
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'phase-1');
+    await gotoReady(page, BASE + '/hub/training/academy/exam/phase-1');
+    const exam = page.getByRole('article', { name: 'Assessment' });
+    const nav = exam.getByRole('navigation', { name: 'Assessment pages' });
+    await nav.getByRole('button', { name: 'Previous' }).click();
+    await expect(page).toHaveURL(/course-1-4\?step=last$/);
+    await nav.getByRole('button', { name: 'Next' }).click();
+    await expect(page).toHaveURL(/exam\/phase-1$/);
+    await exam.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+    await nav.getByRole('button', { name: 'Next' }).click();
+    await exam.getByRole('button', { name: /Compare Pot Odds/i }).click();
+    const nextHref = '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1';
+    await page.route('**/api/training/academy/grade', route => route.fulfill({ status: 409, json: {
+      success: false, code: 'ACADEMY_SEQUENCE_LOCKED', nextHref,
+    }}));
+    await nav.getByRole('button', { name: 'Next' }).click();
+    await expect(exam).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', nextHref);
   });
 
   test('5. Public SEO page (/learn/poker-hand-rankings): 1-click micro-tryout preview', async ({ page }) => {
@@ -1102,13 +1391,13 @@ test('World Hub Academy home connects Training Games, the practice table and stu
 });
 
 test('A phone can retry a failed account-progress read without being told to pass an exam', async ({ page }) => {
-  await installMockAuthAndAcademyRoutes(page);
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-4-1-1');
   await page.setViewportSize({ width: 360, height: 740 });
   await page.route('**/api/training/academy/progress*', route => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
   await gotoReady(page, BASE + '/hub/training/academy/phase-4/course-4-1');
   await expect(page.getByRole('heading', { name: 'Your Progress Could Not Be Loaded' })).toBeVisible();
   await page.getByRole('button', { name: 'Try Again', exact: true }).click();
-  await expect(page.getByRole('group', { name: 'Lesson steps' })).toBeVisible();
+  await expect(lessonPages(page)).toBeVisible();
 });
 
 test('one complete lab on a phone emits one measured run and reports an unconfirmed save', async ({ page }) => {
@@ -1143,7 +1432,7 @@ async function academyEventCount(page: Page, type: string): Promise<number> {
 test('a direct practice link returns to its lesson and each lesson view counts once', async ({ page }) => {
   await installMockAuthAndAcademyRoutes(page);
   await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?tab=lab');
-  const lessonSteps = page.getByRole('group', { name: 'Lesson steps' });
+  const lessonSteps = lessonPages(page);
   await expect(lessonSteps).toHaveCount(0);
   await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(0);
   await page.getByRole('button', { name: 'Return To The Lesson', exact: true }).click();
@@ -1151,11 +1440,9 @@ test('a direct practice link returns to its lesson and each lesson view counts o
   await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(1);
   await expect(page.getByText('Optional Course Tools And Quizzes', { exact: true })).toHaveCount(0);
   await expect(page.locator('main a[href="/hub/training/spot-lab"]')).toHaveCount(0);
-  await page.getByText('Course Outline · 5 Lessons', { exact: true }).click();
-  const syllabus = page.getByRole('complementary', { name: 'Course Lessons' }).getByRole('button');
-  await syllabus.nth(1).click();
+  await chooseOutlineLesson(page, 1);
   await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(2);
-  await syllabus.first().click();
+  await chooseOutlineLesson(page, 0);
   await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(3);
 });
 
@@ -1250,100 +1537,73 @@ test('an all-in at the practice table runs straight to showdown with legal chips
 
 test.describe('First table touch path', () => {
   test.use({ hasTouch: true });
-  test('five first-table skills use confirmed lesson receipts and lead to free play', async ({ page }) => {
-    test.setTimeout(120000);
+  const first = '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1';
+
+  test('a new account cannot skip ahead through optional skill links, a quiz link or the course directory', async ({ page }) => {
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
     await page.setViewportSize({ width: 390, height: 844 });
-    await installMockAuthAndAcademyRoutes(page);
-    await gotoReady(page, BASE + '/hub/poker-academy');
-    await page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'Chapters', exact: true }).tap();
-    const path = page.getByRole('region', { name: /Five skills for your first table/i });
-    await path.getByText('Explore The Optional Five-Skill Path').tap();
-    await expect(path).toContainText(/0 of 5 lessons saved/i);
-    await path.getByRole('link', { name: /Start the five skills/i }).tap();
-
-    for (const [index, skill] of FIRST_TABLE_SKILLS.entries()) {
-      await expect(page).toHaveURL(BASE + firstTableLessonHref(skill.id));
-      await expect(page.getByRole('navigation', { name: /First table path/i })).toContainText(`Skill ${index + 1} of 5`, { ignoreCase: true });
-      await advanceLessonToCheck(page);
-      const finish = page.getByRole('button', { name: /Save & (?:continue the five skills|start free play)/i });
-      await expect(finish).toBeDisabled();
-      const options = page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button');
-      const check = getLessonContent(skill.id).quickCheck;
-      await options.nth((check.answerIndex + 1) % check.options.length).tap();
-      await expect(finish).toBeDisabled();
-      await options.nth(check.answerIndex).tap();
-      await expect(finish).toBeEnabled();
-      if (index === 0) {
-        await page.route('**/api/training/academy/lesson-complete*', route => route.fulfill({
-          json: buildMockProgress([]),
-        }), { times: 1 });
-        await finish.tap();
-        await expect(page.getByRole('status').filter({ hasText: /completion could not be confirmed/i })).toBeVisible();
-      }
-      await finish.tap();
-      if (index === 1) {
-        await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[2].id));
-        await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-        await expect(path.locator('details')).toHaveAttribute('open', '');
-        await expect(path).toContainText(/2 of 5 lessons saved/i);
-        await path.getByRole('link', { name: /Continue the five skills/i }).tap();
-      }
+    const completions: string[] = [];
+    page.on('request', req => {
+      if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/training/academy/lesson-complete') completions.push(req.url());
+    });
+    for (const skill of FIRST_TABLE_SKILLS) {
+      await gotoReady(page, BASE + firstTableLessonHref(skill.id));
+      await expect(page.getByRole('heading', { name: 'Complete The Previous Lesson First' })).toBeVisible();
+      await expect(lessonReader(page)).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
     }
-    await expect(page).toHaveURL(/felt-lab\?path=first-table&mode=free&lesson=lesson-1-2-3$/);
-    await expect(page.getByText('Free Practice', { exact: true })).toBeVisible();
-    await page.getByRole('link', { name: /Back to My Lesson/i }).tap();
-    await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[4].id));
-    await page.getByRole('navigation', { name: /First table path/i }).getByRole('link').tap();
-    await expect(path.locator('details')).toHaveAttribute('open', '');
-    await expect(path).toContainText(/5 of 5 lessons saved/i);
-    await expect(path.getByRole('link', { name: /Play a free practice hand/i })).toHaveAttribute('href', /mode=free/);
+    await gotoReady(page, BASE + '/hub/training/academy/exam/course-1-1?question=e2e-q-2');
+    await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
+    await expect(page.getByRole('article', { name: 'Assessment' })).toHaveCount(0);
+    await gotoReady(page, BASE + '/hub/poker-academy');
+    const jump = page.getByRole('region', { name: 'Jump To Page' });
+    await jump.getByLabel('Page Number').fill('20');
+    await expect(jump.getByRole('button', { name: 'Go', exact: true })).toBeDisabled();
+    await jump.getByLabel('Page Number').press('Enter');
+    await expect(page).toHaveURL(BASE + '/hub/poker-academy');
+    expect(completions).toEqual([]);
   });
 
-  test('five-skill guest links preserve the selected lesson through sign-in', async ({ page }) => {
-    await gotoReady(page, BASE + '/hub/poker-academy#first-table');
-    const path = page.getByRole('region', { name: /Five skills for your first table/i });
-    await expect(path.locator('details')).toHaveAttribute('open', '');
-    await expect(path.getByRole('link', { name: /Try free play/i })).toHaveAttribute('href', /felt-lab.*mode=free/);
-    await path.getByRole('link', { name: /Start the five skills/i }).tap();
-    await expect(page.getByRole('link', { name: 'Sign In To Continue' })).toHaveAttribute(
-      'href', '/auth/login?redirect=' + encodeURIComponent(firstTableLessonHref(FIRST_TABLE_SKILLS[0].id))
-    );
+  test('a guest must earn the opening preview before a later link or last-topic URL can open', async ({ page }) => {
+    await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2&step=last');
+    await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
+    await page.getByRole('link', { name: 'Go To My Next Page' }).tap();
+    await gotoReady(page, BASE + first + '&step=99');
+    await expect(page).toHaveURL(BASE + first);
+    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/meet the cards/i);
+    await nextPage(page).tap();
+    await expect(page).toHaveURL(/step=2/);
+    await gotoReady(page, BASE + first + '&step=last');
+    await expect(page).toHaveURL(BASE + first + '&step=2');
+    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/the four suits/i);
+    await page.reload();
+    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/the four suits/i);
   });
 
-  test('interrupted first-table saves remain incomplete after reopening or switching accounts', async ({ page, context }) => {
-    await installMockAuthAndAcademyRoutes(page);
-    const skill = FIRST_TABLE_SKILLS[0];
-    await gotoReady(page, BASE + firstTableLessonHref(skill.id));
-    await page.waitForLoadState('load');
+  test('failed receipts, account switches and optional practice cannot award course progress', async ({ page, context }) => {
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    await gotoReady(page, BASE + first);
     await advanceLessonToCheck(page);
-    const quiz = getLessonContent(skill.id).quickCheck;
-    await page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button').nth(quiz.answerIndex).tap();
-    const save = page.getByRole('button', { name: /Save & continue the five skills/i });
-    await page.route('**/api/training/academy/lesson-complete*', route => route.abort('connectionreset'), { times: 1 });
-    await save.tap();
-    await expect(page.getByRole('status').filter({hasText: /reconnect and save again/i})).toBeVisible();
-    await gotoReady(page, BASE + '/hub/poker-academy#first-table');
-    const section = (tab: Page) => tab.getByRole('region', { name: /Five skills for your first table/i });
-    await expect(section(page).locator('details')).toHaveAttribute('open', '');
-    await expect(section(page)).toContainText(/0 of 5 lessons saved/i);
-    await section(page).getByRole('link', {name: /Start the five skills/i}).tap();
-    await page.waitForLoadState('load');
-    await advanceLessonToCheck(page);
-    await page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button').nth(quiz.answerIndex).tap();
-    await save.tap();
-    await expect(page).toHaveURL(BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[1].id));
-    await gotoReady(page, BASE + '/hub/poker-academy#first-table');
-    await expect(section(page).locator('details')).toHaveAttribute('open', '');
-    await expect(section(page)).toContainText(/1 of 5 lessons saved/i);
+    await checkChoices(page).nth(getLessonContent('lesson-1-1-1').quickCheck.answerIndex).tap();
+    await page.route('**/api/training/academy/lesson-complete', route => route.fulfill({
+      json: { ...buildMockProgress([], MOCK_UID), lessonId: 'lesson-1-1-1' },
+    }), { times: 1 });
+    await nextPage(page).tap();
+    await expect(page.getByRole('status').filter({ hasText: /could not be confirmed/i })).toBeVisible();
+    await expect(screen(page, 'check')).toBeVisible();
+    await nextPage(page).tap();
+    await expect(page).toHaveURL(/lesson=lesson-1-1-2$/);
     const other = await context.newPage();
-    await page.close();
-    await installMockAuthAndAcademyRoutes(other, '00000000-0000-4000-8000-00000000a002');
-    await gotoReady(other, BASE + '/hub/poker-academy#first-table');
-    await expect(section(other).locator('details')).toHaveAttribute('open', '');
-    await expect(section(other)).toContainText(/0 of 5 lessons saved/i);
+    await installMockAuthAndAcademyRoutes(other, '00000000-0000-4000-8000-00000000a002', 'lesson-1-1-1');
+    await gotoReady(other, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
+    await expect(other.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
+    await gotoReady(other, BASE + '/hub/training/academy/felt-lab?mode=free');
+    await expect(other.locator('[data-arena-table]').first()).toBeVisible();
+    await gotoReady(other, BASE + firstTableLessonHref(FIRST_TABLE_SKILLS[0].id));
+    await expect(other.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
     await other.close();
   });
-  });
+});
 
   test('course help reports the exact lesson, survives a failed submission, and opens the reported spot', async ({ page }) => {
     await installMockAuthAndAcademyRoutes(page);
@@ -1353,7 +1613,7 @@ test.describe('First table touch path', () => {
       await route.fulfill({ status: reports.length === 1 ? 503 : 200, json: reports.length === 1 ? { success: false } : { success: true, ticketId: 'test-receipt' } });
     });
     await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
-    await page.getByText('Need Help?', { exact: true }).click();
+    await openCourseMenu(page);
     const reportButton = page.getByRole('button', { name: 'Report A Confusing Spot' });
     await reportButton.click();
     await expect(page.getByRole('button', { name: 'Retry Report' })).toBeVisible();
@@ -1366,7 +1626,7 @@ test.describe('First table touch path', () => {
     await page.goto(BASE + link.pathname + link.search + link.hash);
     await expect(page.getByRole('complementary', { name: 'Reported Academy Spot' })).toBeVisible();
     await page.getByRole('button', { name: 'Close Reported Spot' }).click();
-    await expect(page.getByRole('group', { name: 'Lesson steps' })).toBeVisible();
+    await expect(lessonPages(page)).toBeVisible();
   });
 
   test('a reported Felt decision contains only the dealt hand and visible street', async ({ page }) => {
@@ -1402,20 +1662,16 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
     page.waitForURL('**/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1'),
     page.getByRole('link', { name: 'Start My First Lesson' }).click(),
   ]);
-  await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'Chapters', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { level: 1, name: 'Cards, Chips and the Pot' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toContainText('Learn One Idea, Practice It, Then Check What You Learned');
-  await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toContainText('Start Here · Lesson 1 Of 5');
+  await expect(screen(page, 'teaching').getByRole('heading', { level: 1, name: 'Meet The Cards' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Course Menu' })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.setViewportSize({ width: 360, height: 780 });
-  await expect(page.getByRole('group', { name: 'Lesson steps' }).getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Try The Practice' })).toBeVisible();
-  await page.getByRole('button', { name: 'Try The Practice' }).click();
-  await expect(page.getByRole('region', { name: 'Practice: Read One Card At A Time' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Check My Understanding' })).toBeVisible();
+  await advanceLessonToPractice(page);
+  await expect(screen(page, 'practice')).toContainText(/queen of spades faces a queen of diamonds/i);
+  await screen(page, 'practice').getByRole('button', { name: 'Neither' }).click();
+  await nextPage(page).click();
+  await expect(nextPage(page)).toBeDisabled();
 });
 
 test.describe('Production Academy lesson audit', () => {
@@ -1424,22 +1680,23 @@ test.describe('Production Academy lesson audit', () => {
     const { exerciseLesson } = await import('../scripts/ci/academy-mobile-lessons.mjs');
     const id = 'lesson-1-1-1';
     await page.setViewportSize({ width: 390, height: 844 });
-    await installMockAuthAndAcademyRoutes(page);
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, id);
     await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=' + id);
     await exerciseLesson(page, { id }, {});
-    await expect(page.getByRole('button', { name: 'Complete & Next Lesson' })).toBeEnabled();
+    await expect(nextPage(page)).toBeEnabled();
   });
 });
 
 test('A lesson demonstration plays inline only when its worked example is opened', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await installMockAuthAndAcademyRoutes(page);
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-3');
   const clipRequests: string[] = [];
   page.on('request', request => {
     if (request.url().includes('/academy/clips/')) clipRequests.push(request.url());
   });
   await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
-  const summary = page.getByText('Optional: See One More Example', { exact: true });
+  const menu = await openCourseMenu(page);
+  const summary = menu.locator('summary').filter({ hasText: /^Worked Example & Video$/i });
   await expect(summary).toBeVisible();
   const video = page.locator('video[aria-label="One hand from deal to pot" i]');
   await expect(video).toHaveCount(0);
@@ -1458,14 +1715,15 @@ test('A lesson demonstration plays inline only when its worked example is opened
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await summary.click();
   await expect(video).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Close Course Menu' }).click();
   await advanceLessonToPractice(page);
-  await expect(page.getByRole('button', { name: 'Check My Understanding', exact: true })).toBeVisible();
+  await expect(nextPage(page)).toBeVisible();
 });
 
 test('a guest continues through both opening lessons and can resume sign-in from course home', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1');
-  await expect(page.getByRole('button', { name: 'Next Idea', exact: true })).toBeVisible();
+  await expect(nextPage(page)).toBeVisible();
   await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 30_000));
   await page.evaluate(() => {
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
@@ -1477,9 +1735,9 @@ test('a guest continues through both opening lessons and can resume sign-in from
   expect(await credits()).toEqual([]);
   for (const [i, id] of ['lesson-1-1-1', 'lesson-1-1-2'].entries()) {
     await advanceLessonToCheck(page);
-    const finish = page.getByRole('button', { name: i === 0 ? 'Next Lesson' : 'Sign In To Continue', exact: true });
+    const finish = nextPage(page);
     await expect(finish).toBeDisabled();
-    const options = page.getByText('Try It Yourself', { exact: true }).locator('..').getByRole('button');
+    const options = checkChoices(page);
     const question = getLessonContent(id).quickCheck;
     await options.nth((question.answerIndex + 1) % question.options.length).click();
     await expect(finish).toBeDisabled();
@@ -1495,7 +1753,7 @@ test('a guest continues through both opening lessons and can resume sign-in from
   expect(new URL(page.url()).searchParams.get('redirect')).toBe(target);
   expect(await credits()).toEqual(['lesson-1-1-1', 'lesson-1-1-2']);
   await gotoReady(page, BASE + '/hub/poker-academy');
-  const intro = page.getByRole('region', { name: 'Continue Your Course' });
+  const intro = page.getByRole('region').filter({ has: page.getByRole('link', { name: 'Sign In To Continue' }) });
   await expect(intro).toContainText(getLessonContent('lesson-1-1-3').headline);
   await expect(intro.getByRole('link', { name: 'Sign In To Continue' })).toHaveAttribute('href', '/auth/login?redirect=' + encodeURIComponent(target));
 });
@@ -1515,8 +1773,8 @@ test('entering Poker Academy clears the global signup prompt already showing on 
   await expect(page.getByTestId('engaged-conversion-prompt')).toHaveCount(0);
   await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
   await page.getByRole('link', { name: 'Start My First Lesson' }).click();
-  await page.getByRole('button', { name: 'Next Idea', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Try The Practice', exact: true })).toBeVisible();
+  await nextPage(page).click();
+  await expect(screen(page, 'teaching').getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
 });
 
 test('practice pack links open the right table on a phone and an unknown pack stays on guided hands', async ({ page }) => {

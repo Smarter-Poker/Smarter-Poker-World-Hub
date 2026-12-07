@@ -1,14 +1,4 @@
-/**
- * PlacementQuizModal.jsx
- * ═══════════════════════════════════════════════════════════════════════════
- * Optional 60-Second "Where Should I Start?" 6-question server-graded intake.
- * Fetches blind questions from /api/training/academy/assessment?type=placement
- * and submits to /api/training/academy/grade so casual home-game players can
- * cleanly fast-track into Phase 2 or Phase 3 while true beginners start at
- * Phase 1, Day 1.
- * ═══════════════════════════════════════════════════════════════════════════
- */
-
+/** Optional study diagnostic with one server-graded question per screen. */
 import { AcademySpotHelp } from './AcademySpotReport';
 import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -16,6 +6,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { X, Compass, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { authedFetch, getAccessToken, getAuthUser } from '../../../lib/authUtils';
+import { academyCourseOrder } from '../../../lib/academy/courseOrder.mjs';
 import { getLessonMetaById } from '../../../content/academy/curriculum';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
@@ -143,7 +134,7 @@ function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck 
   );
 }
 
-export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
+export default function PlacementQuizModal({ isOpen, onClose, onCompleted, courseOrder }) {
   const [prefs] = useAcademyPrefs();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -152,9 +143,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
-  const questionRefs = useRef([]);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const questionRef = useRef(null);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const visitVersion = useRef(0);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
 
@@ -227,10 +220,14 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
+    visitVersion.current += 1;
+    setSubmitting(false);
     const user = getAuthUser();
     setError(null);
     setResult(null);
     setAnswers({});
+    setQuestions([]);
+    setQuestionIndex(0);
     if (!user?.id || !getAccessToken()) {
       setNeedsSignIn(true);
       setLoading(false);
@@ -266,15 +263,31 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
       });
     return () => {
       active = false;
+      visitVersion.current += 1;
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && !loading && !result && questionRef.current) {
+      if (dialogRef.current) dialogRef.current.scrollTop = 0;
+      questionRef.current.focus({ preventScroll: true });
+    }
+  }, [questionIndex, isOpen, loading, result]);
 
   if (!isOpen) return null;
 
   const allAnswered = questions.length > 0 && questions.every((q) => Boolean(answers[q.id]));
 
+  const currentQuestion = questions[questionIndex];
+  const selectedOptionId = currentQuestion ? answers[currentQuestion.id] : null;
+  const axisLabel = currentQuestion ? resolvePlacementAxis({ questionId: currentQuestion.id, conceptTag: currentQuestion.conceptTag }, questionIndex) : '';
+  const allowed = courseOrder || academyCourseOrder(result?.progress?.completedLessonIds, result?.progress?.bestScoresByTarget);
+
   async function handleSubmit() {
     if (!allAnswered || submitting) return;
+    const requestVisit = visitVersion.current;
+    const readerId = getAuthUser()?.id;
+    const isCurrent = () => requestVisit === visitVersion.current && readerId === getAuthUser()?.id;
     setSubmitting(true);
     setError(null);
     try {
@@ -289,13 +302,10 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
+      if (!isCurrent()) return;
       if (data?.success) {
-        const unlockedPhase = Math.max(
-          1,
-          Math.min(5, Number(data.placementResult?.unlockedPhase) || 1)
-        );
         recordAcademyFunnelEvent('placement_complete', {
-          phaseId: `phase-${unlockedPhase}`,
+          phaseId: 'placement',
           questionId: 'placement',
           result: 'complete',
         });
@@ -305,9 +315,9 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         setError(data?.error || 'Could Not Grade Placement Check.');
       }
     } catch {
-      setError('Network Error While Grading Placement Check.');
+      if (isCurrent()) setError('Network Error While Grading Placement Check.');
     } finally {
-      setSubmitting(false);
+      if (isCurrent()) setSubmitting(false);
     }
   }
 
@@ -333,7 +343,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         className={styles.backdropDismiss}
         aria-hidden="true"
         tabIndex={-1}
-        aria-label="Close Placement Check"
+        aria-label="Close Study Diagnostic"
         onClick={onClose}
       />
       <div
@@ -359,14 +369,14 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Compass size={20} color="#00D4FF" aria-hidden="true" />
             <h2 id="placement-quiz-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              Find Your Starting Chapter
+              Study Diagnostic
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className={styles.dialogClose}
-              aria-label="Close Placement Check"
+              aria-label="Close Study Diagnostic"
             style={{
               minWidth: 44,
               minHeight: 44,
@@ -393,12 +403,12 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
 
         {needsSignIn && !loading && (
           <div style={{ padding: 18, borderRadius: 8, background: 'rgba(0, 212, 255, 0.08)', border: '1px solid rgba(0, 212, 255, 0.3)', display: 'grid', gap: 12 }}>
-            <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Sign In Free To Save Your Placement Fast-Track</strong>
+            <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Sign In To Save Your Study Diagnostic</strong>
             <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-              Sign In Free To Take The 60-Second Server-Graded Placement Check And Automatically Unlock Phase 2 Or Phase 3 Based On Your Score.
+              Review Six Poker Topics And Save Your Results In My Study.
             </p>
             <Link
-              href="/auth/login?redirect=/hub/poker-academy"
+              href="/auth/login?redirect=/hub/poker-academy%3Ftab%3Dstudy"
               rel="nofollow"
               style={{
                 minHeight: 46,
@@ -415,7 +425,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                 gap: 6,
               }}
             >
-              <span>Sign In Free To Start Placement Check</span>
+              <span>Sign In To My Study</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
@@ -427,142 +437,73 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
           </div>
         )}
 
-        {!loading && !error && !result && questions.length > 0 && (
+        {!loading && !needsSignIn && !result && currentQuestion && (
           <div style={{ display: 'grid', gap: 16 }}>
-            <p style={{ margin: 0, fontSize: 13.5, color: '#94A3B8' }}>
-              Answer These Questions To Find A Starting Chapter. If You Are New To Poker, You Can Skip This Check And Start With Chapter 1.
-            </p>
-            {questions.map((q, idx) => {
-              const selectedOptionId = answers[q.id];
-              const axisLabel = resolvePlacementAxis({ questionId: q.id, conceptTag: q.conceptTag }, idx);
-              return (
-                <div
-                  key={q.id}
-                  ref={(el) => {
-                    questionRefs.current[idx] = el;
-                  }}
-                  style={{
-                    padding: 14,
-                    borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(148,163,184,0.16)',
-                  }}
-                >
-                  <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
-                      Axis {idx + 1} · {axisLabel}
-                    </span>
-                    {selectedOptionId && (
-                      <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
-                        Selection Saved
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
-                    {idx + 1}. {q.prompt}
-                  </div>
-                  <PlacementQuestionVisual
-                    visual={q.visual}
-                    fourColorDeck={Boolean(prefs?.fourColorDeck)}
-                    colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
-                  />
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    {q.options.map((opt) => {
-                      const selected = selectedOptionId === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
-                          style={{
-                            minHeight: 44,
-                            padding: '8px 12px',
-                            borderRadius: 8,
-                            border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
-                            background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.02)',
-                            color: '#F1F5F9',
-                            fontSize: 13,
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {selectedOptionId && (
-                    <div
-                      style={{
-                        marginTop: 10,
-                        padding: '10px 12px',
-                        borderRadius: 6,
-                        background: 'rgba(0, 212, 255, 0.08)',
-                        border: '1px solid rgba(0, 212, 255, 0.28)',
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <span data-preserve-case="true" style={{ fontSize: 12.5, color: '#CBD5E1', flex: '1 1 220px' }}>
-                        {q.explanation ||
-                          `Recorded For ${axisLabel}. Full Right/Wrong Breakdown Appears Immediately After Grading.`}
-                      </span>
-                      {idx < questions.length - 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            questionRefs.current[idx + 1]?.scrollIntoView?.({
-                              behavior: 'smooth',
-                              block: 'center',
-                            })
-                          }
-                          style={{
-                            minHeight: 44,
-                            padding: '0 12px',
-                            borderRadius: 6,
-                            border: '1px solid rgba(0, 212, 255, 0.45)',
-                            background: '#06101F',
-                            color: '#BAE6FD',
-                            fontSize: 12,
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                          }}
-                        >
-                          <span>Next Question</span>
-                          <ArrowRight size={13} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            <button
-              type="button"
-              disabled={!allAnswered || submitting}
-              onClick={handleSubmit}
+            <div
+              key={currentQuestion.id}
+              ref={questionRef} tabIndex={-1} aria-label={`Question ${questionIndex + 1} Of ${questions.length}`}
               style={{
-                minHeight: 48,
+                padding: 14,
                 borderRadius: 8,
-                border: 'none',
-                background: allAnswered ? '#00D4FF' : 'rgba(148,163,184,0.2)',
-                color: allAnswered ? '#06101F' : '#94A3B8',
-                fontWeight: 800,
-                fontSize: 14,
-                cursor: allAnswered && !submitting ? 'pointer' : 'not-allowed',
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(148,163,184,0.16)',
               }}
             >
-              {submitting ? 'Grading Placement...' : 'Get My Recommended Starting Phase'}
-            </button>
+              <AcademySpotHelp href="/hub/poker-academy" label={currentQuestion.id} excerpt={currentQuestion.prompt} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                  Question {questionIndex + 1} Of {questions.length} · {axisLabel}
+                </span>
+                {selectedOptionId && (
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
+                    Selection Saved
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
+                {currentQuestion.prompt}
+              </div>
+              <PlacementQuestionVisual
+                visual={currentQuestion.visual}
+                fourColorDeck={Boolean(prefs?.fourColorDeck)}
+                colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
+              />
+              <div style={{ display: 'grid', gap: 8 }}>
+                {currentQuestion.options.map((opt) => {
+                  const selected = selectedOptionId === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setAnswers((prev) => ({ ...prev, [currentQuestion.id]: opt.id }))}
+                      style={{
+                        minHeight: 44,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
+                        background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.02)',
+                        color: '#F1F5F9',
+                        fontSize: 13,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <nav aria-label="Diagnostic Questions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button className="sd-button" type="button" disabled={questionIndex === 0 || submitting}
+                onClick={() => setQuestionIndex(index => index - 1)}>Previous</button>
+              <button className="sd-button sd-primary" type="button" disabled={!answers[currentQuestion.id] || submitting}
+                aria-busy={submitting || undefined} onClick={() => {
+                  if (questionIndex + 1 < questions.length) setQuestionIndex(index => index + 1);
+                  else handleSubmit();
+                }}>Next</button>
+            </nav>
           </div>
         )}
 
@@ -575,12 +516,6 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                   Score: {result.graded.correctCount}/{result.graded.totalCount} ({result.graded.scorePct}%)
                 </span>
               </div>
-              <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 700, color: '#F8FAFC' }}>
-                {result.placementResult?.tierLabel}
-              </p>
-              <p style={{ margin: '6px 0 0', fontSize: 13, color: '#CBD5E1' }}>
-                Phases 1 Through {result.placementResult?.unlockedPhase || 1} Are Now Unlocked For You. You Can Still Review Earlier Lessons Anytime!
-              </p>
             </div>
 
             {/* 6-Axis Diagnostic Breakdown */}
@@ -603,7 +538,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                   {result.graded.results.map((item, idx) => {
                     const axisLabel = resolvePlacementAxis(item, idx);
                     const lessonMeta = item.reviewLessonId ? getLessonMetaById(item.reviewLessonId) : null;
-                    const reviewHref = lessonMeta
+                    const reviewHref = lessonMeta && allowed.canReadLesson(lessonMeta.id)
                       ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
                       : null;
                     return (
@@ -689,7 +624,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                 gap: 6,
               }}
             >
-              <span>Start My Personalized Roadmap</span>
+              <span>Return To My Study</span>
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>

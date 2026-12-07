@@ -3,7 +3,7 @@
  * ===========================================================================
  * Adaptive 3-Step Daily Habit Loop on /hub/training/academy:
  *   Step 1 (2 Min): Mistake Vault Review
- *   Step 2 (8 Min): Next Micro-Lesson
+ *   Step 2 (8 Min): Next Course Page
  *   Step 3 (5 Min): Hands-On Lab / Felt Lab
  * Identifies the learner's weakest unlocked pillar and tracks loop completion.
  * ===========================================================================
@@ -38,7 +38,7 @@ function getChicagoDateString() {
 
 export default function AcademyDailyMissionBar({
   pillars = [],
-  nextLesson = null,
+  courseOrder,
   dueWarmupCount = 0,
   highestUnlockedPhase = 1,
   labSummary = null,
@@ -88,12 +88,8 @@ export default function AcademyDailyMissionBar({
   const step3Done = Boolean(labSummary?.labActiveToday);
   const completedStepsCount = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
 
-  const resolvedNextLesson = nextLesson || {
-    phaseId: 'phase-1',
-    courseId: 'course-1-1',
-    id: 'lesson-1-1-1',
-    title: 'The 52-Card Deck & Why All 4 Suits Are Equal',
-  };
+  const nextUnit = courseOrder?.next;
+  const suggestedLabAvailable = courseOrder?.hasCompletedLesson?.(firstCourse.lessons[0].id);
 
   return (
     <section
@@ -266,9 +262,9 @@ export default function AcademyDailyMissionBar({
           </a>
         )}
 
-        {/* Step 2 (8 Min): Next Micro-Lesson */}
+        {/* Step 2 (8 Min): Next Course Page */}
         <Link
-          href={`/hub/training/academy/${resolvedNextLesson.phaseId}/${resolvedNextLesson.courseId}?lesson=${resolvedNextLesson.id}`}
+          href={nextUnit?.href || '/hub/poker-academy'}
           style={{
             minHeight: 62,
             padding: '10px 14px',
@@ -302,10 +298,10 @@ export default function AcademyDailyMissionBar({
               ) : (
                 <BookOpen size={13} aria-hidden="true" />
               )}
-              <span>Step 2 (8 Min) · Next Micro-Lesson</span>
+              <span>Step 2 (8 Min) · Next Course Page</span>
             </div>
             <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>
-              {resolvedNextLesson.title}
+              {nextUnit?.title || 'Open Poker Academy'}
             </div>
           </div>
           <ArrowRight
@@ -318,7 +314,7 @@ export default function AcademyDailyMissionBar({
 
         {/* Step 3 (5 Min): Hands-On Lab / Felt Lab */}
         <Link
-          href={`/hub/training/academy/${targetPhase.id}/${firstCourse.id}?tab=lab`}
+          href={suggestedLabAvailable ? `/hub/training/academy/${targetPhase.id}/${firstCourse.id}?tab=lab` : '/hub/poker-academy?tab=practice'}
           style={{
             minHeight: 62,
             padding: '10px 14px',
@@ -355,10 +351,10 @@ export default function AcademyDailyMissionBar({
               <span>{"Step 3 (5 Min) · Today's Lab"}</span>
             </div>
             <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>
-              {firstCourse.labTitle}
+              {suggestedLabAvailable ? firstCourse.labTitle : 'Open Practice'}
               {step3Done
                 ? ` · Completed Today (${countLabel(Math.max(1, totalLabRuns), 'Run')})`
-                : ` · Felt Lab Tier ${targetPhase.feltLabTier}`}
+                : suggestedLabAvailable ? ` · Felt Lab Tier ${targetPhase.feltLabTier}` : ''}
             </div>
           </div>
           <ArrowRight

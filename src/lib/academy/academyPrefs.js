@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { normalizeReaderPage } from './readerPage.mjs';
 import { FIVE_PILLARS } from '../../content/academy/curriculum.js';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
@@ -472,9 +473,12 @@ export function loadGuestProgress() {
     sessionId: typeof raw.sessionId === 'string' && raw.sessionId.trim() ? raw.sessionId.trim() : null,
     heroHookCompleted: Boolean(raw.heroHookCompleted),
     heroHookCorrect: Boolean(raw.heroHookCorrect),
+    // A legacy local list recorded visits without any graded proof. Retain
+    // notes and unrelated practice; the ordered previews may be earned afresh.
     previewedLessons: Array.isArray(raw.previewedLessons)
-      ? raw.previewedLessons.filter((id) => typeof id === 'string')
+      ? raw.previewedLessons.filter(id => typeof id === 'string' && typeof raw.previewProofs?.[id] === 'string' && raw.previewProofs[id].length > 0)
       : [],
+    previewProofs: raw.previewProofs && typeof raw.previewProofs === 'object' ? raw.previewProofs : {},
     feltLabHandsPlayed: Number(raw.feltLabHandsPlayed || 0),
     feltLabHandsCorrect: Number(raw.feltLabHandsCorrect || 0),
     dailyHandSolvedDates: Array.isArray(raw.dailyHandSolvedDates)
@@ -507,14 +511,19 @@ export function recordGuestHeroHook({ correct = false } = {}) {
   });
 }
 
-export function recordGuestLessonPreview(lessonId) {
-  if (!lessonId || typeof lessonId !== 'string') return loadGuestProgress();
+export function recordGuestLessonPreview(lessonId, guestProof) {
+  if (!lessonId || typeof lessonId !== 'string' || typeof guestProof !== 'string' || !guestProof) return loadGuestProgress();
   const cur = loadGuestProgress();
-  if (cur.previewedLessons.includes(lessonId)) return cur;
+  if (cur.previewedLessons.includes(lessonId) && cur.previewProofs[lessonId] === guestProof) return cur;
   return saveGuestProgress({
     ...cur,
-    previewedLessons: [...cur.previewedLessons, lessonId].slice(-25),
+    previewedLessons: [...new Set([...cur.previewedLessons, lessonId])].slice(-25),
+    previewProofs: { ...cur.previewProofs, [lessonId]: guestProof },
   });
+}
+
+export function clearGuestPreviewCredits() {
+  return saveGuestProgress({ ...loadGuestProgress(), previewedLessons: [], previewProofs: {} });
 }
 
 export function recordGuestFeltLabHand({ correct = false } = {}) {
@@ -603,7 +612,7 @@ async function executeSyncGuestProgressToAccount({
     };
   }
   const doneSet = new Set(Array.isArray(completedLessons) ? completedLessons : []);
-  const pendingLessons = [...new Set(guest.previewedLessons)].filter((id) => !doneSet.has(id));
+  const pendingLessons = [...new Set(guest.previewedLessons)].filter((id) => !doneSet.has(id)).sort();
   const failedLessons = [];
   let syncedLessons = 0;
   let discardedLessonsCount = 0;
@@ -613,7 +622,7 @@ async function executeSyncGuestProgressToAccount({
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lessonId, labCompleted: false }),
+        body: JSON.stringify({ action: 'claim-preview', lessonId, guestProof: guest.previewProofs[lessonId], expectedUserId: userId }),
       });
       if (res?.ok) {
         syncedLessons += 1;
@@ -716,6 +725,7 @@ export function loadLastVisited(storageKey = ACADEMY_LAST_VISITED_KEY) {
     tab: raw.tab === 'lab' ? 'lab' : 'lesson',
     ...(raw.tab === 'lab' && raw.labId ? { labId: String(raw.labId) } : {}),
     ...(raw.tab === 'lab' && raw.lastReadLessonId ? { lastReadLessonId: String(raw.lastReadLessonId) } : {}),
+    ...(raw.tab === 'lab' ? { lastReadPage: normalizeReaderPage(raw.lastReadPage) } : { readerPage: normalizeReaderPage(raw.readerPage) }),
     visitedAt: Number(raw.visitedAt || 0),
   };
 }
@@ -734,6 +744,7 @@ export function saveLastVisited(entry = {}, storageKey = ACADEMY_LAST_VISITED_KE
   // Keep the last real lesson separately so a practice visit preserves the Home action.
   const previous = entry.tab === 'lab' ? loadLastVisited(storageKey) : null;
   const lastReadLessonId = entry.lastReadLessonId || (previous?.tab === 'lesson' ? previous.lessonId : previous?.lastReadLessonId);
+  const lastReadPage = entry.lastReadLessonId ? entry.lastReadPage : previous?.tab === 'lesson' ? previous.readerPage : previous?.lastReadPage;
   const payload = {
     phaseId: String(entry.phaseId),
     courseId: String(entry.courseId),
@@ -743,6 +754,7 @@ export function saveLastVisited(entry = {}, storageKey = ACADEMY_LAST_VISITED_KE
     tab: entry.tab === 'lab' ? 'lab' : 'lesson',
     ...(entry.tab === 'lab' && entry.labId ? { labId: String(entry.labId) } : {}),
     ...(entry.tab === 'lab' && lastReadLessonId ? { lastReadLessonId: String(lastReadLessonId) } : {}),
+    ...(entry.tab === 'lab' ? { lastReadPage: normalizeReaderPage(lastReadPage) } : { readerPage: normalizeReaderPage(entry.readerPage) }),
     visitedAt: preservedTs,
   };
   safeSetItem(storageKey, JSON.stringify(payload));

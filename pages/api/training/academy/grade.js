@@ -8,7 +8,7 @@
  *   1. Grades exclusively against questionBank.server.js (client never supplies scores).
  *   2. Persists immutable row in academy_assessment_attempts.
  *   3. Updates academy_review_queue (adds misses at Leitner Box 1; promotes hits).
- *   4. Applies placement fast-track OR phase unlock OR graduation certificate code.
+ *   4. Records diagnostic results, ordered phase unlocks, and graduation certificates.
  *   5. Grants +1 Streak Shield (capped at 5) on first-time Phase Boss Exam pass.
  *   6. Calls safeAward(award_diamonds_v2) idempotently on first-time phase/capstone pass.
  *   7. Returns graded breakdown, explanations, remedial lesson links, and milestone receipt.
@@ -40,6 +40,8 @@ import {
   placementRecommendation,
 } from '../../../../src/lib/academy/academyEngine.server.js';
 import { loadAcademyProgressSnapshot } from './progress.js';
+
+import { loadReaderEnrollment, loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -92,11 +94,19 @@ export function createAcademyGradeHandler(deps = {}) {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const assessmentType = String(body.assessmentType || body.type || '').trim();
     const rawTargetId = String(body.targetId || assessmentType).trim();
-    const targetId = assessmentType === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
+    const targetId = assessmentType === 'capstone' ? CAPSTONE_EXAM.id :
+      assessmentType === 'placement' ? 'placement' : assessmentType === 'warmup' ? 'mistake-vault' : rawTargetId;
     const submittedAnswers = body.answers;
 
     if (!ALLOWED_TYPES.has(assessmentType)) {
       return res.status(400).json({ success: false, error: 'Invalid assessmentType' });
+    }
+    if (!['placement', 'warmup'].includes(assessmentType)) {
+      const { order } = await loadReaderOrder(supabase, user.id);
+      if (assessmentType === 'course_testout' || !order.canTakeAssessment(targetId)) {
+        const blocked = outOfOrder(order.next);
+        return res.status(blocked.status).json(blocked.data);
+      }
     }
     const answerEntryCount = Array.isArray(submittedAnswers)
       ? submittedAnswers.length
@@ -111,32 +121,7 @@ export function createAcademyGradeHandler(deps = {}) {
     }
 
     // Ensure enrollment exists
-    let { data: enrollment, error: enrollErr } = await supabase
-      .from('academy_enrollments')
-      .select(ACADEMY_ENROLLMENT_COLUMNS)
-      .eq('user_id', user.id)
-      .maybeSingle();
-    if (enrollErr) throw enrollErr;
-
-    if (!enrollment) {
-      const { data: created, error: createErr } = await supabase
-        .from('academy_enrollments')
-        .upsert(
-          {
-            user_id: user.id,
-            current_phase: 1,
-            current_day: 1,
-            highest_unlocked_phase: 1,
-            streak_shields: 1,
-          },
-          { onConflict: 'user_id' }
-        )
-        .select(ACADEMY_ENROLLMENT_COLUMNS)
-        .maybeSingle();
-      if (createErr) throw createErr;
-      enrollment = created;
-    }
-
+    const enrollment = await loadReaderEnrollment(supabase, user.id, ACADEMY_ENROLLMENT_COLUMNS);
     const highestUnlocked = enrollment.highest_unlocked_phase || 1;
 
     // Resolve authoritative question set
@@ -183,30 +168,7 @@ export function createAcademyGradeHandler(deps = {}) {
       } else if (assessmentType === 'capstone' && highestUnlocked < 5) {
         return res.status(403).json({ success: false, code: 'ACADEMY_PHASE_LOCKED', error: 'Unlock Phase 5 first' });
       }
-      const bankQuestions = getAssessmentQuestions(assessmentType, targetId);
-      if (assessmentType === 'course_testout' && Array.isArray(bankQuestions)) {
-        const bankById = new Map(bankQuestions.map((q) => [q.id, q]));
-        const rawSubmittedIds = Array.isArray(submittedAnswers)
-          ? submittedAnswers.map((a) => a?.questionId).filter((id) => typeof id === 'string' && id.trim())
-          : Object.keys(submittedAnswers || {}).filter((id) => typeof id === 'string' && id.trim());
-        const uniqueSubmittedIds = [...new Set(rawSubmittedIds)];
-        if (uniqueSubmittedIds.length < 5) {
-          return res.status(400).json({
-            success: false,
-            error: 'Course Rapid Test-Out requires 5 answered questions from this course.',
-          });
-        }
-        const invalidId = uniqueSubmittedIds.find((id) => !bankById.has(id));
-        if (invalidId) {
-          return res.status(400).json({
-            success: false,
-            error: 'Submitted question does not belong to this course test-out bank.',
-          });
-        }
-        questions = uniqueSubmittedIds.slice(0, 5).map((id) => bankById.get(id));
-      } else {
-        questions = bankQuestions;
-      }
+      questions = getAssessmentQuestions(assessmentType, targetId);
     }
 
     if (!questions || questions.length === 0) {
@@ -219,6 +181,13 @@ export function createAcademyGradeHandler(deps = {}) {
       questions,
       submittedAnswers,
     });
+
+    if (!['placement', 'warmup'].includes(assessmentType) && (
+      answerEntryCount !== questions.length ||
+      graded.results.some(result => !result.options.some(option => option.id === result.selectedOptionId))
+    )) {
+      return res.status(422).json({ success: false, code: 'ACADEMY_ANSWER_REQUIRED', error: 'Answer each question before submitting.' });
+    }
 
     const now = new Date();
     const nowIso = now.toISOString();
@@ -315,55 +284,13 @@ export function createAcademyGradeHandler(deps = {}) {
 
     let placementResult = null;
     if (assessmentType === 'placement') {
-      placementResult = placementRecommendation(graded.correctCount, graded.totalCount);
+      const diagnostic = placementRecommendation(graded.correctCount, graded.totalCount);
+      placementResult = {
+        tierLabel: ['Learning the Basics', 'Familiar with the Basics', 'Confident with the Basics'][diagnostic.recommendedPhase - 1],
+        unlockedPhase: highestUnlocked, recommendedPhase: enrollment.current_phase || 1, recommendedDay: enrollment.current_day || 1,
+      };
       enrollPatch.placement_completed = true;
       enrollPatch.placement_score_pct = graded.scorePct;
-      enrollPatch.highest_unlocked_phase = Math.max(
-        highestUnlocked,
-        placementResult.unlockedPhase
-      );
-      if (!enrollment.placement_completed) {
-        enrollPatch.current_phase = Math.max(enrollment.current_phase || 1, placementResult.recommendedPhase);
-        enrollPatch.current_day = Math.max(enrollment.current_day || 1, placementResult.recommendedDay);
-      }
-    }
-
-    // 4. Course Rapid Test-Out auto-completion + Milestone badge + Diamond award
-    let testedOutLessonIds = [];
-    if (graded.passed && assessmentType === 'course_testout') {
-      const course = getCourseById(targetId);
-      if (course && Array.isArray(course.lessons) && course.lessons.length > 0) {
-        const lessonUpserts = course.lessons.map((lesson) => ({
-          user_id: user.id,
-          phase_id: course.phaseId,
-          course_id: course.id,
-          lesson_id: lesson.id,
-          status: 'completed',
-          lab_completed: true,
-          completed_at: nowIso,
-          updated_at: nowIso,
-        }));
-        const { error: testoutErr } = await supabase
-          .from('academy_lesson_progress')
-          .upsert(lessonUpserts, { onConflict: 'user_id,lesson_id' });
-        if (testoutErr) throw testoutErr;
-        testedOutLessonIds = course.lessons.map((l) => l.id);
-
-        const coursePhase = getPhaseById(course.phaseId);
-        const maxCourseDay = Math.max(
-          1,
-          ...course.lessons.map((l) => Number(l.day || 1)),
-          ...(Array.isArray(course.days) ? course.days.map((d) => Number(d || 1)) : [])
-        );
-        enrollPatch.current_day = Math.min(
-          30,
-          Math.max(enrollPatch.current_day || enrollment.current_day || 1, maxCourseDay)
-        );
-        enrollPatch.current_phase = Math.max(
-          enrollPatch.current_phase || enrollment.current_phase || 1,
-          coursePhase?.number || 1
-        );
-      }
     }
 
     let milestoneAwarded = null;
@@ -542,7 +469,7 @@ export function createAcademyGradeHandler(deps = {}) {
       graded,
       placementResult,
       milestoneAwarded,
-      testedOutLessonIds,
+      testedOutLessonIds: [],
       progress: snapshot,
     });
   } catch (error) {

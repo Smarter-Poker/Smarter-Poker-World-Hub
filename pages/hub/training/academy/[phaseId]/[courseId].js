@@ -6,7 +6,7 @@ import { SUPPORTED_LAB_OVERRIDES } from '../../../../../src/lib/academy/courseCo
  *
  * Features:
  *   - Phase 1 Lessons 1-2 freely previewable even signed-out
- *   - Full 5-lesson syllabus switcher + Interactive Mini-Lab tab
+ *   - One teaching point per screen, with Previous/Next and a separate Course Menu
  *   - Rich visual LessonCanvas (Card.tsx, Chip.tsx, Lingo popovers, pokerMath.js)
  *   - Embedded Phase-Locked "Explain Like I'm Brand New" Jarvis Tutor
  *   - Server-persisted Lesson Completion (+ Streak / Day progression)
@@ -20,21 +20,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
   ArrowRight,
-  Award,
-  BookOpen,
   CheckCircle2,
-  Compass,
   Gamepad2,
   Lock,
-  ShieldCheck,
-  Target,
 } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
+  clearGuestPreviewCredits,
   recordGuestLessonPreview,
+  loadGuestProgress,
   syncGuestProgressToAccount,
 } from '../../../../../src/lib/academy/academyPrefs';
 import {
@@ -52,7 +49,6 @@ import {
   ACADEMY_PROVENANCE,
   ALL_COURSES,
   ALL_LESSONS,
-  GOAL_TRACKS,
   getCourseById,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
@@ -64,8 +60,10 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
+import { academyCourseOrder } from '../../../../../src/lib/academy/courseOrder.mjs';
+import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
+import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
 import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
-import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../../../src/lib/academy/firstTablePath.mjs';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
@@ -153,6 +151,7 @@ export default function AcademyCoursePlayerPage({
   const courseId =
     (typeof router.query.courseId === 'string' && router.query.courseId) || initialCourseId;
   const queryLesson = typeof router.query.lesson === 'string' ? router.query.lesson : '';
+  const readerPage = normalizeReaderPage(router.query.step);
   const queryTab = typeof router.query.tab === 'string' ? router.query.tab : '';
   const queryLab = typeof router.query.lab === 'string' ? router.query.lab.trim().toLowerCase() : '';
   const labOverrideId = Object.prototype.hasOwnProperty.call(SUPPORTED_LAB_OVERRIDES, queryLab)
@@ -164,6 +163,8 @@ export default function AcademyCoursePlayerPage({
 
   const haptic = useHaptics();
   const [authUser, setAuthUser] = useState(null);
+  const [identityReady, setIdentityReady] = useState(false);
+  const [guestCredits, setGuestCredits] = useState([]);
   const [progress, setProgress] = useState(null);
   const [progressFailed, setProgressFailed] = useState(false);
   const [progressRequest, setProgressRequest] = useState(0);
@@ -182,6 +183,13 @@ export default function AcademyCoursePlayerPage({
   const [shieldActivated, setShieldActivated] = useState(false);
   const [playlistMode, setPlaylistMode] = useState(false);
   const helpRef = useRef(null);
+  const [readerToolsHost, setReaderToolsHost] = useState(null);
+  const [visibleReaderPlace, setVisibleReaderPlace] = useState(null);
+  const rememberVisiblePage = useCallback((lessonId, page) => {
+    const owner = authUser?.id || null;
+    setVisibleReaderPlace(previous => previous?.owner === owner && previous.lessonId === lessonId && previous.page === page
+      ? previous : { owner, lessonId, page });
+  }, [authUser?.id]);
   const labRequestRef = useRef(0);
   const lastViewedLesson = useRef(null);
   const recordLessonView = useCallback((lessonId) => {
@@ -193,12 +201,8 @@ export default function AcademyCoursePlayerPage({
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
     : null;
-  const activeLessonNumber = course
-    ? Math.max(1, course.lessons.findIndex((lesson) => lesson.id === activeLessonMeta?.id) + 1)
-    : 1;
-
   const selectLesson = useCallback(
-    (nextLessonId, { scrollTop = false } = {}) => {
+    (nextLessonId, { scrollTop = false, step = 1 } = {}) => {
       if (!nextLessonId) return;
       setActiveTab('lesson');
       setActiveLessonId(nextLessonId);
@@ -207,9 +211,9 @@ export default function AcademyCoursePlayerPage({
         router.replace(
           {
             pathname: '/hub/training/academy/[phaseId]/[courseId]',
-            query: { phaseId: phase.id, courseId: course.id, lesson: nextLessonId },
+            query: { phaseId: phase.id, courseId: course.id, lesson: nextLessonId, ...(step === 1 ? {} : { step }) },
           },
-          `/hub/training/academy/${phase.id}/${course.id}?lesson=${encodeURIComponent(nextLessonId)}`,
+          `/hub/training/academy/${phase.id}/${course.id}?lesson=${encodeURIComponent(nextLessonId)}${readerPageSuffix(step)}`,
           { shallow: true }
         );
       }
@@ -243,10 +247,10 @@ export default function AcademyCoursePlayerPage({
         } else {
           const targetLesson = activeLessonMeta?.id || course.lessons?.[0]?.id || '';
           const nextQuery = targetLesson
-            ? { phaseId: phase.id, courseId: course.id, lesson: targetLesson }
+            ? { phaseId: phase.id, courseId: course.id, lesson: targetLesson, ...(readerPage === 1 ? {} : { step: readerPage }) }
             : { phaseId: phase.id, courseId: course.id };
           const nextAs = targetLesson
-            ? `/hub/training/academy/${phase.id}/${course.id}?lesson=${encodeURIComponent(targetLesson)}`
+            ? `/hub/training/academy/${phase.id}/${course.id}?lesson=${encodeURIComponent(targetLesson)}${readerPageSuffix(readerPage)}`
             : `/hub/training/academy/${phase.id}/${course.id}`;
           router.replace(
             { pathname: '/hub/training/academy/[phaseId]/[courseId]', query: nextQuery },
@@ -259,7 +263,7 @@ export default function AcademyCoursePlayerPage({
         window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
     },
-    [phase?.id, course?.id, course?.lessons, activeLessonMeta?.id, labOverrideId, router]
+    [phase?.id, course?.id, course?.lessons, activeLessonMeta?.id, labOverrideId, readerPage, router]
   );
 
   useEffect(() => {
@@ -285,6 +289,8 @@ export default function AcademyCoursePlayerPage({
     let active = true;
     const user = getAuthUser();
     setAuthUser(user);
+    setIdentityReady(true);
+    setGuestCredits(loadGuestProgress().previewedLessons);
     if (!user?.id) {
       setProgress(null);
       clearAcademyProgressCache();
@@ -292,7 +298,7 @@ export default function AcademyCoursePlayerPage({
     }
     setProgressFailed(false);
     const cached = loadAcademyProgressCache(user.id);
-    if (cached) setProgress(cached);
+    setProgress(cached || null);
     if (!getAccessToken() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
       setProgressFailed(true);
       return undefined;
@@ -326,7 +332,7 @@ export default function AcademyCoursePlayerPage({
           setStatusMsg('Guest Preview Lessons Synced To Your Academy Account!');
           const refreshedRes = await authedFetch('/api/training/academy/progress').catch(() => null);
           const refreshed = refreshedRes && refreshedRes.ok ? await refreshedRes.json().catch(() => null) : null;
-          if (active && refreshed?.success) {
+          if (active && refreshed?.success && refreshed.userId === user.id && getAuthUser()?.id === user.id) {
             setProgress(refreshed);
             saveAcademyProgressCache(refreshed, user.id);
           }
@@ -340,6 +346,24 @@ export default function AcademyCoursePlayerPage({
       active = false;
     };
   }, [progressRequest]);
+
+  useEffect(() => {
+    function refreshIdentity() {
+      const owner = getAuthUser()?.id || null;
+      if (owner !== (authUser?.id || null)) {
+        setProgress(null);
+        setVisibleReaderPlace(null);
+        setProgressRequest(n => n + 1);
+      }
+      if (!owner) setGuestCredits(loadGuestProgress().previewedLessons);
+    }
+    window.addEventListener('storage', refreshIdentity);
+    window.addEventListener('focus', refreshIdentity);
+    return () => {
+      window.removeEventListener('storage', refreshIdentity);
+      window.removeEventListener('focus', refreshIdentity);
+    };
+  }, [authUser?.id]);
 
   useEffect(() => {
     const handleOnline = () => setProgressRequest(n => n + 1);
@@ -407,11 +431,19 @@ export default function AcademyCoursePlayerPage({
   const requiresLogin = !authUser?.id && !isFreePreview;
   const effectiveLabId = labOverrideId || course?.labId;
 
+  const orderedCourse = useMemo(() => academyCourseOrder(
+    authUser?.id ? progress?.completedLessonIds : guestCredits,
+    authUser?.id ? progress?.bestScoresByTarget : {}
+  ), [authUser?.id, progress, guestCredits]);
+  const orderLocked = activeTab === 'lesson' && !orderedCourse.canReadLesson(activeLessonMeta?.id);
+  const readerAccountPending = !identityReady || Boolean(authUser?.id && !progress);
   useEffect(() => {
     if (!router.isReady || !activeLessonMeta || phase?.id !== course?.phaseId) return;
     const routeTab = queryTab === 'lab' ? 'lab' : 'lesson';
     if (activeTab !== routeTab) return;
-    if (activeTab === 'lab' ? !effectiveLabId : phaseLocked || requiresLogin) return;
+    if (activeTab === 'lab' ? !effectiveLabId : requiresLogin || orderLocked || readerAccountPending) return;
+    if (activeTab === 'lesson' && (visibleReaderPlace?.lessonId !== activeLessonMeta.id ||
+        visibleReaderPlace.owner !== (authUser?.id || null))) return;
     if (queryLesson && course.lessons.some(lesson => lesson.id === queryLesson) && queryLesson !== activeLessonMeta.id) return;
     if ((getAuthUser()?.id || null) !== (authUser?.id || null)) return;
     saveLastVisitedForReader({
@@ -421,6 +453,7 @@ export default function AcademyCoursePlayerPage({
       lessonTitle: activeLessonMeta.title,
       courseTitle: course.title,
       tab: activeTab,
+      readerPage: activeTab === 'lesson' ? visibleReaderPlace.page : undefined,
       labId: activeTab === 'lab' ? effectiveLabId : undefined,
     }, authUser?.id);
     // LessonCanvas hydrates study notes for lessons. Labs also need their visit synced.
@@ -430,11 +463,11 @@ export default function AcademyCoursePlayerPage({
       }).catch(() => {});
     }
   }, [authUser?.id, router.isReady, phase?.id, course, activeLessonMeta, activeTab, queryTab,
-    queryLesson, effectiveLabId, phaseLocked, requiresLogin]);
+    queryLesson, visibleReaderPlace, effectiveLabId, requiresLogin, orderLocked, readerAccountPending]);
 
   // Track in-lesson scroll reading progress for the in-flow hairline progress bar
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    if (activeTab !== 'lab' || typeof window === 'undefined') return undefined;
     const updateScroll = () => {
       try {
         const docEl = document.documentElement;
@@ -484,7 +517,6 @@ export default function AcademyCoursePlayerPage({
   }
 
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
-  const activeGoalTrackMeta = GOAL_TRACKS.find((t) => t.id === goalTrack) || GOAL_TRACKS[0];
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
   const courseQuizId = course.quizId || course.id;
   const effectiveLabTitle =
@@ -500,7 +532,6 @@ export default function AcademyCoursePlayerPage({
     offlinePack?.lessons?.[activeLessonMeta.id] ||
     null;
   const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
-  const prevLessonMeta = lessonIdx > 0 ? course.lessons[lessonIdx - 1] : null;
   const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
   const doneInCourse = course.lessons.filter((l) => completedSet.has(l.id)).length;
   const coursePct = Math.round((doneInCourse / Math.max(1, course.lessons.length)) * 100);
@@ -519,10 +550,7 @@ export default function AcademyCoursePlayerPage({
   const courseGlobalIdx = ALL_COURSES.findIndex((c) => c.id === course.id);
   const nextCourseMeta = courseGlobalIdx >= 0 ? ALL_COURSES[courseGlobalIdx + 1] || null : null;
   const academyPage = ALL_LESSONS.findIndex(lesson => lesson.id === activeLessonMeta.id) + 1;
-  const firstTableIndex = router.query.path === 'first-table' && activeTab === 'lesson'
-    ? FIRST_TABLE_SKILLS.findIndex(skill => skill.id === activeLessonMeta.id) : -1;
-  const firstTableSkill = FIRST_TABLE_SKILLS[firstTableIndex];
-  const finishesFirstTable = firstTableSkill && firstTableProgress([...completedSet, firstTableSkill.id]).finished;
+  const previousUnit = orderedCourse.previousUnit(activeLessonMeta.id);
 
   const courseUrl = `https://smarter.poker/hub/training/academy/${phase.id}/${course.id}`;
   const courseDescription =
@@ -648,71 +676,64 @@ export default function AcademyCoursePlayerPage({
     }
   }
 
-  function advanceInCourse() {
-    if (nextLessonMeta) {
-      selectLesson(nextLessonMeta.id, { scrollTop: true });
-    } else {
-      return router.push(`/hub/training/academy/exam/${courseQuizId}`);
-    }
+  function changeReaderPage(value) {
+    const step = normalizeReaderPage(value);
+    if (step === readerPage) return;
+    const query = { ...router.query, phaseId: phase.id, courseId: course.id, lesson: activeLessonMeta.id };
+    if (step === 1) delete query.step;
+    else query.step = step;
+    return router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
   }
 
-  async function markLessonComplete() {
+  function previousReaderLesson(step = 1) {
+    if (!previousUnit) return;
+    if (previousUnit.lesson?.courseId === course.id) {
+      return selectLesson(previousUnit.id, { scrollTop: true, step });
+    }
+    const suffix = previousUnit.kind === 'lesson' ? readerPageSuffix(step) : '?step=last';
+    return router.push(previousUnit.href + suffix);
+  }
+
+  function resetGuestPreview() {
+    clearGuestPreviewCredits();
+    setGuestCredits([]);
+    setVisibleReaderPlace(null);
+    const first = academyCourseOrder().next;
+    if (first.lesson.courseId === course.id) selectLesson(first.id, { scrollTop: true });
+    else router.replace(first.href);
+  }
+
+  async function markLessonComplete({ page, answerIndex, guestProof } = {}) {
     if (!authUser?.id) {
-      if (!firstTableSkill && isFreePreview) {
-        recordGuestLessonPreview(activeLessonMeta.id);
-        if (nextLessonMeta?.previewFree) {
-          advanceInCourse();
-          return;
-        }
-      }
-      const target = !firstTableSkill && nextLessonMeta
-        ? `/hub/training/academy/${phase.id}/${course.id}?lesson=${nextLessonMeta.id}` : router.asPath;
-      router.push(`/auth/login?redirect=${encodeURIComponent(target)}`);
+      if (!isFreePreview || !guestProof) return;
+      const saved = recordGuestLessonPreview(activeLessonMeta.id, guestProof);
+      setGuestCredits(saved.previewedLessons);
+      const next = academyCourseOrder(saved.previewedLessons).nextAfter(activeLessonMeta.id);
+      if (next.lesson?.previewFree) {
+        if (next.lesson.courseId === course.id) selectLesson(next.id, { scrollTop: true });
+        else await router.push(next.href);
+      } else await router.push(`/auth/login?redirect=${encodeURIComponent(next.href)}`);
+      return;
+    }
+    if (completedSet.has(activeLessonMeta.id)) {
+      const next = orderedCourse.nextAfter(activeLessonMeta.id);
+      if (next.lesson?.courseId === course.id) selectLesson(next.id, { scrollTop: true });
+      else await router.push(next.href);
       return;
     }
     if (saving) return;
 
     const queueOfflineFallback = () => {
-      if (firstTableSkill) {
-        setStatusMsg('Reconnect And Save Again To Confirm This Skill In Your Account.');
-        return;
-      }
       const queued = queueOfflineLessonCompletion(
-        { lessonId: activeLessonMeta.id, labCompleted: false, userId: authUser.id },
+        { lessonId: activeLessonMeta.id, labCompleted: false, userId: authUser.id, page, answerIndex },
         authUser.id
       );
       if (!queued.some(item => item.lessonId === activeLessonMeta.id)) {
-        setStatusMsg('Progress Could Not Be Saved On This Device. Reconnect And Try Again.');
+        setStatusMsg('Reconnect And Select Next To Save This Lesson.');
         return;
       }
-      setProgress((prev) => {
-        const prevIds = Array.isArray(prev?.completedLessonIds) ? prev.completedLessonIds : [];
-        const mergedIds = prevIds.includes(activeLessonMeta.id)
-          ? prevIds
-          : [...prevIds, activeLessonMeta.id];
-        const nextSnapshot = {
-          ...(prev || {}),
-          completedLessonIds: mergedIds,
-          summary: {
-            ...(prev?.summary || {}),
-            completedLessonsCount: mergedIds.length,
-          },
-        };
-        saveAcademyProgressCache(nextSnapshot, authUser.id);
-        return nextSnapshot;
-      });
-      trainingSounds.play('correct');
-      haptic('success');
-      recordAcademyFunnelEvent({
-        eventType: 'lesson_complete',
-        phaseId: phase.id,
-        courseId: course.id,
-        lessonId: activeLessonMeta.id,
-        result: 'offline_queued',
-      });
-      setStatusMsg('Saved Offline - Will Sync Automatically When Back Online');
-      if (nextLessonMeta) advanceInCourse();
-      else setStatusMsg('Saved On This Device. Reconnect To Continue Into The Next Course Or Quiz.');
+      setStatusMsg('Saved On This Device. Reconnect To Confirm Completion And Unlock The Next Page.');
+
     };
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -726,11 +747,11 @@ export default function AcademyCoursePlayerPage({
       const res = await authedFetch('/api/training/academy/lesson-complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lessonId: activeLessonMeta.id, labCompleted: false }),
+        body: JSON.stringify({ expectedUserId: authUser.id, lessonId: activeLessonMeta.id, labCompleted: false, page, answerIndex }),
       });
       const data = await res.json();
       if (data?.success) {
-        if (data.userId !== authUser.id || !data.completedLessonIds?.includes(activeLessonMeta.id)) {
+        if (getAuthUser()?.id !== authUser.id || data.userId !== authUser.id || !data.completedLessonIds?.includes(activeLessonMeta.id)) {
           setStatusMsg('Your Completion Could Not Be Confirmed. Please Try Saving Again.');
           return;
         }
@@ -749,12 +770,9 @@ export default function AcademyCoursePlayerPage({
           setShieldActivated(true);
         }
         setStatusMsg('Lesson Marked Complete!');
-        if (firstTableSkill) {
-          const { next } = firstTableProgress(data.completedLessonIds);
-          await router.push(next ? firstTableLessonHref(next.id) : firstTableFreePlayHref(firstTableSkill.id));
-          return;
-        }
-        await advanceInCourse();
+        const next = academyCourseOrder(data.completedLessonIds, data.bestScoresByTarget).nextAfter(activeLessonMeta.id);
+        if (next.lesson?.courseId === course.id) selectLesson(next.id, { scrollTop: true });
+        else await router.push(next.href);
       } else {
         setStatusMsg(data?.error || 'Could Not Save Progress.');
       }
@@ -775,327 +793,112 @@ export default function AcademyCoursePlayerPage({
         jsonLd={learningResourceJsonLd}
       />
 
-      <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
+      <HubPageShell className="training" maxWidth={activeTab === 'lesson' ? 760 : 1180} header={activeTab === 'lesson' ? null : <UniversalHeader />}>
         <main
           id="main"
-          className={`sp-academy-course-main smarterdesign ${lessonStyles.coursePage}`}
+          className={`sp-academy-course-main smarterdesign ${lessonStyles.coursePage} ${activeTab === 'lesson' ? lessonStyles.focusPage : ''}`}
           data-training-authority={ACADEMY_PROVENANCE.authority}
         >
-          <AcademyShellHeader activeTab={activeTab === 'lab' ? 'practice' : 'chapters'} interior
-            helpLabel="Open Lesson Help" helpControls="academy-reader-help" onHelp={() => {
-              if (helpRef.current) {
-                helpRef.current.open = true;
-                helpRef.current.querySelector('summary')?.focus();
-              }
-            }} />
-          <section className={`sd-panel ${lessonStyles.lessonOrientation}`} aria-label="How to begin this lesson">
-            <div className={lessonStyles.orientationCopy}>
-              <p className={lessonStyles.breadcrumb}>Poker Academy <span>/</span> Phase {phase.number} · Course {course.number}</p>
-              <h1>{course.title}</h1>
-              {course.subtitle && <p className={lessonStyles.courseSubtitle}>{course.subtitle}</p>}
-              <strong className={lessonStyles.pageMarker}>
-                {activeTab === 'lab'
-                  ? 'Interactive Mini-Lab'
-                  : `Page ${academyPage} Of ${ALL_LESSONS.length}`}
-              </strong>
-              <div className={lessonStyles.studyMeta}>
-                <span>Start Here · Lesson {activeLessonNumber} Of {course.lessons.length} · {activeLessonMeta?.durationMin || 4} Min</span>
-                <span>Goal Track: {activeGoalTrackMeta.shortName || activeGoalTrackMeta.name}</span>
-              </div>
-            </div>
-            <p className={lessonStyles.orientationHint}>Learn One Idea, Practice It, Then Check What You Learned.</p>
-          </section>
+          {activeTab === 'lesson' ? (
+            <AcademyReaderHeader>
+              <div ref={setReaderToolsHost} />
+              <AcademySpotReport label={activeLessonMeta.title}
+                href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
+              <details className={lessonStyles.courseOutline}>
+                <summary>Course Outline · {course.lessons.length} Lessons</summary>
+                <aside aria-label="Course lessons" className={lessonStyles.syllabus}>
+                {course.lessons.map((l, idx) => {
+                  const selected = activeTab === 'lesson' && l.id === activeLessonMeta.id;
+                  const done = completedSet.has(l.id);
+                  return (
+                    <button
+                      key={l.id}
+                      className="sd-button"
+                      type="button"
+                      aria-pressed={selected}
+                      aria-current={selected ? 'step' : undefined}
+                      disabled={!orderedCourse.canReadLesson(l.id)}
+                      data-close-reader-menu="" onClick={() => selectLesson(l.id, { scrollTop: true })}
+                    >
+                      {done ? (
+                        <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                      ) : (
+                        <span className={lessonStyles.lessonIndex}>{idx + 1}.</span>
+                      )}
+                      <span>
+                        {l.title}
+                      </span>
+                    </button>
+                  );
+                })}
 
-          {phase.number === 5 && (
-            <section
-              aria-label="Phase 5 Goal-Track Coaching Focus"
-              style={{
-                padding: '14px 16px',
-                borderRadius: 8,
-                background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(11, 18, 32, 0.94) 100%)',
-                border: '1px solid rgba(0, 212, 255, 0.36)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'grid', gap: 4, flex: '1 1 280px' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
-                  <Target size={14} aria-hidden="true" />
-                  <span>{phase5Coaching.badge}</span>
+                </aside>
+              </details>
+              {completedSet.has(activeLessonMeta.id) && effectiveLabId && <Link className="sd-button" href={`/hub/training/academy/${phase.id}/${course.id}?tab=lab&lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`}>
+                Interactive Mini-Lab: {effectiveLabTitle}
+              </Link>}
+              {completedSet.has(activeLessonMeta.id) && <details className={lessonStyles.disclosure}>
+                <summary>Course Resources</summary>
+                <div className={lessonStyles.resourceLinks}>
+                  <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
+                  {offlinePack && <span data-offline-ready="true">Offline Ready</span>}
+                  {shieldActivated && <span role="status">Streak Shield Activated</span>}
+                  <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
+                  <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
+                  {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>Continue To Next Course</Link>}
+                  {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
+                    <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{getGameById(gid)?.name || gid}</Link>
+                  ))}
+                  {phase.number === 5 && <div>
+                    <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
+                    <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>
+                  </div>}
                 </div>
-                <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>{phase5Coaching.headline}</strong>
-                <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
-                  {phase5Coaching.detail}
-                </p>
-              </div>
-              {phase5Coaching.externalAnchor ? (
-                <a
-                  href={phase5Coaching.ctaHref}
-                  style={{
-                    minHeight: 44,
-                    padding: '0 14px',
-                    borderRadius: 6,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Compass size={14} aria-hidden="true" />
-                  <span>{phase5Coaching.ctaLabel}</span>
-                </a>
-              ) : (
-                <Link
-                  href={phase5Coaching.ctaHref}
-                  style={{
-                    minHeight: 44,
-                    padding: '0 14px',
-                    borderRadius: 6,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Compass size={14} aria-hidden="true" />
-                  <span>{phase5Coaching.ctaLabel}</span>
-                </Link>
-              )}
-            </section>
-          )}
-
-          {Boolean(effectiveLabId) && (
-            <div
-              role="tablist"
-              aria-label="Course Study And Mini-Lab Mode"
-              className={lessonStyles.modeTabs}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'lesson'}
-                onClick={() => selectTab('lesson')}
-                className={`sd-button ${activeTab === 'lesson' ? 'sd-primary' : ''}`}
-              >
-                <BookOpen size={15} color="#00D4FF" aria-hidden="true" />
-                <span>Lesson</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'lab'}
-                onClick={() => selectTab('lab')}
-                className={`sd-button ${activeTab === 'lab' ? 'sd-primary' : ''}`}
-              >
-                <Gamepad2 size={15} color="#4ADE80" aria-hidden="true" />
-                <span>Interactive Mini-Lab{effectiveLabTitle ? `: ${effectiveLabTitle}` : ''}</span>
-                {labClearedInProgress && (
-                  <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          )}
-          <details id="academy-reader-help" ref={helpRef} className={`${lessonStyles.disclosure} ${lessonStyles.lessonHelp}`}>
-            <summary>Need Help?</summary>
-            <div>
-              <p>Read The Example First, Then Choose Practice And Check Below. Answer The Check To Continue To The Next Lesson.</p>
-              <AcademySpotReport label={activeTab === 'lab' ? effectiveLabTitle || effectiveLabId : activeLessonMeta?.title} href={activeTab === 'lab' ? `/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}` : `/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta?.id}`} includeLab={activeTab === 'lab'} />
-            </div>
-          </details>
-          <div className={lessonStyles.unitControls}>
-            <div className={lessonStyles.courseMeter}>
-              <div>
-                <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
-                <strong>{coursePct}%</strong>
-              </div>
-              <progress aria-label="Completed Lessons In This Course" value={doneInCourse} max={course.lessons.length} />
-            </div>
-            {offlinePack && <span className={lessonStyles.offline} data-offline-ready="true">
-              <ShieldCheck size={16} aria-hidden="true" />Offline Ready
-            </span>}
-            {activeTab === 'lab' && <button type="button" className="sd-button"
-              onClick={() => selectTab('lesson', { scrollTop: true })}>Return To The Lesson</button>}
+              </details>}
+              {completedSet.has(activeLessonMeta.id) && !phaseLocked && !requiresLogin && <>
+                {course.id === 'course-2-4' && <FirstSessionChecklist />}
+                <details className={lessonStyles.optionalTutor}>
+                  <summary>Ask For Another Explanation</summary>
+                  <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
+                    <JarvisBeginnerTutor lessonId={activeLessonMeta.id} phaseNumber={phase.number}
+                      lessonTitle={activeLessonMeta.title} goalTrack={goalTrack} defaultOpen />
+                  </AcademyWidgetErrorBoundary>
+                </details>
+              </>}
+            </AcademyReaderHeader>
+          ) : <>
+            <AcademyShellHeader activeTab="practice" pageTitle={effectiveLabTitle || 'Course Lab'}
+              helpLabel="Open Lesson Help" helpControls="academy-reader-help" onHelp={() => {
+                if (helpRef.current) {
+                  helpRef.current.open = true;
+                  helpRef.current.querySelector('summary')?.focus();
+                }
+              }} />
+            <button type="button" className="sd-button" onClick={() => selectTab('lesson', { scrollTop: true })}>Return To The Lesson</button>
+            <details ref={helpRef} id="academy-reader-help" className={lessonStyles.disclosure}>
+              <summary>Need Help?</summary>
+              <AcademySpotReport label={effectiveLabTitle || effectiveLabId}
+                href={`/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}`} includeLab />
+            </details>
+            {labClearedInProgress && <span>Practice Completed</span>}
+            {offlinePack && <span data-offline-ready="true">Offline Ready</span>}
             <div role="progressbar" aria-label="Lesson And Lab Reading Progress"
               aria-valuenow={readingHairlinePct} aria-valuemin={0} aria-valuemax={100}
-              className={lessonStyles.readingProgress}>
-              <div style={{ width: `${readingHairlinePct}%` }} />
-            </div>
-          </div>
+              className={lessonStyles.readingProgress}><div style={{ width: `${readingHairlinePct}%` }} /></div>
+          </>}
 
-          {/* Streak Shield Activated Callout */}
-          {shieldActivated && (
-            <div
-              role="status"
-              aria-live="polite"
-              style={{
-                padding: '14px 16px',
-                borderRadius: 8,
-                background: 'rgba(0, 212, 255, 0.12)',
-                border: '1px solid #00D4FF',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
-                <ShieldCheck size={20} color="#00D4FF" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                <div style={{ display: 'grid', gap: 3 }}>
-                  <div style={{ fontSize: 14, fontWeight: 900, color: '#00D4FF' }}>
-                    Streak Shield Activated!
-                  </div>
-                  <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>
-                    Your Automatic Streak Shield Covered A 1-Day Gap And Kept Your Academy Study Streak Alive.
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShieldActivated(false)}
-                style={{
-                  minHeight: 48,
-                  padding: '0 12px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(0, 212, 255, 0.45)',
-                  background: '#0B1220',
-                  color: '#BAE6FD',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {/* Course Completion Celebration Banner */}
-          {!phaseLocked && coursePct === 100 && (
-            <div
-              role="status"
-              aria-live="polite"
-              style={{
-                padding: '16px 18px',
-                borderRadius: 8,
-                background: 'linear-gradient(135deg, rgba(74, 222, 128, 0.14) 0%, rgba(0, 212, 255, 0.12) 100%)',
-                border: '1px solid #4ADE80',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 280px' }}>
-                <Award size={22} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                <div style={{ display: 'grid', gap: 4 }}>
-                  <div style={{ fontSize: 15, fontWeight: 900, color: '#86EFAC' }}>
-                    Course {course.number} Complete - All {course.lessons.length} Lessons Mastered!
-                  </div>
-                  <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
-                    You Completed Every Lesson In {course.title}. Lock In Your Mastery With The 10-Question Course Quiz.
-                  </div>
-                </div>
-              </div>
-              <Link
-                href={`/hub/training/academy/exam/${courseQuizId}`}
-                style={{
-                  minHeight: 44,
-                  padding: '0 16px',
-                  borderRadius: 6,
-                  background: '#4ADE80',
-                  color: '#06101F',
-                  fontWeight: 900,
-                  fontSize: 13,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <Award size={15} aria-hidden="true" />
-                <span>Take Course {course.number} Quiz</span>
-              </Link>
-            </div>
-          )}
-
-          {/* Phase Lock Gate (Lessons & Exams remain locked; Interactive Lab Preview stays playable) */}
-          {phaseLocked && !canOpenLabPreview && authUser?.id && !progress?.enrollment && (
-            <section className="sd-panel" aria-live="polite">
-              <h2>{progressFailed ? 'Your Progress Could Not Be Loaded' : 'Loading Your Course Progress...'}</h2>
-              {progressFailed && <button type="button" className="sd-button" onClick={() => setProgressRequest(n => n + 1)}>Try Again</button>}
+          {activeTab === 'lesson' && (orderLocked || (authUser?.id && progressFailed && !progress)) && (
+            <section className={`sd-panel ${lessonStyles.orderLock}`}>
+              {readerAccountPending && authUser?.id ? <>
+                <h1>{progressFailed ? 'Your Progress Could Not Be Loaded' : 'Loading Your Course Progress...'}</h1>
+                {progressFailed && <button className="sd-button" type="button" onClick={() => setProgressRequest(n => n + 1)}>Try Again</button>}
+              </> : <>
+                <h1>Complete The Previous Lesson First</h1>
+                <p data-preserve-case="true">Your Next Page Is {orderedCourse.next.title}.</p>
+                <Link className="sd-button sd-primary" href={orderedCourse.next.href}>Go To My Next Page</Link>
+              </>}
             </section>
           )}
-          {phaseLocked && !canOpenLabPreview && (!authUser?.id || progress?.enrollment) && (
-            <div className="sd-panel">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#93C5FD', fontWeight: 800, fontSize: 15 }}>
-                <Lock size={18} aria-hidden="true" />
-                <span>Phase {phase.number} Lessons &amp; Exams Are Currently Locked</span>
-              </div>
-              <p style={{ margin: '8px 0 14px', fontSize: 14, color: '#E2E8F0' }}>
-                Pass Phase {phase.number - 1} Boss Exam (≥85%) Or Take The 60-Second Placement Check To Unlock Full Lessons And Quizzes For This Course.
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                <Link
-                  href={`/hub/training/academy/exam/phase-${phase.number - 1}`}
-                  style={{
-                    minHeight: 44,
-                    padding: '0 16px',
-                    borderRadius: 8,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontWeight: 800,
-                    fontSize: 13.5,
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <span>Go To Phase {phase.number - 1} Boss Exam</span>
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-                {effectiveLabId && (
-                  <button
-                    type="button"
-                    onClick={() => selectTab('lab')}
-                    style={{
-                      minHeight: 44,
-                      padding: '0 16px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(74, 222, 128, 0.45)',
-                      background: 'rgba(74, 222, 128, 0.14)',
-                      color: '#86EFAC',
-                      fontWeight: 800,
-                      fontSize: 13.5,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Gamepad2 size={15} aria-hidden="true" />
-                    <span>Try Free Interactive Lab Preview</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
           {/* Locked-Phase Interactive Lab Preview Workspace */}
           {phaseLocked && canOpenLabPreview && (
             <div style={{ display: 'grid', gap: 14 }}>
@@ -1232,39 +1035,8 @@ export default function AcademyCoursePlayerPage({
           )}
 
           {/* Main Content Layout */}
-          {!phaseLocked && (
+          {!orderLocked && !(activeTab === 'lesson' && authUser?.id && progressFailed && !progress) && (!phaseLocked || activeTab === 'lesson') && (
             <div className={lessonStyles.workspace}>
-              {/* Syllabus Selector */}
-              <details className={lessonStyles.courseOutline}>
-                <summary>Course Outline · {course.lessons.length} Lessons</summary>
-                <aside aria-label="Course lessons" className={lessonStyles.syllabus}>
-                {course.lessons.map((l, idx) => {
-                  const selected = activeTab === 'lesson' && l.id === activeLessonMeta.id;
-                  const done = completedSet.has(l.id);
-                  return (
-                    <button
-                      key={l.id}
-                      className="sd-button"
-                      type="button"
-                      aria-pressed={selected}
-                      aria-current={selected ? 'step' : undefined}
-                      onClick={() => selectLesson(l.id, { scrollTop: true })}
-                    >
-                      {done ? (
-                        <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                      ) : (
-                        <span className={lessonStyles.lessonIndex}>{idx + 1}.</span>
-                      )}
-                      <span>
-                        {l.title}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                </aside>
-              </details>
-
               {/* Main Lesson OR Interactive Lab Workspace */}
               <div className={lessonStyles.content}>
                 {activeTab === 'lab' ? (
@@ -1349,7 +1121,6 @@ export default function AcademyCoursePlayerPage({
                   </div>
                 ) : requiresLogin ? (
                   <div className="sd-panel">
-                    {firstTableSkill && <Link href={FIRST_TABLE_HOME}>← Back To The Five Skills</Link>}
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
                       Sign In To Read This Lesson And Save Your Place. Your Course Starts With The Cards, The Bets And The Order Of Play.
@@ -1374,20 +1145,17 @@ export default function AcademyCoursePlayerPage({
                   </div>
                 ) : (
                   <>
-                    {firstTableSkill && (
-                      <nav aria-label="First table path" className={lessonStyles.pathNav}>
-                        <Link href={FIRST_TABLE_HOME}>← Five Skills</Link>
-                        <strong>Skill {firstTableIndex + 1} Of 5 · {firstTableSkill.label}</strong>
-                      </nav>
-                    )}
                     <LessonCanvas
-                      firstTableAction={firstTableSkill ? {
-                        onSave: () => markLessonComplete(),
-                        label: finishesFirstTable ? 'Save & Start Free Play' : 'Save & Continue The Five Skills',
-                        saving, status: statusMsg,
-                      } : null}
+                      readerPage={readerPage} onReaderPageChange={changeReaderPage} onReaderPageVisible={rememberVisiblePage}
+                      onGuestReaderProofInvalid={resetGuestPreview} readerToolsHost={readerToolsHost} lessonNumber={academyPage} totalLessons={ALL_LESSONS.length}
+                      readerUserId={authUser?.id || null} readerAccountPending={readerAccountPending}
+                      readerCompleted={completedSet.has(activeLessonMeta.id)}
+                      readerMaxPage={progress?.readerPages?.[activeLessonMeta.id] || 1}
+                      onReaderPageEarned={value => setProgress(snapshot => snapshot && snapshot.userId === authUser?.id ? ({
+                        ...snapshot, readerPages: { ...snapshot.readerPages, [activeLessonMeta.id]: Math.max(value, snapshot.readerPages?.[activeLessonMeta.id] || 1) }
+                      }) : snapshot)}
                       courseAction={{
-                        onSave: () => markLessonComplete(),
+                        onSave: markLessonComplete,
                         label: !authUser?.id
                           ? nextLessonMeta?.previewFree ? 'Next Lesson' : 'Sign In To Continue'
                           : nextLessonMeta ? 'Complete & Next Lesson'
@@ -1407,165 +1175,11 @@ export default function AcademyCoursePlayerPage({
                           setPlaylistMode(false);
                         }
                       }}
-                      onRequestPrevLesson={() => {
-                        if (prevLessonMeta) {
-                          selectLesson(prevLessonMeta.id, { scrollTop: true });
-                        }
-                      }}
+                      onRequestPrevLesson={previousReaderLesson}
                       hasNextLesson={Boolean(nextLessonMeta)}
-                      hasPrevLesson={Boolean(prevLessonMeta)}
+                      hasPrevLesson={Boolean(previousUnit)}
                     />
 
-                    {!nextLessonMeta && !firstTableSkill && (
-                      <section
-                        aria-label="Course Quiz And Progression Actions"
-                        style={{
-                          padding: 16,
-                          borderRadius: 8,
-                          background: 'rgba(11, 18, 32, 0.9)',
-                          border: '1px solid rgba(0, 212, 255, 0.3)',
-                          display: 'grid',
-                          gap: 10,
-                        }}
-                      >
-                        <div style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>
-                          Course {course.number} Final Lesson Checkpoints
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                          <Link
-                            href={`/hub/training/academy/exam/${courseQuizId}`}
-                            style={{
-                              minHeight: 44,
-                              padding: '0 16px',
-                              borderRadius: 6,
-                              background: '#4ADE80',
-                              color: '#06101F',
-                              fontWeight: 900,
-                              fontSize: 13,
-                              textDecoration: 'none',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                            }}
-                          >
-                            <Award size={15} aria-hidden="true" />
-                            <span>Take Course Quiz</span>
-                          </Link>
-
-                          {nextCourseMeta?.phaseId === phase.id ? (
-                            <Link
-                              href={`/hub/training/academy/${phase.id}/${nextCourseMeta.id}?lesson=${encodeURIComponent(nextCourseMeta.lessons[0]?.id || '')}`}
-                              style={{
-                                minHeight: 44,
-                                padding: '0 16px',
-                                borderRadius: 6,
-                                border: '1px solid rgba(0, 212, 255, 0.45)',
-                                background: 'rgba(0, 212, 255, 0.12)',
-                                color: '#E0F2FE',
-                                fontWeight: 800,
-                                fontSize: 13,
-                                textDecoration: 'none',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                              }}
-                            >
-                              <span>Continue To Next Course</span>
-                              <ArrowRight size={15} aria-hidden="true" />
-                            </Link>
-                          ) : (
-                            <Link
-                              href={`/hub/training/academy/exam/${phase.examId}`}
-                              style={{
-                                minHeight: 44,
-                                padding: '0 16px',
-                                borderRadius: 6,
-                                border: '1px solid rgba(56, 189, 248, 0.5)',
-                                background: '#00D4FF',
-                                color: '#06101F',
-                                fontWeight: 900,
-                                fontSize: 13,
-                                textDecoration: 'none',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                              }}
-                            >
-                              <Award size={15} aria-hidden="true" />
-                              <span>Take Phase Boss Exam</span>
-                              <ArrowRight size={15} aria-hidden="true" />
-                            </Link>
-                          )}
-                        </div>
-                      </section>
-                    )}
-
-                    {Array.isArray(course.gtoBridgeGames) &&
-                      course.gtoBridgeGames.length > 0 &&
-                      (coursePct === 100 || phase.number >= 3) && (
-                        <section
-                          aria-label="Next Step GTO Drills"
-                          style={{
-                            padding: 16,
-                            borderRadius: 8,
-                            background: 'rgba(6, 16, 31, 0.88)',
-                            border: '1px solid rgba(74, 222, 128, 0.3)',
-                            display: 'grid',
-                            gap: 10,
-                          }}
-                        >
-                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                            <strong style={{ fontSize: 14, color: '#F8FAFC' }}>Next Step GTO Drills</strong>
-                            <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                              Optional Practice Drills Connected To Course {course.number}
-                            </span>
-                          </div>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                            {course.gtoBridgeGames.map((gid) => {
-                              const g = getGameById(gid);
-                              return (
-                                <Link
-                                  key={gid}
-                                  href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}
-                                  style={{
-                                    minHeight: 44,
-                                    padding: '0 14px',
-                                    borderRadius: 6,
-                                    border: '1px solid rgba(0, 212, 255, 0.38)',
-                                    background: 'rgba(0, 212, 255, 0.1)',
-                                    color: '#BAE6FD',
-                                    fontSize: 12.5,
-                                    fontWeight: 800,
-                                    textDecoration: 'none',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 6,
-                                  }}
-                                >
-                                  <Gamepad2 size={14} color="#00D4FF" aria-hidden="true" />
-                                  <span>{g ? g.name : gid}</span>
-                                  <ArrowRight size={13} aria-hidden="true" />
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        </section>
-                      )}
-
-                    {course.id === 'course-2-4' && <FirstSessionChecklist />}
-
-                    <details className={lessonStyles.optionalTutor} open={phase.number === 5 || undefined}>
-                      <summary>Optional: Ask For Another Explanation</summary>
-                      <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
-                        <JarvisBeginnerTutor
-                          lessonId={activeLessonMeta.id}
-                          phaseNumber={phase.number}
-                          lessonTitle={activeLessonMeta.title}
-                          goalTrack={goalTrack}
-                          defaultOpen
-                        />
-                      </AcademyWidgetErrorBoundary>
-                    </details>
                   </>
                 )}
               </div>

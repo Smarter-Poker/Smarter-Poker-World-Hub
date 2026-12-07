@@ -126,7 +126,7 @@
 .courseLessons { padding-inline: 12px; }
 .courseLessons summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--sd-ice); }
 .courseLessons ol { list-style: none; margin: 0; padding: 0 0 8px; }
-.courseLessons li a { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid #344d63; color: var(--sd-text); text-decoration: none; }
+.courseLessons li :is(a, [aria-disabled='true']) { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid #344d63; color: var(--sd-text); text-decoration: none; }
 .courseLessons li a:hover, .courseLessons li a:focus-visible { text-decoration: underline; }
 .courseLessons small { color: var(--sd-silver); white-space: nowrap; }
 
@@ -164,3 +164,5 @@
   .chapters strong { font-size: clamp(.94rem, 4.6vw, 1.08rem); }
   .chapters span { font-size: clamp(.76rem, 3.45vw, .86rem); }
 }
+
+.courseLessons [aria-disabled='true'] { color: var(--sd-silver); }

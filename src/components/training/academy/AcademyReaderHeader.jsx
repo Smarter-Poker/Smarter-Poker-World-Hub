@@ -1,0 +1,45 @@
+import { useRef, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Menu, X } from 'lucide-react';
+import AcademyCourseNav from './AcademyCourseNav';
+import { ReportedSpotPreview } from './AcademySpotReport';
+import styles from './AcademyReaderHeader.module.css';
+
+export default function AcademyReaderHeader({ children }) {
+  const dialog = useRef(null);
+  const trigger = useRef(null);
+  const [open, setOpen] = useState(false);
+  function openMenu() {
+    dialog.current.showModal();
+    setOpen(true);
+  }
+  function closeMenu() {
+    dialog.current.close();
+  }
+  return <>
+    <header className={styles.bar}>
+      <Link href="/hub/poker-academy" className={styles.home} prefetch={false}>
+        <ArrowLeft aria-hidden="true" size={17} /> Poker Academy
+      </Link>
+      <button type="button" ref={trigger} className={styles.toggle}
+        data-training-raw-control="true" aria-haspopup="dialog" aria-controls="academy-reader-menu"
+        aria-expanded={open} onClick={openMenu}>
+        <Menu aria-hidden="true" size={18} /> Course Menu
+      </button>
+    </header>
+    <dialog id="academy-reader-menu" ref={dialog} aria-labelledby="academy-reader-menu-title" className={styles.dialog}
+      onClose={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }); }}>
+      <div className={styles.top}>
+        <h2 id="academy-reader-menu-title">Course Menu</h2>
+        <button type="button" className="sd-button" aria-label="Close Course Menu" onClick={closeMenu}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      <AcademyCourseNav activeTab="chapters" />
+      {open && <div className={styles.tools} onClick={event => {
+        if (event.target.closest('a[href], [data-close-reader-menu]')) closeMenu();
+      }}>{children}</div>}
+    </dialog>
+    <ReportedSpotPreview />
+  </>;
+}

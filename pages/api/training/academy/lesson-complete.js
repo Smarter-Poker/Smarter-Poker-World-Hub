@@ -7,6 +7,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { randomUUID } from 'node:crypto';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -15,6 +16,10 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { getLessonMetaById } from '../../../../src/content/academy/curriculum';
 import { computeUpdatedStreak } from '../../../../src/lib/academy/academyEngine.server';
 import { loadAcademyProgressSnapshot } from './progress';
+import {
+  canClaimPreview, guestCheckpoint, guestReceiptSecret, loadReaderEnrollment, loadReaderOrder, outOfOrder,
+  readGuestReceipt, readerTopics, verifyTopic,
+} from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -29,7 +34,8 @@ function getSupabase() {
 
 const ACADEMY_ENROLLMENT_COLUMNS = 'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
 
-export default async function handler(req, res) {
+export function createLessonCheckpointHandler(deps = {}) {
+  return async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -40,90 +46,95 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (!(deps.rateLimitFn || applyRateLimit)(req, res, LIMITS.write)) return;
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const guestCookie = req.cookies?.sp_academy_preview;
+    const guestBrowser = typeof guestCookie === 'string' && /^[a-f0-9-]{36}$/.test(guestCookie) ? guestCookie : null;
+    if (body.action === 'guest-advance' || body.action === 'guest-complete') {
+      const browser = guestBrowser || randomUUID();
+      const result = guestCheckpoint(body, deps.guestSecret || guestReceiptSecret(), browser);
+      if (result.status === 200 && !guestBrowser) {
+        const secure = process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+        res.setHeader('Set-Cookie', `sp_academy_preview=${browser}; HttpOnly; SameSite=Lax; Path=/api/training/academy; Max-Age=31536000${secure}`);
+      }
+      return res.status(result.status).json(result.data);
+    }
+    if (body.action && !['advance', 'complete', 'claim-preview'].includes(body.action)) {
+      return res.status(400).json({ success: false, error: 'Unknown checkpoint action' });
+    }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
 
-    const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const supabase = deps.supabase || getSupabase();
+    const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, supabase);
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
-    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (body.expectedUserId && body.expectedUserId !== user.id) {
+      return res.status(409).json({ success: false, code: 'ACADEMY_READER_ACCOUNT_CHANGED',
+        error: 'Reopen this lesson under the current account.' });
+    }
     const lessonId = typeof body.lessonId === 'string' ? body.lessonId.trim() : '';
-    const labCompleted = Boolean(body.labCompleted);
     const meta = getLessonMetaById(lessonId);
     if (!meta) {
       return res.status(400).json({ success: false, error: 'Unknown lessonId' });
     }
 
-    // Ensure enrollment row exists and check phase lock
-    let { data: enrollment, error: enrollErr } = await supabase
-      .from('academy_enrollments')
-      .select(ACADEMY_ENROLLMENT_COLUMNS)
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const { rows, order } = await loadReaderOrder(supabase, user.id);
+    const row = rows.find(value => value.lesson_id === lessonId);
+    const limit = readerTopics(lessonId).length;
+    const snapshot = () => (deps.loadSnapshot || loadAcademyProgressSnapshot)(supabase, user.id);
+    const success = async (shieldConsumed = false) => res.status(200).json({
+      success: true, lessonId, shieldConsumed, ...(await snapshot()),
+    });
+    const advanceReceipt = readerPage => res.status(200).json({ success: true, userId: user.id, lessonId, readerPage });
 
-    if (enrollErr) throw enrollErr;
-
-    if (!enrollment) {
-      const { data: created, error: createErr } = await supabase
-        .from('academy_enrollments')
-        .upsert(
-          {
-            user_id: user.id,
-            current_phase: 1,
-            current_day: 1,
-            highest_unlocked_phase: 1,
-            streak_shields: 1,
-          },
-          { onConflict: 'user_id' }
-        )
-        .select(ACADEMY_ENROLLMENT_COLUMNS)
-        .maybeSingle();
-      if (createErr) throw createErr;
-      enrollment = created;
+    if (row?.status === 'completed') return body.action === 'advance' ? advanceReceipt(limit) : await success();
+    if (!order.canReadLesson(lessonId)) {
+      const result = outOfOrder(order.next);
+      return res.status(result.status).json(result.data);
     }
 
-    if (meta.phaseNumber > (enrollment.highest_unlocked_phase || 1)) {
-      return res.status(403).json({
-        success: false,
-        code: 'ACADEMY_PHASE_LOCKED',
-        error: `Complete Phase ${meta.phaseNumber - 1} Boss Exam (or Placement Quiz) to unlock Phase ${meta.phaseNumber}.`,
-      });
+    const claim = body.action === 'claim-preview';
+    if (claim) {
+      const proof = readGuestReceipt(body.guestProof, deps.guestSecret || guestReceiptSecret(), guestBrowser);
+      if (!canClaimPreview(lessonId, proof)) {
+        return res.status(422).json({ success: false, code: 'ACADEMY_PREVIEW_PROOF_REQUIRED',
+          error: 'Read the preview again to earn verified account credit.' });
+      }
+    } else {
+      const error = verifyTopic({ lessonId, page: body.page, answerIndex: body.answerIndex, complete: body.action !== 'advance' }, row?.reader_page || 1);
+      if (error) return res.status(error.status).json(error.data);
     }
 
+    // Insert-on-conflict-do-nothing never resets a concurrent or historical learner.
+    if (!row) {
+      const { error } = await supabase.from('academy_lesson_progress').upsert({
+        user_id: user.id, lesson_id: lessonId, phase_id: meta.phaseId, course_id: meta.courseId,
+        status: 'in_progress', reader_page: 1, lab_completed: false,
+      }, { onConflict: 'user_id,lesson_id', ignoreDuplicates: true });
+      if (error) throw error;
+    }
     const nowIso = new Date().toISOString();
+    if (body.action === 'advance') {
+      const reached = row?.reader_page || 1;
+      if (body.page < reached) return advanceReceipt(reached);
+      const { error } = await supabase.from('academy_lesson_progress')
+        .update({ reader_page: body.page + 1, updated_at: nowIso }).eq('user_id', user.id)
+        .eq('lesson_id', lessonId).eq('status', 'in_progress').eq('reader_page', body.page);
+      if (error) throw error;
+      // A concurrent duplicate may have reached this or another later page.
+      const { data: saved, error: readErr } = await supabase.from('academy_lesson_progress')
+        .select('status, reader_page').eq('user_id', user.id).eq('lesson_id', lessonId).single();
+      if (readErr) throw readErr;
+      return advanceReceipt(saved.status === 'completed' ? limit : saved.reader_page);
+    }
 
-    const { data: existingLesson, error: existingLessonErr } = await supabase
-      .from('academy_lesson_progress')
-      .select('lab_completed')
-      .eq('user_id', user.id)
-      .eq('lesson_id', meta.id)
-      .maybeSingle();
-    if (existingLessonErr) throw existingLessonErr;
-
-    const { error: upsertLessonErr } = await supabase
-      .from('academy_lesson_progress')
-      .upsert(
-        {
-          user_id: user.id,
-          phase_id: meta.phaseId,
-          course_id: meta.courseId,
-          lesson_id: meta.id,
-          status: 'completed',
-          lab_completed: Boolean(existingLesson?.lab_completed || labCompleted),
-          completed_at: nowIso,
-          updated_at: nowIso,
-        },
-        { onConflict: 'user_id,lesson_id' }
-      );
-    if (upsertLessonErr) throw upsertLessonErr;
-
+    const enrollment = await loadReaderEnrollment(supabase, user.id, ACADEMY_ENROLLMENT_COLUMNS);
     const streakUpdate = computeUpdatedStreak({
       currentStreak: enrollment.streak_days || 0,
       bestStreak: enrollment.best_streak_days || 0,
@@ -149,13 +160,13 @@ export default async function handler(req, res) {
 
     if (updateEnrollErr) throw updateEnrollErr;
 
-    const snapshot = await loadAcademyProgressSnapshot(supabase, user.id);
-    return res.status(200).json({
-      success: true,
-      lessonId: meta.id,
-      shieldConsumed: streakUpdate.shieldConsumed,
-      ...snapshot,
-    });
+    let finish = supabase.from('academy_lesson_progress')
+      .update({ status: 'completed', completed_at: nowIso, updated_at: nowIso, reader_page: limit })
+      .eq('user_id', user.id).eq('lesson_id', lessonId).eq('status', 'in_progress');
+    if (!claim) finish = finish.eq('reader_page', limit);
+    const { error: finishError } = await finish;
+    if (finishError) throw finishError;
+    return await success(streakUpdate.shieldConsumed);
   } catch (error) {
     try {
       reportApiError(error, req);
@@ -163,4 +174,7 @@ export default async function handler(req, res) {
     console.warn('[AcademyLessonComplete] Error:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+  };
 }
+
+export default createLessonCheckpointHandler();
