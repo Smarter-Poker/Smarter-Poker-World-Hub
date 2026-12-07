@@ -161,26 +161,24 @@ function BonusClipPlayer({ clip, isWatched }) {
             </select>
           </label>
 
-          {esEntry && (
-            <button
-              type="button"
-              aria-pressed={captionLang === 'es'}
-              onClick={() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-              style={{
-                minHeight: 44,
-                padding: '0 12px',
-                borderRadius: 6,
-                border: captionLang === 'es' ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.35)',
-                background: captionLang === 'es' ? 'rgba(56, 189, 248, 0.18)' : '#102438',
-                color: captionLang === 'es' ? '#7DD3FC' : '#E2E8F0',
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {captionLang === 'es' ? 'Español Active (Switch To English)' : 'English / Español'}
-            </button>
-          )}
+          <button
+            type="button"
+            aria-pressed={captionLang === 'es'}
+            onClick={() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+            style={{
+              minHeight: 44,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: captionLang === 'es' ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.35)',
+              background: captionLang === 'es' ? 'rgba(56, 189, 248, 0.18)' : '#102438',
+              color: captionLang === 'es' ? '#7DD3FC' : '#E2E8F0',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {captionLang === 'es' ? 'Español Active (Switch To English)' : 'English / Español'}
+          </button>
         </div>
       )}
 
