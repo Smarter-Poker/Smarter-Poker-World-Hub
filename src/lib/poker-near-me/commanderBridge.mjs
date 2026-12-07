@@ -21,6 +21,7 @@ import {
   redactName,
 } from '../social/clubLiveSnapshot.mjs';
 import { parseCanonicalCashGame } from './gameTaxonomy.mjs';
+import { LIVE_FLOOR_FRESH_MS, liveCashTables } from '../social/clubLiveSnapshot.mjs';
 
 function roundApproxCoord(val) {
   const n = Number(val);
@@ -199,6 +200,8 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
   const nowIso = new Date(nowMs).toISOString();
   const todayDate = new Date(nowMs - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const filterVenueId = options.venueId ? parseInt(String(options.venueId), 10) : null;
+  // Live means now: see LIVE_FLOOR_FRESH_MS in src/lib/social/clubLiveSnapshot.mjs.
+  const freshSinceIso = new Date(nowMs - LIVE_FLOOR_FRESH_MS).toISOString();
 
   if (!supabase || typeof supabase.from !== 'function') {
     return { commanderVenues: [], commanderGamesFlat: [], homeGameVenues: [], homeGamesFlat: [] };
@@ -219,6 +222,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         .from('commander_table_sessions')
         .select('id, venue_id, table_number, seat_number, player_name, status, started_at')
         .in('status', ['active', 'paused', 'meal_break'])
+        .gte('started_at', freshSinceIso)
         .limit(1000);
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
       return q;
@@ -228,6 +232,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         .from('commander_waitlist')
         .select('id, venue_id, game_type, stakes, player_name, status, signup_method, created_at, checked_in_at, position')
         .in('status', ['waiting', 'called'])
+        .gte('created_at', freshSinceIso)
         .order('created_at', { ascending: true })
         .limit(1000);
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
@@ -246,7 +251,15 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         ),
   ]);
 
-  const cashTables = (cmdTables || []).filter((t) => !isTournamentTable(t));
+  const freshByVenue = new Map();
+  for (const sess of cmdSessions || []) {
+    const vid = Number(sess.venue_id);
+    if (!freshByVenue.has(vid)) freshByVenue.set(vid, []);
+    freshByVenue.get(vid).push(sess);
+  }
+  const cashTables = (cmdTables || [])
+    .filter((t) => !isTournamentTable(t))
+    .filter((t) => liveCashTables([t], freshByVenue.get(Number(t.venue_id)) || []).length > 0);
   const validWaitlist = (cmdWaitlist || []).filter((w) => !isExpiredWebWaitlistEntry(w, nowMs));
 
   const venueIds = [
