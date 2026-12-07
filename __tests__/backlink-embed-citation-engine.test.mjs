@@ -465,7 +465,12 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
     for (const rawUrl of urls) {
       const clean = rawUrl.replace(/[.,;:)]+$/, '');
       const urlPath = clean.replace('https://smarter.poker', '').replace(/\.md$/, '');
-      if (urlPath.startsWith('/compare/') && urlPath !== '/compare' && urlPath !== '/compare/decision-matrix') {
+      if (
+        urlPath.startsWith('/compare/') &&
+        urlPath !== '/compare' &&
+        urlPath !== '/compare/decision-matrix' &&
+        urlPath !== '/compare/free-poker-academy-vs-paid-poker-courses'
+      ) {
         const s = urlPath.replace('/compare/', '');
         assert.ok(compareSlugs.has(s), `[${rel}] broken /compare/ slug: ${clean}`);
       } else if (

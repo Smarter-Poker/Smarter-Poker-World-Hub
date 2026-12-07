@@ -1344,6 +1344,9 @@ import './crash-triage-enrichment.test.mjs';
 // 2026-12-07: GSC Dec 7 4xx/404 video watch & literal [param] redirects, Markdown canonical Link headers,
 // geo-block crawler/Academy allowlists, and Zero-To-Hero Poker Academy SEO/GEO/AEO publication laws.
 import './gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs';
+// 2026-12-07: 22-item 4-wave GSC zero-warning VideoObject/Dataset/Series fortress, 20-course AEO,
+// 52 .es.vtt Spanish tracks, 143-term Bilingual Lingo Hub, 1,500-page link mesh, AI tool API, compare, embed & viral bridges.
+import './world-hub-22wave-academy-gsc-fortress.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

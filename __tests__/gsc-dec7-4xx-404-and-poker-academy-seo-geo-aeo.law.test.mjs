@@ -255,7 +255,7 @@ test('Law 4: Zero-To-Hero Poker Academy (/hub/poker-academy) emits rich SEO/GEO/
   assert.equal(courseNode.offers?.price, '0');
   assert.equal(courseNode.offers?.priceCurrency, 'USD');
   assert.equal(courseNode.syllabusSections?.length, 5, 'Course JSON-LD must publish all 5 Phase Syllabus sections');
-  assert.equal(courseNode.hasPart?.length, 21, 'Course JSON-LD must link all 20 child Courses + The Felt Lab LearningResource');
+  assert.equal(courseNode.hasPart?.length, 22, 'Course JSON-LD must link all 20 child Courses + The Felt Lab LearningResource + Bilingual Poker Lingo Hub');
 
   const webPageNode = jsonLd.find((n) => n['@type'] === 'WebPage');
   assert.equal(webPageNode?.speakable?.['@type'], 'SpeakableSpecification');

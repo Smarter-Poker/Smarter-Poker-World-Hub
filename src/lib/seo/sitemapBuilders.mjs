@@ -83,6 +83,7 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/poker-academy', priority: '0.95', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/hub/poker-academy/lingo', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
   { path: '/hub/training/academy/felt-lab', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,
@@ -421,6 +422,7 @@ export const COMPARE_PAGES = [
     lastmod: COMPARE_AS_OF,
   })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
 ];
 
 export const AUTHORITY_PAGES = [

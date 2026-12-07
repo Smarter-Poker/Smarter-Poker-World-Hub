@@ -40,7 +40,9 @@ const TRIVIA_INDEXNOW_PATHS = buildTriviaIndexNowPaths(process.env);
 
 const ACADEMY_INDEXNOW_PATHS = Object.freeze([
   '/hub/poker-academy',
+  '/hub/poker-academy/lingo',
   '/hub/training/academy/felt-lab',
+  '/compare/free-poker-academy-vs-paid-poker-courses',
   ...ALL_COURSES.map((c) => `/hub/training/academy/${c.phaseId}/${c.id}`),
 ]);
 

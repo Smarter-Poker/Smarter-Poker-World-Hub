@@ -65,9 +65,12 @@ const AUTH_ALWAYS_ALLOW = [
   '/hub/magazine',
   '/hub/magazine/',
   '/hub/poker-academy',
+  '/hub/poker-academy/',
   '/hub/poker-academy.md',
   '/hub/training/academy',
   '/hub/training/academy/',
+  '/embed/',
+  '/api/ai/',
   '/sitemap_index.xml',
   '/sitemap-core.xml',
   '/sitemap-tools.xml',
@@ -176,11 +179,22 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ── 1. Redirect www → root domain ──────────────────────────────────────
+  // ── 1. Redirect www → root domain & noindex internal infra subdomains ──
   if (hostname.startsWith('www.')) {
     const cleanHost = hostname.replace('www.', '');
     const newUrl = `https://${cleanHost}${pathname}${search}`;
     return NextResponse.redirect(newUrl, 301);
+  }
+  if (
+    hostname === 'monitor.smarter.poker' ||
+    hostname === 'engine-us-east.smarter.poker' ||
+    hostname === 'engine-eu-west.smarter.poker'
+  ) {
+    const infraRes = new NextResponse('Internal Infrastructure Endpoint', { status: 200 });
+    infraRes.headers.set('Content-Type', 'text/plain; charset=utf-8');
+    infraRes.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    infraRes.headers.set('Cache-Control', 'public, max-age=3600');
+    return infraRes;
   }
 
   // ── 2. Jurisdiction gate (geo-block) ───────────────────────────────────

@@ -295,6 +295,31 @@ export default function GlossaryTermPage({ term, related, products, lessons = []
               >
                 Open {bridge.toolLabel} Free
               </Link>
+              <Link
+                href={bridge.academyHref || '/hub/poker-academy'}
+                data-testid="concept-bridge-academy-link"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '10px 16px',
+                  background: 'rgba(16, 185, 129, 0.14)',
+                  border: '1px solid rgba(74, 222, 128, 0.45)',
+                  borderRadius: 0,
+                  color: '#86efac',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                  textAlign: 'center',
+                  textDecoration: 'none',
+                  whiteSpace: 'normal',
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                Free Course: {bridge.academyLabel || 'Zero-To-Hero Poker Academy'}
+              </Link>
               <button
                 type="button"
                 data-testid="concept-bridge-signup-cta"

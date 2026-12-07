@@ -367,6 +367,26 @@ export default function AcademyDuelChallengePage({
                   <Link href="/hub/poker-academy" className="sd-button" style={S.ghostBtnLink}>
                     <span>Visit Poker Academy</span>
                   </Link>
+
+                  <a
+                    href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Can You Beat This ${duel.score}/${duel.total} Poker Academy 1v1 Spot Duel On Smarter.Poker? Play Free:`)}&url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sd-button"
+                    style={{ ...S.ghostBtnLink, textDecoration: 'none' }}
+                  >
+                    <span>Challenge On X</span>
+                  </a>
+
+                  <a
+                    href={`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}&title=${encodeURIComponent(`Beat My ${duel.score}/${duel.total} Score In This Free Smarter.Poker Academy 5-Hand Spot Duel`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sd-button"
+                    style={{ ...S.ghostBtnLink, textDecoration: 'none' }}
+                  >
+                    <span>Share To Reddit</span>
+                  </a>
                 </div>
               </section>
 

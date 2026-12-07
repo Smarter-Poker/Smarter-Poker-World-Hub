@@ -50,6 +50,7 @@ export default function AiPromptLauncher({
     {
       name: 'View Raw Markdown (.md)',
       href: mdRef,
+      nofollow: true,
     },
   ];
 
@@ -101,7 +102,7 @@ export default function AiPromptLauncher({
             key={p.name}
             href={p.href}
             target="_blank"
-            rel="noopener noreferrer"
+            rel={p.nofollow ? 'nofollow noopener noreferrer' : 'noopener noreferrer'}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
