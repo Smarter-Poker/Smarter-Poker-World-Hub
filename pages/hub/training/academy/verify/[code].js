@@ -381,7 +381,7 @@ export default function VerifyAcademyCertificatePage({
 
           {!loading && certificate && (
             <>
-              <GraduationCertificateCard certificate={certificate} publicReadOnlyView />
+              <GraduationCertificateCard certificate={certificate} publicReadOnlyView showStandaloneActions={false} />
 
               {/* Keep the common save action visible and group optional sharing routes. */}
               <section className="sd-panel"

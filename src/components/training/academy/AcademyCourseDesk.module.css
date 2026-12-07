@@ -1,6 +1,6 @@
 .landing.landing { gap:clamp(12px,1.8vw,23px); }
 .banner.banner { min-height:clamp(158px,19vw,212px); isolation:isolate; overflow:hidden; }
-.banner.banner > img:first-child { width:68%; height:100%; right:0; object-fit:cover; object-position:74% center; mask-image:linear-gradient(90deg,transparent,#000 40%); }
+.banner.banner > img:first-child { width:auto; max-width:68%; height:100%; right:0; aspect-ratio:3; object-fit:cover; object-position:74% center; mask-image:linear-gradient(90deg,transparent,#000 40%); }
 .bannerCopy { display:block; max-width:32rem; margin:6px 0 0; color:#d6e6f6; font-size:clamp(.84rem,1.5vw,1.02rem); line-height:1.45; }
 .desk { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:clamp(12px,1.8vw,22px); }
 .resume.resume,.jump.jump,.overview.overview,.practice.practice { box-sizing:border-box; min-width:0; padding:clamp(17px,2.6vw,29px); background:linear-gradient(118deg,#122b43 0%,#0b1b2b 56%,#071520 100%); }
@@ -55,7 +55,7 @@
 @media(max-width:550px) {
   .banner.banner h1 { max-width:8ch; }
   .bannerCopy { max-width:15ch; font-size:.8rem; }
-  .banner.banner > img:first-child { right:0; width:48%; object-position:77% center; mask-image:linear-gradient(90deg,transparent,#000 42%); }
+  .banner.banner > img:first-child { right:0; width:48%; max-width:48%; object-position:77% center; mask-image:linear-gradient(90deg,transparent,#000 42%); }
   .overviewHead { align-items:flex-start; }
   .start.start { width:100%; }
 }

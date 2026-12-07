@@ -10,7 +10,7 @@ function lessonPath(lesson) {
   return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
 }
 
-function savedPlace(visit) {
+function savedPlace(visit, signedIn, highestUnlockedPhase, hasProgress) {
   if (!visit) return null;
   const course = ALL_COURSES.find(item => item.id === visit.courseId && item.phaseId === visit.phaseId);
   if (!course) return null;
@@ -22,6 +22,7 @@ function savedPlace(visit) {
   const index = ALL_LESSONS.findIndex(item => item.id === visit.lessonId && item.courseId === course.id);
   if (index < 0) return null;
   const lesson = ALL_LESSONS[index];
+  if ((!signedIn && !lesson.previewFree) || (signedIn && hasProgress && lesson.phaseNumber > highestUnlockedPhase)) return null;
   return { title: lesson.title, location: `Page ${index + 1} Of ${ALL_LESSONS.length} · Chapter ${lesson.phaseNumber}`, href: lessonPath(lesson) };
 }
 
@@ -40,7 +41,7 @@ export default function AcademyCourseDesk({ continuation, lastVisited, completed
   const pageNumber = /^\d+$/.test(input.trim()) ? Number(input.trim()) : 0;
   const target = ALL_LESSONS[pageNumber - 1];
   const showError = !target && (submitted || input !== '');
-  const last = savedPlace(lastVisited);
+  const last = savedPlace(lastVisited, signedIn, highestUnlockedPhase, hasProgress);
   const sameDestination = last?.href === continuation.href;
   const counted = ALL_LESSONS.filter(lesson => completed.has(lesson.id)).length;
   const total = signedIn ? ALL_LESSONS.length : previewCount;
@@ -99,7 +100,6 @@ export default function AcademyCourseDesk({ continuation, lastVisited, completed
       <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">
         <div className={styles.overviewHead}>
           <div><div className={styles.kicker}><BookOpen size={16} aria-hidden="true" /> Texas Hold’em</div><h2 id="academy-overview">Course Overview</h2></div>
-          <span>{chapters.length} Chapters · {ALL_COURSES.length} Courses · {ALL_LESSONS.length} Lessons</span>
         </div>
         <p data-preserve-case="true">Follow A Hand From The Deal To Showdown, Learn Which Hands To Play, Then Practice Your Decisions. Choose A Chapter To See Its Courses And Activities.</p>
         <ol className={styles.chapters}>

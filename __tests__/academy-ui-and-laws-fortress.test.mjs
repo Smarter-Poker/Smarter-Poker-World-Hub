@@ -119,7 +119,7 @@ test('verify/[code].js uses a 100% first-party inline SVG Verification Seal with
   const verifySrc = readRel('pages/hub/training/academy/verify/[code].js');
   assert.doesNotMatch(verifySrc, /api\.qrserver\.com/i);
   assert.match(verifySrc, /<svg[\s\S]*?First-Party Verification Matrix Seal/);
-  assert.match(verifySrc, /<GraduationCertificateCard\s+certificate=\{certificate\}\s+publicReadOnlyView\s*\/>/);
+  assert.match(verifySrc, /<GraduationCertificateCard\s+certificate=\{certificate\}\s+publicReadOnlyView\s+showStandaloneActions=\{false\}\s*\/>/);
   assert.match(verifySrc, /Start Your Own Free Zero-To-Hero Course/);
   assert.match(verifySrc, /King's Club Free Play Tables/);
 });

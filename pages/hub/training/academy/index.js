@@ -77,6 +77,7 @@ import {
 } from '../../../../src/lib/academy/studyNotesSync';
 import {
   ACADEMY_PHASES,
+  ALL_COURSES,
   ALL_LESSONS,
   ACADEMY_PROVENANCE,
   CAPSTONE_EXAM,
@@ -821,7 +822,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
           authedFetchFn: authedFetch,
           getAccessTokenFn: getAccessToken,
         }).then((hydrated) => {
-          if (hydrated && getAuthUser()?.id === user.id) setLastVisited(hydrated.lastVisited || null);
+          if (hydrated?.synced && getAuthUser()?.id === user.id) setLastVisited(loadLastVisitedForReader(user.id));
           if (Array.isArray(hydrated?.gradBridge)) {
             setGradBridgeCompleted(hydrated.gradBridge.filter((id) => ALL_BRIDGE_DRILL_IDS.has(id)));
           }
@@ -1272,7 +1273,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '', videoList
           <BankrollImageHeader art="training-study-plan" title="Poker Academy" parent="Smarter.Poker" section="poker-academy"
             className={desk.banner} artwork={{ scene: '/images/academy/graduate-poker-room.webp' }}
             helpContent={<><p>Start With The Opening Lessons, Reopen Your Saved Place, Or Enter A Page Number To Go Straight To A Lesson. Select A Chapter In Course Overview To Explore Its Courses, Practice Labs And Quiz.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /></>}>
-            <p className={desk.bannerCopy} data-preserve-case="true">Your Guide From The First Deal To The Final Table.</p>
+            <p className={desk.bannerCopy} data-preserve-case="true">{ACADEMY_PHASES.length} Chapters · {ALL_COURSES.length} Courses · {ALL_LESSONS.length} Lessons</p>
           </BankrollImageHeader>
           <AcademyCourseDesk continuation={continuation} lastVisited={lastVisited} completed={visibleCredits}
             signedIn={Boolean(authUser?.id)} loading={loading} hasProgress={Boolean(progress)} highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} />
