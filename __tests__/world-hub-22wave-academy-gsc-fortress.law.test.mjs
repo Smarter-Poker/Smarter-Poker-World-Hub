@@ -146,12 +146,12 @@ test('Wave 1 (Items 1-5): VideoObject UTC uploadDate/Clip/captions, Dataset Data
   assert.equal(sampleVideo.caption[0].inLanguage, 'en-US');
   assert.equal(sampleVideo.caption[1].inLanguage, 'es');
   assert.ok(sampleVideo.caption[1].contentUrl.endsWith('.es.vtt'));
-  assert.ok(Array.isArray(sampleVideo.hasPart) && sampleVideo.hasPart.length === 3);
-  assert.equal(sampleVideo.hasPart[0]['@type'], 'Clip');
 
-  // Course-level VideoObject keeps full transcript by default
+  // Course-level VideoObject keeps full transcript + 3 Clip Key Moments by default
   const courseVideos = buildCourseVideoSchema(['lesson-1-1-1', 'lesson-1-1-2'], 'https://smarter.poker');
   assert.ok(courseVideos && courseVideos.itemListElement.length >= 1);
+  assert.ok(Array.isArray(courseVideos.itemListElement[0].item.hasPart) && courseVideos.itemListElement[0].item.hasPart.length === 3);
+  assert.equal(courseVideos.itemListElement[0].item.hasPart[0]['@type'], 'Clip');
   assert.ok(
     typeof courseVideos.itemListElement[0].item.transcript === 'string' &&
       courseVideos.itemListElement[0].item.transcript.length > 0,
@@ -278,6 +278,14 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 52-Film Video Sitemap, P
   }
   const coursePageSrc = readRepoFile('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.ok(coursePageSrc.includes('CourseSeoGeoAeoSection'));
+  assert.ok(
+    !coursePageSrc.includes("from '../../../../../src/lib/seo/pokerAcademySeo.mjs'"),
+    '[phaseId]/[courseId].js must never statically import pokerAcademySeo.mjs into client JS chunks (exceeds 300KB Academy bundle budget)',
+  );
+  assert.ok(
+    coursePageSrc.includes("await import('../../../../../src/lib/seo/pokerAcademySeo.mjs')"),
+    '[phaseId]/[courseId].js must dynamically import pokerAcademySeo.mjs inside getServerSideProps',
+  );
 
   // Item 8: 52 first-party Academy films wired in pages/sitemap-videos.xml.js
   const videoSitemapSrc = readRepoFile('pages/sitemap-videos.xml.js');

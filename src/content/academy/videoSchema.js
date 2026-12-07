@@ -110,7 +110,7 @@ function buildVideoObject(clip, origin, options = {}) {
         name: `${clip.title} (Spanish Captions)`,
       },
     ],
-    ...(keyMoments ? { hasPart: keyMoments } : {}),
+    ...(!options.compactTranscript && keyMoments ? { hasPart: keyMoments } : {}),
     ...(!options.compactTranscript && transcript ? { transcript } : {}),
     publisher: {
       '@type': 'Organization',

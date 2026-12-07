@@ -23,6 +23,8 @@ import {
   POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS,
   POKER_ACADEMY_URL,
   SITE_URL,
+  buildAcademyCourseSeoTitle,
+  buildPokerAcademyCourseSeoBundle,
 } from '../../../src/lib/seo/pokerAcademySeo.mjs';
 
 export default function handler(req, res) {
@@ -48,6 +50,7 @@ export default function handler(req, res) {
   const courses = ALL_COURSES.map((course) => {
     const phase = ACADEMY_PHASES.find((p) => p.id === course.phaseId);
     const url = `${SITE_URL}/hub/training/academy/${course.phaseId}/${course.id}`;
+    const seoBundle = phase ? buildPokerAcademyCourseSeoBundle(phase, course, {}) : null;
     return {
       courseId: course.id,
       courseNumber: course.number,
@@ -55,6 +58,8 @@ export default function handler(req, res) {
       phaseNumber: phase?.number || 1,
       phaseTitle: phase?.title || '',
       title: course.title,
+      seoTitle: buildAcademyCourseSeoTitle(course),
+      faqCount: seoBundle?.sectionData?.faqEntries?.length || 4,
       labTitle: course.labTitle,
       lessonsCount: course.lessons.length,
       lessons: course.lessons.map((l) => l.title),
@@ -91,6 +96,7 @@ export default function handler(req, res) {
       });
 
     return res.status(200).json({
+      ok: true,
       success: true,
       mode: 'lingo',
       canonicalUrl: POKER_ACADEMY_LINGO_URL,
@@ -103,6 +109,7 @@ export default function handler(req, res) {
 
   if (mode === 'quiz') {
     return res.status(200).json({
+      ok: true,
       success: true,
       mode: 'quiz',
       canonicalUrl: POKER_ACADEMY_URL,
@@ -123,6 +130,7 @@ export default function handler(req, res) {
   });
 
   return res.status(200).json({
+    ok: true,
     success: true,
     mode,
     name: 'Smarter.Poker Zero-To-Hero Poker Academy',
@@ -151,6 +159,7 @@ export default function handler(req, res) {
       description: t.description,
       bridgeUrl: `${SITE_URL}${t.primaryRoute}`,
     })),
+    matchedCourses: filteredCourses,
     courses: filteredCourses,
   });
 }
