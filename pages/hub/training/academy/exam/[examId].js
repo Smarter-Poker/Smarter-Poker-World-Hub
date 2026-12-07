@@ -541,7 +541,7 @@ export default function AcademyExamPage() {
                   Already Have An Account?
                 </summary>
                 <p style={{ margin: '0 0 8px', color: '#CBD5E1', lineHeight: 1.45 }}>Sign In To Take This Quiz And Save Your Score.</p>
-                <Link className="sd-button" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}>
+                <Link className="sd-button" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`} rel="nofollow">
                   Sign In To Take This Quiz
                 </Link>
               </details>

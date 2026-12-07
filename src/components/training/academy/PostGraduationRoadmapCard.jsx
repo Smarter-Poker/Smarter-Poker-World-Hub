@@ -332,7 +332,7 @@ export default function PostGraduationRoadmapCard({
             </a>
           ) : (
             <Link
-              href="/hub/training/academy"
+              href="/hub/poker-academy"
               style={{
                 minHeight: 44,
                 padding: '0 14px',

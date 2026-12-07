@@ -236,7 +236,7 @@ export default function GraduationCertificateCard({
 
         {showStandaloneActions && (publicReadOnlyView ? (
           <Link
-            href="/hub/training/academy"
+            href="/hub/poker-academy"
             style={{
               minHeight: 44,
               padding: '0 16px',

@@ -36,6 +36,10 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params }) {
+  const rawSlug = String(params?.slug || '').trim();
+  if (rawSlug === '[slug]' || /^\[.+\]$/.test(rawSlug)) {
+    return { redirect: { destination: '/learn/board-textures', permanent: true } };
+  }
   const texture = findBoardTexture(params?.slug);
   if (!texture) return { notFound: true };
 

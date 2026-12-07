@@ -8,7 +8,7 @@ export function BridgeHeader({ home = false }) {
           <img src="/images/bridge/smarter-poker-wordmark.webp" width={660} height={94} alt="Smarter.Poker" />
         </Link>
         {home
-          ? <Link href="/auth/login" className="bridge-header-action">Sign In</Link>
+          ? <Link href="/auth/login" rel="nofollow" className="bridge-header-action">Sign In</Link>
           : <Link href="/" className="bridge-header-action"><span aria-hidden="true">‹</span> Home</Link>}
       </div>
     </header>

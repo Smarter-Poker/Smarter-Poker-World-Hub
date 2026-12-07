@@ -9,6 +9,7 @@ Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambli
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
 - Official Website: https://smarter.poker
+- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + Playable Felt Lab): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab)
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
@@ -54,6 +55,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 
 ## High-Intent Public Feature Guides
 
+- Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
 - Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
@@ -93,6 +95,13 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, preflop ranges, and solver-grade strategic education powered by Jarvis and PokerBrain.
 
 ### Core Training Products
+- **Zero-To-Hero Poker Academy (100% Always Free, One-Of-A-Kind Interactive Course)**: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
+  The only 100% free interactive poker course online combining 5 Phases, 20 Courses, 100 plain-English Micro-Lessons, 10 interactive Skill Labs, The Felt Lab playable 6-Max coaching table (https://smarter.poker/hub/training/academy/felt-lab), 120+ Bilingual English/Spanish Lingo terms, 316 server-graded quiz/boss/capstone questions, and a publicly verifiable Graduation Certificate, using play credits only with zero paywalls or credit card required.
+  - Phase 1 (Table Foundations): Courses 1.1-1.4 (`/hub/training/academy/phase-1/course-1-1` through `course-1-4`)
+  - Phase 2 (Live Etiquette, TDA Rules & Lingo): Courses 2.1-2.4 (`/hub/training/academy/phase-2/course-2-1` through `course-2-4`)
+  - Phase 3 (Preflop Ranges, Position & Pot Odds): Courses 3.1-3.4 (`/hub/training/academy/phase-3/course-3-1` through `course-3-4`)
+  - Phase 4 (Postflop C-Bets, Board Textures & Bet Sizing): Courses 4.1-4.4 (`/hub/training/academy/phase-4/course-4-1` through `course-4-4`)
+  - Phase 5 (Mental Game, Bankroll Discipline & Goal Tracks): Courses 5.1-5.4 (`/hub/training/academy/phase-5/course-5-1` through `course-5-4`)
 - **Training Hub**: https://smarter.poker/hub/training
   Over 100 scenario-based interactive drills across Multi-Table Tournaments (MTT), Cash Games, Spins & Sit-and-Gos (SNG), and ICM end-game simulations.
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts

@@ -16,11 +16,11 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 
 const RADAR_PILLARS = [
-  { id: 'preflop', label: 'Preflop', streetKey: 'preflop', academyHref: '/hub/training/academy', academyTitle: 'Preflop Open, 3-Bet & Range Construction' },
-  { id: 'flop', label: 'Flop C-Bet', streetKey: 'flop', academyHref: '/hub/training/academy', academyTitle: 'Flop C-Betting & Board Texture Geometry' },
-  { id: 'turn', label: 'Turn Barrel', streetKey: 'turn', academyHref: '/hub/training/academy', academyTitle: 'Turn Barreling, Overbets & Delayed Lines' },
-  { id: 'river', label: 'River Bluff-Catch', streetKey: 'river', academyHref: '/hub/training/academy', academyTitle: 'River Polarization, Blockers & MDF Defense' },
-  { id: 'icm', label: 'ICM / Short-Stack', streetKey: 'icm', academyHref: '/hub/training/academy', academyTitle: 'MTT ICM Pressure & Final Table Survival' },
+  { id: 'preflop', label: 'Preflop', streetKey: 'preflop', academyHref: '/hub/poker-academy', academyTitle: 'Preflop Open, 3-Bet & Range Construction' },
+  { id: 'flop', label: 'Flop C-Bet', streetKey: 'flop', academyHref: '/hub/poker-academy', academyTitle: 'Flop C-Betting & Board Texture Geometry' },
+  { id: 'turn', label: 'Turn Barrel', streetKey: 'turn', academyHref: '/hub/poker-academy', academyTitle: 'Turn Barreling, Overbets & Delayed Lines' },
+  { id: 'river', label: 'River Bluff-Catch', streetKey: 'river', academyHref: '/hub/poker-academy', academyTitle: 'River Polarization, Blockers & MDF Defense' },
+  { id: 'icm', label: 'ICM / Short-Stack', streetKey: 'icm', academyHref: '/hub/poker-academy', academyTitle: 'MTT ICM Pressure & Final Table Survival' },
 ];
 
 function downloadDossierFile(filename, mime, content) {
@@ -726,7 +726,7 @@ export default function DiagnosticPage() {
                             Train Now →
                           </Link>
                           <Link
-                            href="/hub/training/academy"
+                            href="/hub/poker-academy"
                             className="sd-button"
                             aria-label={`Open Poker Academy For ${step.focus}`}
                             style={{ textDecoration: 'none' }}

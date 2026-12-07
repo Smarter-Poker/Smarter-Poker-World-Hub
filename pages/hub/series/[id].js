@@ -398,6 +398,9 @@ async function stateDirectoryPathFor(state) {
 
 export async function getServerSideProps({ params, req, res }) {
   const requestedId = String(params?.id ?? '');
+  if (requestedId === '[id]' || /^\[.+\]$/.test(requestedId.trim())) {
+    return { redirect: { destination: '/hub/poker-series', permanent: true } };
+  }
   const canonicalId = canonicalSeriesRouteId(requestedId);
   if (canonicalId && canonicalId !== requestedId) {
     return {

@@ -143,8 +143,10 @@ export default function LearnIndex({ count, groups }) {
             topic="learn"
             title="Never Played Poker Before? Go Zero To Hero In 30 Days."
             subtitle="Follow A Structured 5-Phase Beginner Path With Guided Lessons, Interactive Practice Labs, And A Play-Credit Felt Table Built For New Players."
-            ctaHref="/hub/training/academy"
+            ctaHref="/hub/poker-academy"
             ctaLabel="Start Day 1 - Free"
+            secondaryHref="/hub/training/academy/felt-lab"
+            secondaryLabel="Try Felt Lab"
           />
 
           <p style={styles.lead}>
@@ -201,6 +203,8 @@ export default function LearnIndex({ count, groups }) {
           <section style={{ marginTop: 36, marginBottom: 24, padding: 20, background: '#0a1a2b', border: '1px solid #2b4663', borderRadius: 0 }}>
             <h2 style={styles.h2}>Explore All Smarter.Poker Strategy &amp; Authority Hubs</h2>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+              <Link href="/hub/poker-academy" style={styles.tocLink}>Free 100-Lesson Poker Academy</Link>
+              <Link href="/hub/training/academy/felt-lab" style={styles.tocLink}>The Felt Lab Practice Table</Link>
               <Link href="/learn/hands" style={styles.tocLink}>169 Starting Hand Encyclopedia</Link>
               <Link href="/learn/matchups" style={styles.tocLink}>25 Canonical All-In Hand Matchups</Link>
               <Link href="/learn/positions" style={styles.tocLink}>9-Seat Poker Position Encyclopedia</Link>

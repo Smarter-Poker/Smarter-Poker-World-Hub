@@ -20,6 +20,7 @@ import {
 import { listPublicQuizTopics } from '../../src/lib/trivia/publicQuizTopics.mjs';
 import { TRIVIA_TOURNAMENT_RELEASE_ENV } from '../../src/lib/trivia/tournamentReleaseControl.mjs';
 import { TRIVIA_PVP_RELEASE_ENV } from '../../src/lib/trivia/pvpReleaseControl.mjs';
+import { ALL_COURSES } from '../../src/content/academy/curriculum.js';
 
 export function buildTriviaIndexNowPaths(env = process.env) {
   const tournamentsEnabled = env?.[TRIVIA_TOURNAMENT_RELEASE_ENV] !== 'false'
@@ -37,8 +38,18 @@ export function buildTriviaIndexNowPaths(env = process.env) {
 
 const TRIVIA_INDEXNOW_PATHS = buildTriviaIndexNowPaths(process.env);
 
+const ACADEMY_INDEXNOW_PATHS = Object.freeze([
+  '/hub/poker-academy',
+  '/hub/training/academy/felt-lab',
+  ...ALL_COURSES.map((c) => `/hub/training/academy/${c.phaseId}/${c.id}`),
+]);
+
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([
   '/',
+  ...ACADEMY_INDEXNOW_PATHS,
+  '/features',
+  '/learn',
+  '/facts',
   '/tools',
   '/tools/pot-odds-calculator',
   '/tools/icm-calculator',
@@ -70,6 +81,7 @@ export const DEFAULT_PRIORITY_PATHS = Object.freeze([
 ]);
 
 export const DEFAULT_SITEMAP_SOURCES = Object.freeze([
+  'https://smarter.poker/sitemap-core.xml',
   'https://smarter.poker/sitemap-tools.xml',
   'https://smarter.poker/sitemap-authority.xml',
 ]);

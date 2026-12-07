@@ -165,6 +165,9 @@ function getBuyInTier(amount) {
  */
 export async function getServerSideProps({ params, req, res, query }) {
   const rawCode = String(params?.code || '').trim().replace(/\.(md|ics)$/i, '');
+  if (rawCode === '[code]' || /^\[.+\]$/.test(rawCode)) {
+    return { redirect: { destination: '/hub/poker-tours', permanent: true } };
+  }
   const code = rawCode.toUpperCase();
   if (!/^[A-Z0-9_-]{1,32}$/.test(code)) return { notFound: true };
 

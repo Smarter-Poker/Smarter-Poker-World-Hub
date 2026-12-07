@@ -1658,6 +1658,114 @@ const nextConfig = {
         destination: '/hub/video-library',
         permanent: true,
       },
+      // Additional 61 retired YouTube video watch IDs from GSC Dec 2026 404/4xx reports
+      ...[
+        '-e0LzDNXE28', '00vZjPwyTeA', '0LsnshkCkSQ', '0b5XUAlkyuc', '1ZhDk_dOCd8',
+        '2QpUn-DqNn0', '2fNVhS5ByCQ', '2hO1J1yDiF8', '4crSFFpA8Cc', '7oxoTHzxSD8',
+        '92SifNpqI7w', 'AvuPShS-aU0', 'BEDUhsBwidQ', 'C-QUUH-s8aE', 'D-5FNo0Gr50',
+        'EOoMCT7w8i4', 'EgYBH95bzcc', 'F8eRxivgaZM', 'H9LK7WvDD9U', 'IijzOOZkxcY',
+        'JUmM8LFYiy0', 'Khrwm408MWU', 'KqNW3oglGEU', 'L-IXNyFKbbk', 'Q8WZ15AY7R8',
+        'R0boH_NBVBM', 'SCQw4LWfxxo', 'UauXWPGlufk', 'UerGpwN5ikk', 'WPidXmxIr44',
+        'WXkPMwMZjgs', 'X2ATJ0P0G6E', 'YA98wr8wxfc', 'aEptR2fifgU', 'anYr45OS5vU',
+        'b0zHiXoiVs0', 'bVAQUcttRyI', 'cbOcSP2pK0E', 'dr2uwnzRKP4', 'eRG3g5qovZA',
+        'elTqjp5_LuI', 'gMDqx0ue1JM', 'jA3UCgJMpNw', 'kRNfxbSKmf0', 'ncNzAIscuSA',
+        'ng-MTMw8uv4', 'niA7P7S_7Fg', 'pO-KXF2pxlk', 'q4QVrSpTiao', 'qKWqnM186I0',
+        'r_kNXbCLxWk', 'trLmZbqlhiE', 'uLpuN3c1cIA', 'ux9TpSubTbU', 'vUB2YRXZmNQ',
+        'vdKKGrqoyKk', 'wSeftfuN7WI', 'xUcjIQTh0uw', 'y-KtGPUFC2Q', 'yWxmnwLr4UQ',
+        'ykc8nMyGFME', 'yl1zW1gO5_Q',
+      ].flatMap((id) => [
+        { source: `/hub/video-library/watch/${id}`, destination: '/hub/video-library', permanent: true },
+        { source: `/hub/video-library/watch/${id}/:slug*`, destination: '/hub/video-library', permanent: true },
+      ]),
+      // Additional legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
+      {
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study',
+        permanent: true,
+      },
+      {
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study.md',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study.md',
+        permanent: true,
+      },
+      {
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark.md',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark.md',
+        permanent: true,
+      },
+      {
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study.md',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
+        permanent: true,
+      },
+      // Retired GSC 404 reel deep-link query -> canonical Reels feed
+      {
+        source: '/hub/reels',
+        has: [{ type: 'query', key: 'id', value: '40b386e3-2af2-4f67-aa22-ff7791827b6d' }],
+        destination: '/hub/reels',
+        permanent: true,
+      },
+      // Literal Next.js dynamic route placeholders crawled as URLs -> canonical parent directories
+      {
+        source: '/learn/board-textures/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/learn/board-textures',
+        permanent: true,
+      },
+      {
+        source: '/poker-rooms/states/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/poker-rooms/states',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-near-me/in/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-near-me/in/:s(\\[state\\]|%5[Bb]state%5[Dd])/:c(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
+        permanent: true,
+      },
+      {
+        source: '/learn/:p(\\[topic\\]|%5[Bb]topic%5[Dd])',
+        destination: '/learn',
+        permanent: true,
+      },
+      {
+        source: '/compare/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/compare',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/tours/:p(\\[code\\]|%5[Bb]code%5[Dd])',
+        destination: '/hub/poker-tours',
+        permanent: true,
+      },
+      {
+        source: '/hub/venues/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-near-me/venues',
+        permanent: true,
+      },
+      {
+        source: '/glossary/:p(\\[term\\]|%5[Bb]term%5[Dd])',
+        destination: '/glossary',
+        permanent: true,
+      },
       {
         source: '/research/plo4-plo5-plo6-equity-and-variance-study.md',
         destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study.md',
@@ -1833,6 +1941,26 @@ const nextConfig = {
         /* [AEO Phase 35] Universal HTTP Accept: text/markdown Content Negotiation
            Routes any AI agent sending `Accept: text/markdown` on static/ISR pages
            directly to the clean Markdown renderer without touching middleware.ts. */
+        {
+          source: '/hub/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/compare',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
@@ -2882,6 +3010,22 @@ const nextConfig = {
         },
         /* LLM RAW MARKDOWN INGESTION (AEO Phase 3). Allows AI agents and crawlers
            to fetch clean Markdown representations via .md URL extensions. */
+        {
+          source: '/hub/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/hub/venues/:id.md',
           destination: '/hub/venues/:id?format=md',
