@@ -342,6 +342,315 @@
       ]
     },
     {
+      "source": "/api/news/calendar-ics",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/news/wire-rss",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=900, s-maxage=1800, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/activity",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/calendar-feed",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=1800, stale-while-revalidate=7200" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/checkins/activity",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/checkins/batch-counts",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/checkins/heatmap",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/checkins/popular-hours",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/checkins/trending",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=120, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/events-calendar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=1800" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/game-predictions",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/game-trends",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/live-tables",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/peak-activity",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/platform-counts",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/results",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/reviews",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=120, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/scraper-health",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=30, stale-while-revalidate=60" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/series",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/series-calendar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/tour-schedule",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/venue-dedup",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=120, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/venue-schedules",
+      "missing": [{ "type": "query", "key": "refresh" }],
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/poker/venue-tournament-calendar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=1800" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/championship",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=30, stale-while-revalidate=60" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/daily-ghost",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/nightly-calendar.ics",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/pvp/ratings",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=30, stale-while-revalidate=60" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/images/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/icons/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/brand/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/audio/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/sounds/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/videos/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/table-skins/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/training-ui/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/academy/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/rewards/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/game/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/start/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/ad-creatives/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
       "source": "/pdfjs/(.*)",
       "headers": [
         {

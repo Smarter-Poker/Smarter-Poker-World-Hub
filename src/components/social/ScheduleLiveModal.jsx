@@ -62,7 +62,7 @@ export function ScheduleLiveModal({ isOpen, onClose, user }) {
         const filename = `${user.id}/scheduled-${Date.now()}.jpg`;
         const { error: uploadErr } = await supabase.storage
             .from('live-recordings')
-            .upload(filename, file, { contentType: file.type, upsert: true });
+            .upload(filename, file, { contentType: file.type, cacheControl: '31536000', upsert: true });
         if (uploadErr) {
             // BUG-FIX-DEEP-AUDIT-R5 SLM-1: surface the failure to the user.
             // The previous code silently no-op'd which is how the round-2
