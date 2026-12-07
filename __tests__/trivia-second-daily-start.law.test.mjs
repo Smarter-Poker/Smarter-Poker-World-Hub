@@ -146,3 +146,18 @@ test('the deck, lobby headline and calendar feed follow the selected event', () 
     const switcher = read('src/components/trivia/tournaments/TournamentEventSwitcher.jsx');
     assert.match(switcher, /if \(!hasSecondDailyEvent\(instances\)\) return null;/);
 });
+
+// Went live 2026-12-06: the per-slot unique index, a missed-Matinee health
+// alert and the Matinee in the daily ops email.
+test('the 1 PM Matinee is installed per slot, watched by health and reported by the digest', () => {
+    const mig = (name) => readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
+    const index = mig('20261207043132_trivia_second_daily_slot_index.sql');
+    assert.match(index, /CREATE UNIQUE INDEX trivia_tournaments_v2_public_nightly_date_uidx\s+ON public\.trivia_tournaments \(schedule_timezone, scheduled_local_date, scheduled_local_time\)/);
+    assert.match(index, /'code', 'missed_matinee_instance'/);
+    assert.match(index, /pre-flight failed: two public instances already share a slot/);
+    const digest = mig('20261207043501_trivia_daily_digest_reports_the_matinee.sql');
+    assert.match(digest, /AND n\.scheduled_local_time = time '20:00'/);
+    assert.match(digest, /'matinee', \(SELECT jsonb_build_object\(/);
+    const render = readFileSync(new URL('../src/lib/dailyDigest/render.mjs', import.meta.url), 'utf8');
+    assert.match(render, /rows\.push\(\['Matinee \(1 PM\)'/);
+});

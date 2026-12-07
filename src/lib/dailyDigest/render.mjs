@@ -1709,6 +1709,12 @@ export function triviaRows(digest) {
     } else {
         rows.push(['Nightly', 'None Scheduled', 'No public Nightly ran on this Central day']);
     }
+    // The 1:00 PM Matinee (second daily start, live 2026-12-06).
+    const m = r.matinee;
+    if (m) {
+        rows.push(['Matinee (1 PM)', `${fmtInt(m.real_players)} Real Players, ${fmtInt(m.horses)} Horses`,
+            `${m.state === 'settled' ? 'Settled' : String(m.state || 'Unknown')}; ${fmtNum(m.diamonds_paid_out)} Diamonds paid out, ${fmtNum(m.paid_to_real_players)} to real players; ${m.champion_kind === 'human' ? 'champion was a real player' : m.champion_kind === 'horse' ? 'champion was a horse' : 'no champion'}`]);
+    }
     const pvp = r.pvp || {};
     rows.push(['1v1 Matches', `${fmtInt(pvp.matches)} Played`, `${fmtInt(pvp.completed)} completed; ${fmtNum(pvp.stakes_total)} Diamonds staked`]);
     rows.push(['Questions Reported', `${fmtInt(r.reports_today ?? 0)} Today, ${fmtInt(r.open_reports ?? 0)} Awaiting Review`,

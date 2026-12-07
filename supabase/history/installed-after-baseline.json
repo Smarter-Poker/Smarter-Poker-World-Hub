@@ -1219,6 +1219,18 @@
       "sha256": "01eebe60199ce1712a9461af528b7fd468cad85914bbb26feb29eff8c1c246c7",
       "installedVersion": "20261207023846",
       "installedName": "trivia_daily_seat_ticket_issues_at_submit"
+    },
+    {
+      "path": "supabase/migrations/20261207043132_trivia_second_daily_slot_index.sql",
+      "sha256": "09928a64a7403e57ecfe10b96480660042e8e3d7ea08c134d937a8d3bebc6946",
+      "installedVersion": "20261207043132",
+      "installedName": "trivia_second_daily_slot_index"
+    },
+    {
+      "path": "supabase/migrations/20261207043501_trivia_daily_digest_reports_the_matinee.sql",
+      "sha256": "87d84639836007c7ff92387cbb41ee442816f05659e32a2fa3a7fb272c651211",
+      "installedVersion": "20261207043501",
+      "installedName": "trivia_daily_digest_reports_the_matinee"
     }
   ]
 }
