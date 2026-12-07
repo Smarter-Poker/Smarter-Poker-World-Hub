@@ -110,22 +110,6 @@
       ]
     },
     {
-      "source": "/api/club-arena/public-clubs",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=30, stale-while-revalidate=120" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
-      "source": "/api/club-arena/health",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=10, stale-while-revalidate=30" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
       "source": "/api/training/preflop-ranges",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, stale-while-revalidate=600" },

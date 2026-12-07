@@ -55,8 +55,6 @@ test('1. vercel.json is valid JSON and places private & public API overrides AFT
   const publicOverrides = [
     '/api/ai/:path*',
     '/api/avatars',
-    '/api/club-arena/public-clubs',
-    '/api/club-arena/health',
     '/api/training/preflop-ranges',
     '/api/training/solver-policy-contract',
     '/api/assistant/archetypes',
@@ -92,7 +90,7 @@ test('2. No auth, login, session, admin, or private user API route is publicly c
     /^\/api\/poker\/checkins\/leaderboard$/i,
     /^\/api\/poker\/checkins\/badges$/i,
     /^\/api\/assistant\/leaks\/examples$/i,
-    /^\/api\/club-arena\/sticker-assets$/i,
+    /^\/api\/club-arena(\/|$)/i,
     /^\/api\/tournaments?(\/|$)/i,
   ];
 
