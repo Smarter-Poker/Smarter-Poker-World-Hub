@@ -25,11 +25,9 @@ import {
     toWhatsAppAddress,
     otpDeliveryRoute,
     describeOtpDeliveryError,
-} from '../../../src/lib/phoneVerification.mjs';
-import {
     sendPreludeVerification,
     PRELUDE_VERIFY_MARKER,
-} from '../../../src/lib/sms/preludeVerify.mjs';
+} from '../../../src/lib/phoneVerification.mjs';
 
 let _supabase = null;
 function getSupabase() {

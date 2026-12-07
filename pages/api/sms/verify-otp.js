@@ -55,8 +55,12 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
-import { normalizePhone, isValidPhoneE164 } from '../../../src/lib/phoneVerification.mjs';
-import { checkPreludeVerification, PRELUDE_VERIFY_MARKER } from '../../../src/lib/sms/preludeVerify.mjs';
+import {
+    normalizePhone,
+    isValidPhoneE164,
+    checkPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from '../../../src/lib/phoneVerification.mjs';
 
 const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
 const verifyAccountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();

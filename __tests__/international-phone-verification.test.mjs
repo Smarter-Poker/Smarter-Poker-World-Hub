@@ -17,18 +17,16 @@ import {
     toWhatsAppAddress,
     otpDeliveryRoute,
     describeOtpDeliveryError,
+    sendPreludeVerification,
+    checkPreludeVerification,
+    mapChannelToPrelude,
+    PRELUDE_VERIFY_MARKER,
 } from '../src/lib/phoneVerification.mjs';
 import {
     savePendingPhoneVerification,
     readPendingPhoneVerification,
     PHONE_CODE_WINDOW_MS,
 } from '../src/lib/pendingPhoneVerification.mjs';
-import {
-    sendPreludeVerification,
-    checkPreludeVerification,
-    mapChannelToPrelude,
-    PRELUDE_VERIFY_MARKER,
-} from '../src/lib/sms/preludeVerify.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
