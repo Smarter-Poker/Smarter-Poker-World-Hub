@@ -105,3 +105,100 @@
         transition: none;
     }
 }
+
+.sectionHeader {
+    position: absolute;
+    top: calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + var(--hub-guest-banner-height, 0px) + 4px);
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 2vw, 28px);
+    color: #eef4f8;
+}
+
+.sectionHeader h1 {
+    margin: 0;
+    font: 700 clamp(16px, 2.3vw, 28px)/1.12 Arial, sans-serif;
+}
+
+.sectionBack,
+.emptySection button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 10px;
+    color: #eef4f8;
+    font: 600 14px/1.2 Arial, sans-serif;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+}
+
+.sectionBack:focus-visible,
+.emptySection button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.sectionStage {
+    top: calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + var(--hub-guest-banner-height, 0px) + 54px);
+}
+
+.emptySection {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    height: 100%;
+    color: #eef4f8;
+    text-align: center;
+}
+
+.emptySection button {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* Meshes have no native tab stops. Show the matching destination buttons
+   when a keyboard user tabs into the spatial carousel. */
+.keyboardWorlds {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.keyboardWorlds:focus-within {
+    z-index: 6;
+    inset: 4px;
+    display: flex;
+    align-content: flex-start;
+    align-items: flex-start;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: auto;
+    height: auto;
+    padding: 10px;
+    overflow: auto;
+    clip-path: none;
+    background: #0b121b;
+}
+
+.keyboardWorlds button {
+    min-height: 44px;
+    padding: 6px 14px;
+    border: 1px solid #7e8e9a;
+    border-radius: 6px;
+    background: #14212b;
+    color: #eef4f8;
+    font: 600 16px/1.2 Arial, sans-serif;
+}
+
+.keyboardWorlds button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
