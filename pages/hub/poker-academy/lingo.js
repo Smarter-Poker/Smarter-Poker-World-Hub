@@ -14,30 +14,44 @@
  * ============================================================================
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../src/components/ui/HubPageShell';
 import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
+import lingoStyles from '../../../src/components/training/academy/LingoHub.module.css';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../src/content/academy/lingo';
 import {
   BILINGUAL_HAND_RANKINGS,
   BILINGUAL_LINGO_MAP,
 } from '../../../src/content/academy/lingoBilingual';
-import {
-  POKER_ACADEMY_LINGO_OG_IMAGE,
-  POKER_ACADEMY_LINGO_SEO_DESCRIPTION,
-  POKER_ACADEMY_LINGO_SEO_TITLE,
-  POKER_ACADEMY_LINGO_URL,
-  buildPokerAcademyLingoJsonLd,
-} from '../../../src/lib/seo/pokerAcademySeo.mjs';
 
-export default function PokerAcademyBilingualLingoPage({ lingoJsonLd = null }) {
+const LINGO_CANONICAL_URL = 'https://smarter.poker/hub/poker-academy/lingo';
+
+export default function PokerAcademyBilingualLingoPage({
+  lingoSeoTitle = 'Bilingual Poker Lingo Dictionary (EN & ES)',
+  lingoSeoDescription = 'Search 146 Free Poker Terms & Hand Rankings In English, Spanish & Portuguese With Audio Pronunciation, Casino Rules & Smarter.Poker Academy Links.',
+  lingoOgImage = '/api/og/tool-card?title=Bilingual+Poker+Lingo+Dictionary&subtitle=146+Poker+Terms+In+English+%26+Spanish&badge=100%25+Free',
+  lingoJsonLd = null,
+}) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLang, setDisplayLang] = useState('bilingual');
+
+  const speakTerm = useCallback((text, langCode) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      utterance.lang = langCode;
+      utterance.rate = 0.95;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Ignore unsupported speech synthesis environments
+    }
+  }, []);
 
   const filteredTerms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -49,7 +63,9 @@ export default function PokerAcademyBilingualLingoPage({ lingoJsonLd = null }) {
         item.term.toLowerCase().includes(q) ||
         item.shortDef.toLowerCase().includes(q) ||
         (bi?.es?.label && bi.es.label.toLowerCase().includes(q)) ||
-        (bi?.es?.shortDef && bi.es.shortDef.toLowerCase().includes(q))
+        (bi?.es?.shortDef && bi.es.shortDef.toLowerCase().includes(q)) ||
+        (bi?.pt?.label && bi.pt.label.toLowerCase().includes(q)) ||
+        (bi?.pt?.shortDef && bi.pt.shortDef.toLowerCase().includes(q))
       );
     });
   }, [selectedCategory, searchQuery]);
@@ -57,15 +73,16 @@ export default function PokerAcademyBilingualLingoPage({ lingoJsonLd = null }) {
   return (
     <div style={{ width: '100%', minHeight: '100dvh' }}>
       <SEOHead
-        title={POKER_ACADEMY_LINGO_SEO_TITLE}
-        description={POKER_ACADEMY_LINGO_SEO_DESCRIPTION}
+        title={lingoSeoTitle}
+        description={lingoSeoDescription}
         canonical="/hub/poker-academy/lingo"
-        ogImage={POKER_ACADEMY_LINGO_OG_IMAGE}
+        ogImage={lingoOgImage}
         jsonLd={lingoJsonLd}
       >
-        <link rel="alternate" hrefLang="en" href={POKER_ACADEMY_LINGO_URL} />
-        <link rel="alternate" hrefLang="es" href={`${POKER_ACADEMY_LINGO_URL}#lingo-es-overview`} />
-        <link rel="alternate" hrefLang="x-default" href={POKER_ACADEMY_LINGO_URL} />
+        <link rel="alternate" hrefLang="en" href={LINGO_CANONICAL_URL} />
+        <link rel="alternate" hrefLang="es" href={`${LINGO_CANONICAL_URL}#lingo-es-overview`} />
+        <link rel="alternate" hrefLang="pt" href={`${LINGO_CANONICAL_URL}#bilingual-hand-rankings-heading`} />
+        <link rel="alternate" hrefLang="x-default" href={LINGO_CANONICAL_URL} />
       </SEOHead>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
@@ -359,78 +376,62 @@ export default function PokerAcademyBilingualLingoPage({ lingoJsonLd = null }) {
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
-                gap: 10,
-              }}
-            >
+            <div className={lingoStyles.grid}>
               {filteredTerms.map((entry) => {
                 const bi = BILINGUAL_LINGO_MAP[entry.slug];
                 return (
                   <article
                     key={entry.slug}
                     id={`term-${entry.slug}`}
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: 8,
-                      background: 'rgba(15, 23, 42, 0.78)',
-                      border: '1px solid rgba(148, 163, 184, 0.18)',
-                      display: 'grid',
-                      gap: 6,
-                    }}
+                    className={lingoStyles.card}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                      <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>{entry.term}</strong>
-                      <span style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>
-                        {entry.category}
-                      </span>
+                    <div className={lingoStyles.cardHead}>
+                      <strong className={lingoStyles.term}>{entry.term}</strong>
+                      <span className={lingoStyles.cat}>{entry.category}</span>
                     </div>
                     {displayLang !== 'es' && (
-                      <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-                        {entry.shortDef}
-                      </p>
+                      <p className={lingoStyles.defEn}>{entry.shortDef}</p>
                     )}
                     {displayLang !== 'en' && bi?.es && (
-                      <p
-                        lang="es"
-                        style={{
-                          margin: 0,
-                          fontSize: 12.5,
-                          color: '#DCFCE7',
-                          lineHeight: 1.5,
-                        }}
-                      >
+                      <p lang="es" className={lingoStyles.defEs}>
                         <strong>ES ({bi.es.label}):</strong> {bi.es.shortDef}
                       </p>
                     )}
                     {displayLang === 'bilingual' && bi?.pt && (
-                      <p
-                        lang="pt"
-                        style={{
-                          margin: 0,
-                          fontSize: 12,
-                          color: '#BAE6FD',
-                          lineHeight: 1.45,
-                        }}
-                      >
+                      <p lang="pt" className={lingoStyles.defPt}>
                         <strong>PT ({bi.pt.label}):</strong> {bi.pt.shortDef}
                       </p>
                     )}
-                    {entry.glossarySlug && (
-                      <Link
-                        href={`/glossary/${entry.glossarySlug}`}
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#38BDF8',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        Deep-Dive Strategy Entry
-                      </Link>
-                    )}
+                    <div className={lingoStyles.cardFooter}>
+                      <div className={lingoStyles.speakGroup}>
+                        <button
+                          type="button"
+                          className={lingoStyles.speakBtn}
+                          aria-label={`Hear English Pronunciation Of ${entry.term}`}
+                          onClick={() => speakTerm(entry.term, 'en-US')}
+                        >
+                          Hear EN
+                        </button>
+                        {bi?.es?.label && (
+                          <button
+                            type="button"
+                            className={lingoStyles.speakBtn}
+                            aria-label={`Hear Spanish Pronunciation Of ${entry.term}`}
+                            onClick={() => speakTerm(bi.es.label, 'es-ES')}
+                          >
+                            Hear ES
+                          </button>
+                        )}
+                      </div>
+                      {entry.glossarySlug && (
+                        <Link
+                          href={`/glossary/${entry.glossarySlug}`}
+                          className={lingoStyles.deepLink}
+                        >
+                          Deep-Dive Strategy Entry
+                        </Link>
+                      )}
+                    </div>
                   </article>
                 );
               })}
@@ -493,8 +494,17 @@ export async function getServerSideProps({ res }) {
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
     res.setHeader('Vary', 'Accept');
   }
+  const {
+    POKER_ACADEMY_LINGO_OG_IMAGE,
+    POKER_ACADEMY_LINGO_SEO_DESCRIPTION,
+    POKER_ACADEMY_LINGO_SEO_TITLE,
+    buildPokerAcademyLingoJsonLd,
+  } = await import('../../../src/lib/seo/pokerAcademySeo.mjs');
   return {
     props: {
+      lingoSeoTitle: POKER_ACADEMY_LINGO_SEO_TITLE,
+      lingoSeoDescription: POKER_ACADEMY_LINGO_SEO_DESCRIPTION,
+      lingoOgImage: POKER_ACADEMY_LINGO_OG_IMAGE,
       lingoJsonLd: buildPokerAcademyLingoJsonLd(),
     },
   };

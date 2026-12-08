@@ -93,7 +93,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
     <PageTransition disableInitialAnimation>
       <SEOHead
         title="The Felt Lab: Free 6-Max Practice Table"
-        description="Play Guided 6-Max Texas Hold'em Hands Free In Smarter.Poker Academy's Felt Lab: Step-By-Step Coaching Overlays, AI Archetypes & 5 Live Practice Packs."
+        description="Play Free 6-Max Texas Holdem Hands In Smarter.Poker Felt Lab: Step-By-Step Coaching Overlays, 4 AI Archetypes, 6 Skill Tiers & 5 Practice Packs."
         canonical="/hub/training/academy/felt-lab"
         ogImage={feltLabOgImage}
         jsonLd={feltLabJsonLd}
@@ -160,6 +160,50 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="sd-button" onClick={() => setLingoOpen(true)}>Poker Dictionary</button>
                 <button type="button" className="sd-button" onClick={() => setCheatSheetOpen(true)}>Pocket Cheat Sheet</button>
+              </div>
+            </details>
+
+            <details className={`sd-panel ${styles.reference}`} data-felt-lab-seo-aeo="true">
+              <summary style={{ cursor: 'pointer', minHeight: 44, alignContent: 'center', fontWeight: 750 }}>
+                About The Free 6-Max Felt Lab &amp; Practice Guide
+              </summary>
+              <div id="felt-lab-aeo-summary" style={{ display: 'grid', gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+                  The Felt Lab Is Smarter.Poker 100% Free Interactive 6-Max Texas Holdem Practice Table
+                  Built Into The Zero-To-Hero Poker Academy. Practice Against 4 Named AI Archetypes
+                  Across 6 Progressive Skill Tiers And 5 Specialized Packs (9-Max, Multiway, PLO,
+                  Tournament Bubble, And Live Casino Rules) Using Play Credits Only.
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <Link className="sd-button" href="/hub/poker-academy" prefetch={false}>
+                    Open Full 20-Course Poker Academy
+                  </Link>
+                  <Link className="sd-button" href="/hub/poker-academy/lingo" prefetch={false}>
+                    Bilingual Poker Lingo Dictionary
+                  </Link>
+                  <Link className="sd-button" href="/tools/odds-calculator" prefetch={false}>
+                    Free Poker Odds Calculator
+                  </Link>
+                </div>
+              </div>
+              <div id="felt-lab-faq-section" style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>
+                  Frequently Asked Questions About The Felt Lab
+                </h2>
+                <div>
+                  <strong style={{ fontSize: 13 }}>Is The Felt Lab Free And Play-Credit Only?</strong>
+                  <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.5 }}>
+                    Yes. Every Hand, Coaching Overlay, Practice Pack, And Tier Progression Inside The
+                    Felt Lab Is 100% Always Free With Play Credits Only And Zero Paywalls.
+                  </p>
+                </div>
+                <div>
+                  <strong style={{ fontSize: 13 }}>How Do I Earn The Felt Lab Champion Badge?</strong>
+                  <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.5 }}>
+                    Complete Tiers 1 Through 5 And Score At Least 80% In The Ten-Hand Graduation Match
+                    To Unlock Your Server-Verified Felt Lab Champion Badge.
+                  </p>
+                </div>
               </div>
             </details>
           </main>

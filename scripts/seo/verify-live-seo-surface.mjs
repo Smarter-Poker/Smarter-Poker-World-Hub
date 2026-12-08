@@ -931,6 +931,144 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 39. Phase 9: Vanity 308 redirects (/poker-academy, /academy, /free-poker-course, /learn/texas-holdem, /poker-lingo)
+  {
+    const checks = [
+      ['/poker-academy', '/hub/poker-academy'],
+      ['/academy', '/hub/poker-academy'],
+      ['/free-poker-course', '/hub/poker-academy'],
+      ['/learn/texas-holdem', '/rules/texas-holdem'],
+      ['/poker-lingo', '/hub/poker-academy/lingo'],
+    ];
+    const settled = await Promise.all(
+      checks.map(async ([src, expectedDest]) => {
+        const res = await fetchImpl(`${origin}${src}`, {
+          redirect: 'manual',
+          headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' },
+        });
+        const loc = res.headers.get('location') || '';
+        return {
+          src,
+          status: res.status,
+          loc,
+          ok: (res.status === 308 || res.status === 301) && loc.includes(expectedDest),
+        };
+      }),
+    );
+    const ok = settled.every((r) => r.ok);
+    record(
+      'phase9-vanity-308-redirects',
+      ok,
+      settled.map((r) => `${r.src}:${r.status}->${r.loc}`).join(' | '),
+    );
+  }
+
+  // 40. Phase 9: /compare/free-poker-academy-vs-paid-poker-courses.md Markdown mirror
+  {
+    const res = await fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses.md`, {
+      headers: { 'user-agent': 'ChatGPT-User/1.0' },
+    });
+    const body = await res.text();
+    const ct = res.headers.get('content-type') || '';
+    const xr = res.headers.get('x-robots-tag') || '';
+    const ok =
+      res.status === 200 &&
+      ct.includes('text/markdown') &&
+      xr.toLowerCase().includes('noindex') &&
+      body.includes('Free Poker Academy Vs Paid Poker Courses');
+    record(
+      'phase9-compare-academy-markdown-mirror',
+      ok,
+      `status=${res.status} ct=${ct.split(';')[0]} xr=${xr}`,
+    );
+  }
+
+  // 41. Phase 9: Slimmed /hub/poker-academy/lingo (<210KB) + Trilingual Audio Pronunciation + hreflang="pt"
+  {
+    const res = await fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = await res.text();
+    const bytes = Buffer.byteLength(html, 'utf8');
+    const ok =
+      res.status === 200 &&
+      bytes < 210000 &&
+      html.includes('hrefLang="pt"') || html.includes('hreflang="pt"')
+        ? res.status === 200 && bytes < 210000 && html.includes('Hear EN') && html.includes('Hear ES')
+        : false;
+    record(
+      'phase9-lingo-slim-html-and-audio',
+      ok,
+      `status=${res.status} bytes=${bytes} hasAudio=${html.includes('Hear EN')}`,
+    );
+  }
+
+  // 42. Phase 9: Felt Lab AEO/FAQ/Speakable + Clamped Meta Description + Embed 5-Spot Widget
+  {
+    const [feltRes, embRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/felt-lab`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/embed/poker-academy-spot`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' },
+      }),
+    ]);
+    const feltHtml = await feltRes.text();
+    const embHtml = await embRes.text();
+    const descMatch = feltHtml.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i);
+    const descLen = descMatch ? descMatch[1].length : 0;
+    const ok =
+      feltRes.status === 200 &&
+      descLen > 80 &&
+      descLen <= 160 &&
+      feltHtml.includes('id="felt-lab-aeo-summary"') &&
+      feltHtml.includes('"@type":"FAQPage"') &&
+      feltHtml.includes('SpeakableSpecification') &&
+      embRes.status === 200 &&
+      embHtml.includes('Copy Free Embed Code') &&
+      embHtml.includes('Spot 5');
+    record(
+      'phase9-felt-lab-aeo-and-5spot-embed',
+      ok,
+      `felt=${feltRes.status} descLen=${descLen} embed=${embRes.status} hasSpot5=${embHtml.includes('Spot 5')}`,
+    );
+  }
+
+  // 43. Phase 9: AI Feed Parity (llms-full.txt, ai-facts.json, knowledge-graph) + Hub Edge Caching
+  {
+    const [llmsRes, factsRes, kgRes, vidRes, lobbyRes] = await Promise.all([
+      fetchImpl(`${origin}/llms-full.txt`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/.well-known/ai-facts.json`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/api/ai/knowledge-graph`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/hub/video-library`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' } }),
+      fetchImpl(`${origin}/hub/poker-near-me/lobby`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' } }),
+    ]);
+    const llms = await llmsRes.text();
+    const facts = await factsRes.text();
+    const kg = await kgRes.text();
+    const vidCc = vidRes.headers.get('cache-control') || '';
+    const lobbyCc = lobbyRes.headers.get('cache-control') || '';
+    const ok =
+      llmsRes.status === 200 &&
+      llms.includes('/hub/poker-academy/lingo') &&
+      llms.includes('/api/ai/poker-academy') &&
+      factsRes.status === 200 &&
+      facts.includes('pokerAcademyLingoUrl') &&
+      facts.includes('/api/ai/poker-academy') &&
+      kgRes.status === 200 &&
+      kg.includes('/hub/poker-academy/lingo') &&
+      kg.includes('/api/ai/poker-academy') &&
+      vidRes.status === 200 &&
+      vidCc.includes('public') &&
+      lobbyRes.status === 200 &&
+      lobbyCc.includes('public');
+    record(
+      'phase9-ai-feed-parity-and-hub-edge-cache',
+      ok,
+      `llms=${llmsRes.status} facts=${factsRes.status} kg=${kgRes.status} vidCc=${vidCc.slice(0, 20)} lobbyCc=${lobbyCc.slice(0, 20)}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

@@ -18,23 +18,57 @@ import { POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS } from '../../src/lib/seo/pokerAcade
 
 export async function getServerSideProps({ res }) {
   setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
+  const problems = POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS.map((prob, pIdx) => {
+    const rawOptions = [
+      { text: prob.acceptedAnswer, isCorrect: true },
+      ...(prob.distractors || []).map((d) => ({ text: d, isCorrect: false })),
+    ];
+    const shift = (pIdx + 1) % rawOptions.length;
+    const rotated = rawOptions.slice(shift).concat(rawOptions.slice(0, shift));
+    return {
+      id: prob.id,
+      phaseLabel: prob.phaseLabel,
+      question: prob.question,
+      options: rotated,
+    };
+  });
   return {
     props: {
-      problems: POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS.slice(0, 3),
+      problems,
     },
   };
 }
 
+const EMBED_SNIPPET =
+  '<iframe src="https://smarter.poker/embed/poker-academy-spot" title="Smarter.Poker Free Poker Academy Spot Check" width="100%" height="620" style="border:0;border-radius:8px;overflow:hidden;" loading="lazy"></iframe>';
+
 export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
   const [selected, setSelected] = useState({});
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
 
   const answeredCount = problems.filter((p) => Object.prototype.hasOwnProperty.call(selected, p.id)).length;
-  const correctCount = problems.filter((p) => selected[p.id] === 0).length;
+  const correctCount = problems.filter((p) => {
+    const idx = selected[p.id];
+    return idx !== undefined && Boolean(p.options?.[idx]?.isCorrect);
+  }).length;
+
+  const handleCopyEmbed = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(EMBED_SNIPPET).then(() => {
+        setCopiedEmbed(true);
+        window.setTimeout(() => setCopiedEmbed(false), 2400);
+      }).catch(() => {});
+    }
+  };
 
   return (
     <>
       <Head>
         <title>Free Poker Academy Spot Trainer | Smarter.Poker</title>
+        <meta
+          name="description"
+          content="Interactive 5-Spot Texas Holdem Mini-Trainer Widget From Smarter.Poker Free Zero-To-Hero Poker Academy. Zero Cookies, Free To Embed."
+        />
         <meta name="robots" content="noindex, follow" />
         <link rel="canonical" href="https://smarter.poker/hub/poker-academy" />
       </Head>
@@ -93,7 +127,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
 
         <div style={{ display: 'grid', gap: 12 }}>
           {problems.map((prob, pIdx) => {
-            const options = [prob.acceptedAnswer, ...(prob.distractors || [])];
+            const options = prob.options || [];
             const chosen = selected[prob.id];
             const hasAnswered = chosen !== undefined;
             return (
@@ -117,7 +151,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                 <div style={{ display: 'grid', gap: 6 }}>
                   {options.map((opt, idx) => {
                     const isPicked = chosen === idx;
-                    const isWinner = idx === 0;
+                    const isWinner = Boolean(opt.isCorrect);
                     let border = '1px solid rgba(148, 163, 184, 0.25)';
                     let bg = '#06101F';
                     if (hasAnswered && isWinner) {
@@ -129,7 +163,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                     }
                     return (
                       <button
-                        key={opt}
+                        key={opt.text}
                         type="button"
                         onClick={() => setSelected((prev) => ({ ...prev, [prob.id]: idx }))}
                         style={{
@@ -146,7 +180,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                           lineHeight: 1.4,
                         }}
                       >
-                        {opt}
+                        {opt.text}
                       </button>
                     );
                   })}
@@ -169,9 +203,47 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
             color: '#CBD5E1',
           }}
         >
-          <span>
-            Score: <strong>{correctCount}</strong> / {problems.length} ({answeredCount} Answered)
-          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            <span>
+              Score: <strong>{correctCount}</strong> / {problems.length} ({answeredCount} Answered)
+            </span>
+            {answeredCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelected({})}
+                style={{
+                  minHeight: 36,
+                  padding: '0 10px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(148, 163, 184, 0.3)',
+                  background: '#06101F',
+                  color: '#E2E8F0',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Reset Quiz
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyEmbed}
+              style={{
+                minHeight: 36,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                color: '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {copiedEmbed ? 'Embed Code Copied' : 'Copy Free Embed Code'}
+            </button>
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a
               href="https://smarter.poker/hub/training/academy/felt-lab"

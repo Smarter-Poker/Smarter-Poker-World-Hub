@@ -14,11 +14,11 @@
     "dependencyFiles": 637,
     "componentFiles": 163,
     "hookFiles": 17,
-    "ctas": 1243,
+    "ctas": 1246,
     "dialogs": 47,
     "persistenceFiles": 143,
     "realtimeFiles": 8,
-    "tests": 284,
+    "tests": 285,
     "markerCandidates": 499,
     "possibleUnwiredFunctions": 853,
     "routeStateCells": 816,
@@ -1098,7 +1098,7 @@
         "success": true,
         "authExpiry": true
       },
-      "ctaCount": 6,
+      "ctaCount": 9,
       "dialogCount": 1,
       "apiReferences": [
         "/api/training/academy/progress"
@@ -5231,6 +5231,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5340,6 +5341,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5444,6 +5446,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5532,6 +5535,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5631,6 +5635,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5740,6 +5745,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5820,6 +5826,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5906,6 +5913,7 @@
             "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -5975,6 +5983,7 @@
         "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-hub-connection-hardening.test.mjs",
+        "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
         "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
@@ -7331,6 +7340,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7376,6 +7386,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7425,6 +7436,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7454,6 +7466,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7502,6 +7515,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7560,6 +7574,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7581,6 +7596,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7609,6 +7625,7 @@
             "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
             "__tests__/training-phase6-public-certificate.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
+            "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
             "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
             "e2e/training-poker-academy-mobile-webkit.spec.ts",
             "e2e/training-poker-academy.spec.ts"
@@ -7623,6 +7640,7 @@
         "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
         "__tests__/training-phase6-public-certificate.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
         "e2e/033-academy-felt-lab-mobile-first-step.spec.ts",
         "e2e/training-poker-academy-mobile-webkit.spec.ts",
         "e2e/training-poker-academy.spec.ts"
@@ -45149,6 +45167,36 @@
           "type": "button",
           "disabled": null,
           "wiring": "handler"
+        },
+        {
+          "element": "link",
+          "name": "Open Full 20-Course Poker Academy",
+          "line": 178,
+          "handler": null,
+          "destination": "/hub/poker-academy",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "Bilingual Poker Lingo Dictionary",
+          "line": 181,
+          "handler": null,
+          "destination": "/hub/poker-academy/lingo",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "Free Poker Odds Calculator",
+          "line": 184,
+          "handler": null,
+          "destination": "/tools/odds-calculator",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
         }
       ],
       "dialogs": {
@@ -45193,7 +45241,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 179,
+          "line": 223,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106202,7 +106250,7 @@
         },
         {
           "name": "buildPokerAcademyLingoJsonLd",
-          "line": 798,
+          "line": 872,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106210,7 +106258,7 @@
         },
         {
           "name": "renderPokerAcademyLingoMarkdown",
-          "line": 882,
+          "line": 956,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106218,7 +106266,7 @@
         },
         {
           "name": "renderPokerAcademyMarkdown",
-          "line": 917,
+          "line": 991,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106226,7 +106274,7 @@
         },
         {
           "name": "renderPokerAcademyFeltLabMarkdown",
-          "line": 988,
+          "line": 1062,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106234,7 +106282,7 @@
         },
         {
           "name": "renderPokerAcademyCourseMarkdown",
-          "line": 1007,
+          "line": 1081,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -131827,6 +131875,7 @@
     "__tests__/world-command-navigation-state.test.mjs",
     "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
     "__tests__/world-hub-connection-hardening.test.mjs",
+    "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
     "__tests__/world-menu-mobile-phase3.test.mjs",
     "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
     "e2e/014-cron-health.spec.ts",
@@ -134132,6 +134181,45 @@
       "type": "button",
       "disabled": null,
       "wiring": "handler",
+      "effectRef": "pages/hub/training/academy/felt-lab.js"
+    },
+    {
+      "id": "pages/hub/training/academy/felt-lab.js:178:7",
+      "file": "pages/hub/training/academy/felt-lab.js",
+      "element": "link",
+      "name": "Open Full 20-Course Poker Academy",
+      "line": 178,
+      "handler": null,
+      "destination": "/hub/poker-academy",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "pages/hub/training/academy/felt-lab.js"
+    },
+    {
+      "id": "pages/hub/training/academy/felt-lab.js:181:8",
+      "file": "pages/hub/training/academy/felt-lab.js",
+      "element": "link",
+      "name": "Bilingual Poker Lingo Dictionary",
+      "line": 181,
+      "handler": null,
+      "destination": "/hub/poker-academy/lingo",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "pages/hub/training/academy/felt-lab.js"
+    },
+    {
+      "id": "pages/hub/training/academy/felt-lab.js:184:9",
+      "file": "pages/hub/training/academy/felt-lab.js",
+      "element": "link",
+      "name": "Free Poker Odds Calculator",
+      "line": 184,
+      "handler": null,
+      "destination": "/tools/odds-calculator",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
@@ -157846,7 +157934,8 @@
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
-        "__tests__/training-poker-academy.law.test.mjs"
+        "__tests__/training-poker-academy.law.test.mjs",
+        "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs"
       ]
     },
     {
@@ -183581,7 +183670,8 @@
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
-        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+        "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs"
       ]
     },
     {
@@ -187958,7 +188048,8 @@
       "realtime": [],
       "tests": [
         "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
-        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
+        "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
+        "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs"
       ]
     },
     {
@@ -196694,7 +196785,7 @@
       {
         "file": "pages/hub/training/academy/felt-lab.js",
         "name": "getServerSideProps",
-        "line": 179,
+        "line": 223,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204757,13 +204848,14 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
           "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyLingoJsonLd",
-        "line": 798,
+        "line": 872,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204773,14 +204865,13 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
-          "pages/api/ai/knowledge-graph.js",
-          "pages/hub/poker-academy/lingo.js"
+          "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyLingoMarkdown",
-        "line": 882,
+        "line": 956,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204796,7 +204887,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 917,
+        "line": 991,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204811,7 +204902,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 988,
+        "line": 1062,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204826,7 +204917,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 1007,
+        "line": 1081,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215766,7 +215857,7 @@
       {
         "file": "pages/hub/training/academy/felt-lab.js",
         "name": "getServerSideProps",
-        "line": 179,
+        "line": 223,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223829,13 +223920,14 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs",
           "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyLingoJsonLd",
-        "line": 798,
+        "line": 872,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223845,14 +223937,13 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
-          "pages/api/ai/knowledge-graph.js",
-          "pages/hub/poker-academy/lingo.js"
+          "pages/api/ai/knowledge-graph.js"
         ]
       },
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyLingoMarkdown",
-        "line": 882,
+        "line": 956,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223868,7 +223959,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 917,
+        "line": 991,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223883,7 +223974,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 988,
+        "line": 1062,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223898,7 +223989,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 1007,
+        "line": 1081,
         "references": 1,
         "exported": true,
         "defaultExport": false,

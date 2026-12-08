@@ -1422,6 +1422,25 @@ const nextConfig = {
           },
         ],
       },
+      // Edge cache high-traffic public directory hubs for faster TTFB and Googlebot crawl efficiency
+      {
+        source: '/hub/video-library',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      },
+      {
+        source: '/hub/poker-near-me/lobby',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      },
       // [Webmaster Calculator Embeds] Public poker calculators under /tools/*
       // are designed to be embedded via <iframe> on external blogs, forums,
       // cardroom websites, and educational portals (see /tools/embeds).
@@ -1743,6 +1762,62 @@ const nextConfig = {
       {
         source: '/hub/series/5001340.md',
         destination: '/hub/poker-series.md',
+        permanent: true,
+      },
+      // High-intent vanity & AI-guessed entry URLs -> canonical Academy, Lingo, Felt Lab, and Rules hubs
+      {
+        source: '/poker-academy',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/academy',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/free-poker-course',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn-poker',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn/poker',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn/texas-holdem',
+        destination: '/rules/texas-holdem',
+        permanent: true,
+      },
+      {
+        source: '/learn/omaha',
+        destination: '/games/pot-limit-omaha',
+        permanent: true,
+      },
+      {
+        source: '/learn/pot-limit-omaha',
+        destination: '/games/pot-limit-omaha',
+        permanent: true,
+      },
+      {
+        source: '/poker-lingo',
+        destination: '/hub/poker-academy/lingo',
+        permanent: true,
+      },
+      {
+        source: '/poker-dictionary',
+        destination: '/hub/poker-academy/lingo',
+        permanent: true,
+      },
+      {
+        source: '/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
         permanent: true,
       },
       // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
