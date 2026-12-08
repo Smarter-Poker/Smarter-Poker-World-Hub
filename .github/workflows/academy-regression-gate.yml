@@ -125,6 +125,7 @@ jobs:
           __tests__/academy-es-phase3.test.mjs
           __tests__/academy-es-phase4.test.mjs
           __tests__/academy-es-phase5.test.mjs
+          __tests__/academy-spanish-course.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs

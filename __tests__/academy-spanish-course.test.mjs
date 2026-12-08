@@ -264,9 +264,13 @@ function proseProblems(en, es, where) {
   if (typeof es !== 'string' || !es.trim()) return [`${where}: missing or blank`];
   if (/[–—]/.test(es)) problems.push(`${where}: em or en dash`);
   if (/\p{Extended_Pictographic}/u.test(es.replace(/[♠♥♦♣]/g, ''))) problems.push(`${where}: emoji`);
-  if (/\bbots?\b/i.test(es)) problems.push(`${where}: says bot`);
+  // Unicode-aware: "botón" (the dealer button) is not the forbidden word.
+  if (/(?<![\p{L}])bots?(?![\p{L}])/iu.test(es)) problems.push(`${where}: says bot`);
   for (const token of en.match(CARD_TOKEN) || []) if (!es.includes(token)) problems.push(`${where}: card ${token} missing`);
-  for (const token of en.match(CARD_CODE) || []) if (!es.includes(token)) problems.push(`${where}: card code ${token} missing`);
+  // A chip denomination written "(5s)" is a plural number, not the five of spades,
+  // nor is "red 5s" (a stack of chips); and "As" counts as the ace of spades
+  // only beside another card code ("As 5h"), never as the English word.
+  for (const token of en.replace(/\((?:10|[2-9])s\)/g, '').replace(/(?<!\b(?:10|[AKQJT2-9])[shdc][ ,]{1,2})\bAs\b(?![ ,]{1,2}(?:10|[AKQJT2-9])[shdc]\b)/g, '').replace(/\b(red|green|black|white|blue|pink|yellow|of) (?:10|[2-9])s\b/gi, '$1').match(CARD_CODE) || []) if (!es.includes(token)) problems.push(`${where}: card code ${token} missing`);
   const numbers = new Set((es.match(NUMBER) || []).map((n) => n.replace(/,/g, '.')));
   for (const n of en.match(NUMBER) || []) if (!numbers.has(n.replace(/,/g, '.'))) problems.push(`${where}: number ${n} missing`);
   return problems;
