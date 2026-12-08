@@ -57,6 +57,12 @@ import {
   creditTestedOutLessons, loadReaderEnrollment, loadReaderOrder, outOfOrder, testOutEligibility,
 } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
+// The Spanish question text is loaded only for a lang=es request.
+function loadCourseLanguageKit(deps) {
+  return deps.courseLanguageKit ? Promise.resolve(deps.courseLanguageKit)
+    : import('../../../../src/content/academy/es/assessmentLanguage.mjs');
+}
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -116,6 +122,19 @@ export function createAcademyGradeHandler(deps = {}) {
       return res.status(409).json({ success: false, code: 'ACADEMY_READER_ACCOUNT_CHANGED',
         error: 'Reopen this assessment under the current account.' });
     }
+    // lang=es returns Spanish prompts, options, captions and explanations in
+    // the graded results. The stored attempt and the grading stay English and
+    // id-based; nothing here changes what is correct.
+    const lang = typeof body.lang === 'string' && body.lang.trim().toLowerCase() === 'es' ? 'es' : 'en';
+    const forLearner = async (gradedPayload) => {
+      if (lang !== 'es') return gradedPayload;
+      try {
+        const kit = await loadCourseLanguageKit(deps);
+        return kit.localizeGradedPayload(gradedPayload, lang, await kit.loadSpanishQuestions());
+      } catch {
+        return gradedPayload; // Spanish text unavailable: the results read in English.
+      }
+    };
     const assessmentType = String(body.assessmentType || body.type || '').trim();
     const rawTargetId = String(body.targetId || assessmentType).trim();
     const targetId = assessmentType === 'capstone' ? CAPSTONE_EXAM.id :
@@ -250,7 +269,7 @@ export function createAcademyGradeHandler(deps = {}) {
       if (!unfinishedAward) {
         const progress = await (deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot)(supabase, user.id);
         return res.status(200).json({ success: true, authority: ACADEMY_PROVENANCE.authority,
-          attemptId: recordedPass.id, graded, placementResult: null, milestoneAwarded: null,
+          attemptId: recordedPass.id, graded: await forLearner(graded), placementResult: null, milestoneAwarded: null,
           testedOutLessonIds: [], progress });
       }
     }
@@ -642,7 +661,7 @@ export function createAcademyGradeHandler(deps = {}) {
       success: true,
       authority: ACADEMY_PROVENANCE.authority,
       attemptId: attemptRow?.id || null,
-      graded: gradedForLearner,
+      graded: await forLearner(gradedForLearner),
       placementResult,
       milestoneAwarded,
       rewardsAwarded,

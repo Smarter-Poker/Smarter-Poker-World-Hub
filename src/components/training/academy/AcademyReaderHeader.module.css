@@ -17,6 +17,11 @@
 }
 .home { color: #e6f4fc; font-size: 1rem; font-weight: 750; }
 .toggle { color: #a8d6ef; background: transparent; border: 0; font: inherit; cursor: pointer; }
+.language {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 4px 2px;
+}
 .dialog {
   composes: readable legacyText from './AcademyMobileType.module.css';
   box-sizing: border-box;

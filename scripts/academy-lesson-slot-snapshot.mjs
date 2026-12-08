@@ -55,9 +55,13 @@ function practiceTable(source) {
 // Every conditional block under "Practice Tools" in LessonCanvas.jsx, as
 // [condition source, what it renders].
 function canvasConditions(source) {
-  const start = source.indexOf('<summary>Practice Tools</summary>');
+  // The summaries read their words from es/readerUi.mjs since the Spanish
+  // course; older trees wrote them inline. Either marker opens the region.
+  const marker = (...options) => options.map((text) => source.indexOf(text)).find((index) => index >= 0) ?? -1;
+  const start = marker('<summary>Practice Tools</summary>', '<summary>{ui.practiceTools}</summary>');
   // The tools disclosure ends where the notes disclosure begins.
-  const end = source.indexOf('Review Tips & My Notes', start);
+  const reviewNotes = ['Review Tips & My Notes', 'ui.reviewTipsNotes'].map((text) => source.indexOf(text, start)).filter((index) => index >= 0);
+  const end = reviewNotes.length ? Math.min(...reviewNotes) : -1;
   const region = source.slice(start, end);
   const found = [];
   const re = /\{([^{}]*?(?:\blessonId\b|\bpracticeTools\b|\blessonHas|\bfirstTable)[^{}]*?)\s(&&|\?)\s*\(?\s*</g;

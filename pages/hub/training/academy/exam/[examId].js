@@ -64,6 +64,9 @@ import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
 import { academyScrollBehavior } from '../../../../../src/components/training/academy/reducedMotion.mjs';
+import { useCourseLanguage } from '../../../../../src/lib/academy/useCourseLanguage';
+import { academyUi } from '../../../../../src/content/academy/es/readerUi.mjs';
+import { relabelQuestions } from '../../../../../src/content/academy/es/overlay.mjs';
 
 const GraduationCertificateCard = dynamic(
   () => import('../../../../../src/components/training/academy/GraduationCertificateCard'),
@@ -197,7 +200,7 @@ function resolveAssessmentKind(examId, mode = '') {
   return null;
 }
 
-function QuestionVisual({ visual, deckStyle, fourColorDeck }) {
+function QuestionVisual({ visual, deckStyle, fourColorDeck, ui = academyUi('en') }) {
   if (!visual) return null;
   const activeDeckStyle = deckStyle || (fourColorDeck === false ? '2color' : '4color');
   const renderRow = (codes, label) =>
@@ -230,14 +233,14 @@ function QuestionVisual({ visual, deckStyle, fourColorDeck }) {
         alignItems: 'center',
       }}
     >
-      {renderRow(visual.heroCards, 'Hero Hand')}
-      {renderRow(visual.board, 'Board')}
-      {renderRow(visual.villainCards, 'Opponent Hand')}
+      {renderRow(visual.heroCards, ui.heroHand)}
+      {renderRow(visual.board, ui.board)}
+      {renderRow(visual.villainCards, ui.opponentHand)}
       {(visual.pot != null || visual.bet != null || visual.heroPosition || visual.caption) && (
         <div style={{ fontSize: 12.5, color: '#CBD5E1', display: 'grid', gap: 3 }}>
-          {visual.heroPosition && <div><strong>Position:</strong> {visual.heroPosition}</div>}
-          {visual.pot != null && <div><strong>Pot:</strong> {visual.pot}</div>}
-          {visual.bet != null && <div><strong>Facing Bet:</strong> {visual.bet}</div>}
+          {visual.heroPosition && <div><strong>{ui.position}</strong> {visual.heroPosition}</div>}
+          {visual.pot != null && <div><strong>{ui.pot}</strong> {visual.pot}</div>}
+          {visual.bet != null && <div><strong>{ui.facingBet}</strong> {visual.bet}</div>}
           {visual.caption && <div style={{ color: '#94A3B8' }}>{visual.caption}</div>}
         </div>
       )}
@@ -249,6 +252,12 @@ export default function AcademyExamPage() {
   const router = useRouter();
   const [prefs] = useAcademyPrefs();
   const activeDeckStyle = resolveAcademyDeckStyle(prefs);
+  // Course language for prompts, options and graded explanations. Grading is
+  // by question id, version and option id, so switching never changes a score.
+  const [courseLang, setCourseLang] = useCourseLanguage(router);
+  const ui = academyUi(courseLang);
+  const courseLangRef = useRef(courseLang);
+  courseLangRef.current = courseLang;
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
   const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
   const resolved = resolveAssessmentKind(examId, queryMode);
@@ -324,7 +333,7 @@ export default function AcademyExamPage() {
     setNeedsSignIn(false);
     setLoading(true);
 
-    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}&lang=${courseLangRef.current}`)
       .then(async (res) => {
         if (res.status === 401) {
           if (active) setNeedsSignIn(true);
@@ -340,7 +349,7 @@ export default function AcademyExamPage() {
             const response = await authedFetch('/api/training/academy/grade', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ assessmentType: resolved.type, targetId: resolved.targetId,
-                expectedUserId: user.id, restoreRecordedPass: true }),
+                expectedUserId: user.id, restoreRecordedPass: true, lang: courseLangRef.current }),
             });
             const restored = await response.json();
             if (!active || getAuthUser()?.id !== user.id) return;
@@ -399,6 +408,27 @@ export default function AcademyExamPage() {
     const firstUnanswered = questions.findIndex(q => !answers[q.id]);
     if (index >= 0 && (assessment.passedBefore || firstUnanswered < 0 || index <= firstUnanswered)) setFocusIdx(index);
   }, [assessment, requestedQuestion, answers]);
+
+  // A language switch with questions on screen fetches the same questions in
+  // the new language and swaps only their text: order, answers, flags and the
+  // draft stay as they are.
+  const assessmentLang = assessment?.lang || 'en';
+  const assessmentOwner = assessment?.ownerId;
+  useEffect(() => {
+    if (!resolved || !assessmentOwner || gradedPayload || assessmentLang === courseLang) return undefined;
+    let active = true;
+    const request = fetchId.current;
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}&lang=${courseLang}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!active || fetchId.current !== request || !data?.success || getAuthUser()?.id !== assessmentOwner) return;
+        setAssessment(current => (current && current.ownerId === assessmentOwner
+          ? { ...current, lang: data.lang || courseLang, questions: relabelQuestions(current.questions, data.questions) }
+          : current));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [courseLang, assessmentLang, assessmentOwner, gradedPayload, resolved?.type, resolved?.targetId]);
 
   const reviewingPassed = Boolean(assessment?.passedBefore && (enteredFromNext ||
     (requestedQuestion && assessment.questions.some(q => q.id === requestedQuestion))));
@@ -566,6 +596,7 @@ export default function AcademyExamPage() {
           targetId: resolved.targetId,
           bankVersion: assessment.bankVersion,
           submissionId: assessment.submissionId,
+          lang: courseLang,
           answers: questions.map(q => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: answers[q.id] })),
         }),
       });
@@ -636,11 +667,11 @@ export default function AcademyExamPage() {
 
       <HubPageShell className="training" maxWidth={760} header={null}>
         <main id="main" data-training-authority={ACADEMY_PROVENANCE.authority} className={`smarterdesign ${styles.page} ${styles.resultPage}`}>
-          <AcademyReaderHeader>
-            <p>Choose One Answer Before Moving To The Next Question. Previous Lets You Change An Earlier Answer.</p>
+          <AcademyReaderHeader courseLang={courseLang} onCourseLangChange={setCourseLang}>
+            <p>{ui.examHelp}</p>
             {activeQuestion && !gradedPayload && !lockedNext && <button type="button" className="sd-button"
               aria-pressed={flaggedIds.has(activeQuestion.id)} onClick={() => toggleFlag(activeQuestion.id)}>
-              <Flag size={15} aria-hidden="true" /> {flaggedIds.has(activeQuestion.id) ? 'Flagged' : 'Flag For Review'}
+              <Flag size={15} aria-hidden="true" /> {flaggedIds.has(activeQuestion.id) ? ui.flagged : ui.flagForReview}
             </button>}
             <AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} />
           </AcademyReaderHeader>
@@ -671,7 +702,7 @@ export default function AcademyExamPage() {
           {loading && (
             <div role="status" className={`sd-panel ${styles.status}`}>
               <Loader2 size={26} aria-hidden="true" />
-              <p>Loading Server-Verified Assessment...</p>
+              <p>{ui.loadingAssessment}</p>
             </div>
           )}
 
@@ -766,7 +797,7 @@ export default function AcademyExamPage() {
                   <h1 style={{ margin: 0 }}>
                     {isTestOut
                       ? (gradedPayload.graded.passed ? 'Course Tested Out' : 'Keep Reading This Course')
-                      : (gradedPayload.graded.passed ? 'Assessment Passed' : 'Review And Try Again')}
+                      : (gradedPayload.graded.passed ? ui.assessmentPassed : ui.reviewTryAgain)}
                   </h1>
                 </div>
                 {isTestOut && <p data-academy-testout-result style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: '#CBD5E1' }}>
@@ -860,7 +891,7 @@ export default function AcademyExamPage() {
               </div>}
 
               {(gradedPayload.graded.results.length > 0 || conceptBreakdown.length > 0) && <details className={styles.review}>
-                <summary>{gradedPayload.graded.results.length > 0 ? 'Detailed Answer Review' : 'Where To Focus'}</summary>
+                <summary>{gradedPayload.graded.results.length > 0 ? ui.detailedReview : ui.whereToFocus}</summary>
               {/* Concept-Mastery Breakdown Card */}
               {conceptBreakdown.length > 0 && (
                 <div className="sd-panel"
@@ -1046,14 +1077,14 @@ export default function AcademyExamPage() {
                       <details><summary style={{ minHeight: 44, alignContent: 'center' }}>Question Help</summary><AcademySpotReport label={r.questionId} href={`/hub/training/academy/exam/${examId}?question=${r.questionId}`} excerpt={r.prompt} /></details>
                       <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
                         <div>
-                          <strong>Your Answer:</strong>{' '}
+                          <strong>{ui.yourAnswer}</strong>{' '}
                           <span data-chosen-answer style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
-                            {chosenOpt?.label || 'Unanswered'}
+                            {chosenOpt?.label || ui.unanswered}
                           </span>
                         </div>
                         {!r.isCorrect && (
                           <div>
-                            <strong>Best Answer:</strong>{' '}
+                            <strong>{ui.bestAnswer}</strong>{' '}
                             <span data-best-answer style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
                           </div>
                         )}
@@ -1102,14 +1133,14 @@ export default function AcademyExamPage() {
           )}
 
           {!loading && !needsSignIn && !gradedPayload && !lockedNext && !testOutClosed && activeQuestion && (
-            <article className={reader.reader} aria-label="Assessment">
+            <article className={reader.reader} aria-label="Assessment" lang={assessment.lang === 'es' ? 'es' : 'en'}>
               <section className={reader.screen} aria-labelledby="exam-question">
-                <p className={reader.number}>{assessment.title} · Question {focusIdx + 1} Of {questions.length}</p>
+                <p className={reader.number}>{ui.questionCounter(assessment.title, focusIdx + 1, questions.length)}</p>
                 {isTestOut && focusIdx === 0 && <p data-academy-testout-intro style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: '#BAE6FD' }}>
-                  Already Know This Course? Score {assessment.passThreshold}% Or Higher To Skip Its Lessons. You Get One Try, And A Miss Costs Nothing.
+                  {ui.testOutIntro(assessment.passThreshold)}
                 </p>}
                 <h1 id="exam-question" ref={questionHeading} tabIndex={-1}>{activeQuestion.prompt}</h1>
-                <QuestionVisual visual={activeQuestion.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} />
+                <QuestionVisual visual={activeQuestion.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} ui={ui} />
                 <div className={reader.answers} role="group" aria-labelledby="exam-question">
                   {activeQuestion.options.map(opt => (
                     <button key={opt.id} type="button" data-training-raw-control="true"
@@ -1124,17 +1155,17 @@ export default function AcademyExamPage() {
                 </div>
                 {error && <p role="alert" className={reader.feedback}>{error}</p>}
               </section>
-              <nav className={reader.turns} aria-label="Assessment pages">
+              <nav className={reader.turns} aria-label={ui.assessmentPages}>
                 <button type="button" data-training-raw-control="true" disabled={submitting || (focusIdx === 0 && !assessment.previousHref)}
-                  aria-label={focusIdx === 0 ? 'Previous Page' : 'Previous Question'}
+                  aria-label={focusIdx === 0 ? ui.previousPage : ui.previousQuestion}
                   onClick={previousQuestion}>
-                  <ArrowLeft size={16} aria-hidden="true" /> Previous
+                  <ArrowLeft size={16} aria-hidden="true" /> {ui.previous}
                 </button>
                 <button type="button" data-training-raw-control="true" disabled={submitting || (!answers[activeQuestion.id] && !reviewingPassed)}
-                  aria-label={focusIdx + 1 < questions.length ? 'Next Question' : reviewingPassed ? 'Next, Continue' : 'Next, Submit Answers'}
+                  aria-label={focusIdx + 1 < questions.length ? ui.nextQuestion : reviewingPassed ? ui.nextContinue : ui.nextSubmit}
                   aria-busy={submitting || undefined}
                   onClick={nextQuestion}>
-                  Next <ArrowRight size={16} aria-hidden="true" />
+                  {ui.next} <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </nav>
             </article>

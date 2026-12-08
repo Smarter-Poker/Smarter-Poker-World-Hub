@@ -320,8 +320,10 @@ test('the reader opens directly on teaching and keeps lesson-specific practice a
   for (const topic of ['meet-the-cards', 'how-a-hand-is-won', 'count-your-chips', 'choose-a-game-format', 'read-a-stack']) {
     assert.ok(practice.includes(`'${topic}': {`), `${topic} needs its own focused practice sequence`);
   }
-  assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
-  assert.match(practice, /Practice Complete/);
+  // Practice words come from es/readerUi.mjs ('Example N Of M' and
+  // 'Practice Complete...' in English, pinned in academy-spanish-course.test.mjs).
+  assert.match(practice, /ui\.exampleCounter\(roundIndex \+ 1, lesson\.rounds\.length\)/);
+  assert.match(practice, /ui\.practiceComplete/);
 });
 
 test('lingo lexicon has 100+ distinct terms and every linked glossarySlug resolves', () => {
@@ -575,7 +577,7 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
   const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(lessonCanvas, /speechSynthesis/);
   assert.match(lessonCanvas, /setSelectedQuickIdx\(null\)/);
-  assert.match(lessonCanvas, /Listen To Lesson/);
+  assert.match(lessonCanvas, /ui\.listenLesson/);
 
   // 3. Command Center wires 30-Day Calendar Strip & 120-Term Lingo Vault modal
   const academyIndex = read('pages/hub/training/academy/index.js');
@@ -591,7 +593,7 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
 
   // 5. Exam Runner has a single answer-gated pager and a continuation after grading
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
-  assert.match(examPage, /aria-label="Assessment pages"/);
+  assert.match(examPage, /aria-label=\{ui\.assessmentPages\}/); // 'Assessment pages' in English (es/readerUi.mjs)
   assert.doesNotMatch(examPage, /Jump To A Question|All Questions Mode|setFocusMode/);
   assert.match(examPage, /nextStepLink/);
   assert.match(examPage, /disabled=\{submitting \|\| \(!answers\[activeQuestion\.id\] && !reviewingPassed\)\}/);

@@ -305,7 +305,7 @@ test('the drills rely only on what the Phase 3 lessons teach', () => {
 test('LessonCanvas renders the sequences on their lessons and nowhere they do not belong', () => {
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(canvas, /import \{ lessonHasBeginnerPractice \} from '\.\/beginnerPracticeLessons\.mjs'/);
-  assert.match(canvas, /\{lessonHasBeginnerPractice\(lessonId\) \? \(\s*<>\s*<AcademyWidgetErrorBoundary label="Beginner Practice">\s*<AcademyBeginnerPractice lessonId=\{lessonId\} \/>/);
+  assert.match(canvas, /\{lessonHasBeginnerPractice\(lessonId\) \? \(\s*<>\s*<AcademyWidgetErrorBoundary label="Beginner Practice">\s*<AcademyBeginnerPractice lessonId=\{lessonId\} lang=\{courseLang\} \/>/);
   for (const id of PHASE3_PRACTICE_LESSON_IDS) assert.equal(lessonHasBeginnerPractice(id), true, id);
   for (const lesson of ALL_LESSONS) {
     if (lesson.id.startsWith('lesson-3-') && !PHASE3_PRACTICE_LESSON_IDS.includes(lesson.id)) {

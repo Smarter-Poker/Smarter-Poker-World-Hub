@@ -119,7 +119,9 @@ test('no Academy file draws TableCard or a card image without the shared name bu
 test('answer options are buttons with aria-pressed and a shape marker, and verdicts are announced', () => {
   const canvas = read(A + 'LessonCanvas.jsx');
   assert.match(canvas, /<div className=\{reader\.answers\} role="group"[\s\S]{0,200}<button[^>]*?type="button"[\s\S]{0,120}aria-pressed=\{index === choice\}/);
-  assert.match(canvas, /\{index === answer \? 'Correct' : 'Not This One'\}/, 'the chosen option names its outcome in words');
+  // Interface words come from es/readerUi.mjs (English values pinned in
+  // academy-spanish-course.test.mjs): 'Correct' / 'Not This One'.
+  assert.match(canvas, /\{index === answer \? ui\.correct : ui\.notThisOne\}/, 'the chosen option names its outcome in words');
   assert.match(canvas, /choice !== null && <p role="status" aria-live="polite"/);
   const readerCss = read(A + 'LessonReader.module.css');
   assert.match(readerCss, /\.answers button::before \{[^}]*border-radius: 50%/, 'radio-style marker on every option');
@@ -133,7 +135,7 @@ test('answer options are buttons with aria-pressed and a shape marker, and verdi
 
   const practice = read(A + 'AcademyBeginnerPractice.jsx');
   assert.match(practice, /aria-pressed=\{isSelected\}[\s\S]{0,700}<AcademyChoiceMark selected=\{isSelected\} \/>/);
-  assert.match(practice, /role="status" aria-live="polite"[\s\S]{0,300}\{correct \? 'Correct\. ' : 'Not Quite\. '\}/);
+  assert.match(practice, /role="status" aria-live="polite"[\s\S]{0,300}\{correct \? ui\.correctLead : ui\.notQuite\}/);
 
   const vault = read(A + 'MistakeVaultWarmup.jsx');
   assert.match(vault, /aria-pressed=\{selected\}[\s\S]{0,1400}<AcademyChoiceMark selected=\{selected\} \/>/);
@@ -153,12 +155,15 @@ test('answer options are buttons with aria-pressed and a shape marker, and verdi
 
 test('pager buttons say what they turn and dialogs keep their title, Escape and focus return', () => {
   const canvas = read(A + 'LessonCanvas.jsx');
-  assert.match(canvas, /<nav aria-label="Lesson pages"/);
-  assert.match(canvas, /aria-label=\{pageNumber > 1 \? 'Previous Page' : 'Previous Lesson'\}/);
-  assert.match(canvas, /aria-label=\{isLast \? 'Next, Finish This Lesson' : 'Next Page'\}/);
+  // Pager names come from es/readerUi.mjs; their English values ('Lesson pages',
+  // 'Previous Page', 'Previous Lesson', 'Next, Finish This Lesson', 'Next Page',
+  // 'Previous Question', 'Next Question') are pinned in academy-spanish-course.test.mjs.
+  assert.match(canvas, /<nav aria-label=\{ui\.lessonPages\}/);
+  assert.match(canvas, /aria-label=\{pageNumber > 1 \? ui\.previousPage : ui\.previousLesson\}/);
+  assert.match(canvas, /aria-label=\{isLast \? ui\.nextFinish : ui\.nextPage\}/);
   const exam = read('pages/hub/training/academy/exam/[examId].js');
-  assert.match(exam, /aria-label=\{focusIdx === 0 \? 'Previous Page' : 'Previous Question'\}/);
-  assert.match(exam, /aria-label=\{focusIdx \+ 1 < questions\.length \? 'Next Question'/);
+  assert.match(exam, /aria-label=\{focusIdx === 0 \? ui\.previousPage : ui\.previousQuestion\}/);
+  assert.match(exam, /aria-label=\{focusIdx \+ 1 < questions\.length \? ui\.nextQuestion/);
 
   const cheat = read(A + 'CheatSheetDrawer.jsx');
   assert.match(cheat, /<h2 id="cheat-sheet-drawer-title"/, 'the drawer title is a heading');

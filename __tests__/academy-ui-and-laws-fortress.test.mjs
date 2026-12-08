@@ -179,16 +179,18 @@ test('the lesson presents one teaching screen and one pair of page controls', ()
   assert.match(surface, /<h1\b[^>]*>[\s\S]*?page\.title/);
   assert.doesNotMatch(surface, /<aside\b|<details\b|<AcademyWorkedExample\b|<AcademyBeginnerPractice\b/);
 
-  const pager = surface.match(/<nav\b[^>]*aria-label="Lesson pages"[\s\S]*?<\/nav>/i)?.[0];
+  const pager = surface.match(/<nav\b[^>]*aria-label=\{ui\.lessonPages\}[\s\S]*?<\/nav>/i)?.[0];
   assert.ok(pager);
   assert.equal(surface.match(/<nav\b/g)?.length, 1);
   assert.equal(pager.match(/<button\b/g)?.length, 2);
-  assert.match(pager, /> Previous\s*<\/button>/);
-  assert.match(pager, />\s*Next </);
+  // Pager words come from es/readerUi.mjs ('Previous' / 'Next' in English,
+  // pinned in academy-spanish-course.test.mjs).
+  assert.match(pager, /> \{ui\.previous\}\s*<\/button>/);
+  assert.match(pager, />\s*\{ui\.next\} </);
   assert.match(pager, /onRequestPrevLesson\?\.\('last'\)/);
   assert.match(canvas, /<AcademyLessonCard\s+rank=\{firstCard\.cards\[0\]\[0\]\}\s+suit=\{firstCard\.cards\[0\]\[1\]\}/);
-  assert.match(canvas, /<dt>Rank<\/dt><dd>\{firstCard\.annotations\.rank\}/);
-  assert.match(canvas, /<dt>Suit<\/dt><dd>\{firstCard\.annotations\.suit\}/);
+  assert.match(canvas, /<dt>\{ui\.rank\}<\/dt><dd>\{firstCard\.annotations\.rank\}/);
+  assert.match(canvas, /<dt>\{ui\.suit\}<\/dt><dd>\{firstCard\.annotations\.suit\}/);
   assert.doesNotMatch(canvas, /Previous Idea|Next Idea|Try The Practice|aria-label="Lesson Steps"/);
   assert.match(canvas, /getSuitPalette\(suit,\s*fourColorDeck,\s*false,\s*isColorBlind\)/);
   assert.match(canvas, /palette\.badge/);
