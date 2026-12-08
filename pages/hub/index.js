@@ -22,6 +22,7 @@ const HUB_SCHEMA = hubCollectionSchema({
 });
 import dynamic from 'next/dynamic';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import { getHubSectionBackFallback } from '../../src/orbs/manifest/hubCardSections';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import WelcomePackageNudge from '../../src/components/hub/WelcomePackageNudge';
 import PendingInviteForward from '../../src/components/gates/PendingInviteForward';
@@ -221,6 +222,7 @@ export default function HubPage() {
             <UniversalHeader
                 pageDepth={1}
                 hideLeftIcon
+                onBackClick={getHubSectionBackFallback(router)}
                 onMenuClick={() => setMenuOpen(true)}
             />
             <HamburgerMenu

@@ -16,15 +16,23 @@ export const HUB_SECTION_PORTALS = {
     },
 };
 
-const MEDIA_CARDS = ['social-media', 'news', 'video-library'];
+const MEDIA_CARDS = ['social-media', 'news', 'video-library', 'trivia', 'marketplace'];
 const TRAINING_CARDS = [
-    'training', 'poker-academy', 'trivia', 'personal-assistant', 'poker-tools',
+    'training', 'poker-academy', 'personal-assistant', 'poker-tools',
     'preflop-charts', 'bankroll-manager', 'toke-tracker', 'poker-near-me',
-    'marketplace', 'club-commander',
+    'club-commander',
 ];
 
 export function getHubSection(value) {
     return value === 'media' || value === 'training' ? value : null;
+}
+
+export function getHubSectionBackFallback(router, browser = typeof window === 'undefined' ? null : window) {
+    if (!browser || !getHubSection(router.query?.section)) return undefined;
+    // Opening a side card adds a shallow Next.js history entry. Older browsers
+    // without the Navigation API can still use the normal Back button for it.
+    if (browser.navigation?.canGoBack ?? browser.history.state?.options?.shallow) return undefined;
+    return () => router.replace('/hub', undefined, { shallow: true, scroll: false });
 }
 
 export function getPortalSection(orbId) {
