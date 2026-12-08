@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
@@ -71,8 +72,8 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     const bodySize = () => copy.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     expect(await bodySize()).toBeGreaterThanOrEqual(22);
     expect(await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(36);
-    const ace = reader.getByRole('img', { name: /^ace of hearts$/i });
-    expect((await ace.boundingBox())?.width).toBeGreaterThanOrEqual(170);
+    const queen = reader.getByRole('img', { name: /^queen of spades$/i });
+    expect((await queen.boundingBox())?.width).toBeGreaterThanOrEqual(170);
     const next = pager.getByRole('button', { name: 'Next', exact: true });
     const nextBounds = await next.boundingBox();
     expect(nextBounds?.height).toBeGreaterThanOrEqual(48);
@@ -80,9 +81,12 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     await expect(next).toBeInViewport();
     await expect(pager.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
-    await pager.getByRole('button', { name: 'Next' }).tap();
+    await advanceGuestCheckpoint(next, 'tap');
+    await expect(title).toHaveText(/reading card ranks/i);
+    await expect(reader.locator('[data-foundation="ranks"]').getByRole('img')).toHaveCount(13);
+    await advanceGuestCheckpoint(next, 'tap');
     await expect(title).toHaveText(/the four suits/i);
-    const suits = reader.getByRole('img', { name: /^ace of/i });
+    const suits = reader.getByRole('img', { name: /^queen of/i });
     await expect(suits).toHaveCount(4);
     for (const suit of await suits.all()) {
       const bounds = await suit.boundingBox();
@@ -97,7 +101,9 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
     await pager.getByRole('button', { name: 'Previous' }).scrollIntoViewIfNeeded();
     await pager.getByRole('button', { name: 'Previous' }).tap();
-    await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
+    await expect(title).toHaveText(/reading card ranks/i);
+    await pager.getByRole('button', { name: 'Previous' }).tap();
+    await expect(title).toHaveText(/meet the cards/i);
     await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
 
     const overflow = await page.evaluate(

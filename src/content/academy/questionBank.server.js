@@ -189,37 +189,35 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
   'course-1-1': [
     {
       id: 'c11-q1',
-      prompt: 'How many cards are in a standard Texas Holdem deck, and how do the four suits rank against each other?',
+      prompt: 'Look at your two private cards. What is the name of the card to the left of the jack?',
       category: 'rules',
-      conceptTag: 'deck_and_suit_equality',
+      conceptTag: 'read_card_rank_and_suit',
       reviewLessonId: 'lesson-1-1-1',
-      visual: null,
+      visual: { type: 'board', heroCards: ['Tc', 'Jd'], board: [], caption: 'Read your two private cards.' },
       options: [
-        { id: 'a', label: '52 cards, with spades highest' },
-        { id: 'b', label: '48 cards, with hearts highest' },
-        { id: 'c', label: '54 cards, with all suits equal' },
-        { id: 'd', label: '52 cards, with all suits equal' },
+        { id: 'a', label: 'Jack of clubs' },
+        { id: 'b', label: 'Ten of diamonds' },
+        { id: 'c', label: 'Jack of diamonds' },
+        { id: 'd', label: 'Ten of clubs' },
       ],
       correctOptionId: 'd',
-      explanation:
-        'A standard poker deck has 52 cards (13 ranks x 4 suits) with no Jokers. In Texas Holdem, no suit ever outranks another - a Spade flush never beats an identical-rank Heart flush.',
+      explanation: 'Read the rank and suit together. 10 (also written T) is ten, and ♣ is a club.',
     },
     {
       id: 'c11-q2',
-      prompt: 'How many total cards of any single rank (for example, Aces) exist in a standard 52-card deck?',
-      category: 'rules',
-      conceptTag: 'four_cards_per_rank',
+      prompt: 'You hold 7♦ J♣. Look at the five shared cards. Which two ranks make your two pair?',
+      category: 'hand_rankings',
+      conceptTag: 'identify_two_pair',
       reviewLessonId: 'lesson-1-1-1',
-      visual: null,
+      visual: { type: 'board', heroCards: ['7d', 'Jc'], board: ['Jh', '3c', '7s', 'Ad', '4h'], caption: 'Build your best five cards.' },
       options: [
-        { id: 'a', label: '2' },
-        { id: 'b', label: '4' },
-        { id: 'c', label: '8' },
-        { id: 'd', label: '13' },
+        { id: 'a', label: 'Aces and jacks' },
+        { id: 'b', label: 'Jacks and sevens' },
+        { id: 'c', label: 'Sevens and fours' },
+        { id: 'd', label: 'Fours and threes' },
       ],
       correctOptionId: 'b',
-      explanation:
-        'Each of the 13 ranks (2 through Ace) appears exactly 4 times - once in each suit (Spades, Hearts, Diamonds, Clubs). That is why Four of a Kind (Quads) is the maximum number of matching cards.',
+      explanation: 'J♣ J♥ make a pair of jacks, and 7♦ 7♠ make a pair of sevens. The ace fills the fifth spot.',
     },
     {
       id: 'c11-q3',
@@ -4207,26 +4205,25 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex1-q2',
-      prompt: 'At showdown, Player A holds As Qc and Player B holds Ah Qs on a board of Kd Js Td 4s 2c. Both players made an Ace-high Straight (Broadway). Who wins?',
+      prompt: 'Both players have an ace and a queen. The board is K♦ J♠ 10♦ 4♠ 2♣. What is their result at showdown?',
       category: 'hand_rankings',
-      conceptTag: 'equal_straights_suit_myth',
-      reviewLessonId: 'lesson-1-1-1',
+      conceptTag: 'shared_best_five',
+      reviewLessonId: 'lesson-1-2-4',
       visual: {
         type: 'showdown',
         heroCards: ['As', 'Qc'],
         villainCards: ['Ah', 'Qs'],
         board: ['Kd', 'Js', 'Td', '4s', '2c'],
-        caption: 'Both hold A-K-Q-J-T Broadway Straight - check the suits!',
+        caption: 'Compare each player’s best five cards.',
       },
       options: [
-        { id: 'a', label: 'Player A wins using the ace of spades' },
-        { id: 'b', label: 'Player B wins using the queen of spades' },
+        { id: 'a', label: 'Player A wins with a flush' },
+        { id: 'b', label: 'Player B wins with a flush' },
         { id: 'c', label: 'Split pot with ace-high straights' },
         { id: 'd', label: 'Split pot with king-high straights' },
       ],
       correctOptionId: 'c',
-      explanation:
-        'All four suits carry identical rank in Texas Holdem. Two players holding the exact same 5-card straight always split the pot.',
+      explanation: 'Each player uses an ace and a queen with the shared king, jack and ten. Both have the same five ranks, A-K-Q-J-10, so they split the pot.',
     },
     {
       id: 'ex1-q3',
@@ -6460,7 +6457,7 @@ export const ALL_ACADEMY_QUESTIONS = Object.freeze([
 
 // The release identifier is part of every saved attempt. Changes to wording, keys
 // or diagrams must ship under a new catalog ID; the integrity suite pins the manifest.
-export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-08-v2';
+export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-08-v3';
 
 for (const question of ALL_ACADEMY_QUESTIONS) {
   // This public digest deliberately excludes the key and solution. A client cannot

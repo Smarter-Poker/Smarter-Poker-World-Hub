@@ -1,11 +1,12 @@
 // Ungraded practice examples. Keep the assessment answer bank server-only.
 const examples = {
   'lesson-1-1-1': {
-    prompt: "A queen of spades faces a queen of diamonds. Which ranks higher?",
-    options: ["Neither", "The spade"],
+    prompt: 'Which two cards make the pair in Q♣ Q♥ 8♠ 4♦ 2♣?',
+    cards: ['Qc', 'Qh', '8s', '4d', '2c'],
+    options: ['The two queens', 'The two clubs'],
     answerIndex: 0,
-    explanation: "Both are queens. Suits have equal rank in Hold’em.",
-    retryExample: "A king of clubs and a king of hearts tie in rank. Changing the suit never makes a king higher.",
+    explanation: 'A pair needs two cards of the same rank. Both queens carry the letter Q.',
+    retryExample: 'Look at 5♦ 5♣ K♥ 9♠ 3♦. The two fives make a pair. The five and three of diamonds share a suit but have different ranks.',
   },
   'lesson-1-1-2': {
     prompt: "Three players see the flop. You bet and one opponent folds. Is the pot yours?",

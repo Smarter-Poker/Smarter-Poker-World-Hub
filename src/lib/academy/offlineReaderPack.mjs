@@ -16,7 +16,7 @@ export function validPackLessons(phaseId, lessons) {
 export function chapterCardAssets(lessons) {
   const codes = new Set();
   for (const lesson of Object.values(lessons)) for (const page of buildLessonReaderPages(lesson)) {
-    if (page.diagram === 'card-anatomy') codes.add('Ah');
+    for (const example of page.examples || []) for (const card of example.cards) codes.add(card);
     const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
     for (const group of groups) for (const code of group || []) codes.add(code);
   }

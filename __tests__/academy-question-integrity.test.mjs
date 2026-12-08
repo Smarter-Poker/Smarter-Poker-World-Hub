@@ -80,6 +80,7 @@ test('pre-submit diagrams expose the deal, not the worked answer or its coaching
 
 test('released question versions cannot silently change meaning or keys', () => {
   const releaseDigests = {
+    'academy-official-2026-12-08-v3': '34bee9afab08904c5ede66104cca2ce3f1c6f4492641df293ebae7e7d4c86ecd',
     'academy-official-2026-12-08-v2': 'a6bc6e8c30a19c1b3f14c0c89f70a25c9ba3dd470e4b05de18ce43b6ae872d35',
   };
   const manifest = ALL_ACADEMY_QUESTIONS.map(q => [q.id, q.versionId, q.correctOptionId, q.visual, q.explanation]);

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { foundationPages } from '../src/content/academy/cardFoundations.mjs';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -79,15 +81,15 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   await page.getByRole('link', { name: 'Start My First Lesson' }).click();
   const next = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next' });
-  for (let step = 2; step <= 4; step++) {
-    await next.click();
+  for (let step = 2; step <= foundationPages.length + 1; step++) {
+    await advanceGuestCheckpoint(next);
     await expect(page).toHaveURL(new RegExp('step=' + step + '$'));
   }
-  await page.locator('[data-reader-screen="practice"]').getByRole('button', { name: 'Neither' }).click();
-  await next.click();
+  await page.locator('[data-reader-screen="practice"]').getByRole('button', { name: /^the two queens$/i }).click();
+  await advanceGuestCheckpoint(next);
   const check = getLessonContent('lesson-1-1-1').quickCheck;
   await page.locator('[data-reader-screen="check"] button[aria-pressed]').nth(check.answerIndex).click();
-  await next.click();
+  await advanceGuestCheckpoint(next);
   await expect(page).toHaveURL(/lesson=lesson-1-1-2$/);
   await page.goto('/hub/poker-academy');
   await input.fill('2');
@@ -96,7 +98,7 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(page).toHaveURL(/course-1-1\?lesson=lesson-1-1-2$/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').lessonId)).toBe('lesson-1-1-2');
   const pager = page.getByRole('navigation', { name: 'Lesson pages' });
-  await pager.getByRole('button', { name: 'Next', exact: true }).click();
+  await advanceGuestCheckpoint(pager.getByRole('button', { name: 'Next', exact: true }));
   await expect(page).toHaveURL(/lesson=lesson-1-1-2&step=2$/);
   const topic = await page.locator('article[data-academy-reader] h1').innerText();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').readerPage)).toBe(2);
