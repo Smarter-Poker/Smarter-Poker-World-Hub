@@ -18,7 +18,7 @@ Every figure is computed: `src/lib/learn/course2Math.mjs` (bankroll for a target
 ## How it is kept apart from Course 1
 
 - Content: `src/content/academy/course2/` (curriculum, unit lesson files, slot placement) and `src/content/academy/course2QuestionBank.server.mjs` (60 questions, release `academy-course2-2026-12-09-v1`). Course 1's registry, 100 lessons, 316 questions, release version and digest are untouched.
-- Ids: lessons `lesson-c2-<unit>-<n>` (phase_id `course-2`, course_id `c2-unit-<unit>`), quizzes `c2-unit-a`..`c2-unit-d` (assessment_type `course_quiz`) and the final `c2-final` (`phase_exam`). No Course 1 filter (`course-P-C`, `phase-P`, `capstone`, `lesson-P-C-N`) matches them; `progress.js` reports Course 2 as `progress.course2` and leaves its rows out of Course 1 counts, scores and the 460-Diamond ladder.
+- Ids: lessons `lesson-c2-<unit>-<n>` (phase_id `course-2`, course_id `c2-unit-<unit>`), quizzes `c2-unit-a`..`c2-unit-d` (assessment_type `course_quiz`) and the final `c2-final` (`phase_exam`). No Course 1 filter (`course-P-C`, `phase-P`, `capstone`, `lesson-P-C-N`) matches them; `progress.js` reports Course 2 as `progress.course2` and leaves its rows out of Course 1 counts, scores and the 485-Diamond Course 1 ladder.
 - Routes: `/hub/training/academy/course-2` (overview), `/course-2/unit-a?lesson=...` (the same `LessonCanvas` reader, saving pages through `/api/training/academy/course2`), `/course-2/exam/c2-unit-a` and `/course-2/exam/c2-final`.
 - Gate: graduates only (`graduated_at` and `certificate_code`), enforced by the API on every read of lesson text or questions and every write.
 

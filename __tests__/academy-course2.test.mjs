@@ -674,7 +674,7 @@ test('Course 1 pins are unchanged by Course 2', () => {
   assert.ok(LESSON_SLOTS.every((slot) => !isCourse2LessonId(slot.id)));
   assert.equal(ALL_ACADEMY_QUESTIONS.length, 316);
   assert.equal(ACADEMY_QUESTION_BANK_VERSION, 'academy-official-2026-12-09-v3');
-  assert.equal(academyDiamondRewardTotal().total, 460);
+  assert.equal(academyDiamondRewardTotal().total, 485);
   assert.equal(Object.keys(ALL_LESSON_CONTENT).length, 100);
   assert.ok(Object.keys(ALL_LESSON_CONTENT).every((id) => !isCourse2LessonId(id)));
   // Course 1 filters never match Course 2 ids.

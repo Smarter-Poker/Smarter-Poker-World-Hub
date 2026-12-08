@@ -1279,6 +1279,12 @@
       "sha256": "e6ff6980057e66fb550abe01cc651fdc5ff78155b8e0c3a59c835575cde5264b",
       "installedVersion": "20261208221418",
       "installedName": "academy_learning_report"
+    },
+    {
+      "path": "supabase/migrations/20261209234217_academy_course2_rewards.sql",
+      "sha256": "496d9a577bb2cf5d708c5ffe512298357b4136f7f1d7c3a2d716c3cef4d1369e",
+      "installedVersion": "20261208223926",
+      "installedName": "academy_course2_rewards"
     }
   ]
 }
