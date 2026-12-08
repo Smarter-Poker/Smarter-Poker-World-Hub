@@ -138,9 +138,27 @@ function sequenceDestination(data) {
     ? href : '/hub/poker-academy';
 }
 
+function clearAttempt(key) {
+  for (const storage of ['localStorage', 'sessionStorage']) {
+    try { window[storage].removeItem(key); } catch { /* Storage is optional. */ }
+  }
+}
+
+function hasGradeReceipt(data, ownerId) {
+  return data?.success === true && typeof data.graded?.passed === 'boolean' &&
+    Array.isArray(data.graded.results) && (!data.progress || data.progress.userId === ownerId);
+}
+
 function readAttempt(key, questions) {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key));
+    let saved;
+    // Quiz drafts follow the account when a browser tab is closed. Read earlier tab-only drafts too.
+    for (const storage of ['localStorage', 'sessionStorage']) {
+      try {
+        const candidate = JSON.parse(window[storage].getItem(key));
+        if (candidate && (!saved || (candidate.savedAt || 0) > (saved.savedAt || 0))) saved = candidate;
+      } catch { /* A private or full storage area may be unavailable. */ }
+    }
     const answers = {};
     let reachable = 0;
     for (const question of questions) {
@@ -150,9 +168,12 @@ function readAttempt(key, questions) {
       reachable += 1;
     }
     const index = Number.isInteger(saved?.index) ? Math.max(0, Math.min(saved.index, reachable, questions.length - 1)) : 0;
-    return { answers, index };
+    const flags = Array.isArray(saved?.flags) ? saved.flags : [];
+    const flagged = questions.filter((q, position) => position <= reachable && flags.includes(q.id)).map(q => q.id);
+    const elapsedSec = Number.isSafeInteger(saved?.elapsedSec) && saved.elapsedSec >= 0 ? saved.elapsedSec : 0;
+    return { answers, index, flagged, elapsedSec };
   } catch {
-    return { answers: {}, index: 0 };
+    return { answers: {}, index: 0, flagged: [], elapsedSec: 0 };
   }
 }
 
@@ -225,6 +246,7 @@ export default function AcademyExamPage() {
   const accountId = authUser?.id;
   const attemptKey = accountId && examId ? `sp_academy_exam_v1:${accountId}:${examId}` : null;
   const enteredFromNext = router.query.step === 'last';
+  const requestedQuestion = typeof router.query.question === 'string' ? router.query.question : '';
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -233,11 +255,17 @@ export default function AcademyExamPage() {
   const [answers, setAnswers] = useState({});
   const [flaggedIds, setFlaggedIds] = useState(() => new Set());
   const [elapsedSec, setElapsedSec] = useState(0);
+  const elapsedRef = useRef(elapsedSec);
+  elapsedRef.current = elapsedSec;
   const [gradedPayload, setGradedPayload] = useState(null);
   const [certificate, setCertificate] = useState(null);
+  const [certificateError, setCertificateError] = useState(false);
+  const [certificateRequest, setCertificateRequest] = useState(0);
+  const [assessmentRequest, setAssessmentRequest] = useState(0);
   const [lockedNext, setLockedNext] = useState(null);
   const questionHeading = useRef(null);
   const fetchId = useRef(0);
+  const openedReport = useRef(null);
   const [focusIdx, setFocusIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'missed'
   const [jarvisCoachState, setJarvisCoachState] = useState(null);
@@ -251,6 +279,7 @@ export default function AcademyExamPage() {
     setAssessment(null);
     setGradedPayload(null);
     setCertificate(null);
+    setCertificateError(false);
     setAnswers({});
     setFlaggedIds(new Set());
     setElapsedSec(0);
@@ -287,8 +316,32 @@ export default function AcademyExamPage() {
         }
         return res.json();
       })
-      .then((data) => {
-        if (!active || !data) return;
+      .then(async (data) => {
+        if (!active || !data || getAuthUser()?.id !== user.id) return;
+        if (data.success && data.recoverPass === true) {
+          // Finish the award for the recorded pass before asking for another attempt.
+          try {
+            const response = await authedFetch('/api/training/academy/grade', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ assessmentType: resolved.type, targetId: resolved.targetId,
+                expectedUserId: user.id, restoreRecordedPass: true }),
+            });
+            const restored = await response.json();
+            if (!active || getAuthUser()?.id !== user.id) return;
+            if (!response.ok || !hasGradeReceipt(restored, user.id) || !restored.graded.passed || restored.progress?.userId !== user.id) {
+              throw new Error('Missing recorded pass');
+            }
+            const questions = Array.isArray(data.questions) ? data.questions : [];
+            setFlaggedIds(new Set(readAttempt(attemptKey, questions).flagged));
+            setAssessment({ ...data, questions, ownerId: user.id });
+            setGradedPayload(restored);
+            saveAcademyProgressCache(restored.progress, user.id);
+            clearAttempt(attemptKey);
+          } catch {
+            if (active && getAuthUser()?.id === user.id) setError('Your Passing Score Is Saved. Retry To Finish Recording Your Progress.');
+          }
+          return;
+        }
         if (data?.success) {
           if (!Array.isArray(data.questions) || data.questions.length === 0) {
             setAssessment(null);
@@ -296,6 +349,8 @@ export default function AcademyExamPage() {
           } else {
             const saved = readAttempt(attemptKey, data.questions);
             setAnswers(saved.answers);
+            setElapsedSec(saved.elapsedSec);
+            setFlaggedIds(new Set(saved.flagged));
             setFocusIdx(enteredFromNext && data.passedBefore ? data.questions.length - 1 : saved.index);
             setAssessment({ ...data, ownerId: user.id });
           }
@@ -315,15 +370,53 @@ export default function AcademyExamPage() {
     return () => {
       active = false;
     };
-  }, [router.isReady, authLoading, accountId, attemptKey, examId, queryMode, enteredFromNext]);
+  }, [router.isReady, authLoading, accountId, attemptKey, examId, queryMode, enteredFromNext, assessmentRequest]);
 
-  const reviewingPassed = Boolean(assessment?.passedBefore && enteredFromNext);
+  useEffect(() => {
+    if (!assessment || !requestedQuestion) { openedReport.current = null; return; }
+    if (openedReport.current?.assessment === assessment && openedReport.current.question === requestedQuestion) return;
+    openedReport.current = { assessment, question: requestedQuestion };
+    const questions = assessment.questions;
+    const index = questions.findIndex(q => q.id === requestedQuestion);
+    const firstUnanswered = questions.findIndex(q => !answers[q.id]);
+    if (index >= 0 && (assessment.passedBefore || firstUnanswered < 0 || index <= firstUnanswered)) setFocusIdx(index);
+  }, [assessment, requestedQuestion, answers]);
+
+  const reviewingPassed = Boolean(assessment?.passedBefore && (enteredFromNext ||
+    (requestedQuestion && assessment.questions.some(q => q.id === requestedQuestion))));
   useEffect(() => {
     if (!attemptKey || !assessment || gradedPayload || reviewingPassed || assessment.ownerId !== accountId || assessment.targetId !== resolved?.targetId) return;
-    try {
-      sessionStorage.setItem(attemptKey, JSON.stringify({ answers, index: focusIdx }));
-    } catch { /* Keep this attempt usable if session storage is unavailable. */ }
-  }, [accountId, attemptKey, assessment, gradedPayload, reviewingPassed, resolved?.targetId, answers, focusIdx]);
+    let lastWrite = null;
+    function saveDraft(background = false) {
+      if (getAuthUser()?.id !== accountId) return;
+      const draft = JSON.stringify({ answers, index: focusIdx, flags: [...flaggedIds], elapsedSec: elapsedRef.current, savedAt: Date.now() });
+      for (const storage of ['localStorage', 'sessionStorage']) {
+        try {
+          const area = window[storage];
+          // Closing an older tab cannot overwrite a later answer or resurrect a graded attempt.
+          if (background && area.getItem(attemptKey) !== lastWrite) return;
+          area.setItem(attemptKey, draft);
+          lastWrite = draft;
+          break;
+        } catch { /* Try tab storage when durable storage is full. */ }
+      }
+    }
+    const saveOnExit = () => saveDraft(true);
+    const saveWhenHidden = () => { if (document.hidden) saveOnExit(); };
+    const saveBeforeNavigation = (url, options) => {
+      // Shallow question-link updates already save the new question with its answers.
+      if (!options?.shallow || new URL(url, window.location.href).pathname !== window.location.pathname) saveOnExit();
+    };
+    saveDraft();
+    router.events.on('routeChangeStart', saveBeforeNavigation);
+    window.addEventListener('pagehide', saveOnExit);
+    document.addEventListener('visibilitychange', saveWhenHidden);
+    return () => {
+      router.events.off('routeChangeStart', saveBeforeNavigation);
+      window.removeEventListener('pagehide', saveOnExit);
+      document.removeEventListener('visibilitychange', saveWhenHidden);
+    };
+  }, [router.events, accountId, attemptKey, assessment, gradedPayload, reviewingPassed, resolved?.targetId, answers, focusIdx, flaggedIds]);
 
   const questions = assessment?.questions || [];
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
@@ -336,12 +429,30 @@ export default function AcademyExamPage() {
 
   // Informational Elapsed Pace Clock (counts up while answering, freezes on submit)
   useEffect(() => {
-    if (loading || error || gradedPayload || questions.length === 0) return undefined;
+    if (loading || submitting || error || gradedPayload || reviewingPassed || questions.length === 0) return undefined;
     const timer = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
+      if (!document.hidden) setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [loading, error, gradedPayload, questions.length]);
+  }, [loading, submitting, error, gradedPayload, reviewingPassed, questions.length]);
+
+  useEffect(() => {
+    if (resolved?.type !== 'capstone' || !gradedPayload?.graded?.passed || assessment?.ownerId !== accountId || !accountId) return undefined;
+    let active = true;
+    setCertificateError(false);
+    async function loadCertificate() {
+      try {
+        const response = await authedFetch('/api/training/academy/certificate');
+        const data = await response.json();
+        if (!response.ok || !data?.success || !data.certificate?.code) throw new Error('Missing certificate');
+        if (active && getAuthUser()?.id === accountId) setCertificate(data.certificate);
+      } catch {
+        if (active && getAuthUser()?.id === accountId) setCertificateError(true);
+      }
+    }
+    loadCertificate();
+    return () => { active = false; };
+  }, [accountId, assessment?.ownerId, resolved?.type, gradedPayload, certificateRequest]);
 
   function toggleFlag(questionId) {
     haptic('light');
@@ -357,6 +468,10 @@ export default function AcademyExamPage() {
     if (submitting || index < 0 || index >= questions.length) return;
     if (index > focusIdx && !answers[activeQuestion?.id] && !reviewingPassed) return;
     setFocusIdx(index);
+    if (requestedQuestion) {
+      router.replace({ pathname: router.pathname, query: { ...router.query, question: questions[index].id } },
+        undefined, { shallow: true, scroll: false });
+    }
     window.requestAnimationFrame(() => {
       questionHeading.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -426,6 +541,7 @@ export default function AcademyExamPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          expectedUserId: accountId,
           assessmentType: resolved.type,
           targetId: resolved.targetId,
           answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
@@ -433,11 +549,11 @@ export default function AcademyExamPage() {
       });
       const data = await res.json();
       if (fetchId.current !== request || getAuthUser()?.id !== accountId) return;
-      if (data?.success) {
+      if (res.ok && hasGradeReceipt(data, accountId)) {
         if (data.progress && authUser?.id) {
           saveAcademyProgressCache(data.progress, authUser.id);
         }
-        try { sessionStorage.removeItem(attemptKey); } catch { /* Storage is optional. */ }
+        clearAttempt(attemptKey);
         setGradedPayload(data);
         const passed = Boolean(data.graded?.passed);
         const phaseMatch = /^phase-([1-5])$/.exec(String(resolved?.targetId || ''));
@@ -467,11 +583,6 @@ export default function AcademyExamPage() {
           import('canvas-confetti')
             .then((mod) => mod.default?.({ particleCount: 70, spread: 70, origin: { y: 0.65 } }))
             .catch(() => {});
-        }
-        if (resolved.type === 'capstone' && data.graded?.passed) {
-          const certRes = await authedFetch('/api/training/academy/certificate');
-          const certData = await certRes.json();
-          if (fetchId.current === request && certData?.success && certData.certificate) setCertificate(certData.certificate);
         }
       } else if (data?.code === 'ACADEMY_SEQUENCE_LOCKED') {
         setLockedNext(sequenceDestination(data));
@@ -551,6 +662,7 @@ export default function AcademyExamPage() {
               }}
             >
               <div style={{ fontSize: 15, fontWeight: 700 }}>{error}</div>
+              {resolved && !assessment && <button type="button" className="sd-button" onClick={() => setAssessmentRequest(n => n + 1)}>Retry Assessment</button>}
               <div>
                 <Link className="sd-button sd-primary"
                   href="/hub/poker-academy"
@@ -696,6 +808,10 @@ export default function AcademyExamPage() {
               </div>
 
               {certificate && <GraduationCertificateCard certificate={certificate} />}
+              {certificateError && <div className="sd-panel" role="status">
+                <p>Your Final Exam Is Passed. Your Certificate Could Not Be Loaded.</p>
+                <button type="button" className="sd-button" onClick={() => setCertificateRequest(n => n + 1)}>Retry Certificate</button>
+              </div>}
 
               <details className={styles.review}>
                 <summary>Detailed Answer Review</summary>
@@ -775,7 +891,7 @@ export default function AcademyExamPage() {
                 <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800 }}>
                   Detailed Answer Review (Missed Items Added To Your Mistake Vault)
                 </h2>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   <button className="sd-button"
                     type="button"
                     aria-pressed={reviewFilter === 'all'}
@@ -792,6 +908,10 @@ export default function AcademyExamPage() {
                   >
                     Missed Only ({gradedPayload.graded.results.filter((item) => !item.isCorrect).length})
                   </button>
+                  {flaggedIds.size > 0 && <button className="sd-button" type="button" aria-pressed={reviewFilter === 'flagged'}
+                    onClick={() => setReviewFilter('flagged')} style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}>
+                    Flagged ({flaggedIds.size})
+                  </button>}
                 </div>
               </div>
 
@@ -854,7 +974,7 @@ export default function AcademyExamPage() {
               <div style={{ display: 'grid', gap: 12 }}>
                 {gradedPayload.graded.results
                   .map((r, idx) => ({ r, idx }))
-                  .filter(({ r }) => reviewFilter === 'all' || !r.isCorrect)
+                  .filter(({ r }) => reviewFilter === 'all' || (reviewFilter === 'flagged' ? flaggedIds.has(r.questionId) : !r.isCorrect))
                   .map(({ r, idx }) => {
                   const reviewMeta = order?.canReadLesson(r.reviewLessonId) ? getLessonMetaById(r.reviewLessonId) : null;
                   const correctOpt = r.options.find((o) => o.id === r.correctOptionId);

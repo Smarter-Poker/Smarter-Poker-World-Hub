@@ -52,7 +52,11 @@ export async function shareOrCopy({ title = '', text = '', url = '' } = {}) {
   }
 
   const combinedText = buildCombinedText({ title: cleanTitle, text: cleanText, url: cleanUrl });
-  if (!combinedText) {
+  return copyAcademyText(combinedText);
+}
+
+export async function copyAcademyText(combinedText) {
+  if (typeof combinedText !== 'string' || !combinedText.trim()) {
     return { ok: false, method: 'failed' };
   }
 

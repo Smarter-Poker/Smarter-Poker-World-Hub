@@ -14,7 +14,7 @@ import {
   FIVE_PILLARS,
   getLessonMetaById,
 } from '../../content/academy/curriculum.js';
-import { ACADEMY_PREFS_KEY, loadAcademyPrefs } from './academyPrefs.js';
+import { loadAcademyPrefs, safeGetItem } from './academyPrefs.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const REFRESH_THRESHOLD_DAYS = 14;
@@ -175,11 +175,8 @@ function humanizeConceptTag(tag) {
 }
 
 function safeReadLocalJson(key, fallback) {
-  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
-    return fallback;
-  }
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = safeGetItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     return parsed ?? fallback;
@@ -525,8 +522,7 @@ export function buildAcademyStudyDataExport(progress = null) {
   const rawNotes = safeReadLocalJson('sp_academy_lesson_notes_v1', []);
   const rawBookmarks = safeReadLocalJson('sp_academy_bookmarks_v1', []);
   const rawLingoMastered = safeReadLocalJson('sp_academy_lingo_mastered_v1', []);
-  const rawPrefs = safeReadLocalJson(ACADEMY_PREFS_KEY, null);
-  const prefs = rawPrefs ? loadAcademyPrefs() : loadAcademyPrefs();
+  const prefs = loadAcademyPrefs();
 
   return {
     schemaVersion: 'sp-academy-export-v1',

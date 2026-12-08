@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ALL_LESSONS } from '../../content/academy/curriculum.js';
+import { ACADEMY_PHASES, ALL_LESSONS, CAPSTONE_EXAM } from '../../content/academy/curriculum.js';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
 import { academyCourseOrder } from './courseOrder.mjs';
@@ -46,17 +46,30 @@ export function isCurriculumAttempt(row) {
     (row.assessment_type === 'capstone' && row.target_id === 'capstone');
 }
 
-export async function loadPassedTargets(db, uid) {
-  const passed = {};
+export function recordBestAttempt(scores, row) {
+  const previous = scores[row.target_id];
+  const passed = Boolean(row.passed);
+  if (previous && (previous.passed && !passed || previous.passed === passed &&
+      (previous.scorePct > row.score_pct || previous.scorePct === row.score_pct && previous.gradedAt >= row.graded_at))) return;
+  scores[row.target_id] = {
+    assessmentType: row.assessment_type, targetId: row.target_id, scorePct: row.score_pct,
+    correctCount: row.correct_count, totalCount: row.total_count, passed, gradedAt: row.graded_at,
+  };
+}
+
+export async function loadCurriculumScores(db, uid, { passedOnly = true } = {}) {
+  const scores = {};
   let after;
   for (;;) {
-    let query = db.from('academy_assessment_attempts').select('id, assessment_type, target_id, passed')
-      .eq('user_id', uid).eq('passed', true).order('id', { ascending: true }).limit(500);
+    let query = db.from('academy_assessment_attempts')
+      .select('id, assessment_type, target_id, passed, score_pct, correct_count, total_count, graded_at')
+      .eq('user_id', uid).neq('assessment_type', 'warmup').order('id', { ascending: true }).limit(500);
+    if (passedOnly) query = query.eq('passed', true);
     if (after) query = query.gt('id', after);
     const { data, error } = await query;
     if (error) throw error;
-    for (const row of data || []) if (isCurriculumAttempt(row)) passed[row.target_id] = { passed: true };
-    if (!data || data.length < 500) return passed;
+    for (const row of data || []) if (isCurriculumAttempt(row)) recordBestAttempt(scores, row);
+    if (!data || data.length < 500) return scores;
     after = data.at(-1).id;
   }
 }
@@ -74,16 +87,39 @@ export async function loadReaderEnrollment(db, uid, columns) {
   return final.data;
 }
 
+// A passing grade remains immutable. Only its dependent unlock/certificate can
+// be incomplete after a database interruption. Reopen that exact earned exam.
+export function markUnfinishedAwards(scores, enrollment, milestones) {
+  const badges = new Set(milestones.map(row => row.milestone_key));
+  for (const phase of ACADEMY_PHASES) {
+    const score = scores[phase.examId];
+    if (score?.passed && (Number(enrollment?.highest_unlocked_phase || 1) < Math.min(5, phase.number + 1) ||
+        !badges.has(phase.rewardActionKey))) score.pendingFinalization = true;
+  }
+  const capstone = scores[CAPSTONE_EXAM.id];
+  if (capstone?.passed && (!enrollment?.certificate_code || !enrollment?.graduated_at ||
+      !badges.has(CAPSTONE_EXAM.rewardActionKey))) capstone.pendingFinalization = true;
+}
+
 export async function loadReaderOrder(db, uid) {
   const [lessons, passed] = await Promise.all([
     db.from('academy_lesson_progress').select('lesson_id, status, reader_page, lab_completed')
       .eq('user_id', uid),
-    loadPassedTargets(db, uid),
+    loadCurriculumScores(db, uid),
   ]);
   if (lessons.error) throw lessons.error;
+  if (passed.capstone || ACADEMY_PHASES.some(phase => passed[phase.examId])) {
+    const [enrollment, milestones] = await Promise.all([
+      db.from('academy_enrollments').select('highest_unlocked_phase, certificate_code, graduated_at').eq('user_id', uid).maybeSingle(),
+      db.from('academy_milestones').select('milestone_key').eq('user_id', uid),
+    ]);
+    if (enrollment.error) throw enrollment.error;
+    if (milestones.error) throw milestones.error;
+    markUnfinishedAwards(passed, enrollment.data, milestones.data || []);
+  }
   const rows = lessons.data || [];
   const completed = rows.filter(row => row.status === 'completed').map(row => row.lesson_id);
-  return { rows, order: academyCourseOrder(completed, passed) };
+  return { rows, scores: passed, order: academyCourseOrder(completed, passed) };
 }
 
 const previews = ALL_LESSONS.filter(lesson => lesson.previewFree);
@@ -113,6 +149,10 @@ export function readGuestReceipt(token, secret, browser) {
 export function canClaimPreview(id, proof) {
   const index = previews.findIndex(lesson => lesson.id === id);
   return index >= 0 && index < (proof?.completed || 0);
+}
+export function claimablePreviewPage(id, proof) {
+  const lesson = previews[proof?.completed];
+  return lesson?.id === id && proof.page > 1 && proof.page <= readerTopics(id).length ? proof.page : null;
 }
 export function guestCheckpoint(body, secret, browser) {
   if (!secret) return checkpointError(503, 'ACADEMY_RECEIPT_UNAVAILABLE', 'Progress could not be saved. Try again.');

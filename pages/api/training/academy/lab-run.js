@@ -18,6 +18,7 @@ import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum.j
 import { computeUpdatedStreak } from '../../../../src/lib/academy/academyEngine.server.js';
 import { loadAcademyProgressSnapshot } from './progress.js';
 
+import { loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 import { storePracticeRun, validPracticeRunId } from '../../../../src/lib/academy/storePracticeRun.mjs';
 
 const ACADEMY_ENROLLMENT_COLUMNS =
@@ -88,6 +89,10 @@ export function createAcademyLabRunHandler(deps = {}) {
     }
 
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (body.expectedUserId && body.expectedUserId !== user.id) {
+      return res.status(409).json({ success: false, code: 'ACADEMY_READER_ACCOUNT_CHANGED',
+        error: 'Reopen this activity under the current account.' });
+    }
     const labId = String(body.labId || '').trim();
     if (!VALID_LAB_IDS.has(labId)) {
       return res.status(400).json({ success: false, error: 'Valid labId is required' });
@@ -154,32 +159,7 @@ export function createAcademyLabRunHandler(deps = {}) {
     if (!runRow) return res.status(409).json({ success: false, error: 'Practice run ID already used' });
 
     if (totalCount > 0) {
-      let { data: enrollment, error: enrollErr } = await supabase
-        .from('academy_enrollments')
-        .select(ACADEMY_ENROLLMENT_COLUMNS)
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (enrollErr) throw enrollErr;
-
-      if (!enrollment) {
-        const { data: created, error: createErr } = await supabase
-          .from('academy_enrollments')
-          .upsert(
-            {
-              user_id: user.id,
-              current_phase: 1,
-              current_day: 1,
-              highest_unlocked_phase: 1,
-              goal_track: 'live_cash',
-              streak_shields: 1,
-            },
-            { onConflict: 'user_id' }
-          )
-          .select(ACADEMY_ENROLLMENT_COLUMNS)
-          .maybeSingle();
-        if (createErr) throw createErr;
-        enrollment = created;
-      }
+      const enrollment = await loadReaderEnrollment(supabase, user.id, ACADEMY_ENROLLMENT_COLUMNS);
 
       const streakUpdate = computeUpdatedStreak({
         currentStreak: enrollment?.streak_days || 0,
@@ -209,7 +189,7 @@ export function createAcademyLabRunHandler(deps = {}) {
         .update({
           streak_days: computedStreak.streakDays,
           best_streak_days: computedStreak.bestStreakDays,
-          streak_shields: computedStreak.streakShields,
+          ...(computedStreak.shieldConsumed ? { streak_shields: computedStreak.streakShields } : {}),
           last_activity_date: computedStreak.lastActivityDate,
           updated_at: nowIso,
         })

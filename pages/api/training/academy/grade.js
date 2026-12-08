@@ -92,28 +92,47 @@ export function createAcademyGradeHandler(deps = {}) {
     }
 
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (body.expectedUserId && body.expectedUserId !== user.id) {
+      return res.status(409).json({ success: false, code: 'ACADEMY_READER_ACCOUNT_CHANGED',
+        error: 'Reopen this assessment under the current account.' });
+    }
     const assessmentType = String(body.assessmentType || body.type || '').trim();
     const rawTargetId = String(body.targetId || assessmentType).trim();
     const targetId = assessmentType === 'capstone' ? CAPSTONE_EXAM.id :
       assessmentType === 'placement' ? 'placement' : assessmentType === 'warmup' ? 'mistake-vault' : rawTargetId;
-    const submittedAnswers = body.answers;
+    let recordedPass = null;
+    let unfinishedAward = false;
 
     if (!ALLOWED_TYPES.has(assessmentType)) {
       return res.status(400).json({ success: false, error: 'Invalid assessmentType' });
     }
     if (!['placement', 'warmup'].includes(assessmentType)) {
-      const { order } = await loadReaderOrder(supabase, user.id);
+      const { order, scores } = await loadReaderOrder(supabase, user.id);
+      unfinishedAward = scores[targetId]?.pendingFinalization === true;
       if (assessmentType === 'course_testout' || !order.canTakeAssessment(targetId)) {
         const blocked = outOfOrder(order.next);
         return res.status(blocked.status).json(blocked.data);
       }
     }
+    if (body.restoreRecordedPass === true || unfinishedAward) {
+      if (!['phase_exam', 'capstone'].includes(assessmentType)) {
+        return res.status(400).json({ success: false, error: 'This assessment has no graduation or chapter award.' });
+      }
+      const saved = await supabase.from('academy_assessment_attempts')
+        .select('id, graded_at, submitted_answers, question_ids, score_pct, total_count, correct_count')
+        .eq('user_id', user.id).eq('assessment_type', assessmentType).eq('target_id', targetId)
+        .eq('passed', true).order('graded_at', { ascending: true }).limit(1).maybeSingle();
+      if (saved.error) throw saved.error;
+      if (!saved.data) return res.status(409).json({ success: false, error: 'There is no recorded pass to restore.' });
+      recordedPass = saved.data;
+    }
+    const submittedAnswers = recordedPass ? recordedPass.submitted_answers : body.answers;
     const answerEntryCount = Array.isArray(submittedAnswers)
       ? submittedAnswers.length
       : submittedAnswers && typeof submittedAnswers === 'object'
         ? Object.keys(submittedAnswers).length
         : 0;
-    if (!submittedAnswers || answerEntryCount === 0) {
+    if (!recordedPass && (!submittedAnswers || answerEntryCount === 0)) {
       return res.status(400).json({ success: false, error: 'answers are required' });
     }
     if (answerEntryCount > 40) {
@@ -168,10 +187,10 @@ export function createAcademyGradeHandler(deps = {}) {
       } else if (assessmentType === 'capstone' && highestUnlocked < 5) {
         return res.status(403).json({ success: false, code: 'ACADEMY_PHASE_LOCKED', error: 'Unlock Phase 5 first' });
       }
-      questions = getAssessmentQuestions(assessmentType, targetId);
+      questions = recordedPass ? getQuestionsByIds(recordedPass.question_ids || []) : getAssessmentQuestions(assessmentType, targetId);
     }
 
-    if (!questions || questions.length === 0) {
+    if (!recordedPass && (!questions || questions.length === 0)) {
       return res.status(404).json({ success: false, error: 'No authoritative questions found for assessment' });
     }
 
@@ -182,7 +201,20 @@ export function createAcademyGradeHandler(deps = {}) {
       submittedAnswers,
     });
 
-    if (!['placement', 'warmup'].includes(assessmentType) && (
+    if (recordedPass) {
+      // Preserve the original adjudication even if a question is later retired.
+      graded.passed = true;
+      graded.scorePct = recordedPass.score_pct;
+      graded.correctCount = recordedPass.correct_count;
+      graded.totalCount = recordedPass.total_count;
+      if (!unfinishedAward) {
+        const progress = await (deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot)(supabase, user.id);
+        return res.status(200).json({ success: true, authority: ACADEMY_PROVENANCE.authority,
+          attemptId: recordedPass.id, graded, placementResult: null, milestoneAwarded: null,
+          testedOutLessonIds: [], progress });
+      }
+    }
+    if (!recordedPass && !['placement', 'warmup'].includes(assessmentType) && (
       answerEntryCount !== questions.length ||
       graded.results.some(result => !result.options.some(option => option.id === result.selectedOptionId))
     )) {
@@ -193,7 +225,7 @@ export function createAcademyGradeHandler(deps = {}) {
     const nowIso = now.toISOString();
 
     // 1. Persist immutable assessment attempt
-    const { data: attemptRow, error: attemptErr } = await supabase
+    const { data: attemptRow, error: attemptErr } = recordedPass ? { data: recordedPass } : await supabase
       .from('academy_assessment_attempts')
       .insert({
         user_id: user.id,
@@ -214,11 +246,13 @@ export function createAcademyGradeHandler(deps = {}) {
       .select('id')
       .maybeSingle();
     if (attemptErr) throw attemptErr;
+    if (!attemptRow?.id) throw new Error('Missing saved assessment attempt receipt');
+    const gradedAt = recordedPass?.graded_at || nowIso;
 
     // 2. Update Adaptive Spaced-Repetition Mistake Vault (academy_review_queue)
     const { data: existingQueueRows, error: existingQueueErr } = await supabase
       .from('academy_review_queue')
-      .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at')
+      .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
       .eq('user_id', user.id)
       .limit(400);
     if (existingQueueErr) throw existingQueueErr;
@@ -228,6 +262,7 @@ export function createAcademyGradeHandler(deps = {}) {
 
     for (const r of graded.results) {
       const existing = queueMap.get(r.questionId);
+      if (recordedPass && existing?.updated_at && Date.parse(existing.updated_at) >= Date.parse(gradedAt)) continue;
       if (assessmentType === 'warmup') {
         if (r.isCorrect) {
           const isDue = Boolean(
@@ -239,7 +274,7 @@ export function createAcademyGradeHandler(deps = {}) {
         }
       }
       if (!r.isCorrect || existing) {
-        const nextState = nextLeitnerState(existing, r.isCorrect, now);
+        const nextState = nextLeitnerState(existing, r.isCorrect, new Date(gradedAt));
         const preservedTargetId =
           assessmentType === 'warmup' && existing?.target_id ? existing.target_id : targetId;
         queueUpserts.push({
@@ -252,7 +287,7 @@ export function createAcademyGradeHandler(deps = {}) {
           miss_count: nextState.miss_count,
           next_review_at: nextState.next_review_at,
           mastered_at: nextState.mastered_at,
-          updated_at: nowIso,
+          updated_at: gradedAt,
         });
       }
     }
@@ -272,13 +307,13 @@ export function createAcademyGradeHandler(deps = {}) {
       lastActivityDate: enrollment.last_activity_date,
     });
 
-    const enrollPatch = {
+    const enrollPatch = recordedPass ? { updated_at: nowIso } : {
       streak_days: streakUpdate.streakDays,
       best_streak_days: streakUpdate.bestStreakDays,
       last_activity_date: streakUpdate.lastActivityDate,
       updated_at: nowIso,
     };
-    if (streakUpdate.shieldConsumed) {
+    if (!recordedPass && streakUpdate.shieldConsumed) {
       enrollPatch.streak_shields = streakUpdate.streakShields;
     }
 
@@ -294,7 +329,7 @@ export function createAcademyGradeHandler(deps = {}) {
     }
 
     let milestoneAwarded = null;
-    let needsFreshCertCode = false;
+    let issueGraduation = false;
     if (graded.passed) {
       const milestone = milestoneForPassedAssessment(assessmentType, targetId);
       if (milestone) {
@@ -317,14 +352,20 @@ export function createAcademyGradeHandler(deps = {}) {
           }
         }
 
-        if (milestone.grantsGraduation && !enrollment.graduated_at) {
-          enrollPatch.graduated_at = nowIso;
+        if (milestone.grantsGraduation && (!enrollment.graduated_at || !enrollment.certificate_code)) {
+          issueGraduation = true;
           enrollPatch.current_day = 30;
-          if (enrollment.certificate_code) {
-            enrollPatch.certificate_code = enrollment.certificate_code;
-          } else {
-            needsFreshCertCode = true;
-          }
+        }
+
+        // Settle any consumed shield before granting this award. Two submissions
+        // on the same study day can consume a previous day's shield only once.
+        if (enrollPatch.streak_shields !== undefined) {
+          const { error } = await supabase.from('academy_enrollments').update({
+            streak_days: streakUpdate.streakDays, best_streak_days: streakUpdate.bestStreakDays,
+            streak_shields: streakUpdate.streakShields, last_activity_date: streakUpdate.lastActivityDate,
+          }).eq('user_id', user.id).eq('last_activity_date', enrollment.last_activity_date);
+          if (error) throw error;
+          delete enrollPatch.streak_shields;
         }
 
         // Check if user already holds this milestone
@@ -372,31 +413,16 @@ export function createAcademyGradeHandler(deps = {}) {
           }
 
           if (!existingMilestone) {
-            const { data: insertedMilestone, error: milestoneUpsertErr } = await supabase
-              .from('academy_milestones')
-              .upsert(
-                {
-                  user_id: user.id,
-                  milestone_key: milestone.milestoneKey,
-                  badge_slug: milestone.badgeSlug,
-                  diamonds_awarded: awardedDiamonds,
-                  award_reason: awardReason,
-                  awarded_at: nowIso,
-                },
-                { onConflict: 'user_id,milestone_key', ignoreDuplicates: true }
-              )
-              .select('id')
-              .maybeSingle();
+            // PostgreSQL grants the shield in the same transaction as the
+            // unique badge insert. A lost response is safe to retry.
+            const { data: firstTime, error: milestoneUpsertErr } = await supabase.rpc('record_academy_pass_milestone', {
+              p_user_id: user.id, p_attempt_id: attemptRow.id, p_milestone_key: milestone.milestoneKey,
+              p_badge_slug: milestone.badgeSlug, p_diamonds_awarded: awardedDiamonds, p_award_reason: awardReason,
+            });
             if (milestoneUpsertErr) throw milestoneUpsertErr;
+            if (typeof firstTime !== 'boolean') throw new Error('Missing Academy milestone receipt');
 
-            const firstTime = Boolean(insertedMilestone?.id);
-            if (firstTime) {
-              // Grant +1 Streak Shield (max 5) ONLY on first-time milestone win
-              enrollPatch.streak_shields = Math.min(
-                5,
-                (streakUpdate.streakShields ?? 1) + 1
-              );
-            } else if (awardedDiamonds > 0) {
+            if (!firstTime && awardedDiamonds > 0) {
               const { error: reconcileErr } = await supabase
                 .from('academy_milestones')
                 .update({
@@ -440,24 +466,27 @@ export function createAcademyGradeHandler(deps = {}) {
       }
     }
 
-    let updateEnrollErr = null;
-    const maxEnrollAttempts = needsFreshCertCode ? 3 : 1;
-    for (let attempt = 0; attempt < maxEnrollAttempts; attempt += 1) {
-      if (needsFreshCertCode) {
-        enrollPatch.certificate_code = generateCertificateCode();
-      }
-      const { error } = await supabase
-        .from('academy_enrollments')
-        .update(enrollPatch)
-        .eq('user_id', user.id);
-      updateEnrollErr = error;
-      if (!updateEnrollErr) break;
-      const isUniqueCollision =
-        updateEnrollErr.code === '23505' ||
-        /duplicate key|unique constraint/i.test(String(updateEnrollErr.message || ''));
-      if (!isUniqueCollision || !needsFreshCertCode) break;
-    }
+    const { error: updateEnrollErr } = await supabase.from('academy_enrollments')
+      .update(enrollPatch).eq('user_id', user.id);
     if (updateEnrollErr) throw updateEnrollErr;
+    if (issueGraduation) {
+      // Two successful submissions can both have read the original enrollment.
+      // Publish the date and code together, only if the original field is still
+      // empty. Subsequent requests must preserve the first public certificate.
+      if (enrollment.certificate_code) {
+        const { error } = await supabase.from('academy_enrollments').update({ graduated_at: gradedAt })
+          .eq('user_id', user.id).is('graduated_at', null);
+        if (error) throw error;
+      } else {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const { error } = await supabase.from('academy_enrollments')
+            .update({ graduated_at: enrollment.graduated_at || gradedAt, certificate_code: generateCertificateCode() })
+            .eq('user_id', user.id).is('certificate_code', null);
+          if (!error) break;
+          if (error.code !== '23505' || attempt === 2) throw error;
+        }
+      }
+    }
 
     const loadSnapshot = deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot;
     const snapshot = await loadSnapshot(supabase, user.id);

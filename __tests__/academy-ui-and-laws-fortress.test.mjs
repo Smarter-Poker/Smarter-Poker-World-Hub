@@ -7,7 +7,7 @@
  *   2. Zero ~<digit> approximation tildes across pages/hub/training/academy/**
  *      and src/components/training/academy/**.
  *   3. Zero external api.qrserver.com URLs in verify/[code].js + first-party
- *      inline SVG Verification Seal + publicReadOnlyView safe handoff.
+ *      scannable SVG Verification Seal + publicReadOnlyView safe handoff.
  *   4. The focused reader and its optional Course Menu, with Academy navigation
  *      retained on dedicated practice pages.
  *   5. One set of lesson page controls, accessible suits, and TTS/video audio
@@ -23,6 +23,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import QRCode from 'qrcode';
+import { renderQrCodeSvg } from '../src/lib/seo/qrCodeSvg.js';
+import { loadCertificateDetails } from '../src/lib/academy/certificateDetails.server.mjs';
 
 const ROOT = process.cwd();
 const ACADEMY_UI_DIRS = [
@@ -79,6 +82,15 @@ function readRel(rel) {
   return readFileSync(join(ROOT, rel), 'utf8');
 }
 
+test('the lesson reader receives related game names without shipping the entire training catalog', () => {
+  const course = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const [reader, server] = course.split('export async function getServerSideProps');
+  assert.ok(server);
+  assert.doesNotMatch(reader, /TRAINING_LIBRARY|getGameById/);
+  assert.match(server, /course\.gtoBridgeGames[^;]*getGameById\(id\)\?\.name \|\| id/);
+  assert.match(reader, /bridgeGameNames\[gid\] \|\| gid/);
+});
+
 test('Academy pages and components contain zero $<digit> currency strings in UI copy', () => {
   const offenders = [];
   for (const dir of ACADEMY_UI_DIRS) {
@@ -115,10 +127,11 @@ test('Academy pages and components contain zero ~<digit> approximation tildes', 
   );
 });
 
-test('verify/[code].js uses a 100% first-party inline SVG Verification Seal with zero external api.qrserver.com requests and publicReadOnlyView', () => {
+test('verify/[code].js uses a 100% first-party scannable SVG Verification Seal with zero external api.qrserver.com requests and publicReadOnlyView', () => {
   const verifySrc = readRel('pages/hub/training/academy/verify/[code].js');
   assert.doesNotMatch(verifySrc, /api\.qrserver\.com/i);
-  assert.match(verifySrc, /<svg[\s\S]*?First-Party Verification Matrix Seal/);
+  assert.match(verifySrc, /src=\{`\/api\/seo\/qr\?path=\$\{encodeURIComponent\(new URL\(canonicalVerifyUrl\)\.pathname\)\}/);
+  assert.doesNotMatch(verifySrc, /buildVerificationMatrixCells/);
   assert.match(verifySrc, /<GraduationCertificateCard\s+certificate=\{certificate\}\s+publicReadOnlyView\s+showStandaloneActions=\{false\}\s*\/>/);
   assert.match(verifySrc, /Start Your Own Free Zero-To-Hero Course/);
   assert.match(verifySrc, /King's Club Free Play Tables/);
@@ -144,7 +157,7 @@ test('course tools are reached through the reader menu and labs keep the Academy
   assert.match(dialog, /\{open &&/);
   assert.match(header, /showModal\(/);
   assert.match(header, /onClose=[\s\S]*?trigger\.current\?\.focus/);
-  const menuContents = course.match(/<AcademyReaderHeader>([\s\S]*?)<\/AcademyReaderHeader>/)?.[1];
+  const menuContents = course.match(/<AcademyReaderHeader\b[^>]*>([\s\S]*?)<\/AcademyReaderHeader>/)?.[1];
   assert.ok(menuContents, 'course-specific links need to be available inside the menu');
   for (const resource of ['Course Outline', 'courseQuizId', 'phase.examId', 'gtoBridgeGames', 'phase5Coaching', 'JarvisBeginnerTutor', '?tab=lab']) {
     assert.ok(menuContents.includes(resource), `Missing reader menu resource ${resource}`);
@@ -423,5 +436,60 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
       /\{esEntry\s*&&\s*\(\s*<button/,
       `${rel} must render the English / Español toggle unconditionally so lazy loading can trigger on click`
     );
+  }
+});
+
+test('video history supports legacy signed-in sessions and playback survives disabled browser storage', async () => {
+  const { markVideoWatched, getWatchedVideoSlugs, WATCHED_VIDEOS_STORAGE_KEY } = await import('../src/lib/academy/videoProgress.js');
+  const previous = globalThis.window;
+  try {
+    const tokenKey = 'sb-localfixture-auth-token';
+    const values = new Map([[tokenKey, JSON.stringify({ user: { id: 'reader-one' } })]]);
+    const storage = { get length() { return values.size; }, key: index => [...values.keys()][index],
+      getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+    globalThis.window = { localStorage: storage };
+    markVideoWatched('best-five');
+    assert.equal(values.get(WATCHED_VIDEOS_STORAGE_KEY + ':reader-one'), '["best-five"]');
+    values.delete(tokenKey);
+    assert.equal(getWatchedVideoSlugs().size, 0);
+    globalThis.window = { get localStorage() { throw Error('Browser storage unavailable'); } };
+    assert.equal(getWatchedVideoSlugs().size, 0);
+    assert.deepEqual([...markVideoWatched('best-five')], ['best-five']);
+  } finally { globalThis.window = previous; }
+});
+
+test('the verification QR image contains the complete canonical certificate URL', () => {
+  for (const code of ['SP-Z2H-2026-BAC123', 'SP-Z2H-2027-00F9AC']) {
+    const url = 'https://smarter.poker/hub/training/academy/verify/' + code;
+    const svg = renderQrCodeSvg(url, { pixelSize: 160, label: 'Verify Academy Certificate' });
+    const reference = QRCode.create([{ data: url, mode: 'byte' }], { errorCorrectionLevel: 'L', maskPattern: 0 });
+    const size = reference.modules.size;
+    const width = Number(svg.match(/viewBox="0 0 (\d+) \d+"/)[1]);
+    const margin = (width - size) / 2;
+    assert.ok(margin >= 3 && Number.isInteger(margin));
+    const pixels = new Set(Array.from(svg.matchAll(/M(\d+),(\d+)h1v1h-1z/g), match => match[1] + ',' + match[2]));
+    for (let y = 0; y < width; y++) {
+      for (let x = 0; x < width; x++) {
+        const inCode = y >= margin && x >= margin && y < size + margin && x < size + margin;
+        const expected = inCode && Boolean(reference.modules.get(y - margin, x - margin));
+        assert.equal(pixels.has(x + ',' + y), expected, code + ' at ' + x + ',' + y);
+      }
+    }
+  }
+});
+
+test('a failed certificate detail read never becomes a verified empty graduate, score or badge list', async () => {
+  const enrollment = { user_id: 'graduated', certificate_code: 'SP-Z2H-2026-BAC123', graduated_at: '2026-12-07' };
+  for (const failed of ['profiles', 'academy_assessment_attempts', 'academy_milestones']) {
+    const db = { from(table) {
+      const result = table === failed ? { error: new Error('Read failed for ' + table) } : { data: null };
+      const query = {
+        select: () => query, eq: () => query, order: () => query, limit: () => query,
+        maybeSingle: () => Promise.resolve(result),
+        then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
+      };
+      return query;
+    } };
+    await assert.rejects(loadCertificateDetails(db, enrollment), { message: 'Read failed for ' + failed });
   }
 });

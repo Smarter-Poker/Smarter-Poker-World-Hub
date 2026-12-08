@@ -17,7 +17,7 @@ import { getLessonMetaById } from '../../../../src/content/academy/curriculum';
 import { computeUpdatedStreak } from '../../../../src/lib/academy/academyEngine.server';
 import { loadAcademyProgressSnapshot } from './progress';
 import {
-  canClaimPreview, guestCheckpoint, guestReceiptSecret, loadReaderEnrollment, loadReaderOrder, outOfOrder,
+  canClaimPreview, claimablePreviewPage, guestCheckpoint, guestReceiptSecret, loadReaderEnrollment, loadReaderOrder, outOfOrder,
   readGuestReceipt, readerTopics, verifyTopic,
 } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
@@ -59,7 +59,7 @@ export function createLessonCheckpointHandler(deps = {}) {
       }
       return res.status(result.status).json(result.data);
     }
-    if (body.action && !['advance', 'complete', 'claim-preview'].includes(body.action)) {
+    if (body.action && !['advance', 'complete', 'claim-preview', 'claim-preview-page'].includes(body.action)) {
       return res.status(400).json({ success: false, error: 'Unknown checkpoint action' });
     }
 
@@ -93,16 +93,19 @@ export function createLessonCheckpointHandler(deps = {}) {
     });
     const advanceReceipt = readerPage => res.status(200).json({ success: true, userId: user.id, lessonId, readerPage });
 
-    if (row?.status === 'completed') return body.action === 'advance' ? advanceReceipt(limit) : await success();
+    if (row?.status === 'completed') return (body.action === 'advance' || body.action === 'claim-preview-page') ? advanceReceipt(limit) : await success();
     if (!order.canReadLesson(lessonId)) {
       const result = outOfOrder(order.next);
       return res.status(result.status).json(result.data);
     }
 
     const claim = body.action === 'claim-preview';
-    if (claim) {
+    const partialClaim = body.action === 'claim-preview-page';
+    let claimPage;
+    if (claim || partialClaim) {
       const proof = readGuestReceipt(body.guestProof, deps.guestSecret || guestReceiptSecret(), guestBrowser);
-      if (!canClaimPreview(lessonId, proof)) {
+      claimPage = partialClaim ? claimablePreviewPage(lessonId, proof) : null;
+      if (partialClaim ? !claimPage : !canClaimPreview(lessonId, proof)) {
         return res.status(422).json({ success: false, code: 'ACADEMY_PREVIEW_PROOF_REQUIRED',
           error: 'Read the preview again to earn verified account credit.' });
       }
@@ -120,12 +123,16 @@ export function createLessonCheckpointHandler(deps = {}) {
       if (error) throw error;
     }
     const nowIso = new Date().toISOString();
-    if (body.action === 'advance') {
+    if (body.action === 'advance' || partialClaim) {
       const reached = row?.reader_page || 1;
-      if (body.page < reached) return advanceReceipt(reached);
-      const { error } = await supabase.from('academy_lesson_progress')
-        .update({ reader_page: body.page + 1, updated_at: nowIso }).eq('user_id', user.id)
-        .eq('lesson_id', lessonId).eq('status', 'in_progress').eq('reader_page', body.page);
+      const targetPage = partialClaim ? claimPage : body.page + 1;
+      if (targetPage <= reached) return advanceReceipt(reached);
+      const update = supabase.from('academy_lesson_progress')
+        .update({ reader_page: targetPage, updated_at: nowIso }).eq('user_id', user.id)
+        .eq('lesson_id', lessonId).eq('status', 'in_progress');
+      // Only the authenticated preview receipt can cover several already-read
+      // topics at once. A later account checkpoint always wins.
+      const { error } = partialClaim ? await update.lt('reader_page', targetPage) : await update.eq('reader_page', body.page);
       if (error) throw error;
       // A concurrent duplicate may have reached this or another later page.
       const { data: saved, error: readErr } = await supabase.from('academy_lesson_progress')
@@ -154,7 +161,7 @@ export function createLessonCheckpointHandler(deps = {}) {
         current_day: Math.min(30, nextDay),
         streak_days: streakUpdate.streakDays,
         best_streak_days: streakUpdate.bestStreakDays,
-        streak_shields: streakUpdate.streakShields,
+        ...(streakUpdate.shieldConsumed ? { streak_shields: streakUpdate.streakShields } : {}),
         last_activity_date: streakUpdate.lastActivityDate,
         updated_at: nowIso,
       })

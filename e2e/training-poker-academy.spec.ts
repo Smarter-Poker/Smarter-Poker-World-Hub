@@ -69,9 +69,9 @@ async function advanceLessonToPractice(page: Page) {
   await expect(screen(page, 'teaching')).toBeVisible();
   const topic = lessonReader(page).locator('[data-reader-screen]');
   while (await topic.getAttribute('data-reader-screen') === 'teaching') {
-    const text = await topic.innerText();
+    const pageNumber = Number(await topic.getAttribute('data-reader-page'));
     await nextPage(page).click();
-    await expect(topic).not.toHaveText(text, { useInnerText: true });
+    await expect(topic).toHaveAttribute('data-reader-page', String(pageNumber + 1));
   }
   await expect(screen(page, 'practice')).toBeVisible();
 }
@@ -609,9 +609,14 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
         heading: article?.querySelector('h1')?.textContent,
         pages: [...(article?.querySelectorAll('nav[aria-label="Lesson pages"] button') || [])].map(b => b.textContent?.trim()),
         openMenu: Boolean(doc.querySelector('#academy-reader-menu[open]')),
+        references: [...doc.querySelectorAll('[data-course-seo-geo-aeo]')].map(ref => ref.closest('dialog')?.id),
       };
     }, html);
-    expect(initial).toEqual({ topics: ['teaching'], heading: 'Meet the Cards', pages: ['Previous', 'Next'], openMenu: false });
+    expect(initial).toEqual({
+      topics: ['teaching'], heading: 'Meet the Cards', pages: ['Previous', 'Next'],
+      openMenu: false, references: ['academy-reader-menu'],
+    });
+    await page.clock.install();
     await start.click();
     const reader = lessonReader(page);
     const title = reader.getByRole('heading', { level: 1 });
@@ -630,6 +635,13 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByRole('complementary', { name: 'Course lessons' })).toBeHidden();
     await expect(page.getByText(/^Course Progress:/i)).toBeHidden();
     await expect(page.getByText('Reading & Audio Settings', { exact: true })).toBeHidden();
+    await page.clock.fastForward(1500);
+    await expect(page.getByRole('dialog', { name: 'Tutorial Offer For Training Games' })).toHaveCount(0);
+    await expect(page.locator('[data-course-seo-geo-aeo]')).toBeHidden();
+    const menu = await openCourseMenu(page);
+    await menu.locator('[data-course-seo-geo-aeo] > summary').click();
+    await expect(menu.locator('#course-aeo-summary')).toBeVisible();
+    await menu.getByRole('button', { name: 'Close Course Menu' }).click();
 
     await nextPage(page).click();
     await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
@@ -1806,3 +1818,305 @@ test('practice pack links open the right table on a phone and an unknown pack st
   await expect(page.getByRole('button', { name: /^Push All-In/ })).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
+
+test('a delayed account refresh preserves an earned topic URL and a confirmed Next survives an offline reload', async ({ page }) => {
+  const lessonId = 'lesson-1-1-1';
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, lessonId);
+  const oldProgress = { ...buildMockProgress([]), readerPages: {} };
+  await page.addInitScript(({ uid, progress }) => {
+    if (!localStorage.getItem('sp_academy_progress_cache_v1')) {
+      localStorage.setItem('sp_academy_progress_cache_v1', JSON.stringify({ userId: uid, data: progress }));
+    }
+  }, { uid: MOCK_UID, progress: oldProgress });
+  let release!: () => void;
+  const fresh = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/training/academy/progress*', async route => {
+    await fresh;
+    await route.fulfill({ json: { ...oldProgress, readerPages: { [lessonId]: 2 } } });
+  });
+  const pending = page.waitForRequest(req => req.url().includes('/api/training/academy/progress'));
+  const url = BASE + '/hub/training/academy/phase-1/course-1-1?lesson=' + lessonId + '&step=2';
+  await gotoReady(page, url);
+  await pending;
+  await expect(nextPage(page)).toBeDisabled({ timeout: 3000 });
+  release();
+  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/four suits/i);
+  await page.route('**/api/training/academy/lesson-complete', route => route.fulfill({
+    json: { success: true, userId: MOCK_UID, lessonId, readerPage: 3 },
+  }));
+  await nextPage(page).click();
+  await expect(page).toHaveURL(/step=3$/);
+  await page.route('**/api/training/academy/progress*', route => route.abort('failed'));
+  await page.reload();
+  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+  await expect(page).toHaveURL(/step=3$/);
+});
+
+test('quiz flags survive a reload and identify the exact questions in the graded review', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'course-1-1');
+  await page.addInitScript(uid => {
+    const key = 'sp_academy_exam_v1:' + uid + ':course-1-1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ answers: {}, index: 0, elapsedSec: 70 }));
+  }, MOCK_UID);
+  await gotoReady(page, BASE + '/hub/training/academy/exam/course-1-1');
+  const article = page.getByRole('article', { name: 'Assessment', exact: true });
+  const next = article.getByRole('button', { name: 'Next', exact: true });
+  const menu = await openCourseMenu(page);
+  await menu.getByRole('button', { name: 'Flag For Review', exact: true }).click();
+  await menu.getByRole('button', { name: 'Close Course Menu' }).click();
+  await article.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+  await next.click();
+  await page.reload();
+  await article.getByRole('button', { name: 'Previous', exact: true }).click();
+  await openCourseMenu(page);
+  await expect(menu.getByRole('button', { name: 'Flagged', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'Close Course Menu' }).click();
+  await next.click();
+  await article.getByRole('group').getByRole('button').first().click();
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Review And Try Again' })).toBeVisible();
+  await expect(page.getByText(/Study Pace: 01:/)).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'Detailed Answer Review' }).click();
+  await page.getByRole('button', { name: 'Flagged (1)', exact: true }).click();
+  await expect(page.locator('[data-review-question]')).toHaveCount(1);
+  await expect(page.locator('[data-review-question]')).toHaveAttribute('data-review-question', 'e2e-q-1');
+});
+
+test('a passed final exam can retry its certificate without grading the exam twice', async ({ page }) => {
+  await page.clock.install();
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'capstone');
+  let grades = 0;
+  let certificates = 0;
+  let release!: () => void;
+  const graded = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/training/academy/grade', async route => {
+    grades += 1;
+    await graded;
+    return route.fulfill({ json: { success: true, graded: {
+      passed: true, correctCount: 2, totalCount: 2, scorePct: 100, passThreshold: 85, results: [],
+    } } });
+  });
+  await page.route('**/api/training/academy/certificate', route => {
+    certificates += 1;
+    return certificates === 1 ? route.abort('failed') : route.fulfill({ json: {
+      success: true, certificate: { code: 'E2E-FINAL-CERTIFICATE', recipientName: 'Academy Graduate' },
+    } });
+  });
+  await gotoReady(page, BASE + '/hub/training/academy/exam/capstone');
+  const article = page.getByRole('article', { name: 'Assessment', exact: true });
+  const next = article.getByRole('button', { name: 'Next', exact: true });
+  for (let i = 0; i < 2; i += 1) {
+    await article.getByRole('group').getByRole('button').first().click();
+    await next.click();
+  }
+  await expect.poll(() => grades).toBe(1);
+  const answeredAt = await page.evaluate(uid => JSON.parse(localStorage.getItem('sp_academy_exam_v1:' + uid + ':capstone') || '{}').elapsedSec, MOCK_UID);
+  await page.clock.runFor(3200);
+  release();
+  await expect(page.getByRole('heading', { name: 'Assessment Passed' })).toBeVisible();
+  const pace = await page.getByText(/Study Pace: /).innerText();
+  const [, minutes, seconds] = /Study Pace:\s*(\d+):(\d+)/i.exec(pace) || [];
+  expect(Number(minutes) * 60 + Number(seconds)).toBeLessThanOrEqual(answeredAt + 1);
+  await page.getByRole('button', { name: 'Retry Certificate', exact: true }).click({ timeout: 5000 });
+  await expect(page.getByText('Verified ID: E2E-FINAL-CERTIFICATE')).toBeVisible();
+  await expect(page.getByText(/Could Not Confirm That This Attempt Was Graded/i)).toHaveCount(0);
+  expect(grades).toBe(1);
+});
+
+test('a completed lesson save cannot pull a reviewer away from a different lesson', async ({ page }) => {
+  const lessonId = 'lesson-1-1-2';
+  const firstLesson = 'lesson-1-1-1';
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, lessonId);
+  const content = getLessonContent(lessonId);
+  const last = buildLessonReaderPages(content).length;
+  await page.route('**/api/training/academy/progress*', route => route.fulfill({
+    json: { ...buildMockProgress([firstLesson]), readerPages: { [lessonId]: last } },
+  }));
+  let release!: () => void;
+  const receipt = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/training/academy/lesson-complete', async route => {
+    await receipt;
+    await route.fulfill({ json: { ...buildMockProgress([firstLesson, lessonId]), lessonId } });
+  });
+  await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=' + lessonId + '&step=' + last);
+  await checkChoices(page).nth(content.quickCheck.answerIndex).click();
+  const saving = page.waitForRequest(req => req.url().includes('/api/training/academy/lesson-complete'));
+  await nextPage(page).click();
+  await saving;
+  await chooseOutlineLesson(page, 0);
+  await expect(page).toHaveURL(/lesson=lesson-1-1-1$/);
+  release();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_progress_cache_v1') || '{}').data?.completedLessonIds || []))
+    .toContain(lessonId);
+  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
+  await expect(page).toHaveURL(/lesson=lesson-1-1-1$/);
+});
+
+test('reopening a quiz keeps earned answers and a reported question link respects the reached question', async ({ page, context }) => {
+  const examUrl = BASE + '/hub/training/academy/exam/course-1-1';
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'course-1-1');
+  await gotoReady(page, examUrl + '?question=e2e-q-2');
+  const article = page.getByRole('article', { name: 'Assessment', exact: true });
+  await expect(article.getByRole('heading')).toHaveText(/which seat acts last/i);
+  await article.getByRole('button', { name: /The Button \(BTN\)/ }).click();
+  await article.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(article.getByRole('heading')).toHaveText(/what math/i);
+  const reopened = await context.newPage();
+  await installMockAuthAndAcademyRoutes(reopened, MOCK_UID, 'course-1-1');
+  await gotoReady(reopened, examUrl);
+  const resumed = reopened.getByRole('article', { name: 'Assessment', exact: true });
+  await expect(resumed.getByRole('heading')).toHaveText(/what math/i);
+  await gotoReady(reopened, examUrl + '?question=e2e-q-1');
+  await expect(resumed.getByRole('heading')).toHaveText(/which seat acts last/i);
+  await expect(resumed.getByRole('button', { name: /The Button \(BTN\)/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.close();
+  await gotoReady(reopened, examUrl);
+  await expect(resumed.getByRole('heading')).toHaveText(/which seat acts last/i);
+  await reopened.close();
+});
+
+test('the current quiz can retry a failed question load in place', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'course-1-1');
+  await page.route('**/api/training/academy/assessment*', route => route.abort('failed'), { times: 1 });
+  await gotoReady(page, BASE + '/hub/training/academy/exam/course-1-1');
+  await page.getByRole('button', { name: 'Retry Assessment', exact: true }).click({ timeout: 5000 });
+  await expect(page.getByRole('article', { name: 'Assessment', exact: true }).getByRole('heading')).toHaveText(/which seat acts last/i);
+});
+
+test('certificate verification retries a temporary outage and copies the scannable verification link on a phone', async ({ page }) => {
+  const code = 'SP-Z2H-2026-BAC123';
+  const path = '/hub/training/academy/verify/' + code;
+  const canonical = 'https://smarter.poker' + path;
+  let requests = 0;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {
+      sessionStorage.setItem('certificate-test-shared', 'yes');
+    } });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async (text: string) => sessionStorage.setItem('certificate-test-copied', text),
+    } });
+  });
+  // Simulate an unavailable initial lookup on client navigation, without touching a graduate's record.
+  await page.route('**/_next/data/**/verify/' + code + '.json*', route => route.fulfill({ json: {
+    pageProps: { initialCode: code, initialCertificate: null, initialError: null, ssrChecked: false }, __N_SSP: true,
+  } }));
+  await page.route('**/api/training/academy/certificate?code=' + code, route => {
+    requests += 1;
+    return requests === 1
+      ? route.fulfill({ status: 503, json: { success: false } })
+      : route.fulfill({ json: { success: true, verified: true, certificate: {
+        code, recipientName: 'Course Test Graduate', graduatedAt: '2026-12-01T12:00:00Z',
+        goalTrack: 'live_cash', bestStreakDays: 3, capstoneScorePct: 95, badgesEarned: [],
+      } } });
+  });
+  await gotoReady(page, BASE + '/hub/poker-academy');
+  await page.waitForFunction(() => Boolean((window as any).next?.router?.isReady));
+  await page.evaluate(href => (window as any).next.router.push(href), path);
+  await expect(page.getByText('Verification Unavailable', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  const qr = page.getByRole('region', { name: 'Scannable Verification QR Code' }).getByRole('img');
+  await expect(qr).toBeVisible();
+  await expect(page.getByRole('link', { name: canonical, exact: true })).toHaveAttribute('href', canonical);
+  const src = await qr.getAttribute('src');
+  expect(src).toBeTruthy();
+  const qrResponse = await page.request.get(new URL(src!, BASE).href);
+  expect(qrResponse.status()).toBe(200);
+  expect(qrResponse.headers()['x-qr-destination']).toBe(canonical);
+  const svg = await qrResponse.text();
+  expect(svg).toContain('<svg');
+  expect(svg).toContain('<path');
+  await page.getByText('More Ways To Share', { exact: true }).click();
+  await page.getByRole('button', { name: 'Copy Verification Link' }).click();
+  await expect(page.getByText('Copied!', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('certificate-test-copied'))).toBe(canonical);
+  expect(await page.evaluate(() => sessionStorage.getItem('certificate-test-shared'))).toBeNull();
+  expect(requests).toBe(2);
+});
+
+test('an interrupted chapter award resumes the existing pass and retries only on request', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'phase-1');
+  await page.route('**/api/training/academy/assessment*', route => route.fulfill({ json: {
+    success: true, targetId: 'phase-1', title: 'Chapter Quiz', recoverPass: true, questions: [],
+  } }));
+  const payloads: unknown[] = [];
+  await page.route('**/api/training/academy/grade', route => {
+    payloads.push(route.request().postDataJSON());
+    return payloads.length === 1 ? route.fulfill({ status: 503, json: { success: false } }) :
+      route.fulfill({ json: { success: true, progress: buildMockProgress([], MOCK_UID), graded: {
+        passed: true, correctCount: 17, totalCount: 20, scorePct: 85, passThreshold: 85, results: [],
+      } } });
+  });
+  await gotoReady(page, BASE + '/hub/training/academy/exam/phase-1');
+  await expect(page.getByRole('main').getByRole('alert').filter({ hasText: /passing score is saved/i })).toBeVisible();
+  expect(payloads).toHaveLength(1);
+  await page.getByRole('button', { name: 'Retry Assessment', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Assessment Passed' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Continue To/i })).toBeVisible();
+  const restore = { expectedUserId: MOCK_UID, targetId: 'phase-1', assessmentType: 'phase_exam', restoreRecordedPass: true };
+  expect(payloads).toEqual([restore, restore]);
+});
+
+test('leaving an unanswered quiz from its menu saves active study time before client navigation', async ({ page }) => {
+  await page.clock.install();
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'course-1-1');
+  await gotoReady(page, BASE + '/hub/training/academy/exam/course-1-1');
+  await expect(page.getByRole('article', { name: 'Assessment', exact: true })).toBeVisible();
+  await page.clock.runFor(3000);
+  const menu = await openCourseMenu(page);
+  await menu.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL(/\/hub\/poker-academy$/);
+  const saved = await page.evaluate(uid => JSON.parse(localStorage.getItem('sp_academy_exam_v1:' + uid + ':course-1-1') || '{}'), MOCK_UID);
+  expect(saved.elapsedSec).toBeGreaterThanOrEqual(2);
+  expect(saved.answers).toEqual({});
+});
+
+for (const entry of ['reader', 'home'] as const) {
+  test('a temporary sign-in transfer failure preserves the earned third topic from ' + entry, async ({ page }) => {
+    const lesson = 'lesson-1-1-1';
+    const target = BASE + '/hub/training/academy/phase-1/course-1-1?lesson=' + lesson + '&step=3';
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, lesson);
+    await page.addInitScript(id => {
+      if (sessionStorage.getItem('guest-transfer-fixture-seeded')) return;
+      sessionStorage.setItem('guest-transfer-fixture-seeded', '1');
+      localStorage.setItem('sp_academy_guest_topic_receipt_v1:' + id, JSON.stringify({
+        lessonId: id, lessonNumber: 1, readerPage: 3, guestProof: 'fixture-earned-third-topic', completed: false,
+      }));
+    }, lesson);
+    let saved = false;
+    let allowRetry = false;
+    let claims = 0;
+    await page.route('**/api/training/academy/progress*', route => route.fulfill({ json: {
+      ...buildMockProgress([]), readerPages: saved ? { [lesson]: 3 } : {}, bestScoresByTarget: {},
+    } }));
+    await page.route('**/api/training/academy/lesson-complete', async route => {
+      const payload = route.request().postDataJSON();
+      expect(payload).toMatchObject({ action: 'claim-preview-page', lessonId: lesson, expectedUserId: MOCK_UID });
+      claims++;
+      if (!allowRetry) return route.fulfill({ status: 503, json: { success: false } });
+      saved = true;
+      return route.fulfill({ json: { success: true, userId: MOCK_UID, lessonId: lesson, readerPage: 3 } });
+    });
+    await gotoReady(page, entry === 'reader' ? target : BASE + '/hub/poker-academy');
+    const retry = page.getByRole('button', { name: entry === 'reader' ? 'Try Again' : 'Retry Progress', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Start My First Lesson' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Continue Learning' })).toHaveCount(0);
+    if (entry === 'reader') {
+      await expect(lessonReader(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/step=3$/);
+    }
+    const failedClaims = claims;
+    allowRetry = true;
+    await retry.click();
+    if (entry === 'reader') {
+      await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+      await page.getByRole('link', { name: 'Poker Academy', exact: true }).click();
+    }
+    const resume = page.getByRole('link', { name: 'Continue Learning', exact: true });
+    await expect(resume).toHaveAttribute('href', /lesson=lesson-1-1-1&step=3$/);
+    await resume.click();
+    await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+    expect(claims).toBe(failedClaims + 1);
+  });
+}

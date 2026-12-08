@@ -31,6 +31,7 @@ import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib
 import {
   clearGuestPreviewCredits,
   recordGuestLessonPreview,
+  hasGuestCourseToTransfer,
   loadGuestProgress,
   syncGuestProgressToAccount,
 } from '../../../../../src/lib/academy/academyPrefs';
@@ -53,7 +54,6 @@ import {
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
 import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
-import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import {
   loadCourseLessonMap,
   loadPhaseLessons,
@@ -149,6 +149,7 @@ export default function AcademyCoursePlayerPage({
   courseSeoDescription = '',
   courseJsonLd = null,
   courseSeoSectionData = null,
+  bridgeGameNames = {},
 }) {
   const router = useRouter();
   const phaseId =
@@ -172,6 +173,8 @@ export default function AcademyCoursePlayerPage({
   const [guestCredits, setGuestCredits] = useState([]);
   const [progress, setProgress] = useState(null);
   const [progressFailed, setProgressFailed] = useState(false);
+  const [settledReader, setSettledReader] = useState(null);
+  const [courseTransferPending, setCourseTransferPending] = useState(false);
   const [progressRequest, setProgressRequest] = useState(0);
   const [activeTab, setActiveTab] = useState(queryTab === 'lab' ? 'lab' : 'lesson');
   const [activeLessonId, setActiveLessonId] = useState(
@@ -190,6 +193,12 @@ export default function AcademyCoursePlayerPage({
   const helpRef = useRef(null);
   const [readerToolsHost, setReaderToolsHost] = useState(null);
   const [visibleReaderPlace, setVisibleReaderPlace] = useState(null);
+  const completionView = [authUser?.id, courseId, activeLessonId, activeTab, readerPage].join('/');
+  const currentCompletionView = useRef(null);
+  useEffect(() => {
+    currentCompletionView.current = completionView;
+    return () => { currentCompletionView.current = null; };
+  }, [completionView]);
   const rememberVisiblePage = useCallback((lessonId, page) => {
     const owner = authUser?.id || null;
     setVisibleReaderPlace(previous => previous?.owner === owner && previous.lessonId === lessonId && previous.page === page
@@ -321,6 +330,8 @@ export default function AcademyCoursePlayerPage({
   useEffect(() => {
     let active = true;
     const user = getAuthUser();
+    setSettledReader(null);
+    setCourseTransferPending(hasGuestCourseToTransfer(user?.id));
     setAuthUser(user);
     setIdentityReady(true);
     setGuestCredits(loadGuestProgress().previewedLessons);
@@ -334,6 +345,7 @@ export default function AcademyCoursePlayerPage({
     setProgress(cached || null);
     if (!getAccessToken() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
       setProgressFailed(true);
+      setSettledReader(user.id);
       return undefined;
     }
 
@@ -354,24 +366,31 @@ export default function AcademyCoursePlayerPage({
         const data = res.ok ? await res.json() : null;
         if (!active) return;
         if (!data?.success || data.userId !== user.id) throw new Error('No account progress receipt');
-        setProgress(data);
-        saveAcademyProgressCache(data, user.id);
-
+        if (getAuthUser()?.id !== user.id) return;
         const synced = await syncGuestProgressToAccount({
-          authedFetchFn: authedFetch,
+          userId: user.id, authedFetchFn: authedFetch,
           completedLessons: data.completedLessonIds || [],
-        }).catch(() => null);
-        if (active && synced?.syncedLessons > 0) {
-          setStatusMsg('Guest Preview Lessons Synced To Your Academy Account!');
-          const refreshedRes = await authedFetch('/api/training/academy/progress').catch(() => null);
-          const refreshed = refreshedRes && refreshedRes.ok ? await refreshedRes.json().catch(() => null) : null;
-          if (active && refreshed?.success && refreshed.userId === user.id && getAuthUser()?.id === user.id) {
-            setProgress(refreshed);
-            saveAcademyProgressCache(refreshed, user.id);
-          }
+        });
+        if (!active || getAuthUser()?.id !== user.id) return;
+        if (synced.courseTransferPending) {
+          setCourseTransferPending(true);
+          throw new Error('Guest course transfer needs a retry');
         }
+        let confirmed = data;
+        if (synced?.syncedLessons > 0 || synced?.syncedReaderPage > 0) {
+          const refreshed = await authedFetch('/api/training/academy/progress');
+          confirmed = refreshed.ok ? await refreshed.json() : null;
+          if (!active || getAuthUser()?.id !== user.id) return;
+          if (!confirmed?.success || confirmed.userId !== user.id) throw new Error('No transferred progress receipt');
+          setStatusMsg(synced.syncedLessons > 0 ? 'Guest Preview Lessons Synced To Your Academy Account!' : 'Your Reading Place Was Saved.');
+        }
+        setCourseTransferPending(false);
+        setProgress(confirmed);
+        saveAcademyProgressCache(confirmed, user.id);
       } catch {
         if (active) setProgressFailed(true);
+      } finally {
+        if (active) setSettledReader(user.id);
       }
     })();
 
@@ -469,7 +488,13 @@ export default function AcademyCoursePlayerPage({
     authUser?.id ? progress?.bestScoresByTarget : {}
   ), [authUser?.id, progress, guestCredits]);
   const orderLocked = activeTab === 'lesson' && !orderedCourse.canReadLesson(activeLessonMeta?.id);
-  const readerAccountPending = !identityReady || Boolean(authUser?.id && !progress);
+  // An older offline snapshot cannot decide whether a signed-in learner's deep link is earned.
+  const cachedPage = progress?.readerPages?.[activeLessonMeta?.id] || 1;
+  const needsFreshReceipt = !progress || orderLocked || (!progress.completedLessonIds?.includes(activeLessonMeta?.id) &&
+    (readerPage === 'last' || readerPage > cachedPage));
+  const cannotRestorePage = Boolean(authUser?.id && progressFailed && (courseTransferPending || needsFreshReceipt));
+  const readerAccountPending = !identityReady || Boolean(authUser?.id &&
+    (settledReader !== authUser.id || !progress || cannotRestorePage));
   useEffect(() => {
     if (!router.isReady || !activeLessonMeta || phase?.id !== course?.phaseId) return;
     const routeTab = queryTab === 'lab' ? 'lab' : 'lesson';
@@ -692,7 +717,7 @@ export default function AcademyCoursePlayerPage({
         snapshot = labResult.progress;
       } else {
         const res = await authedFetch('/api/training/academy/lab-run', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(run),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...run, expectedUserId: activeUser.id }),
         });
         const data = res.ok ? await res.json() : null;
         if (!data?.success || !data.run?.id) throw new Error('No lab run receipt');
@@ -707,6 +732,19 @@ export default function AcademyCoursePlayerPage({
     } catch {
       if (request === labRequestRef.current) setLabStatusMsg(saveUnconfirmed);
     }
+  }
+
+  function rememberEarnedPage(value) {
+    const owner = authUser?.id;
+    const lessonId = activeLessonMeta.id;
+    if (!owner || getAuthUser()?.id !== owner) return;
+    function withReceipt(snapshot) {
+      if (snapshot?.userId !== owner || (snapshot.readerPages?.[lessonId] || 1) >= value) return snapshot;
+      return { ...snapshot, readerPages: { ...snapshot.readerPages, [lessonId]: value } };
+    }
+    // A confirmed topic must survive losing connectivity before the next full progress read.
+    saveAcademyProgressCache(withReceipt(loadAcademyProgressCache(owner) || progress), owner);
+    setProgress(withReceipt);
   }
 
   function changeReaderPage(value) {
@@ -783,13 +821,16 @@ export default function AcademyCoursePlayerPage({
         body: JSON.stringify({ expectedUserId: authUser.id, lessonId: activeLessonMeta.id, labCompleted: false, page, answerIndex }),
       });
       const data = await res.json();
+      if (getAuthUser()?.id !== authUser.id || currentCompletionView.current === null) return;
       if (data?.success) {
-        if (getAuthUser()?.id !== authUser.id || data.userId !== authUser.id || !data.completedLessonIds?.includes(activeLessonMeta.id)) {
-          setStatusMsg('Your Completion Could Not Be Confirmed. Please Try Saving Again.');
+        if (data.userId !== authUser.id || !data.completedLessonIds?.includes(activeLessonMeta.id)) {
+          if (currentCompletionView.current === completionView) setStatusMsg('Your Completion Could Not Be Confirmed. Please Try Saving Again.');
           return;
         }
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
+        // Keep earned credit, but only the reader that requested the save may turn the page.
+        if (currentCompletionView.current !== completionView) return;
         trainingSounds.play('correct');
         haptic('success');
         recordAcademyFunnelEvent({
@@ -806,16 +847,17 @@ export default function AcademyCoursePlayerPage({
         const next = academyCourseOrder(data.completedLessonIds, data.bestScoresByTarget).nextAfter(activeLessonMeta.id);
         if (next.lesson?.courseId === course.id) selectLesson(next.id, { scrollTop: true });
         else await router.push(next.href);
-      } else {
+      } else if (currentCompletionView.current === completionView) {
         setStatusMsg(data?.error || 'Could Not Save Progress.');
       }
     } catch {
-      queueOfflineFallback();
+      if (currentCompletionView.current === completionView && getAuthUser()?.id === authUser.id) queueOfflineFallback();
     } finally {
-      setSaving(false);
+      if (currentCompletionView.current !== null) setSaving(false);
     }
   }
 
+  const courseReference = <CourseSeoGeoAeoSection data={courseSeoSectionData} />;
   return (
     <div className="" style={STATIC_PAGE_STYLE}>
       <SEOHead
@@ -833,7 +875,7 @@ export default function AcademyCoursePlayerPage({
           data-training-authority={ACADEMY_PROVENANCE.authority}
         >
           {activeTab === 'lesson' ? (
-            <AcademyReaderHeader>
+            <AcademyReaderHeader courseReference={courseReference}>
               <div ref={setReaderToolsHost} />
               <AcademySpotReport label={activeLessonMeta.title}
                 href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
@@ -880,7 +922,7 @@ export default function AcademyCoursePlayerPage({
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
                   {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>Continue To Next Course</Link>}
                   {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
-                    <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{getGameById(gid)?.name || gid}</Link>
+                    <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{bridgeGameNames[gid] || gid}</Link>
                   ))}
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
@@ -920,7 +962,7 @@ export default function AcademyCoursePlayerPage({
               className={lessonStyles.readingProgress}><div style={{ width: `${readingHairlinePct}%` }} /></div>
           </>}
 
-          {activeTab === 'lesson' && (orderLocked || (authUser?.id && progressFailed && !progress)) && (
+          {activeTab === 'lesson' && (orderLocked || cannotRestorePage) && (
             <section className={`sd-panel ${lessonStyles.orderLock}`}>
               {readerAccountPending && authUser?.id ? <>
                 <h1>{progressFailed ? 'Your Progress Could Not Be Loaded' : 'Loading Your Course Progress...'}</h1>
@@ -955,7 +997,7 @@ export default function AcademyCoursePlayerPage({
                     <span>Interactive Lab Preview Mode (Phase {phase.number})</span>
                   </div>
                   <div style={{ fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
-                    Practice This Interactive Lab Freely Right Now. Pass Phase {phase.number - 1} Boss Exam (≥85%) Or The 60-Second Placement Check To Unlock Phase {phase.number} Lessons And Graded Quizzes.
+                    You Can Practice This Lab Now. Complete Chapter {phase.number - 1} And Pass Its Quiz To Unlock Chapter {phase.number}.
                   </div>
                 </div>
                 <Link
@@ -1068,7 +1110,7 @@ export default function AcademyCoursePlayerPage({
           )}
 
           {/* Main Content Layout */}
-          {!orderLocked && !(activeTab === 'lesson' && authUser?.id && progressFailed && !progress) && (!phaseLocked || activeTab === 'lesson') && (
+          {!orderLocked && !(activeTab === 'lesson' && cannotRestorePage) && (!phaseLocked || activeTab === 'lesson') && (
             <div className={lessonStyles.workspace}>
               {/* Main Lesson OR Interactive Lab Workspace */}
               <div className={lessonStyles.content}>
@@ -1184,9 +1226,7 @@ export default function AcademyCoursePlayerPage({
                       readerUserId={authUser?.id || null} readerAccountPending={readerAccountPending}
                       readerCompleted={completedSet.has(activeLessonMeta.id)}
                       readerMaxPage={progress?.readerPages?.[activeLessonMeta.id] || 1}
-                      onReaderPageEarned={value => setProgress(snapshot => snapshot && snapshot.userId === authUser?.id ? ({
-                        ...snapshot, readerPages: { ...snapshot.readerPages, [activeLessonMeta.id]: Math.max(value, snapshot.readerPages?.[activeLessonMeta.id] || 1) }
-                      }) : snapshot)}
+                      onReaderPageEarned={rememberEarnedPage}
                       courseAction={{
                         onSave: markLessonComplete,
                         label: !authUser?.id
@@ -1218,7 +1258,7 @@ export default function AcademyCoursePlayerPage({
               </div>
             </div>
           )}
-          <CourseSeoGeoAeoSection data={courseSeoSectionData} />
+          {activeTab !== 'lesson' && courseReference}
         </main>
       </HubPageShell>
 
@@ -1247,6 +1287,10 @@ export async function getServerSideProps({ params, res }) {
   } = await import('../../../../../src/lib/seo/pokerAcademySeo.mjs');
   const lessonIds = (course.lessons || []).map((l) => l.id);
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
+  const { getGameById } = await import('../../../../../src/data/TRAINING_LIBRARY');
+  const bridgeGameNames = Object.fromEntries(
+    (course.gtoBridgeGames || []).map(id => [id, getGameById(id)?.name || id])
+  );
   const courseVideoSchema = buildCourseVideoSchema(lessonIds, 'https://smarter.poker', {
     pagePath: `/hub/training/academy/${phase.id}/${course.id}`,
   });
@@ -1262,6 +1306,7 @@ export async function getServerSideProps({ params, res }) {
       courseSeoDescription: seoBundle?.seoDescription || '',
       courseJsonLd: seoBundle?.jsonLd || null,
       courseSeoSectionData: seoBundle?.sectionData || null,
+      bridgeGameNames,
     },
   };
 }

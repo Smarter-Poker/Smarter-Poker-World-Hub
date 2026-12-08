@@ -16,7 +16,7 @@ const chapters = ACADEMY_PHASES.map(phase => {
   return { id: phase.id, start, end: start + count - 1 };
 });
 
-export default function AcademyCourseDesk({ continuation, signedIn, hasProgress, loading, readingPlacePending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
+export default function AcademyCourseDesk({ continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -25,7 +25,7 @@ export default function AcademyCourseDesk({ continuation, signedIn, hasProgress,
   const mayJump = target && courseOrder.canReadLesson(target.id) && (signedIn || target.previewFree);
   const showError = !target && (submitted || input !== '');
   const { lesson, isFirstLesson } = continuation;
-  const unknownProgress = signedIn && isFirstLesson && (!hasProgress || loading || readingPlacePending);
+  const unknownProgress = signedIn && (courseTransferPending || (isFirstLesson && (!hasProgress || loading || readingPlacePending)));
   const page = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
   const currentPhase = lesson?.phaseId || `phase-${highestUnlockedPhase}`;
 

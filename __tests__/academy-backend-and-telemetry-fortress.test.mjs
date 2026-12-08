@@ -74,9 +74,9 @@ const ReactDOMServer = require('react-dom/server');
 
 const transpiledApiCache = new Map();
 
-function loadNextApiModule(relPath) {
+function loadNextApiModule(relPath, overrides) {
   const absPath = path.join(ROOT, relPath);
-  if (transpiledApiCache.has(absPath)) {
+  if (!overrides && transpiledApiCache.has(absPath)) {
     return transpiledApiCache.get(absPath);
   }
   const source = fs.readFileSync(absPath, 'utf8');
@@ -91,9 +91,10 @@ function loadNextApiModule(relPath) {
   }).outputText;
 
   const mod = { exports: {} };
-  transpiledApiCache.set(absPath, mod.exports);
+  if (!overrides) transpiledApiCache.set(absPath, mod.exports);
 
   const localRequire = (specifier) => {
+    if (overrides && Object.hasOwn(overrides, specifier)) return overrides[specifier];
     if (specifier === 'crypto' || specifier === 'node:crypto') return require('node:crypto');
     if (specifier.includes('curriculum')) return curriculumMod;
     if (specifier.includes('questionBank.server')) return questionBankMod;
@@ -178,7 +179,7 @@ function makeRes() {
   };
 }
 
-function createStatefulAcademyDb(initial = {}) {
+function createStatefulAcademyDb(initial = {}, intercept = null) {
   let nextId = 1;
   const state = {
     academy_enrollments: [...(initial.academy_enrollments || [])],
@@ -208,6 +209,8 @@ function createStatefulAcademyDb(initial = {}) {
 
     const execute = async (expectSingle) => {
       await Promise.resolve();
+      const intercepted = intercept?.(tableName, pendingAction, pendingPayload, state);
+      if (intercepted) return intercepted;
       if (pendingAction === 'insert') {
         const items = Array.isArray(pendingPayload) ? pendingPayload : [pendingPayload];
         const inserted = [];
@@ -333,6 +336,10 @@ function createStatefulAcademyDb(initial = {}) {
         filters.push((r) => r[col] !== null && r[col] !== undefined && String(r[col]) >= String(val));
         return builder;
       },
+      lt(col, val) {
+        filters.push(r => r[col] < val);
+        return builder;
+      },
       gt(col, val) {
         filters.push((r) => r[col] > val);
         return builder;
@@ -367,6 +374,21 @@ function createStatefulAcademyDb(initial = {}) {
 
   return {
     state,
+    async rpc(name, args) {
+      assert.equal(name, 'record_academy_pass_milestone');
+      const pass = state.academy_assessment_attempts.find(row => row.id === args.p_attempt_id && row.user_id === args.p_user_id && row.passed);
+      assert.ok(pass);
+      const owner = state.academy_enrollments.find(row => row.user_id === args.p_user_id);
+      assert.ok(owner);
+      const had = state.academy_milestones.some(row => row.user_id === args.p_user_id && row.milestone_key === args.p_milestone_key);
+      if (!had) {
+        state.academy_milestones.push({ id: 'milestone-' + nextId++, user_id: args.p_user_id,
+          milestone_key: args.p_milestone_key, badge_slug: args.p_badge_slug, diamonds_awarded: args.p_diamonds_awarded,
+          award_reason: args.p_award_reason, awarded_at: pass.graded_at });
+        owner.streak_shields = Math.min(5, (owner.streak_shields ?? 1) + 1);
+      }
+      return { data: !had, error: null };
+    },
     from(tableName) {
       return makeBuilder(tableName);
     },
@@ -1351,4 +1373,468 @@ test('official assessments require preceding lessons and quizzes on fetch and su
   assert.match(review.body.nextHref, /lesson=lesson-1-2-1$/);
   const { order } = await readerCheckpointMod.loadReaderOrder(db, uid);
   assert.equal(order.next.id, curriculumMod.ACADEMY_PHASES[0].courses[1].lessons[0].id);
+});
+
+
+test('a verified unfinished guest preview transfers its furthest readable topic once and never grants completion', async () => {
+  const [first, second] = curriculumMod.ALL_LESSONS;
+  const uid = 'partial-reader', browser = '00000000-0000-4000-abcd-000000000001';
+  const secret = 'preview-fixture-secret';
+  const step2 = readerCheckpointMod.guestCheckpoint({ action: 'guest-advance', lessonId: first.id, page: 1 }, secret, browser).data;
+  const db = createStatefulAcademyDb();
+  const handler = createLessonCheckpointHandler({ supabase: db, guestSecret: secret, rateLimitFn: () => true,
+    getUser: async () => ({ user: { id: uid } }), loadSnapshot: async () => ({ userId: uid }) });
+  async function claim(lessonId, guestProof, owner = uid) {
+    const res = makeRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, cookies: { sp_academy_preview: browser },
+      body: { action: 'claim-preview-page', lessonId, guestProof, expectedUserId: owner } }, res);
+    return res;
+  }
+  assert.equal((await claim(first.id, step2.guestProof)).body.readerPage, 2);
+  const row = db.state.academy_lesson_progress[0];
+  assert.equal(row.status, 'in_progress');
+  assert.equal(row.reader_page, 2);
+  assert.equal(db.state.academy_enrollments.length, 0, 'an unfinished lesson cannot add streak or graduation credit');
+  row.reader_page = 3;
+  const receipts = await Promise.all([claim(first.id, step2.guestProof), claim(first.id, step2.guestProof)]);
+  assert.ok(receipts.every(res => res.body.readerPage === 3));
+  assert.equal(row.reader_page, 3);
+  assert.equal((await claim(first.id, step2.guestProof, 'previous-account')).statusCode, 409);
+  assert.equal((await claim(second.id, step2.guestProof)).statusCode, 409);
+  assert.equal((await claim(first.id, 'expired')).statusCode, 422);
+  assert.equal((await claim(first.id, '')).statusCode, 422);
+});
+
+test('study hydration preserves edits made while opening My Study and discards a response after signing out', async () => {
+  const previous = globalThis.window;
+  const storage = new Map();
+  globalThis.window = { localStorage: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  } };
+  const before = { id: 'first', text: 'Old saved card', savedAt: 1 };
+  const added = { id: 'second', text: 'New saved card', savedAt: 2 };
+  try {
+    for (const action of ['edit', 'sign-out']) {
+      storage.clear();
+      storage.set(ACADEMY_BOOKMARKS_KEY, JSON.stringify([before]));
+      let token = 'session-a';
+      let respond;
+      const pending = new Promise(resolve => { respond = resolve; });
+      const posts = [];
+      const hydration = hydrateAcademyStudyNotes('learner-a', {
+        getAccessTokenFn: () => token,
+        authedFetchFn: async (_url, options) => {
+          if (options?.method === 'POST') { posts.push(JSON.parse(options.body)); return { ok: true }; }
+          return { ok: true, json: () => pending };
+        },
+      });
+      if (action === 'edit') {
+        storage.set(ACADEMY_BOOKMARKS_KEY, JSON.stringify([added]));
+      } else {
+        token = null;
+        clearUserScopedStudyNotesOnSignOut();
+      }
+      respond({ records: [{ user_id: 'learner-a', payload: { bookmarks: [before], notes: [] } }] });
+      const result = await hydration;
+      if (action === 'edit') {
+        assert.deepEqual(result.bookmarks, [added]);
+        assert.deepEqual(JSON.parse(storage.get(ACADEMY_BOOKMARKS_KEY)), [added]);
+        assert.deepEqual(posts.at(-1)?.payload.bookmarks, [added]);
+      } else {
+        assert.equal(result.synced, false);
+        assert.equal(storage.has(ACADEMY_BOOKMARKS_KEY), false);
+        assert.equal(storage.has(ACADEMY_STUDY_NOTES_OWNER_KEY), false);
+        assert.equal(posts.length, 0);
+      }
+    }
+  } finally { globalThis.window = previous; }
+});
+
+test('course score history preserves the complete earned score after more than 500 later attempts', async () => {
+  const uid = 'historical-reader';
+  const past = { id: '0000', user_id: uid, assessment_type: 'course_quiz', target_id: 'course-1-1',
+    score_pct: 90, correct_count: 9, total_count: 10, passed: true, graded_at: '2025-01-01T00:00:00Z' };
+  const db = createStatefulAcademyDb({
+    academy_assessment_attempts: [past, ...Array.from({ length: 506 }, (_, i) => ({
+      ...past, id: String(i+1).padStart(4, '0'), score_pct: 50, correct_count: 5,
+      passed: false, graded_at: '2026-01-01T00:00:00Z',
+    }))],
+  });
+  const { bestScoresByTarget } = await loadAcademyProgressSnapshot(db, uid);
+  assert.equal(bestScoresByTarget[past.target_id].passed, true);
+  assert.equal(bestScoresByTarget[past.target_id].scorePct, 90);
+  assert.equal(bestScoresByTarget[past.target_id].correctCount, 9);
+  assert.equal(bestScoresByTarget[past.target_id].gradedAt, past.graded_at);
+});
+
+test('two passing final quiz requests cannot replace an already issued certificate code or graduation time', async () => {
+  const uid = 'graduate';
+  let firstCode, replacements = 0;
+  let graduationDate, repeatedDates = 0;
+  const enrollment = {
+    user_id: uid, current_phase: 5, highest_unlocked_phase: 5, current_day: 29, streak_shields: 1,
+    get certificate_code() { return firstCode || null; },
+    set certificate_code(value) { if (firstCode) replacements++; firstCode = value; },
+    get graduated_at() { return graduationDate || null; },
+    set graduated_at(value) { if (graduationDate) repeatedDates++; graduationDate = value; },
+  };
+  const db = createStatefulAcademyDb({
+    academy_enrollments: [enrollment],
+    academy_milestones: curriculumMod.ACADEMY_PHASES.map(phase => ({ user_id: uid, milestone_key: phase.rewardActionKey })),
+    academy_lesson_progress: curriculumMod.ALL_LESSONS.map(lesson => ({ user_id: uid, lesson_id: lesson.id, status: 'completed' })),
+    academy_assessment_attempts: [
+      ...curriculumMod.ALL_COURSES.map(course => ({ user_id: uid, target_id: course.id, assessment_type: 'course_quiz', passed: true })),
+      ...curriculumMod.ACADEMY_PHASES.map(phase => ({ user_id: uid, target_id: phase.examId, assessment_type: 'phase_exam', passed: true })),
+    ],
+  });
+  const handle = createAcademyGradeHandler({ supabase: db, rateLimitFn: () => true, getUser: async () => ({ user: { id: uid } }),
+    serviceRoleConfigured: false, loadProgressSnapshotFn: async () => ({ userId: uid }) });
+  const answers = getAssessmentQuestions('capstone', 'capstone').map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
+  async function submit() {
+    const res = makeRes();
+    await handle({ method: 'POST', headers: { authorization: 'Bearer fixture' },
+      body: { assessmentType: 'capstone', targetId: 'capstone', answers } }, res);
+    return res.statusCode;
+  }
+  assert.deepEqual(await Promise.all([submit(), submit()]), [200, 200]);
+  assert.match(firstCode, /^SP-Z2H-/);
+  assert.equal(replacements, 0);
+  assert.equal(repeatedDates, 0);
+});
+
+test('a new learner can finish every authored page and assessment in order and graduate exactly once', async () => {
+  const uid = 'full-curriculum-learner';
+  const db = createStatefulAcademyDb();
+  const awards = new Set();
+  const deps = {
+    supabase: db,
+    getUser: async () => ({ user: { id: uid } }),
+    rateLimitFn: () => true,
+    serviceRoleConfigured: true,
+    safeAwardFn: async (_, params) => {
+      assert.equal(params.p_user_id, uid);
+      assert.ok(!awards.has(params.p_action_key), 'Milestone must only pay once');
+      awards.add(params.p_action_key);
+      return { ok: true, data: { awarded: 1 } };
+    },
+  };
+  const lessonHandler = createLessonCheckpointHandler(deps);
+  const assessmentHandler = createAcademyAssessmentHandler(deps);
+  const gradeHandler = createAcademyGradeHandler(deps);
+  const headers = { authorization: 'Bearer isolated-learner' };
+  async function request(handler, details, expectedStatus = 200) {
+    const res = makeRes();
+    await handler({ headers, ...details }, res);
+    assert.equal(res.statusCode, expectedStatus, JSON.stringify({ details, response: res.body }));
+    return res.body;
+  }
+  const units = [];
+  for (const phase of curriculumMod.ACADEMY_PHASES) {
+    for (const course of phase.courses) {
+      for (const lesson of course.lessons) units.push({ type: 'lesson', id: lesson.id });
+      units.push({ type: 'course_quiz', id: course.id });
+    }
+    units.push({ type: 'phase_exam', id: phase.examId });
+  }
+  units.push({ type: 'capstone', id: 'capstone' });
+  for (const unit of units) {
+    const { order } = await readerCheckpointMod.loadReaderOrder(db, uid);
+    assert.equal(order.next.id, unit.id);
+    if (unit.type === 'lesson') {
+      const pages = readerCheckpointMod.readerTopics(unit.id);
+      for (const [index, page] of pages.entries()) {
+        const action = index + 1 === pages.length ? 'complete' : 'advance';
+        const body = { lessonId: unit.id, page: index + 1, action, expectedUserId: uid };
+        if (page.question) {
+          body.answerIndex = (page.question.answerIndex + 1) % page.question.options.length;
+          await request(lessonHandler, { method: 'POST', body }, 422);
+          body.answerIndex = page.question.answerIndex;
+        }
+        const result = await request(lessonHandler, { method: 'POST', body });
+        if (action === 'complete') {
+          assert.ok(result.completedLessonIds.includes(unit.id));
+          const repeated = await request(lessonHandler, { method: 'POST', body });
+          assert.deepEqual(repeated.completedLessonIds, result.completedLessonIds);
+        } else {
+          assert.equal(result.readerPage, index + 2);
+        }
+      }
+    } else {
+      const query = { type: unit.type, targetId: unit.id };
+      const fresh = await request(assessmentHandler, { method: 'GET', query });
+      const bank = questionBankMod.getAssessmentQuestions(unit.type, unit.id);
+      assert.deepEqual(fresh.questions.map(q => q.id), bank.map(q => q.id));
+      assert.equal(fresh.passedBefore, false);
+      const answers = bank.map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
+      const body = { assessmentType: unit.type, targetId: unit.id, answers };
+      await request(gradeHandler, { method: 'POST', body: { ...body, answers: answers.slice(1) } }, 422);
+      await request(gradeHandler, { method: 'POST', body });
+      const earned = await request(assessmentHandler, { method: 'GET', query });
+      assert.equal(earned.passedBefore, true);
+      assert.equal(earned.previousHref, fresh.previousHref);
+      assert.ok(earned.nextHref);
+    }
+    if (unit.type !== 'capstone') {
+      assert.ok(!db.state.academy_enrollments[0].certificate_code);
+    }
+  }
+  const result = await loadAcademyProgressSnapshot(db, uid);
+  assert.equal(result.completedLessonIds.length, curriculumMod.ALL_LESSONS.length);
+  assert.equal(db.state.academy_lesson_progress.length, curriculumMod.ALL_LESSONS.length);
+  assert.equal(result.summary.capstonePassed, true);
+  assert.ok(result.enrollment.graduatedAt && result.enrollment.certificateCode);
+  assert.equal((await readerCheckpointMod.loadReaderOrder(db, uid)).order.next.kind, 'complete');
+  assert.equal(awards.size, curriculumMod.ACADEMY_PHASES.length + 1);
+});
+
+test('a pending study sync cannot overwrite a second learner’s cloud snapshot after an account change', async () => {
+  const { syncAcademyExtendedState } = await import('../src/lib/academy/studyNotesSync.js');
+  const previous = globalThis.window;
+  const store = new Map([['smarter-poker-auth', JSON.stringify({ user: { id: 'first' } })]]);
+  globalThis.window = { localStorage: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
+  } };
+  try {
+    const writes = [];
+    syncAcademyExtendedState({ notes: [{ id: 'first-note', savedAt: 1 }] }, {
+      getAccessTokenFn: () => 'fixture-session',
+      authedFetchFn: async (_url, options) => { writes.push(options.body); return { ok: true }; },
+      debounceMs: 5,
+    });
+    store.set('smarter-poker-auth', JSON.stringify({ user: { id: 'second' } }));
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(writes.length, 0);
+  } finally { globalThis.window = previous; }
+});
+
+test('failed and queued My Study edits survive sign-out and switching accounts without uploading under another learner', async () => {
+  const { persistAcademyStudyNotes, syncAcademyExtendedState } = await import('../src/lib/academy/studyNotesSync.js');
+  const previous = globalThis.window;
+  const store = new Map();
+  globalThis.window = { localStorage: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key),
+  } };
+  const old = { id: 'removed', savedAt: 1 };
+  const added = { id: 'new-bookmark', savedAt: 3 };
+  const note = { id: 'new-note', text: 'Private to A', savedAt: 4 };
+  const remote = { id: 'another-device', savedAt: 2 };
+  try {
+    for (const path of ['failed-sign-out', 'queued-switch']) {
+      store.clear();
+      let account;
+      const signIn = id => {
+        account = id;
+        if (id) store.set('smarter-poker-auth', JSON.stringify({ user: { id } }));
+        else store.delete('smarter-poker-auth');
+      };
+      const cloud = { A: { bookmarks: [old], notes: [] }, B: { bookmarks: [], notes: [] } };
+      const writes = [];
+      let accept = false;
+      const opts = {
+        getAccessTokenFn: () => account ? 'fixture' : null,
+        authedFetchFn: async (_url, options) => {
+          if (options?.method !== 'POST') return { ok: true, json: async () => ({ records: [{ user_id: account, payload: cloud[account] }] }) };
+          const { payload, expectedUserId } = JSON.parse(options.body);
+          assert.equal(expectedUserId, account);
+          writes.push({ account, payload });
+          if (accept) cloud[account] = payload;
+          return { ok: accept };
+        },
+      };
+      signIn('A');
+      await hydrateAcademyStudyNotes('A', opts);
+      const edit = { bookmarks: [added], notes: [note] };
+      if (path === 'failed-sign-out') {
+        assert.equal(await persistAcademyStudyNotes({ ...edit, ...opts }), false);
+        signIn(null);
+        clearUserScopedStudyNotesOnSignOut();
+        assert.equal(store.has(ACADEMY_LESSON_NOTES_KEY), false);
+      } else {
+        syncAcademyExtendedState(edit, { ...opts, debounceMs: 5 });
+      }
+      accept = true;
+      signIn('B');
+      assert.deepEqual((await hydrateAcademyStudyNotes('B', opts)).notes, []);
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.equal(writes.filter(e => e.account === 'B').length, 0);
+      cloud.A.bookmarks.push(remote);
+      signIn('A');
+      const restored = await hydrateAcademyStudyNotes('A', opts);
+      assert.deepEqual(restored.notes, [note], path);
+      assert.deepEqual(restored.bookmarks, [added, remote], path);
+      assert.deepEqual(cloud.A.notes, [note]);
+      assert.deepEqual(cloud.A.bookmarks, [added, remote]);
+      assert.equal(writes.at(-1).account, 'A');
+      const total = writes.length;
+      await hydrateAcademyStudyNotes('A', opts);
+      assert.equal(writes.length, total, 'an acknowledged edit is not sent twice on another visit');
+    }
+  } finally { globalThis.window = previous; }
+});
+
+test('an earlier save acknowledgement cannot erase a newer failed study edit', async () => {
+  const { persistAcademyStudyNotes } = await import('../src/lib/academy/studyNotesSync.js');
+  const previous = globalThis.window;
+  const store = new Map([['smarter-poker-auth', JSON.stringify({ user: { id: 'A' } })]]);
+  globalThis.window = { localStorage: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key),
+  } };
+  try {
+    let release;
+    const started = new Promise(resolve => { release = resolve; });
+    const getAccessTokenFn = () => 'fixture';
+    const first = { id: 'same-note', text: 'First', savedAt: 1 };
+    const last = { ...first, text: 'Newest draft', savedAt: 2 };
+    const requests = [];
+    const earlier = persistAcademyStudyNotes({ notes: [first], getAccessTokenFn, authedFetchFn: () => { requests.push('first'); return started; } });
+    const newer = persistAcademyStudyNotes({ notes: [last], getAccessTokenFn, authedFetchFn: async () => { requests.push('second'); return { ok: false }; } });
+    assert.deepEqual(requests, ['first'], 'a newer write waits until the preceding request settles');
+    release({ ok: true });
+    assert.deepEqual(await Promise.all([earlier, newer]), [true, false]);
+    clearUserScopedStudyNotesOnSignOut();
+    const restored = await hydrateAcademyStudyNotes('A', {
+      getAccessTokenFn,
+      authedFetchFn: async (_url, opts) => opts?.method === 'POST' ? { ok: true } :
+        { ok: true, json: async () => ({ records: [{ payload: { notes: [first] } }] }) },
+    });
+    assert.deepEqual(restored.notes, [last]);
+  } finally { globalThis.window = previous; }
+});
+
+test('automatic session refresh cannot save a pending My Study snapshot under the newly signed-in user', async () => {
+  let writes = 0;
+  const handler = loadNextApiModule('pages/api/training/tool-records.js', {
+    '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'B' } }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => ({ from() { writes++; throw new Error('unexpected database write'); } }) },
+    '../../../src/lib/training/gradingReceipt.mjs': {},
+  }).default;
+  const res = makeRes();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: {
+    tool_id: 'academy-study-notes', expectedUserId: 'A', payload: { notes: [{ id: 'A-note' }] },
+  } }, res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(writes, 0);
+});
+
+test('study notes only report a cloud sync after the merged snapshot was accepted', async () => {
+  const prior = globalThis.window;
+  const note = { id: 'local-note', text: 'Keep on this device', savedAt: 1 };
+  const store = new Map([[ACADEMY_LESSON_NOTES_KEY, JSON.stringify([note])]]);
+  globalThis.window = { localStorage: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
+  } };
+  try {
+    for (const records of [[], [{ user_id: 'reader', payload: { bookmarks: [], notes: [] } }]]) {
+      const result = await hydrateAcademyStudyNotes('reader', {
+        getAccessTokenFn: () => 'fixture',
+        authedFetchFn: async (_url, options) => options?.method === 'POST' ? { ok: false } : { ok: true, json: async () => ({ records }) },
+      });
+      assert.deepEqual(result.notes, [note]);
+      assert.equal(result.synced, false);
+      assert.deepEqual(JSON.parse(store.get(ACADEMY_LESSON_NOTES_KEY)), [note]);
+    }
+  } finally { globalThis.window = prior; }
+});
+
+test('the My Study export includes confirmed progress when the browser disables device storage', () => {
+  const previous = globalThis.window;
+  globalThis.window = { get localStorage() { throw Error('Device storage disabled'); } };
+  try {
+    const exported = buildAcademyStudyDataExport({ completedLessonIds: ['lesson-1-1-1'] });
+    assert.deepEqual(exported.completedLessonIds, ['lesson-1-1-1']);
+    assert.deepEqual(exported.localStudyState.notes, []);
+  } finally { globalThis.window = previous; }
+});
+
+test('interrupted graduation resumes the original passing attempt once, and a failed attempt insert never issues a certificate', async () => {
+  const uid = 'interrupted-final';
+  const seed = {
+    academy_enrollments: [{ user_id: uid, current_phase: 5, highest_unlocked_phase: 5, current_day: 30, streak_shields: 1 }],
+    academy_milestones: curriculumMod.ACADEMY_PHASES.map(p => ({ user_id: uid, milestone_key: p.rewardActionKey })),
+    academy_lesson_progress: curriculumMod.ALL_LESSONS.map(l => ({ user_id: uid, lesson_id: l.id, status: 'completed' })),
+    academy_assessment_attempts: [
+      ...curriculumMod.ALL_COURSES.map(c => ({ user_id: uid, target_id: c.id, assessment_type: 'course_quiz', passed: true })),
+      ...curriculumMod.ACADEMY_PHASES.map(p => ({ user_id: uid, target_id: p.examId, assessment_type: 'phase_exam', passed: true })),
+    ],
+  };
+  let failAt = 'attempt';
+  const db = createStatefulAcademyDb(seed, (table, operation, patch) => {
+    if (failAt === 'attempt' && table === 'academy_assessment_attempts' && operation === 'insert' ||
+        failAt === 'certificate' && table === 'academy_enrollments' && operation === 'update' && patch.certificate_code) {
+      failAt = null;
+      return { data: null, error: { code: '08006', message: 'fixture interruption' } };
+    }
+    return null;
+  });
+  let awards = 0;
+  const deps = { supabase: db, rateLimitFn: () => true, getUser: async () => ({ user: { id: uid } }),
+    serviceRoleConfigured: true, safeAwardFn: async () => { awards++; return { ok: true, data: { awarded: 50 } }; } };
+  const grade = createAcademyGradeHandler(deps), exam = createAcademyAssessmentHandler(deps);
+  const answerSet = getAssessmentQuestions('capstone', 'capstone').map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
+  const submit = async (body) => {
+    const res = makeRes();
+    await grade({ method: 'POST', headers: { authorization: 'Bearer fixture' },
+      body: { assessmentType: 'capstone', targetId: 'capstone', expectedUserId: uid, ...body } }, res);
+    return res;
+  };
+  assert.equal((await submit({ answers: answerSet })).statusCode, 500);
+  assert.equal(db.state.academy_enrollments[0].certificate_code, undefined);
+  assert.equal(awards, 0);
+  assert.equal((await submit({ restoreRecordedPass: true })).statusCode, 409);
+  failAt = 'certificate';
+  assert.equal((await submit({ answers: answerSet })).statusCode, 500);
+  const issued = () => db.state.academy_assessment_attempts.filter(x => x.assessment_type === 'capstone');
+  assert.equal(issued().length, 1);
+  assert.equal(db.state.academy_enrollments[0].certificate_code, undefined);
+  assert.equal(awards, 1);
+  const original = { ...issued()[0] };
+  const before = await loadAcademyProgressSnapshot(db, uid);
+  assert.equal(before.bestScoresByTarget.capstone.pendingFinalization, true);
+  const entry = makeRes();
+  await exam({ method: 'GET', headers: { authorization: 'Bearer fixture' }, query: { type: 'capstone' } }, entry);
+  assert.equal(entry.body.recoverPass, true);
+  const wrongAccount = await submit({ restoreRecordedPass: true, expectedUserId: 'switched-account' });
+  assert.equal(wrongAccount.statusCode, 409);
+  const restored = await submit({ restoreRecordedPass: true });
+  assert.equal(restored.statusCode, 200);
+  assert.equal(restored.body.attemptId, original.id);
+  assert.equal(restored.body.graded.scorePct, original.score_pct);
+  assert.equal(restored.body.progress.userId, uid);
+  assert.equal(restored.body.progress.enrollment.graduatedAt, original.graded_at);
+  assert.equal(restored.body.progress.bestScoresByTarget.capstone.pendingFinalization, undefined);
+  const firstCode = restored.body.progress.enrollment.certificateCode;
+  assert.match(firstCode, /^SP-Z2H-/);
+  assert.equal((await submit({ restoreRecordedPass: true })).body.progress.enrollment.certificateCode, firstCode);
+  assert.deepEqual(issued(), [original]);
+  assert.equal(awards, 1);
+});
+
+test('a newly opened practice tab cannot overwrite a concurrently established course enrollment or save for a switched account', async () => {
+  const uid = 'practice-reader';
+  let inserts = 0;
+  const db = createStatefulAcademyDb({}, (table, operation, patch, state) => {
+    if (table === 'academy_enrollments' && operation === 'upsert' && inserts++ === 0) {
+      state.academy_enrollments.push({ user_id: uid, highest_unlocked_phase: 4, goal_track: 'mtt',
+        current_day: 21, current_phase: 4, best_streak_days: 8, streak_shields: 3 });
+    }
+  });
+  const handler = createAcademyLabRunHandler({ supabase: db, rateLimitFn: () => true,
+    getUser: async () => ({ user: { id: uid } }), loadProgressSnapshotFn: async () => ({ userId: uid }) });
+  const post = async expectedUserId => {
+    const res = makeRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' },
+      body: { labId: 'felt-lab', mode: 'guest_sync', totalCount: 1, correctCount: 1, expectedUserId } }, res);
+    return res;
+  };
+  assert.equal((await post('other-owner')).statusCode, 409);
+  assert.equal(db.state.academy_lab_runs.length, 0);
+  assert.equal((await post(uid)).statusCode, 200);
+  const enrollment = db.state.academy_enrollments[0];
+  assert.equal(enrollment.current_day, 21);
+  assert.equal(enrollment.current_phase, 4);
+  assert.equal(enrollment.highest_unlocked_phase, 4);
+  assert.equal(enrollment.goal_track, 'mtt');
+  assert.equal(enrollment.streak_shields, 3);
 });

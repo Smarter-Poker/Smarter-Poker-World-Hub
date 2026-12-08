@@ -30,7 +30,7 @@ import {
   summarizeAcademyLabRuns,
 } from '../../../../src/lib/academy/academyEngine.server.js';
 
-import { isCurriculumAttempt, loadPassedTargets, loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import { isCurriculumAttempt, markUnfinishedAwards, recordBestAttempt, loadCurriculumScores, loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
 let _supabase = null;
@@ -157,26 +157,15 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   const bestScoresByTarget = {};
   for (const row of [...coreAttempts, ...recentAttemptsAll]) {
     if (/^(course-|phase-|capstone$)/.test(row.target_id) && !isCurriculumAttempt(row)) continue;
-    const prev = bestScoresByTarget[row.target_id];
-    if (!prev || (Boolean(row.passed) === prev.passed && row.score_pct > prev.scorePct) || (row.passed && !prev.passed)) {
-      bestScoresByTarget[row.target_id] = {
-        assessmentType: row.assessment_type,
-        targetId: row.target_id,
-        scorePct: row.score_pct,
-        correctCount: row.correct_count,
-        totalCount: row.total_count,
-        passed: Boolean(row.passed),
-        gradedAt: row.graded_at,
-      };
-    }
+    recordBestAttempt(bestScoresByTarget, row);
   }
 
   if (coreAttempts.length === 500) {
-    const passed = await loadPassedTargets(supabase, userId);
-    for (const target of Object.keys(passed)) {
-      bestScoresByTarget[target] = { ...bestScoresByTarget[target], targetId: target, passed: true };
-    }
+    // Unlimited retakes must never replace an older passing mark with a newer
+    // failing score, or lose the original date and number of correct answers.
+    Object.assign(bestScoresByTarget, await loadCurriculumScores(supabase, userId, { passedOnly: false }));
   }
+  markUnfinishedAwards(bestScoresByTarget, enrollment, milestonesRes.data || []);
   const pillars = computeFivePillarReadiness({ completedLessonIds, bestScoresByTarget });
   const nextLesson = computeNextRecommendedLesson({
     completedLessonIds,

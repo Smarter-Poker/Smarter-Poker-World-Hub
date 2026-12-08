@@ -107,12 +107,11 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
   while (await topic.getAttribute('data-reader-screen') === 'teaching') {
     const heading = await teaching.getByRole('heading', { level: 1 }).innerText();
     headings.push(heading.trim().toLowerCase());
-    const text = await teaching.innerText();
-    contents.push(text);
+    contents.push(await teaching.innerText());
+    const pageNumber = Number(await topic.getAttribute('data-reader-page'));
     await expect(pages.getByRole('button')).toHaveCount(2);
     await next.tap();
-    // Adjacent screens may expand different paragraphs of the same authored section.
-    await expect(topic).not.toHaveText(text, { useInnerText: true });
+    await expect(topic).toHaveAttribute('data-reader-page', String(pageNumber + 1));
   }
   if (lessonId === 'lesson-1-1-1') {
     assert.deepEqual(headings, ['meet the cards', 'the four suits', 'compare two cards']);

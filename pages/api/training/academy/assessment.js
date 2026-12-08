@@ -93,9 +93,9 @@ export function createAcademyAssessmentHandler(deps = {}) {
       return res.status(400).json({ success: false, error: 'targetId is required for this assessment type' });
     }
 
-    let previousHref = null, nextHref = null, passedBefore = false;
+    let previousHref = null, nextHref = null, passedBefore = false, recoverPass = false;
     if (!['placement', 'warmup'].includes(type)) {
-      const { order } = await loadReaderOrder(supabase, user.id);
+      const { order, scores } = await loadReaderOrder(supabase, user.id);
       if (type === 'course_testout' || !order.canTakeAssessment(targetId)) {
         const blocked = outOfOrder(order.next);
         return res.status(blocked.status).json(blocked.data);
@@ -103,6 +103,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
       const previous = order.previousUnit(targetId);
       if (previous) previousHref = previous.href + (previous.kind === 'lesson' ? '&step=last' : '?step=last');
       passedBefore = order.next.id !== targetId;
+      recoverPass = scores[targetId]?.pendingFinalization === true;
       if (passedBefore) nextHref = order.nextAfter(targetId).href;
     }
     // Check enrollment for unlock gates (placement and warmup are always eligible)
@@ -164,7 +165,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
         return res.status(403).json({
           success: false,
           code: 'ACADEMY_PHASE_LOCKED',
-          error: `Pass Phase ${phase.number - 1} Boss Exam (or Placement Check) first to unlock Phase ${phase.number} Exam.`,
+          error: `Pass Chapter ${phase.number - 1} Quiz first to unlock Phase ${phase.number} Exam.`,
         });
       }
       title = phase.examTitle;
@@ -187,7 +188,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
     return res.status(200).json({
       success: true,
       authority: ACADEMY_PROVENANCE.authority,
-      assessmentType: type, previousHref, nextHref, passedBefore,
+      assessmentType: type, previousHref, nextHref, passedBefore, recoverPass,
       targetId: targetId || type,
       title,
       passThreshold: passThresholdFor(type),

@@ -18,7 +18,7 @@ units.push({ kind: 'capstone', id: CAPSTONE_EXAM.id, title: 'Final Quiz', phaseN
 
 export function academyCourseOrder(completedLessonIds = [], bestScoresByTarget = {}) {
   const completed = new Set(completedLessonIds || []);
-  const passed = id => bestScoresByTarget?.[id]?.passed === true;
+  const passed = id => bestScoresByTarget?.[id]?.passed === true && !bestScoresByTarget[id].pendingFinalization;
   const next = units.find(unit => unit.kind === 'lesson' ? !completed.has(unit.id) : !passed(unit.id))
     || { kind: 'complete', id: 'complete', title: 'Poker Academy Complete', href: '/hub/poker-academy?tab=study' };
   const available = unit => unit && (unit.id === next.id || (unit.kind === 'lesson' ? completed.has(unit.id) : passed(unit.id)));

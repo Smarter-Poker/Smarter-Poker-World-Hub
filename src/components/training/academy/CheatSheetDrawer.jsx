@@ -504,6 +504,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
       } catch {}
     }
     persistAcademyStudyNotes({
+      deletedBookmarkIds: [id],
       bookmarks: next,
       notes: lessonNotes,
       authedFetchFn: authedFetch,
@@ -521,6 +522,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
       } catch {}
     }
     persistAcademyStudyNotes({
+      deletedNoteIds: [id],
       bookmarks,
       notes: next,
       authedFetchFn: authedFetch,
