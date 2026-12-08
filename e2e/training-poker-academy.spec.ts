@@ -633,7 +633,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(nav.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(previousPage(page)).toBeDisabled();
     await expect(nextPage(page)).toBeInViewport();
-    await expect(screen(page, 'teaching')).toContainText(/letter or number tells you the rank/i);
+    await expect(screen(page, 'teaching')).toContainText(/number or letter is its rank/i);
     await expect(screen(page, 'teaching').getByRole('img', { name: 'queen of spades' })).toBeInViewport();
     await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
     await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toBeHidden();
@@ -879,7 +879,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
   test('First-hand walkthrough and position drills use selectable Poker Arena seats', async ({ page }) => {
     await installMockAuthAndAcademyRoutes(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-3?tab=lab`);
+    await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1?tab=lab`);
     const flow = page.getByRole('region', { name: 'Table Flow and Chip Stack Lab' });
     await expect(flow.locator('[data-arena-seat]')).toHaveCount(6);
     await flow.getByRole('button', { name: 'Deal Hole Cards' }).click();
@@ -1859,7 +1859,8 @@ test('a guest continues through both opening lessons and can resume sign-in from
   expect(await credits()).toEqual(['lesson-1-1-1', 'lesson-1-1-2']);
   await gotoReady(page, BASE + '/hub/poker-academy');
   const intro = page.getByRole('region').filter({ has: page.getByRole('link', { name: 'Sign In To Continue' }) });
-  await expect(intro).toContainText(getLessonContent('lesson-1-1-3').headline);
+  // Reader titles render in Title Case, so match the headline without case.
+  await expect(intro).toContainText(new RegExp(getLessonContent('lesson-1-1-3').headline.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
   await expect(intro.getByRole('link', { name: 'Sign In To Continue' })).toHaveAttribute('href', '/auth/login?redirect=' + encodeURIComponent(target));
 });
 
@@ -2226,7 +2227,7 @@ test('phone dictionary keeps every translation and pronunciation control readabl
 test('short teaching pages scale into spare phone space and dense capstone pages scroll to every answer', async ({ page }) => {
   const capstone = 'lesson-5-4-3';
   const base = BASE + '/hub/training/academy';
-  await installMockAuthAndAcademyRoutes(page, MOCK_UID, capstone, { [capstone]: 11 });
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, capstone, { [capstone]: 12 });
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, base + '/phase-1/course-1-4?lesson=lesson-1-4-1&step=8');
   const brief = lessonReader(page).locator('[data-reader-screen="teaching"]');
@@ -2245,7 +2246,7 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   await expect(formula).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 
-  await gotoReady(page, lateLesson + '&step=11');
+  await gotoReady(page, lateLesson + '&step=12');
   const answers = screen(page, 'check').getByRole('button');
   await expect(answers).toHaveCount(3);
   for (const answer of await answers.all()) {
