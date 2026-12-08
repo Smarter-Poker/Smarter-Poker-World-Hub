@@ -194,3 +194,22 @@
 }
 
 .retryExample { display: block; margin-top: .6em; }
+
+.screen .board[data-foundation] { align-content: space-evenly; }
+.board[data-foundation] .exampleNote { margin: .2rem 0 0; font-size: var(--reader-label); color: #e2eff8; }
+.screen .board[data-foundation] .card { flex-basis: 2.3rem; }
+.screen .board[data-foundation="read-card"] .card { max-width: min(12rem, 44vw, 24svh); }
+.screen .board[data-foundation="suits"] .card { max-width: min(8rem, 28vw, 15svh); }
+.foundationVideo button {
+  display: inline-flex; align-items: center; gap: .55rem; min-height: 44px;
+  font: inherit; font-weight: 650; color: #e9f5ff; background: #14344a;
+  border: 1px solid #6599b9; border-radius: .4rem; padding: .5rem .9rem; cursor: pointer;
+}
+.foundationVideo button:focus-visible { outline: 3px solid #97e1ff; outline-offset: 2px; }
+.foundationVideo video { display: block; width: 100%; max-height: 65svh; margin-top: .6rem; background: #07131d; }
+@media (max-width: 768px) and (orientation: portrait) {
+  .screen .board[data-foundation="suits"] .cards {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center;
+  }
+  .screen .board[data-foundation="suits"] .card { width: 100%; }
+}

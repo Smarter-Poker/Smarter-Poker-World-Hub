@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { foundationPages } from '../src/content/academy/cardFoundations.mjs';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -79,11 +80,11 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   await page.getByRole('link', { name: 'Start My First Lesson' }).click();
   const next = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next' });
-  for (let step = 2; step <= 4; step++) {
+  for (let step = 2; step <= foundationPages.length + 1; step++) {
     await next.click();
     await expect(page).toHaveURL(new RegExp('step=' + step + '$'));
   }
-  await page.locator('[data-reader-screen="practice"]').getByRole('button', { name: 'Neither' }).click();
+  await page.locator('[data-reader-screen="practice"]').getByRole('button', { name: /^the two queens$/i }).click();
   await next.click();
   const check = getLessonContent('lesson-1-1-1').quickCheck;
   await page.locator('[data-reader-screen="check"] button[aria-pressed]').nth(check.answerIndex).click();

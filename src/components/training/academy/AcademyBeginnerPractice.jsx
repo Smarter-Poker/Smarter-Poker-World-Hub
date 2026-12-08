@@ -5,7 +5,7 @@ import { orderedPracticeOptions } from './practiceOrder.mjs';
 
 const PRACTICE = Object.freeze({
   'lesson-1-1-1': {
-    title: 'Read One Card At A Time',
+    title: 'Read A Card And Find A Pair',
     rounds: [
       {
         prompt: 'What does the A tell you on this card?',
@@ -24,12 +24,12 @@ const PRACTICE = Object.freeze({
         feedback: 'The heart shape tells you this card is hearts.',
       },
       {
-        prompt: 'Which king has the higher rank?',
-        cards: [{ rank: 'K', suit: 'h' }, { rank: 'K', suit: 'c' }],
-        options: ['They have the same rank', 'The king of hearts', 'The king of clubs'],
+        prompt: 'Which two cards make one pair?',
+        cards: [{ rank: '4', suit: 's' }, { rank: 'K', suit: 's' }, { rank: '4', suit: 'd' }],
+        options: ['The two fours', 'The two spades', 'The king and the diamond'],
         answer: 0,
-        hint: 'Read the letter on each card. A different suit keeps the same letter.',
-        feedback: 'Both cards are kings. Their suits do not change the rank or break a tie.',
+        hint: 'Look for the same number or letter on two cards.',
+        feedback: 'The four of spades and four of diamonds have the same rank. Together they make one pair.',
       },
     ],
   },

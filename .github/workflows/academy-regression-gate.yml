@@ -22,6 +22,7 @@ on:
       - 'src/components/training/academy/**'
       - 'src/components/seo/AcademyContextualBridge.jsx'
       - 'src/content/academy/**'
+      - 'public/academy/foundations/**'
       - 'src/lib/academy/**'
       - 'pages/api/seo/qr.js'
       - 'src/lib/seo/qrCodeSvg.js'

@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { FIRST_TABLE_SKILLS, firstTableLessonHref } from '../src/lib/academy/firstTablePath.mjs';
 import { academyCourseOrder } from '../src/lib/academy/courseOrder.mjs';
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
+import { foundationPages } from '../src/content/academy/cardFoundations.mjs';
 import { exerciseLesson } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { getAssessmentQuestions } from '../src/content/academy/questionBank.server.js';
 import { gradeAssessment, sanitizeQuestionForClient } from '../src/lib/academy/academyEngine.server.js';
@@ -181,7 +182,7 @@ function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1'], user
       phaseId: 'phase-1',
       courseId: 'course-1-1',
       id: 'lesson-1-1-2',
-      title: 'The 10 Official Poker Hand Rankings From High Card To Royal Flush',
+      title: getLessonContent('lesson-1-1-2').headline,
     },
   };
 }
@@ -628,8 +629,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(nav.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(previousPage(page)).toBeDisabled();
     await expect(nextPage(page)).toBeInViewport();
-    await expect(screen(page, 'teaching')).toContainText('Rank And A Suit');
-    await expect(screen(page, 'teaching').getByRole('img', { name: 'ace of hearts' })).toBeInViewport();
+    await expect(screen(page, 'teaching')).toContainText(/letter or number tells you the rank/i);
+    await expect(screen(page, 'teaching').getByRole('img', { name: 'queen of spades' })).toBeInViewport();
     await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
     await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toBeHidden();
     await expect(page.getByRole('group', { name: 'Lesson steps' })).toBeHidden();
@@ -645,20 +646,20 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await menu.getByRole('button', { name: 'Close Course Menu' }).click();
 
     await nextPage(page).click();
-    await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
-    await expect(screen(page, 'teaching').getByRole('img', { name: /^ace of /i })).toHaveCount(4);
+    await expect(title).toHaveText('Reading Card Ranks', { ignoreCase: true });
+    await expect(screen(page, 'teaching').getByRole('figure', { name: 'Illustrated card example' }).getByRole('img')).toHaveCount(13);
     await expect(page).toHaveURL(/[?&]step=2(?:&|$)/);
     await page.reload();
-    await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
+    await expect(title).toHaveText('Reading Card Ranks', { ignoreCase: true });
     await previousPage(page).click();
     await expect(title).toHaveText('Meet The Cards');
     await expect(previousPage(page)).toBeDisabled();
     await nextPage(page).click();
     await nextPage(page).click();
-    await expect(title).toHaveText('Compare Two Cards', { ignoreCase: true });
-    await expect(screen(page, 'teaching').getByRole('img', { name: /^king of /i })).toHaveCount(2);
-    await previousPage(page).click();
     await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
+    await expect(screen(page, 'teaching').getByRole('img', { name: /^queen of /i })).toHaveCount(4);
+    await previousPage(page).click();
+    await expect(title).toHaveText('Reading Card Ranks', { ignoreCase: true });
   });
 
   test('the pager crosses a lesson boundary both ways and a backward visit never grants credit', async ({ page }) => {
@@ -708,21 +709,41 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(hasLearningResource).toBe(true);
     await expect(previousPage(page)).toBeDisabled();
     await expect(screen(page, 'teaching').getByRole('heading', { name: 'Meet The Cards', level: 1 })).toBeVisible();
-    await expect(screen(page, 'teaching').getByRole('img', { name: 'ace of hearts' })).toBeVisible();
-    await nextPage(page).click();
-    await expect(screen(page, 'teaching').getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
-    await nextPage(page).click();
-    await expect(screen(page, 'teaching').getByRole('heading', { name: 'Compare Two Cards' })).toBeVisible();
-    await expect(screen(page, 'teaching').getByRole('heading', { name: 'Meet The Cards' })).toHaveCount(0);
-    await nextPage(page).click();
+    const teaching = screen(page, 'teaching');
+    expect(foundationPages.map(topic => topic.id)).toEqual([
+      'read-card', 'ranks', 'suits', 'deal', 'best-five', 'both-private-cards', 'play-the-board',
+      'high-card', 'pair', 'two-pair', 'three-kind', 'trips', 'straight', 'ace-in-a-straight',
+      'flush', 'full-house', 'quads', 'straight-flush', 'royal-flush',
+    ]);
+    for (const [index, topic] of foundationPages.entries()) {
+      await expect(teaching).toHaveAttribute('data-reader-page', String(index + 1));
+      await expect(teaching.getByRole('heading', { level: 1 })).toHaveText(matchingText(topic.title));
+      const illustration = teaching.locator(`[data-foundation="${topic.id}"]`);
+      await expect(illustration.getByRole('img')).toHaveCount(topic.examples.flatMap(example => example.cards).length);
+      await expect(teaching.locator('button[aria-pressed]')).toHaveCount(0);
+      const demo = teaching.getByRole('button', { name: 'Watch The Demonstration' });
+      await demo.click();
+      const video = teaching.locator('video');
+      await expect(video).toHaveAttribute('src', '/academy/foundations/' + topic.videoId + '.mp4');
+      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', '/academy/foundations/' + topic.videoId + '.vtt');
+      if (index === 0) {
+        await expect(illustration.getByRole('img', { name: 'queen of spades' })).toBeVisible();
+        await expect(illustration.locator('dd')).toHaveText([/Q = queen/i, /♠ = spades/i]);
+        await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState)).toBeGreaterThanOrEqual(1);
+      }
+      await nextPage(page).click();
+    }
     const transfer = screen(page, 'practice');
-    await expect(transfer).toContainText(/queen of spades faces a queen of diamonds/i);
-    await transfer.getByRole('button', { name: 'The Spade', exact: true }).click();
-    await expect(transfer.getByRole('status')).toBeVisible();
-    await transfer.getByRole('button', { name: 'Neither', exact: true }).click();
-    await expect(transfer.getByRole('status')).toContainText(/both are queens/i);
+    await expect(transfer).toContainText(/which two cards make the pair/i);
+    await transfer.getByRole('button', { name: /^the two clubs$/i }).click();
+    await expect(transfer.getByRole('status')).toContainText(/two fives make a pair/i);
+    await transfer.getByRole('button', { name: /^the two queens$/i }).click();
+    await expect(transfer.getByRole('status')).toContainText(/both queens carry the letter Q/i);
+    await nextPage(page).click();
+    await expect(screen(page, 'check')).toContainText(/which three cards make your set/i);
+    await expect(screen(page, 'check').getByRole('button', { name: /both private eights and the shared eight/i })).toBeVisible();
     const menu = await openMenuSection(page, 'Practice Tools');
-    const practice = menu.getByRole('region', { name: 'Practice: Read One Card At A Time' });
+    const practice = menu.getByRole('region', { name: 'Practice: Read A Card And Find A Pair' });
     await expect(practice).toBeVisible();
     await practice.getByRole('button', { name: 'Its Suit', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/look at the letter and the shape separately/i);
@@ -734,7 +755,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await practice.getByRole('button', { name: 'Hearts', exact: true }).click();
     await practice.getByRole('button', { name: 'Next Example' }).click();
     await expect(practice).toContainText('Example 3 Of 3');
-    await practice.getByRole('button', { name: 'They Have The Same Rank', exact: true }).click();
+    await practice.getByRole('button', { name: /^the two fours$/i }).click();
     await expect(practice).toContainText('Practice Complete');
     expect(pageErrors).toEqual([]);
   });
@@ -1042,7 +1063,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
           lessons: {
             'lesson-1-1-2': {
               id: 'lesson-1-1-2',
-              title: 'The 10 Official Poker Hand Rankings From High Card To Royal Flush',
+              title: 'How a Hand Is Won',
               summary: 'Cached offline summary',
             },
           },
@@ -1599,9 +1620,9 @@ test.describe('First table touch path', () => {
     await expect(page).toHaveURL(/step=2/);
     await gotoReady(page, BASE + first + '&step=last');
     await expect(page).toHaveURL(BASE + first + '&step=2');
-    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/the four suits/i);
+    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/reading card ranks/i);
     await page.reload();
-    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/the four suits/i);
+    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/reading card ranks/i);
   });
 
   test('failed receipts, account switches and optional practice cannot award course progress', async ({ page, context }) => {
@@ -1695,8 +1716,8 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.setViewportSize({ width: 360, height: 780 });
   await advanceLessonToPractice(page);
-  await expect(screen(page, 'practice')).toContainText(/queen of spades faces a queen of diamonds/i);
-  await screen(page, 'practice').getByRole('button', { name: 'Neither' }).click();
+  await expect(screen(page, 'practice')).toContainText(/which two cards make the pair/i);
+  await screen(page, 'practice').getByRole('button', { name: /^the two queens$/i }).click();
   await nextPage(page).click();
   await expect(nextPage(page)).toBeDisabled();
 });
@@ -1775,13 +1796,13 @@ test('a second device resumes the topic a signed-in learner deliberately revisit
     await gotoReady(source.page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=' + lesson);
     const article = lessonReader(source.page);
     await nextPage(source.page).click();
-    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/reading card ranks/i);
     await nextPage(source.page).click();
-    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
     expect(readerPages[lesson]).toBe(3);
     await expect.poll(() => records.get('reader-position')?.payload.lastVisited?.readerPage).toBe(3);
     await previousPage(source.page).click();
-    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/reading card ranks/i);
     await expect.poll(() => records.get('reader-position')?.payload.lastVisited?.readerPage).toBe(2);
   } finally {
     await source.device.close();
@@ -1793,7 +1814,7 @@ test('a second device resumes the topic a signed-in learner deliberately revisit
     const resume = fresh.page.getByRole('link', { name: 'Continue Learning', exact: true });
     await expect(resume).toHaveAttribute('href', /lesson=lesson-1-1-1&step=2$/);
     await resume.click();
-    await expect(lessonReader(fresh.page).getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await expect(lessonReader(fresh.page).getByRole('heading', { level: 1 })).toHaveText(/reading card ranks/i);
     expect(readerPages[lesson]).toBe(3);
   } finally {
     await fresh.device.close();
@@ -1854,7 +1875,7 @@ test('entering Poker Academy clears the global signup prompt already showing on 
   await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
   await page.getByRole('link', { name: 'Start My First Lesson' }).click();
   await nextPage(page).click();
-  await expect(screen(page, 'teaching').getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
+  await expect(screen(page, 'teaching').getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
 });
 
 test('practice pack links open the right table on a phone and an unknown pack stays on guided hands', async ({ page }) => {
@@ -1898,7 +1919,7 @@ test('a delayed account refresh preserves an earned topic URL and a confirmed Ne
   await pending;
   await expect(nextPage(page)).toBeDisabled({ timeout: 3000 });
   release();
-  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/four suits/i);
+  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/reading card ranks/i);
   await page.route('**/api/training/academy/lesson-complete', route => route.fulfill({
     json: { success: true, userId: MOCK_UID, lessonId, readerPage: 3 },
   }));
@@ -1906,7 +1927,7 @@ test('a delayed account refresh preserves an earned topic URL and a confirmed Ne
   await expect(page).toHaveURL(/step=3$/);
   await page.route('**/api/training/academy/progress*', route => route.abort('failed'));
   await page.reload();
-  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+  await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
   await expect(page).toHaveURL(/step=3$/);
 });
 
@@ -2168,13 +2189,13 @@ for (const entry of ['reader', 'home'] as const) {
     allowRetry = true;
     await retry.click();
     if (entry === 'reader') {
-      await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+      await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
       await page.getByRole('link', { name: 'Poker Academy', exact: true }).click();
     }
     const resume = page.getByRole('link', { name: 'Continue Learning', exact: true });
     await expect(resume).toHaveAttribute('href', /lesson=lesson-1-1-1&step=3$/);
     await resume.click();
-    await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+    await expect(lessonReader(page).getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
     expect(claims).toBe(failedClaims + 1);
   });
 }
@@ -2275,9 +2296,9 @@ test.describe('Installed Academy reader', () => {
     await expect(reader.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
     await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
     await reader.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(reader.getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
+    await expect(reader.getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
     await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>
-      cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(4);
+      cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(13);
     expect(await reader.evaluate(async () => {
       const stylesheet = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')?.href;
       const art = await fetch('/images/smarterdesign/chrome-readout.webp', { referrer: stylesheet, cache: 'reload' });
@@ -2286,7 +2307,7 @@ test.describe('Installed Academy reader', () => {
     await reader.close();
     const resumed = await context.newPage();
     expect((await resumed.goto(bookmark + '&step=2'))?.status()).toBe(200);
-    await expect(resumed.getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
+    await expect(resumed.getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
     expect(await resumed.evaluate(() => fetch('/api/training/academy/assessment').then(() => true, () => false))).toBe(false);
     await context.setOffline(false);
     await resumed.evaluate(async () => {

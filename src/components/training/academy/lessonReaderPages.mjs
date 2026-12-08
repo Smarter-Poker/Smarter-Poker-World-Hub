@@ -1,3 +1,4 @@
+import { foundationPages } from '../../../content/academy/cardFoundations.mjs';
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
 
 // Table situations without an illustrated board use the actual decision or
@@ -26,25 +27,6 @@ const tableSituations = {
   'lesson-5-3-5': [['Before play', 'Pick one habit to practice'], ['After play', 'Find one hand where you used it']],
   'lesson-5-4-1': [['On the flop', 'Position, hand, price'], ['On the turn', 'Update all three before acting']],
 };
-
-function firstCardPages(lesson) {
-  return [
-    {
-      title: lesson.headline, kind: 'teaching', diagram: 'card-anatomy',
-      copy: 'Every card has a rank and a suit. On the ace of hearts, the letter A is the rank and the heart shape is the suit.',
-    },
-    {
-      title: 'The Four Suits', kind: 'teaching',
-      copy: 'A deck has 52 cards. Each of its four suits has the same thirteen ranks, from two through ace. All four aces have equal rank.',
-      cards: ['As', 'Ah', 'Ad', 'Ac'], cardLabels: ['Spades', 'Hearts', 'Diamonds', 'Clubs'],
-    },
-    {
-      title: 'Compare Two Cards', kind: 'teaching',
-      copy: 'Read the number or letter first. A king ranks above a queen. These kings are equal in rank even though their suits differ. A ten may appear as 10 or T.',
-      cards: ['Kh', 'Kc'], cardLabels: ['King of hearts', 'King of clubs'],
-    },
-  ];
-}
 
 function illustrations(section) {
   return ['cards', 'chips', 'tableHighlight', 'mathBox']
@@ -86,7 +68,10 @@ function pagesForSection(section) {
 export function buildLessonReaderPages(lesson) {
   if (!lesson) return [];
   const sections = lesson.sections || [];
-  const pages = lesson.id === 'lesson-1-1-1' ? firstCardPages(lesson) : [
+  const pages = lesson.id === 'lesson-1-1-1' ? foundationPages.map(topic => ({
+    kind: 'teaching', id: topic.id, title: topic.title, copy: topic.body,
+    examples: topic.examples, videoId: topic.videoId,
+  })) : [
     {
       kind: 'teaching', title: lesson.headline, copy: lesson.summary,
       ...(introIllustration(lesson.id) || { situation: tableSituations[lesson.id] }),
@@ -97,10 +82,11 @@ export function buildLessonReaderPages(lesson) {
   const practice = lesson.transferExample;
   if (practice) pages.push({
     kind: 'practice', title: practice.prompt, question: practice,
-    ...(lesson.id === 'lesson-1-1-1' ? { cards: ['Qs', 'Qd'] } : {}),
+    ...(practice.cards ? { cards: practice.cards } : {}),
   });
   if (lesson.quickCheck) pages.push({
     kind: 'check', title: lesson.quickCheck.prompt, question: lesson.quickCheck,
+    ...(lesson.quickCheck.cards ? { cards: lesson.quickCheck.cards } : {}),
   });
   return pages;
 }
@@ -122,7 +108,9 @@ function sayCard(code) {
 
 export function readerPageNarration(page) {
   const parts = [page.topicHeading || page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
-  if (page.diagram === 'card-anatomy') parts.push('Rank: ace. Suit: hearts.');
+  for (const example of page.examples || []) {
+    parts.push(example.label, example.cards.map(sayCard).join(', '), example.note);
+  }
   const groups = Array.isArray(page.cards) ? [['Cards shown', page.cards]]
     : [['Your cards', page.cards?.hero], ['Shared cards', page.cards?.board], ['Opponent’s cards', page.cards?.villain]];
   for (const [label, cards] of groups) {
