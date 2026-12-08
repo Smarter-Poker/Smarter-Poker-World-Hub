@@ -186,12 +186,13 @@ function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1'], user
   };
 }
 
-async function installMockAuthAndAcademyRoutes(page: Page, userId = MOCK_UID, nextId = 'lesson-1-1-2') {
+async function installMockAuthAndAcademyRoutes(
+  page: Page, userId = MOCK_UID, nextId = 'lesson-1-1-2', readerPages: Record<string, number> = {},
+) {
   const token = mockTokenFor(userId);
   // Seed only contiguous, earned curriculum units. Labs, placement and test-outs never unlock lessons.
   const completedLessons = new Set<string>();
   const passed: Record<string, { passed: boolean }> = {};
-  const readerPages: Record<string, number> = {};
   const order = () => academyCourseOrder([...completedLessons], passed);
   for (let unit = order().next; unit.id !== nextId; unit = order().next) {
     if (unit.kind === 'complete') throw Error('Unknown fixture frontier: ' + nextId);
@@ -1740,6 +1741,60 @@ test('A lesson demonstration plays inline only when its worked example is opened
   await menu.getByRole('button', { name: 'Close Course Menu' }).click();
   await advanceLessonToPractice(page);
   await expect(nextPage(page)).toBeVisible();
+});
+
+test('a second device resumes the topic a signed-in learner deliberately revisited before leaving', async ({ browser }) => {
+  const lesson = 'lesson-1-1-1';
+  const readerPages: Record<string, number> = {};
+  const records = new Map<string, { record_key: string; payload: { lastVisited?: { readerPage: number } } }>();
+
+  async function openDevice() {
+    const device = await browser.newContext({ serviceWorkers: 'block' });
+    await installRealtimeSessionGuard(device);
+    const page = await device.newPage();
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, lesson, readerPages);
+    await page.route('**/api/training/tool-records*', async route => {
+      if (route.request().method() === 'GET') {
+        if (new URL(route.request().url()).searchParams.get('tool_id') !== 'academy-study-notes') return route.fallback();
+        return route.fulfill({ json: { success: true, records: [...records.values()] } });
+      }
+      const body = route.request().postDataJSON();
+      if (body?.tool_id !== 'academy-study-notes') return route.fallback();
+      expect(body.expectedUserId).toBe(MOCK_UID);
+      records.set(body.record_key, { record_key: body.record_key, payload: body.payload });
+      return route.fulfill({ json: { success: true } });
+    });
+    return { device, page };
+  }
+
+  const source = await openDevice();
+  try {
+    await gotoReady(source.page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=' + lesson);
+    const article = lessonReader(source.page);
+    await nextPage(source.page).click();
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await nextPage(source.page).click();
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/compare two cards/i);
+    expect(readerPages[lesson]).toBe(3);
+    await expect.poll(() => records.get('reader-position')?.payload.lastVisited?.readerPage).toBe(3);
+    await previousPage(source.page).click();
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await expect.poll(() => records.get('reader-position')?.payload.lastVisited?.readerPage).toBe(2);
+  } finally {
+    await source.device.close();
+  }
+
+  const fresh = await openDevice();
+  try {
+    await gotoReady(fresh.page, BASE + '/hub/poker-academy');
+    const resume = fresh.page.getByRole('link', { name: 'Continue Learning', exact: true });
+    await expect(resume).toHaveAttribute('href', /lesson=lesson-1-1-1&step=2$/);
+    await resume.click();
+    await expect(lessonReader(fresh.page).getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    expect(readerPages[lesson]).toBe(3);
+  } finally {
+    await fresh.device.close();
+  }
 });
 
 test('a guest continues through both opening lessons and can resume sign-in from course home', async ({ page }) => {

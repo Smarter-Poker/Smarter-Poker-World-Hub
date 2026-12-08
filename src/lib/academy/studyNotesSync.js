@@ -178,10 +178,26 @@ export function loadLastVisitedForReader(userId) {
   return loadLastVisited(GUEST_READING_PLACE_KEY) || (!storedOwner ? loadLastVisited() : null);
 }
 
-export function saveLastVisitedForReader(entry, userId) {
+export function saveLastVisitedForReader(entry, userId, authedFetchFn) {
   if (userId) {
     reconcileStudyNotesOwner(userId);
-    return saveLastVisited(entry);
+    const priorTime = loadLastVisited()?.visitedAt || 0;
+    const visitedAt = entry.visitedAt || Math.max(Date.now(), priorTime + 1);
+    const visit = saveLastVisited({ ...entry, visitedAt });
+    // The visible page may move backwards without changing the earned checkpoint.
+    // Send it immediately, even when the next action is closing the tab.
+    if (visit?.tab === 'lesson' && typeof authedFetchFn === 'function') {
+      authedFetchFn('/api/training/tool-records', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: userId, tool_id: TOOL_ID, record_key: 'reader-position',
+          record_type: 'reader-position', payload: { lastVisited: visit },
+        }),
+      }).catch(() => {}); // Study hydration reconciles an offline local bookmark on the next visit.
+    }
+    return visit;
   }
   const guestVisit = saveLastVisited(entry, GUEST_READING_PLACE_KEY);
   // Preserve first-sign-in adoption on devices that have never held account notes.
@@ -501,6 +517,15 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
     const pending = remoteOwnerCandidate ? readJsonObject(pendingStudyKey(remoteOwnerCandidate)) : {};
     const hasPendingStudy = Array.isArray(pending.notes);
     const localVisited = loadLastVisited();
+    const position = records.find(record => record.record_key === 'reader-position')?.payload?.lastVisited;
+    const legacyVisit = latest?.payload?.lastVisited;
+    const remoteVisited = Number(position?.visitedAt || 0) > Number(legacyVisit?.visitedAt || 0) ? position : legacyVisit;
+    const remoteTs = Number(remoteVisited?.visitedAt || 0);
+    const localTs = Number(localVisited?.visitedAt || 0);
+    if (remoteVisited && (!localVisited || remoteTs > localTs)) {
+      saveLastVisited({ ...remoteVisited, visitedAt: remoteTs || undefined });
+    }
+    const nextLastVisited = loadLastVisited();
     const hasAnyLocalState =
       hasPendingStudy ||
       localBookmarks.length > 0 ||
@@ -519,7 +544,7 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
           bookmarks: localBookmarks,
           notes: localNotes,
           prefs: loadAcademyPrefs(),
-          lastVisited: localVisited,
+          lastVisited: nextLastVisited,
           lingoMastered: localLingoMastered,
           casinoWalkthrough: localCasinoWalkthrough,
           gradBridge: localGradBridge,
@@ -531,7 +556,7 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
         bookmarks: localBookmarks,
         notes: localNotes,
         prefs: loadAcademyPrefs(),
-        lastVisited: localVisited,
+        lastVisited: nextLastVisited,
         lingoMastered: localLingoMastered,
         casinoWalkthrough: localCasinoWalkthrough,
         gradBridge: localGradBridge,
@@ -569,21 +594,6 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       saveAcademyPrefs(latest.payload.prefs);
     }
 
-    const remoteVisited =
-      latest.payload.lastVisited && typeof latest.payload.lastVisited === 'object'
-        ? latest.payload.lastVisited
-        : null;
-    const remoteTs = Number(remoteVisited?.visitedAt || 0);
-    const localTs = Number(localVisited?.visitedAt || 0);
-    if (remoteVisited && (!localVisited || remoteTs > localTs)) {
-      // Preserve exact remoteTs instead of clobbering with Date.now()
-      saveLastVisited({
-        ...remoteVisited,
-        visitedAt: remoteTs > 0 ? remoteTs : undefined,
-      });
-    }
-
-    const nextLastVisited = loadLastVisited();
     const needsPushBack =
       hasPendingStudy ||
       mergedBookmarks.length < remoteBookmarks.length ||

@@ -513,7 +513,7 @@ export default function AcademyCoursePlayerPage({
       tab: activeTab,
       readerPage: activeTab === 'lesson' ? visibleReaderPlace.page : undefined,
       labId: activeTab === 'lab' ? effectiveLabId : undefined,
-    }, authUser?.id);
+    }, authUser?.id, authedFetch);
     // LessonCanvas hydrates study notes for lessons. Labs also need their visit synced.
     if (activeTab === 'lab' && authUser?.id) {
       hydrateAcademyStudyNotes({
