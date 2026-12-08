@@ -69,7 +69,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
     });
 
     const matchedLingo = ACADEMY_LINGO.filter((t) => {
-      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug}`.toLowerCase();
+      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug} ${(t.aliases || []).join(' ')}`.toLowerCase();
       return hay.includes(normalized);
     });
 

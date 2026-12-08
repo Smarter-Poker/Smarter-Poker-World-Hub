@@ -10,7 +10,7 @@
 .reference > section, .reference > header, .reference section > div { min-width: 0; }
 
 /* Keep each hand and its translations together without panning a five-column table. */
-@media (max-width: 42rem) {
+@media (max-width: 768px) {
   .matrix, .matrix tbody { display: block; }
   .matrix thead {
     position: absolute;

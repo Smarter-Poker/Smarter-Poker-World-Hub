@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AcademyCopy from './AcademyCopy';
 import clips from '../../../content/academy/lessonVideos.json';
 import {
   buildSpanishVttBlobUrl,
@@ -209,7 +210,7 @@ function LessonVideo({ clip }) {
           {captionLang === 'es' ? 'Read The Transcript (Español)' : 'Read The Transcript'}
         </summary>
         {activeTranscript.map((line, idx) => (
-          <p key={`${clip.slug}-${captionLang}-${idx}`}>{line}</p>
+          <p key={`${clip.slug}-${captionLang}-${idx}`}><AcademyCopy text={line} /></p>
         ))}
       </details>
     </div>

@@ -600,9 +600,10 @@ export default function AcademyExamPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={`${assessment?.title || 'Academy Assessment'} - Zero-To-Hero Poker Academy`}
+        title={`${assessment?.title || 'Academy Assessment'}: Zero-To-Hero Poker Academy`}
         description="Server-Graded Poker Academy Quiz & Phase Boss Exam inside Smarter.Poker Training Games."
         canonical={`/hub/training/academy/exam/${examId || 'phase-1'}`}
+        noindex
       />
 
       <HubPageShell className="training" maxWidth={760} header={null}>

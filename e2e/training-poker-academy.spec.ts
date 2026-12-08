@@ -1086,7 +1086,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(hand.getByText(/your pair of queens beats king-high/i)).toBeVisible();
     await interactive.getByRole('button', { name: 'Close Course Menu' }).click();
     const full = await openMenuSection(page, 'Full Lesson Text');
-    const term = full.getByRole('button', { name: 'showdown', exact: true }).first();
+    const term = full.getByRole('button', { name: 'Showdown', exact: true }).first();
     await term.click();
     const definition = full.getByRole('region', { name: 'Poker lingo definition for Showdown' });
     await expect(definition).toBeVisible();

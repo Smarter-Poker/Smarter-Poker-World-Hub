@@ -25,7 +25,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../content/academy/lingo';
+import { ACADEMY_LINGO, LINGO_CATEGORIES, matchesLingoTerm } from '../../../content/academy/lingo';
 import {
   ACADEMY_LANG_META,
   SUPPORTED_ACADEMY_LANGS,
@@ -239,7 +239,7 @@ export default function LingoEncyclopediaModal({
       if (category !== 'All' && item.category !== category) return false;
       if (!q) return true;
       const baseMatch =
-        item.term.toLowerCase().includes(q) ||
+        matchesLingoTerm(item, q) ||
         item.shortDef.toLowerCase().includes(q) ||
         (item.example || '').toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q);

@@ -1279,6 +1279,10 @@ export async function getServerSideProps({ params, res }) {
   if (res && typeof res.setHeader === 'function') {
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
     res.setHeader('Vary', 'Accept');
+    res.setHeader(
+      'Link',
+      `<https://smarter.poker/hub/training/academy/${phase.id}/${course.id}.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="llms-txt"`
+    );
   }
 
   const {

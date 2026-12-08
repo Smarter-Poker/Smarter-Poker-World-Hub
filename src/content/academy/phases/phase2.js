@@ -15,7 +15,7 @@ export const PHASE_2_LESSONS = Object.freeze({
     phaseNumber: 2,
     headline: 'Read a Hand Name',
     summary:
-      'AK means ace and king. Add a small s for two cards of the same suit, or an o for different suits. AA means two aces.',
+      'AK means ace and king. Write AKs when the two cards share a suit and AKo when their suits differ. AA means two aces.',
     workedExample:
       'KQs means king and queen of the same suit. KQo means king and queen of different suits. In both cases the ranks are king and queen.',
     durationMin: 4,
@@ -67,7 +67,7 @@ export const PHASE_2_LESSONS = Object.freeze({
       'Start logging interesting hands in shorthand right away (e.g., "BTN open QJs 2.5BB, BB call") - it makes reviewing hands in Smarter.Poker effortless.',
     lingoSlugs: ['suited', 'offsuit', 'pocket-pair', 'broadway', 'the-nuts', 'combo'],
     quickCheck: {
-      prompt: "What does the small s in KQs tell you?",
+      prompt: "What does the last letter in KQs tell you?",
       options: [
         "Both cards are spades.",
         "Both cards are shared.",
@@ -75,7 +75,7 @@ export const PHASE_2_LESSONS = Object.freeze({
         "The cards are a pair.",
       ],
       answerIndex: 2,
-      feedback: "The s means suited and can refer to any of the four suits. A small o means different suits.",
+      feedback: "KQs means the king and queen share one of the four suits. KQo means their suits differ.",
     },
   },
 

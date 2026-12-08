@@ -164,7 +164,7 @@
   .reader[data-academy-reader] .turns button[data-training-raw-control] { min-height: 3.1rem; font-size: clamp(1.12rem, 5vw, 1.45rem); padding-inline: clamp(2px, 1.4vw, 12px); overflow-wrap: normal; }
   .turns svg { flex: none; width: 1.2em; height: 1.2em; }
 }
-@media (max-width: 767px) and (min-height: 700px) and (orientation: portrait) {
+@media (max-width: 768px) and (min-height: 700px) and (orientation: portrait) {
   .anatomy { flex-direction: column; justify-content: center; }
   .anatomy [role="img"] { width: clamp(8rem, min(53vw, 25svh), 14.5rem); }
   .anatomy dl { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.5rem; }

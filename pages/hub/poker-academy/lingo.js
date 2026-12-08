@@ -14,9 +14,9 @@
  * ============================================================================
  */
 
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import AcademyCopy from '../../../src/components/training/academy/AcademyCopy';
 import referenceStyles from '../../../src/components/training/academy/AcademyReference.module.css';
-import React, { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -24,7 +24,7 @@ import HubPageShell from '../../../src/components/ui/HubPageShell';
 import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import lingoStyles from '../../../src/components/training/academy/LingoHub.module.css';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
-import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../src/content/academy/lingo';
+import { ACADEMY_LINGO, LINGO_CATEGORIES, matchesLingoTerm } from '../../../src/content/academy/lingo';
 import {
   BILINGUAL_HAND_RANKINGS,
   BILINGUAL_LINGO_MAP,
@@ -41,6 +41,11 @@ export default function PokerAcademyBilingualLingoPage({
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLang, setDisplayLang] = useState('bilingual');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const speakTerm = useCallback((text, langCode) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
@@ -62,7 +67,7 @@ export default function PokerAcademyBilingualLingoPage({
       if (!q) return true;
       const bi = BILINGUAL_LINGO_MAP[item.slug];
       return (
-        item.term.toLowerCase().includes(q) ||
+        matchesLingoTerm(item, q) ||
         item.shortDef.toLowerCase().includes(q) ||
         (bi?.es?.label && bi.es.label.toLowerCase().includes(q)) ||
         (bi?.es?.shortDef && bi.es.shortDef.toLowerCase().includes(q)) ||
@@ -378,7 +383,7 @@ export default function PokerAcademyBilingualLingoPage({
               </div>
             </div>
 
-            <div className={lingoStyles.grid}>
+            <div className={lingoStyles.grid} data-speech-audio="enabled">
               {filteredTerms.map((entry) => {
                 const bi = BILINGUAL_LINGO_MAP[entry.slug];
                 return (
@@ -404,36 +409,40 @@ export default function PokerAcademyBilingualLingoPage({
                         <strong>PT ({bi.pt.label}):</strong> <AcademyCopy text={bi.pt.shortDef} />
                       </p>
                     )}
-                    <div className={lingoStyles.cardFooter}>
-                      <div className={lingoStyles.speakGroup}>
-                        <button
-                          type="button"
-                          className={lingoStyles.speakBtn}
-                          aria-label={`Hear English Pronunciation Of ${entry.term}`}
-                          onClick={() => speakTerm(entry.term, 'en-US')}
-                        >
-                          Hear EN
-                        </button>
-                        {bi?.es?.label && (
-                          <button
-                            type="button"
-                            className={lingoStyles.speakBtn}
-                            aria-label={`Hear Spanish Pronunciation Of ${entry.term}`}
-                            onClick={() => speakTerm(bi.es.label, 'es-ES')}
+                    {(mounted || entry.glossarySlug) && (
+                      <div className={lingoStyles.cardFooter}>
+                        {mounted && (
+                          <div className={lingoStyles.speakGroup}>
+                            <button
+                              type="button"
+                              className={lingoStyles.speakBtn}
+                              aria-label={`Hear English Pronunciation Of ${entry.term}`}
+                              onClick={() => speakTerm(entry.term, 'en-US')}
+                            >
+                              Hear EN
+                            </button>
+                            {bi?.es?.label && (
+                              <button
+                                type="button"
+                                className={lingoStyles.speakBtn}
+                                aria-label={`Hear Spanish Pronunciation Of ${entry.term}`}
+                                onClick={() => speakTerm(bi.es.label, 'es-ES')}
+                              >
+                                Hear ES
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {entry.glossarySlug && (
+                          <Link
+                            href={`/glossary/${entry.glossarySlug}`}
+                            className={lingoStyles.deepLink}
                           >
-                            Hear ES
-                          </button>
+                            Deep-Dive Strategy Entry
+                          </Link>
                         )}
                       </div>
-                      {entry.glossarySlug && (
-                        <Link
-                          href={`/glossary/${entry.glossarySlug}`}
-                          className={lingoStyles.deepLink}
-                        >
-                          Deep-Dive Strategy Entry
-                        </Link>
-                      )}
-                    </div>
+                    )}
                   </article>
                 );
               })}
@@ -495,6 +504,10 @@ export async function getServerSideProps({ res }) {
   if (res && typeof res.setHeader === 'function') {
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
     res.setHeader('Vary', 'Accept');
+    res.setHeader(
+      'Link',
+      '<https://smarter.poker/hub/poker-academy/lingo.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="llms-txt"'
+    );
   }
   const {
     POKER_ACADEMY_LINGO_OG_IMAGE,

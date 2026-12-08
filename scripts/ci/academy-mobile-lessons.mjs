@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { lessonHasFeltSpot } from '../../src/components/training/academy/labs/feltLabSpotLessons.js';
 import { expect } from '@playwright/test';
 import { ALL_LESSONS } from '../../src/content/academy/curriculum.js';
+import { normalizeAcademyCopy } from '../../src/lib/world-copy-policy.mjs';
 import { academyCourseOrder } from '../../src/lib/academy/courseOrder.mjs';
 import { getTransferExample } from '../../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../../src/content/academy/lessonsIndex.js';
@@ -188,7 +189,7 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   await learnIdeasAndStartPractice(reader, lesson, meta.id);
   const transfer = reader.locator('[data-reader-screen="practice"]');
   const example = getTransferExample(meta.id);
-  await expect(transfer).toContainText(example.prompt);
+  await expect(transfer).toContainText(normalizeAcademyCopy(example.prompt));
   const transferChoices = transfer.locator('button[aria-pressed]');
   await expect(transferChoices).toHaveCount(example.options.length);
   const complete = progress.completedLessonIds?.includes(meta.id);
@@ -199,7 +200,7 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
   await expect(transfer.getByRole('status')).toBeVisible();
   await transferChoices.nth(example.answerIndex).tap();
-  await expect(transfer.getByRole('status')).toContainText(example.explanation);
+  await expect(transfer.getByRole('status')).toContainText(normalizeAcademyCopy(example.explanation));
   record.stage = 'check';
   const finish = pages.getByRole('button', { name: 'Next', exact: true });
   await finish.tap();
@@ -211,10 +212,10 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   const correct = lesson.quickCheck.answerIndex;
   await options.nth((correct + 1) % lesson.quickCheck.options.length).tap();
   const feedback = check.getByRole('status');
-  await expect(feedback).toContainText('Let’s look at the answer.');
+  await expect(feedback).toContainText('Let’s Look At The Answer.');
   await expect(finish).toBeEnabled({ enabled: Boolean(complete) });
   await options.nth(correct).tap();
-  await expect(feedback).toContainText('That’s right.');
+  await expect(feedback).toContainText('That’s Right.');
   await expect(options.nth(correct)).toHaveAttribute('aria-pressed', 'true');
   await expect(finish).toBeEnabled();
   await mobileFits(page);

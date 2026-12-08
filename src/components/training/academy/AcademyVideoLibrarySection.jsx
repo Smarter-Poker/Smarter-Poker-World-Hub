@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AcademyCopy from './AcademyCopy';
 import Link from 'next/link';
 import { Check, ChevronRight, Play, Video } from 'lucide-react';
 import { ALL_LESSONS } from '../../../content/academy/curriculum';
@@ -184,7 +185,7 @@ function AcademyClipPlayer({ clip }) {
         </summary>
         {activeTranscript.map((line, idx) => (
           <p key={`${clip.slug}-${captionLang}-${idx}`} style={{ fontSize: 13, lineHeight: 1.5 }}>
-            {line}
+            <AcademyCopy text={line} />
           </p>
         ))}
       </details>

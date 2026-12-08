@@ -39,7 +39,7 @@
 .tools > * { min-width: 0; }
 .tools nav, .tools details, .tools section { max-width: 100%; }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .bar { flex-wrap: wrap; }
   .bar :is(.home, .toggle[aria-haspopup][aria-controls]) { font-size: clamp(1.04rem, 4.5vw, 1.3rem); min-height: 3rem; gap: 4px; padding-inline: 4px; }
   .home svg, .toggle svg { flex: none; width: 1.1em; height: 1.1em; }
