@@ -54,7 +54,6 @@ import {
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
 import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
-import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import {
   loadCourseLessonMap,
   loadPhaseLessons,
@@ -150,6 +149,7 @@ export default function AcademyCoursePlayerPage({
   courseSeoDescription = '',
   courseJsonLd = null,
   courseSeoSectionData = null,
+  bridgeGameNames = {},
 }) {
   const router = useRouter();
   const phaseId =
@@ -922,7 +922,7 @@ export default function AcademyCoursePlayerPage({
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
                   {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>Continue To Next Course</Link>}
                   {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
-                    <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{getGameById(gid)?.name || gid}</Link>
+                    <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{bridgeGameNames[gid] || gid}</Link>
                   ))}
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
@@ -1287,6 +1287,10 @@ export async function getServerSideProps({ params, res }) {
   } = await import('../../../../../src/lib/seo/pokerAcademySeo.mjs');
   const lessonIds = (course.lessons || []).map((l) => l.id);
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
+  const { getGameById } = await import('../../../../../src/data/TRAINING_LIBRARY');
+  const bridgeGameNames = Object.fromEntries(
+    (course.gtoBridgeGames || []).map(id => [id, getGameById(id)?.name || id])
+  );
   const courseVideoSchema = buildCourseVideoSchema(lessonIds, 'https://smarter.poker', {
     pagePath: `/hub/training/academy/${phase.id}/${course.id}`,
   });
@@ -1302,6 +1306,7 @@ export async function getServerSideProps({ params, res }) {
       courseSeoDescription: seoBundle?.seoDescription || '',
       courseJsonLd: seoBundle?.jsonLd || null,
       courseSeoSectionData: seoBundle?.sectionData || null,
+      bridgeGameNames,
     },
   };
 }

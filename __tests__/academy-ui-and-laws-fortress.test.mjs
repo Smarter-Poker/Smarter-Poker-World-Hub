@@ -82,6 +82,15 @@ function readRel(rel) {
   return readFileSync(join(ROOT, rel), 'utf8');
 }
 
+test('the lesson reader receives related game names without shipping the entire training catalog', () => {
+  const course = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const [reader, server] = course.split('export async function getServerSideProps');
+  assert.ok(server);
+  assert.doesNotMatch(reader, /TRAINING_LIBRARY|getGameById/);
+  assert.match(server, /course\.gtoBridgeGames[^;]*getGameById\(id\)\?\.name \|\| id/);
+  assert.match(reader, /bridgeGameNames\[gid\] \|\| gid/);
+});
+
 test('Academy pages and components contain zero $<digit> currency strings in UI copy', () => {
   const offenders = [];
   for (const dir of ACADEMY_UI_DIRS) {

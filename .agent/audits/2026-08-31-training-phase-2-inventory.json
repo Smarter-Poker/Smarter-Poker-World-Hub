@@ -44298,7 +44298,7 @@
       "functions": [
         {
           "name": "AcademyCoursePlayerPage",
-          "line": 144,
+          "line": 143,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -196616,7 +196616,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "AcademyCoursePlayerPage",
-        "line": 144,
+        "line": 143,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -201354,7 +201354,6 @@
           "pages/api/training/get-question.js",
           "pages/api/training/journey.js",
           "pages/hub/reels.js",
-          "pages/hub/training/academy/[phaseId]/[courseId].js",
           "pages/hub/training/arena/[gameId].js",
           "pages/hub/training/tournament/[id].js",
           "pages/hub/training/tournaments.js",
@@ -215689,7 +215688,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "AcademyCoursePlayerPage",
-        "line": 144,
+        "line": 143,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -220427,7 +220426,6 @@
           "pages/api/training/get-question.js",
           "pages/api/training/journey.js",
           "pages/hub/reels.js",
-          "pages/hub/training/academy/[phaseId]/[courseId].js",
           "pages/hub/training/arena/[gameId].js",
           "pages/hub/training/tournament/[id].js",
           "pages/hub/training/tournaments.js",
