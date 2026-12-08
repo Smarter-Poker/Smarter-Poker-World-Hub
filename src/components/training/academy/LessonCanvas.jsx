@@ -112,6 +112,7 @@ const InlineDeckAndChipsExplorer = dynamic(
   { ssr: false }
 );
 import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
+import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
 
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
   ssr: false,
@@ -1263,9 +1264,11 @@ export default function LessonCanvas({
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {/* Focused beginner practice follows its lesson: Day 1 (course 1.1) and the
-          chip, stack and format lessons of course 1.3. Lessons without a sequence render nothing. */}
-      {lessonId.startsWith('lesson-1-1-') || lessonId.startsWith('lesson-1-3-') ? (
+      {/* Focused beginner practice follows its lesson: Day 1 (course 1.1), the
+          chip, stack and format lessons of course 1.3, and the Phase 3 chart,
+          opening, facing-raise and math lessons listed in beginnerPracticeLessons.mjs.
+          Lessons without a sequence render nothing. */}
+      {lessonHasBeginnerPractice(lessonId) ? (
         <>
           <AcademyWidgetErrorBoundary label="Beginner Practice">
             <AcademyBeginnerPractice lessonId={lessonId} />
@@ -1384,6 +1387,12 @@ export default function LessonCanvas({
         <AcademyWidgetErrorBoundary label="Capstone Exploit Matrix">
           <InlineExploitAndPloWidget variant="exploit" />
         </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-5' && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href="/hub/training/academy/first-session-card"
+          data-first-session-card-link="">
+          Print Your First Session Card
+        </Link>
       )}
       {lessonId === 'lesson-2-4-1' && (
         <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
