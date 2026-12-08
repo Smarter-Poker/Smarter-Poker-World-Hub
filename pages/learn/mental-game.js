@@ -16,6 +16,8 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SEVEN_TILT_TYPES = [
   {
@@ -391,6 +393,7 @@ export default function PokerMentalGamePage() {
             </Link>
           </div>
         </section>
+        <AcademyContextualBridge topic="mental-game" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-mental-game"
@@ -663,6 +666,7 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

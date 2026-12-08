@@ -14,7 +14,8 @@
  *
  *   tableSize     9, 6, 3 or 2
  *   equalStackBb  the chart depth: what every seat started the hand with
- *   chartNode     'first_in' | 'facing_jam'
+ *   chartNode     'first_in' | 'facing_jam' | 'facing_raise' (an earlier seat
+ *                 raised to `raiseToBb` and the hero re-jams or folds)
  *   openerSeat    who moved all-in ('UTG', 'SB', ...), or null when first in
  *   foldedSeats   every seat that has folded
  *   seatsBehind   seats still to act after the hero
@@ -115,9 +116,12 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
   const heroIndex = order.indexOf(heroSeat);
   if (heroIndex < 0) return null;
 
-  const facingJam = facesAJam(scenario, optionIds);
+  const facingRaise = clean(scenario.chartNode) === 'facing_raise';
+  const raiseToBb = Number(scenario.raiseToBb);
+  if (facingRaise && !(Number.isFinite(raiseToBb) && raiseToBb > 1)) return null;
+  const facingJam = !facingRaise && facesAJam(scenario, optionIds);
   let openerSeat = null;
-  if (facingJam) {
+  if (facingJam || facingRaise) {
     openerSeat = normalizeChartSeat(scenario.openerSeat || scenario.villainPosition, tableSize);
     const openerIndex = order.indexOf(openerSeat);
     // The jam came from a seat that acts before the hero, or it is not a
@@ -132,21 +136,26 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
     || /^tournament/i.test(clean(scenario.chartGameType));
   const anteBb = tournament ? (Number(scenario.ante) > 0 ? Number(scenario.ante) : 1) : 0;
   const posted = (seat) => (seat === 'SB' ? 0.5 : seat === 'BB' ? 1 : 0);
-  // The blinds are always in. A jammer's whole stack is in, and the blind he
-  // posted is part of it.
-  const potBb = round1(1.5 + anteBb + (openerSeat ? depth - posted(openerSeat) : 0));
+  // The blinds are always in. A jammer's whole stack is in (a raiser's raise),
+  // and the blind he posted is part of it.
+  const openerChips = facingRaise ? raiseToBb : depth;
+  const potBb = round1(1.5 + anteBb + (openerSeat ? openerChips - posted(openerSeat) : 0));
 
   const actionHistory = [
     ...foldedSeats
       // A folded blind still has its blind in front of it; only a fold entry
       // marks it folded. Seats that never had chips in just fold.
       .map((seat) => ({ position: feltSeatName(seat, tableSize), action: 'Fold' })),
-    ...(openerSeat ? [{ position: feltSeatName(openerSeat, tableSize), action: 'All-In', amount: depth }] : []),
+    ...(openerSeat
+      ? [{ position: feltSeatName(openerSeat, tableSize), action: facingRaise ? 'Raise' : 'All-In', amount: openerChips }]
+      : []),
   ];
 
   const subtitle = [
     chartSeatWords(heroSeat),
-    openerSeat ? `vs ${chartSeatWords(openerSeat)} All-In` : 'First In',
+    openerSeat
+      ? `vs ${chartSeatWords(openerSeat)} ${facingRaise ? `Raise To ${raiseToBb} BB` : 'All-In'}`
+      : 'First In',
     `${depth} BB`,
     'Preflop',
   ].join(' • ');
@@ -154,7 +163,8 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
   return Object.freeze({
     tableSize,
     equalStackBb: depth,
-    chartNode: facingJam ? 'facing_jam' : 'first_in',
+    chartNode: facingRaise ? 'facing_raise' : facingJam ? 'facing_jam' : 'first_in',
+    raiseToBb: facingRaise ? raiseToBb : null,
     heroSeat,
     heroFeltSeat: feltSeatName(heroSeat, tableSize),
     openerSeat,
@@ -175,9 +185,29 @@ export function chartScenarioFields(table) {
     tableSize: table.tableSize,
     equalStackBb: table.equalStackBb,
     chartNode: table.chartNode,
+    ...(table.raiseToBb ? { raiseToBb: table.raiseToBb } : {}),
     openerSeat: table.openerSeat,
     foldedSeats: [...table.foldedSeats],
     seatsBehind: [...table.seatsBehind],
     potBb: table.potBb,
   };
+}
+
+/** Project a signed chart answer into display units while retaining its grading ID. */
+export function chartOptionPresentation(table, option, formatAmount) {
+  if (!table || !option) return option;
+  const id = String(option.id || option).toLowerCase();
+  const blind = table.heroSeat === 'BB' ? 1 : table.heroSeat === 'SB' ? 0.5 : 0;
+  // The BB ante is dead money. It reduces the chips available to call,
+  // while only the posted live blind counts toward matching the shove.
+  const remaining = Math.max(0, table.equalStackBb - blind - (table.heroSeat === 'BB' ? table.anteBb : 0));
+  const fields = typeof option === 'object' ? option : { id: option };
+  if (id === 'fold') return { ...fields, text: 'Fold' };
+  if (id === 'call' && table.chartNode === 'facing_jam') {
+    return { ...fields, text: `Call ${formatAmount(remaining)}`, chartAmountBb: remaining };
+  }
+  if (['all_in', 'allin', 'push', 'shove', 'jam'].includes(id)) {
+    return { ...fields, text: 'All-in', chartAmountBb: remaining };
+  }
+  return option;
 }

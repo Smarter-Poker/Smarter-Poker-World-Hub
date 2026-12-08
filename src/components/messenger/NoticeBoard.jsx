@@ -562,9 +562,13 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
 
     useEffect(() => {
         const s = state.current; s.alive = true; s.loading = false; s.epoch++; s.capturedInitialRead = false;
+        let everSubscribed = false;
+        let sawDisconnect = false;
+        let hadSocketEvents = false;
         const instanceSuffix = Math.random().toString(36).slice(2, 8);
         const channel = supabase.channel(`club-notice-board:${club.id}:${userId}:${instanceSuffix}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'club_notice_board', filter: `club_id=eq.${club.id}` }, event => {
+                hadSocketEvents = true;
                 const row = event.new;
                 if (!s.alive || s.denied || row?.club_id !== club.id) return;
                 // Defense-in-depth: future scheduled notices never enter the live staff feed early.
@@ -576,6 +580,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                 if (row.cashout_id) { if (s.loading) s.refreshAfterLoad = true; else void hydrate(); }
                 else if (s.loading) s.events.push(row); else accept([row]);
             }).on('postgres_changes', { event: '*', schema: 'public', table: 'club_notice_access_events', filter: `user_id=eq.${userId}` }, event => {
+                hadSocketEvents = true;
                 const access = event.new;
                 if (!s.alive || access?.club_id !== club.id || access?.user_id !== userId) return;
                 // Revocation is self-readable even after club access ends.
@@ -603,16 +608,41 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                 if (!s.alive) return;
                 setLive(status === 'SUBSCRIBED');
                 if (['CLOSED', 'CHANNEL_ERROR', 'TIMED_OUT'].includes(status)) {
+                    sawDisconnect = true;
                     clearAccess(); setError('Connection Lost. Refresh To Check Notice Board Access.');
                 }
                 if (status === 'SUBSCRIBED') {
-                    if (s.loading) s.refreshAfterLoad = true; else void hydrate();
+                    const shouldRehydrate = everSubscribed || sawDisconnect || hadSocketEvents;
+                    everSubscribed = true;
+                    sawDisconnect = false;
+                    if (shouldRehydrate) {
+                        if (s.loading) s.refreshAfterLoad = true; else void hydrate();
+                    }
                 }
             });
-        // Initial read does not depend on a working socket. A subscribed event
-        // refreshes after connection to close the read/subscription race.
+        // Single initial read on mount; only genuine socket reconnects or
+        // hidden->visible tab returns trigger a full re-hydration.
         void hydrate();
-        const refresh = () => { if (document.visibilityState === 'visible') void hydrate(); };
+        let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        let lastWakeAt = 0;
+        const wakeFromHidden = () => {
+            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+            if (!wasHidden) return;
+            wasHidden = false;
+            const now = Date.now();
+            if (now - lastWakeAt < 1000) return;
+            lastWakeAt = now;
+            void hydrate();
+        };
+        const onVisibility = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            wakeFromHidden();
+        };
+        const onFocus = () => { wakeFromHidden(); };
+        const onOnline = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') void hydrate(); };
         const offline = () => { clearAccess(); setError('You Are Offline. Reconnect To Check Notice Board Access.'); };
         const stopUnreadSync = listenBroadcast('smarter_poker_unread_sync', msg => {
             const isRefresh = msg === 'refresh_unread' || msg?.action === 'refresh_unread';
@@ -625,9 +655,9 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
             else void hydrate();
         });
         window.addEventListener('offline', offline);
-        window.addEventListener('online', refresh);
-        window.addEventListener('focus', refresh);
-        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('online', onOnline);
+        window.addEventListener('focus', onFocus);
+        document.addEventListener('visibilitychange', onVisibility);
         return () => {
             s.alive = false; s.generation++; s.epoch++;
             if (s.metaTimer) { clearTimeout(s.metaTimer); s.metaTimer = null; }
@@ -636,8 +666,8 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
             if (highlightTimer.current) clearTimeout(highlightTimer.current);
             stopUnreadSync?.();
             window.removeEventListener('offline', offline);
-            window.removeEventListener('online', refresh); window.removeEventListener('focus', refresh);
-            document.removeEventListener('visibilitychange', refresh); void supabase.removeChannel(channel);
+            window.removeEventListener('online', onOnline); window.removeEventListener('focus', onFocus);
+            document.removeEventListener('visibilitychange', onVisibility); void supabase.removeChannel(channel);
         };
     }, [club.id, userId]);
 

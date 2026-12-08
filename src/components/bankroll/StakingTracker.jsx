@@ -51,9 +51,14 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
     const { hidden } = usePendingDeletes(userId);
     const arrangements = useMemo(() => withoutHidden(loadedArrangements, hidden, 'staking_deal'), [loadedArrangements, hidden]);
     const [activeArrangement, setActiveArrangement] = useState(null);
-    const [sessions, setSessions] = useState([]);
+    const [loadedSessions, setSessions] = useState([]);
     const [stats, setStats] = useState({ totalGrossResult: 0, playerShare: 0, backerShare: 0, sessionCount: 0 });
-    const [unlinkedEntries, setUnlinkedEntries] = useState([]);
+    const [loadedUnlinkedEntries, setUnlinkedEntries] = useState([]);
+    const sessions = useMemo(
+        () => loadedSessions.filter(s => !hidden.has(`ledger:${s.ledger_entry_id}`)),
+        [loadedSessions, hidden]
+    );
+    const unlinkedEntries = useMemo(() => withoutHidden(loadedUnlinkedEntries, hidden), [loadedUnlinkedEntries, hidden]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [currentMakeup, setCurrentMakeup] = useState(0);
@@ -128,6 +133,7 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
 
     const handleAddNew = () => {
         setEditingArrangement(null);
+        setFormError('');
         setForm({
             backer_name: '',
             backer_email: '',
@@ -174,8 +180,8 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                     ...terms,
                     start_date: form.start_date,
                     notes: form.notes || null,
-                });
-                toast.success('Arrangement updated');
+                }, userId);
+                toast.success('Arrangement Updated');
             } else {
                 // Deactivate any existing active arrangement
                 await deactivateAllArrangements(userId);
@@ -187,31 +193,34 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                     start_date: form.start_date,
                     notes: form.notes || null,
                 });
-                toast.success('Arrangement created');
+                toast.success('Arrangement Created');
             }
             setShowModal(false);
             loadData();
         } catch (err) {
             console.warn('Error saving arrangement:', err);
-            toast.error('Failed to save arrangement');
+            toast.error('Failed To Save Arrangement');
         } finally {
             setSaving(false);
         }
     };
 
     const handleEndArrangement = async () => {
-        if (!activeArrangement) return;
+        if (!activeArrangement || saving) return;
+        setSaving(true);
         try {
             await updateStakingArrangement(activeArrangement.id, {
                 is_active: false,
                 end_date: localDay(),
-            });
-            toast.success('Arrangement completed');
+            }, userId);
+            toast.success('Arrangement Completed');
             setConfirmEnd(false);
             loadData();
         } catch (err) {
             console.warn('Error ending arrangement:', err);
-            toast.error('Failed to end arrangement');
+            toast.error('Failed To End Arrangement');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -241,11 +250,11 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
         if (busyId) return;
         setBusyId(session.id);
         try {
-            await unlinkStakingSession(session.id);
-            toast.success('Session removed from this deal');
+            await unlinkStakingSession(session.id, activeArrangement?.id);
+            toast.success('Session Removed From This Deal');
         } catch (err) {
             console.warn('Error unlinking session:', err);
-            toast.error('Failed to remove session');
+            toast.error('Failed To Remove Session');
         } finally {
             setBusyId(null);
             setConfirmUnlink(null);

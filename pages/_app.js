@@ -36,7 +36,6 @@ import '../src/styles/worlds/trivia-console-play.css';
 import '../src/styles/worlds/trivia-console-challenge.css';
 import '../src/styles/worlds/trivia-console-strategy.css';
 import '../src/styles/worlds/trivia-console-pvp.css';
-import '../src/styles/worlds/trivia-console-tournaments.css';
 import '../src/styles/commander-futuristic.css';
 import '../styles/landing.css';
 import '../styles/avatar-shimmer.css';
@@ -186,7 +185,7 @@ import { WorldThemeProvider } from '../src/components/WorldThemeProvider';
 import { ProactiveHelp } from '../src/world/components/Geeves/ProactiveHelp';
 import { useJarvis } from '../src/world/components/Jarvis/useJarvis';
 import { ToastProvider } from '../src/components/club-arena/ToastProvider';
-import { WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
+import { isStandaloneAcademyPage, WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
 import { installLastRouteRecorder } from '../src/lib/resumeRoute';
 import {
   advanceScrollLockGeneration,
@@ -234,6 +233,11 @@ const GlobalNotificationPrompt = dynamic(
   () => import('../src/components/ui/GlobalNotificationPrompt'),
   { ssr: false, loading: () => null }
 );
+const PassportVisit = dynamic(() => import('../src/components/rewards/PassportVisit'), { ssr: false, loading: () => null });
+const WorldHubVisitTracker = dynamic(() => import('../src/world/WorldHubVisitTracker'), {
+  ssr: false,
+  loading: () => null,
+});
 const PWAInstallPrompt = dynamic(() => import('../src/components/ui/PWAInstallPrompt'), {
   ssr: false,
   loading: () => null,
@@ -262,6 +266,12 @@ const NewsletterCaptureBar = dynamic(
 const OperatorConsoleShell = dynamic(() => import('../src/components/admin/OperatorConsoleShell'));
 
 const TRAINING_ROUTES_WITH_HEADER = new Set([
+  '/hub/poker-academy',
+  '/hub/training/academy',
+  '/hub/training/academy/felt-lab',
+  '/hub/training/academy/[phaseId]/[courseId]',
+  '/hub/training/academy/exam/[examId]',
+  '/hub/training/academy/verify/[code]',
   '/hub/training',
   '/hub/training/achievements',
   '/hub/training/blind-defense',
@@ -980,7 +990,7 @@ export default function App({ Component, pageProps }) {
   // Determine if this route requires global capitalization per User specification
   const path = router.asPath.split(/[?#]/, 1)[0];
   const automaticPlayerWrites = path !== '/horses' && !path.startsWith('/horses/');
-  const isTrainingRoute = path === '/hub/training' || path.startsWith('/hub/training/');
+  const isTrainingRoute = path === '/hub/poker-academy' || path === '/hub/training' || path.startsWith('/hub/training/');
   const trainingPathLeaf = path.split('/').filter(Boolean).at(-1);
   const candidateTrainingArtId =
     typeof router.query.gameId === 'string'
@@ -1031,8 +1041,9 @@ export default function App({ Component, pageProps }) {
   // Remounting either would close the sheet or reset the player's active filters.
   // Bankroll Manager switches every section with ?view= / ?type=: a remount per
   // tap re-read the whole ledger and reset its location and game-type filters.
+  // Academy course tabs and lessons use shallow query navigation within a course.
   // Other routes retain the historical full-URL error-boundary reset behavior.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review'
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
@@ -1063,7 +1074,7 @@ export default function App({ Component, pageProps }) {
   // independent from footer rendering so Title Case and banned-long-bar
   // normalization remain active on those routes.
   const routeWorldFooterConfig = isClubArenaRoute ? null : resolveWorldFooter(resolvedPath);
-  const worldCopyWorldId = routeWorldFooterConfig?.id || null;
+  const worldCopyWorldId = routeWorldFooterConfig?.id || (isStandaloneAcademyPage(resolvedPath) ? 'training' : null);
   const bottomNavConfig = suppressWorldFooterOnMarketplaceStore
     ? null
     : routeWorldFooterConfig || (bottomNavRouteConfig ? getFallbackFooter() : null);
@@ -1088,14 +1099,22 @@ export default function App({ Component, pageProps }) {
       .catch(() => {});
   }, []);
 
-  // Meta Pixel PageView. No-ops when NEXT_PUBLIC_META_PIXEL_ID is unset.
-  // The first load is not a routeChangeComplete, so it is fired here, and
-  // client navigations are fired below.
+  // Meta Pixel PageView. The dataset id defaults on; NEXT_PUBLIC_META_PIXEL_ID=off
+  // disables it, and Do Not Track / Global Privacy Control skip it. The first
+  // load is not a routeChangeComplete, so it is fired here, and client
+  // navigations are fired below.
   useEffect(() => {
     import('../src/lib/meta/pixel')
       .then((m) => {
         m.bootMetaPixel();
         m.trackMetaPageView();
+      })
+      .catch(() => {});
+    // Reddit Pixel PageVisit (off until NEXT_PUBLIC_REDDIT_PIXEL_ID is set).
+    import('../src/lib/reddit/pixel')
+      .then((m) => {
+        m.bootRedditPixel();
+        m.trackRedditPageVisit();
       })
       .catch(() => {});
   }, []);
@@ -1104,6 +1123,9 @@ export default function App({ Component, pageProps }) {
     const onRoute = () => {
       import('../src/lib/meta/pixel')
         .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+      import('../src/lib/reddit/pixel')
+        .then((m) => m.trackRedditPageVisit())
         .catch(() => {});
     };
     router.events.on('routeChangeComplete', onRoute);
@@ -1118,12 +1140,16 @@ export default function App({ Component, pageProps }) {
     }
   }, []);
 
+  const isAcademyLessonReader =
+    (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
+    (router.pathname === '/hub/training/academy/exam/[examId]' && /\/(?:(?:testout-)?course-\d+-\d+|phase-\d+|capstone)$/.test(resolvedPath));
   const showBottomNav = Boolean(
-    !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
+    !isAcademyLessonReader && !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
   );
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
   const isPokerTool =
+    path === '/hub/poker-academy' ||
     path.includes('/training') ||
     path.includes('/gto') ||
     path.includes('/solver') ||
@@ -1296,6 +1322,7 @@ export default function App({ Component, pageProps }) {
             <ThemeProvider>
               <UnreadProvider>
                 <AvatarProvider automaticPlayerWrites={automaticPlayerWrites}>
+                  <WorldHubVisitTracker />
                   <ExternalLinkProvider>
                     <PushProvider>
                       <TrainingSettingsProvider>
@@ -1303,7 +1330,7 @@ export default function App({ Component, pageProps }) {
                           <ActiveIdentityProvider>
                             <CallProvider>
                             <WorldThemeProvider>
-                              {!isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
+                              {!isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
                                 <HubErrorBoundary name="Guest Conversion Bar" fallback={<></>}>
                                   <GuestConversionBar />
                                   <SmarterQuickSignupSheet />
@@ -1342,9 +1369,9 @@ export default function App({ Component, pageProps }) {
                                   </>
                                 )}
                               </PageErrorBoundary>
-                              {!isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
-                              {!isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
-                              {!isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
+                              {!isAcademyLessonReader && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
+                              {!isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer
                                   config={bottomNavConfig}
@@ -1365,7 +1392,7 @@ export default function App({ Component, pageProps }) {
                                 <OfflineBar />
                               </HubErrorBoundary>
                               <HubErrorBoundary name="Newsletter Capture" fallback={<></>}>
-                                {!isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
+                                {!isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
                               </HubErrorBoundary>
                               {/* Page tutorials (Dan 2026-09-03): one provider for
                                   every route; the prompt, the tour and the
@@ -1442,6 +1469,7 @@ export default function App({ Component, pageProps }) {
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat />}
+                                  {automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>

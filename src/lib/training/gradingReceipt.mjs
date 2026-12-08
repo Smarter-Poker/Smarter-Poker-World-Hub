@@ -167,6 +167,7 @@ const PRIVATE_GRADING_KEYS = new Set([
   'expectedvalue',
   'handevs',
   'evdata',
+  'exactmathmetrics',
   'solverstrategy',
   'solverpolicy',
   'distribution',

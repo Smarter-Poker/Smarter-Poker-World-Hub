@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import {
@@ -88,6 +89,12 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
       license: 'https://creativecommons.org/licenses/by/4.0/',
       creator: { '@id': 'https://smarter.poker/#organization' },
       publisher: { '@id': 'https://smarter.poker/#organization' },
+      includedInDataCatalog: {
+        '@type': 'DataCatalog',
+        '@id': 'https://smarter.poker/research#datacatalog',
+        name: 'Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog',
+        url: 'https://smarter.poker/research',
+      },
       variableMeasured: [
         `${matchup.handA} Preflop Equity (${matchup.handAEquity}%)`,
         `${matchup.handB} Preflop Equity (${matchup.handBEquity}%)`,
@@ -443,6 +450,7 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
           label={matchup.title || matchup.name}
           redirectPath={`/learn/matchups/${matchup.slug}`}
         />
+        <AcademyContextualBridge topic="matchups" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-matchup-${matchup.slug}`}

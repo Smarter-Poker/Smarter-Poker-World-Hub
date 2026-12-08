@@ -1,4 +1,5 @@
 import { capture } from '../analytics.js';
+import { ALLOWED_TRIVIA_REFS, getStoredTriviaReferral } from './referralAttribution.mjs';
 
 export const COMPETITIVE_JOURNEY_EVENT = 'trivia_competitive_journey';
 
@@ -14,6 +15,9 @@ export const COMPETITIVE_JOURNEY_STAGES = Object.freeze([
     'commitment',
     'play',
     'verified_settlement_receipt',
+    // Show-up tracking (2026-12-02): taps on the live deck, the round recap and
+    // the tab strip. Emitted once per action (and per tab) for a mount.
+    'engagement',
 ]);
 
 const ALLOWED_PROPERTY_VALUES = Object.freeze({
@@ -30,7 +34,14 @@ const ALLOWED_PROPERTY_VALUES = Object.freeze({
         'enter',
         'open_play',
         'resume_play',
+        'deck_enter',
+        'deck_play',
+        'deck_sign_in',
+        'open_event_details',
+        'open_recap',
+        'view_tab',
     ]),
+    tab: Object.freeze(['run', 'bracket', 'field', 'results', 'championship', 'challenges', 'club-nights', 'receipt', 'history']),
     availability: Object.freeze(['both', 'pvp_only', 'tournament_only', 'off']),
     state: Object.freeze([
         'feature_off',
@@ -58,6 +69,7 @@ const ALLOWED_PROPERTY_VALUES = Object.freeze({
     ]),
     opponent_kind: Object.freeze(['human', 'smarter_horse', 'unknown']),
     settlement_kind: Object.freeze(['payout', 'refund', 'void', 'zero_payout']),
+    ref: ALLOWED_TRIVIA_REFS,
 });
 
 const MODE_SET = new Set(COMPETITIVE_JOURNEY_MODES);
@@ -80,6 +92,12 @@ export function buildCompetitiveJourneyEvent(mode, stage, candidateProperties = 
         for (const [key, allowedValues] of Object.entries(PROPERTY_VALUE_SETS)) {
             const value = candidateProperties[key];
             if (allowedValues.has(value)) properties[key] = value;
+        }
+    }
+    if (!properties.ref) {
+        const storedRef = getStoredTriviaReferral();
+        if (storedRef && PROPERTY_VALUE_SETS.ref.has(storedRef)) {
+            properties.ref = storedRef;
         }
     }
 
@@ -105,7 +123,9 @@ export function createCompetitiveJourneyTracker({ captureEvent = capture } = {})
             }
             if (!payload || typeof captureEvent !== 'function') return false;
 
-            const dedupeKey = `${mode}:${stage}`;
+            const dedupeKey = stage === 'engagement'
+                ? `${mode}:${stage}:${payload.properties.action || ''}:${payload.properties.tab || ''}`
+                : `${mode}:${stage}`;
             if (emitted.has(dedupeKey)) return false;
             emitted.add(dedupeKey);
 

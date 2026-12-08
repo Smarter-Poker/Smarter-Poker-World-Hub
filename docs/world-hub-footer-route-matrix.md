@@ -3,14 +3,14 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 205.**
+**Total applicable physical routes: 220.**
 
 ## Coverage summary
 
 | Product family | Routes | Approved artwork | Desktop | Mobile |
 | --- | ---: | --- | --- | --- |
 | Personal Assistant | 4 | `footer-personal-assistant-v2.png` | PASS | PASS |
-| Training Games | 98 | `footer-training-games-v2.png` | PASS | PASS |
+| Training Games | 106 | `footer-training-games-v2.png` | PASS | PASS |
 | Poker News | 3 | `footer-poker-news-v2.png` | PASS | PASS |
 | Poker Trivia | 17 | `footer-poker-trivia-v2.png` | PASS | PASS |
 | Social Media | 20 | `footer-social-media-v2.png` | PASS | PASS |
@@ -20,7 +20,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | Bankroll Manager | 3 | `footer-bankroll-manager-v2.png` | PASS | PASS |
 | Toke Tracker | 5 | `footer-toke-tracker-v2.png` | PASS | PASS |
 | Preflop Charts | 10 | `footer-preflop-charts-v2.png` | PASS | PASS |
-| Poker Near Me | 21 | `footer-poker-near-me-v2.png` | PASS | PASS |
+| Poker Near Me | 22 | `footer-poker-near-me-v2.png` | PASS | PASS |
 | Marketplace | 10 | `footer-marketplace-v2.png` | PASS | PASS |
 
 ## Complete route inventory
@@ -34,6 +34,12 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/gto-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/poker-brain` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/[phaseId]/[courseId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/duel/[code]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/exam/[examId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/felt-lab` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/verify/[code]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/achievements` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/aggregate` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/analyzer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
@@ -52,6 +58,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/training/custom-solve` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/daily-challenge` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/daily-goals` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/diagnostic` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/drill-builder` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/equity-calculator` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/ev-heatmap` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
@@ -112,6 +119,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/training/short-deck-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/skill-tree` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/solutions` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/spot-lab` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/spot-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/spr-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/streaks` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
@@ -131,6 +139,8 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/pokerbrain` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/article` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
 | `/hub/news` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
+| `/hub/news/archive` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
+| `/hub/news/archive/[page]` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
 | `/hub/news/sources` | Poker News | App-shell legacy/generic footer | `footer-poker-news-v2.png` | PASS | PASS |
 | `/hub/trivia` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/[mode]` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
@@ -143,6 +153,8 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/trivia/mixed` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/mtt` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/pvp` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
+| `/hub/trivia/quiz` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
+| `/hub/trivia/quiz/[topic]` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/settings` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/stats` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/study` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
@@ -172,6 +184,8 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/u/[username]` | Social Media | App-shell legacy/generic footer | `footer-social-media-v2.png` | PASS | PASS |
 | `/hub/my-venues` | My Clubs | App-shell legacy/generic footer | `footer-my-clubs-v2.png` | PASS | PASS |
 | `/hub/video-library` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
+| `/hub/video-library/archive` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
+| `/hub/video-library/archive/[page]` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
 | `/hub/video-library/channels` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
 | `/hub/video-library/owner` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
 | `/hub/video-library/players` | Video Library | App-shell legacy/generic footer | `footer-video-library-v2.png` | PASS | PASS |
@@ -210,6 +224,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/home-games/near-me` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/[pnmTab]` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
+| `/hub/poker-near-me/compare` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/in` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/in/[state]` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/in/[state]/[city]` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |

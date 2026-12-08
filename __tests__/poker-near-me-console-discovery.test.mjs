@@ -26,6 +26,11 @@ function dailyHydrationFixture() {
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
+    '../../src/lib/poker-near-me/scheduleIntelligence.mjs': { detectHolidayScheduleWarning: () => null },
+    '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [] },
+    '../../src/lib/poker-near-me/tournamentValue.mjs': { describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
+    '../../src/hooks/useDistanceUnit': () => 'mi',
+    '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },
     '../../src/lib/venueCount.mjs': venueCount,
     '../../src/lib/home-games/locationUtils': locationUtils,
     '../../src/hooks/useVenueRealtime': () => {},
@@ -211,13 +216,14 @@ test('the live games feed controls print on plates and keep their handlers', () 
   assert.match(liveGames, /aria-busy=\{isRefreshing\}/);
   assert.match(liveGames, /onChange=\{\(e\) => handleSearchInput\(e\.target\.value\)\}/);
   assert.match(liveGames, /onClick=\{handleClearSearch\}/);
-  assert.match(liveGames, /aria-label="Search live venues"/);
-  assert.match(liveGames, /aria-label="Clear search"/);
+  assert.match(liveGames, /aria-label="Search Live Venues"/);
+  assert.match(liveGames, /aria-label="Clear Search"/);
 });
 
 test('the daily tournaments card action is a painted plate', () => {
   assert.match(dailyTab, /className="action-btn primary pnm-console-cta pnm-console-cta--primary"/);
-  assert.match(dailyTab, /href=\{t\.pokerAtlasUrl\}/, 'the outbound link is preserved');
+  assert.match(dailyTab, /\^https\?:\\\/\\\/\/i\.test\(String\(t\.pokerAtlasUrl\)\.trim\(\)\)/, 'outbound link enforces http/https scheme');
+  assert.match(dailyTab, /href=\{String\(t\.pokerAtlasUrl\)\.trim\(\)\}/, 'the outbound link is preserved');
   assert.match(dailyTab, /rel="noopener noreferrer"/);
 });
 

@@ -1,0 +1,133 @@
+.workspace { display:grid; min-width:0; gap:clamp(14px, 2.2vw, 24px); align-items:start; }
+.reader, .content { display:grid; min-width:0; gap:16px; }
+.reader { overflow-wrap:anywhere; }
+.reader > header { display:grid; gap:8px; }
+.reader > header h2 { font-size:clamp(1.55rem, 3.6vw, 2.45rem); margin:0; line-height:1.12; }
+.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.controls > button, .next { min-height:48px; }
+.controls > button { flex:1 1 72px; display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.stepNumber { display:inline-grid; place-items:center; width:21px; height:21px; border:1px solid currentColor; border-radius:50%; font-size:.75rem; line-height:1; }
+.disclosure > summary { cursor:pointer; padding:12px 0; min-height:44px; box-sizing:border-box; color:var(--sd-ice,#86daff); font-weight:750; }
+.disclosure[open] > summary { margin-bottom:8px; }
+.disclosure > summary::marker { color:var(--sd-ice,#86daff); }
+.reader button:focus-visible, .disclosure > summary:focus-visible { outline:3px solid var(--sd-ice,#86daff); outline-offset:2px; }
+.reader :where(section, div) { min-width:0; }
+.figure { display:flex; flex-wrap:wrap; gap:14px 22px; margin:0; align-items:center; }
+.figure figcaption { color:var(--sd-silver,#bdd0e2); width:100%; }
+.cards { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+.cards > span { display:inline-flex; }
+.feedback { display:grid; gap:4px; border-left:3px solid var(--sd-ice,#86daff); padding:10px 12px; margin:12px 0 0; }
+.stepBody { display:grid; gap:14px; min-width:0; scroll-margin-top:100px; }
+@media (prefers-reduced-motion:no-preference) {
+  .stepBody, .cards { animation:show-lesson .2s ease-out; }
+  @keyframes show-lesson { from {opacity:.6;transform:translateY(4px)} to {opacity:1;transform:none} }
+}
+@media (max-width:768px) {
+  .workspace { grid-template-columns:minmax(0,1fr); }
+
+}
+
+.example { padding:16px 20px; border-left:3px solid var(--sd-ice,#86daff); background:#10263a; }
+.example h3, .example p { margin:0; }
+.example h3 { margin-bottom:5px; font-size:1rem; color:var(--sd-ice,#86daff); }
+
+.lessonHelp { margin-top:4px; }
+.lessonHelp > summary { min-height:44px; display:flex; align-items:center; color:var(--sd-ice,#86daff); cursor:pointer; font-weight:700; }
+.reader .next { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; }
+.pathNav { display:flex; align-items:center; justify-content:space-between; gap:8px 18px; flex-wrap:wrap; padding:10px 0; }
+.pathNav a { display:inline-flex; min-height:44px; align-items:center; color:var(--sd-ice,#86daff); }
+.pathSave { display:grid; gap:8px; justify-items:start; }
+.pathSave p { margin:0; }
+.pathSave button { min-height:48px; }
+
+/* Academy course surfaces use the same nine-slice chrome as the World Hub. */
+.coursePage {
+  display: grid;
+  min-width: 0;
+  gap: clamp(10px, 1.8vw, 20px);
+  padding: 14px clamp(8px, 2.4vw, 24px) max(90px, env(safe-area-inset-bottom));
+  color: var(--sd-text);
+}
+.coursePage :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--sd-ice);
+  outline-offset: 3px;
+}
+.lessonOrientation { padding: clamp(16px, 2.8vw, 28px); }
+.orientationCopy { display: grid; gap: 8px; min-width: 0; }
+.lessonOrientation h1, .courseSubtitle, .breadcrumb, .orientationHint { margin: 0; }
+.lessonOrientation h1 { text-wrap: balance; }
+.breadcrumb, .pageMarker, .reader > header > small {
+  color: var(--sd-ice);
+  font: 750 .79rem/1.3 var(--sd-type);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.breadcrumb span { padding: 0 .25em; color: var(--sd-silver-dim); }
+.courseSubtitle, .orientationHint { color: var(--sd-silver); line-height: 1.45; }
+.courseSubtitle { font-size: clamp(.91rem, 1.6vw, 1.04rem); }
+.pageMarker { margin-top: 6px; }
+.studyMeta { display: flex; flex-wrap: wrap; gap: 3px 16px; color: var(--sd-text); font-size: .86rem; }
+.orientationHint { margin-top: 6px; font-size: .83rem; }
+.modeTabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.modeTabs button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; text-align: start; }
+.modeTabs svg { flex: none; }
+.lessonHelp { margin: 0; border-bottom: 1px solid #344d65; scroll-margin-top: calc(var(--sp-header-height, 56px) + 54px); }
+.lessonHelp > summary { padding: 4px 0; }
+.unitControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.courseMeter { flex: 1 1 320px; min-width: 0; }
+.courseMeter > div { display: flex; justify-content: space-between; gap: 8px; color: var(--sd-silver); font-size: .85rem; }
+.courseMeter strong { color: var(--sd-ice); }
+.courseMeter progress { display: block; width: 100%; height: 6px; margin-top: 7px; border: 0; background: #23374b; color: #30bbf5; accent-color: #30bbf5; }
+.courseMeter progress::-webkit-progress-bar { background: #23374b; }
+.courseMeter progress::-webkit-progress-value { background: #30bbf5; }
+.courseMeter progress::-moz-progress-bar { background: #30bbf5; }
+.readingProgress { flex: 1 0 100%; height: 3px; overflow: hidden; background: #12283a; }
+.readingProgress > div { height: 100%; background: #518aa8; }
+.offline { display: inline-flex; align-items: center; gap: 5px; color: #8de0a4; font-size:.85rem; }
+.courseOutline, .optionalTutor { min-width: 0; }
+.courseOutline > summary, .optionalTutor > summary {
+  display: list-item;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 9px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: var(--sd-control);
+  color: var(--sd-text);
+  font: 750 1.1rem/1.35 var(--sd-type);
+  list-style-position: inside;
+  cursor: pointer;
+}
+.courseOutline > summary::marker, .optionalTutor > summary::marker { color: var(--sd-ice); }
+.courseOutline[open] > summary, .optionalTutor[open] > summary { margin-bottom: 8px; }
+.syllabus { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+.syllabus button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.35;
+}
+.syllabus button[aria-current='step'] { background: var(--sd-cobalt); color: white; }
+.lessonIndex { font: 750 1rem/1 var(--sd-type); color: var(--sd-ice); }
+.reader > header > p, .ideaSection > p, .ideaSection > ul { max-width: 78ch; }
+.reader > header h2 { font-family: var(--sd-type); text-wrap: balance; }
+.reader .controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.reader .controls button { flex: none; min-width: 0; padding-inline: 4px; }
+.controls button[aria-current='step'] { background: var(--sd-cobalt); }
+.ideaSection { display: grid; gap: 12px; min-width: 0; }
+@media (max-width: 600px) {
+  .stepNumber { width: 17px; height: 17px; font-size: .68rem; }
+}
+
+.coursePage.focusPage {
+  gap: clamp(10px, 2vw, 18px);
+  padding: 0 clamp(8px, 2.7vw, 20px) max(16px, env(safe-area-inset-bottom));
+}
+.resourceLinks { display: grid; gap: 10px; margin: 8px 0; }
+.resourceLinks a { display: flex; align-items: center; min-height: 44px; }
+
+.orderLock { display: grid; gap: 12px; padding: 20px; }
+.orderLock h1, .orderLock p { margin: 0; }

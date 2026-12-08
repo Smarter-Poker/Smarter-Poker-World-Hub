@@ -4,6 +4,10 @@ import { DOCK_STORAGE_PREFIX, dockId, dockName, dockLayout, dockNotificationLayo
 import MessengerChat from './MessengerChat';
 import { createDockContinuityOwner } from './dockContinuityOwner.mjs';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
+import { createRefreshGate, documentIsHidden, announceMessengerActivity } from '../../../lib/messenger/refreshGate.mjs';
+
+// The dock's first inbox read waits for its realtime subscription, at most this long.
+const DOCK_FIRST_READ_FALLBACK_MS = 3000;
 
 function Portrait({ conversation }) {
     const name = dockName(conversation);
@@ -40,6 +44,7 @@ export default function MessengerDock({ services }) {
     if (!continuityOwner.current) continuityOwner.current = createDockContinuityOwner({ getIdentity: () => identity.current, notify: continuityChanged });
     const interactions = useRef(new Map());
     const resolutions = useRef(new Map());
+    const resolveGates = useRef(new Map());
     const [bottom, setBottom] = useState(76);
     const chatsRef = useRef(chats);
     chatsRef.current = chats;
@@ -54,8 +59,10 @@ export default function MessengerDock({ services }) {
     const lastTimes = useRef(new Map());
     const layout = dockLayout(chats, viewport, inbox);
 
-    const resolve = useCallback(async (id, incoming = false) => {
+    const performResolve = useCallback(async (id, incoming = false) => {
         if (!dockId(id) || !identity.current) return;
+        const isExpanded = () => dockLayout(chatsRef.current, viewportRef.current).expanded.some(chat => chat.id === id);
+        if (incoming === true && (!automatic.current || isExpanded())) return;
         const actor = identity.current;
         const epoch = generation.current;
         if (!incoming) interactions.current.set(id, (interactions.current.get(id) || 0) + 1);
@@ -63,6 +70,13 @@ export default function MessengerDock({ services }) {
         const resolution = (resolutions.current.get(id) || 0) + 1;
         resolutions.current.set(id, resolution);
         try {
+            if (incoming === true) {
+                const prefs = await preferences.current;
+                if (identity.current !== actor || generation.current !== epoch || (interactions.current.get(id) || 0) !== interaction || !isDockResolutionCurrent(incoming, resolution, resolutions.current.get(id))) return;
+                // Automatic opening respects both the account setting and dock
+                // toggle BEFORE spending a workspace=resolve server round-trip.
+                if (!automatic.current || prefs?.notifications === false || isExpanded()) return;
+            }
             const data = await inboxRequest({ workspace: 'resolve', conversationId: id });
             if (identity.current !== actor || generation.current !== epoch || (interactions.current.get(id) || 0) !== interaction || !isDockResolutionCurrent(incoming, resolution, resolutions.current.get(id)) || data.conversation?.id !== id) return;
             const prefs = await preferences.current;
@@ -74,7 +88,7 @@ export default function MessengerDock({ services }) {
             const conversation = { ...data.conversation, dockWorkspace: { workspace: data.clubId ? 'club' : 'social', clubId: data.clubId, folder: data.folder } };
             if (incoming) {
                 dispatch({ type: 'refresh', conversation });
-                const visible = dockLayout(chatsRef.current, viewportRef.current).expanded.some(chat => chat.id === id);
+                const visible = isExpanded();
                 if (!visible) previewAction({ type: 'receive', conversation });
                 return;
             }
@@ -85,6 +99,29 @@ export default function MessengerDock({ services }) {
             if (identity.current !== actor || generation.current !== epoch) return;
             if (!incoming) setError(dockFailureText(failure));
         }
+    }, []);
+    const performResolveRef = useRef(performResolve);
+    performResolveRef.current = performResolve;
+    const resolve = useCallback((id, incoming = false) => {
+        if (!dockId(id) || !identity.current) return Promise.resolve();
+        if (incoming !== true) return performResolveRef.current(id, false);
+        if (!automatic.current) return Promise.resolve();
+        if (dockLayout(chatsRef.current, viewportRef.current).expanded.some(chat => chat.id === id)) return Promise.resolve();
+        let convGate = resolveGates.current.get(id);
+        if (!convGate) {
+            if (resolveGates.current.size >= 128) {
+                for (const [oldId, oldGate] of resolveGates.current) {
+                    if (!oldGate.pending.running && !oldGate.pending.queued && !oldGate.pending.deferred) {
+                        resolveGates.current.delete(oldId);
+                        break;
+                    }
+                }
+            }
+            convGate = createRefreshGate(() => performResolveRef.current(id, true), { isHidden: documentIsHidden });
+            resolveGates.current.set(id, convGate);
+        }
+        convGate.request();
+        return Promise.resolve();
     }, []);
 
     const refresh = useCallback(async (catchUp = false) => {
@@ -111,6 +148,14 @@ export default function MessengerDock({ services }) {
             if (identity.current === actor && generation.current === epoch && sequence === inboxSequence.current) setLoading(false);
         }
     }, [resolve]);
+    // Every automatic re-read goes through one gate: at most one inbox read in
+    // flight plus one trailing read, and none while the tab is hidden (the
+    // visibility handler runs the single catch-up). See refreshGate.mjs.
+    const refreshRef = useRef(refresh);
+    refreshRef.current = refresh;
+    const gate = useRef(null);
+    if (!gate.current) gate.current = createRefreshGate(catchUp => refreshRef.current(catchUp), { isHidden: documentIsHidden });
+    const requestRefresh = useCallback((catchUp = false) => gate.current.request(catchUp), []);
 
     useEffect(() => {
         let mounted = true;
@@ -123,7 +168,7 @@ export default function MessengerDock({ services }) {
             for (const chat of chatsRef.current) dispatch({ type: 'close', id: chat.id });
             setConversations([]); setInbox(false); setError(''); setInboxError('');
             previewAction({ type: 'clear' });
-            seen.current.clear(); lastTimes.current.clear(); interactions.current.clear(); resolutions.current.clear();
+            seen.current.clear(); lastTimes.current.clear(); interactions.current.clear(); resolutions.current.clear(); resolveGates.current.clear();
             loadedActor.current = null; setHydrated(null);
             startedAt.current = Date.now();
             preferences.current = user?.id ? getPreferences(user.id).catch(() => ({ notifications: false })) : null;
@@ -156,7 +201,12 @@ export default function MessengerDock({ services }) {
                 if (chat.minimized) dispatch({ type: 'minimize', id: chat.id });
             } catch { /* Revoked/deleted threads must not reappear. */ }
         })).then(() => { if (identity.current === actorId && generation.current === epoch) { loadedActor.current = actorId; setHydrated(actorId); } });
-        void refresh(true);
+        // One first read per mount (2026-12-05). The mount used to read the
+        // inbox at once AND again on SUBSCRIBED, two full reads per page load.
+        // Reading on SUBSCRIBED alone still covers everything sent before the
+        // subscription; the fallback reads if the channel never subscribes.
+        let firstRead = setTimeout(() => { firstRead = null; requestRefresh(true); }, DOCK_FIRST_READ_FALLBACK_MS);
+        const subscribed = () => { if (firstRead) { clearTimeout(firstRead); firstRead = null; } requestRefresh(true); };
 
         const channel = supabase.channel(`messenger-dock:${actorId}:${Math.random().toString(36).slice(2, 8)}`)
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'social_messages' }, payload => {
@@ -165,34 +215,46 @@ export default function MessengerDock({ services }) {
                 if (seen.current.has(message.id)) return;
                 seen.current.add(message.id);
                 if (seen.current.size > 512) seen.current.delete(seen.current.values().next().value);
+                announceMessengerActivity();
+                // A hidden tab shows nothing: the catch-up read on return opens
+                // what arrived meanwhile (refresh(true) resolves every newer
+                // unread thread), so neither read is spent while hidden.
+                if (documentIsHidden()) { gate.current.request(true); return; }
                 void resolve(message.conversation_id, true);
-                void refresh();
+                requestRefresh();
             }).subscribe(status => {
-                if (status === 'SUBSCRIBED' && identity.current === actorId && generation.current === epoch) void refresh(true);
+                if (identity.current !== actorId || generation.current !== epoch) return;
+                // SUBSCRIBED (first or after a reconnect) catches up; a failed
+                // subscription only brings the first read forward.
+                if (status === 'SUBSCRIBED' || (firstRead && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'))) subscribed();
             });
         const stop = listenBroadcast('smarter_poker_unread_sync', message => {
-            if (message === 'refresh_unread') void refresh();
+            if (message === 'refresh_unread') requestRefresh();
         });
         let lastWakeRefreshAt = 0;
-        const visible = () => {
+        // Returning to a hidden tab re-reads once (its socket may have slept).
+        // A window focus while the tab stayed visible changed nothing realtime
+        // did not already deliver, so it reads only what was deferred.
+        const visible = event => {
             if (document.visibilityState === 'visible') {
                 const now = Date.now();
                 if (now - lastWakeRefreshAt < 1000) return;
-                lastWakeRefreshAt = now;
-                void refresh(true);
+                if (gate.current.wake(event?.type === 'visibilitychange') !== 'idle') lastWakeRefreshAt = now;
+                for (const convGate of resolveGates.current.values()) convGate.wake(false);
             }
         };
-        const online = () => void refresh(true);
+        const online = () => requestRefresh(true);
         document.addEventListener('visibilitychange', visible);
         window.addEventListener('online', online);
         window.addEventListener('focus', visible);
         return () => {
+            if (firstRead) clearTimeout(firstRead);
             supabase.removeChannel(channel); stop();
             document.removeEventListener('visibilitychange', visible);
             window.removeEventListener('online', online);
             window.removeEventListener('focus', visible);
         };
-    }, [actorId, refresh, resolve]);
+    }, [actorId, requestRefresh, resolve]);
 
     useEffect(() => {
         if (!actorId || loadedActor.current !== actorId) return;
@@ -278,7 +340,7 @@ export default function MessengerDock({ services }) {
                 {settings && <button type="button" className="dock-setting" onClick={togglePopups} aria-pressed={popups}><span>Pop-Up New Messages</span>{popups && <Check size={18} />}</button>}
                 <div className="dock-inbox-scroll">
                     {loading && !conversations.length && <p role="status">Loading Messages...</p>}
-                    {(error || inboxError) && <div role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => refresh()}>Retry</button></div>}
+                    {(error || inboxError) && <div role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
                     {!loading && !error && !inboxError && !conversations.length && <p>No Conversations Yet</p>}
                     {conversations.map(conversation => <button type="button" className="dock-conversation" key={conversation.id} onClick={() => resolve(conversation.id)}>
                         <Portrait conversation={conversation} /><span><strong>{dockName(conversation)}</strong><small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small></span>
@@ -288,14 +350,14 @@ export default function MessengerDock({ services }) {
                 <button type="button" className="dock-open-full" onClick={() => openMessenger()}>Open Messenger <ExternalLink size={16} /></button>
             </section> : layout.expanded.map(chat => <section className="dock-window" key={chat.id} aria-label={`Chat With ${dockName(chat.conversation)}`}>
                 <MessengerChat key={`${actorId}:${chat.id}`} actorId={actorId} identity={identity} conversation={chat.conversation} services={services} continuityOwner={continuityOwner.current}
-                    onMinimize={() => windowAction('minimize', chat.id)} onClose={() => windowAction('close', chat.id)} onRead={() => { dispatch({ type: 'read', id: chat.id }); void refresh(); }} />
+                    onMinimize={() => windowAction('minimize', chat.id)} onClose={() => windowAction('close', chat.id)} onRead={() => { dispatch({ type: 'read', id: chat.id }); requestRefresh(); }} />
             </section>)}
             <nav className="dock-rail" aria-label="Minimized Chats">
                 {layout.bubbles.map(chat => <div className="dock-bubble-wrap" key={chat.id}>
                     <button type="button" className="dock-bubble" aria-label={`Restore Chat With ${dockName(chat.conversation)}`} title={dockName(chat.conversation)} onClick={() => resolve(chat.id)}><Portrait conversation={chat.conversation} />{(chat.unread || chat.conversation?.unreadCount > 0) && <i className="dock-unread-dot" />}</button>
                     <button type="button" className="dock-bubble-close" aria-label={`Close Chat With ${dockName(chat.conversation)}`} onClick={() => windowAction('close', chat.id)}><X size={12} /></button>
                 </div>)}
-                <button type="button" className="dock-launcher" aria-label={`Messages${unread ? `, ${unread} Unread` : ''}`} aria-expanded={inbox} onClick={() => { setInbox(value => !value); if (!inbox) void refresh(); }}><MessageCircle size={26} />{unread > 0 && <b className="dock-count">{unread > 99 ? '99+' : unread}</b>}</button>
+                <button type="button" className="dock-launcher" aria-label={`Messages${unread ? `, ${unread} Unread` : ''}`} aria-expanded={inbox} onClick={() => { setInbox(value => !value); if (!inbox) requestRefresh(); }}><MessageCircle size={26} />{unread > 0 && <b className="dock-count">{unread > 99 ? '99+' : unread}</b>}</button>
             </nav>
         </div>}
 

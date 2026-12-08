@@ -17,10 +17,6 @@ import TRAINING_CONFIG from '../../../src/config/trainingConfig';
 import { getGameConfig } from '../../../src/config/gameConfigs';
 import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
-import { deterministicEngine } from '../../../src/engines/DeterministicGTOEngine';
-import { applyDeterministicEnginePatches } from '../../../src/engines/deterministicEnginePatches';
-// 2026-07-19 engine-audit runtime patches (see that module's header)
-applyDeterministicEnginePatches(deterministicEngine);
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   sanitizeParam,
@@ -29,7 +25,16 @@ import {
   evaluateTrainingSpotWithHorseBrain,
 } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { filterCachedRowsForGame } from '../../../src/lib/training/cacheContract.mjs';
+import {
+  DISTINCT_MATH_CURRICULUM_SIZE,
+  distinctMathCurriculumSuffix,
+  fixedMathSeatError,
+  conceptFitsPokerRules,
+  matchesFiniteMathCampaign,
+  filterCachedRowsForGame,
+  isAuditedTournamentChartScenarioHash,
+  isDefaultPlo4Game,
+} from '../../../src/lib/training/cacheContract.mjs';
 import { enforceTrainingQuestionContract, isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
 import { enforceSolverClaimHonesty, normalizeAuditedChartQuestion } from '../../../src/lib/training/solverDecisionEvidence';
 import {
@@ -59,6 +64,9 @@ import {
   cacheRowIsServingEligible,
   withPersistedCacheReceipt,
 } from '../../../src/lib/training/cacheTruthPersistence.mjs';
+import { verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
+import { fetchValidatedPioV31SpotById } from '../../../src/lib/training/pioV31Spot.mjs';
+import { buildPioV31Question, pioV31ReachedHoldings } from '../../../src/lib/training/pioV31Question.mjs';
 
 const PLO8_CURATED_HANDS = [
   ['As', '2s', 'Kd', '3d'],
@@ -183,7 +191,7 @@ export function applyHorseBrainEnrichment(questionPayload, gameIdOrOpts = {}, re
             ? 'nlh'
             : null;
   const resolvedVariant = mappedVariant
-    || (['cash-005', 'cash-015', 'mtt-018'].includes(String(gameId)) ? 'plo4' : 'nlh');
+    || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh');
 
   const normBettingRaw = String(rawBettingInput || scenario.bettingStructure || '').trim().toLowerCase();
   const resolvedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(normBettingRaw)
@@ -319,6 +327,86 @@ export function applyHorseBrainEnrichment(questionPayload, gameIdOrOpts = {}, re
   };
 }
 
+// ── Lazy DeterministicGTOEngine loader (off V31 hot path) ───────
+let _deterministicEnginePromise = null;
+async function loadDeterministicGTOEngine() {
+  if (!_deterministicEnginePromise) {
+    _deterministicEnginePromise = (async () => {
+      let engineMod;
+      let patchesMod;
+      if (typeof __webpack_require__ === 'undefined' && typeof require === 'function') {
+        try {
+          const engineSpec = ['..', '..', '..', 'src', 'engines', 'DeterministicGTOEngine'].join('/');
+          const patchesSpec = ['..', '..', '..', 'src', 'engines', 'deterministicEnginePatches'].join('/');
+          const reqFn = require;
+          engineMod = reqFn(engineSpec);
+          patchesMod = reqFn(patchesSpec);
+        } catch {
+          [engineMod, patchesMod] = await Promise.all([
+            import('../../../src/engines/DeterministicGTOEngine'),
+            import('../../../src/engines/deterministicEnginePatches'),
+          ]);
+        }
+      } else {
+        [engineMod, patchesMod] = await Promise.all([
+          import('../../../src/engines/DeterministicGTOEngine'),
+          import('../../../src/engines/deterministicEnginePatches'),
+        ]);
+      }
+      const deterministicEngine = engineMod?.deterministicEngine || engineMod?.default?.deterministicEngine || engineMod?.default;
+      const applyDeterministicEnginePatches = patchesMod?.applyDeterministicEnginePatches || patchesMod?.default?.applyDeterministicEnginePatches;
+      if (deterministicEngine && typeof applyDeterministicEnginePatches === 'function') {
+        applyDeterministicEnginePatches(deterministicEngine);
+      }
+      return deterministicEngine;
+    })().catch((err) => {
+      _deterministicEnginePromise = null;
+      throw err;
+    });
+  }
+  return _deterministicEnginePromise;
+}
+
+const ANTI_CHEAT_SOLVER_ID_KEYS = new Set([
+  'artifactId',
+  'solverArtifactId',
+  'solverScenarioHash',
+]);
+
+function stripPreAnswerSolverIdentifiers(value, { stripScenarioHash = false } = {}) {
+  if (Array.isArray(value)) return value.map((item) => stripPreAnswerSolverIdentifiers(item, { stripScenarioHash }));
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (ANTI_CHEAT_SOLVER_ID_KEYS.has(k) || (stripScenarioHash && k === 'scenarioHash')) continue;
+    out[k] = k === '_gradingContext' ? v : stripPreAnswerSolverIdentifiers(v, { stripScenarioHash });
+  }
+  return out;
+}
+
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
+
 // ── Lazy Supabase getter (SSG-safe) ─────────────────────────────
 let _supabase = null;
 function getSupabase() {
@@ -336,18 +424,24 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
     withTiming(res);
+    attachServerTiming(res);
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     // BUG #245 FIX: Require JWT auth
     const _token = req.headers.authorization?.replace('Bearer ', '');
     if (!_token) return res.status(401).json({ success: false, error: 'Auth required' });
-    const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+    const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
     const authData = { user: authUser };
     const _authUser = authData?.user;
-    if (authErr || !_authUser)
-      return res.status(401).json({ success: false, error: 'Invalid token' });
+    if (authErr || !_authUser) {
+      return res.status(authStatus === 503 ? 503 : 401).json({
+        success: false,
+        error: authStatus === 503 ? 'Session verification unavailable' : 'Invalid token',
+      });
+    }
 
     if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
@@ -365,9 +459,44 @@ export default async function handler(req, res) {
       variant: rawVariant,
       bettingStructure: rawBettingStructure,
       format: rawFormat,
+      mode: rawStudyMode,
+      pack: rawDrillPack,
+      artifactId: rawArtifactId,
+      holding: rawRequestedHolding,
+      duelToken: rawDuelToken,
+      matchCode: rawMatchCode,
+      source: rawSource,
+      rated: rawRated,
     } = req.query;
-    const gameId = sanitizeParam(rawGameId, 100);
-    const normalizedRawVariant = sanitizeParam(rawVariant, 16)?.toLowerCase() || '';
+    const competitiveAntiCheat = Boolean(
+      (typeof rawDuelToken === 'string' && rawDuelToken.trim().length > 0)
+      || (typeof rawMatchCode === 'string' && rawMatchCode.trim().length > 0)
+      || String(rawSource || '').trim().toLowerCase() === 'pvp-blitz'
+      || String(rawSource || '').trim().toLowerCase() === 'daily-challenge'
+      || rawRated === true
+      || String(rawRated || '').trim().toLowerCase() === 'true'
+      || String(rawRated || '').trim() === '1',
+    );
+    const rawPackStr = typeof rawDrillPack === 'string' ? rawDrillPack.trim() : '';
+    let activeDrillPack = null;
+    if (rawPackStr && !rawPackStr.startsWith('sp1.')) {
+      const drillPackVerified = verifyDrillPackToken(rawPackStr);
+      if (!drillPackVerified?.ok) {
+        return res.status(400).json({ success: false, error: `Invalid drill pack token (${drillPackVerified?.reason || 'invalid'})` });
+      }
+      activeDrillPack = drillPackVerified.pack;
+    }
+    const studyMode = sanitizeParam(rawStudyMode, 24)?.toLowerCase()
+      || (activeDrillPack?.mode && activeDrillPack.mode !== 'standard' ? String(activeDrillPack.mode).toLowerCase() : '');
+    const rawArtifactStr = typeof rawArtifactId === 'string' ? rawArtifactId.trim() : '';
+    const UUID_RE_PARAM = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (rawArtifactStr && !UUID_RE_PARAM.test(rawArtifactStr)) {
+      return res.status(400).json({ success: false, error: 'Invalid artifactId format' });
+    }
+    const requestedArtifactId = rawArtifactStr || '';
+    const requestedHoldingRaw = sanitizeParam(rawRequestedHolding, 16);
+    const gameId = sanitizeParam(rawGameId, 100) || (activeDrillPack ? activeDrillPack.gameId : '');
+    const normalizedRawVariant = (sanitizeParam(rawVariant, 16) || activeDrillPack?.variant || '').toLowerCase();
     const mappedRawVariant = ['plo8', 'omaha8', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'omaha_hi_lo', 'flo8', 'o8'].includes(normalizedRawVariant)
       ? 'plo8'
       : ['plo6', 'omaha6', 'plo-6', '6-card-plo'].includes(normalizedRawVariant)
@@ -386,7 +515,7 @@ export default async function handler(req, res) {
     const requestedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(normalizedRawBettingStructure)
       ? normalizedRawBettingStructure
       : null;
-    const normalizedRawFormat = sanitizeParam(rawFormat, 24)?.toLowerCase() || '';
+    const normalizedRawFormat = (sanitizeParam(rawFormat, 24) || activeDrillPack?.format || '').toLowerCase();
     const requestedFormat = ['cash', 'mtt', 'spins', 'hu', '9max'].includes(normalizedRawFormat)
       ? normalizedRawFormat
       : null;
@@ -398,10 +527,13 @@ export default async function handler(req, res) {
     const requestedSessionId = sanitizeParam(rawSessionId, 180);
     const hasExplicitSessionId = Boolean(requestedSessionId);
     const trainingSessionId = requestedSessionId || createTrainingSessionId();
-    const gameMode = normalizeTrainingGameMode(rawGameMode);
-    const handSelection = normalizeTrainingHandSelection(rawHandSelection);
+    const packStreet = activeDrillPack?.street && activeDrillPack.street !== 'all'
+      ? String(activeDrillPack.street).trim().toLowerCase()
+      : '';
     const validStreets = new Set(['preflop', 'flop', 'turn', 'river']);
-    const requestedStreet = String(rawTargetStreet || '').trim().toLowerCase();
+    const requestedStreet = String(rawTargetStreet || packStreet || '').trim().toLowerCase();
+    const gameMode = normalizeTrainingGameMode(rawGameMode || (packStreet && validStreets.has(packStreet) ? 'street' : undefined));
+    const handSelection = normalizeTrainingHandSelection(rawHandSelection);
     const targetStreet = gameMode === 'street' && validStreets.has(requestedStreet)
       ? requestedStreet
       : null;
@@ -412,8 +544,12 @@ export default async function handler(req, res) {
         code: 'TRAINING_ATTEMPT_SELECTION_INVALID',
       });
     }
-    const targetPositions = rawTargetPositions
-      ? String(rawTargetPositions)
+    const packPos = activeDrillPack?.position && activeDrillPack.position !== 'all'
+      ? String(activeDrillPack.position).trim().toUpperCase()
+      : '';
+    const rawPosCombined = rawTargetPositions || packPos;
+    const targetPositions = rawPosCombined
+      ? String(rawPosCombined)
           .split(',')
           .map((p) => p.trim().toUpperCase())
           .filter((p) => ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB', 'HJ', 'LJ', 'UTG+1', 'UTG+2', 'MP+1'].includes(p))
@@ -427,6 +563,9 @@ export default async function handler(req, res) {
       ...(requestedBettingStructure ? { bettingStructure: requestedBettingStructure } : {}),
       ...(requestedFormat ? { format: requestedFormat } : {}),
     };
+    const mathRevision = distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'), {
+      targetStreet, bettingStructure: requestedBettingStructure,
+    });
     const handOrdinal = Math.min(
       trainingMasteryMinimum(level),
       Math.max(1, Number.parseInt(rawHandOrdinal, 10) || 1),
@@ -454,12 +593,12 @@ export default async function handler(req, res) {
       const gameType = gameConfig.gameType; // 'cash', 'tournament', or 'sng'
       const preferredEngine = gameConfig.engine; // 'PIO', 'CHART', or 'SCENARIO'
       const sourceOfTruth = pioQueryService.getGameConfig(gameId)?.sourceOfTruth;
-      const buildCanonicalCandidate = (candidate, sourceRow = null) => buildTrainingCacheRow({
+      const buildCanonicalCandidate = (candidate, sourceRow = null, kindOverride = null) => buildTrainingCacheRow({
         question: candidate,
         questionId: sourceRow?.question_id || candidate?.id,
         gameId,
-        questionKind: preferredEngine === 'SCENARIO' ? 'SCENARIO'
-          : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO',
+        questionKind: kindOverride || (preferredEngine === 'SCENARIO' ? 'SCENARIO'
+          : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
         gameType: String(gameId).startsWith('mtt-') ? 'tournament'
           : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
         level,
@@ -486,6 +625,7 @@ export default async function handler(req, res) {
         handOrdinal,
         config,
         questionSelection: attemptSelection,
+        includeAllocatedQuestionIds: Boolean(mathRevision),
       });
       if (hasExplicitSessionId) {
         try {
@@ -530,7 +670,7 @@ export default async function handler(req, res) {
           requestedVariant
           || requestedBettingStructure
           || requestedFormat
-          || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId)
+          || isDefaultPlo4Game(gameId)
         )
           ? applyHorseBrainEnrichment(recovered.questions[0], gameId, {
               ...req.query,
@@ -540,9 +680,12 @@ export default async function handler(req, res) {
               format: requestedFormat || undefined,
             })
           : recovered.questions[0];
+        const clientRecoveredQuestion = competitiveAntiCheat
+          ? stripPreAnswerSolverIdentifiers(recoveredQuestion)
+          : recoveredQuestion;
         return res.status(200).json({
           success: true,
-          question: recoveredQuestion,
+          question: clientRecoveredQuestion,
           level,
           sessionId: trainingSessionId,
           attemptId: recovered.attemptId,
@@ -565,19 +708,81 @@ export default async function handler(req, res) {
       // and pre-validated (Phase 82 integrity audit: 0 issues across 27,413 rows).
       // Fresh-from-solver regeneration loses all of that pedagogical work, so
       // we try cache FIRST and fall back to engines only on cache miss.
+      const seatError = !requestedArtifactId && fixedMathSeatError(mathRevision, targetPositions);
+      if (seatError) {
+        return res.status(422).json({ success: false, code: 'TRAINING_ATTEMPT_SELECTION_INVALID', error: seatError });
+      }
+      const allocatedQuestionIds = new Set(recovered?.allocatedQuestionIds || []);
       let seenQuestionIds = [];
       let question = null;
       let canonicalPayload = null;
+      let adaptiveReason = null;
 
-      {
+      // Direct validated solver node serving (Play Full Hand multi-street & Flip Seat)
+      // Delegates to pioV31Spot.fetchValidatedPioV31SpotById so get-question.js never
+      // performs an unguarded direct table read. Fails closed if requestedArtifactId
+      // is missing or unservable instead of silently serving an unrelated spot.
+      if (requestedArtifactId) {
+        const resolved = await fetchValidatedPioV31SpotById(getSupabase(), requestedArtifactId);
+        if (!resolved?.row || !resolved?.read?.ok) {
+          return res.status(404).json({
+            success: false,
+            error: 'Requested solver artifact was not found or is not servable.',
+          });
+        }
+        const { row: directRow, read } = resolved;
+        const reached = pioV31ReachedHoldings(read);
+        let chosenHolding = null;
+        if (requestedHoldingRaw) {
+          const toks = requestedHoldingRaw.replace(/[\s,]+/g, '');
+          if (toks.length === 4) {
+            const c0 = `${toks[0].toUpperCase()}${toks[1].toLowerCase()}`;
+            const c1 = `${toks[2].toUpperCase()}${toks[3].toLowerCase()}`;
+            const found = reached.find((r) => (
+              (r.holding[0] === c0 && r.holding[1] === c1)
+              || (r.holding[0] === c1 && r.holding[1] === c0)
+            ));
+            if (found) chosenHolding = found.holding;
+          }
+        }
+        if (!chosenHolding && reached.length > 0) {
+          chosenHolding = reached[Math.floor(Math.random() * reached.length)].holding;
+        }
+        if (!chosenHolding) {
+          return res.status(422).json({
+            success: false,
+            error: 'Requested solver artifact has no reached holdings.',
+          });
+        }
+        const built = buildPioV31Question(directRow, chosenHolding, { gameId });
+        if (!built.ok) {
+          return res.status(422).json({
+            success: false,
+            error: `Requested solver artifact could not be materialized (${built.reason || 'invalid'}).`,
+          });
+        }
+        const enforced = enforceTrainingQuestionContract(built.question);
+        if (!enforced.questionContract?.valid) {
+          return res.status(422).json({
+            success: false,
+            error: 'Requested solver artifact failed training question contract validation.',
+          });
+        }
+        question = enforced;
+        canonicalPayload = buildCanonicalCandidate(enforced, null, 'PIO');
+      }
+
+      if (!question) {
         const seenPromise = userId
           ? runTrainingPersistenceQuery(
-              () => getSupabase()
-                .from('user_seen_questions')
-                .select('question_id')
-                .eq('user_id', userId)
-                .eq('game_id', gameId)
-                .limit(100),
+              () => {
+                  let query = getSupabase().from('user_seen_questions')
+                      .select('question_id').eq('user_id', userId).eq('game_id', gameId);
+                  // Older levels and retired revisions must not crowd a returning player's
+                  // current authored problems out of the bounded history read.
+                  if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${level}_math_%${mathRevision}`);
+                  return query.limit(100);
+              },
               { label: 'GetQuestion:seen-read' },
             ).catch((seenError) => {
               // Seen history is an optimization, not grading truth. Bound the wait
@@ -596,9 +801,15 @@ export default async function handler(req, res) {
               .eq('level', level)
               .in('quality_status', ['active', 'active_fallback']);
             // Same rule as batch-preload: a validated Pio catalog game reads
-            // its solver spots, not the older rows that share its game id.
-            if (pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true) {
+            // its solver spots, and an ICMIZER chart game reads its audited
+            // chart rows newest-first so older legacy/curated rows cannot crowd them out.
+            const declaredCacheCfg = pioQueryService.getGameConfig(gameId);
+            if (declaredCacheCfg?.validatedPioCatalog === true) {
               query = query.eq('source_classification', 'SOLVER_EXACT').like('question_id', 'pio31:%');
+            } else if (declaredCacheCfg?.sourceOfTruth === 'ICMIZER') {
+              query = query.eq('source_classification', 'CHART_AUDITED').order('generated_at', { ascending: false });
+            } else if (distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
+              query = query.order('generated_at', { ascending: false });
             }
             return query.limit(50);
           },
@@ -623,7 +834,7 @@ export default async function handler(req, res) {
         // one; when the filter empties the pool the engine path below runs,
         // which is the correct source for a declaration the cache predates.
         const targetVariantFilter = requestedVariant
-          || (['cash-005', 'cash-015', 'mtt-018'].includes(gameId) ? 'plo4' : null);
+          || (isDefaultPlo4Game(gameId) ? 'plo4' : null);
         const expectedHoleCardCount = targetVariantFilter === 'plo6' ? 6
           : targetVariantFilter === 'plo5' ? 5
           : (targetVariantFilter === 'plo4' || targetVariantFilter === 'plo8') ? 4
@@ -638,14 +849,25 @@ export default async function handler(req, res) {
         const eligibleCached = filterCachedRowsForGame(
           (cachedQuestions || [])
             .map((row) => ({ ...row, question_data: cacheQuestionFromRow(row) }))
-            .filter((row) => cacheRowIsServingEligible(row) && !seenQuestionIds.includes(row.question_id)),
+            .filter((row) => cacheRowIsServingEligible(row)
+              && !seenQuestionIds.includes(row.question_id) && !allocatedQuestionIds.has(row.question_id)),
           pioQueryService.getGameConfig(gameId),
         ).map((row) => ({
           ...row,
           question_data: normalizeCampaignQuestionWithoutFabrication(row?.question_data),
         })).filter((row) => {
           const q = row.question_data;
-          if (!q || !trainingQuestionMatchesSelection(q, attemptSelection)) return false;
+          const declaredForRow = pioQueryService.getGameConfig(gameId);
+          if (!q || !matchesFiniteMathCampaign(q, gameId, level, mathRevision) || !trainingQuestionMatchesSelection(q, attemptSelection)) return false;
+          if (!conceptFitsPokerRules(q.scenario?.spotType,
+            requestedVariant || q.scenario?.variant,
+            requestedBettingStructure || declaredForRow?.bettingStructure)) return false;
+          if (declaredForRow?.sourceOfTruth === 'ICMIZER'
+            && /^(mtt|sng|spins?)-/i.test(String(gameId))
+            && String(q.type || '').toUpperCase() === 'CHART'
+            && !isAuditedTournamentChartScenarioHash(q.scenario?.chartScenarioHash)) {
+            return false;
+          }
           if (Array.isArray(targetPositions) && targetPositions.length > 0) {
             const heroPos = String(q.scenario?.heroPosition || q.scenario?.position || '').toUpperCase();
             if (heroPos && !targetPositions.includes(heroPos)) return false;
@@ -667,10 +889,91 @@ export default async function handler(req, res) {
         });
 
         if (eligibleCached && eligibleCached.length > 0) {
-          const randomIndex = Math.floor(Math.random() * eligibleCached.length);
+          let pool = eligibleCached;
+          // Auto-Adaptive Leak-Weighted Arena Mode (40% highest EV-loss leaks, 30% due SM-2 reviews, 30% fresh solver spots)
+          if (studyMode === 'adaptive' && userId) {
+            try {
+              const roll = Math.random();
+              if (roll < 0.40) {
+                const leakAnsRes = await runTrainingPersistenceQuery(
+                  () => getSupabase()
+                    .from('training_answers')
+                    .select('street, hero_position, ev_loss, ev_loss_measured')
+                    .eq('user_id', userId)
+                    .eq('is_correct', false)
+                    .order('answered_at', { ascending: false })
+                    .limit(80),
+                  { label: 'GetQuestion:adaptive-leaks' },
+                );
+                const leakRows = !leakAnsRes?.error && Array.isArray(leakAnsRes?.data) ? leakAnsRes.data : [];
+                if (leakRows.length > 0) {
+                  // Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)
+                  const buckets = new Map();
+                  for (const r of leakRows) {
+                    const st = String(r.street || '').toLowerCase();
+                    const pos = String(r.hero_position || '').toUpperCase();
+                    if (!st && !pos) continue;
+                    const key = `${st}|${pos}`;
+                    const w = r.ev_loss_measured === true && Number.isFinite(Number(r.ev_loss))
+                      ? Math.max(0.1, Number(r.ev_loss))
+                      : 0.25;
+                    const cur = buckets.get(key) || { street: st, position: pos, weight: 0 };
+                    cur.weight += w;
+                    buckets.set(key, cur);
+                  }
+                  const topBucket = [...buckets.values()].sort((a, b) => b.weight - a.weight)[0];
+                  if (topBucket) {
+                    const exactMatch = eligibleCached.filter((row) => {
+                      const sc = row.question_data?.scenario || {};
+                      const rowSt = String(sc.street || '').toLowerCase();
+                      const rowPos = String(sc.heroPosition || sc.position || '').toUpperCase();
+                      return (!topBucket.street || rowSt === topBucket.street)
+                        && (!topBucket.position || rowPos === topBucket.position);
+                    });
+                    const looseMatch = exactMatch.length > 0 ? exactMatch : eligibleCached.filter((row) => {
+                      const sc = row.question_data?.scenario || {};
+                      const rowSt = String(sc.street || '').toLowerCase();
+                      const rowPos = String(sc.heroPosition || sc.position || '').toUpperCase();
+                      return (topBucket.street && rowSt === topBucket.street)
+                        || (topBucket.position && rowPos === topBucket.position);
+                    });
+                    if (looseMatch.length > 0) {
+                      pool = looseMatch;
+                      const labelParts = [topBucket.position, topBucket.street].filter(Boolean);
+                      adaptiveReason = `Leak-Targeted (${labelParts.join(' · ') || 'Top Leak'})`;
+                    }
+                  }
+                }
+              } else if (roll < 0.70) {
+                const sm2Res = await runTrainingPersistenceQuery(
+                  () => getSupabase()
+                    .from('training_tool_records')
+                    .select('data')
+                    .eq('user_id', userId)
+                    .eq('tool_id', 'sm2-leak-queue-bridge')
+                    .order('updated_at', { ascending: false })
+                    .limit(20),
+                  { label: 'GetQuestion:adaptive-sm2' },
+                );
+                const sm2Rows = !sm2Res?.error && Array.isArray(sm2Res?.data) ? sm2Res.data : [];
+                if (sm2Rows.length > 0) {
+                  const sm2Streets = new Set(sm2Rows.map((r) => String(r?.data?.street || '').toLowerCase()).filter(Boolean));
+                  const sm2Matched = eligibleCached.filter((row) => sm2Streets.has(String(row.question_data?.scenario?.street || '').toLowerCase()));
+                  if (sm2Matched.length > 0) {
+                    pool = sm2Matched;
+                    adaptiveReason = 'Spaced-Repetition Review';
+                  }
+                }
+              }
+              if (!adaptiveReason) adaptiveReason = 'Fresh Solver Rotation';
+            } catch (_) {
+              adaptiveReason = 'Fresh Solver Rotation';
+            }
+          }
+          const randomIndex = Math.floor(Math.random() * pool.length);
           const randomizedCandidates = [
-            ...eligibleCached.slice(randomIndex),
-            ...eligibleCached.slice(0, randomIndex),
+            ...pool.slice(randomIndex),
+            ...pool.slice(0, randomIndex),
           ];
           for (const candidateRow of randomizedCandidates) {
             const candidateQuestion = candidateRow.question_data;
@@ -696,22 +999,29 @@ export default async function handler(req, res) {
       // STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)
       // ═══════════════════════════════════════════════════════════════════
       const basePioConfig = pioQueryService.getGameConfig(gameId);
-      const pioConfig = requestedVariant && basePioConfig
-        ? { ...basePioConfig, variant: requestedVariant }
-        : basePioConfig;
+      const pioConfig = basePioConfig ? {
+        ...basePioConfig,
+        ...(requestedVariant ? { variant: requestedVariant } : {}),
+        ...(requestedBettingStructure ? { bettingStructure: requestedBettingStructure } : {}),
+      } : basePioConfig;
       const scenarioConfig = getGameScenarioConfig(gameId);
 
       if (!question && pioConfig) {
-        // Inject service-role client so engine bypasses RLS
-        deterministicEngine.setSupabaseClient(getSupabase());
         try {
+          const deterministicEngine = await loadDeterministicGTOEngine();
+          // Inject service-role client so engine bypasses RLS
+          deterministicEngine.setSupabaseClient(getSupabase());
           const generated = await deterministicEngine.generateBatch({
             gameId,
             level: parseInt(level, 10),
-            count: gameMode === 'street' || handSelection !== 'all'
+            count: mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE
+              : gameMode === 'street' || handSelection !== 'all'
               ? Math.min(50, trainingMasteryMinimum(level) * 2)
               : 1,
-            seenIds: seenQuestionIds,
+            seenIds: [
+              ...seenQuestionIds.filter((id) => !mathRevision || !String(id).endsWith(mathRevision)),
+              ...allocatedQuestionIds,
+            ],
             gameConfig: pioConfig,
             targetStreet: targetStreet || undefined,
             targetPositions: (targetPositions && targetPositions.length > 0 ? targetPositions : scenarioConfig?.positions) || undefined,
@@ -724,7 +1034,15 @@ export default async function handler(req, res) {
           });
           const generatedCandidates = (generated || [])
             .map((candidate) => normalizeCampaignQuestionWithoutFabrication(candidate))
-            .filter((candidate) => candidate && trainingQuestionMatchesSelection(candidate, attemptSelection));
+            .filter((candidate) => candidate && matchesFiniteMathCampaign(candidate, gameId, level, mathRevision)
+              && trainingQuestionMatchesSelection(candidate, attemptSelection));
+          if (mathRevision && generatedCandidates.length > 1) {
+            // Rotate through the finite pool, giving unseen eligible slots priority.
+            const offset = Math.floor(Math.random() * generatedCandidates.length);
+            generatedCandidates.push(...generatedCandidates.splice(0, offset));
+            const history = new Set(seenQuestionIds);
+            generatedCandidates.sort((a, b) => Number(history.has(a.id)) - Number(history.has(b.id)));
+          }
           for (const candidate of generatedCandidates) {
             try {
               const candidatePayload = buildCanonicalCandidate(candidate);
@@ -860,7 +1178,7 @@ export default async function handler(req, res) {
         requestedVariant
         || requestedBettingStructure
         || requestedFormat
-        || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId)
+        || isDefaultPlo4Game(gameId)
       ) {
         servedQuestion = applyHorseBrainEnrichment(servedQuestion, gameId, {
           ...req.query,
@@ -880,9 +1198,13 @@ export default async function handler(req, res) {
         return res.status(503).json(trainingPersistenceUnavailableBody());
       }
 
+      const clientServedQuestion = competitiveAntiCheat
+        ? stripPreAnswerSolverIdentifiers(servedQuestion)
+        : servedQuestion;
+
       return res.status(200).json({
         success: true,
-        question: servedQuestion,
+        question: clientServedQuestion,
         level: parseInt(level, 10),
         sessionId: trainingSessionId,
         attemptId: delivery.attemptId,
@@ -894,6 +1216,8 @@ export default async function handler(req, res) {
         ...(requestedVariant ? { variant: requestedVariant } : {}),
         ...(requestedBettingStructure ? { bettingStructure: requestedBettingStructure } : {}),
         ...(requestedFormat ? { format: requestedFormat } : {}),
+        ...(adaptiveReason ? { adaptiveReason, studyMode } : {}),
+        ...(activeDrillPack ? { drillPack: activeDrillPack } : {}),
       });
     } catch (error) {
       console.warn('[Training] ✕ Get question error:', error);

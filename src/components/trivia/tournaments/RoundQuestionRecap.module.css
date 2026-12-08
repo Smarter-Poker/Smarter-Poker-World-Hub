@@ -1,0 +1,90 @@
+/* Question-by-question round recap. #SMARTERDESIGN palette, squared marks. */
+.root {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    text-align: left;
+}
+
+.heading {
+    margin: 0;
+    color: #86daff;
+    font: 800 13px / 1.2 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif;
+    font-size: 13px !important;
+    letter-spacing: 0.03em;
+    text-align: center;
+}
+
+.list {
+    display: grid;
+    gap: 0;
+    /* The list scrolls inside itself so the result, the next-round clock and
+       Continue stay on the same screen. */
+    max-height: min(34vh, 300px);
+    margin: 0;
+    padding: 0 4px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    scrollbar-color: #86daff #040d18;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 10px;
+    padding: 9px 0;
+    border-top: 1px solid #445e77;
+}
+
+.row:first-child {
+    border-top: 0;
+}
+
+.mark {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    color: #040d18;
+    font: 900 14px / 1 Inter, system-ui, sans-serif;
+}
+
+.mark_correct { background: #4ade80; }
+.mark_missed { background: #ff5b6e; }
+.mark_skipped { background: #9ab0c7; }
+
+.body {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.question {
+    margin: 0;
+    color: #f2f7ff;
+    font: 700 14px / 1.35 Inter, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.number {
+    color: #9ab0c7;
+    font-variant-numeric: tabular-nums;
+}
+
+.answer {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+    font: 600 13px / 1.35 Inter, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.answerLabel {
+    color: #9ab0c7;
+}
+
+.inkGreen { color: #4ade80; }
+.inkRed { color: #ff5b6e; }
+.inkMuted { color: #bdd0e2; }

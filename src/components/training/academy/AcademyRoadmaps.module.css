@@ -1,0 +1,15 @@
+.page { min-height: 100vh; color: var(--sd-white-ink); background: #071321; }
+.main { width: min(100%, 1020px); box-sizing: border-box; margin: auto; padding: 20px clamp(12px, 3vw, 32px) 96px; display: grid; gap: 18px; }
+.main h1 { margin: 0; color: var(--sd-white-ink); font-size: clamp(30px, 5vw, 54px); line-height: 1.08; }
+.main h2, .main h3 { margin: 0; }
+.main p, .main li { color: var(--sd-silver); line-height: 1.6; }
+.main p { margin: 8px 0; }
+.links { display: flex; gap: 8px; flex-wrap: wrap; }
+.main summary, .main a:global(.sd-button) { min-height: 48px; align-content: center; }
+.main summary { cursor: pointer; font-weight: 700; }
+.list { display: grid; gap: 10px; }
+.track { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto; gap: 6px 12px; text-decoration: none; color: var(--sd-white-ink); }
+.track small { color: var(--sd-silver); }
+.track strong { font-size: 19px; }
+.track svg { grid-row: span 2; }
+.track:focus-visible, .main summary:focus-visible { outline: 3px solid var(--sd-ice); outline-offset: 2px; }

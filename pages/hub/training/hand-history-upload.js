@@ -489,13 +489,21 @@ function deriveHeroPosition(hand) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 function LeakReport({ hands }) {
+  const [packBusy, setPackBusy] = useState(false);
+  const [packResult, setPackResult] = useState(null);
+  const [packError, setPackError] = useState('');
+  const [packCopied, setPackCopied] = useState(false);
+
   if (!Array.isArray(hands) || hands.length === 0) return null;
 
   // HARDENED: filter out nulls and ensure each hand has minimum required shape
   const validHands = hands.filter((h) => h && typeof h === 'object');
   if (validHands.length === 0) return null;
 
-  const graded = validHands.map((h) => gradeHand(h)).filter(g => g?.solverVerified);
+  const gradedPairs = validHands
+    .map((hand) => ({ hand, grade: gradeHand(hand) }))
+    .filter(({ grade }) => grade?.solverVerified);
+  const graded = gradedPairs.map(({ grade }) => grade).filter(g => g?.solverVerified);
   if (graded.length === 0) {
     return (
       <div role="status" className={`sd-panel ${at.note}`}>
@@ -513,6 +521,7 @@ function LeakReport({ hands }) {
     turn: { count: 0, evLoss: 0 },
     river: { count: 0, evLoss: 0 },
   };
+  const positionLeaks = {};
 
   graded.forEach((g) => {
     if (!g || typeof g.grade !== 'string') return;
@@ -529,6 +538,12 @@ function LeakReport({ hands }) {
       streetLeaks[g.street].count++;
       streetLeaks[g.street].evLoss +=
         typeof g.evLoss === 'number' && isFinite(g.evLoss) ? g.evLoss : 0;
+      const posKey = String(g.position || 'BTN').toUpperCase();
+      if (posKey && posKey !== 'UNK') {
+        if (!positionLeaks[posKey]) positionLeaks[posKey] = { count: 0, evLoss: 0 };
+        positionLeaks[posKey].count += 1;
+        positionLeaks[posKey].evLoss += typeof g.evLoss === 'number' && isFinite(g.evLoss) ? g.evLoss : 0;
+      }
     }
   });
 
@@ -540,9 +555,51 @@ function LeakReport({ hands }) {
     Math.max(0, Math.round((correctDecisionCount / denominator) * 100))
   );
   const sortedStreets = Object.entries(streetLeaks || {}).sort(
-    (a, b) => b[1].count - a[1].count || b[1].evLoss - a[1].evLoss
+    (a, b) => b[1].evLoss - a[1].evLoss || b[1].count - a[1].count
   );
-  const worstStreet = sortedStreets[0] || ['preflop', { count: 0, evLoss: 0 }];
+  const worstStreet = sortedStreets[0] || ['flop', { count: 0, evLoss: 0 }];
+  const sortedPositions = Object.entries(positionLeaks).sort(
+    (a, b) => b[1].evLoss - a[1].evLoss || b[1].count - a[1].count
+  );
+  const worstPosition = sortedPositions[0]?.[0] || 'BTN';
+
+  const worstHands = [...gradedPairs]
+    .sort((a, b) => Number(b.grade.evLoss || 0) - Number(a.grade.evLoss || 0) || (a.grade.score ?? 100) - (b.grade.score ?? 100))
+    .slice(0, 3);
+
+  const handleGenerateDrillPack = async () => {
+    setPackBusy(true);
+    setPackError('');
+    setPackCopied(false);
+    try {
+      const targetStreet = worstStreet[0] || 'flop';
+      const res = await trainingFetch('/api/training/drill-pack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `Session Leak Fixer (${worstPosition} ${targetStreet.toUpperCase()})`,
+          gameId: 'cash-002',
+          street: targetStreet,
+          position: worstPosition,
+          handCount: 15,
+          mode: 'adaptive',
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.arenaHref) {
+        setPackError(json?.error || 'Could Not Mint Signed Drill Pack Right Now.');
+      } else {
+        setPackResult(json);
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && json.shareUrl) {
+          navigator.clipboard.writeText(json.shareUrl).then(() => setPackCopied(true)).catch(() => {});
+        }
+      }
+    } catch {
+      setPackError('Unable To Reach Drill Pack Service Right Now.');
+    } finally {
+      setPackBusy(false);
+    }
+  };
 
   // Grade distribution bar
   const gradeBars = ['BEST', 'CORRECT', 'INACCURACY', 'MISTAKE', 'BLUNDER'].filter(
@@ -558,12 +615,13 @@ function LeakReport({ hands }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className={`sd-panel ${at.panel}`}
+      data-session-leak-summary="true"
       aria-labelledby="hhu-report-title"
     >
       {/* Header */}
       <div className={at.panelHead}>
-        <h2 id="hhu-report-title" className={at.sectionTitle}>Provenance-Audited Decision Report</h2>
-        <span className={at.small}>{total} Exact-Node Decisions</span>
+        <h2 id="hhu-report-title" className={at.sectionTitle}>Session Leak Summary &amp; Provenance-Audited Report</h2>
+        <span className={at.small}>{graded.length}/{countLabel(validHands.length, 'Hand')} Audited · {total} Exact-Node Decisions</span>
       </div>
 
       {/* Grade Distribution Bar */}
@@ -634,17 +692,86 @@ function LeakReport({ hands }) {
         </div>
       </div>
 
-      {/* Top Coaching Insight */}
+      {/* Top Coaching Insight + Worst Hands + Signed Drill Pack Generator */}
       {worstStreet?.[1]?.count > 0 && (
         <div className={at.helpBlock}>
           <h3 className={at.eyebrow}>Primary Leak</h3>
           <span className={at.copy}>
             The Provenance-Audited Decisions Show The Most Errors On The{' '}
-            <strong className={at.down} style={{ textTransform: 'capitalize' }}>{worstStreet[0]}</strong> ({worstStreet[1].count}{' '}
+            <strong className={at.down} style={{ textTransform: 'capitalize' }}>{worstStreet[0]}</strong> From{' '}
+            <strong className={at.ice}>{worstPosition}</strong> ({worstStreet[1].count}{' '}
             Mistakes{worstStreet[1].evLoss > 0 ? `, ${worstStreet[1].evLoss.toFixed(1)} BB Measured Action-EV Loss` : ', With Action EV Unavailable'}).
           </span>
         </div>
       )}
+
+      {worstHands.length > 0 && (
+        <div className={at.field}>
+          <h3 className={at.label}>Biggest Session Leaks (Worst Audited Hands)</h3>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {worstHands.map(({ hand, grade }) => {
+              const spotLabHref = hand?._solverAudit?.matchedSolverNode?.spotLabHref
+                || hand?.matchedSolverNode?.spotLabHref
+                || null;
+              return (
+                <div
+                  key={`worst-${hand.id}`}
+                  className={at.listRow}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                >
+                  <span style={{ fontSize: 13 }}>
+                    <strong>Hand #{hand.id}</strong> · {hand.heroCards?.join(' ') || 'Cards N/A'} ({grade.position} {grade.street}) ·{' '}
+                    <span className={at.down} style={{ fontWeight: 700 }}>
+                      {Number.isFinite(grade.evLoss) ? `-${Number(grade.evLoss).toFixed(2)} BB` : grade.grade}
+                    </span>
+                  </span>
+                  {spotLabHref && (
+                    <a
+                      href={spotLabHref}
+                      data-open-spot-lab-audit="true"
+                      className="sd-button"
+                      style={{ textDecoration: 'none', padding: '4px 10px', fontSize: 12 }}
+                    >
+                      Inspect In Spot Lab →
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+        <button
+          type="button"
+          className="sd-button sd-primary"
+          data-generate-leak-drill-pack="true"
+          disabled={packBusy}
+          onClick={handleGenerateDrillPack}
+        >
+          {packBusy ? 'Generating Signed Drill Pack...' : 'Generate Signed Drill Pack From My Mistakes'}
+        </button>
+        {packResult?.arenaHref && (
+          <a
+            href={packResult.arenaHref}
+            className="sd-button"
+            style={{ textDecoration: 'none' }}
+          >
+            Open Signed Drill Pack →
+          </a>
+        )}
+        {packCopied && (
+          <span className={at.small} style={{ color: '#6ee7b7' }}>
+            Signed Pack URL Copied To Clipboard
+          </span>
+        )}
+        {packError && (
+          <span className={at.small} style={{ color: '#f87171' }}>
+            {packError}
+          </span>
+        )}
+      </div>
     </motion.section>
   );
 }
@@ -771,7 +898,23 @@ function AnalyzedHandRow({ hand, index }) {
                   <span>{tip.text}</span>
                 </div>
               ))}
-              <div className={at.row} style={{ justifyContent: 'flex-end' }}>
+              <div className={at.row} style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                {(hand?._solverAudit?.matchedSolverNode?.spotLabHref
+                  || hand?.matchedSolverNode?.spotLabHref
+                  || hand?._solverAudit?.decisions?.find((d) => d?.matchedSolverNode?.spotLabHref)?.matchedSolverNode?.spotLabHref) && (
+                  <a
+                    data-open-spot-lab-audit="true"
+                    href={
+                      hand?._solverAudit?.matchedSolverNode?.spotLabHref
+                      || hand?.matchedSolverNode?.spotLabHref
+                      || hand?._solverAudit?.decisions?.find((d) => d?.matchedSolverNode?.spotLabHref)?.matchedSolverNode?.spotLabHref
+                    }
+                    className="sd-button"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Inspect In Spot Lab →
+                  </a>
+                )}
                 <a
                   data-train-this-hand="true"
                   data-drill-similar-spot-cta="true"
@@ -1092,8 +1235,7 @@ export default function HandHistoryUploadPage() {
                     {isAnalyzing ? 'Analyzing...' : 'Drop Hand History File Here'}
                   </span>
                   <span className={at.small}>
-                    Supports .Txt Files From PokerStars, GGPoker, 888, ACR - Drop Multiple Files At
-                    Once
+                    Supports .Txt, .Log &amp; .Hh Files From PokerStars, GGPoker, ACR/WPN, Ignition, ClubGG &amp; WSOP - Select Multiple Files For Bulk Session Review
                   </span>
                   <span className={`sd-button sd-primary ${hh.dropCta}`}>
                     Browse Files
@@ -1101,7 +1243,7 @@ export default function HandHistoryUploadPage() {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".txt,.log"
+                    accept=".txt,.log,.hh"
                     multiple
                     onChange={(e) => handleFiles(e.target.files)}
                     className={hh.hidden}

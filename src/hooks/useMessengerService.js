@@ -818,7 +818,7 @@ export function useMessengerService({ conversationId, currentUser, messengerType
             const { data, error } = await supabase.storage
                 .from('uploads')
                 .upload(path, file, {
-                    cacheControl: '3600',
+                    cacheControl: '31536000',
                     contentType: file.type,
                     upsert: false,
                 });

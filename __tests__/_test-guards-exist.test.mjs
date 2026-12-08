@@ -1,5 +1,9 @@
 import { fileURLToPath } from 'node:url';
+import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
+import './messenger-reactions-shape.test.mjs';
+import './messenger-friends-hardening.test.mjs';
+import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
@@ -36,6 +40,7 @@ import './notification-feed-recovery.test.mjs';
 import './union-leave-read-errors.test.mjs';
 import './delete-account-closes-the-account.test.mjs';
 import './poker-arena-is-always-first.law.test.mjs';
+import './world-hub-cards-are-never-hidden.law.test.mjs';
 import './every-hub-summary-call-names-its-page.law.test.mjs';
 import './every-hub-summary-claim-is-true.law.test.mjs';
 import './schema-faq-and-rich-results.test.mjs';
@@ -58,9 +63,24 @@ import './aeo-freerolls-calendar-og.test.mjs';
 import './aeo-freerolls-global-wiring.test.mjs';
 import './freeroll-schedule-is-canonical.test.mjs';
 import './first-touch-attribution.test.mjs';
+import './growth-reddit-referral.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
+import './pnm-backend-hardening.law.test.mjs';
+import './pnm-frontend-wiring-hardening.law.test.mjs';
+import './pnm-game-taxonomy.law.test.mjs';
+import './pnm-round3-runtime-and-tools.law.test.mjs';
+import './pnm-round5-hardening.law.test.mjs';
+import './pnm-forensic-hardening.law.test.mjs';
+import './pnm-r6-complete-hardening.law.test.mjs';
+import './pnm-phase2-every-page-hardening.law.test.mjs';
+import './pnm-phase3-speed-search-ux-hardening.law.test.mjs';
+import './pnm-phase4-forensic-hardening-and-ui.law.test.mjs';
+import './pnm-phase5-complete-upgrades.law.test.mjs';
+import './pnm-phase6-complete-upgrades.law.test.mjs';
+import './pnm-phase7-forensic-hardening.law.test.mjs';
+import './pnm-phase8-complete-platform.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -106,6 +126,7 @@ import './pa-sandbox-enhancements.test.mjs';
 import './pa-forensic-api-hardening.law.test.mjs';
 import './pa-forensic-review-auth.law.test.mjs';
 import './pa-forensic-sandbox.law.test.mjs';
+import './bankroll-forensic-hardening.law.test.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -148,6 +169,7 @@ import './vercel-json-is-deployable.law.test.mjs';
 import './shared-game-links.test.mjs';
 import './vercel-build-hardening.law.test.mjs';
 import './pg17-parallel-and-build-parity.law.test.mjs';
+import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -232,6 +254,7 @@ import './events-calendar-ssr-fallback.test.mjs';
 import './fallback-menu-safety.test.mjs';
 import './settings-single-entry.test.mjs';
 import './footer-follows-the-reader-not-a-rail.test.mjs';
+import './footer-anchoring-rule-needs-anchoring.test.mjs';
 import './the-shell-artwork-is-in-the-server-html.law.test.mjs';
 import './global-header-approved.test.mjs';
 import './global-header-profile-frame-law.test.mjs';
@@ -437,7 +460,9 @@ import './training-reference-is-public-a.test.mjs';
 import './training-hub-progressive-grid.test.mjs';
 import './training-arena-lobby-ui.test.mjs';
 import './training-global-smarterdesign-click-cards.test.mjs';
+import './training-mega-upgrade.test.mjs';
 import './preflop-charts-smarterdesign.law.test.mjs';
+import './preflop-charts-forensic-hardening-20261202.law.test.mjs';
 import './training-surface-inventory.test.mjs';
 // Training reference pages open to everyone (Dan, 2026-10-12: "THEY SHOULD
 // OPEN TO EVERYONE"): anonymous reads, signed-in writes, no anonymous writes.
@@ -447,6 +472,7 @@ import './training-reference-is-public-c.test.mjs';
 // distinct middle artworks, a black canvas, the schema focus ring and the
 // default-off PvP and Tournament gates.
 import './trivia-console-contract.test.mjs';
+import './trivia-second-daily-start.law.test.mjs';
 import './trivia-pvp-containment.test.mjs';
 // Trivia Phase 5: server-owned PvP engine v2 (stable 20-45 s horse deadline, human first, ledger settlement).
 import './trivia-pvp-engine-v2.test.mjs';
@@ -489,6 +515,8 @@ import './openclaw-workers-secret.test.mjs';
 import './phase7-content-dispatch.test.mjs';
 // Phase 10 dispatcher entry for the Monday fleet digest (2026-10-07).
 import './fleet-weekly-digest-dispatch.test.mjs';
+// Nightly news and magazine image and link sweep dispatcher entry (2026-12-03).
+import './image-health-sweep-dispatch.test.mjs';
 // Required CHECK 8 also enforces the recovered Video worker publication boundary.
 import './openclaw-video-library-routing.test.mjs';
 // 2026-12-01 (incident 997045a4): pnm-directory-health pages only when the same
@@ -867,8 +895,15 @@ const REQUIRED_TEST_FILES = [
     '__tests__/newsletter-forensic-pass-hardening.law.test.mjs',
     '__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs',
     '__tests__/smarter-poker-magazine.law.test.mjs',
+    '__tests__/magazine-reader-and-preview.law.test.mjs',
+    '__tests__/magazine-vault-plate.law.test.mjs',
+    '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
+    '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
+    '__tests__/seo-indexation-archive-cwv-20261205.law.test.mjs',
+    '__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -937,11 +972,15 @@ import './messenger-calls-live-safety.test.mjs';
 import './messenger-one-row-per-issuer.law.test.mjs';
 import './messenger-calls-device-safety.test.mjs';
 import './messenger-typed-text-is-white.law.test.mjs';
+import './messenger-add-chips-suggestion.test.mjs';
+import './messenger-issuer-row-reads-every-thread.test.mjs';
 import './digest-figures-carry-separators.test.mjs';
 // 2026-11-28: the Poker News header has no seal and sets its title first.
 import './news-header-title-first.test.mjs';
 // 2026-11-28: News video cards wear one frame, the thin chrome rim.
 import './news-video-cards-wear-one-frame.test.mjs';
+// 2026-12-02: portrait and native covers letterbox, and the Videos tab shows no view counts.
+import './news-video-card-portrait-contain.test.mjs';
 // GSC Series 4 And Series 5 Technical SEO Test Guards
 import './gsc-series4-phase1.test.mjs';
 import './gsc-series4-phase2.test.mjs';
@@ -966,6 +1005,7 @@ import './pnm-collectors-follow-the-directory.law.test.mjs';
 import './pnm-venue-names-keep-their-casing.test.mjs';
 import './pnm-snapshot-refreshes-at-build.test.mjs';
 import './pnm-all-venues-json-is-retired.law.test.mjs';
+import './pnm-listed-rooms-have-slugs-and-clean-series.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -978,6 +1018,13 @@ import './world-hub-connection-hardening.test.mjs';
 import './twilio-status-webhook.test.mjs';
 import './sms-carrier-refused-numbers.test.mjs';
 import './digest-shows-the-fix.test.mjs';
+import './digest-commander-failed-saves.test.mjs';
+import './digest-commander-room-health.test.mjs';
+import './commander-email-relay.test.mjs';
+import './commander-billing.test.mjs';
+import './live-floor-never-shows-stale-play.test.mjs';
+import './player-hub-signed-out-no-waitlist-call.test.mjs';
+import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
@@ -1032,6 +1079,11 @@ import './trivia-wave5-resilience-haptics-laws.test.mjs';
 import './trivia-visual-polish-laws.test.mjs';
 import './newsletter-zero-broken-links-and-images.law.test.mjs';
 import './smarter-poker-magazine.law.test.mjs';
+// Magazine pass 3 (2026-12-03): reader view and draft privacy, real photos over plates, page copyfit.
+import './magazine-reader-and-preview.law.test.mjs';
+import './magazine-vault-plate.law.test.mjs';
+import './magazine-layout-pass3.law.test.mjs';
+import './magazine-layout-pass4.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
@@ -1081,11 +1133,19 @@ import './trivia-question-bank-cleanup-migration.test.mjs';
 import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
+import './trivia-nightly-noshow-safety-net.test.mjs';
+import './trivia-nightly-entered-alert-prompt.test.mjs';
+import './trivia-email-reminder-and-digest.test.mjs';
+import './trivia-nightly-fair-horse-field.test.mjs';
+import './trivia-live-player-proof.test.mjs';
+import './trivia-nightly-retention-screens.test.mjs';
+import './trivia-daily-seat-ticket.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
 import './trivia-followups-20261130.test.mjs';
+import './trivia-pool-quality-20261201.test.mjs';
 import './trivia-horse-gates-mint-first.test.mjs';
 import './trivia-client-wiring-20261130.test.mjs';
 import './trivia-integrity-guards-2026-11-30.test.mjs';
@@ -1154,6 +1214,7 @@ import './odds-calculator-sorting-and-spade.test.mjs';
 import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './below-header-offsets-use-the-measured-header.law.test.mjs';
 import './usePersistedState.hydration.test.mjs';
 import './training-game-answer-source.test.mjs';
 // 2026-11-29: a solved row's spot type is read from its recorded solver node,
@@ -1172,9 +1233,41 @@ import './trivia-server-hardening-20261130.test.mjs';
 // 2026-12-01: Nightly acquisition - projected prize pool, noon and 7:30 PM
 // invites, first Nightly free, Daily to Nightly links.
 import './trivia-nightly-acquisition.test.mjs';
+// 2026-12-01: Trivia hardening continuation - lobby projected pool & first
+// Nightly free, Web Push TTLs for reminder/round-live/invites, entered-player
+// device-push CTA, and v3-aware daily cron health.
+import './trivia-nightly-hardening-20261201.test.mjs';
+// 2026-12-01: Wave 1 forensic sweep - Nightly broadcast/results/timeout/slot/ITM/reminder/spectator,
+// 1v1 PvP decision/rematch/challenge/release-gate/rank/timestamps, serverless seen-history, cron health.
+import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
+import './trivia-follow-player.test.mjs';
+// 2026-12-01: Wave 2 forensic sweep - Arcade cash-out/stakePot recovery, Endless/Time-Attack/Mixed
+// restart & auth-refresh safety, TriviaResult review/voided/authoritative payout, Lobby cache/routing,
+// Achievements/Study/Stats/Leaderboard/Club-Nights/StreakFreeze/Admin-Pool hardening.
+import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
+import './trivia-nightly-showup-report.test.mjs';
+import './trivia-nextgen-upgrades-20261201.test.mjs';
+import './trivia-tournament-live-deck.law.test.mjs';
+import './trivia-lobby-cold-budget.law.test.mjs';
+import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
+import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
+import './trivia-wave-a-conversion-ux-20261201.test.mjs';
+import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
+import './trivia-nightly-hub-countdown.law.test.mjs';
+import './trivia-nightly-sweep-20261203.law.test.mjs';
+import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
+import './trivia-round-question-recap.test.mjs';
+import './trivia-review-round-gate.law.test.mjs';
+import './trivia-wave-d-scale-ux-coaching-ops-20261202.test.mjs';
+import './trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs';
+import './trivia-wave-f-perf-seo-ux-ops-20261202.test.mjs';
+import './trivia-forensic-hardening-laws-20261202.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
+import './training-resteal-wars-charts.test.mjs';
+import './training-pko-bounty-charts.test.mjs';
+import './training-hardening-invariants.law.test.mjs';
 import './pio-v31-spot-reader.test.mjs';
 import './training-pio-v31-serving.test.mjs';
 import './training-folded-cards-guard.test.mjs';
@@ -1195,9 +1288,74 @@ import './pnm-discovery-search-alerts-planner.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
 import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
 import './gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs';
+import './seo-universal-og-eeat-sitemaps-fortress-20261202.law.test.mjs';
 // 2026-12-01: every workflow behind a required check runs on merge_group, so
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
+import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
+import './seo-phase2-hub-perf-fortress-20261202.law.test.mjs';
+import './seo-forensic-hardening-20261203.law.test.mjs';
+import './pnm-round4-hardening.law.test.mjs';
+// 2026-12-02: Social media <-> live club cards, club floor panels, waitlist signup,
+// PII redaction, and anti-regression wiring guards.
+import './social-club-live-cards.law.test.mjs';
+import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
+// 2026-12-03: Full Poker Near Me <-> Club Commander <-> Social Clubs triangle
+// integration, home-game address shield, .ics calendar, embed board, waitlist pill,
+// and idempotent bankroll session sync.
+import './pnm-commander-social-triangle.law.test.mjs';
+import './marketplace-stacking-and-play-money-integrity.law.test.mjs';
+// 2026-12-03: Meta pixel script bytes are outside every first-party mobile JS
+// ceiling and have their own documented allowance.
+import './meta-pixel-is-outside-the-first-party-js-budget.test.mjs';
+// 2026-12-03: mobile signup friction and the six /learn strategy guides.
+import './signup-mobile-friction-20261203.test.mjs';
+import './learn-guides-in-sitemap-20261203.test.mjs';
+// 2026-12-03: Wave 3 — synthetic club filtering, canonical slug resolution,
+// High Hand / tournament overlay tickers, Wall-TV board, incremental Realtime
+// delta patching, player rewards/self-exclusion, and live triangle canary.
+import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
+import './wave4-tablecaptain-player-hub.law.test.mjs';
+// 2026-12-03: GSC sitemap-indexing hygiene (zero-noindex sitemap contract,
+// /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
+// and dynamic sitemap empty-on-failure 503 guard).
+import './sitemap-indexing-hygiene-20261203.law.test.mjs';
+// 2026-12-05: paginated News & Video Library archive hubs, publish-time IndexNow
+// auto-ping wiring, article editorial depth + CLS dims, and CWV payload hardening.
+import './seo-indexation-archive-cwv-20261205.law.test.mjs';
+// 2026-12-05: forensic SEO single-H1 on magazine, SERP meta description clamp,
+// CLS image width/height across hubs/watch/training, and archive interactive UI.
+import './forensic-seo-cls-heading-ui-20261205.law.test.mjs';
+// 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
+import './international-phone-verification.test.mjs';
+// 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
+import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
+// 2026-12-06: Scraper fleet runtime markers, pagination, API contract & UI hardening laws.
+import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
+// 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
+import './hub-background-polling-and-channels.test.mjs';
+import './phase2-egress-pooling-resume.test.mjs';
+import './phase4-pooling-and-cdn-egress.test.mjs';
+import './phase3-cdn-and-storage-egress.test.mjs';
+// 2026-12-06: Reddit ad landing at /start. The page, quiz, and short signup stay off every other route.
+import './reddit-start-landing.test.mjs';
+// 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
+import './check-vercelignore-parity-batch.test.mjs';
+import './crash-triage-enrichment.test.mjs';
+// 2026-12-07: GSC Dec 7 4xx/404 video watch & literal [param] redirects, Markdown canonical Link headers,
+// geo-block crawler/Academy allowlists, and Zero-To-Hero Poker Academy SEO/GEO/AEO publication laws.
+import './gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs';
+// 2026-12-07: 22-item 4-wave GSC zero-warning VideoObject/Dataset/Series fortress, 20-course AEO,
+// 52 .es.vtt Spanish tracks, 143-term Bilingual Lingo Hub, 1,500-page link mesh, AI tool API, compare, embed & viral bridges.
+import './world-hub-22wave-academy-gsc-fortress.law.test.mjs';
+// 2026-12-07: Phase 9 vanity 308 redirects, compare .md mirror, slim trilingual Lingo Hub with audio pronunciation,
+// Felt Lab AEO/FAQ/Speakable, 5-spot embed widget, Hub edge caching & AI feed parity fortress.
+import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
+// 2026-12-07: Phase 10 Vercel Hub edge Cache-Control overrides, slim Lingo SSR, Exam noindex,
+// literal Embed Spot labels & HTTP Link Markdown alternate headers fortress.
+import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
+// 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
+import './trivia-nightly-start-batch-fill.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

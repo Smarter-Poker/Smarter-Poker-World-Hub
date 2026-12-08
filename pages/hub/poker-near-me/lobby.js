@@ -46,12 +46,14 @@ import { eventBus, EventType } from '../../../src/engine/EventBus';
 import { PodErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
+import HomeMarketBar from '../../../src/components/poker-near-me/HomeMarketBar';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 // BottomNavBar removed — Poker Near Me has its own navigation grid
 
 // ─── Extracted Utilities (Bundle Splitting) ───
 import { playClickSound, playPanelOpenSound, playPanelCloseSound } from '../../../src/components/poker-near-me/lobby/PnmSoundUtils';
 import { cachedFetch, fetchWithRetry, invalidateCache, PAGE_SIZE } from '../../../src/components/poker-near-me/lobby/PnmApiCache';
+import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
@@ -126,6 +128,8 @@ const PodVenueSearchEngine = dynamic(() => import('../../../src/components/poker
 const PodHomeGames = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodHomeGames'), { ssr: false });
 const PodTours = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodTours'), { ssr: false });
 const PodSeries = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodSeries'), { ssr: false });
+const ClubWaitlistModal = dynamic(() => import('../../../src/components/social/ClubWaitlistModal'), { ssr: false });
+const ActiveWaitlistPill = dynamic(() => import('../../../src/components/social/ActiveWaitlistPill'), { ssr: false });
 
 // ─── Constants (cache/retry/page-size imported from PnmApiCache) ───
 
@@ -281,6 +285,10 @@ export default function PokerNearMeLobby() {
 
   // ─── Core State ───
   const [activePod, setActivePod] = useState(null);
+  const [waitlistModalClub, setWaitlistModalClub] = useState(null);
+  const handleOpenWaitlistModal = useCallback((club) => {
+    if (club) setWaitlistModalClub(club);
+  }, []);
   const [showPanel, setShowPanel] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -419,7 +427,9 @@ export default function PokerNearMeLobby() {
   pageRef.current = page;
 
   const applyWideVenueFetch = useCallback((url, data) => {
-    const newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+    const commercial = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+    const homeGroups = Array.isArray(data?.home_groups) ? data.home_groups : [];
+    const newVenues = homeGroups.length > 0 ? [...commercial, ...homeGroups] : commercial;
     wideVenueFetchRef.current = { url, limit: WIDE_VENUE_LIMIT };
     setVenues(newVenues);
     setHasMore(newVenues.length >= WIDE_VENUE_LIMIT);
@@ -544,7 +554,7 @@ export default function PokerNearMeLobby() {
     if (isInitialLoad.current || append) setLoading(true);
     setFetchError(null);
     try {
-      let url = `/api/poker/venues?limit=${effectiveLimit}&offset=${pageNum * PAGE_SIZE}`;
+      let url = `/api/poker/venues?limit=${effectiveLimit}&offset=${pageNum * PAGE_SIZE}&compact=1`;
       if (query) url += `&search=${encodeURIComponent(query)}`;
       const activeLoc = userLocationRef.current;
       const activeFilters = filtersRef.current;
@@ -576,7 +586,20 @@ export default function PokerNearMeLobby() {
 
       const data = await fetchWithRetry(url);
       if (fetchSequenceRef.current !== currentSeq) return;
-      const newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+      let newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+      if (!append && newVenues.length === 0 && query) {
+        const intel = resolvePokerSearchQuery(query);
+        const geoHint = intel?.geoHint || data?.search_meta?.geoHint || null;
+        if (geoHint?.lat != null && geoHint?.lng != null) {
+          const fallbackUrl = `/api/poker/venues?limit=${effectiveLimit}&offset=0&compact=1&lat=${geoHint.lat}&lng=${geoHint.lng}&radius=150`;
+          const fbData = await fetchWithRetry(fallbackUrl).catch(() => null);
+          if (fetchSequenceRef.current !== currentSeq) return;
+          const fbVenues = fbData?.data || fbData?.venues || [];
+          if (Array.isArray(fbVenues) && fbVenues.length > 0) {
+            newVenues = fbVenues;
+          }
+        }
+      }
       if (append) {
         setVenues(prev => [...prev, ...newVenues]);
       } else {
@@ -831,21 +854,37 @@ export default function PokerNearMeLobby() {
 
   // ─── Batch fetch review stats for venue cards (star ratings) ───
   const [reviewStatsMap, setReviewStatsMap] = useState({});
-  const reviewStatsMapRef = useRef(reviewStatsMap);
-  reviewStatsMapRef.current = reviewStatsMap;
+  const requestedReviewIdsRef = useRef(new Set());
   useEffect(() => {
     if (venues.length === 0) return;
-    // Only fetch stats for IDs we haven't already fetched
+    // Only fetch stats for numeric catalog venue IDs we haven't requested yet
     const newIds = venues
-      .map(v => v.id)
-      .filter(id => id && !reviewStatsMapRef.current[String(id)])
-      .slice(0, 50);
+      .map(v => String(v?.id || '').trim())
+      .filter(id => /^\d+$/.test(id) && !requestedReviewIdsRef.current.has(id));
     if (newIds.length === 0) return;
-    const idStr = newIds.join(',');
-    fetch('/api/poker/reviews?stats_only=true&venue_ids=' + idStr)
-      .then(r => r.json())
-      .then(j => { if (j.success && j.stats) setReviewStatsMap(prev => ({ ...prev, ...j.stats })); })
-      .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
+    newIds.forEach(id => requestedReviewIdsRef.current.add(id));
+    const chunks = [];
+    for (let i = 0; i < newIds.length; i += 50) {
+      chunks.push(newIds.slice(i, i + 50));
+    }
+    let cancelled = false;
+    Promise.all(
+      chunks.map((chunk) =>
+        fetch('/api/poker/reviews?stats_only=true&venue_ids=' + chunk.join(','))
+          .then(r => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const merged = {};
+      for (const j of results) {
+        if (j?.success && j.stats) Object.assign(merged, j.stats);
+      }
+      if (Object.keys(merged).length > 0) {
+        setReviewStatsMap(prev => ({ ...prev, ...merged }));
+      }
+    });
+    return () => { cancelled = true; };
   }, [venues]);
 
   // [AUDIT] The global check-in leaderboard fetch was removed. `globalLeaders`
@@ -1291,7 +1330,7 @@ export default function PokerNearMeLobby() {
       });
     }
     // Fetch ALL venues with GPS coordinates for distance sorting
-    const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+    const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
     cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
       .catch(err => console.warn('GPS venue fetch failed:', err));
     // GPS updates location + venues silently — user must click search to see results
@@ -1669,7 +1708,7 @@ export default function PokerNearMeLobby() {
           });
         }
         // Fetch venues near this location
-        const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+        const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
         cachedFetch(gpsUrl).then(result => applyWideVenueFetch(gpsUrl, result))
           .catch(err => console.warn('Manual location venue fetch failed:', err));
         // Manual location set — user must click search to see results
@@ -1911,12 +1950,15 @@ export default function PokerNearMeLobby() {
           // the CDN cache key.
           const apiGame = GAME_TYPE_API_PARAM[String(filters.svGameType || '').toLowerCase()];
           const apiGameParam = apiGame ? `&${apiGame}=true` : '';
-          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}`;
+          const apiCommanderParam = filters.svCommanderOnly ? '&commander_only=true' : '';
+          const apiSortParam = ['most_tables', 'shortest_wait', 'starting_soon'].includes(filters.svSort) ? `&sort=${filters.svSort}` : '';
+          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}${apiCommanderParam}${apiSortParam}`;
           
           setLoading(true);
           cachedFetch(apiUrl).then(data => {
-            const newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
-            setPodSearchVenues(newVenues);
+            const commercial = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+            const homeGroups = Array.isArray(data?.home_groups) ? data.home_groups : [];
+            setPodSearchVenues(homeGroups.length > 0 ? [...commercial, ...homeGroups] : commercial);
           }).catch(err => console.warn('Search fetch failed:', err))
           .finally(() => setLoading(false));
         };
@@ -1938,6 +1980,7 @@ export default function PokerNearMeLobby() {
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
             checkinCounts={checkinCounts} reviewStatsMap={reviewStatsMap}
             handleVenueNavigate={handleVenueNavigate} router={router}
+            onOpenWaitlistModal={handleOpenWaitlistModal}
             triggerSearch={doVenueSearch}
             fetchError={fetchError}
             onRetry={() => fetchVenues(searchQuery)}
@@ -1983,7 +2026,9 @@ export default function PokerNearMeLobby() {
           // nmSort drives client-side ordering; the endpoint has no `sort` param.
           const apiGame = GAME_TYPE_API_PARAM[String(filters.nmGameType || '').toLowerCase()];
           const apiGameParam = apiGame ? `&${apiGame}=true` : '';
-          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}`;
+          const apiCommanderParam = filters.nmCommanderOnly ? '&commander_only=true' : '';
+          const apiSortParam = ['most_tables', 'shortest_wait', 'starting_soon'].includes(filters.nmSort) ? `&sort=${filters.nmSort}` : '';
+          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}${apiCommanderParam}${apiSortParam}`;
           
           setLoading(true);
           cachedFetch(apiUrl).then(data => applyWideVenueFetch(apiUrl, data))
@@ -2008,6 +2053,7 @@ export default function PokerNearMeLobby() {
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
             checkinCounts={checkinCounts} reviewStatsMap={reviewStatsMap}
             handleVenueNavigate={handleVenueNavigate} router={router}
+            onOpenWaitlistModal={handleOpenWaitlistModal}
             triggerSearch={triggerNmSearch}
             fetchError={fetchError}
             onRetry={() => fetchVenues(searchQuery)}
@@ -2104,7 +2150,6 @@ export default function PokerNearMeLobby() {
               radiusMiles={filters.nmRadius}
               enableViewportSearch
               viewportState={mapStateFilter === 'all' ? '' : mapStateFilter}
-              onVenueSelect={(v) => { setSelectedVenueForReview(null); router.push(`/hub/venues/${v.id}`); }}
             />
           </div>
         );
@@ -2136,7 +2181,7 @@ export default function PokerNearMeLobby() {
       }
 
       case 'daily':
-        if (dailyTournaments.length === 0 && !loading) {
+        if (loading && dailyTournaments.length === 0) {
           component = (
             <div style={{ display: 'grid', gap: 10 }}>
               {[1,2,3,4,5].map(n => (
@@ -2153,18 +2198,27 @@ export default function PokerNearMeLobby() {
             </div>
           );
         } else {
-          component = <DailyTournamentsPanel tournaments={dailyTournaments} onDayChange={fetchDaily} />;
+          component = <DailyTournamentsPanel tournaments={dailyTournaments} onDayChange={fetchDaily} openVenueModal={(url) => router.push(url)} />;
         }
         break;
 
       case 'calendar':
-        // [WIRING FIX] `dailyTournaments` was passed but SeasonalCalendar's
-        // signature is ({ series, tours, onEventClick }) — the array was
-        // accepted and silently dropped, which read as if daily tournaments
-        // were on the calendar when they never were. Prop removed rather than
-        // left as a false signal; folding daily tournaments into the calendar
-        // needs a change inside SeasonalCalendar itself.
-        component = <SeasonalCalendar series={series} tours={tours} />;
+        component = (
+          <SeasonalCalendar
+            series={series}
+            tours={tours}
+            onEventClick={(ev) => {
+              if (!ev) return;
+              if (ev.eventType === 'tour_stop' && ev.tour_code) {
+                router.push(`/hub/tours/${encodeURIComponent(ev.tour_code)}`);
+              } else if (ev.id) {
+                router.push(`/hub/series/${encodeURIComponent(ev.id)}`);
+              } else if (ev.tour_code) {
+                router.push(`/hub/tours/${encodeURIComponent(ev.tour_code)}`);
+              }
+            }}
+          />
+        );
         break;
 
       case 'roadtrip':
@@ -2243,7 +2297,9 @@ export default function PokerNearMeLobby() {
               id: rawId,
               name: match?.name || match?.series_name || match?.tour_name || (isSeries ? 'Saved Series' : 'Saved Tour'),
               subtitle: [match?.city, match?.state].filter(Boolean).join(', '),
-              href: isSeries ? '/hub/poker-near-me/series' : '/hub/poker-tours',
+              href: isSeries
+                ? `/hub/series/${encodeURIComponent(rawId)}`
+                : `/hub/tours/${encodeURIComponent(match?.tour_code || rawId)}`,
             };
           });
 
@@ -2256,6 +2312,7 @@ export default function PokerNearMeLobby() {
                 isFavorited={true}
                 onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(v.id, v); }}
                 onNavigate={(url) => handleVenueNavigate(url, v)}
+                onOpenWaitlistModal={handleOpenWaitlistModal}
                 userLocation={userLocation}
                 checkinCount={checkinCounts[String(v.id)] || 0}
                 reviewStats={reviewStatsMap[String(v.id)]}
@@ -2304,7 +2361,14 @@ export default function PokerNearMeLobby() {
             )}
             {favVenues.length >= 2 && (
               <button
-                onClick={() => { setActivePod('compare'); }}
+                onClick={() => {
+                  const ids = favVenues.map((v) => String(v.id)).filter((vid) => /^\d+$/.test(vid)).slice(0, 4);
+                  if (ids.length >= 2) {
+                    router.push(`/hub/poker-near-me/compare?venues=${encodeURIComponent(ids.join(','))}`);
+                  } else {
+                    setActivePod('compare');
+                  }
+                }}
                 style={{
                   width: '100%', padding: '10px 16px', borderRadius: 10, marginTop: 12,
                   border: '1px solid rgba(134,218,255,0.25)',
@@ -2331,7 +2395,7 @@ export default function PokerNearMeLobby() {
         break;
 
       case 'alerts':
-        component = <TournamentAlerts dailyTournaments={dailyTournaments} userId={userId} userLocation={userLocation} />;
+        component = <TournamentAlerts dailyTournaments={dailyTournaments} venues={venues} userId={userId} userLocation={userLocation} />;
         break;
 
       case 'tripcost':
@@ -2355,9 +2419,12 @@ export default function PokerNearMeLobby() {
         );
         break;
 
-      case 'compare':
-        component = <VenueCompare venues={venues} userLocation={userLocation} />;
+      case 'compare': {
+        const rawCompare = Array.isArray(router.query.compareIds) ? router.query.compareIds[0] : router.query.compareIds;
+        const initialCompareIds = rawCompare ? String(rawCompare).split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3) : [];
+        component = <VenueCompare venues={venues} userLocation={userLocation} initialSelectedIds={initialCompareIds} />;
         break;
+      }
 
       case 'scraperhealth':
         component = <ScraperHealthDashboard />;
@@ -2476,6 +2543,20 @@ export default function PokerNearMeLobby() {
   const anySheetOpen =
     (showPanel && !!panelContent) || showLoginPrompt || showEnablePopup ||
     showManualLocation || showGlobalSearch || !!selectedVenueForReview || menuOpen;
+
+  // Global "/" shortcut opens search from anywhere on the Lobby when no sheet or field is active
+  useEffect(() => {
+    if (typeof document === 'undefined' || anySheetOpen) return undefined;
+    const onSlash = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const tag = String(e.target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      setShowGlobalSearch(true);
+    };
+    document.addEventListener('keydown', onSlash);
+    return () => document.removeEventListener('keydown', onSlash);
+  }, [anySheetOpen]);
 
   return (
     <>
@@ -2720,6 +2801,42 @@ export default function PokerNearMeLobby() {
                   </button>
                 ))}
               </div>
+              {/* Travel Mode & Saved Home Market Bar (location-aware discovery pods only) */}
+              {(activePod === 'nearme' || activePod === 'search' || activePod === 'livegames') && (
+                <HomeMarketBar
+                  currentLocation={userLocation}
+                  currentCity={locationCity}
+                  currentState={locationState}
+                  onSelectMarket={(preset) => {
+                    if (!preset || !Number.isFinite(Number(preset.lat)) || !Number.isFinite(Number(preset.lng))) return;
+                    const loc = { lat: Number(preset.lat), lng: Number(preset.lng) };
+                    const rad = preset.radius || 50;
+                    setPodSearchVenues(null);
+                    setUserLocation(loc);
+                    setGpsActive(true);
+                    setSortBy('distance');
+                    setLocationCity(preset.city || '');
+                    setLocationState(preset.state || '');
+                    setFilters((prev) => ({
+                      ...prev,
+                      svState: 'all',
+                      nmState: 'all',
+                      svSearched: true,
+                      nmSearched: true,
+                      nmRadius: String(rad),
+                    }));
+                    persistSharedGpsLocation(loc);
+                    try {
+                      if (preset.city) localStorage.setItem('pnm_last_city', preset.city);
+                      if (preset.state) localStorage.setItem('pnm_last_state', preset.state);
+                    } catch { /* non-fatal */ }
+                    showLocationSuccessToast({ city: preset.city || preset.label || '', state: preset.state || '' });
+                    const hubUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${rad}`;
+                    cachedFetch(hubUrl).then(data => applyWideVenueFetch(hubUrl, data))
+                      .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+                  }}
+                />
+              )}
               {/* GPS Intel Banner — contextual stats when GPS active */}
               {userLocation && (activePod === 'nearme' || activePod === 'search' || activePod === 'livegames' || activePod === 'daily') && (
                 <div className="pnm-sd-panel-intel">
@@ -2935,6 +3052,14 @@ export default function PokerNearMeLobby() {
               onDismiss={() => setGeofenceAlert(null)}
           />
       )}
+
+      <ClubWaitlistModal
+        isOpen={Boolean(waitlistModalClub)}
+        onClose={() => setWaitlistModalClub(null)}
+        club={waitlistModalClub}
+      />
+
+      <ActiveWaitlistPill />
 
       </HubPageShell>
 

@@ -78,9 +78,12 @@ function haversineMiles(lat1, lng1, lat2, lng2) {
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, DELETE, OPTIONS', headers: 'Content-Type, Authorization' })) return;
+    res.setHeader('Cache-Control', 'private, no-store');
 try {
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
           if (!applyRateLimit(req, res, LIMITS.write)) return;
+      } else if (req.method === 'GET') {
+          if (!applyRateLimit(req, res, LIMITS.read)) return;
       }
 
       // Auth: verify JWT identity
@@ -179,7 +182,20 @@ try {
                       .map(d => d.toLowerCase().trim())
                       .filter(Boolean);
 
+                  const venueFilterTokens = Array.isArray(prefs.venues_filter)
+                      ? prefs.venues_filter.map(v => String(v || '').trim().toLowerCase()).filter(Boolean)
+                      : [];
+
                   let matches = servableTournaments.filter(t => {
+                      // Optional venue filter (supports venue IDs or venue names)
+                      if (venueFilterTokens.length > 0) {
+                          const tVid = t.venue_id != null ? String(t.venue_id).trim().toLowerCase() : '';
+                          const tVname = String(t.venue_name || '').trim().toLowerCase();
+                          const matchedVenue = venueFilterTokens.some(tok =>
+                              (tVid && tVid === tok) || (tVname && tVname.includes(tok))
+                          );
+                          if (!matchedVenue) return false;
+                      }
                       // Game type (stored in preferred_formats)
                       const gameTypes = prefs.game_types || [];
                       if (gameTypes.length > 0) {

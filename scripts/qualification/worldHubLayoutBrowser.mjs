@@ -1,0 +1,398 @@
+/**
+ * Render the real World Hub, card art, global CSS, approved header presenter and
+ * guest conversion banner (including its compiled styled-jsx rules)
+ * in a local browser fixture. Only identity, routing and unrelated overlays are
+ * isolated; no production request or account is used. Both real WebGL and the
+ * unsupported-graphics path run at desktop, phone and landscape sizes.
+ *
+ * WORLD_HUB_BROWSER_WORK_ROOT=/task/scratch PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium \
+ *   node scripts/qualification/worldHubLayoutBrowser.mjs
+ */
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { resolve, join, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+import babel from '@babel/core';
+
+const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const workRoot = process.env.WORLD_HUB_BROWSER_WORK_ROOT || process.env.RUNNER_TEMP || tmpdir();
+await mkdir(workRoot, { recursive: true });
+const scratch = await mkdtemp(join(resolve(workRoot), 'hub-layout-browser-'));
+const evidence = resolve(process.env.WORLD_HUB_BROWSER_EVIDENCE || await mkdtemp(join(resolve(workRoot), 'hub-layout-evidence-')));
+await mkdir(evidence, { recursive: true });
+
+const routerSource = `
+import { useSyncExternalStore } from 'react';
+const renders = new Set();
+const callbacks = new Map();
+const events = {
+  on(name, fn) { if (!callbacks.has(name)) callbacks.set(name, new Set()); callbacks.get(name).add(fn); },
+  off(name, fn) { callbacks.get(name)?.delete(fn); },
+  emit(name, ...args) { callbacks.get(name)?.forEach(fn => fn(...args)); },
+};
+const router = {
+  events, isReady: true, isFallback: false,
+  pathname: location.pathname, asPath: location.pathname + location.search,
+  async push(url) {
+    events.emit('routeChangeStart', url, { shallow: false });
+    history.pushState({}, '', url);
+    router.pathname = url.split(/[?#]/)[0]; router.asPath = url;
+    renders.forEach(fn => fn());
+    events.emit('routeChangeComplete', url, { shallow: false });
+    return true;
+  },
+};
+router.replace = router.push;
+window.__navigateHubFixture = router.push;
+export function useRouter() {
+  useSyncExternalStore(fn => { renders.add(fn); return () => renders.delete(fn); }, () => router.asPath);
+  return router;
+}
+export default router;
+`;
+
+const fixtureModules = {
+  router: routerSource,
+  avatar: `const guest = { user: null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
+  auth: `export const getAuthUser = () => null; export const getAccessToken = () => null;`,
+  supabase: `export const supabase = {};`,
+  commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
+  cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
+  launch: `export const useLaunchAnimation = () => ({ isLaunching: false, isComplete: true, onBurst() {} });`,
+  burst: `export const useReturnBurst = () => ({ showBurst: false, burstComplete: true, ReturnBurstComponent: null, triggerBurst() {} });`,
+  help: `const help = { setIsOpen() {} }; export const useLiveHelp = () => help;`,
+  welcome: `export default function NewUserWelcomeModal() { return null; }`,
+  streak: `export function StreakPopup() { return null; }`,
+  search: `export function SearchOverlay() { return null; }`,
+  guestPrompt: `export default function OptionalGuestPrompt() { return null; }`,
+  quickSignup: `export const openQuickSignup = () => {};`,
+  fiber: `
+import { Canvas as ActualCanvas } from ${JSON.stringify(join(root, 'node_modules/@react-three/fiber/dist/react-three-fiber.esm.js'))};
+export * from ${JSON.stringify(join(root, 'node_modules/@react-three/fiber/dist/react-three-fiber.esm.js'))};
+export function Canvas(props) { return <ActualCanvas {...props} onCreated={state => { window.__hubThree = state; props.onCreated?.(state); }} />; }
+`,
+};
+
+const replacements = [
+  [/^next\/router$/, 'router'], [/\/contexts\/AvatarContext$/, 'avatar'],
+  [/\/lib\/authUtils$/, 'auth'], [/\/lib\/supabase$/, 'supabase'],
+  [/\/commander\/openClubCommander$/, 'commander'],
+  [/\/components\/CinematicIntro$/, 'cinematic'], [/\/components\/LaunchPad$/, 'launch'],
+  [/\/components\/ReturnBurst$/, 'burst'], [/\/components\/Geeves$/, 'help'],
+  [/\/gates\/NewUserWelcomeModal$/, 'welcome'], [/\/components\/StreakPopup$/, 'streak'],
+  [/\/components\/GlobalSearch$/, 'search'], [/^@react-three\/fiber$/, 'fiber'],
+  [/^\.\/(SmarterGoogleOneTap|ReturningGuestSyncPill)$/, 'guestPrompt'],
+  [/^\.\/SmarterQuickSignupSheet$/, 'quickSignup'],
+];
+const appSource = await readFile(join(root, 'pages/_app.js'), 'utf8');
+const cssImports = [...appSource.matchAll(/^import ['"]([^'"]+\.css)['"];?$/gm)]
+  .map(match => `import ${JSON.stringify(resolve(root, 'pages', match[1]))};`).join('\n');
+const entry = `
+import React, { useLayoutEffect, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import * as THREE from 'three';
+import { useRouter } from 'next/router';
+import WorldHub from ${JSON.stringify(join(root, 'src/world/WorldHub.tsx'))};
+import WorldHubVisitTracker from ${JSON.stringify(join(root, 'src/world/WorldHubVisitTracker.jsx'))};
+import ApprovedHeaderSurface from ${JSON.stringify(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'))};
+import GuestConversionBar from ${JSON.stringify(join(root, 'src/components/seo/GuestConversionBar.jsx'))};
+${cssImports}
+function App() {
+  const router = useRouter();
+  const header = useRef(null);
+  useLayoutEffect(() => {
+    const publish = () => document.documentElement.style.setProperty('--sp-header-height', header.current.getBoundingClientRect().height + 'px');
+    publish(); const observer = new ResizeObserver(publish); observer.observe(header.current);
+    return () => observer.disconnect();
+  }, []);
+  return <><WorldHubVisitTracker /><header ref={header} data-layout-test-header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 }}>
+    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onHub={() => router.push('/hub')} />
+  </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
+}
+window.__hubProjectedCards = () => {
+  const state = window.__hubThree?.get() || window.__hubThree;
+  if (!state) return [];
+  const canvas = state.gl.domElement.getBoundingClientRect();
+  state.scene.updateMatrixWorld(true);
+  const cards = [];
+  state.scene.traverse(mesh => {
+    const src = mesh.material?.map?.image?.src;
+    if (!mesh.isMesh || !src?.includes('/cards/')) return;
+    const corners = [[-.5,-.75],[-.5,.75],[.5,-.75],[.5,.75]].map(([x,y]) => {
+      const point = mesh.localToWorld(new THREE.Vector3(x,y,0)).project(state.camera);
+      return { x: canvas.x + (point.x + 1) * canvas.width / 2, y: canvas.y + (1 - point.y) * canvas.height / 2 };
+    });
+    const left = Math.min(...corners.map(p => p.x)); const right = Math.max(...corners.map(p => p.x));
+    const top = Math.min(...corners.map(p => p.y)); const bottom = Math.max(...corners.map(p => p.y));
+    cards.push({ src: new URL(src).pathname, left, right, top, bottom, width: right-left, height: bottom-top, cx: (left+right)/2 });
+  });
+  return cards.sort((a,b) => a.cx-b.cx);
+};
+createRoot(document.getElementById('__next')).render(<App />);
+`;
+
+let server;
+let browser;
+let lastPage;
+let activeCase;
+let lastMeasurement;
+try {
+  await build({
+    stdin: { contents: entry, sourcefile: 'world-hub-browser-fixture.jsx', resolveDir: root, loader: 'jsx' },
+    outfile: join(scratch, 'bundle.js'), bundle: true, jsx: 'automatic',
+    loader: { '.js': 'jsx', '.module.css': 'local-css', '.css': 'css' },
+    define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
+    plugins: [{ name: 'local-hub-fixture', setup(bundler) {
+      bundler.onResolve({ filter: /.*/ }, args => {
+        if (args.kind === 'url-token') return { path: args.path, external: true };
+        for (const [pattern, key] of replacements) if (pattern.test(args.path)) return { path: key, namespace: 'hub-fixture' };
+      });
+      bundler.onLoad({ filter: /.*/, namespace: 'hub-fixture' }, args => ({ contents: fixtureModules[args.path], loader: 'jsx', resolveDir: root }));
+      bundler.onLoad({ filter: /\/GuestConversionBar\.jsx$/ }, async args => {
+        // The real Next.js component relies on scoped selectors and :global().
+        // Compile those rules instead of treating <style jsx> as plain CSS.
+        const { code } = await babel.transformAsync(await readFile(args.path, 'utf8'), {
+          filename: args.path, babelrc: false, configFile: false,
+          parserOpts: { plugins: ['jsx'] }, plugins: ['styled-jsx/babel'],
+        });
+        return { contents: code, loader: 'jsx', resolveDir: dirname(args.path) };
+      });
+    }}],
+  });
+  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
+  const mime = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  server = createServer(async (req, res) => {
+    try {
+      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (path === '/' || path.startsWith('/hub')) { res.setHeader('content-type', 'text/html'); res.end(html); return; }
+      const base = path === '/bundle.js' || path === '/bundle.css' ? scratch : join(root, 'public');
+      const file = resolve(base, '.' + path);
+      if (!file.startsWith(base + '/')) { res.writeHead(403); res.end(); return; }
+      res.setHeader('content-type', mime[extname(file)] || 'application/octet-stream');
+      res.end(await readFile(file));
+    } catch { res.writeHead(404); res.end(); }
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--enable-unsafe-swiftshader'] });
+  const results = [];
+  const defaults = ['personal-assistant', 'news', 'poker-near-me', 'video-library'];
+  const initial = ['poker-tools', 'training', 'poker-arena', 'social-media', 'bankroll-manager'];
+  const viewports = [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 844, height: 390 }];
+  const bannerViewports = [{ width: 1440, height: 900 }, { width: 375, height: 667 }, { width: 844, height: 390 }];
+  const scenarios = ['fallback', 'webgl'].flatMap(renderer => viewports.map(viewport => ({ renderer, viewport, bannerVisible: false })))
+    .concat(['fallback', 'webgl'].flatMap(renderer => bannerViewports.map(viewport => ({ renderer, viewport, bannerVisible: true }))));
+  for (const { renderer, viewport, bannerVisible } of scenarios) {
+    const casePrefix = `${renderer}-${viewport.width}x${viewport.height}`;
+    activeCase = casePrefix + (bannerVisible ? '-guest-banner' : '');
+    lastMeasurement = null;
+    // Exercise the mounted banner's height observer when the desktop copy wraps.
+    const initialViewport = bannerVisible && viewport.height < 600 ? { width: 1440, height: 900 } : viewport;
+    const context = await browser.newContext({ viewport: initialViewport, hasTouch: viewport.width < 800, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    if (renderer === 'fallback') await context.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, ...args) { return type.startsWith('webgl') ? null : original.call(this, type, ...args); };
+    });
+    await context.addInitScript(showBanner => {
+      if (!showBanner) sessionStorage.setItem('sp_guest_conversion_bar_dismissed_v1', '1');
+      localStorage.setItem('hub-carousel-index', '7');
+      localStorage.setItem('hub-vanguard-user-prefs', JSON.stringify({ hiddenCardIds: ['social-media', 'bankroll-manager', 'poker-tools', 'training'], visitCounts: {}, mostVisitedCardIds: [] }));
+    }, bannerVisible);
+    const page = await context.newPage();
+    lastPage = page;
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(origin + '/hub');
+    await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: bannerVisible ? 'visible' : 'hidden' });
+    const recent = page.locator('[data-hub-recent-worlds]');
+    await recent.waitFor({ state: 'visible' });
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-hub-recent-worlds] img')].every(img => img.complete && img.naturalWidth === 1024));
+    assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults);
+    if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 5);
+    else await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+    if (initialViewport !== viewport) {
+      await page.setViewportSize(viewport);
+      if (renderer === 'webgl') await page.waitForFunction(() => {
+        const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+        const state = window.__hubThree.get();
+        return Math.abs(state.size.width - stage.width) < 1 && Math.abs(state.size.height - stage.height) < 1;
+      });
+      // Flush the resize observer and the frame using the new layout dimensions.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+    const captureLayout = async (caseName, expectBanner) => {
+      activeCase = caseName;
+      lastMeasurement = null;
+      await page.waitForFunction(showBanner => {
+        const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
+        const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+        const header = document.querySelector('[data-layout-test-header]').getBoundingClientRect();
+        if (!showBanner) return !banner && stage.top <= header.bottom + 12;
+        if (!banner) return false;
+        const bannerRect = banner.getBoundingClientRect();
+        return Math.abs(bannerRect.top - header.bottom) <= 2 && stage.top >= bannerRect.bottom;
+      }, expectBanner);
+      const { geometry, mainCards } = await page.evaluate(activeRenderer => {
+        const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
+        const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
+        const geometry = {
+          header: box(document.querySelector('[data-layout-test-header]')),
+          banner: banner ? { ...box(banner), position: getComputedStyle(banner).position } : null,
+          stage: box(document.querySelector('[data-hub-carousel-stage]')),
+          rail: box(document.querySelector('[data-hub-recent-worlds]')),
+          railPosition: getComputedStyle(document.querySelector('[data-hub-recent-worlds]')).position,
+          headingSize: getComputedStyle(document.querySelector('[data-hub-recent-worlds] h2')).fontSize,
+          cards: [...document.querySelectorAll('[data-hub-recent-worlds] img')].map(img => ({ ...box(img), src: img.getAttribute('src'), fit: getComputedStyle(img).objectFit })),
+          controls: [...document.querySelectorAll('[data-hub-card-navigation] button[aria-label="Previous world"], [data-hub-card-navigation] button[aria-label="Next world"]')].map(button => {
+            const bounds = box(button);
+            return { ...bounds, receivesPointer: button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)) };
+          }),
+          documentWidth: document.documentElement.scrollWidth,
+        };
+        const mainCards = activeRenderer === 'webgl' ? window.__hubProjectedCards()
+          : [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => { const r = node.getBoundingClientRect(); return { src: node.querySelector('img').getAttribute('src').split('?')[0], left: r.left, right: r.right, top: r.top, bottom: r.bottom, width:r.width, height:r.height, cx:r.x+r.width/2 }; }).sort((a,b)=>a.cx-b.cx);
+        return { geometry, mainCards };
+      }, renderer);
+      lastMeasurement = { renderer, viewport, geometry, mainCards };
+      assert.equal(geometry.railPosition, 'fixed');
+      assert.ok(geometry.stage.y >= geometry.header.bottom, 'carousel clears the original header');
+      if (expectBanner) {
+        assert.ok(geometry.banner, 'the real guest banner is present');
+        assert.equal(geometry.banner.position, 'sticky', 'the real styled-jsx banner rules are applied');
+        assert.ok(geometry.banner.height >= 50, 'guest banner retains its full action targets');
+        assert.ok(geometry.banner.y >= geometry.header.bottom - 1, 'guest banner remains below the original header');
+        assert.ok(geometry.stage.y >= geometry.banner.bottom, 'carousel stage clears the existing guest banner');
+      } else assert.equal(geometry.banner, null, 'dismissed guest banner leaves the layout');
+      assert.ok(geometry.stage.bottom <= geometry.rail.y, 'carousel clears the recent row');
+      assert.ok(geometry.rail.bottom <= viewport.height - 10, 'recent row clears bottom edge');
+      assert.ok(geometry.rail.x >= 10 && geometry.rail.right <= viewport.width - 10, 'all four recent cards fit horizontally');
+      assert.ok(parseFloat(geometry.headingSize) <= 12, 'recent heading stays small under global CSS');
+      assert.ok(geometry.documentWidth <= viewport.width + 1, 'no horizontal page overflow');
+      for (let i = 0; i < geometry.cards.length; i++) {
+        const card = geometry.cards[i];
+        assert.ok(Math.abs(card.height / card.width - 1.5) < .01, 'full original 2:3 art');
+        assert.equal(card.fit, 'contain');
+        assert.match(card.src, /\/cards\/.*\.webp\?v=approved-v5-20261201$/);
+        if (i) { assert.ok(card.x > geometry.cards[i-1].right, 'recent cards have a gap'); assert.ok(Math.abs(card.y-geometry.cards[0].y) < 1, 'single horizontal row'); }
+      }
+      assert.deepEqual(mainCards.map(card => card.src.split('/').pop().replace('.webp','')), initial);
+      const arena = mainCards[2];
+      assert.ok(Math.abs(arena.cx - viewport.width / 2) < 3, 'Arena is centered');
+      assert.ok(arena.top >= geometry.stage.y - 1 && arena.bottom <= geometry.stage.bottom + 1, 'Arena is fully within its stage');
+      assert.ok(arena.top >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'Arena clears both the original header and guest banner');
+      assert.ok(arena.width > geometry.cards[0].width, 'main card remains larger than recents');
+      assert.ok(mainCards[1].right > 20 && mainCards[3].left < viewport.width - 20, 'both neighboring cards remain visible');
+      if (renderer === 'fallback') {
+        assert.equal(geometry.controls.length, 2, 'both fallback arrow controls remain available');
+        for (const control of geometry.controls) {
+          assert.ok(control.width >= 44 && control.height >= 44, 'fallback arrows retain their 44px targets');
+          assert.equal(control.receivesPointer, true, 'fallback arrows receive pointer input above the cards');
+          assert.ok(control.x >= 0 && control.right <= viewport.width && control.y >= geometry.stage.y && control.bottom <= geometry.stage.bottom, 'fallback controls remain inside the available stage');
+          assert.ok(mainCards.every(card => control.right <= card.left || control.x >= card.right || control.bottom <= card.top || control.y >= card.bottom), 'fallback arrows clear every card');
+        }
+      }
+      assert.deepEqual(errors, []);
+      await page.screenshot({ path: join(evidence, `${caseName}.png`) });
+      results.push({ case: caseName, renderer, viewport, geometry, mainCards, status: 'passed' });
+      return geometry;
+    };
+    await captureLayout(activeCase, bannerVisible);
+    if (bannerVisible) {
+      activeCase = casePrefix + '-guest-banner-reentry';
+      await page.evaluate(() => window.__navigateHubFixture('/hub/news'));
+      await page.locator('[data-fixture-world="/hub/news"]').waitFor({ state: 'attached' });
+      await page.evaluate(() => window.__navigateHubFixture('/hub'));
+      await recent.waitFor({ state: 'visible' });
+      if (renderer === 'webgl') await page.waitForFunction(() => window.__hubThree?.gl.domElement.isConnected && window.__hubProjectedCards().length === 5);
+      else await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+      await captureLayout(activeCase, true);
+      activeCase = casePrefix + '-banner-dismissed';
+      await page.getByRole('button', { name: 'Dismiss Account Banner', exact: true }).click();
+      await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect().top <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('sp_guest_conversion_bar_dismissed_v1')), '1');
+      await captureLayout(activeCase, false);
+    }
+
+    if (renderer === 'fallback' && viewport.width === 390 && !bannerVisible) {
+      await recent.locator('[data-world-id="news"]').click();
+      await page.locator('[data-fixture-world="/hub/news"]').waitFor({ state: 'attached' });
+      await page.evaluate(() => window.__navigateHubFixture('/hub'));
+      await recent.waitFor();
+      assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), ['news', 'personal-assistant', 'poker-near-me', 'video-library']);
+      for (const path of ['/hub/poker-near-me/lobby', '/hub/bankroll-manager', '/hub/training', '/hub/video-library', '/hub/training/games', '/hub/club-arena/table/1', '/hub']) {
+        await page.evaluate(url => window.__navigateHubFixture(url), path);
+      }
+      await recent.waitFor();
+      const expected = ['training', 'video-library', 'bankroll-manager', 'poker-near-me'];
+      assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), expected);
+      await page.reload(); await recent.waitFor();
+      assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), expected);
+      await page.locator('[data-hub-card="club-arena"]').focus();
+      await page.keyboard.press('ArrowRight');
+      await page.locator('[data-hub-card="social-media"][data-active="true"]').waitFor();
+      await page.keyboard.press('Home');
+      await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+      results.push({ scenario: 'actual rail click, completed-route recency, deduplication, Arena exclusion, reload persistence and keyboard order', status: 'passed' });
+    }
+    await context.close();
+  }
+  // In a narrow, short stage, outer cards may pass behind the navigation arrows.
+  // Test actual hit testing and clicks so stacking order cannot strand navigation.
+  activeCase = 'fallback-375x470-compact-hit-targets';
+  const compactContext = await browser.newContext({ viewport: { width: 375, height: 470 }, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  await compactContext.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await compactContext.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) { return type.startsWith('webgl') ? null : original.call(this, type, ...args); };
+  });
+  const compactPage = await compactContext.newPage();
+  lastPage = compactPage;
+  lastMeasurement = null;
+  const compactErrors = [];
+  compactPage.on('pageerror', error => compactErrors.push(error.message));
+  await compactPage.goto(origin + '/hub');
+  await compactPage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+  await compactPage.waitForFunction(() => {
+    const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+    const banner = document.querySelector('[data-testid="guest-conversion-bar"]')?.getBoundingClientRect();
+    return banner && stage.top >= banner.bottom && stage.height < 240;
+  });
+  const compactControls = await compactPage.locator('[data-hub-card-navigation] button[aria-label="Previous world"], [data-hub-card-navigation] button[aria-label="Next world"]').evaluateAll(buttons => buttons.map(button => {
+    const bounds = button.getBoundingClientRect();
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    return { label: button.getAttribute('aria-label'), x, y, width: bounds.width, height: bounds.height, receivesPointer: button.contains(document.elementFromPoint(x, y)) };
+  }));
+  assert.equal(compactControls.length, 2);
+  for (const control of compactControls) {
+    assert.ok(control.width >= 44 && control.height >= 44, 'compact arrows retain full touch targets');
+    assert.equal(control.receivesPointer, true, 'compact arrows receive pointer input above outer cards');
+  }
+  const next = compactControls.find(control => control.label === 'Next world');
+  const previous = compactControls.find(control => control.label === 'Previous world');
+  await compactPage.mouse.click(next.x, next.y);
+  await compactPage.locator('[data-hub-card="social-media"][data-active="true"]').waitFor();
+  await compactPage.mouse.click(previous.x, previous.y);
+  await compactPage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+  assert.deepEqual(compactErrors, []);
+  await compactPage.screenshot({ path: join(evidence, `${activeCase}.png`) });
+  results.push({ case: activeCase, controls: compactControls, scenario: 'both compact arrow centers receive pointer input and advance or return the active card', status: 'passed' });
+  await compactContext.close();
+  await writeFile(join(evidence, 'results.json'), JSON.stringify({ status: 'passed', observedAt: new Date().toISOString(), source: 'actual WorldHub, card components, approved header and styled-jsx GuestConversionBar; local guest/router fixture', results }, null, 2));
+  console.log(`World Hub browser qualification passed: ${results.length} cases. Evidence: ${evidence}`);
+} catch (error) {
+  if (lastPage && !lastPage.isClosed()) await lastPage.screenshot({ path: join(evidence, `failed-${activeCase}.png`) }).catch(() => {});
+  await writeFile(join(evidence, 'failure.json'), JSON.stringify({ status: 'failed', case: activeCase, error: error.message, measurement: lastMeasurement, observedAt: new Date().toISOString() }, null, 2));
+  throw error;
+} finally {
+  await browser?.close();
+  if (server?.listening) await new Promise(done => server.close(done));
+  await rm(scratch, { recursive: true, force: true });
+}

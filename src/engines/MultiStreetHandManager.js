@@ -311,9 +311,13 @@ export class MultiStreetHand {
                 const policyAction = matchingPolicyActions.length === 1
                     ? matchingPolicyActions[0]
                     : null;
-                exactIncrementBb = Number(policyAction?.size?.bigBlinds);
-                if (policyAction?.size?.exact !== true
-                    || !Number.isFinite(exactIncrementBb)
+                // The ordinary blind DTO omits solverPolicy. The recorded-answer
+                // response supplies this single measured increment after grading.
+                const recordedIncrement = scenario.nextStreetContinuationIncrementBb;
+                exactIncrementBb = Number.isFinite(recordedIncrement) && recordedIncrement > 0
+                    ? recordedIncrement
+                    : policyAction?.size?.exact === true ? Number(policyAction.size.bigBlinds) : null;
+                if (!Number.isFinite(exactIncrementBb)
                     || exactIncrementBb <= 0) {
                     throw new MultiStreetContinuationError(
                         'The signed continuation is missing its exact action increment.',

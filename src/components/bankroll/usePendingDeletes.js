@@ -34,7 +34,10 @@ const EXECUTORS = {
   },
   goal: { run: (userId, id) => deleteOwnedRow('bankroll_goals', userId, id) },
   player_note: { run: (userId, id) => deleteOwnedRow('player_notes', userId, id) },
-  staking_deal: { run: (_userId, id) => deleteStakingArrangement(id) },
+  staking_deal: {
+    run: (userId, id) => deleteStakingArrangement(id, userId),
+    alreadyDone: (error) => Boolean(error && error.message === 'Staking Arrangement Not Found'),
+  },
   // Trips and series unlink their rows before marking status='deleted'; both
   // writes are idempotent, so recovery after a closed tab finishes cleanly.
   trip: { run: (userId, id) => deleteTrip(userId, id) },
@@ -165,4 +168,18 @@ export function scheduleDelete(userId, kind, id, label) {
 
 export function isHidden(hidden, kind, id) {
   return hidden.has(deleteKey(kind, id));
+}
+
+/** Clear a committed id from `settled` after Recently Deleted restores it. */
+export function clearSettledDelete(userId, kind, id) {
+  const queue = queueFor(userId);
+  if (!queue || !id) return false;
+  return queue.unsettle(kind, id);
+}
+
+/** Immediately commit a pending delete (e.g. active trip/series before starting or reopening another). */
+export async function flushPendingDelete(userId, kind, id) {
+  const queue = queueFor(userId);
+  if (!queue || !id) return false;
+  return queue.commit(deleteKey(kind, id));
 }

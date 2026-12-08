@@ -87,7 +87,7 @@ const IDS = Object.freeze({
 const CONTRACT_ASSUMPTIONS = Object.freeze({
     auth: 'A Supabase-compatible session is stored under smarter-poker-auth. Auth, VIP, profile, realtime, analytics, and every /api request are intercepted inside Playwright.',
     pvp: 'Phase 5 DTOs use success=true, engine=pvp-v2, serverNow, state, sanitized ticket/match/result objects, plus a server quote bound to pvp.standard@1. Phase 7 adds bounded viewer-scoped settled history with disclosed opponents and receipt references, but no match, session, question, or answer-key identifiers. Session questions contain id, position, state, question, and display-order options without answer keys.',
-    horses: 'PvP horse capability requires both the page prop from the server release flag and quote.horseFallbackEnabled. Every horse opponent is disclosed as Smarter Horse.',
+    horses: 'PvP horse capability requires both the page prop from the server release flag and quote.horseFallbackEnabled. Every horse opponent is disclosed as House Player.',
     tournament: 'Phase 6 nightly DTOs use action-specific success envelopes for schedule, summary, my-run, match, bracket, field, results, receipt, history, and play. The fixture declares 140 horses and one human while returning bounded pages.',
     money: 'Fixture entry, payout, journal, settlement, and PvP stake references are inert strings. The browser never calls a real wallet or settlement route.',
     release: 'BASE_OFF redirects private competitive routes to /hub/trivia. BASE_FLAGS exposes the routes only for this local certificate; production flags and schedules are not changed.',
@@ -130,7 +130,7 @@ function makeFixtures(spec) {
     };
 
     const horseOpponent = {
-        kind: 'horse', isHorse: true, label: 'Smarter Horse', displayName: 'Smarter Horse',
+        kind: 'horse', isHorse: true, label: 'House Player', displayName: 'House Player',
         avatarUrl: null, answered: 20, finished: true,
     };
     const humanOpponent = {
@@ -200,7 +200,7 @@ function makeFixtures(spec) {
         },
         result: pvpResult ? {
             ...settledPvpResult,
-            decision: pvpHorse ? 'The Server Recorded A Win Against The Disclosed Smarter Horse.' : 'The Server Recorded The Final Human Match Decision.',
+            decision: pvpHorse ? 'The Server Recorded A Win Against The House Player.' : 'The Server Recorded The Final Human Match Decision.',
         } : null,
     };
     const pvpHistory = {
@@ -219,9 +219,9 @@ function makeFixtures(spec) {
             },
             {
                 ...settledPvpResult,
-                decision: 'The Server Recorded A Win Against The Disclosed Smarter Horse.',
+                decision: 'The Server Recorded A Win Against The House Player.',
                 opponent: {
-                    kind: 'horse', isHorse: true, label: 'Smarter Horse', displayName: 'Smarter Horse',
+                    kind: 'horse', isHorse: true, label: 'House Player', displayName: 'House Player',
                 },
                 receipts: [{ reference: 'fixture-pvp-history-credit-horse-001', kind: 'pvp_win', amount: 45 }],
                 stakeReference: 'fixture-pvp-history-stake-horse-001',
@@ -248,7 +248,7 @@ function makeFixtures(spec) {
         questionCount: 20,
         humanFirst: true,
         horseWaitSeconds: { min: 20, max: 45 },
-        horseLabel: 'Smarter Horse',
+        horseLabel: 'House Player',
         cancellation: 'search_only_before_match',
         tie: 'stake_refund',
     };
@@ -808,8 +808,21 @@ function record(row, failures, code, pass, detail = null) {
     if (!assertion.pass) failures.push({ scenario: row.scenario, viewport: row.viewport, code, detail });
 }
 
+async function openEventDetails(page) {
+    // Phones keep the Event Ledger behind the deck's Event Details control
+    // (2026-12-02 one-screen layout); desktop shows it beside the views.
+    const toggle = page.getByRole('button', { name: 'Event Details', exact: true });
+    if (await toggle.count() > 0 && await toggle.first().isVisible()) {
+        await toggle.first().click();
+        await page.locator('.tt-ledger').first().waitFor({ state: 'visible', timeout: 10_000 });
+    }
+}
+
 async function tournamentDesk(page, row, failures) {
-    record(row, failures, 'tournament-horse-total', (await page.locator('body').innerText()).includes('140 / 140'));
+    await openEventDetails(page);
+    // A live event shows the house players that entered (the fixture seats 140).
+    const ledgerText = await page.locator('.tt-ledger').first().innerText().catch(() => '');
+    record(row, failures, 'tournament-horse-total', /House Players\s*140\b/.test(ledgerText), ledgerText.slice(0, 200));
     record(row, failures, 'tournament-my-run', await page.getByText('My Run', { exact: true }).count() > 0);
     await screenshot(page, `${row.scenario}-${row.viewport}-my-run`);
 
@@ -822,9 +835,18 @@ async function tournamentDesk(page, row, failures) {
     ];
     for (const [name, selector, text] of views) {
         const viewButton = page.getByRole('button', { name, exact: true });
+        // Phones keep Receipt, History and the other secondary views under More,
+        // and the menu closes (hiding those buttons) once a view is chosen.
+        const underMore = !(await viewButton.isVisible());
+        if (underMore) await page.locator('[data-tabs-more-toggle="true"]').click();
         await viewButton.click();
+        const chosen = page.getByRole('button', { name, exact: true, includeHidden: true });
         record(row, failures, `tournament-${name.toLowerCase()}-selected`,
-            await viewButton.getAttribute('aria-pressed') === 'true', 'aria-pressed=true');
+            await chosen.getAttribute('aria-pressed') === 'true', 'aria-pressed=true');
+        if (underMore) {
+            record(row, failures, `tournament-${name.toLowerCase()}-more-label`,
+                (await page.locator('[data-tabs-more-toggle="true"]').innerText()).includes(`More: ${name}`), `More: ${name}`);
+        }
         const view = page.locator(selector);
         await view.waitFor({ state: 'visible', timeout: 10_000 });
         const expected = view.getByText(text, { exact: false }).first();
@@ -835,14 +857,9 @@ async function tournamentDesk(page, row, failures) {
         record(row, failures, `tournament-${name.toLowerCase()}`,
             viewText.includes(text) && await expected.isVisible(), text);
         if (name === 'Bracket' || name === 'Field') {
-            const disclosedHorse = name === 'Bracket'
-                ? view.locator('.tt-bracket-seat').filter({ hasText: 'Smarter Horse' }).first()
-                : view.locator('.tt-field-list li').filter({ hasText: 'Smarter Horse' }).first();
-            await disclosedHorse.waitFor({ state: 'attached', timeout: 10_000 });
-            await disclosedHorse.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-            await page.waitForTimeout(50);
-            record(row, failures, `tournament-${name.toLowerCase()}-horse-disclosure`,
-                await disclosedHorse.isVisible());
+            // Dan, 2026-12-02: no opponent is ever named or labelled "Horse".
+            record(row, failures, `tournament-${name.toLowerCase()}-no-horse-label`,
+                !/\bHorses?\b/.test(viewText), 'no "Horse" in rendered view');
         }
         await screenshot(page, `${row.scenario}-${row.viewport}-${name}`);
     }
@@ -854,9 +871,9 @@ async function pvpHistoryDesk(page, fixtures, log, row, failures) {
     await history.getByText('Match History', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
     record(row, failures, 'pvp-history-heading', true);
 
-    const horseSummary = history.locator('summary').filter({ hasText: 'Vs Smarter Horse' }).first();
+    const horseSummary = history.locator('summary').filter({ hasText: 'Vs House Player' }).first();
     await horseSummary.waitFor({ state: 'visible', timeout: 10_000 });
-    record(row, failures, 'pvp-history-horse-disclosure', await horseSummary.innerText().then((text) => text.includes('Vs Smarter Horse')));
+    record(row, failures, 'pvp-history-horse-disclosure', await horseSummary.innerText().then((text) => text.includes('Vs House Player')));
     await horseSummary.click();
     const historyText = await history.innerText();
     record(row, failures, 'pvp-history-transaction-reference', historyText.includes('fixture-pvp-history-settlement-horse-001'));
@@ -915,6 +932,7 @@ async function runScenario(browser, spec, failures) {
         }
         await decodeArt(page);
 
+        if (spec.exercise === 'event-details') await openEventDetails(page);
         if (spec.exercise === 'tournament-desk') await tournamentDesk(page, row, failures);
         if (spec.exercise === 'pvp-history') await pvpHistoryDesk(page, fixtures, log, row, failures);
         if (spec.exercise === 'offline-lobby') await offlineLobby(context, page, row, failures);
@@ -965,7 +983,7 @@ function scenarios() {
             name: 'enabled-lobby-human-resume', base: ON, route: '/hub/trivia', expectedPath: '/hub/trivia',
             viewport, signedIn: true, pvpMode: 'human-result', tournamentMode: 'waiting',
             readyText: 'Competitive Match Ready To Resume', scrollToCompetitive: true,
-            requireArt: 2, composition: 'lobby', contains: ['Smarter Horses', '140'],
+            requireArt: 2, composition: 'lobby', contains: ['House Players', '140'],
             ...(viewport.width === 390 ? { exercise: 'offline-lobby' } : {}),
         });
         list.push({
@@ -974,14 +992,14 @@ function scenarios() {
             readyText: 'Server-Graded Final', requireArt: 1, composition: 'pvp', exercise: 'pvp-history',
             contains: [
                 'Victory', 'Avery River Score', 'Transaction Record', 'fixture-pvp-settlement-001',
-                'Match History', 'Vs Smarter Horse', 'fixture-pvp-history-settlement-horse-001',
+                'Match History', 'Vs House Player', 'fixture-pvp-history-settlement-horse-001',
             ],
         });
         list.push({
             name: 'enabled-tournament-browse', base: ON, route: '/hub/trivia/tournaments', expectedPath: '/hub/trivia/tournaments',
             viewport, signedIn: false, pvpMode: 'human-result', tournamentMode: 'browse',
-            readyText: 'Event Ledger', requireArt: 1, composition: 'tournament',
-            contains: ['Smarter Horses', '140 / 140', 'Sign In To Enter'],
+            readyText: 'Sign In To Enter', requireArt: 1, composition: 'tournament', exercise: 'event-details',
+            contains: ['House Players', '140 / 140', 'Sign In To Enter'],
         });
     }
 
@@ -1019,14 +1037,14 @@ function scenarios() {
         list.push({
             name: 'enabled-pvp-horse-fallback', base: ON, route: '/hub/trivia/pvp', expectedPath: '/hub/trivia/pvp',
             viewport, signedIn: true, pvpMode: 'horse-searching', tournamentMode: 'waiting',
-            readyText: 'Until Smarter Horse Becomes Eligible', requireArt: 1,
+            readyText: 'Until House Player Becomes Eligible', requireArt: 1,
             contains: ['Human Tables Searched First', 'No Stake Is Taken Until The Server Commits A Match.'],
         });
         list.push({
             name: 'enabled-pvp-horse-result', base: ON, route: '/hub/trivia/pvp', expectedPath: '/hub/trivia/pvp',
             viewport, signedIn: true, pvpMode: 'horse-result', tournamentMode: 'waiting',
-            readyText: 'Smarter Horse Score', requireArt: 1,
-            contains: ['Victory', 'The Server Recorded A Win Against The Disclosed Smarter Horse.', 'fixture-pvp-credit-001'],
+            readyText: 'House Player Score', requireArt: 1,
+            contains: ['Victory', 'The Server Recorded A Win Against The House Player.', 'fixture-pvp-credit-001'],
         });
         list.push({
             name: 'enabled-tournament-desk', base: ON, route: '/hub/trivia/tournaments', expectedPath: '/hub/trivia/tournaments',

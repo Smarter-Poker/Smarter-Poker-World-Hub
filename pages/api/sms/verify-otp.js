@@ -49,12 +49,33 @@
         OTP, which means the caller physically controls that handset.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import twilio from 'twilio';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
+import {
+    normalizePhone,
+    isValidPhoneE164,
+    checkPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from '../../../src/lib/phoneVerification.mjs';
+
+const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
+const verifyAccountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+const verifyAuthToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
+
+let _verifyTwilioClient = null;
+function getVerifyTwilioClient() {
+    if (!_verifyTwilioClient && verifyAccountSid && verifyAuthToken) {
+        _verifyTwilioClient = twilio(verifyAccountSid, verifyAuthToken);
+    }
+    return _verifyTwilioClient;
+}
 import { isValidDeviceUuid, verifyPromoSignupToken } from '../../../src/lib/promoCampaigns/promoSignupToken.mjs';
+import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -64,14 +85,6 @@ function getSupabase() {
         _supabase = createClient(url, key);
     }
     return _supabase;
-}
-
-/* ── Shared utility: normalise any phone input to E.164 ────────────────── */
-function normalizePhone(raw) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return '+1' + digits;   // US 10-digit
-    if (digits.length === 11 && digits.startsWith('1')) return '+' + digits; // US with leading 1
-    return '+' + digits;                               // passthrough
 }
 
 const MAX_ATTEMPTS = 5;
@@ -143,7 +156,7 @@ export default async function handler(req, res) {
       }
 
       try {
-          const { phone, code } = req.body;
+          const { phone, countryCode, code } = req.body || {};
 
           // Loud breadcrumb if a client still ships userId in the body — it is
           // inert now, but it tells us which callers still need updating.
@@ -160,16 +173,16 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Phone number and code are required' });
           }
 
-          // ── Guard: code must be exactly 4 digits ─────────────────────
+          // ── Guard: code must be 4-6 digits (4 for SMS/Call, 4-6 for Verify) ─
           const trimmedCode = String(code).trim();
-          if (!/^\d{4}$/.test(trimmedCode)) {
+          if (!/^\d{4,6}$/.test(trimmedCode)) {
               return res.status(400).json({ success: false, error: 'Verification Code Must Be 4 Digits' });
           }
 
-          const cleanPhone = normalizePhone(phone);
+          const cleanPhone = normalizePhone(phone, countryCode || '+1');
 
-          // ── Guard: must look like a valid US phone ───────────────────────
-          if (!/^\+1\d{10}$/.test(cleanPhone)) {
+          // ── Guard: valid US/Canada (+1 + 10 digits) or international E.164 ─
+          if (!isValidPhoneE164(cleanPhone)) {
               return res.status(400).json({ success: false, error: 'Invalid phone number format' });
           }
 
@@ -229,8 +242,51 @@ export default async function handler(req, res) {
               .eq('id', storedOtp.id);
           if (err_sms_otp_codes_e62kk) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_e62kk.message);
 
-          // ── Compare code ─────────────────────────────────────────────────
-          if (storedOtp.code !== trimmedCode) {
+          // ── Compare code (Prelude Verify v2, Twilio Verify, or local sms_otp_codes) ─
+          let codeMatched = false;
+          if (storedOtp.code === PRELUDE_VERIFY_MARKER) {
+              if (!preludeApiKey) {
+                  return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });
+              }
+              try {
+                  const check = await checkPreludeVerification({
+                      apiKey: preludeApiKey,
+                      phone: cleanPhone,
+                      code: trimmedCode,
+                  });
+                  if (check.expired) {
+                      const { error: delExpErr } = await supabase.from('sms_otp_codes').delete().eq('id', storedOtp.id);
+                      if (delExpErr) console.warn('[verify-otp] expired prelude row delete failed:', delExpErr.message);
+                      return res.status(400).json({
+                          success: false,
+                          error: 'Verification code has expired. Please request a new code.',
+                          expired: true,
+                      });
+                  }
+                  codeMatched = check.approved === true;
+              } catch (preludeErr) {
+                  console.warn('[verify-otp] Prelude Verify check failed:', preludeErr?.message || preludeErr);
+                  codeMatched = false;
+              }
+          } else if (storedOtp.code === '__TWILIO_VERIFY__') {
+              const verifyClient = getVerifyTwilioClient();
+              if (!verifyClient || !verifyServiceSid) {
+                  return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });
+              }
+              try {
+                  const check = await verifyClient.verify.v2
+                      .services(verifyServiceSid)
+                      .verificationChecks.create({ to: cleanPhone, code: trimmedCode });
+                  codeMatched = check?.status === 'approved';
+              } catch (verifyErr) {
+                  console.warn('[verify-otp] Twilio Verify check failed:', verifyErr?.message || verifyErr);
+                  codeMatched = false;
+              }
+          } else {
+              codeMatched = storedOtp.code === trimmedCode;
+          }
+
+          if (!codeMatched) {
               const remaining = MAX_ATTEMPTS - newAttempts;
               return res.status(400).json({
                   success: false, error: `Invalid verification code. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`,
@@ -308,6 +364,7 @@ export default async function handler(req, res) {
           let welcomeDiamonds = 0;
           let promoChipsGranted = 0;
           let promoChipsStatus  = null;
+          let emailVerificationSent = false;
           // What happened to the welcome package, for an honest success screen:
           //   'granted'            paid now
           //   'already_claimed'    this account was paid before (replayed)
@@ -327,7 +384,7 @@ export default async function handler(req, res) {
               // ── SAFETY: never shorten an existing longer/paid VIP ────────
               const { data: profile, error: profileReadErr } = await supabase
                   .from('profiles')
-                  .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
+                  .select('is_vip, vip_tier, vip_expires_at, phone_verified, email_verified, created_at')
                   .eq('id', authedUserId)
                   .maybeSingle();
               // FAIL CLOSED (2026-10-08): with no profile read, the VIP safety
@@ -486,6 +543,22 @@ export default async function handler(req, res) {
                       if (err_diamond_transactions_tcij9) console.warn('[Supabase] Silent mutation failed in diamond_transactions:', err_diamond_transactions_tcij9.message);
                   }
 
+                  // ── Email verification link (Dan 2026-12-02) ──
+                  // "they have to verify there phone number and email to
+                  // qualify." A verified phone is half of it; the signed link
+                  // sent here is the other half. /api/email/verify stamps
+                  // profiles.email_verified and asks the KingFish signup bonus
+                  // door. Never blocks the phone verification.
+                  if (!isDisposable && authedEmail && profile.email_verified !== true) {
+                      try {
+                          const sentEmail = await sendEmailVerification({ userId: authedUserId, email: authedEmail });
+                          emailVerificationSent = sentEmail.ok === true;
+                          if (!sentEmail.ok) console.warn('[verify-otp] email verification not sent:', sentEmail.error);
+                      } catch (emailThrow) {
+                          console.warn('[verify-otp] email verification threw (non-blocking):', emailThrow?.message || emailThrow);
+                      }
+                  }
+
                   // ── Promotional 25 Free Chips in KINGS CLUB (Dan 2026-11-23) ──
                   // Owner direction: "free chips should be granted at sign up
                   // through this promotion only". Only accounts carrying an
@@ -542,6 +615,7 @@ export default async function handler(req, res) {
               welcomeDiamonds,
               promoChipsGranted,
               promoChipsStatus,
+              emailVerificationSent,
               vipDays: vipGranted ? PHONE_VIP_TRIAL_DAYS : 0,
               packageStatus,
           });

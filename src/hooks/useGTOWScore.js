@@ -327,7 +327,7 @@ export function classifyMove(selectedAnswer, correctAnswer, gtoFrequencies = {},
     let evLoss;
     let isRealData = false;
 
-    if (evData && rawFrequencies && heroHand) {
+    if (evData && (evData.actionEVs || (rawFrequencies && heroHand))) {
         const realLoss = calculateRealEVLoss(evData, selectedAnswer, correctAnswer, rawFrequencies, heroHand, effectivePot);
         if (realLoss !== null) {
             evLoss = realLoss;
@@ -390,6 +390,7 @@ export default function useGTOWScore() {
 
     // ═══ Phase 36: Streak tracking ═══
     const [currentStreak, setCurrentStreak] = useState(0);  // positive = correct streak, negative = mistake streak
+    const currentStreakRef = useRef(0);
     const [bestStreak, setBestStreak] = useState(0);
     const [lastClassification, setLastClassification] = useState(null);
 
@@ -478,21 +479,22 @@ export default function useGTOWScore() {
         }
         setTotalScore(prev => prev + scoreImpact);
         setMaxPossibleScore(prev => prev + CLASSIFICATION_CONFIG[MOVE_CLASSIFICATIONS.BEST].scoreImpact.max);
-        setTotalFreqDiff(prev => prev + frequencyDiff);
+        const safeFrequencyDiff = Number.isFinite(Number(frequencyDiff)) ? Number(frequencyDiff) : 0;
+        setTotalFreqDiff(prev => prev + safeFrequencyDiff);
 
         // movesMade / mistakeCount / totalEVLoss / classificationCounts are
         // now derived from the handHistory push below — one accumulator.
 
         // ═══ Phase 36: Track streaks ═══
         const isCorrectMove = classification === MOVE_CLASSIFICATIONS.BEST || classification === MOVE_CLASSIFICATIONS.CORRECT;
-        setCurrentStreak(prev => {
-            if (isCorrectMove) {
-                const newStreak = prev >= 0 ? prev + 1 : 1;
-                setBestStreak(best => Math.max(best, newStreak));
-                return newStreak;
-            }
-            return prev > 0 ? -1 : prev - 1; // Reset to -1 on first mistake
-        });
+        const nextStreakValue = isCorrectMove
+            ? (currentStreakRef.current >= 0 ? currentStreakRef.current + 1 : 1)
+            : (currentStreakRef.current > 0 ? -1 : currentStreakRef.current - 1);
+        currentStreakRef.current = nextStreakValue;
+        setCurrentStreak(nextStreakValue);
+        if (isCorrectMove) {
+            setBestStreak(best => Math.max(best, nextStreakValue));
+        }
         setLastClassification(classification);
 
         // Phase 38 position/street accuracy is derived from the handHistory
@@ -533,6 +535,7 @@ export default function useGTOWScore() {
         setTotalFreqDiff(0);
         setHandHistory([]);
         setCurrentStreak(0);
+        currentStreakRef.current = 0;
         setBestStreak(0);
         setLastClassification(null);
         lastHandIdRef.current = null;

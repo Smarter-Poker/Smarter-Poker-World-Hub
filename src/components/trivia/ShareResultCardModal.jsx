@@ -6,6 +6,15 @@ import {
     isValidTriviaUuid,
     normalizeGridString,
 } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import {
+    buildTriviaResultCardUrl,
+    downloadResultCardAsPng,
+    sanitizeCardFilenameBase,
+} from '../../lib/trivia/resultCardDownload.mjs';
+import {
+    buildDailyGhostChallengeUrl,
+    buildDailyWordleShareBlock,
+} from '../../lib/trivia/dailyGridShare.mjs';
 
 export default function ShareResultCardModal({
     open,
@@ -20,11 +29,24 @@ export default function ShareResultCardModal({
     shareUrl = 'https://smarter.poker/hub/trivia',
     sessionId = null,
     matchId = null,
+    tournamentId = null,
+    entryId = null,
+    elapsedSeconds = null,
+    eloTier = null,
 }) {
     const [copyState, setCopyState] = useState('idle');
     const [linkCopyState, setLinkCopyState] = useState('idle');
+    const [ghostCopyState, setGhostCopyState] = useState('idle');
     const [shareState, setShareState] = useState('idle');
+    const [downloadState, setDownloadState] = useState('idle');
+    const [origin, setOrigin] = useState('https://smarter.poker');
     const resetTimerRef = useRef(null);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.location?.origin) {
+            setOrigin(window.location.origin);
+        }
+    }, []);
 
     useEffect(() => () => {
         if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
@@ -32,7 +54,10 @@ export default function ShareResultCardModal({
 
     const verifiedMatchId = isValidTriviaUuid(matchId) ? matchId.trim() : null;
     const verifiedSessionId = !verifiedMatchId && isValidTriviaUuid(sessionId) ? sessionId.trim() : null;
-    const isVerifiedCard = Boolean(verifiedMatchId || verifiedSessionId);
+    const verifiedTournamentRecap = !verifiedMatchId && isValidTriviaUuid(tournamentId) && isValidTriviaUuid(entryId)
+        ? { tournamentId: tournamentId.trim(), entryId: entryId.trim() }
+        : null;
+    const isVerifiedCard = Boolean(verifiedMatchId || verifiedTournamentRecap || verifiedSessionId);
 
     const normalizedGrid = useMemo(
         () => normalizeGridString(grid, score, total),
@@ -43,30 +68,44 @@ export default function ShareResultCardModal({
         if (verifiedMatchId) {
             return `/api/trivia/og-result-card?matchId=${encodeURIComponent(verifiedMatchId)}`;
         }
+        if (verifiedTournamentRecap) {
+            return `/api/trivia/og-result-card?tournamentId=${encodeURIComponent(verifiedTournamentRecap.tournamentId)}&entryId=${encodeURIComponent(verifiedTournamentRecap.entryId)}`;
+        }
         if (verifiedSessionId) {
             return `/api/trivia/og-result-card?sessionId=${encodeURIComponent(verifiedSessionId)}`;
         }
-        const params = new URLSearchParams({
-            mode: String(mode || 'daily'),
-            score: String(Math.max(0, Math.trunc(Number(score) || 0))),
-            total: String(Math.max(0, Math.trunc(Number(total) || 0))),
-            diamonds: String(Math.max(0, Math.trunc(Number(diamonds) || 0))),
-            streak: String(Math.max(0, Math.trunc(Number(streak) || 0))),
-            player: String(player || 'Smarter.Poker Player').slice(0, 36),
+        return buildTriviaResultCardUrl({
+            mode,
+            score,
+            total,
+            diamonds,
+            streak,
+            player,
+            grid: normalizedGrid,
+            settled: false,
         });
-        if (normalizedGrid) params.set('grid', normalizedGrid);
-        return `/api/trivia/og-result-card?${params.toString()}`;
-    }, [diamonds, mode, normalizedGrid, player, score, streak, total, verifiedMatchId, verifiedSessionId]);
+    }, [diamonds, mode, normalizedGrid, player, score, streak, total, verifiedMatchId, verifiedSessionId, verifiedTournamentRecap]);
 
-    const absoluteCardUrl = useMemo(() => {
-        if (typeof window !== 'undefined' && window.location?.origin) {
-            return `${window.location.origin}${cardUrl}`;
+    const absoluteCardUrl = useMemo(() => `${origin}${cardUrl}`, [origin, cardUrl]);
+    const isDailyGhostEligible = mode === 'daily' && Boolean(verifiedSessionId);
+    const dailyGhostUrl = useMemo(
+        () => (isDailyGhostEligible ? buildDailyGhostChallengeUrl({ sessionId: verifiedSessionId, origin }) : null),
+        [isDailyGhostEligible, origin, verifiedSessionId],
+    );
+
+    const shareText = useMemo(() => {
+        if (mode === 'daily') {
+            return buildDailyWordleShareBlock({
+                correctCount: score,
+                totalQuestions: total,
+                elapsedSeconds,
+                streak,
+                grid: normalizedGrid,
+                sessionId: verifiedSessionId,
+                origin,
+            }).text;
         }
-        return `https://smarter.poker${cardUrl}`;
-    }, [cardUrl]);
-
-    const shareText = useMemo(
-        () => buildWordleShareText({
+        return buildWordleShareText({
             mode,
             score,
             total,
@@ -74,9 +113,8 @@ export default function ShareResultCardModal({
             streak,
             grid: normalizedGrid,
             url: isVerifiedCard ? absoluteCardUrl : shareUrl,
-        }),
-        [absoluteCardUrl, diamonds, isVerifiedCard, mode, normalizedGrid, score, shareUrl, streak, total],
-    );
+        });
+    }, [absoluteCardUrl, diamonds, elapsedSeconds, isVerifiedCard, mode, normalizedGrid, origin, score, shareUrl, streak, total, verifiedSessionId]);
 
     const scheduleReset = (setter) => {
         if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
@@ -136,6 +174,35 @@ export default function ShareResultCardModal({
         await handleCopyGrid();
     };
 
+    const handleCopyGhostChallenge = async () => {
+        if (!dailyGhostUrl) return;
+        if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+            setGhostCopyState('unavailable');
+            scheduleReset(setGhostCopyState);
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(dailyGhostUrl);
+            setGhostCopyState('copied');
+            scheduleReset(setGhostCopyState);
+        } catch {
+            setGhostCopyState('failed');
+            scheduleReset(setGhostCopyState);
+        }
+    };
+
+    const handleDownloadPng = async () => {
+        setDownloadState('saving');
+        try {
+            await downloadResultCardAsPng(cardUrl, sanitizeCardFilenameBase(mode));
+            setDownloadState('saved');
+            scheduleReset(setDownloadState);
+        } catch (_err) {
+            if (typeof window !== 'undefined') window.open(cardUrl, '_blank', 'noopener,noreferrer');
+            setDownloadState('idle');
+        }
+    };
+
     return (
         <TriviaConsoleDialog
             open={open}
@@ -159,6 +226,26 @@ export default function ShareResultCardModal({
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ border: '1px solid #6d747c', background: '#050607', padding: '6px' }}>
+                    {eloTier ? (
+                        <div
+                            data-share-elo-tier-badge={String(eloTier).toLowerCase()}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                marginBottom: '6px',
+                                padding: '4px 10px',
+                                borderRadius: '999px',
+                                border: '1px solid #86daff',
+                                background: 'rgba(12, 85, 192, 0.28)',
+                                color: '#86daff',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {`Ranked Tier: ${eloTier}`}
+                        </div>
+                    ) : null}
                     <img
                         src={cardUrl}
                         alt={isVerifiedCard ? 'Verified Trivia Result Card' : 'Trivia Result Card Sample Preview'}
@@ -192,6 +279,42 @@ export default function ShareResultCardModal({
                         ink="green"
                         onClick={handleCopyCardLink}
                     />
+                    {dailyGhostUrl ? (
+                        <button
+                            type="button"
+                            data-copy-ghost-challenge="true"
+                            onClick={handleCopyGhostChallenge}
+                            className="tc-word tc-ink--green"
+                            style={{
+                                padding: '10px 14px',
+                                minHeight: '44px',
+                                borderRadius: '8px',
+                                border: '1px solid #4ade80',
+                                background: '#050607',
+                                cursor: 'pointer',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {ghostCopyState === 'copied' ? 'Beat-My-Run Link Copied' : 'Copy Beat-My-Run Link'}
+                        </button>
+                    ) : null}
+                    <button
+                        type="button"
+                        data-download-card-png="true"
+                        onClick={handleDownloadPng}
+                        className="tc-word tc-ink--cyan"
+                        style={{
+                            padding: '10px 14px',
+                            minHeight: '44px',
+                            borderRadius: '8px',
+                            border: '1px solid #86daff',
+                            background: '#050607',
+                            cursor: 'pointer',
+                            fontWeight: 700,
+                        }}
+                    >
+                        {downloadState === 'saving' ? 'Saving PNG...' : downloadState === 'saved' ? 'PNG Saved!' : 'Save Card PNG'}
+                    </button>
                     <a
                         href={cardUrl}
                         target="_blank"

@@ -19,6 +19,8 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export const POKER_MYTHS = [
   {
@@ -463,6 +465,7 @@ export default function PokerMythsDebunkedPage() {
         />
 
         <HubPageSummary page="learn-poker-myths-debunked" />
+        <AcademyContextualBridge topic="poker-myths-debunked" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-poker-myths-debunked"
@@ -510,6 +513,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

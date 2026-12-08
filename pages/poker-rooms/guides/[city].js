@@ -161,6 +161,7 @@ function PokerMarketCityGuidePage({ guide }) {
         title={guide.title}
         description={guide.summary}
         canonical={canonicalPath}
+        ogImage={`/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(`${guide.regionName} Poker Guide`)}&statLabel=${encodeURIComponent(`${guide.stateCode} Market`)}&statValue=${encodeURIComponent(guide.activeRoomsEstimate || 'Regional Guide')}`}
         jsonLd={jsonLd}
       />
 
@@ -496,6 +497,20 @@ function PokerMarketCityGuidePage({ guide }) {
             <Link href="/hub/poker-near-me/lobby" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#1d4ed8', color: '#ffffff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Find Live Poker Rooms Near Me
             </Link>
+            {/^[A-Za-z]{2}$/.test(String(guide.stateCode || '').trim()) && (
+              <Link href={`/hub/poker-near-me/in/${String(guide.stateCode).trim().toLowerCase()}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+                Browse All {guide.stateCode} Poker Rooms
+              </Link>
+            )}
+            <Link href="/hub/poker-near-me/compare" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Compare Live Poker Rooms
+            </Link>
+            <Link href="/hub/daily-tournaments" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Daily Poker Tournaments
+            </Link>
+            <Link href="/hub/poker-series" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Major Poker Series Calendar
+            </Link>
             <Link href="/tools/rake-calculator" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Interactive Rake &amp; Time Calculator
             </Link>
@@ -504,6 +519,12 @@ function PokerMarketCityGuidePage({ guide }) {
             </Link>
             <Link href="/poker-rooms/guides" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#cbd5e1', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               All 12 US Regional Market Guides
+            </Link>
+            <Link href="/hub/training/academy/phase-2/course-2-2" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: 'rgba(16, 185, 129, 0.14)', color: '#86efac', border: '1px solid rgba(74, 222, 128, 0.45)', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 800 }}>
+              First Time Playing Live? Free Live Room Etiquette Course
+            </Link>
+            <Link href="/hub/poker-academy" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#0d1f33', color: '#86daff', border: '1px solid #38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 800 }}>
+              Free 100-Lesson Poker Academy &amp; 6-Max Felt Lab
             </Link>
           </div>
         </section>

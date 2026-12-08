@@ -20,6 +20,14 @@ function walkTrainingSource(dir) {
   return out;
 }
 
+test('the catalog gives every game a distinct name and preserves existing game links', async () => {
+  const { TRAINING_LIBRARY, getGameBySlug } = await import('../src/data/TRAINING_LIBRARY.js');
+  const names = TRAINING_LIBRARY.map(({ name }) => name.trim().toLowerCase());
+  assert.equal(new Set(names).size, names.length);
+  assert.equal(getGameBySlug('cash-005').name, 'PLO Cash Decisions');
+  assert.equal(getGameBySlug('bluff-catcher').name, 'Bluff Catcher');
+});
+
 test('click-anywhere-on-image and card surface opens the game across all Training card/entry/modal surfaces', () => {
   // 1. Lobby game card (main lobby + all category pages + grid & list views)
   const gameCard = read('src/components/training/lobby/TrainingGameCard.jsx');
@@ -342,7 +350,7 @@ test('anti-regression: Training chrome CSS never clobbers active states, Phase 8
   assert.match(udt, /aria-pressed=\{showRangeGrid\}/, 'UniversalDynamicTable Range toggle must expose aria-pressed');
   assert.match(udt, /aria-pressed=\{isCurrentBookmarked\}/, 'UniversalDynamicTable Save bookmark button must expose aria-pressed');
 
-  const arena = read('src/components/training/GodModeArena.jsx');
+  const arena = read('src/components/training/GodModeArena.jsx') + '\n' + read('src/components/training/arena/PostSessionReviewScreen.jsx');
   assert.match(arena, /aria-pressed=\{difficulty === d\}/, 'GodModeArena difficulty buttons must expose aria-pressed');
   assert.match(arena, /aria-pressed=\{timerMode === t\.id\}/, 'GodModeArena timer buttons must expose aria-pressed');
 
@@ -531,7 +539,10 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
     if (fmt.includes('heads-up') && mappedType !== 'heads-up') routingMismatches.push(`${game.id}: expected heads-up, got ${mappedType}`);
     if (fmt.includes('3-max') && mappedType !== 'spins') routingMismatches.push(`${game.id}: expected spins (3-Max), got ${mappedType}`);
     if (fmt.includes('9-max') && mappedType !== 'mtt') routingMismatches.push(`${game.id}: expected mtt (9-Max), got ${mappedType}`);
-    if (fmt.includes('6-max') && mappedType !== '6max') routingMismatches.push(`${game.id}: expected 6max, got ${mappedType}`);
+    // A six-handed TOURNAMENT (mtt-009 Resteal Wars) keeps the tournament
+    // table (ante, tournament chrome); its seat count comes from the question.
+    const sixHandedTournament = cfg.gameType === 'tournament' && mappedType === 'mtt';
+    if (fmt.includes('6-max') && mappedType !== '6max' && !sixHandedTournament) routingMismatches.push(`${game.id}: expected 6max, got ${mappedType}`);
   }
   assert.deepEqual(
     routingMismatches,
@@ -593,8 +604,8 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
   // (b) Toolbar seat-count badge must read authoritative playerCount (not activeGameFormat === "9max" which mislabeled MTT as 6-Max)
   assert.match(
     udt,
-    /playerCount === 9 \? '9-Max' : playerCount === 3 \? '3-Max' : playerCount === 2 \? 'Heads-Up' : '6-Max'/,
-    'Toolbar seat-count badge must derive 9-Max/6-Max/3-Max/Heads-Up from authoritative playerCount',
+    /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Max`/,
+    'Toolbar seat-count badge must derive every supported ring size from authoritative playerCount',
   );
 
   // (c) Desktop & Mobile Club Arena poker tables must never be crushed into a narrow sliver by fixed 100dvh overflow:hidden

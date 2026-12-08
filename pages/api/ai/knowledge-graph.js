@@ -36,10 +36,27 @@ import { getHubPageSummaries } from '../../../src/lib/seo/hubPageSummariesData.j
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY.js';
 import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import {
+  buildPokerAcademyCourseEntity,
+  buildPokerAcademyCredentialEntity,
+  buildPokerAcademyPracticeQuizEntity,
+  buildPokerAcademyJsonLd,
+  buildPokerAcademyLingoJsonLd,
+  buildFeltLabJsonLd,
+} from '../../../src/lib/seo/pokerAcademySeo.mjs';
+import { resolveClipsBaseUrl } from '../../../src/content/academy/videoSchema.js';
 
 const SITE = 'https://smarter.poker';
 
 const VERTICAL_APPLICATIONS = [
+  {
+    id: 'poker-academy',
+    name: 'Smarter.Poker Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course)',
+    category: 'EducationalApplication',
+    url: `${SITE}/hub/poker-academy`,
+    description:
+      'One-Of-A-Kind 100% Always-Free Interactive Poker Course Combining 5 Phases, 20 Courses, 100 Micro-Lessons, 10 Skill Labs, The Felt Lab Playable 6-Max Coaching Table, 120+ Bilingual English/Spanish Lingo Terms, 316 Server-Graded Questions, And A Verifiable Graduate Certificate.',
+  },
   {
     id: 'poker-near-me',
     name: 'Smarter.Poker Live Poker Near Me Directory',
@@ -148,6 +165,12 @@ const VERTICAL_APPLICATIONS = [
 ];
 
 export function buildKnowledgeGraph() {
+  const academyNodes = buildPokerAcademyJsonLd();
+  const rawAcademyCourse =
+    academyNodes.find((n) => n['@type'] === 'Course') || buildPokerAcademyCourseEntity();
+  const { '@context': _academyCtx, ...academyCourseNode } = rawAcademyCourse;
+  const rawFeltLabNode = buildFeltLabJsonLd().find((n) => n['@type'] === 'LearningResource');
+  const { '@context': _feltCtx, ...feltLabLearningResourceNode } = rawFeltLabNode || {};
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -246,6 +269,41 @@ export function buildKnowledgeGraph() {
         publisher: { '@id': `${SITE}/#organization` },
         about: LEARN_CATEGORIES,
         numberOfItems: LESSONS.length,
+      },
+      academyCourseNode,
+      ...(rawFeltLabNode ? [feltLabLearningResourceNode] : []),
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/hub/poker-academy#collection`,
+        name: 'Smarter.Poker Zero-To-Hero Poker Academy (20-Course, 100-Lesson Free Interactive Curriculum)',
+        url: `${SITE}/hub/poker-academy`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 20,
+      },
+      {
+        '@type': 'DefinedTermSet',
+        '@id': `${SITE}/hub/poker-academy/lingo#termset`,
+        name: 'Smarter.Poker Bilingual English, Spanish & Portuguese Poker Lingo Dictionary',
+        url: `${SITE}/hub/poker-academy/lingo`,
+        inLanguage: ['en-US', 'es', 'pt'],
+        isAccessibleForFree: true,
+        publisher: { '@id': `${SITE}/#organization` },
+      },
+      {
+        '@type': 'Article',
+        '@id': `${SITE}/compare/free-poker-academy-vs-paid-poker-courses#article`,
+        headline: 'Free Poker Academy Vs Paid Poker Courses (2026 Comparison)',
+        url: `${SITE}/compare/free-poker-academy-vs-paid-poker-courses`,
+        isAccessibleForFree: true,
+        publisher: { '@id': `${SITE}/#organization` },
+      },
+      {
+        '@type': 'WebAPI',
+        '@id': `${SITE}/api/ai/poker-academy#api`,
+        name: 'Smarter.Poker Zero-Auth Poker Academy AI Endpoint',
+        url: `${SITE}/api/ai/poker-academy`,
+        documentation: `${SITE}/api/openapi.json`,
+        provider: { '@id': `${SITE}/#organization` },
       },
       {
         '@type': 'CollectionPage',
@@ -522,7 +580,7 @@ export default async function handler(req, res) {
   // Every room count in the graph states one live read (snapshot fallback), as /api/ai/facts does.
   const body = await renderWithLiveVenueStats(() => JSON.stringify(buildKnowledgeGraph(), null, 2));
   res.setHeader('Content-Type', 'application/ld+json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');
   return res.status(200).send(body);

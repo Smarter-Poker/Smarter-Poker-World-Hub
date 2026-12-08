@@ -7,6 +7,7 @@
  * Every JSX element MUST have display:'flex' for Satori compatibility.
  */
 import { ImageResponse } from '@vercel/og';
+import { buildPublicStorageUrl } from '../../../src/lib/storageUrl';
 
 export const config = { runtime: 'edge' };
 
@@ -56,7 +57,7 @@ export default async function handler(req) {
     const state = cardText(searchParams.get('state'));
     const type = cardText(searchParams.get('type'), 'poker_room').replace(/_/g, ' ').toUpperCase();
     const tables = cardText(searchParams.get('tables'));
-    const logoParam = searchParams.get('logo') || (id ? `https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/venue-logos/${id}.png` : '');
+    const logoParam = searchParams.get('logo') || (id ? buildPublicStorageUrl('venue-logos', `${id}.png`) : '');
 
     const location = [city, state].filter(Boolean).join(', ');
     const logo = await embeddableLogo(logoParam);

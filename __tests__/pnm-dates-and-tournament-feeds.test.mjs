@@ -10,6 +10,7 @@
 //                 Central, Mon 12:30 AM Eastern.
 //   SATURDAY_NIGHT 2026-11-29T03:30Z = Sat 9:30 PM Central (UTC is Sunday).
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import test, { mock } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -18,6 +19,7 @@ import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentDa
 import * as listedRooms from '../src/lib/poker-near-me/listedRooms.mjs';
 import * as publicVenuePrivacy from '../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
+import * as httpCache from '../src/lib/poker-near-me/httpCache.mjs';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 
@@ -162,6 +164,7 @@ const SCHEDULE = [
 
 function dailyDeps(db) {
   return {
+    'node:crypto': crypto,
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../data/tournament-venues.json': { venues: [] },
@@ -375,6 +378,7 @@ test('a venue calendar starts on the venue date and refuses an unlisted room', a
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/httpCache.mjs': httpCache,
   };
   const api = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);
   const res = fakeRes();

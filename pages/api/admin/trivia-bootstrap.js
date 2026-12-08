@@ -22,12 +22,13 @@ export const config = { maxDuration: 300 };
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!key) {
-            // This route writes to trivia_questions; with the anon key every
-            // insert is silently rejected by RLS. Fail loudly instead.
-            throw new Error('SUPABASE_SERVICE_ROLE_KEY missing - bootstrap cannot write to trivia_questions');
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+        if (!url || !key) {
+            // This route writes to trivia_questions; fail closed when URL or
+            // service role key is missing rather than falling back to hardcoded
+            // production coordinates or an RLS-blocked anon key.
+            throw new Error('NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing - bootstrap cannot write to trivia_questions');
         }
         _supabase = createClient(url, key);
     }
@@ -282,6 +283,10 @@ Return ONLY valid JSON array:
 export default async function handler(req, res) {
   try {
       res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      res.setHeader('Allow', 'POST');
+      if (req.method !== 'POST') {
+          return res.status(405).json({ success: false, error: 'method_not_allowed' });
+      }
       if (!applyRateLimit(req, res, LIMITS.write)) return;
       // Header-only, fail-closed auth. See src/lib/trivia/adminAuth.js for
       // what was wrong with the previous check (it authenticated requests

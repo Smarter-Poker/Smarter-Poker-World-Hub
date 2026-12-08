@@ -1,4 +1,4 @@
-import { coachingForServedAnswer, measuredActionFrequencies } from '../../../src/lib/training/decisionCoaching.mjs';
+import { coachingForServedAnswer, measuredActionFrequencies, revealedTrainingContinuation } from '../../../src/lib/training/decisionCoaching.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * POST /api/training/record-question
@@ -162,35 +162,7 @@ function buildRecordedAnswerResponse({
   // A continuation action is grading-adjacent state: exposing it with the
   // blind question hints which answer keeps the solved line alive. Reveal it
   // only after a durable insert or an exact idempotency read proves the answer.
-  const continuationSourceAction = String(
-    canonicalScenario.nextStreetContinuationAction || '',
-  );
-  const continuationPolicyMatches = (servedQuestion.solverPolicy?.actions || [])
-    .filter((action) => (
-      action?.legal !== false
-      && String(action?.sourceCode || '') === continuationSourceAction
-    ));
-  const continuationPolicyAction = continuationPolicyMatches.length === 1
-    ? continuationPolicyMatches[0]
-    : null;
-  const difficultyMembers = servedQuestion?._difficultyMembers
-    || answerContract?.difficultyMembers
-    || {};
-  const continuationPublicOwners = continuationPolicyAction
-    ? (servedQuestion.options || []).filter((option) => {
-        const optionId = String(option?.id ?? option);
-        const members = Array.isArray(difficultyMembers?.[optionId])
-          ? [...new Set(difficultyMembers[optionId].map(String))]
-          : [optionId];
-        return members.includes(String(continuationPolicyAction.id));
-      })
-    : [];
-  const revealedContinuationAction = continuationPolicyAction
-    && /^b[1-9]\d*$/.test(continuationSourceAction)
-    && continuationPolicyAction.family === 'bet'
-    && continuationPublicOwners.length === 1
-    ? String(continuationPublicOwners[0]?.id ?? continuationPublicOwners[0])
-    : null;
+  const revealedContinuationAction = revealedTrainingContinuation(servedQuestion, answerContract?.difficultyMembers);
 
   const storedOr = (column, metadataKey, fallback) => {
     if (persistedAnswer && hasOwn(persistedAnswer, column)) return persistedAnswer[column];
@@ -200,6 +172,16 @@ function buildRecordedAnswerResponse({
 
   const measuredMix = measuredActionFrequencies(servedQuestion, verified);
   const resolvedIsCorrect = Boolean(storedOr('is_correct', 'canonicalSolverIsCorrect', canonicalGrade.isCorrect));
+  const revealedArtifactId = canonicalQuestion?.solverProvenance?.artifactId
+    || canonicalQuestion?.solverPolicy?.sourceArtifact?.artifactId
+    || canonicalQuestion?.artifactId
+    || canonicalScenario?.artifactId
+    || null;
+  const revealedScenarioHash = canonicalQuestion?.solverProvenance?.scenarioHash
+    || canonicalQuestion?.solverPolicy?.sourceArtifact?.scenarioHash
+    || canonicalScenario?.scenarioHash
+    || canonicalQuestion?.scenarioHash
+    || null;
 
   return {
     success: true,
@@ -213,6 +195,8 @@ function buildRecordedAnswerResponse({
     decisionOrdinal: receiptPayload.decisionOrdinal,
     countsTowardCompletion: receiptPayload.countsTowardCompletion,
     practiceOnly: receiptPayload.practiceOnly,
+    ...(revealedArtifactId ? { artifactId: revealedArtifactId } : {}),
+    ...(revealedScenarioHash ? { scenarioHash: revealedScenarioHash } : {}),
     evidence: {
       solverVerified: verified,
       classification: persistedClassification,
@@ -257,14 +241,9 @@ function buildRecordedAnswerResponse({
       actionEVs: verified ? (servedQuestion.actionEVs || null) : null,
       solverVerified: verified,
       dataQuality: servedQuestion.dataQuality || null,
-      continuation: revealedContinuationAction
-        ? {
-            actionId: revealedContinuationAction,
-            // The semantic id is used by the client. The checksummed raw
-            // warehouse token is retained solely for exact pot projection.
-            sourceAction: continuationSourceAction,
-          }
-        : null,
+      artifactId: revealedArtifactId,
+      scenarioHash: revealedScenarioHash,
+      continuation: revealedContinuationAction,
     },
   };
 }
@@ -292,6 +271,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
@@ -608,6 +588,16 @@ export default async function handler(req, res) {
       const resolvedAnswerBettingStructure = submittedBettingStructure || canonicalScenario.bettingStructure || canonicalQuestion?.bettingStructure || null;
       const resolvedAnswerFormat = submittedFormat || canonicalScenario.format || canonicalQuestion?.format || null;
 
+      const rawDecisionMs = req.body?.decisionMs ?? req.body?.timeSpentMs ?? req.body?.decisionTimeMs;
+      const clampedDecisionMs = (
+        rawDecisionMs !== null
+        && rawDecisionMs !== undefined
+        && rawDecisionMs !== ''
+        && Number.isFinite(Number(rawDecisionMs))
+      )
+        ? Math.max(0, Math.min(300000, Math.round(Number(rawDecisionMs))))
+        : null;
+
       const evidenceRow = {
         ...baseRow,
         submission_id: String(receiptPayload.jti).slice(0, 180),
@@ -631,9 +621,8 @@ export default async function handler(req, res) {
           variant: canonicalScenario.variant || submittedVariant || canonicalQuestion?.variant || 'nlh',
           bettingStructure: canonicalScenario.bettingStructure || submittedBettingStructure || canonicalQuestion?.bettingStructure || null,
           format: canonicalScenario.format || submittedFormat || canonicalQuestion?.format || null,
-          timeSpentMs: Number.isFinite(Number(req.body?.timeSpentMs ?? req.body?.decisionTimeMs))
-            ? Math.max(0, Math.min(600000, Math.round(Number(req.body.timeSpentMs ?? req.body.decisionTimeMs))))
-            : null,
+          decisionMs: clampedDecisionMs,
+          timeSpentMs: clampedDecisionMs,
           ...(verified ? { sourceChecksum: canonicalGrade.sourceChecksum } : {}),
           ...(verified ? {} : { reason: 'question_not_solver_verified' }),
         },

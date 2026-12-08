@@ -11,7 +11,7 @@
 // TRAIN-CATCH-FIX-1 - replaced silent catch blocks with console.warn-backed handlers
 // TRAIN-CSS-TOKENS-BATCH4-15 - hex sweep batch 4: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-7 - gradient hex routed to rgba(var(--sp-*-rgb), 1)
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -156,15 +156,26 @@ export default function DailyChallengePage() {
   const [completionPending, setCompletionPending] = useState(false);
   const [completedDays, setCompletedDays] = useState([]);
   const [currentStreak, setCurrentStreak] = useState(0);
+  const [spotOfTheDay, setSpotOfTheDay] = useState(null);
+  const [spotShareCopied, setSpotShareCopied] = useState(false);
+  const [resultShareStatus, setResultShareStatus] = useState('idle');
+  const resultShareTimerRef = useRef(null);
+  useEffect(() => () => {
+    if (resultShareTimerRef.current) window.clearTimeout(resultShareTimerRef.current);
+  }, []);
   // Signed-out visitors read today's hand (Dan, 2026-10-12: "THEY SHOULD OPEN
   // TO EVERYONE"). The server sends no grading receipt and no answer key to
   // them, so answering is a signed-in action and the page says so.
   const [signedOut, setSignedOut] = useState(false);
   const completionResponseTimeRef = useRef(0);
   const answered = useRef(false);
+  const challengeAbortRef = useRef(null);
 
   // Fetch daily challenge
   const fetchChallenge = useCallback(async () => {
+    challengeAbortRef.current?.abort();
+    const controller = new AbortController();
+    challengeAbortRef.current = controller;
     setLoading(true);
     setError(null);
     setSelected(null);
@@ -180,17 +191,21 @@ export default function DailyChallengePage() {
     answered.current = false;
     try {
       // authedFetch attaches Authorization only when a session token exists.
-      let res = await authedFetch('/api/training/hand-of-the-day');
+      let res = await authedFetch('/api/training/hand-of-the-day', { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (res.status === 401) {
         // A stored session that could not be refreshed is a signed-out visit:
         // read the shared hand without the stale credential.
         res = await authedFetch('/api/training/hand-of-the-day', {
           anonymous: true,
           cache: 'no-store',
+          signal: controller.signal,
           headers: { Accept: 'application/json' },
         });
       }
+      if (controller.signal.aborted) return;
       const data = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
       if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
       if (data.success) {
         setChallenge(data.question);
@@ -253,15 +268,36 @@ export default function DailyChallengePage() {
         setError(data.error || 'Failed to load daily challenge');
       }
     } catch (err) {
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     fetchChallenge();
+    return () => {
+      challengeAbortRef.current?.abort();
+    };
   }, [fetchChallenge]);
+
+  // Fetch public CDN-cached Daily GTO Spot Of The Day
+  useEffect(() => {
+    const ctrl = new AbortController();
+    authedFetch('/api/training/spot-of-the-day', {
+      signal: ctrl.signal,
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!ctrl.signal.aborted && json?.success) {
+          setSpotOfTheDay(json);
+        }
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
 
   // Bus listener
   useEffect(() => {
@@ -422,6 +458,24 @@ export default function DailyChallengePage() {
     id: String(option?.id ?? option),
     text: String(option?.text ?? option),
   }));
+
+  // Keyboard shortcuts 1-4 for action buttons
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) return;
+      if (loading || showResult || submitting || signedOut || answered.current) return;
+      if (!['1', '2', '3', '4'].includes(event.key)) return;
+      const idx = Number(event.key) - 1;
+      const opt = options[idx];
+      if (!opt) return;
+      event.preventDefault();
+      handleAnswer(opt.id);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleAnswer, loading, options, showResult, signedOut, submitting]);
   const correctAnswer = feedback?.correctAnswer || '';
   const correctAnswerText = feedback?.correctAnswerText
     || options.find((option) => option.id === correctAnswer)?.text
@@ -453,6 +507,24 @@ export default function DailyChallengePage() {
               : 'Waiting';
   const sourceBadge = trainingSourcePresentation(challenge?.sourceClassification);
 
+  const spotLabHref = spotOfTheDay?.spotLabUrl || '/hub/training/spot-lab';
+  const spotArenaHref = spotOfTheDay?.arenaDrillUrl || spotOfTheDay?.arenaUrl || '/hub/training/arena/cash-002?level=1&source=spot-of-the-day';
+  const spotPermalink = spotOfTheDay?.permalink
+    || spotOfTheDay?.shareUrl
+    || (typeof window !== 'undefined' ? `${window.location.origin}${spotLabHref}` : `https://smarter.poker${spotLabHref}`);
+
+  const handleCopySpotPermalink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(spotPermalink);
+      }
+      setSpotShareCopied(true);
+      window.setTimeout(() => setSpotShareCopied(false), 2500);
+    } catch {
+      setSpotShareCopied(false);
+    }
+  };
+
   return (
     <>
       <SEOHead
@@ -470,6 +542,61 @@ export default function DailyChallengePage() {
         </TrainingPageHead>
 
         <div className={styles.commandDeck}>
+
+          {/* Daily GTO Spot Of The Day Card */}
+          <section
+            data-spot-of-the-day="true"
+            aria-labelledby="spot-of-the-day-heading"
+            className="sd-panel"
+            style={{
+              display: 'grid',
+              gap: 10,
+              padding: '14px 16px',
+              marginBottom: 14,
+              background: 'rgba(15, 23, 42, 0.84)',
+              border: '1px solid rgba(56, 189, 248, 0.32)',
+              borderRadius: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'grid', gap: 3 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Featured Solver Spot {spotOfTheDay?.dateCST ? `· ${spotOfTheDay.dateCST} CST` : ''}
+                </span>
+                <h2 id="spot-of-the-day-heading" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+                  Daily GTO Spot Of The Day
+                </h2>
+                <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
+                  {spotOfTheDay?.headline || spotOfTheDay?.title || spotOfTheDay?.spot?.title || 'Inspect Today\'s Featured PioSOLVER Decision Tree Across Spot Lab And Arena.'}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Link
+                  href={spotLabHref}
+                  className="sd-button sd-primary"
+                  style={{ textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+                >
+                  Open In Spot Lab
+                </Link>
+                <Link
+                  href={spotArenaHref}
+                  className="sd-button"
+                  style={{ textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+                >
+                  Drill In Arena
+                </Link>
+                <button
+                  type="button"
+                  className="sd-button"
+                  data-share-spot-permalink="true"
+                  onClick={handleCopySpotPermalink}
+                  style={{ fontSize: 12, fontWeight: 700 }}
+                >
+                  {spotShareCopied ? 'Share Link Copied' : 'Copy Share Link'}
+                </button>
+              </div>
+            </div>
+          </section>
 
           <section className={styles.metrics} aria-label="Daily Challenge Status">
             <div><span>Current Run</span><strong>{currentStreak}</strong><small>Day Streak</small></div>
@@ -704,14 +831,60 @@ export default function DailyChallengePage() {
                       )}
 
                       {(completion || alreadyCompleted) && !completionPending && !completing && (
-                        <button
-                          className={styles.shareButton}
-                          type="button"
-                          onClick={() => router.push('/hub/training')}
-                          aria-label="Continue To Training Hub"
-                        >
-                          Continue To Training Hub
-                        </button>
+                        <>
+                          <button
+                            className={styles.shareButton}
+                            type="button"
+                            data-daily-share-card="true"
+                            onClick={async () => {
+                              const evVal = typeof feedback?.evLoss === 'number' && Number.isFinite(feedback.evLoss)
+                                ? `-${Math.abs(feedback.evLoss).toFixed(2)} BB EV`
+                                : (resultIsCorrect ? '0.00 BB EV' : 'Mistake');
+                              const badge = resultIsCorrect ? '[GTO PASS]' : '[REVIEW]';
+                              const shareText = `${badge} Smarter.Poker Daily GTO #${dailyId || 'Today'} | ${evVal} | Streak ${currentStreak || 1} | https://smarter.poker/hub/training/daily-challenge`;
+                              try {
+                                if (typeof navigator !== 'undefined' && navigator.share) {
+                                  await navigator.share({ title: 'Smarter.Poker Daily GTO', text: shareText });
+                                  setResultShareStatus('copied');
+                                } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                  await navigator.clipboard.writeText(shareText);
+                                  setResultShareStatus('copied');
+                                } else {
+                                  setResultShareStatus('error');
+                                }
+                              } catch (shareErr) {
+                                if (shareErr?.name === 'AbortError') return;
+                                try {
+                                  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                    await navigator.clipboard.writeText(shareText);
+                                    setResultShareStatus('copied');
+                                  } else {
+                                    setResultShareStatus('error');
+                                  }
+                                } catch {
+                                  setResultShareStatus('error');
+                                }
+                              }
+                              if (resultShareTimerRef.current) window.clearTimeout(resultShareTimerRef.current);
+                              resultShareTimerRef.current = window.setTimeout(() => setResultShareStatus('idle'), 2500);
+                            }}
+                            aria-label="Share Daily GTO Result Card"
+                          >
+                            {resultShareStatus === 'copied'
+                              ? 'Copied!'
+                              : resultShareStatus === 'error'
+                                ? 'Copy Failed - Try Again'
+                                : 'Share Daily GTO Result'}
+                          </button>
+                          <button
+                            className={styles.shareButton}
+                            type="button"
+                            onClick={() => router.push('/hub/training')}
+                            aria-label="Continue To Training Hub"
+                          >
+                            Continue To Training Hub
+                          </button>
+                        </>
                       )}
                     </div>
                   </motion.div>

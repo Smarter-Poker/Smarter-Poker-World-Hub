@@ -1,6 +1,7 @@
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { contributionPrivate, contributionBody, contributionSession, contributionId, contributionUuid, contributionRpc, contributionReviewReplay, contributionError, contributionInvalid, reviewPayload } from '../../../src/lib/poker-near-me/venueContributionsServer';
 import { assessVenueLocation } from '../../../src/lib/poker-near-me/venueIntegrityServer';
+import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 
 export const config = { api: { bodyParser: { sizeLimit: '24kb' } } };
 
@@ -41,10 +42,14 @@ export default async function handler(req, res) {
     const payload = reviewPayload(body.payload || body, body.kind);
     const original = await contributionReviewReplay(session, operationId, body.kind, id, payload);
     if (original) return res.status(200).json({ success: true, ...original });
+    let appliedVenueIdForSync = null;
     if (body.kind === 'correction' && payload.action === 'apply') {
       const { data: correction, error: correctionError } = await session.service.from('pnm_venue_corrections').select('id,venue_id,category,proposal').eq('id', id).maybeSingle();
       if (correctionError) throw correctionError;
       if (!correction) throw Object.assign(new Error('Correction not found'), { code: 'P0002' });
+      if (correction.venue_id && ['location', 'closure'].includes(correction.category)) {
+        appliedVenueIdForSync = correction.venue_id;
+      }
       if (correction.category === 'location') {
         // The preserved location-integrity transaction accepts at most 500
         // characters. Other decisions retain the broader review contract.
@@ -65,6 +70,9 @@ export default async function handler(req, res) {
       p_request_id: operationId, p_actor_id: session.user.id,
       ...(body.kind === 'claim' ? { p_claim_id: id } : { p_correction_id: id }), p_payload: payload,
     }, operationId);
+    if (appliedVenueIdForSync) {
+      try { await syncVenueIntegrityState(session.service, { venueIds: [appliedVenueIdForSync] }); } catch (_syncErr) { /* best-effort state sync */ }
+    }
     return res.status(200).json({ success: true, ...receipt });
   } catch (error) { if (operationId && !error.code && !error.status) error.operationId = operationId; return contributionError(res, error); }
 }

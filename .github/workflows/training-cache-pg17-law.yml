@@ -1,0 +1,58 @@
+name: Training Cache PG17 Migration Law
+
+# Ephemeral PostgreSQL 17 migration round-trip law test for training_question_cache.
+# Verifies soft-quarantine preservation, re-insert counter hydration, snapshot-recovery
+# counter sync, and 26-hour fast drift audit detection against real Postgres 17.
+# Also proves a bulk seed is audited in bounded calls (incident 46645774, 20261206203317).
+# pull_request only: no schedule (World Hub CLAUDE.md section 11).
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/*training*'
+      - '__tests__/training-cache-*'
+      - 'pages/api/cron/training-cache-drift-audit.js'
+      - 'src/lib/training/driftAuditCron.mjs'
+      - 'scripts/ci/run-training-cache-pg17-law.mjs'
+      - '.github/workflows/training-cache-pg17-law.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: training-cache-pg17-law-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pg17-migration-law:
+    name: Training Cache PG17 Migration Law
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pg17_law_password
+          POSTGRES_DB: training_cache_law
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: pg17_law_password
+      PGDATABASE: training_cache_law
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run PG17 migration law round-trip assertions
+        run: node scripts/ci/run-training-cache-pg17-law.mjs
+      - name: Run training cache law unit tests
+        run: node --test __tests__/training-cache-reinsert-hydrates-event-counters.law.test.mjs __tests__/a-bulk-quarantine-never-stalls-the-training-audit.law.test.mjs __tests__/training-cache-drift-audit-stays-inside-its-time-budget.law.test.mjs

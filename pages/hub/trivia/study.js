@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
+import { supabase } from '../../../src/lib/supabase';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
+import TriviaKeyboardShortcutsModal from '../../../src/components/trivia/TriviaKeyboardShortcutsModal';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
@@ -19,13 +21,28 @@ import {
 } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import {
     buildMissDrillQuestions,
+    buildNightlyWarmupSprintDeck,
+    buildWeakSpotSmartPracticeDeck,
+    formatStudyDeckExport,
     getLeitnerBoxLabel,
     isItemMastered,
+    loadStudyBookmarks,
     loadStudySrsState,
     partitionStudyDeck,
     recordStudyReview,
+    resolveStudyQueryParams,
+    saveStudyBookmarks,
     saveStudySrsState,
+    toggleStudyBookmark,
 } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
+import { buildSpoilerFreeSpotShareText } from '../../../src/lib/trivia/referralAttribution.mjs';
+import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
+import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill';
+import {
+    clearOfflineStudyCache,
+    loadOfflineStudyDeck,
+    saveOfflineStudyDeck,
+} from '../../../src/lib/trivia/offlineStudyCache.mjs';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 
@@ -39,6 +56,7 @@ const STUDY_MODE_TABS = [
     { id: 'revenge_queue', label: 'Revenge Queue' },
     { id: 'due_today', label: 'Due Today' },
     { id: 'weakest_category', label: 'Weakest Category' },
+    { id: 'bookmarked', label: 'Bookmarked' },
     { id: 'all', label: 'All Misses' },
     { id: 'mastered', label: 'Mastered' },
 ];
@@ -147,7 +165,9 @@ function formatDate(iso) {
 export default function TriviaStudyDeck() {
     useTrainingBus('trivia-study');
     const router = useRouter();
+    const online = useOnlineStatus();
     const { user: avatarUser, loading: avatarLoading } = useAvatar();
+    const [copiedSpotNote, setCopiedSpotNote] = useState('');
 
     const [userId, setUserId] = useState(null);
     const [categoryFilter, setCategoryFilter] = useState('all');
@@ -160,6 +180,8 @@ export default function TriviaStudyDeck() {
     const [masteredIds, setMasteredIds] = useState([]);
     const [srsState, setSrsState] = useState({});
     const [revengeState, setRevengeState] = useState({});
+    const [bookmarkedItems, setBookmarkedItems] = useState([]);
+    const [categoryMastery, setCategoryMastery] = useState([]);
     const [hideMastered, setHideMastered] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -172,6 +194,8 @@ export default function TriviaStudyDeck() {
     const [drillSelectedOption, setDrillSelectedOption] = useState(null);
     const [drillResults, setDrillResults] = useState([]);
     const [drillCompleted, setDrillCompleted] = useState(false);
+    const autoDrillAppliedKeyRef = useRef('');
+    const loadedCategoryRef = useRef('all');
 
     const loadDeck = useCallback(async (category, cancelled) => {
         setLoadError('');
@@ -196,29 +220,59 @@ export default function TriviaStudyDeck() {
                 setIsLoading(false);
                 return;
             }
-            setItems(Array.isArray(payload.items) ? payload.items : []);
+            loadedCategoryRef.current = category || 'all';
+            const nextItems = Array.isArray(payload.items) ? payload.items : [];
+            setItems(nextItems);
+            const activeUid = avatarUser?.id || getAuthUser()?.id || null;
+            if (activeUid && (!category || category === 'all') && nextItems.length > 0) {
+                saveOfflineStudyDeck(activeUid, nextItems);
+            }
             setCategoryCounts(payload.categories && typeof payload.categories === 'object' ? payload.categories : {});
             setTotalMissed(Number(payload.totalMissed) || 0);
             setCurrentIndex(0);
             setIsFlipped(false);
         } catch (_err) {
             if (!cancelled()) {
-                setLoadError('We Could Not Load Your Missed Questions Deck Right Now. Please Try Again.');
+                const activeUid = avatarUser?.id || getAuthUser()?.id || null;
+                const cached = activeUid ? loadOfflineStudyDeck(activeUid) : { items: [] };
+                if (cached.items.length > 0) {
+                    setItems(cached.items);
+                    setTotalMissed(cached.items.length);
+                    setLoadError('');
+                } else {
+                    setLoadError('We Could Not Load Your Missed Questions Deck Right Now. Please Try Again.');
+                }
             }
         } finally {
             if (!cancelled()) setIsLoading(false);
         }
-    }, []);
+    }, [avatarUser?.id]);
+
+    const studyQuery = useMemo(
+        () => resolveStudyQueryParams(router.isReady ? {
+            queue: router.query?.queue,
+            category: router.query?.category,
+            drill: router.query?.drill,
+        } : null),
+        [router.isReady, router.query?.category, router.query?.drill, router.query?.queue],
+    );
 
     useEffect(() => {
         if (!router.isReady) return;
-        const rawQueue = Array.isArray(router.query?.queue) ? router.query.queue[0] : router.query?.queue;
-        if (typeof rawQueue === 'string' && rawQueue.trim().toLowerCase() === 'revenge') {
+        if (studyQuery.queue === 'revenge') {
             setStudyMode('revenge_queue');
             setCurrentIndex(0);
             setIsFlipped(false);
         }
-    }, [router.isReady, router.query?.queue]);
+        if (studyQuery.category) {
+            setCategoryFilter(studyQuery.category);
+            if (studyQuery.queue !== 'revenge') {
+                setStudyMode('all');
+            }
+            setCurrentIndex(0);
+            setIsFlipped(false);
+        }
+    }, [router.isReady, studyQuery.category, studyQuery.queue]);
 
     useEffect(() => {
         if (avatarLoading) return undefined;
@@ -226,20 +280,57 @@ export default function TriviaStudyDeck() {
         const cancelled = () => stopped;
         const resolved = avatarUser || getAuthUser();
         if (!resolved?.id) {
+            if (userId) clearOfflineStudyCache(userId);
             setUserId(null);
             setItems([]);
+            setMasteredIds([]);
             setCategoryCounts({});
+            setCategoryMastery([]);
             setTotalMissed(0);
             setSrsState({});
             setRevengeState({});
+            setBookmarkedItems([]);
+            setDrillActive(false);
+            setDrillQuestions([]);
+            setDrillIndex(0);
+            setDrillSelectedOption(null);
+            setDrillResults([]);
+            setDrillCompleted(false);
+            autoDrillAppliedKeyRef.current = '';
             setLoadError('');
             setIsLoading(false);
             return () => { stopped = true; };
         }
-        setUserId(resolved.id);
+        setUserId((prev) => {
+            if (prev !== resolved.id) {
+                setMasteredIds([]);
+                setCategoryMastery([]);
+                setDrillActive(false);
+                setDrillQuestions([]);
+                setDrillIndex(0);
+                setDrillSelectedOption(null);
+                setDrillResults([]);
+                setDrillCompleted(false);
+                autoDrillAppliedKeyRef.current = '';
+            }
+            return resolved.id;
+        });
         setSrsState(loadStudySrsState(resolved.id));
         setRevengeState(loadRevengeQueueState(resolved.id));
+        setBookmarkedItems(loadStudyBookmarks(resolved.id));
         loadDeck(categoryFilter, cancelled);
+        supabase
+            .from('trivia_category_mastery')
+            .select('category, total_answered, correct_count, mastery_level')
+            .eq('user_id', resolved.id)
+            .then(({ data }) => {
+                if (!cancelled() && Array.isArray(data)) {
+                    setCategoryMastery(data);
+                }
+            })
+            .catch(() => {
+                // Non-blocking mastery enrichment; miss density still powers Smart Practice.
+            });
         return () => { stopped = true; };
     }, [avatarLoading, avatarUser?.id, categoryFilter, loadDeck, reloadKey]);
 
@@ -300,13 +391,31 @@ export default function TriviaStudyDeck() {
         [items, revengeState],
     );
 
+    const filteredBookmarks = useMemo(() => {
+        if (categoryFilter === 'all') return bookmarkedItems;
+        return bookmarkedItems.filter((item) => item.category === categoryFilter);
+    }, [bookmarkedItems, categoryFilter]);
+
+    const mergedMasteredItems = useMemo(() => {
+        const seen = new Set(deckPartition.mastered.map((card) => card.questionId));
+        const merged = [...deckPartition.mastered];
+        for (const item of items) {
+            if (!seen.has(item.questionId) && isRevengeGraduated(revengeState[item.questionId])) {
+                seen.add(item.questionId);
+                merged.push(item);
+            }
+        }
+        return merged;
+    }, [deckPartition.mastered, items, revengeState]);
+
     const modeItems = useMemo(() => {
         if (studyMode === 'revenge_queue') return revengeQueueItems;
         if (studyMode === 'due_today') return deckPartition.dueToday;
         if (studyMode === 'weakest_category') return deckPartition.weakestCategoryItems;
-        if (studyMode === 'mastered') return deckPartition.mastered;
+        if (studyMode === 'bookmarked') return filteredBookmarks;
+        if (studyMode === 'mastered') return mergedMasteredItems;
         return items;
-    }, [deckPartition, items, revengeQueueItems, studyMode]);
+    }, [deckPartition, filteredBookmarks, items, mergedMasteredItems, revengeQueueItems, studyMode]);
 
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {
@@ -342,11 +451,25 @@ export default function TriviaStudyDeck() {
     );
 
     const drillCandidates = useMemo(() => {
+        if (studyMode === 'bookmarked' && filteredBookmarks.length > 0) {
+            return buildMissDrillQuestions(filteredBookmarks, srsState, DRILL_QUESTION_LIMIT);
+        }
         if (studyMode === 'revenge_queue' && revengeQueueItems.length > 0) {
             return revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT);
         }
-        return buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT);
-    }, [items, revengeQueueItems, srsState, studyMode]);
+        return buildMissDrillQuestions(items.length > 0 ? items : filteredBookmarks, srsState, DRILL_QUESTION_LIMIT);
+    }, [filteredBookmarks, items, revengeQueueItems, srsState, studyMode]);
+
+    const smartPracticeDeck = useMemo(
+        () => buildWeakSpotSmartPracticeDeck(
+            items.length > 0 ? items : filteredBookmarks,
+            categoryMastery,
+            srsState,
+            DRILL_QUESTION_LIMIT,
+        ),
+        [categoryMastery, filteredBookmarks, items, srsState],
+    );
+    const primaryWeakSpot = smartPracticeDeck.topWeakCategories[0] || null;
 
     const weakestCategoryLabel = deckPartition.weakestCategory
         ? (TRAINING_SPOT_MAP[deckPartition.weakestCategory]?.categoryLabel || deckPartition.weakestCategory)
@@ -405,10 +528,12 @@ export default function TriviaStudyDeck() {
         setIsFlipped(false);
     };
 
-    const handleStartMissDrill = () => {
-        const selected = studyMode === 'revenge_queue' && revengeQueueItems.length > 0
-            ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
-            : buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
+    const handleStartMissDrill = useCallback(() => {
+        const selected = studyMode === 'bookmarked' && filteredBookmarks.length > 0
+            ? buildMissDrillQuestions(filteredBookmarks, srsState, DRILL_QUESTION_LIMIT, Date.now())
+            : studyMode === 'revenge_queue' && revengeQueueItems.length > 0
+                ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
+                : buildMissDrillQuestions(items.length > 0 ? items : filteredBookmarks, srsState, DRILL_QUESTION_LIMIT, Date.now());
         if (selected.length === 0) return;
         setDrillQuestions(selected);
         setDrillIndex(0);
@@ -416,7 +541,103 @@ export default function TriviaStudyDeck() {
         setDrillResults([]);
         setDrillCompleted(false);
         setDrillActive(true);
-    };
+    }, [filteredBookmarks, items, revengeQueueItems, srsState, studyMode]);
+
+    const handleStartSmartPractice = useCallback(() => {
+        const { questions: selected } = buildWeakSpotSmartPracticeDeck(
+            items.length > 0 ? items : filteredBookmarks,
+            categoryMastery,
+            srsState,
+            DRILL_QUESTION_LIMIT,
+            Date.now(),
+        );
+        if (selected.length === 0) return;
+        setDrillQuestions(selected);
+        setDrillIndex(0);
+        setDrillSelectedOption(null);
+        setDrillResults([]);
+        setDrillCompleted(false);
+        setDrillActive(true);
+    }, [categoryMastery, filteredBookmarks, items, srsState]);
+
+    const handleStartWarmupSprint = useCallback(() => {
+        const selected = buildNightlyWarmupSprintDeck(
+            items.length > 0 ? items : filteredBookmarks,
+            srsState,
+            5,
+            Date.now(),
+        );
+        if (selected.length === 0) return;
+        setDrillQuestions(selected);
+        setDrillIndex(0);
+        setDrillSelectedOption(null);
+        setDrillResults([]);
+        setDrillCompleted(false);
+        setDrillActive(true);
+    }, [filteredBookmarks, items, srsState]);
+
+    const handleExportDeck = useCallback((format) => {
+        const source = visibleItems.length > 0 ? visibleItems : items;
+        if (source.length === 0 || typeof window === 'undefined') return;
+        const content = formatStudyDeckExport(source, format);
+        const mime = format === 'csv' ? 'text/csv;charset=utf-8' : 'text/markdown;charset=utf-8';
+        const ext = format === 'csv' ? 'csv' : 'md';
+        try {
+            const blob = new Blob([content], { type: mime });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `smarter-poker-trivia-study-deck.${ext}`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            document.body.removeChild(anchor);
+            window.URL.revokeObjectURL(url);
+        } catch (_err) {
+            // Export unavailable in restricted browser context.
+        }
+    }, [items, visibleItems]);
+
+    const handleShareActiveSpot = useCallback(async () => {
+        if (!activeCard) return;
+        const text = buildSpoilerFreeSpotShareText({
+            question: activeCard.question,
+            options: activeCard.options,
+            categoryLabel: activeCard.categoryLabel || 'Poker Trivia',
+        });
+        if (!text) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setCopiedSpotNote('Spoiler-Free Spot Copied');
+                window.setTimeout(() => setCopiedSpotNote(''), 2200);
+            }
+        } catch (_err) {
+            setCopiedSpotNote('');
+        }
+    }, [activeCard]);
+
+    // Auto-start zero-reward local Practice Drill once when arriving from a
+    // "Train Your Weakest Spot" deep-link (?category=...&drill=1).
+    useEffect(() => {
+        if (!router.isReady || !studyQuery.autoDrill || isLoading || loadError || !userId || drillActive) return;
+        if (studyQuery.category && loadedCategoryRef.current !== studyQuery.category) return;
+        if (drillCandidates.length === 0) return;
+        const drillKey = `${userId}:${studyQuery.category || 'all'}:${studyQuery.queue || 'default'}`;
+        if (autoDrillAppliedKeyRef.current === drillKey) return;
+        autoDrillAppliedKeyRef.current = drillKey;
+        handleStartMissDrill();
+    }, [
+        drillActive,
+        drillCandidates.length,
+        handleStartMissDrill,
+        isLoading,
+        loadError,
+        router.isReady,
+        studyQuery.autoDrill,
+        studyQuery.category,
+        studyQuery.queue,
+        userId,
+    ]);
 
     const handleDrillAnswer = (optionIdx) => {
         if (drillSelectedOption !== null || drillCompleted) return;
@@ -498,13 +719,23 @@ export default function TriviaStudyDeck() {
         if (tabId === 'revenge_queue') return revengeQueueItems.length;
         if (tabId === 'due_today') return deckPartition.counts.dueToday;
         if (tabId === 'weakest_category') return deckPartition.counts.weakestCategory;
-        if (tabId === 'mastered') return deckPartition.counts.mastered;
+        if (tabId === 'bookmarked') return filteredBookmarks.length;
+        if (tabId === 'mastered') return mergedMasteredItems.length;
         return deckPartition.counts.all;
     };
 
+    const handleToggleCardBookmark = () => {
+        if (!userId || !activeCard) return;
+        setBookmarkedItems((prev) => {
+            const { items: next } = toggleStudyBookmark(prev, activeCard);
+            saveStudyBookmarks(userId, next);
+            return next;
+        });
+    };
+
     const signedOut = !isLoading && !userId;
-    const isEmptyDeck = !isLoading && !loadError && Boolean(userId) && items.length === 0;
-    const allFilteredMastered = !isLoading && !loadError && Boolean(userId) && items.length > 0 && visibleItems.length === 0;
+    const isEmptyDeck = !isLoading && !loadError && Boolean(userId) && items.length === 0 && filteredBookmarks.length === 0;
+    const allFilteredMastered = !isLoading && !loadError && Boolean(userId) && (items.length > 0 || filteredBookmarks.length > 0) && visibleItems.length === 0;
 
     return (
         <TriviaErrorBoundary pageName="Study Deck">
@@ -513,6 +744,7 @@ export default function TriviaStudyDeck() {
                     title="Study Your Misses - Personal Trivia Review Deck"
                     description="Review Your Missed Poker Trivia Questions With Explanations And Direct World Hub Training Links."
                     canonical="/hub/trivia/study"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=STUDY+DECK&title=Study+Your+Poker+Trivia+Misses&subtitle=Spaced+Repetition+Deck+%7C+5Q+Nightly+Warmup+Sprint"
                     noindex
                 />
                 <PageTransition>
@@ -687,6 +919,11 @@ export default function TriviaStudyDeck() {
                                                         <p className="study-explanation__body">
                                                             <TriviaCardText text={currentDrillCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'} cardStyle="mini" />
                                                         </p>
+                                                        <TriviaFormulaPill
+                                                            question={currentDrillCard.question || ''}
+                                                            explanation={currentDrillCard.explanation || ''}
+                                                            category={currentDrillCard.category || ''}
+                                                        />
                                                     </section>
                                                 ) : null}
 
@@ -725,17 +962,40 @@ export default function TriviaStudyDeck() {
                                                 <span className="study-drill-launch-bar__meta">
                                                     Due Today: {formatTriviaDisplayNumber(deckPartition.counts.dueToday)}
                                                     {weakestCategoryLabel ? ` · Weakest: ${weakestCategoryLabel}` : ''}
+                                                    {primaryWeakSpot && primaryWeakSpot.accuracyPct !== null
+                                                        ? ` · Top Leak: ${primaryWeakSpot.label} (${primaryWeakSpot.accuracyPct}%)`
+                                                        : ''}
                                                 </span>
                                             </div>
-                                            <button
-                                                type="button"
-                                                data-start-miss-drill="true"
-                                                disabled={drillCandidates.length === 0}
-                                                className="study-btn study-btn--drill-cta"
-                                                onClick={handleStartMissDrill}
-                                            >
-                                                Quiz My Misses ({drillCandidates.length >= DRILL_QUESTION_LIMIT ? '10 Questions' : `${drillCandidates.length} ${drillCandidates.length === 1 ? 'Question' : 'Questions'}`})
-                                            </button>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                                <button
+                                                    type="button"
+                                                    data-nightly-warmup-sprint="true"
+                                                    disabled={smartPracticeDeck.questions.length === 0}
+                                                    className="study-btn"
+                                                    onClick={handleStartWarmupSprint}
+                                                >
+                                                    5Q Nightly Warmup Sprint
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-smart-weak-spot-practice="true"
+                                                    disabled={smartPracticeDeck.questions.length === 0}
+                                                    className="study-btn study-btn--flip"
+                                                    onClick={handleStartSmartPractice}
+                                                >
+                                                    Smart Weak-Spot Practice ({smartPracticeDeck.questions.length})
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-start-miss-drill="true"
+                                                    disabled={drillCandidates.length === 0}
+                                                    className="study-btn study-btn--drill-cta"
+                                                    onClick={handleStartMissDrill}
+                                                >
+                                                    Quiz My Misses ({drillCandidates.length >= DRILL_QUESTION_LIMIT ? '10 Questions' : `${drillCandidates.length} ${drillCandidates.length === 1 ? 'Question' : 'Questions'}`})
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <div className="study-mode-tabs" role="tablist" aria-label="Spaced Repetition Study Modes">
@@ -775,20 +1035,45 @@ export default function TriviaStudyDeck() {
                                         <div className="study-session-bar" role="status" aria-live="polite">
                                             <span className="study-session-bar__count">
                                                 Session Mastery: {formatTriviaDisplayNumber(sessionMasteredInDeck)} Of {formatTriviaDisplayNumber(items.length)} Got It
+                                                {!online ? ' · Saved On Device (Offline)' : ''}
                                             </span>
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                aria-checked={hideMastered}
-                                                className={`sd-button${hideMastered ? ' sd-primary' : ''} study-session-bar__toggle`}
-                                                onClick={() => {
-                                                    setHideMastered((prev) => !prev);
-                                                    setCurrentIndex(0);
-                                                    setIsFlipped(false);
-                                                }}
-                                            >
-                                                <span>Hide Mastered: {hideMastered ? 'On' : 'Off'}</span>
-                                            </button>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }} data-study-export="true" data-study-offline-status={online ? 'online' : 'offline'}>
+                                                <button
+                                                    type="button"
+                                                    className="sd-button study-session-bar__toggle"
+                                                    onClick={() => handleExportDeck('markdown')}
+                                                >
+                                                    <span>Export Markdown</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="sd-button study-session-bar__toggle"
+                                                    onClick={() => handleExportDeck('csv')}
+                                                >
+                                                    <span>Export CSV</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-study-print-sheet="true"
+                                                    className="sd-button study-session-bar__toggle"
+                                                    onClick={() => { if (typeof window !== 'undefined') window.print(); }}
+                                                >
+                                                    <span>Print Study Sheet</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={hideMastered}
+                                                    className={`sd-button${hideMastered ? ' sd-primary' : ''} study-session-bar__toggle`}
+                                                    onClick={() => {
+                                                        setHideMastered((prev) => !prev);
+                                                        setCurrentIndex(0);
+                                                        setIsFlipped(false);
+                                                    }}
+                                                >
+                                                    <span>Hide Mastered: {hideMastered ? 'On' : 'Off'}</span>
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <fieldset className="trivia-progress-filter study-filter-group">
@@ -813,11 +1098,13 @@ export default function TriviaStudyDeck() {
                                                 <p className="trivia-progress-empty-copy">
                                                     {studyMode === 'revenge_queue'
                                                         ? 'Every Hand In Your Revenge Queue Has Graduated At 2/2 Mastered. Switch Tabs To Review All Misses.'
-                                                        : studyMode === 'due_today'
-                                                            ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
-                                                            : studyMode === 'mastered'
-                                                                ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
-                                                                : 'Every Card In This Study Session Is Marked Got It.'}
+                                                        : studyMode === 'bookmarked'
+                                                            ? 'No Bookmarked Spots Saved Yet. Tap Save To Study Deck On Any Reviewed Question To Pin It Here.'
+                                                            : studyMode === 'due_today'
+                                                                ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
+                                                                : studyMode === 'mastered'
+                                                                    ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
+                                                                    : 'Every Card In This Study Session Is Marked Got It.'}
                                                 </p>
                                                 <div className="study-empty-actions">
                                                     {hideMastered ? (
@@ -837,6 +1124,11 @@ export default function TriviaStudyDeck() {
                                                         >
                                                             View All Misses
                                                         </button>
+                                                    ) : null}
+                                                    {studyMode === 'bookmarked' ? (
+                                                        <Link href="/hub/trivia/daily" className="tc-word study-inline-btn">
+                                                            Play Daily Trivia
+                                                        </Link>
                                                     ) : null}
                                                 </div>
                                             </section>
@@ -890,6 +1182,11 @@ export default function TriviaStudyDeck() {
                                                         <p className="study-explanation__body">
                                                             <TriviaCardText text={activeCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'} cardStyle="mini" />
                                                         </p>
+                                                        <TriviaFormulaPill
+                                                            question={activeCard.question || ''}
+                                                            explanation={activeCard.explanation || ''}
+                                                            category={activeCard.category || ''}
+                                                        />
                                                     </section>
                                                 ) : null}
 
@@ -913,6 +1210,27 @@ export default function TriviaStudyDeck() {
                                                             : (Number(activeRevengeEntry?.consecutiveCorrect) || 0) === 1
                                                                 ? 'Mark Got It (2/2 Graduate)'
                                                                 : 'Mark Got It (1/2)'}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="study-btn"
+                                                        data-study-bookmark-toggle="true"
+                                                        aria-pressed={bookmarkedItems.some((entry) => entry.questionId === activeCard.questionId)}
+                                                        onClick={handleToggleCardBookmark}
+                                                    >
+                                                        {bookmarkedItems.some((entry) => entry.questionId === activeCard.questionId)
+                                                            ? 'Remove Bookmark'
+                                                            : 'Bookmark Spot'}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="study-btn"
+                                                        data-share-poker-spot="true"
+                                                        onClick={() => void handleShareActiveSpot()}
+                                                    >
+                                                        {copiedSpotNote || 'Share This Poker Spot'}
                                                     </button>
 
                                                     {activeSpot ? (
@@ -1390,7 +1708,23 @@ export default function TriviaStudyDeck() {
                             transform: none;
                         }
                     }
+                    @media print {
+                        :global(header),
+                        :global(nav),
+                        :global(footer),
+                        .study-mode-tabs,
+                        .study-filter-group,
+                        .study-session-bar,
+                        .study-nav {
+                            display: none !important;
+                        }
+                        .trivia-progress-page--study {
+                            background: #ffffff !important;
+                            color: #000000 !important;
+                        }
+                    }
                 `}</style>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

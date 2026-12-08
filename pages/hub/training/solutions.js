@@ -13,6 +13,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { motion } from 'framer-motion';
 import { classifyAllHands, groupByClassification } from '../../../src/utils/pokerHandEvaluator';
@@ -73,6 +74,12 @@ const STACK_DEPTHS = {
 
 const BROWSE_AUTHORITY = 'provenance_complete_piosolver_v2_only';
 const BROWSE_STREET = 'flop';
+const BROWSE_STREETS = [
+  { value: 'flop', label: 'Flop', boardLength: 3 },
+  { value: 'turn', label: 'Turn', boardLength: 4 },
+  { value: 'river', label: 'River', boardLength: 5 },
+];
+const BOARD_LENGTH_BY_STREET = Object.freeze({ flop: 3, turn: 4, river: 5 });
 
 const POSITIONS = ['BTN', 'SB', 'BB', 'CO', 'HJ', 'MP', 'UTG'];
 const BOARD_TEXTURES = ['All', 'Monotone', 'Two-Tone', 'Rainbow', 'Paired', 'Connected'];
@@ -108,7 +115,17 @@ function SpotCard({ spot, isSelected, onClick, isBookmarked, onToggleBookmark, c
   return (
     <motion.div
       layout
+      role="button"
+      tabIndex={0}
+      aria-pressed={Boolean(isSelected)}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.target && e.target.closest && e.target.closest('button, a')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.(e);
+        }
+      }}
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       style={{
@@ -292,17 +309,19 @@ function isPlainRecord(value) {
 }
 
 function isAuditedListResponse(data, expected) {
+  const expectedStreet = expected.street || BROWSE_STREET;
+  const expectedBoardLength = BOARD_LENGTH_BY_STREET[expectedStreet] || 3;
   return Boolean(
     data?.success === true
     && data.authority === BROWSE_AUTHORITY
     && Array.isArray(data.spots)
     && data.spots.every((spot) => (
       spot?.source === 'PioSOLVER'
-      && spot.street === BROWSE_STREET
+      && spot.street === expectedStreet
       && spot.gameType === expected.gameType
       && Number(spot.stackDepth) === expected.stackDepth
       && Array.isArray(spot.board)
-      && spot.board.length === 3
+      && spot.board.length === expectedBoardLength
       && Boolean(spot.scenarioHash)
       && Boolean(spot.auditedAt)
     ))
@@ -321,15 +340,16 @@ function isAuditedSpot(spot) {
   const handEVs = isPlainRecord(spot?.handEVs) ? Object.values(spot.handEVs) : [];
   const gridRows = isPlainRecord(spot?.gridData) ? Object.values(spot.gridData).filter(Boolean) : [];
   const decisionNode = spot?.decisionNode;
+  const expectedBoardLength = BOARD_LENGTH_BY_STREET[spot?.street];
   return Boolean(
     spot
     && Boolean(spot.id)
     && Boolean(spot.scenarioHash)
     && spot.source === 'PioSOLVER'
-    && spot.street === BROWSE_STREET
+    && Boolean(expectedBoardLength)
     && Array.isArray(spot.board)
-    && spot.board.length === 3
-    && new Set(spot.board).size === 3
+    && spot.board.length === expectedBoardLength
+    && new Set(spot.board).size === expectedBoardLength
     && spot.board.every((card) => /^[2-9TJQKA][cdhs]$/.test(String(card)))
     && Array.isArray(spot.actions)
     && spot.actions.length >= 2
@@ -521,6 +541,7 @@ function SolutionsBrowserInner() {
   const { filters, setFilter } = usePersistedFilters('solutions-browser', {
     gameType: 'hu_cash',
     stackDepth: 100,
+    street: BROWSE_STREET,
     position: '',
     colorMode: 'action',
     rxTexture: 'All',
@@ -535,6 +556,10 @@ function SolutionsBrowserInner() {
   const stackDepth = validStacks.includes(requestedStackDepth)
     ? requestedStackDepth
     : (validStacks.includes(100) ? 100 : validStacks[0]);
+  const street = Object.prototype.hasOwnProperty.call(BOARD_LENGTH_BY_STREET, filters.street)
+    ? filters.street
+    : BROWSE_STREET;
+  const streetLabel = BROWSE_STREETS.find((s) => s.value === street)?.label || 'Flop';
   const position = POSITIONS.includes(filters.position) ? filters.position : '';
   const colorMode = ['action', 'classification'].includes(filters.colorMode)
     ? filters.colorMode
@@ -543,6 +568,7 @@ function SolutionsBrowserInner() {
 
   const setGameType = (v) => setFilter('gameType', v);
   const setStackDepth = (v) => setFilter('stackDepth', v);
+  const setStreet = (v) => setFilter('street', v);
   const setPosition = (v) => setFilter('position', v);
   const setColorMode = (v) => setFilter('colorMode', v);
 
@@ -566,8 +592,29 @@ function SolutionsBrowserInner() {
   const [classificationGroups, setClassificationGroups] = useState([]);
 
   const [activeTab, setActiveTab] = useState('grid');
+  const [gridCellSize, setGridCellSize] = useState(34);
   const listRequestId = useRef(0);
   const detailRequestId = useRef(0);
+  const listAbortRef = useRef(null);
+  const detailAbortRef = useRef(null);
+  const detailContainerRef = useRef(null);
+
+  useEffect(() => {
+    const computeCellSize = () => {
+      const containerW = detailContainerRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 520);
+      const usableW = Math.max(230, containerW - 44);
+      const next = Math.max(18, Math.min(34, Math.floor((usableW - 24) / 13)));
+      setGridCellSize(next);
+    };
+    computeCellSize();
+    window.addEventListener('resize', computeCellSize);
+    return () => window.removeEventListener('resize', computeCellSize);
+  }, []);
+
+  useEffect(() => () => {
+    if (listAbortRef.current) listAbortRef.current.abort();
+    if (detailAbortRef.current) detailAbortRef.current.abort();
+  }, []);
 
 
 
@@ -579,10 +626,11 @@ function SolutionsBrowserInner() {
   useEffect(() => {
     if (requestedGameType !== gameType) setFilter('gameType', gameType);
     if (Number(filters.stackDepth) !== stackDepth) setFilter('stackDepth', stackDepth);
+    if (filters.street !== street) setFilter('street', street);
     if (filters.position && !position) setFilter('position', '');
     if (filters.colorMode !== colorMode) setFilter('colorMode', colorMode);
     if (filters.rxTexture !== boardTexture) setFilter('rxTexture', boardTexture);
-  }, [boardTexture, colorMode, filters.colorMode, filters.position, filters.rxTexture, filters.stackDepth, gameType, position, requestedGameType, setFilter, stackDepth]);
+  }, [boardTexture, colorMode, filters.colorMode, filters.position, filters.rxTexture, filters.stackDepth, filters.street, gameType, position, requestedGameType, setFilter, stackDepth, street]);
 
   useEffect(() => {
     detailRequestId.current += 1;
@@ -594,7 +642,7 @@ function SolutionsBrowserInner() {
     setClassificationData(null);
     setClassificationGroups([]);
     setActiveTab('grid');
-  }, [gameType, stackDepth]);
+  }, [gameType, stackDepth, street]);
 
   useEffect(() => {
     detailRequestId.current += 1;
@@ -787,38 +835,43 @@ function SolutionsBrowserInner() {
   // Fetch spots list
   const fetchSpots = useCallback(async () => {
     const requestId = ++listRequestId.current;
+    if (listAbortRef.current) listAbortRef.current.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
     setLoading(true);
     setFetchError(null);
     try {
       const params = new URLSearchParams({
         gameType,
         stackDepth: stackDepth.toString(),
-        street: BROWSE_STREET,
+        street,
         page: page.toString(),
         limit: '30',
       });
       if (position) params.set('position', position);
 
-      const res = await trainingFetch(`/api/training/browse-solutions?${params}`);
+      const res = await trainingFetch(`/api/training/browse-solutions?${params}`, {
+        signal: controller.signal,
+      });
       const data = await res.json().catch(() => null);
-      if (requestId !== listRequestId.current) return;
-      if (!res.ok || !isAuditedListResponse(data, { gameType, stackDepth, page })) {
+      if (controller.signal.aborted || requestId !== listRequestId.current) return;
+      if (!res.ok || !isAuditedListResponse(data, { gameType, stackDepth, street, page })) {
         throw new Error(data?.error || 'Audited solver catalog response did not pass validation');
       }
       setSpots(data.spots);
       setReturnedCount(data.returnedCount);
       setHasMore(data.hasMore);
     } catch (err) {
-      if (requestId !== listRequestId.current) return;
+      if (controller.signal.aborted || err?.name === 'AbortError' || requestId !== listRequestId.current) return;
       console.warn('[Solutions] Fetch error:', err);
       setSpots([]);
       setReturnedCount(0);
       setHasMore(false);
       setFetchError('Audited PioSOLVER Artifacts Are Temporarily Unavailable. No Unverified Fallback Will Be Shown.');
     } finally {
-      if (requestId === listRequestId.current) setLoading(false);
+      if (!controller.signal.aborted && requestId === listRequestId.current) setLoading(false);
     }
-  }, [gameType, stackDepth, position, page]);
+  }, [gameType, stackDepth, street, position, page]);
 
   useEffect(() => {
     fetchSpots();
@@ -827,25 +880,30 @@ function SolutionsBrowserInner() {
   // Fetch full spot detail (with 13×13 grid)
   const loadSpotDetail = useCallback(async (spotId) => {
     const requestId = ++detailRequestId.current;
+    if (detailAbortRef.current) detailAbortRef.current.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
     setLoadingDetail(true);
     setSelectedSpot(spotId);
     setSpotDetail(null);
     setDetailError(null);
     setActiveTab('grid');
     try {
-      const res = await trainingFetch(`/api/training/browse-solutions?spotId=${spotId}`);
+      const res = await trainingFetch(`/api/training/browse-solutions?spotId=${spotId}`, {
+        signal: controller.signal,
+      });
       const data = await res.json().catch(() => null);
-      if (requestId !== detailRequestId.current) return;
+      if (controller.signal.aborted || requestId !== detailRequestId.current) return;
       if (!res.ok || data?.success !== true || !isAuditedSpot(data.spot)) {
         throw new Error(data?.error || 'Solver artifact did not pass provenance validation');
       }
       setSpotDetail(data.spot);
     } catch (err) {
-      if (requestId !== detailRequestId.current) return;
+      if (controller.signal.aborted || err?.name === 'AbortError' || requestId !== detailRequestId.current) return;
       console.warn('[Solutions] Detail fetch error:', err);
       setDetailError('This Artifact Could Not Be Verified. No Legacy Or Partial Strategy Will Be Displayed.');
     } finally {
-      if (requestId === detailRequestId.current) setLoadingDetail(false);
+      if (!controller.signal.aborted && requestId === detailRequestId.current) setLoadingDetail(false);
     }
   }, []);
 
@@ -927,14 +985,14 @@ function SolutionsBrowserInner() {
                 fontWeight: 600,
               }}
             >
-              Flop • Page {page} • {returnedCount} Returned
+              {streetLabel} • Page {page} • {returnedCount} Returned
             </span>
           </div>
 
           <AuditedProvenanceSeal />
 
           {/* Filters Row */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14, alignItems: 'center' }}>
             {GAME_TYPES.map((gt) => (
               <button
                 key={gt.value}
@@ -961,6 +1019,39 @@ function SolutionsBrowserInner() {
                 {gt.icon} {gt.label}
               </button>
             ))}
+            <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.08)' }} />
+            <div role="group" aria-label="Filter by Street" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--sp-fg-dim)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>
+                Street:
+              </span>
+              {BROWSE_STREETS.map((st) => (
+                <button
+                  key={st.value}
+                  type="button"
+                  aria-label={`Filter by ${st.label} street`}
+                  aria-pressed={street === st.value}
+                  onClick={() => {
+                    setStreet(st.value);
+                    setPage(1);
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: 'none',
+                    whiteSpace: 'nowrap',
+                    transition: 'all 0.15s',
+                    background:
+                      street === st.value ? 'rgba(0,212,255,0.2)' : 'rgba(255,255,255,0.06)',
+                    color: street === st.value ? 'var(--sp-accent-cyan)' : 'var(--sp-fg-muted)',
+                  }}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Stack Depth + Position Row */}
@@ -1309,15 +1400,17 @@ function SolutionsBrowserInner() {
 
           {/* Right: Detail Panel */}
           <div
+            ref={detailContainerRef}
             style={{
               flex: '1 1 320px',
               minWidth: 280,
-              padding: '24px 32px',
+              padding: '20px 16px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               overflowY: 'auto',
               maxWidth: '100%',
+              boxSizing: 'border-box',
             }}
           >
             {detailError && !loadingDetail ? (
@@ -1473,6 +1566,46 @@ function SolutionsBrowserInner() {
 
                 <AuditedProvenanceSeal spot={spotDetail} />
 
+                {/* Cross-Surface Study & Drill CTAs */}
+                {spotDetail?.id && (
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                    <Link
+                      href={`/hub/training/spot-lab?artifactId=${encodeURIComponent(spotDetail.id)}`}
+                      data-solutions-open-spot-lab="true"
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        background: 'rgba(14, 165, 233, 0.16)',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        color: '#38bdf8',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Inspect In Spot Lab →
+                    </Link>
+                    <Link
+                      href={`/hub/training/arena/cash-002?level=1&artifactId=${encodeURIComponent(spotDetail.id)}`}
+                      data-solutions-drill-arena="true"
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        background: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
+                        border: '1px solid #38bdf8',
+                        color: '#f8fafc',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Drill In Arena →
+                    </Link>
+                  </div>
+                )}
+
                 {/* Tab Switcher + Color Mode Toggle */}
                 <div
                   style={{
@@ -1569,15 +1702,17 @@ function SolutionsBrowserInner() {
                       width: '100%',
                     }}
                   >
-                    <RangeGrid
-                      gridData={spotDetail.gridData}
-                      actions={spotDetail.actions}
-                      cellSize={34}
-                      classificationData={classificationData}
-                      colorMode={colorMode}
-                      handEVs={spotDetail.handEVs}
-                      lockedClassifications={lockedClassifications}
-                    />
+                    <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+                      <RangeGrid
+                        gridData={spotDetail.gridData}
+                        actions={spotDetail.actions}
+                        cellSize={gridCellSize}
+                        classificationData={classificationData}
+                        colorMode={colorMode}
+                        handEVs={spotDetail.handEVs}
+                        lockedClassifications={lockedClassifications}
+                      />
+                    </div>
 
                     {classificationGroups.length > 0 && (
                       <ClassificationSidebar
@@ -1603,14 +1738,16 @@ function SolutionsBrowserInner() {
                     >
                       Audited Hand-Class EV (BB)
                     </div>
-                    <RangeGrid
-                      gridData={spotDetail.gridData}
-                      actions={spotDetail.actions}
-                      cellSize={34}
-                      colorMode="action"
-                      handEVs={spotDetail.handEVs}
-                      showEVOverlay
-                    />
+                    <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+                      <RangeGrid
+                        gridData={spotDetail.gridData}
+                        actions={spotDetail.actions}
+                        cellSize={gridCellSize}
+                        colorMode="action"
+                        handEVs={spotDetail.handEVs}
+                        showEVOverlay
+                      />
+                    </div>
                     <div
                       style={{
                         marginTop: 10,

@@ -14,6 +14,7 @@ import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   SITE_URL,
   LEARN_URL,
@@ -139,6 +140,7 @@ export default function StartingHandsIndexPage() {
           </table>
         </div>
 
+        <AcademyContextualBridge topic="hands" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context="learn-hands-index"

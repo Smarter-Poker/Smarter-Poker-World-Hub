@@ -398,13 +398,46 @@ async function heartbeat(supabase, worker, payload) {
     if (data !== true) throw new Error('Solver heartbeat returned an invalid receipt');
 }
 
+let _timingModulePromise = null;
+async function applyWorkerTiming(res) {
+    const start = Date.now();
+    const apply = () => {
+        if (!res.headersSent && typeof res.setHeader === 'function') {
+            res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+        }
+    };
+    if (typeof res?.json === 'function') {
+        const origJson = res.json.bind(res);
+        res.json = (...args) => {
+            apply();
+            return origJson(...args);
+        };
+    }
+    if (typeof res?.end === 'function') {
+        const origEnd = res.end.bind(res);
+        res.end = (...args) => {
+            apply();
+            return origEnd(...args);
+        };
+        if (!_timingModulePromise) {
+            _timingModulePromise = import('../../../src/utils/trainingApiUtils').catch(() => null);
+        }
+        const mod = await _timingModulePromise;
+        if (mod && typeof mod.withTiming === 'function') {
+            mod.withTiming(res);
+        }
+    }
+}
+
 export default async function handler(req, res) {
     try {
+        await applyWorkerTiming(res);
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         if (!applyRateLimit(req, res, { max: 180, windowMs: 60_000, scope: ':solver-worker' })) {
             return;
         }
         if (req.method !== 'POST') {
+            res.setHeader('Allow', 'POST');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
         if (firstHeader(req, 'content-encoding')

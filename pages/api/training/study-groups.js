@@ -18,10 +18,42 @@ const clean = (value, max, fallback = '') => {
   return text || fallback;
 };
 
+let _timingModulePromise = null;
+async function applyGroupTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res?.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res?.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+    if (!_timingModulePromise) {
+      _timingModulePromise = import('../../../src/utils/trainingApiUtils').catch(() => null);
+    }
+    const mod = await _timingModulePromise;
+    if (mod && typeof mod.withTiming === 'function') {
+      mod.withTiming(res);
+    }
+  }
+}
+
 export default async function handler(req, res) {
   try {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Vary', 'Authorization');
+  await applyGroupTiming(res);
 
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
 
@@ -53,6 +85,9 @@ export default async function handler(req, res) {
       counts[member.group_id] = (counts[member.group_id] || 0) + 1;
       if (user && member.user_id === user.id) joined.add(member.group_id);
     });
+    if (!user) {
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+    }
     return res.status(200).json({
       success: true,
       groups: (groups || []).map((group) => {
@@ -83,6 +118,10 @@ export default async function handler(req, res) {
     const body = req.body || {};
     const name = clean(body.name, 80);
     if (name.length < 3) return res.status(400).json({ success: false, error: 'Group name must be at least 3 characters' });
+    const rawMaxMembers = body.maxMembers === undefined || body.maxMembers === null || body.maxMembers === '' ? 8 : Number(body.maxMembers);
+    if (!Number.isInteger(rawMaxMembers) || rawMaxMembers < 2 || rawMaxMembers > 20) {
+      return res.status(400).json({ success: false, error: 'maxMembers must be an integer between 2 and 20' });
+    }
     const { data, error } = await db().rpc('create_training_study_group', {
       p_owner_id: user.id,
       p_name: name,
@@ -92,7 +131,7 @@ export default async function handler(req, res) {
       p_focus: clean(body.focus, 160, 'Hand Review'),
       p_schedule: clean(body.schedule, 80, 'Flexible'),
       p_level: clean(body.level, 40, 'Any'),
-      p_max_members: Math.max(2, Math.min(20, Number(body.maxMembers) || 8)),
+      p_max_members: rawMaxMembers,
     });
     const group = Array.isArray(data) ? data[0] : data;
     if (error || !group) return res.status(500).json({ success: false, error: 'Study group could not be created' });

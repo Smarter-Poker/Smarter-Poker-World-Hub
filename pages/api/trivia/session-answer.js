@@ -92,6 +92,15 @@ function sequencingFields(value) {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+    if (typeof res.json === 'function') {
+        const origJson = res.json.bind(res);
+        res.json = (payload) => {
+            if (!res.headersSent) res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
+            return origJson(payload);
+        };
+    }
     try {
         if (req.method !== 'POST') {
             res.setHeader('Allow', 'POST');

@@ -29,6 +29,11 @@ on:
         description: Run Only The Reliability Incident Non-Owner Live Verification
         type: boolean
         default: false
+      trivia_live:
+        description: Run Only The Trivia Live Player Proof (pvp, or nightly shortly before 8 PM CT)
+        type: choice
+        default: none
+        options: [none, pvp, nightly]
       expected_revision:
         description: Exact Published Video Library Revision
         type: string
@@ -61,7 +66,7 @@ jobs:
   # paths filter and the workflow's pull_request trigger stays unfiltered.
   # Each spec keeps its own retry policy from playwright.config.ts.
   required-browser-gates:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
     name: Required browser gates
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
@@ -130,6 +135,12 @@ jobs:
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Verify World Hub order and recent cards on desktop and mobile
+        run: node scripts/qualification/worldHubLayoutBrowser.mjs
+        env:
+          WORLD_HUB_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          WORLD_HUB_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/world-hub-layout
 
       # `npm run build` runs the V31 scalar export contracts first, so the
       # pinned numerical runtime is needed here too.
@@ -224,6 +235,13 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      - name: Verify responsive Reddit landing pages
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/039-reddit-entry-responsive.spec.ts --project=chromium --no-deps --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
       # Mobile performance budget: the twelve non-Social World roots and the
       # Equity Calculator at 375px against scripts/ci/mobile-budget.json.
       - name: Mobile performance budget (twelve World roots and the Equity Calculator)
@@ -231,6 +249,17 @@ jobs:
         run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=2
         env:
           CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # High-traffic Hub routes zero-pageerror canary (/hub/messenger,
+      # /hub/poker-near-me/lobby, /hub/venues/1828) catching minified TDZ,
+      # TypeError, and React #185 runtime regressions before merge.
+      - name: Zero-pageerror canary (Messenger & Venues)
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/038-hub-routes-zero-pageerror-canary.spec.ts --project=chromium --no-deps --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Stop server and surface log
@@ -255,7 +284,7 @@ jobs:
     # Not a required check, so it does not run in the merge queue: a second
     # ~30-minute browser run per queue entry would only hold runners that the
     # required checks of the next entries need.
-    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live) }}
+    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     name: Chromium and WebKit footer contract
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean production build currently takes about six minutes. The serialized
@@ -528,9 +557,12 @@ jobs:
       # failures cannot skip or delay the scoped Phase 11 certification.
       - name: Trivia Phase 11 mobile p75 performance budgets
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/trivia-performance-budget.spec.ts --project=trivia-performance --workers=2
+        run: |
+          npx playwright test e2e/trivia-wave-b-smoke.spec.ts --project=trivia-wave-b-smoke --workers=2
+          npx playwright test e2e/trivia-performance-budget.spec.ts --project=trivia-performance --workers=2
         env:
           CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       # Later Playwright invocations clear these shared output directories.
@@ -766,4 +798,66 @@ jobs:
         with:
           name: reliability-incident-non-owner-live-evidence
           path: ${{ runner.temp }}/reliability-non-owner-evidence
+          retention-days: 7
+
+  trivia-live:
+    name: Trivia Live Player Proof
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.trivia_live == 'pvp' || inputs.trivia_live == 'nightly') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Locked Verification Dependencies
+        run: npm ci --ignore-scripts
+      - name: Install Chromium For Scoped Live Proof
+        run: npx playwright install --with-deps chromium
+      - name: Play Trivia On Production As The Existing CI Test Identity
+        env:
+          TRIVIA_LIVE_MODE: ${{ inputs.trivia_live }}
+          TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-live-evidence
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/qualification/triviaLive.mjs
+      - name: Retain Trivia Live Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivia-live-${{ inputs.trivia_live }}-evidence
+          path: ${{ runner.temp }}/trivia-live-evidence
+          retention-days: 7
+
+  # Crowd rehearsal (2026-12-06): 100 anonymous viewers read the lobby, schedule
+  # and live bracket through Round 1 of the Nightly the live proof is playing.
+  # Its own job on its own runner, so its requests never share an address (and
+  # so a rate-limit bucket) with the test identity's reads in trivia-live.
+  trivia-crowd:
+    name: Trivia Crowd Rehearsal
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.trivia_live == 'nightly' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 100 Viewers Through Round 1
+        env:
+          TRIVIA_CROWD_CLIENTS: '100'
+          TRIVIA_CROWD_SECONDS: '300'
+          TRIVIA_CROWD_WAIT_FOR_START: '1'
+          TRIVIA_CROWD_MAX_WAIT_MINUTES: '25'
+          TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-crowd-evidence
+        run: node scripts/qualification/triviaCrowd.mjs
+      - name: Retain Crowd Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivia-crowd-evidence
+          path: ${{ runner.temp }}/trivia-crowd-evidence
           retention-days: 7

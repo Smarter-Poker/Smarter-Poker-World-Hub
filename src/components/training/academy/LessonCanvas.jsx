@@ -1,0 +1,1690 @@
+import AcademyCopy from './AcademyCopy';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  BookOpen,
+  CheckCircle2,
+  Eye,
+  Headphones,
+  Lightbulb,
+  PenLine,
+  Save,
+  Sparkles,
+  Square,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
+import AcademyLessonCard from './AcademyLessonCard';
+import AcademyWorkedExample from './AcademyWorkedExample';
+import AcademyFirstHand from './AcademyFirstHand';
+import InlineLingoHighlighter from './InlineLingoHighlighter';
+import styles from './AcademyLesson.module.css';
+import reader from './LessonReader.module.css';
+import { buildLessonReaderPages } from './lessonReaderPages.mjs';
+import useLessonReaderProgress from './useLessonReaderProgress';
+import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
+import {
+  getLessonFontScale,
+  getSuitPalette,
+  useAcademyPrefs,
+} from '../../../lib/academy/academyPrefs';
+import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
+import { trainingSounds } from '../../../utils/trainingSounds';
+import { useHaptics } from '../../../hooks/useHaptics';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+
+// Chip.tsx draws with framer-motion, and only the few lessons that show chip
+// values render it. Server rendering stays on, so those lessons keep their
+// chips in the lesson HTML; every other lesson no longer downloads the
+// animation library to read text.
+const Chip = dynamic(() => import('../Chip'));
+
+const SvgOvalPokerTable = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
+  { ssr: false }
+);
+const InlineHandRankingsExplorer = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineHandRankingsExplorer),
+  { ssr: false }
+);
+const InlineBetSizingSimulator = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineBetSizingSimulator),
+  { ssr: false }
+);
+const InlinePositionRangeHeatStrip = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlinePositionRangeHeatStrip),
+  { ssr: false }
+);
+const InlineVerbalActionSimulator = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineVerbalActionSimulator),
+  { ssr: false }
+);
+const InlineFirstCasinoWalkthrough = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineFirstCasinoWalkthrough),
+  { ssr: false }
+);
+const InlineMatchupVisualizer = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineMatchupVisualizer),
+  { ssr: false }
+);
+const InlinePotOddsSandbox = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlinePotOddsSandbox),
+  { ssr: false }
+);
+const InlineBoardTextureClassifier = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineBoardTextureClassifier),
+  { ssr: false }
+);
+const InlineTurnRiverDecisionTree = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineTurnRiverDecisionTree),
+  { ssr: false }
+);
+const InlineExploitAndPloWidget = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineExploitAndPloWidget),
+  { ssr: false }
+);
+const InlineTiltResetTimer = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineTiltResetTimer),
+  { ssr: false }
+);
+const InlineVarianceSimulator = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineVarianceSimulator),
+  { ssr: false }
+);
+const InlineMttPushFoldWidget = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineMttPushFoldWidget),
+  { ssr: false }
+);
+const InlineDeckAndChipsExplorer = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
+  { ssr: false }
+);
+import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
+
+const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
+  ssr: false,
+  loading: () => <p role="status" style={{ margin: 0, color: '#bdd0e2' }}>Preparing Your Practice…</p>,
+});
+const InlineTableTalkTranslator = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineTableTalkTranslator),
+  { ssr: false }
+);
+const InlineEtiquetteMeter = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineEtiquetteMeter),
+  { ssr: false }
+);
+const InlineFacingRaiseMatrix = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineFacingRaiseMatrix),
+  { ssr: false }
+);
+
+const INLINE_CARD_REGEX = /(?<![A-Za-z0-9])(10|[AKQJT2-9])([♠♥♦♣])/g;
+const SUIT_ARIA_NAMES = Object.freeze({
+  '♠': 'Spades',
+  '♥': 'Hearts',
+  '♦': 'Diamonds',
+  '♣': 'Clubs',
+});
+const DECK_PREVIEW_SUITS = ['♠', '♥', '♦', '♣'];
+const FONT_SIZE_OPTIONS = [
+  { id: 'sm', label: 'A-', ariaLabel: 'Small Lesson Text Size' },
+  { id: 'md', label: 'A', ariaLabel: 'Default Lesson Text Size' },
+  { id: 'lg', label: 'A+', ariaLabel: 'Large Lesson Text Size' },
+];
+
+function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBlindDeck = false) {
+  if (typeof text !== 'string' || !text) return text;
+  if (!/[♠♥♦♣]/.test(text)) return <AcademyCopy text={text} />;
+
+  const nodes = [];
+  let lastIndex = 0;
+  let partIdx = 0;
+  INLINE_CARD_REGEX.lastIndex = 0;
+  let match = INLINE_CARD_REGEX.exec(text);
+
+  while (match) {
+    if (match.index > lastIndex) {
+      nodes.push(
+        <React.Fragment key={`${keyPrefix}-t-${partIdx}`}>
+          <AcademyCopy text={text.slice(lastIndex, match.index)} />
+        </React.Fragment>
+      );
+      partIdx += 1;
+    }
+    const rank = match[1];
+    const suit = match[2];
+    const isColorBlind = Boolean(colorBlindDeck);
+    const palette = getSuitPalette(suit, fourColorDeck, false, isColorBlind);
+    const rankWord = rank === 'T' ? '10' : rank;
+    nodes.push(
+      <span
+        key={`${keyPrefix}-c-${partIdx}`}
+        aria-label={`${rankWord} of ${SUIT_ARIA_NAMES[suit] || 'Suit'}`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 2,
+          padding: '0 5px',
+          margin: '0 1px',
+          borderRadius: 4,
+          background: palette.bg,
+          border: `1px solid ${palette.border}`,
+          color: palette.fg,
+          fontWeight: 800,
+          fontSize: '0.92em',
+          lineHeight: 1.25,
+          fontVariantNumeric: 'tabular-nums',
+          verticalAlign: 'baseline',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span>{rank}</span>
+        <span aria-hidden="true">{palette.symbol}</span>
+        {isColorBlind && palette.badge && (
+          <span aria-hidden="true" style={{ fontSize: '0.82em', opacity: 0.92 }}>
+            [{palette.badge}]
+          </span>
+        )}
+      </span>
+    );
+    partIdx += 1;
+    lastIndex = match.index + match[0].length;
+    match = INLINE_CARD_REGEX.exec(text);
+  }
+
+  if (nodes.length === 0) return <AcademyCopy text={text} />;
+  if (lastIndex < text.length) {
+    nodes.push(
+      <React.Fragment key={`${keyPrefix}-t-end`}>
+        <AcademyCopy text={text.slice(lastIndex)} />
+      </React.Fragment>
+    );
+  }
+  return nodes;
+}
+
+const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
+const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
+const READING_COMFORT_KEY = 'sp_academy_reading_comfort_v1';
+const SPEECH_SPEED_OPTIONS = [
+  { rate: 0.85, label: '0.85x' },
+  { rate: 1.0, label: '1.0x' },
+  { rate: 1.25, label: '1.25x' },
+];
+
+function readBookmarksSafe() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(BOOKMARKS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeBookmarksSafe(items) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(items));
+    window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
+  } catch {}
+}
+
+function readLessonNotesSafe() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LESSON_NOTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLessonNotesSafe(items) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LESSON_NOTES_KEY, JSON.stringify(items));
+    window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
+  } catch {}
+}
+
+function ReaderCards({ codes, labels }) {
+  if (!codes?.length) return null;
+  return <div className={reader.cards}>{codes.map((code, index) => {
+    const normalized = code.replace(/^10/, 'T');
+    return <div className={reader.card} key={code + index}>
+      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} />
+      {labels?.[index] && <span>{labels[index]}</span>}
+    </div>;
+  })}</div>;
+}
+
+function ReaderIllustration({ page, deckPrefs }) {
+  if (page.diagram === 'card-anatomy') return (
+    <figure className={reader.anatomy} aria-label="Anatomy of the ace of hearts">
+      <AcademyLessonCard rank="A" suit="h" size="medium" {...deckPrefs} />
+      <dl>
+        <div><dt>Rank</dt><dd>A <span>·</span> Ace</dd></div>
+        <div><dt>Suit</dt><dd><b aria-hidden="true">♥</b> <span>·</span> Hearts</dd></div>
+      </dl>
+    </figure>
+  );
+  if (page.cards) {
+    const groups = Array.isArray(page.cards)
+      ? [{ codes: page.cards, labels: page.cardLabels }]
+      : [{ text: 'Your cards', codes: page.cards.hero }, { text: 'Shared cards', codes: page.cards.board },
+          { text: 'Opponent’s cards', codes: page.cards.villain }].filter(group => group.codes?.length);
+    return <figure className={reader.board} aria-label="Cards in this example">
+      {groups.map((group, index) => <div className={reader.cardGroup} key={index}>
+        {group.text && <strong>{group.text}</strong>}
+        <ReaderCards codes={group.codes} labels={group.labels} />
+      </div>)}
+      {page.cards.caption && <figcaption>{page.cards.caption}</figcaption>}
+    </figure>;
+  }
+  if (page.chips?.length) return <figure className={reader.chips} aria-label="Chip values in this example">
+    {page.chips.map((chip, index) => <div key={index}>
+      <Chip denomination={chip.denomination} size="medium" animate={false} />
+      <span>{chip.label}{chip.count != null && <strong> × {chip.count}</strong>}</span>
+    </div>)}
+  </figure>;
+  if (page.tableHighlight) {
+    const { seats, highlightSeats, label, caption } = buildTableHighlightProps(page.tableHighlight);
+    return <figure className={reader.table} aria-label={label || 'Table positions'}>
+      <div className={reader.seats}>
+        {seats.map((seat, index) => {
+          const angle = index * Math.PI * 2 / seats.length + Math.PI / 2;
+          return <span key={seat} className={reader.seat} data-active={highlightSeats.includes(seat)}
+            style={{ left: (50 + 41 * Math.cos(angle)) + '%', top: (50 + 40 * Math.sin(angle)) + '%' }}>{seat}</span>;
+        })}
+      </div>
+      {(caption || label) && <figcaption>{caption || label}</figcaption>}
+    </figure>;
+  }
+  if (page.mathBox) return <figure className={reader.calculation}>
+    <strong>{page.mathBox.formula}</strong>
+    {page.mathBox.inputs && <span>{page.mathBox.inputs}</span>}
+    <figcaption>{page.mathBox.result}</figcaption>
+    {page.mathBox.ruleOf4And2 && <span>{page.mathBox.ruleOf4And2}</span>}
+  </figure>;
+  if (page.situation) return <dl className={reader.situation}>
+    {page.situation.map(([label, action]) => <div key={label}><dt>{label}</dt><dd>{action}</dd></div>)}
+  </dl>;
+  return null;
+}
+
+function buildTableHighlightProps(tableHighlight) {
+  const rawSeats = Array.isArray(tableHighlight?.seats) ? tableHighlight.seats : [];
+  const rawActive = Array.isArray(tableHighlight?.active) ? tableHighlight.active : [];
+  const isPostflop =
+    (rawSeats[0] === 'SB' && rawSeats[1] === 'BB') ||
+    /postflop/i.test(tableHighlight?.note || '') ||
+    /postflop/i.test(tableHighlight?.label || '');
+  const hasSubsetOnly = rawActive.length === 0 && rawSeats.length > 0 && rawSeats.length < 6;
+  const isNineMax = rawSeats.some((s) => ['UTG+1', 'UTG+2', 'LJ'].includes(s));
+
+  let seats = rawSeats;
+  if (hasSubsetOnly) {
+    if (isNineMax) {
+      seats = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+    } else if (rawSeats.includes('MP')) {
+      seats = ['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+    } else {
+      seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+    }
+  }
+
+  const highlightSeats = rawActive.length > 0 ? rawActive : rawSeats;
+
+  return {
+    seats,
+    highlightSeats,
+    buttonSeat: 'BTN',
+    activeSeat: highlightSeats[0] || null,
+    caption: tableHighlight?.note || '',
+    label: tableHighlight?.label || '',
+    showPostflopArrows: isPostflop,
+  };
+}
+
+export default function LessonCanvas({
+  lesson,
+  course = null,
+  lessonNumber,
+  totalLessons,
+  readerToolsHost = null,
+  readerPage,
+  onReaderPageChange,
+  readerUserId = null,
+  readerAccountPending = false,
+  readerMaxPage = 1,
+  readerCompleted = false,
+  onReaderPageEarned,
+  onReaderPageVisible,
+  onGuestReaderProofInvalid,
+  playlistMode = false,
+  onTogglePlaylistMode,
+  onLessonView,
+  firstTableAction = null,
+  courseAction = null,
+  onRequestNextLesson,
+  onRequestPrevLesson,
+  hasNextLesson = false,
+  hasPrevLesson = false,
+}) {
+  const completionAction = firstTableAction || courseAction;
+  const haptic = useHaptics();
+  const [prefs, updatePrefs] = useAcademyPrefs();
+  const [lingoLookup, setLingoLookup] = useState(null);
+  const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
+  const [localPage, setLocalPage] = useState(1);
+  const progress = useLessonReaderProgress({
+    lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
+    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+  });
+  const { pageNumber } = progress;
+  const visibleLessonId = lesson?.id;
+  useEffect(() => {
+    if (progress.ready && visibleLessonId) onReaderPageVisible?.(visibleLessonId, pageNumber);
+  }, [visibleLessonId, pageNumber, progress.ready, onReaderPageVisible]);
+  const page = pages[pageNumber - 1];
+  const heading = useRef(null);
+  const previousPage = useRef(pageNumber);
+  const [practiceChoice, setPracticeChoice] = useState(null);
+  const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
+  useEffect(() => {
+    if (pageNumber === previousPage.current) return;
+    previousPage.current = pageNumber;
+    stopSpeechRef.current?.();
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pageNumber]);
+  const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
+  const completing = useRef(false);
+  const [activeLingo, setActiveLingo] = useState(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [speechRate, setSpeechRate] = useState(1.0);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [localPlaylistMode, setLocalPlaylistMode] = useState(Boolean(playlistMode));
+  const [bookmarks, setBookmarks] = useState([]);
+  const [lessonNotes, setLessonNotes] = useState([]);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteSavedNotice, setNoteSavedNotice] = useState(false);
+  const [readingComfort, setReadingComfort] = useState(false);
+  const speechSeqRef = useRef(0);
+  const activeLessonIdRef = useRef(String(lesson?.id || ''));
+  const hadSavedNoteRef = useRef(false);
+  const prevSavedNoteTextRef = useRef('');
+
+  const isPlaylistControlled = typeof onTogglePlaylistMode === 'function';
+  const activePlaylistMode = progress.completed && (isPlaylistControlled ? Boolean(playlistMode) : localPlaylistMode);
+  const playlistModeRef = useRef(activePlaylistMode);
+  const hasNextLessonRef = useRef(Boolean(hasNextLesson));
+  const hasPrevLessonRef = useRef(Boolean(hasPrevLesson));
+  const onRequestNextLessonRef = useRef(onRequestNextLesson);
+  const onRequestPrevLessonRef = useRef(onRequestPrevLesson);
+  const speechRateRef = useRef(speechRate);
+  const startSpeechRef = useRef(null);
+  const stopSpeechRef = useRef(null);
+  const lastAutoPlayedLessonRef = useRef('');
+
+  playlistModeRef.current = activePlaylistMode;
+  hasNextLessonRef.current = progress.completed && Boolean(hasNextLesson);
+  hasPrevLessonRef.current = Boolean(hasPrevLesson);
+  onRequestNextLessonRef.current = onRequestNextLesson;
+  onRequestPrevLessonRef.current = onRequestPrevLesson;
+  speechRateRef.current = speechRate;
+
+  useEffect(() => {
+    let active = true;
+    import('../../../content/academy/lingo')
+      .then(({ getLingoBySlug }) => {
+        if (active) setLingoLookup(() => getLingoBySlug);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      setSpeechSupported(
+        typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          Boolean(window.speechSynthesis) &&
+          typeof window.SpeechSynthesisUtterance !== 'undefined'
+      );
+    } catch {
+      setSpeechSupported(false);
+    }
+    const initialNotes = readLessonNotesSafe();
+    setBookmarks(readBookmarksSafe());
+    setLessonNotes(initialNotes);
+    const initialMatch = initialNotes.find((item) => item.lessonId === activeLessonIdRef.current);
+    hadSavedNoteRef.current = Boolean(initialMatch);
+    prevSavedNoteTextRef.current = initialMatch?.text || '';
+    if (typeof window !== 'undefined') {
+      try {
+        setReadingComfort(window.localStorage.getItem(READING_COMFORT_KEY) === '1');
+      } catch {}
+    }
+    hydrateAcademyStudyNotes({
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    })
+      .then((res) => {
+        if (cancelled || !res?.synced) return;
+        setBookmarks(res.bookmarks);
+        setLessonNotes(res.notes);
+        const currentLid = activeLessonIdRef.current;
+        const syncedNote = res.notes.find((item) => item.lessonId === currentLid);
+        if (syncedNote?.text) {
+          hadSavedNoteRef.current = true;
+          prevSavedNoteTextRef.current = syncedNote.text;
+          setNoteDraft((prev) => (prev ? prev : syncedNote.text));
+        }
+      })
+      .catch(() => {});
+
+    const syncBookmarks = () => {
+      const nextBookmarks = readBookmarksSafe();
+      const nextNotes = readLessonNotesSafe();
+      setBookmarks(nextBookmarks);
+      setLessonNotes(nextNotes);
+      const currentLid = activeLessonIdRef.current;
+      if (!currentLid) return;
+      const matchingNote = nextNotes.find((item) => item.lessonId === currentLid);
+      if (!matchingNote) {
+        if (hadSavedNoteRef.current) {
+          hadSavedNoteRef.current = false;
+          prevSavedNoteTextRef.current = '';
+          setNoteDraft('');
+          setNoteSavedNotice(false);
+        }
+      } else {
+        const previousSavedText = prevSavedNoteTextRef.current;
+        hadSavedNoteRef.current = true;
+        prevSavedNoteTextRef.current = matchingNote.text;
+        setNoteDraft((prev) => (prev === '' || prev === previousSavedText ? matchingNote.text : prev));
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('sp-academy-bookmarks-updated', syncBookmarks);
+      window.addEventListener('storage', syncBookmarks);
+      return () => {
+        cancelled = true;
+        window.removeEventListener('sp-academy-bookmarks-updated', syncBookmarks);
+        window.removeEventListener('storage', syncBookmarks);
+      };
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Reset per-lesson interactive state & stop narration cleanly whenever lesson changes
+  useEffect(() => {
+    setLocalPage(1);
+    setPracticeChoice(null);
+    setPracticeToolsOpen(false);
+    setSelectedQuickIdx(null);
+    setActiveLingo(null);
+    speechSeqRef.current += 1;
+    setSpeaking(false);
+    setNoteSavedNotice(false);
+    const currentLid = String(lesson?.id || '');
+    activeLessonIdRef.current = currentLid;
+    const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
+    hadSavedNoteRef.current = Boolean(existing);
+    prevSavedNoteTextRef.current = existing?.text || '';
+    setNoteDraft(existing?.text || '');
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {}
+    return () => {
+      speechSeqRef.current += 1;
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
+    };
+  }, [lesson?.id, lesson?.headline, readerUserId]);
+
+  useEffect(() => {
+    if (lesson?.id) onLessonView?.(lesson.id);
+  }, [lesson?.id, onLessonView]);
+
+  // Prevent simultaneous audio collision between Web Speech TTS and lesson <video> clips
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleMediaPlay = (e) => {
+      if (e?.detail?.source === 'video') {
+        stopSpeechRef.current?.();
+      }
+    };
+    const handleNativePlay = (e) => {
+      if (e?.target?.tagName === 'VIDEO') {
+        stopSpeechRef.current?.();
+      }
+    };
+    window.addEventListener('sp-academy-media-play', handleMediaPlay);
+    document.addEventListener('play', handleNativePlay, true);
+    return () => {
+      window.removeEventListener('sp-academy-media-play', handleMediaPlay);
+      document.removeEventListener('play', handleNativePlay, true);
+    };
+  }, []);
+
+  // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
+  useEffect(() => {
+    const currentLid = String(lesson?.id || '');
+    if (!activePlaylistMode) {
+      lastAutoPlayedLessonRef.current = '';
+      return undefined;
+    }
+    if (!speechSupported || !currentLid || lastAutoPlayedLessonRef.current === currentLid) {
+      return undefined;
+    }
+    lastAutoPlayedLessonRef.current = currentLid;
+    const timerId =
+      typeof window !== 'undefined'
+        ? window.setTimeout(() => {
+            if (playlistModeRef.current && activeLessonIdRef.current === currentLid) {
+              startSpeechRef.current?.(speechRateRef.current);
+            }
+          }, 120)
+        : null;
+    return () => {
+      if (timerId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [lesson?.id, activePlaylistMode, speechSupported]);
+
+  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session metadata & transport controls
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
+      return undefined;
+    }
+    const ms = navigator.mediaSession;
+    try {
+      if (typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
+        ms.metadata = new window.MediaMetadata({
+          title: lesson?.headline || 'Poker Academy Lesson',
+          artist: 'Smarter.Poker Zero-To-Hero Academy',
+          album: course?.title || 'Zero-To-Hero Poker Academy',
+        });
+      }
+      ms.playbackState = speaking ? 'playing' : 'paused';
+      ms.setActionHandler('play', () => {
+        startSpeechRef.current?.(speechRateRef.current);
+      });
+      ms.setActionHandler('pause', () => {
+        stopSpeechRef.current?.();
+      });
+      ms.setActionHandler(
+        'previoustrack',
+        hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null
+      );
+      ms.setActionHandler(
+        'nexttrack',
+        hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null
+      );
+    } catch {
+      // Ignore browser MediaSession restrictions gracefully
+    }
+    return () => {
+      try {
+        ms.setActionHandler('play', null);
+        ms.setActionHandler('pause', null);
+        ms.setActionHandler('previoustrack', null);
+        ms.setActionHandler('nexttrack', null);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson, progress.completed]);
+
+  if (!lesson || !page) return null;
+
+  const lessonId = String(lesson.id || '');
+  const fourColorDeck = Boolean(prefs.fourColorDeck);
+  const colorBlindDeck = Boolean(prefs?.colorBlindDeck);
+  const fontScale = getLessonFontScale(prefs.fontSize);
+  const fontBump = readingComfort ? 2.5 : 0;
+  const fontOffset = (fontScale.body - 15) + fontBump;
+  const bodyLineHeight = readingComfort ? Math.max(1.75, fontScale.lineHeight) : fontScale.lineHeight;
+  const primaryTextColor = readingComfort ? '#FFFFFF' : '#E2E8F0';
+  const cardSurfaceBg = readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.72)';
+  const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
+
+  function handleToggleFourColorDeck() {
+    const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck, colorBlindDeck: false });
+    persistAcademyStudyNotes({
+      prefs: nextPrefs,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
+
+  function handleSelectFontSize(nextSize) {
+    const nextPrefs = updatePrefs({ fontSize: nextSize });
+    persistAcademyStudyNotes({
+      prefs: nextPrefs,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
+
+  function handleToggleReadingComfort() {
+    setReadingComfort((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(READING_COMFORT_KEY, next ? '1' : '0');
+        } catch {}
+      }
+      return next;
+    });
+  }
+
+  function isBookmarked(type) {
+    const bookmarkId = `${lessonId}::${type}`;
+    return bookmarks.some((item) => item.id === bookmarkId);
+  }
+
+  function handleToggleBookmark(type, text) {
+    if (!text) return;
+    const bookmarkId = `${lessonId}::${type}`;
+    const current = readBookmarksSafe();
+    const exists = current.some((item) => item.id === bookmarkId);
+    let updated;
+    if (exists) {
+      updated = current.filter((item) => item.id !== bookmarkId);
+    } else {
+      updated = [
+        {
+          id: bookmarkId,
+          lessonId,
+          headline: lesson.headline || 'Academy Lesson',
+          type,
+          text,
+          savedAt: Date.now(),
+        },
+        ...current,
+      ];
+    }
+    writeBookmarksSafe(updated);
+    setBookmarks(updated);
+    persistAcademyStudyNotes({
+      deletedBookmarkIds: exists ? [bookmarkId] : [],
+      bookmarks: updated,
+      notes: readLessonNotesSafe(),
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
+
+  function buildLessonSpeechText() {
+    if (!progress.completed) {
+      const parts = [page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
+      if (page.diagram === 'card-anatomy') parts.push('Rank: ace. Suit: hearts.');
+      if (page.situation) parts.push(...page.situation.flat());
+      if (page.tableHighlight) parts.push(page.tableHighlight.label, page.tableHighlight.note);
+      if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result);
+      if (page.question) parts.push(...page.question.options);
+      return parts.filter(Boolean).join('. ');
+    }
+    const parts = [lesson.headline, lesson.summary, lesson.workedExample].filter(Boolean);
+    for (const sec of lesson.sections || []) {
+      if (sec.heading) parts.push(sec.heading);
+      if (Array.isArray(sec.paragraphs)) parts.push(...sec.paragraphs);
+      if (Array.isArray(sec.bullets)) parts.push(...sec.bullets);
+    }
+    if (lesson.mythBuster) {
+      parts.push(`Myth Buster. Myth: ${lesson.mythBuster.myth}. Truth: ${lesson.mythBuster.truth}.`);
+    }
+    if (lesson.beginnerTrap) parts.push(`Beginner Trap: ${lesson.beginnerTrap}`);
+    if (lesson.proTip) parts.push(`Winning Habit: ${lesson.proTip}`);
+    return parts.filter(Boolean).join('. ');
+  }
+
+  function stopSpeech() {
+    speechSeqRef.current += 1;
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis?.cancel();
+      }
+    } catch {}
+    setSpeaking(false);
+  }
+
+  function startSpeechWithRate(rateValue) {
+    if (!speechSupported || typeof window === 'undefined') return;
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth) {
+        setSpeaking(false);
+        return;
+      }
+      speechSeqRef.current += 1;
+      const seq = speechSeqRef.current;
+      try {
+        window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'tts' } }));
+        if (typeof document !== 'undefined') {
+          document.querySelectorAll('video').forEach((v) => {
+            try {
+              if (!v.paused) v.pause();
+            } catch {}
+          });
+        }
+      } catch {}
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
+      utterance.rate = rateValue;
+      utterance.onend = () => {
+        if (seq === speechSeqRef.current) {
+          setSpeaking(false);
+          if (playlistModeRef.current && hasNextLessonRef.current) {
+            onRequestNextLessonRef.current?.();
+          }
+        }
+      };
+      utterance.onerror = () => {
+        if (seq === speechSeqRef.current) setSpeaking(false);
+      };
+      setSpeaking(true);
+      synth.speak(utterance);
+    } catch {
+      setSpeaking(false);
+    }
+  }
+
+  startSpeechRef.current = startSpeechWithRate;
+  stopSpeechRef.current = stopSpeech;
+
+  function handleToggleSpeech() {
+    if (!speechSupported || typeof window === 'undefined') return;
+    if (speaking) {
+      stopSpeech();
+      return;
+    }
+    startSpeechWithRate(speechRate);
+  }
+
+  function handleToggleAudioPlaylist() {
+    const nextEnabled = !activePlaylistMode;
+    if (isPlaylistControlled) {
+      onTogglePlaylistMode?.(nextEnabled);
+    } else {
+      setLocalPlaylistMode(nextEnabled);
+    }
+    if (nextEnabled) {
+      lastAutoPlayedLessonRef.current = lessonId;
+      if (!speaking) {
+        startSpeechWithRate(speechRate);
+      }
+    } else {
+      lastAutoPlayedLessonRef.current = '';
+    }
+  }
+
+  function handleSelectSpeechRate(nextRate) {
+    setSpeechRate(nextRate);
+    if (speaking) {
+      startSpeechWithRate(nextRate);
+    }
+  }
+
+  const savedLessonNote = lessonNotes.find((item) => item.lessonId === lessonId) || null;
+
+  function handleSaveLessonNote() {
+    const trimmed = noteDraft.trim();
+    if (!trimmed || !lessonId) return;
+    const current = readLessonNotesSafe();
+    const noteId = `note::${lessonId}`;
+    const entry = {
+      id: noteId,
+      lessonId,
+      headline: lesson.headline || 'Academy Lesson',
+      text: trimmed,
+      savedAt: Date.now(),
+    };
+    const updated = [entry, ...current.filter((item) => item.lessonId !== lessonId && item.id !== noteId)];
+    hadSavedNoteRef.current = true;
+    prevSavedNoteTextRef.current = trimmed;
+    writeLessonNotesSafe(updated);
+    setLessonNotes(updated);
+    setNoteDraft(trimmed);
+    setNoteSavedNotice(true);
+    persistAcademyStudyNotes({
+      bookmarks: readBookmarksSafe(),
+      notes: updated,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
+
+  function handleDeleteLessonNote() {
+    if (!lessonId) return;
+    const current = readLessonNotesSafe();
+    const noteId = `note::${lessonId}`;
+    const updated = current.filter((item) => item.lessonId !== lessonId && item.id !== noteId);
+    hadSavedNoteRef.current = false;
+    prevSavedNoteTextRef.current = '';
+    writeLessonNotesSafe(updated);
+    setLessonNotes(updated);
+    setNoteDraft('');
+    setNoteSavedNotice(false);
+    persistAcademyStudyNotes({
+      deletedNoteIds: current.filter(item => item.lessonId === lessonId || item.id === noteId).map(item => item.id),
+      bookmarks: readBookmarksSafe(),
+      notes: updated,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
+
+  function handleSelectQuick(idx) {
+    setSelectedQuickIdx(idx);
+    const isRight = idx === lesson.quickCheck?.answerIndex;
+    if (isRight) {
+      trainingSounds.play('correct');
+      haptic('success');
+    } else {
+      trainingSounds.play('incorrect');
+      haptic('medium');
+    }
+  }
+
+  const lingoItems = lingoLookup
+    ? (lesson.lingoSlugs || [])
+        .map(lingoLookup)
+        .filter(Boolean)
+    : [];
+
+  const trapSaved = isBookmarked('trap');
+  const takeawaySaved = isBookmarked('takeaway');
+  const proTipSaved = isBookmarked('proTip');
+  function turnPage(number) {
+    setLocalPage(number);
+    onReaderPageChange?.(number);
+  }
+
+  const isCheck = page.kind === 'check';
+  const choice = isCheck ? selectedQuickIdx : practiceChoice;
+  const answer = page.question?.answerIndex;
+  const feedback = page.question?.feedback || page.question?.explanation;
+  const isLast = pageNumber === pages.length;
+  const deckPrefs = { fourColorDeck, colorBlindDeck };
+  const hasIllustration = Boolean(page.diagram || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
+  const briefTeachingPage = page.kind === 'teaching' && !hasIllustration &&
+    page.title.length + (page.copy?.length || 0) +
+      (page.blocks || []).reduce((length, block) => length + block.text.length, 0) <= 150;
+  const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
+
+  const alreadyPassed = pageNumber < progress.frontier || progress.completed;
+  const needsAnswer = page.question && choice !== answer && !alreadyPassed;
+  const nextDisabled = !progress.ready || progress.sending || completionAction?.saving ||
+    Boolean(needsAnswer) || (isLast && !completionAction && !hasNextLesson);
+  async function goNext() {
+    if (nextDisabled || completing.current) return;
+    if (!isLast) {
+      const accepted = await progress.earnPage(pageNumber, page.question ? choice : undefined);
+      if (accepted) turnPage(pageNumber + 1);
+      return;
+    }
+    completing.current = true;
+    try {
+      const receipt = readerUserId ? null : await progress.earnPage(pageNumber, choice, true);
+      if (!readerUserId && !receipt) return;
+      if (completionAction) await completionAction.onSave({
+        page: pageNumber, answerIndex: choice, ...(receipt ? { guestProof: receipt.guestProof } : {}),
+      });
+      else if (hasNextLesson) onRequestNextLesson?.();
+    } finally {
+      completing.current = false;
+    }
+  }
+
+  return (
+    <article className={reader.reader} data-academy-reader="" data-reading-comfort={readingComfort || undefined}
+      style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) / 16 + 'rem',
+        '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
+      <section className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
+        data-reader-brief={briefTeachingPage || undefined} aria-labelledby="academy-topic">
+        {lessonNumber && <p className={reader.number}>Lesson {lessonNumber} Of {totalLessons}</p>}
+        <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.title, 'topic-title')}</h1>
+        {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
+        {page.blocks?.map((block, index) => block.type === 'bullet'
+          ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
+          : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
+        {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} />}
+
+        {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
+          {page.question.options.map((option, index) => <button key={index} type="button" data-training-raw-control="true"
+            aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
+            onClick={() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)}>
+            {renderText(option, 'option-' + index)}
+          </button>)}
+        </div>}
+        {page.question && choice !== null && <p role="status" className={reader.feedback}>
+          <strong>{choice === answer ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>{renderText(feedback, 'feedback')}
+        </p>}
+        {progress.error && <p role="status" className={reader.feedback}>{progress.error}</p>}
+        {isLast && completionAction?.status && <p role="status" className={reader.feedback}>{completionAction.status}</p>}
+      </section>
+      <nav aria-label="Lesson pages" className={reader.turns}>
+        <button type="button" data-training-raw-control="true" disabled={progress.sending || (pageNumber === 1 && !hasPrevLesson)}
+          onClick={() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')}>
+          <ArrowLeft size={18} aria-hidden="true" /> Previous
+        </button>
+        <button type="button" data-training-raw-control="true"
+          disabled={nextDisabled}
+          aria-busy={progress.sending || (isLast && completionAction?.saving) || undefined} onClick={goNext}>
+          Next <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </nav>
+      {readerToolsHost && createPortal(<div className={reader.tools}>
+        <details className={styles.disclosure}>
+          <summary>Reading &amp; Audio Settings</summary>
+          <div
+            role="toolbar"
+            aria-label="Lesson Reading And Audio Controls"
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}
+          >
+            {/* 1-Tap 2-Color / 4-Color Deck Toggle */}
+            <button
+              type="button"
+              onClick={handleToggleFourColorDeck}
+              aria-pressed={fourColorDeck}
+              aria-label={fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'}
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: fourColorDeck ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
+                background: fourColorDeck ? 'rgba(0, 212, 255, 0.18)' : 'rgba(6, 16, 31, 0.72)',
+                color: fourColorDeck ? '#FFFFFF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 13 }}>
+                {DECK_PREVIEW_SUITS.map((suit) => {
+                  const pal = getSuitPalette(suit, fourColorDeck, false, colorBlindDeck);
+                  return (
+                    <span key={suit} style={{ color: pal.fg, fontWeight: 900 }}>
+                      {pal.symbol}
+                    </span>
+                  );
+                })}
+              </span>
+              <span>{fourColorDeck ? '4-Color Deck' : '2-Color Deck'}</span>
+            </button>
+
+            {/* Reading Font Size A- / A / A+ */}
+            <div
+              role="group"
+              aria-label="Lesson Text Size"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
+            >
+              {FONT_SIZE_OPTIONS.map((opt) => {
+                const active = prefs.fontSize === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectFontSize(opt.id)}
+                    aria-pressed={active}
+                    aria-label={opt.ariaLabel}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: '0 8px',
+                      borderRadius: 6,
+                      border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: active ? 'rgba(0, 212, 255, 0.18)' : 'rgba(6, 16, 31, 0.72)',
+                      color: active ? '#00D4FF' : '#CBD5E1',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleReadingComfort}
+              aria-pressed={readingComfort}
+              style={{
+                minHeight: 44,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: readingComfort ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
+                background: readingComfort ? 'rgba(0, 212, 255, 0.2)' : 'rgba(6, 16, 31, 0.72)',
+                color: readingComfort ? '#FFFFFF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Eye size={14} aria-hidden="true" />
+              <span>{readingComfort ? 'High-Contrast On' : 'High-Contrast'}</span>
+            </button>
+
+            {speechSupported && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleToggleSpeech}
+                  aria-pressed={speaking}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: speaking ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
+                    background: speaking ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                    color: speaking ? '#86EFAC' : '#E0F2FE',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                  <span>{speaking ? 'Stop Audio' : progress.completed ? 'Listen To Lesson' : 'Listen To This Page'}</span>
+                </button>
+                {progress.completed && <button
+                  type="button"
+                  onClick={handleToggleAudioPlaylist}
+                  aria-pressed={activePlaylistMode}
+                  title="Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud"
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: activePlaylistMode
+                      ? '1px solid #4ADE80'
+                      : '1px solid rgba(56, 189, 248, 0.35)',
+                    background: activePlaylistMode
+                      ? 'rgba(74, 222, 128, 0.18)'
+                      : 'rgba(6, 16, 31, 0.72)',
+                    color: activePlaylistMode ? '#86EFAC' : '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Headphones size={14} aria-hidden="true" />
+                  <span>{activePlaylistMode ? 'Course Audio Playlist: On' : 'Course Audio Playlist'}</span>
+                </button>}
+                <div
+                  role="group"
+                  aria-label="Audio Playback Speed"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  {SPEECH_SPEED_OPTIONS.map((opt) => {
+                    const active = speechRate === opt.rate;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => handleSelectSpeechRate(opt.rate)}
+                        aria-pressed={active}
+                        aria-label={`Set narration playback speed to ${opt.label}`}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 9px',
+                          borderRadius: 6,
+                          border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
+                          background: active ? 'rgba(0, 212, 255, 0.18)' : 'rgba(6, 16, 31, 0.72)',
+                          color: active ? '#00D4FF' : '#CBD5E1',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </details>
+
+      {progress.completed && <>
+      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
+        <summary>Worked Example &amp; Video</summary>
+        <p>{renderText(lesson.workedExample, 'worked-example')}</p>
+      </AcademyWorkedExample>}
+      <details className={styles.disclosure}>
+        <summary>Full Lesson Text</summary>
+        <div className={styles.content}>
+          {(lesson.sections || []).map((section, idx) => (
+            <section key={idx} className={styles.content}>
+              <h3>{section.heading}</h3>
+              {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
+                <p key={paragraphIndex} style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                  <InlineLingoHighlighter text={paragraph} maxHighlights={3}
+                    renderText={(value) => renderTextWithCardPills(value, fourColorDeck, `full-p-${idx}-${paragraphIndex}`, colorBlindDeck)} />
+                </p>
+              ))}
+
+          {Array.isArray(section.bullets) && section.bullets.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+              {section.bullets.map((b, bIdx) => (
+                <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`, colorBlindDeck)}</li>
+              ))}
+            </ul>
+          )}
+
+            </section>
+          ))}
+        </div>
+      </details>
+      <details className={styles.disclosure} onToggle={event => {
+        if (event.currentTarget === event.target) setPracticeToolsOpen(event.currentTarget.open);
+      }}>
+        <summary>Practice Tools</summary>
+        {practiceToolsOpen && <div aria-label="Lesson activities" className={styles.content}>
+          {lessonId === 'lesson-1-1-2' && <AcademyFirstHand {...deckPrefs} />}
+          {(lesson.sections || []).filter(section => section.tableHighlight).map((section, index) =>
+            <SvgOvalPokerTable key={index} {...buildTableHighlightProps(section.tableHighlight)} />)}
+      {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
+            path: 'first-table' } }}>
+          {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice The Big Blind Option'}
+        </Link>
+      )}
+      {lessonHasFeltSpot(lessonId) && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { spot: lessonId } }}>
+          Practice This Spot At The Table
+        </Link>
+      )}
+      {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
+      {lessonId.startsWith('lesson-1-1-') ? (
+        <>
+          <AcademyWidgetErrorBoundary label="Beginner Practice">
+            <AcademyBeginnerPractice lessonId={lessonId} />
+          </AcademyWidgetErrorBoundary>
+          {lessonId === 'lesson-1-1-1' && (
+            <details className={styles.disclosure}>
+              <summary>Optional: Explore More Cards And Chip Values</summary>
+              <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
+                <InlineDeckAndChipsExplorer />
+              </AcademyWidgetErrorBoundary>
+            </details>
+          )}
+        </>
+      ) : null}
+      {lessonId.startsWith('lesson-1-2-') && (
+        <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
+          <InlineHandRankingsExplorer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-1-3-') && (
+        <AcademyWidgetErrorBoundary label="Bet Sizing Simulator">
+          <InlineBetSizingSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && (
+        <AcademyWidgetErrorBoundary label="Position Range Heat Strip">
+          <InlinePositionRangeHeatStrip />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-1-') && (
+        <AcademyWidgetErrorBoundary label="Table Talk Translator">
+          <InlineTableTalkTranslator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-2-') && (
+        <AcademyWidgetErrorBoundary label="Verbal Action Simulator">
+          <InlineVerbalActionSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-3-') && (
+        <AcademyWidgetErrorBoundary label="Etiquette Meter">
+          <InlineEtiquetteMeter />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-4-') && (
+        <AcademyWidgetErrorBoundary label="First Casino Walkthrough">
+          <InlineFirstCasinoWalkthrough />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-3-1-') && (
+        <AcademyWidgetErrorBoundary label="Hand Matchup Visualizer">
+          <InlineMatchupVisualizer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-3-3-') && (
+        <AcademyWidgetErrorBoundary label="Facing Raise Matrix">
+          <InlineFacingRaiseMatrix />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-3-4-') && (
+        <AcademyWidgetErrorBoundary label="Pot Odds Sandbox">
+          <InlinePotOddsSandbox />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && (
+        <AcademyWidgetErrorBoundary label="Board Texture Classifier">
+          <InlineBoardTextureClassifier />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && (
+        <AcademyWidgetErrorBoundary label="Turn And River Decision Tree">
+          <InlineTurnRiverDecisionTree />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-1-') && (
+        <AcademyWidgetErrorBoundary label="Player Exploit Sandbox">
+          <InlineExploitAndPloWidget variant="exploit" />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId === 'lesson-5-2-1' || lessonId === 'lesson-5-2-2') && (
+        <AcademyWidgetErrorBoundary label="Cash Vs Tournament Variance Simulator">
+          <InlineVarianceSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId === 'lesson-5-2-3' || lessonId === 'lesson-5-2-4') && (
+        <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Bubble Simulator">
+          <InlineMttPushFoldWidget />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-2-5' && (
+        <AcademyWidgetErrorBoundary label="Short-Handed Final Table Range Strip">
+          <InlinePositionRangeHeatStrip />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-3-') && lessonId !== 'lesson-5-3-4' && (
+        <AcademyWidgetErrorBoundary label="Variance Simulator">
+          <InlineVarianceSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-3-4' && (
+        <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
+          <InlineTiltResetTimer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId === 'lesson-5-4-1' || lessonId === 'lesson-5-4-2') && (
+        <AcademyWidgetErrorBoundary label="Street-By-Street Hold'Em Playbook Tree">
+          <InlineTurnRiverDecisionTree />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-3' && (
+        <AcademyWidgetErrorBoundary label="Capstone Pot Odds Sandbox">
+          <InlinePotOddsSandbox />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-4' && (
+        <AcademyWidgetErrorBoundary label="Capstone Exploit Matrix">
+          <InlineExploitAndPloWidget variant="exploit" />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-5' && (
+        <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
+          <InlineExploitAndPloWidget variant="plo" />
+        </AcademyWidgetErrorBoundary>
+      )}
+
+
+        </div>}
+      </details>
+      </>}
+      <details className={styles.disclosure}>
+        <summary>{progress.completed ? 'Review Tips & My Notes' : 'My Notes'}</summary>
+        <div className={styles.content}>
+      {progress.completed && <>
+      {/* Myth-Buster + Beginner Trap + Pro Tip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+        {lesson.mythBuster && (
+          <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(96, 165, 250, 0.1)', border: '1px solid rgba(96, 165, 250, 0.35)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
+              <Sparkles size={14} aria-hidden="true" /> MYTH-BUSTER
+            </div>
+            <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight, marginBottom: 6 }}>
+              <strong>Myth:</strong> &ldquo;{renderTextWithCardPills(lesson.mythBuster.myth, fourColorDeck, 'myth', colorBlindDeck)}&rdquo;
+            </div>
+            <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+              <strong>Truth:</strong> {renderTextWithCardPills(lesson.mythBuster.truth, fourColorDeck, 'truth', colorBlindDeck)}
+            </div>
+          </div>
+        )}
+
+        {lesson.beginnerTrap && (
+          <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
+                <AlertTriangle size={14} aria-hidden="true" /> BEGINNER TRAP
+              </div>
+              <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
+                {renderTextWithCardPills(lesson.beginnerTrap, fourColorDeck, 'trap', colorBlindDeck)}
+              </div>
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={() => handleToggleBookmark('trap', lesson.beginnerTrap)}
+                aria-pressed={trapSaved}
+                style={{
+                  minHeight: 44,
+                  padding: '0 10px',
+                  borderRadius: 6,
+                  border: trapSaved ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.35)',
+                  background: trapSaved ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                  color: trapSaved ? '#86EFAC' : '#BAE6FD',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {trapSaved ? <BookmarkCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
+                <span>{trapSaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {lesson.proTip && (
+          <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.35)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', marginBottom: 6 }}>
+                <Lightbulb size={14} aria-hidden="true" /> WINNING HABIT
+              </div>
+              <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
+                {renderTextWithCardPills(lesson.proTip, fourColorDeck, 'protip', colorBlindDeck)}
+              </div>
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={() => handleToggleBookmark('proTip', lesson.proTip)}
+                aria-pressed={proTipSaved}
+                style={{
+                  minHeight: 44,
+                  padding: '0 10px',
+                  borderRadius: 6,
+                  border: proTipSaved ? '1px solid #4ADE80' : '1px solid rgba(74, 222, 128, 0.35)',
+                  background: proTipSaved ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                  color: proTipSaved ? '#86EFAC' : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {proTipSaved ? <BookmarkCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
+                <span>{proTipSaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Key Takeaways */}
+      {Array.isArray(lesson.keyTakeaways) && lesson.keyTakeaways.length > 0 && (
+        <div
+          style={{
+            padding: 16,
+            borderRadius: 8,
+            background: readingComfort ? '#040D18' : 'rgba(255,255,255,0.03)',
+            border: readingComfort ? '1px solid rgba(0, 212, 255, 0.35)' : '1px solid rgba(148,163,184,0.16)',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Key Takeaways &amp; Lesson Summary
+            </div>
+            <button
+              type="button"
+              onClick={() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))}
+              aria-pressed={takeawaySaved}
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: takeawaySaved ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
+                background: takeawaySaved ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                color: takeawaySaved ? '#86EFAC' : '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              {takeawaySaved ? <BookmarkCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
+              <span>{takeawaySaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
+            </button>
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+            {lesson.keyTakeaways.map((k, idx) => (
+              <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`, colorBlindDeck)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Interactive Lingo Chips */}
+      {lingoItems.length > 0 && (
+        <div style={{ padding: 14, borderRadius: 8, background: cardSurfaceBg, border: '1px solid rgba(148, 163, 184, 0.16)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#38BDF8', marginBottom: 8 }}>
+            <BookOpen size={14} aria-hidden="true" /> TAP ANY LINGO WORD TO DECODE IT
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {lingoItems.map((item) => {
+              const isSelected = activeLingo?.slug === item.slug;
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  aria-expanded={isSelected}
+                  onClick={() => setActiveLingo(isSelected ? null : item)}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    border: isSelected ? '1px solid #38BDF8' : '1px solid rgba(56, 189, 248, 0.3)',
+                    background: isSelected ? 'rgba(56, 189, 248, 0.18)' : 'rgba(56, 189, 248, 0.06)',
+                    color: '#BAE6FD',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {item.term}
+                </button>
+              );
+            })}
+          </div>
+          {activeLingo && (
+            <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight }}>
+              <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
+              <span style={{ color: primaryTextColor }}><AcademyCopy text={activeLingo.shortDef} /></span>
+              {activeLingo.example && (
+                <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
+                  <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`, colorBlindDeck)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      </>}
+      {/* Personal 1-Sentence Lesson Takeaway Scratchpad */}
+      <section
+        aria-label="My 1-Sentence Lesson Takeaway"
+        style={{
+          padding: 16,
+          borderRadius: 8,
+          background: readingComfort ? '#040D18' : '#06101F',
+          border: '1px solid rgba(0, 212, 255, 0.28)',
+          display: 'grid',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <PenLine size={14} aria-hidden="true" />
+            <span>My 1-Sentence Lesson Takeaway</span>
+          </div>
+          {(noteSavedNotice || (savedLessonNote && savedLessonNote.text === noteDraft.trim())) && (
+            <span
+              role="status"
+              aria-live="polite"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(74, 222, 128, 0.14)',
+                border: '1px solid rgba(74, 222, 128, 0.35)',
+                color: '#86EFAC',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <CheckCircle2 size={13} aria-hidden="true" />
+              <span>Saved To My Study Notes</span>
+            </span>
+          )}
+        </div>
+
+        <label htmlFor={`sp-lesson-note-${lessonId}`} style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+          Summarize Your Main Lesson Rule In 1 Clear Sentence So It Shows Up Inside Your Pocket Cheat Sheet Notes.
+        </label>
+
+        <textarea
+          id={`sp-lesson-note-${lessonId}`}
+          rows={2}
+          maxLength={280}
+          value={noteDraft}
+          onChange={(e) => {
+            setNoteDraft(e.target.value);
+            if (noteSavedNotice) setNoteSavedNotice(false);
+          }}
+          placeholder="Example: Open Tight From UTG And Widen Aggressively On The Button..."
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '10px 12px',
+            borderRadius: 6,
+            background: '#040D18',
+            border: '1px solid rgba(56, 189, 248, 0.32)',
+            color: '#F8FAFC',
+            fontSize: Math.max(16, 13.5 + fontOffset),
+            lineHeight: 1.5,
+            fontFamily: 'inherit',
+            resize: 'vertical',
+          }}
+        />
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>
+            <button
+              type="button"
+              onClick={handleSaveLessonNote}
+              disabled={!noteDraft.trim()}
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: noteDraft.trim() ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.22)',
+                background: noteDraft.trim() ? 'rgba(0, 212, 255, 0.18)' : 'rgba(15, 23, 42, 0.5)',
+                color: noteDraft.trim() ? '#00D4FF' : '#94A3B8',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: noteDraft.trim() ? 'pointer' : 'not-allowed',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Save size={14} aria-hidden="true" />
+              <span>{savedLessonNote ? 'Update Takeaway' : 'Save Takeaway'}</span>
+            </button>
+
+            {savedLessonNote && (
+              <button
+                type="button"
+                onClick={handleDeleteLessonNote}
+                style={{
+                  minHeight: 44,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(248, 113, 113, 0.35)',
+                  background: 'rgba(248, 113, 113, 0.12)',
+                  color: '#FCA5A5',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span>Delete Note</span>
+              </button>
+            )}
+          </div>
+
+          <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+            {noteDraft.length} / 280
+          </span>
+        </div>
+      </section>
+        </div>
+      </details>
+      </div>, readerToolsHost)}
+    </article>
+  );
+}

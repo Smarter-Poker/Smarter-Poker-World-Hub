@@ -14,6 +14,11 @@ import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-
 // city being lost.
 
 export async function getServerSideProps({ params, req, res, query }) {
+  const rawStateParam = String(params?.state || '').trim();
+  const rawCityParam = String(params?.city || '').replace(/\.md$/i, '').trim();
+  if (/^\[.+\]$/.test(rawStateParam) || /^\[.+\]$/.test(rawCityParam)) {
+    return { redirect: { destination: '/hub/poker-near-me/lobby', permanent: true } };
+  }
   const state = resolveStateSlug(params?.state);
   if (!state) return { notFound: true };
   const rawCitySlug = String(params?.city || '').replace(/\.md$/i, '');
@@ -47,11 +52,13 @@ export async function getServerSideProps({ params, req, res, query }) {
         resultCount: result.venues.length,
       });
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
       res.setHeader('Vary', 'Accept');
       res.write(mdContent);
       res.end();
       return { props: {} };
     }
+    res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
     const searchLinks = await intentRelatedLinks({
       origin: requestOrigin(req),

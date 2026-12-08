@@ -232,3 +232,136 @@ test('Forged grouped ids fail closed and browser RNG targets cannot affect gradi
   assert.equal(forgedTarget.grade.isCorrect, true);
   assert.equal(forgedTarget.rng.targetActionId, 'x');
 });
+
+test('Passthrough actions (allin/check) on grouped 4+ action solver spots grade with grouped rounded EVs matching Postgres', () => {
+  // Reproduces mtt-019 (Stop & Go): a 5-action solver spot grouped into
+  // [allin, x, grouped_medium, grouped_large] where clicking passthrough `allin`
+  // previously short-circuited into ungrouped `gradeCanonicalPolicyDecision`
+  // and tripped Postgres `training_answer_ev_evidence_mismatch`.
+  const canonicalQuestion = sealCanonicalTrainingQuestion({
+    id: 'q-mtt-019-grouped-passthrough',
+    question: 'Turn 6s (5.5 BB Pot). You have Jc 9s. What is your best action?',
+    correctAnswer: 'b75',
+    source: 'DETERMINISTIC_SOLVER',
+    heroCards: ['Jc', '9s'],
+    boardCards: ['8h', '7d', '6c', '6s'],
+    scenario: {
+      street: 'turn',
+      heroPosition: 'BB',
+      villainPosition: 'BTN',
+      nodeType: 'checked_to_hero',
+      pot: 5.5,
+      stackDepth: 10,
+    },
+    options: [
+      { id: 'allin', text: 'All-In 10 BB' },
+      { id: 'x', text: 'Check' },
+      { id: 'b50', text: 'Bet 50% Pot' },
+      { id: 'b75', text: 'Bet 75% Pot' },
+      { id: 'b95', text: 'Bet 95% Pot' },
+    ],
+    gtoFrequencies: { allin: 5, x: 15, b50: 25, b75: 45, b95: 10 },
+    actionEVs: { allin: -0.235, x: 1.114, b50: 1.484, b75: 1.526, b95: 1.412 },
+    evData: {
+      actionEVs: { allin: -0.235, x: 1.114, b50: 1.484, b75: 1.526, b95: 1.412 },
+      actionEVsMeasured: true,
+      quality: 'SOLVER_EXACT_ACTION_EV',
+    },
+  }, { sourceArtifactSystem: 'pio_v31_exact_gold', measuredActionEv: true });
+
+  const groupedAllIn = gradeTrainingAnswer({
+    canonicalQuestion,
+    selectedAnswer: 'allin',
+    difficultyMode: 'standard',
+  });
+  // Grouped optimal action is grouped_medium (b50 25% @ 1.484 + b75 45% @ 1.526 => weighted 1.511 => rounded 1.51).
+  // allin EV is -0.235 => Postgres round(-0.235, 2) = -0.24 (half away from zero).
+  // Grouped EV loss = 1.51 - (-0.24) = 1.75 (NOT ungrouped 1.526 - (-0.235) = 1.761!).
+  assert.equal(groupedAllIn.grade.optimalAction, 'grouped_medium');
+  assert.equal(groupedAllIn.grade.optimalFrequency, 70);
+  assert.equal(groupedAllIn.grade.selectedFrequency, 5);
+  assert.equal(groupedAllIn.grade.evLossMeasured, true);
+  assert.equal(groupedAllIn.grade.evLoss, 1.75);
+
+  // Exact/expert mode still uses ungrouped canonical policy EVs (1.526 - (-0.235) = 1.761).
+  const exactAllIn = gradeTrainingAnswer({
+    canonicalQuestion,
+    selectedAnswer: 'allin',
+    difficultyMode: 'expert',
+  });
+  assert.equal(exactAllIn.grade.optimalAction, 'b75');
+  assert.equal(exactAllIn.grade.evLoss, 1.761);
+});
+
+test('2-option and 3-option exact solver nodes fall back to exact unrounded EVs matching Postgres v_grouped_applied = false', () => {
+  // Reproduces cash-008 ([Call, Fold]) and mtt-019 ([Yes, No] facing all-in):
+  // Postgres fn_training_grade_delivered_policy_v1 keeps v_grouped_applied = false
+  // whenever grouped option count < 4, so JS must fall back to exact actions and
+  // unrounded canonical EVs rather than rounding EVs to 2 decimal places.
+  const twoOptionSpot = sealCanonicalTrainingQuestion({
+    id: 'q-cash-008-two-option',
+    question: 'Flop Tc 9c 6d (48.5 BB Pot): The Big Blind bets 36.5 BB. You have Ac Jh. What is your best action?',
+    correctAnswer: 'f',
+    source: 'DETERMINISTIC_SOLVER',
+    heroCards: ['Ac', 'Jh'],
+    boardCards: ['Tc', '9c', '6d'],
+    scenario: {
+      street: 'flop',
+      heroPosition: 'BTN',
+      villainPosition: 'BB',
+      nodeType: 'facing_bet',
+      pot: 48.5,
+      stackDepth: 76,
+    },
+    options: [
+      { id: 'c', text: 'Call 36.5 BB' },
+      { id: 'f', text: 'Fold' },
+    ],
+    gtoFrequencies: { c: 0, f: 100 },
+    actionEVs: { c: -4.126, f: 0 },
+    evData: {
+      actionEVs: { c: -4.126, f: 0 },
+      actionEVsMeasured: true,
+      quality: 'SOLVER_EXACT_ACTION_EV',
+    },
+  }, { sourceArtifactSystem: 'pio_v31_exact_gold', measuredActionEv: true });
+
+  const served = applyDifficultyToQuestion(twoOptionSpot, 'standard');
+  assert.equal(served._difficultyFallback, 'exact-solver-actions');
+  assert.deepEqual(served.options.map((o) => o.id), ['c', 'f']);
+
+  const gradedCall = gradeTrainingAnswer({
+    canonicalQuestion: twoOptionSpot,
+    selectedAnswer: 'c',
+    difficultyMode: 'standard',
+  });
+  // Must preserve exact 3-decimal EV loss 4.126 (NOT 2-decimal rounded 4.13!).
+  assert.equal(gradedCall.grade.evLossMeasured, true);
+  assert.equal(gradedCall.grade.evLoss, 4.126);
+});
+
+test('an exact solver EV loss at a decimal midpoint matches PostgreSQL', () => {
+  const options = [
+    { id: 'x', text: 'Check' },
+    { id: 'b75', text: 'Bet 75% Pot' },
+    { id: 'b125', text: 'Bet 125% Pot' },
+  ];
+  const base = checkedToHeroQuestion({
+    correctAnswer: 'b125',
+    options,
+    frequencies: { x: 0, b75: 0, b125: 100 },
+  });
+  const actionEVs = { x: 5.500001, b75: 6.469919, b125: 7.083501 };
+  const canonicalQuestion = sealCanonicalTrainingQuestion({
+    ...base,
+    actionEVs,
+    evData: { actionEVs, actionEVsMeasured: true, quality: 'SOLVER_EXACT_ACTION_EV' },
+  }, { sourceArtifactSystem: 'solved_spots_gold_v31', measuredActionEv: true });
+  const { grade } = gradeTrainingAnswer({
+    canonicalQuestion,
+    selectedAnswer: 'x',
+    difficultyMode: 'grouped',
+  });
+  assert.equal(grade.evLossMeasured, true);
+  assert.equal(grade.evLoss, 1.584);
+});

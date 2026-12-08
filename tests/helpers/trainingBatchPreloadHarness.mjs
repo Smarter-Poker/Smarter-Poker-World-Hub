@@ -78,6 +78,7 @@ export function createInMemorySupabase({
   writeFaults = {},
 } = {}) {
   const tables = new Map(Object.entries(seededTables).map(([name, rows]) => [name, structuredClone(rows)]));
+  const attemptsBySession = new Map();
   const pendingWriteFaults = new Map(Object.entries(writeFaults).map(([name, faults]) => [name, [...faults]]));
   const calls = { rpc: [], catalogRequests: [], catalogPages: 0, writes: [] };
   const tableRows = (name) => {
@@ -125,7 +126,9 @@ export function createInMemorySupabase({
     return builder(() => {
       if (name === SOLVER_CANDIDATE_RPC) return solverCandidates(params);
       if (name === 'fn_start_training_attempt_v2') {
-        return { data: { success: true, attemptId: randomUUID() }, error: null };
+        const key = JSON.stringify([params.p_user_id, params.p_client_nonce]);
+        if (!attemptsBySession.has(key)) attemptsBySession.set(key, randomUUID());
+        return { data: { success: true, attemptId: attemptsBySession.get(key) }, error: null };
       }
       if (name === 'fn_training_attempt_record_served_batch_v1') {
         return { data: { questionCount: (params.p_deliveries || []).length }, error: null };
@@ -154,6 +157,7 @@ export function createInMemorySupabase({
         const written = [];
         for (const candidate of state.write.rows) {
           const row = structuredClone(candidate);
+          if (tableName === 'training_attempt_hands') row.status ??= 'allocated';
           if (tableName === 'training_question_cache') {
             // Stands in for the database trigger that seals the policy checksum.
             row.policy_checksum = createHash('sha256')
@@ -171,7 +175,8 @@ export function createInMemorySupabase({
             written.push(row);
           }
         }
-        return { data: state.returning ? structuredClone(written) : null, error: null };
+        const returned = state.single ? written[0] ?? null : written;
+        return { data: state.returning ? structuredClone(returned) : null, error: null };
       }
       let selected = rows.filter(matches);
       if (state.order) {
@@ -219,6 +224,24 @@ const ROUTE_INFRASTRUCTURE = Object.freeze([
   '../../../src/lib/apiRateLimit',
   '../../../src/lib/apiErrorHandler',
 ]);
+const compiledRoutes = new Map();
+
+function compiledQuestionRoute(route) {
+  if (!compiledRoutes.has(route)) {
+    const filename = `pages/api/training/${route}.js`;
+    const source = fs.readFileSync(path.join(ROOT, filename), 'utf8');
+    const babel = nodeRequire('@babel/core');
+    compiledRoutes.set(route, babel.transformSync(source, {
+      babelrc: false,
+      configFile: false,
+      filename,
+      comments: false,
+      plugins: [nodeRequire('@babel/plugin-transform-modules-commonjs')],
+      sourceType: 'module',
+    }).code);
+  }
+  return compiledRoutes.get(route);
+}
 
 /** Compile the real route from source over the given Supabase boundary. */
 export async function loadRealBatchPreloadRoute(db, { authUserId }) {
@@ -232,15 +255,11 @@ export async function loadRealBatchPreloadRoute(db, { authUserId }) {
  * calls instead of a copy of it.
  */
 export async function loadRealBatchPreloadModule(db, { authUserId, privateNames = [] } = {}) {
-  const source = fs.readFileSync(path.join(ROOT, 'pages/api/training/batch-preload.js'), 'utf8');
-  const babel = nodeRequire('@babel/core');
-  const compiled = babel.transformSync(source, {
-    babelrc: false,
-    configFile: false,
-    filename: 'pages/api/training/batch-preload.js',
-    plugins: [nodeRequire('@babel/plugin-transform-modules-commonjs')],
-    sourceType: 'module',
-  }).code;
+  return loadQuestionRouteModule('batch-preload', db, { authUserId, privateNames });
+}
+
+async function loadQuestionRouteModule(route, db, { authUserId, privateNames = [] }) {
+  const compiled = compiledQuestionRoute(route);
   const dependencies = {
     '../../../src/lib/serverAuth': {
       getServerUserWithFallback: async () => ({ user: { id: authUserId }, error: null }),
@@ -249,11 +268,14 @@ export async function loadRealBatchPreloadModule(db, { authUserId, privateNames 
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
   };
-  const specifiers = [...source.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
+  const specifiers = new Set(Array.from(
+    compiled.matchAll(/\b(?:require|import)\(["']([^"']+)["']\)/g),
+    (match) => match[1],
+  ));
   for (const specifier of specifiers) {
     if (ROUTE_INFRASTRUCTURE.includes(specifier)) continue;
     // Everything else is the real application module.
-    dependencies[specifier] = await load(path.join('pages/api/training', specifier));
+    dependencies[specifier] = { __esModule: true, ...await load(path.join('pages/api/training', specifier)) };
   }
   const routeModule = { exports: {} };
   for (const name of privateNames) assert.match(name, /^[A-Za-z_$][\w$]*$/);
@@ -261,7 +283,7 @@ export async function loadRealBatchPreloadModule(db, { authUserId, privateNames 
     .map((name) => `\nmodule.exports.__private_${name} = ${name};`)
     .join('');
   new Function('require', 'module', 'exports', compiled + exposePrivate)((specifier) => {
-    assert.ok(dependencies[specifier], `Unexpected batch-preload dependency: ${specifier}`);
+    assert.ok(dependencies[specifier], `Unexpected ${route} dependency: ${specifier}`);
     return dependencies[specifier];
   }, routeModule, routeModule.exports);
   return routeModule.exports;
@@ -284,14 +306,17 @@ export function createApiResponse() {
  * server log (the route's only diagnostic channel) and restored afterwards; a
  * throwaway per-call grading secret is installed, never a deployed credential.
  */
-export async function invokeBatchPreload({
+export const invokeBatchPreload = (options) => invokeQuestionRoute('batch-preload', options);
+export const invokeGetQuestion = (options) => invokeQuestionRoute('get-question', options);
+
+async function invokeQuestionRoute(route, {
   db,
   query,
   authUserId,
   env = {},
   diagnosticsPrefix = null,
 }) {
-  const handler = await loadRealBatchPreloadRoute(db, { authUserId });
+  const handler = (await loadQuestionRouteModule(route, db, { authUserId })).default;
   const response = createApiResponse();
   const previousEnv = {};
   const nextEnv = {
@@ -327,7 +352,7 @@ export async function invokeBatchPreload({
     : [];
   if (response.statusCode >= 500) {
     // Surface the route's own diagnosis; a bare 500 is useless in CI output.
-    console.error('[batch-preload harness] route failed', JSON.stringify(serverLog.map((args) => (
+    console.error(`[${route} harness] route failed`, JSON.stringify(serverLog.map((args) => (
       args.map((arg) => (arg instanceof Error ? `${arg.message}\n${arg.stack}` : arg))
     )), null, 2));
   }

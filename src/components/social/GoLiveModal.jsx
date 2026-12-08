@@ -1283,7 +1283,7 @@ export function GoLiveModal({
       try {
         const { error: uploadErr } = await supabase.storage
           .from('live-recordings')
-          .upload(path, file, { contentType: file.type, upsert: true });
+          .upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: true });
         if (uploadErr) throw uploadErr;
         const { data } = supabase.storage.from('live-recordings').getPublicUrl(path);
         return data.publicUrl;

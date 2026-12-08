@@ -94,8 +94,15 @@ export function renderVenueMarkdown(venue, { canonicalUrl } = {}) {
   const website = clean(venue.website);
   const hours = clean(venue.hours || venue.hours_weekday || 'Check room for operating hours');
   const tables = Number(venue.poker_tables) > 0 ? venue.poker_tables : 'Check with room';
-  const games = clean(venue.games_offered || 'Texas Hold\'em, Omaha, Mixed Games');
-  const stakes = clean(venue.stakes_cash || 'Varies by daily demand');
+  const formatListOrString = (val, fallback) => {
+    if (Array.isArray(val)) {
+      const joined = val.map((item) => clean(item)).filter(Boolean).join(', ');
+      return joined || fallback;
+    }
+    return clean(val) || fallback;
+  };
+  const games = formatListOrString(venue.games_offered, 'Texas Hold\'em, Omaha, Mixed Games');
+  const stakes = formatListOrString(venue.stakes_cash, 'Varies by daily demand');
   const tournaments = venue.has_tournaments ? 'Yes: scheduled daily/weekly tournaments' : 'No regular scheduled tournaments';
   const about = clean(venue.about || '');
   const stateCode = state ? state.toLowerCase() : '';
@@ -145,9 +152,14 @@ export function renderVenueMarkdown(venue, { canonicalUrl } = {}) {
           const day = s.day || s.day_of_week || '';
           const tName = s.name || s.tournament_name || 'Tournament';
           const time = s.time || s.start_time || '';
-          const buyin = s.buyin ? `$${s.buyin}` : '';
-          const gtd = s.guarantee ? `($${s.guarantee} GTD)` : '';
-          lines.push(`- **${day} ${time}**: ${tName} ${buyin} ${gtd}`.trim());
+          const buyinVal = s.buy_in ?? s.buyin;
+          const gtdVal = s.guaranteed ?? s.guarantee;
+          const buyin = Number(buyinVal) > 0 ? `$${Number(buyinVal).toLocaleString('en-US')}` : '';
+          const gtd = Number(gtdVal) > 0 ? `($${Number(gtdVal).toLocaleString('en-US')} GTD)` : '';
+          const speed = s.structure_speed ? `[${s.structure_speed}]` : '';
+          const stack = Number(s.starting_stack) > 0 ? `${Number(s.starting_stack).toLocaleString('en-US')} Chips` : '';
+          const extras = [buyin, gtd, speed, stack].filter(Boolean).join(' ');
+          lines.push(`- **${[day, time].filter(Boolean).join(' ')}**: ${tName}${extras ? ` ${extras}` : ''}`.trim());
         }
       }
     }
@@ -179,10 +191,16 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
   if (!series || !series.name) return '';
   const url = canonicalUrl || `https://smarter.poker/hub/series/${encodeURIComponent(String(series.id || ''))}`;
   const name = clean(series.name);
-  const host = clean(venueName || series.venue_name || 'Host Card Room');
-  const dates = clean(dateRange || `${series.start_date || ''} - ${series.end_date || ''}`.trim() || 'Check schedule');
-  const mainBuyin = series.main_event_buyin ? `$${Number(series.main_event_buyin).toLocaleString('en-US')}` : 'TBD';
-  const totalGtd = series.total_guaranteed ? `$${Number(series.total_guaranteed).toLocaleString('en-US')}` : 'Varies by event';
+  const host = clean(venueName || series.venueName || series.venue_name || 'Host Card Room');
+  const location = clean(series.location || [series.city, series.state].filter(Boolean).join(', '));
+  const startVal = series.startDate || series.start_date || '';
+  const endVal = series.endDate || series.end_date || '';
+  const dates = clean(dateRange || [startVal, endVal].filter(Boolean).join(' - ') || 'Check schedule');
+  const buyinRaw = series.mainEventBuyin ?? series.main_event_buyin;
+  const gtdRaw = series.totalGuaranteed ?? series.total_guaranteed ?? series.mainEventGuaranteed ?? series.main_event_guaranteed;
+  const mainBuyin = Number(buyinRaw) > 0 ? `$${Number(buyinRaw).toLocaleString('en-US')}` : 'TBD';
+  const totalGtd = Number(gtdRaw) > 0 ? `$${Number(gtdRaw).toLocaleString('en-US')}` : 'Varies by event';
+  const totalEvents = Number(series.totalEvents ?? series.event_count ?? series.events_count) || (Array.isArray(series.events) ? series.events.length : 0);
 
   const lines = [
     `# ${name}`,
@@ -191,13 +209,33 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
     '',
     '## Series Overview',
     `- **Host Venue**: ${host}`,
+    location ? `- **Location**: ${location}` : null,
     `- **Dates**: ${dates}`,
+    totalEvents > 0 ? `- **Scheduled Events**: ${totalEvents}` : null,
     `- **Main Event Buy-In**: ${mainBuyin}`,
-    `- **Total Guaranteed Prize Pool**: ${totalGtd}`,
+    `- **Guaranteed Prize Pool**: ${totalGtd}`,
     '',
     '## Key Information & Structure',
     `${name} is a premier poker championship series hosted at ${host}. The tournament festival brings together regional and international players competing across multiple championship events, satellite qualifiers, and high-roller tournaments.`,
     '',
+  ];
+
+  if (Array.isArray(series.events) && series.events.length > 0) {
+    lines.push('## Event Schedule');
+    for (const evt of series.events.slice(0, 25)) {
+      const evtName = clean(evt.name || evt.event_name || 'Event');
+      const evtDate = clean(evt.startDate || evt.start_date || '');
+      const evtTime = clean(evt.startTime || evt.start_time || '');
+      const evtBuyin = Number(evt.buyin ?? evt.buy_in) > 0 ? `$${Number(evt.buyin ?? evt.buy_in).toLocaleString('en-US')}` : '';
+      const evtGtd = Number(evt.guarantee ?? evt.guaranteed) > 0 ? `($${Number(evt.guarantee ?? evt.guaranteed).toLocaleString('en-US')} GTD)` : '';
+      const when = [evtDate, evtTime].filter(Boolean).join(' ');
+      const meta = [evtBuyin, evtGtd].filter(Boolean).join(' ');
+      lines.push(`- ${when ? `**${when}**: ` : ''}${evtName}${meta ? ` ${meta}` : ''}`);
+    }
+    lines.push('');
+  }
+
+  lines.push(
     '## Frequently Asked Questions',
     '',
     `### When Does ${name} Run?`,
@@ -207,11 +245,11 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
     `The Main Event buy-in is ${mainBuyin}.`,
     '',
     `### Where Is ${name} Held?`,
-    `The tournament festival takes place at ${host}.`,
+    `The tournament festival takes place at ${host}${location ? ` in ${location}` : ''}.`,
     ''
-  ];
+  );
 
-  return lines.join('\n');
+  return lines.filter((l) => l !== null).join('\n');
 }
 
 /**
@@ -1632,7 +1670,7 @@ export function renderEventsCalendarMarkdown({ canonicalUrl = 'https://smarter.p
     '- **Chronological Date & Month Picker**: Browse Today\'s Action, Weekend Festival Schedules, Or Plan Multi-Stop Poker Road Trips Months In Advance.',
     '- **Multi-Source Categorization**: Color-Coded Badges Distinguish Daily Room Tournaments, Major Series Events, Traveling Tour Stops, And Local Home Games.',
     '- **Buy-In & Guarantee Filters**: Narrow Thousands Of Scheduled Events By Exact Buy-In Tier, Guaranteed Prize Pool ($GTD), And Variant (NLH, PLO, Mixed).',
-    '- **Direct Venue & Series Cross-Links**: Every Calendar Entry Links Directly To The Host Venue Profile (/hub/venues/[id]) Or Series Schedule (/hub/series/[id]).',
+    '- **Direct Venue & Series Cross-Links**: Every Calendar Entry Links Directly To Its Verified Host Venue Profile (/hub/poker-near-me/venues) Or Series Schedule (/hub/poker-series).',
     '- **100% Free To Browse**: Unrestricted Public Calendar Access Across Desktop And Mobile Browsers Without Registration Walls.',
     '',
     '## Related Live Poker Discovery Hubs',
@@ -1718,7 +1756,7 @@ export function renderPokerSeriesMarkdown({ canonicalUrl = 'https://smarter.poke
     'The Poker Tours Directory (/hub/poker-tours) Groups Events By Traveling Brand (Such As WSOP, WPT, MSPT, And RGPS), While The Poker Series Directory (/hub/poker-series) Lists Every Individual Dated Tournament Festival And Multi-Week Casino Series Chronologically.',
     '',
     '### Can I View Individual Event Schedules Inside A Poker Series?',
-    'Yes. Clicking Any Series Opens Its Dedicated Page (/hub/series/[id]) With The Complete Numbered Event Schedule, Buy-Ins, Dates, And Host Venue Details.',
+    'Yes. Clicking Any Series In The Directory (/hub/poker-series) Opens Its Dedicated Schedule Page With The Complete Numbered Event Schedule, Buy-Ins, Dates, And Host Venue Details.',
     '',
   ].join('\n');
 }
@@ -1757,7 +1795,8 @@ export function renderLocationDirectoryMarkdown({
     lines.push('## Browse Poker Rooms By State', '');
     for (const st of states) {
       const stUrl = `https://smarter.poker${st.href}`;
-      lines.push(`- **[${clean(st.name)}](${stUrl})** ([Markdown](${stUrl}.md)): ${st.count || 0} Verified Poker ${st.count === 1 ? 'Venue' : 'Venues'}`);
+      const stCount = Number(st.venueCount ?? st.count ?? 0);
+      lines.push(`- **[${clean(st.name)}](${stUrl})** ([Markdown](${stUrl}.md)): ${stCount} Verified Poker ${stCount === 1 ? 'Venue' : 'Venues'}`);
     }
     lines.push('');
   }
@@ -1766,7 +1805,8 @@ export function renderLocationDirectoryMarkdown({
     lines.push(`## Browse Poker Cities In ${clean(stateName || stateCode || '')}`, '');
     for (const c of cities) {
       const cUrl = `https://smarter.poker${c.href}`;
-      lines.push(`- **[${clean(c.name)}](${cUrl})** ([Markdown](${cUrl}.md)): ${c.count || 0} Verified Poker ${c.count === 1 ? 'Venue' : 'Venues'}`);
+      const cCount = Number(c.venueCount ?? c.count ?? 0);
+      lines.push(`- **[${clean(c.name)}](${cUrl})** ([Markdown](${cUrl}.md)): ${cCount} Verified Poker ${cCount === 1 ? 'Venue' : 'Venues'}`);
     }
     lines.push('');
   }
@@ -1774,11 +1814,13 @@ export function renderLocationDirectoryMarkdown({
   if (Array.isArray(venues) && venues.length > 0) {
     lines.push(`## Listed Poker Rooms In ${locationLabel}`, '');
     for (const v of venues.slice(0, 60)) {
-      const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(v.id))}`;
+      const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(v.slug || v.id))}`;
       const vMd = `${vUrl}.md`;
       const vLoc = [clean(v.city), clean(v.state)].filter(Boolean).join(', ');
       const vTables = Number(v.poker_tables) > 0 ? `${v.poker_tables} Tables` : 'Listed Room';
-      const vGames = clean(v.games_offered || 'NLH, PLO');
+      const vGames = Array.isArray(v.games_offered)
+        ? (v.games_offered.map((g) => clean(g)).filter(Boolean).join(', ') || 'Listed Games')
+        : (clean(v.games_offered) || 'Listed Games');
       lines.push(`- **[${clean(v.name)}](${vUrl})** ([Markdown](${vMd})) - ${vLoc} | ${vTables} | Games: ${vGames}`);
     }
     lines.push('');
@@ -1794,6 +1836,128 @@ export function renderLocationDirectoryMarkdown({
     `Browse Live Venue Profiles At ${canonicalUrl} Or Check Daily Tournament Schedules At https://smarter.poker/hub/daily-tournaments.`,
     ''
   );
+
+  return lines.join('\n');
+}
+
+/**
+ * Format Poker Near Me Intent & Weekend Landing Pages as structured Markdown
+ */
+export function renderIntentPageMarkdown({
+  title = 'Live Poker Near Me',
+  description = '',
+  canonicalUrl = 'https://smarter.poker/hub/poker-near-me/lobby',
+  kind = 'tournaments',
+  rooms = [],
+  tournaments = [],
+  related = [],
+} = {}) {
+  const lines = [
+    `# ${clean(title)}`,
+    '',
+    `> Source: [${clean(title)} on Smarter.Poker](${canonicalUrl})`,
+    '',
+    '## Summary',
+    clean(description),
+    '',
+  ];
+
+  if (kind === 'rooms' && Array.isArray(rooms) && rooms.length > 0) {
+    lines.push(`## Listed Poker Rooms (${rooms.length})`, '');
+    for (const r of rooms.slice(0, 80)) {
+      const rUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(r.slug || r.id))}`;
+      const loc = [clean(r.city), clean(r.state)].filter(Boolean).join(', ');
+      const tables = Number(r.poker_tables) > 0 ? ` | ${r.poker_tables} Tables` : '';
+      const games = Array.isArray(r.games_offered) && r.games_offered.length
+        ? ` | Games: ${r.games_offered.map((g) => clean(g)).filter(Boolean).join(', ')}`
+        : '';
+      lines.push(`- **[${clean(r.name)}](${rUrl})** - ${loc}${tables}${games}`);
+    }
+    lines.push('');
+  }
+
+  if (kind !== 'rooms' && Array.isArray(tournaments) && tournaments.length > 0) {
+    lines.push(`## Scheduled Tournaments (${tournaments.length})`, '');
+    for (const t of tournaments.slice(0, 100)) {
+      const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`;
+      const buyin = Number(t.buy_in) > 0 ? `$${Number(t.buy_in).toLocaleString('en-US')}` : 'TBD';
+      const gtd = Number(t.guaranteed) > 0 ? ` | $${Number(t.guaranteed).toLocaleString('en-US')} GTD` : '';
+      const speed = t.structure_speed ? ` | ${clean(t.structure_speed)}` : '';
+      const stack = Number(t.starting_stack) > 0 ? ` | ${Number(t.starting_stack).toLocaleString('en-US')} Chips` : '';
+      lines.push(`- **${clean(t.event_date)} ${clean(t.start_time || '')}** - [${clean(t.venue_name)}](${vUrl}): ${clean(t.tournament_name || 'Tournament')} (${buyin}${gtd}${speed}${stack})`);
+    }
+    lines.push('');
+  }
+
+  if (Array.isArray(related) && related.length > 0) {
+    lines.push('## Related Directories', '');
+    for (const rel of related.slice(0, 15)) {
+      if (rel?.href && rel?.name) {
+        lines.push(`- [${clean(rel.name)}](https://smarter.poker${rel.href})`);
+      }
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Format Home Games Directory (/hub/home-games/in, /[state], /[state]/[city]) as structured Markdown
+ */
+export function renderHomeGamesDirectoryMarkdown({
+  title = 'Local Poker Home Games Directory',
+  description = 'Find verified private and public poker home games across the United States.',
+  canonicalUrl = 'https://smarter.poker/hub/home-games/in',
+  states = [],
+  cities = [],
+  games = [],
+} = {}) {
+  const lines = [
+    `# ${clean(title)}`,
+    '',
+    `> Source: [${clean(title)} on Smarter.Poker](${canonicalUrl})`,
+    '',
+    '## Summary',
+    clean(description),
+    '',
+  ];
+
+  if (Array.isArray(states) && states.length > 0) {
+    lines.push('## Home Games By State', '');
+    for (const st of states) {
+      const href = st.href || `/hub/home-games/in/${String(st.slug || st.code || '').toLowerCase()}`;
+      const cnt = Number(st.count ?? st.gameCount ?? 0);
+      lines.push(`- **[${clean(st.name)}](https://smarter.poker${href})**: ${cnt} Public Home ${cnt === 1 ? 'Game' : 'Games'}`);
+    }
+    lines.push('');
+  }
+
+  if (Array.isArray(cities) && cities.length > 0) {
+    lines.push('## Home Games By City', '');
+    for (const c of cities) {
+      const href = c.href || '';
+      const cnt = Number(c.count ?? c.gameCount ?? 0);
+      if (href) {
+        lines.push(`- **[${clean(c.name || c.city)}](https://smarter.poker${href})**: ${cnt} Public Home ${cnt === 1 ? 'Game' : 'Games'}`);
+      }
+    }
+    lines.push('');
+  }
+
+  if (Array.isArray(games) && games.length > 0) {
+    lines.push(`## Public Home Games (${games.length})`, '');
+    for (const g of games.slice(0, 60)) {
+      const gSlug = g.slug || g.club_code || g.id;
+      const gUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(String(gSlug))}`;
+      const loc = [clean(g.city), clean(g.state)].filter(Boolean).join(', ');
+      const stakes = clean(g.default_stakes || g.stakes || '');
+      const gameType = clean(g.default_game_type || g.game_type || '');
+      const meta = [loc, gameType, stakes].filter(Boolean).join(' | ');
+      lines.push(`- **[${clean(g.name)}](${gUrl})**${meta ? ` - ${meta}` : ''}`);
+    }
+    lines.push('');
+  }
 
   return lines.join('\n');
 }
@@ -2661,7 +2825,7 @@ export function renderRulesIndexMarkdown() {
 }
 
 export function renderRuleDetailMarkdown(slug) {
-  const rule = POKER_RULES.find((r) => r.slug === slug);
+  const rule = getRuleBySlug(slug);
   if (!rule) return null;
   const url = `https://smarter.poker/rules/${rule.slug}`;
   return [
@@ -2713,7 +2877,7 @@ export function renderGamesIndexMarkdown() {
 }
 
 export function renderGameVariantMarkdown(slug) {
-  const variant = POKER_VARIANTS.find((v) => v.slug === slug);
+  const variant = getGameVariantBySlug(slug);
   if (!variant) return null;
   const url = `https://smarter.poker/games/${variant.slug}`;
   return [
@@ -2811,7 +2975,7 @@ export function renderMarketGuidesIndexMarkdown() {
 }
 
 export function renderMarketGuideCityMarkdown(slug) {
-  const market = POKER_MARKET_GUIDES.find((m) => m.slug === slug);
+  const market = getMarketGuideBySlug(slug);
   if (!market) return null;
   const url = `https://smarter.poker/poker-rooms/guides/${market.slug}`;
   return [
@@ -4469,3 +4633,36 @@ export function renderFactsLedgerMarkdown() {
   ].join('\n');
 }
 
+
+
+export function renderVenueCompareMarkdown(venues = [], { isCustomComparison = false } = {}) {
+  const list = Array.isArray(venues) ? venues : [];
+  const names = list.map((v) => v?.name).filter(Boolean);
+  const title = isCustomComparison && names.length >= 2
+    ? `Compare Poker Rooms: ${names.join(' vs ')}`
+    : 'Compare US Poker Rooms Side By Side';
+  const lines = [
+    `# ${title}`,
+    '',
+    'Canonical URL: https://smarter.poker/hub/poker-near-me/compare',
+    '',
+    '| Poker Room | Location | Tables | Trust Score | Fee Model | Profile |',
+    '| --- | --- | --- | --- | --- | --- |',
+  ];
+  for (const v of list) {
+    const loc = [v.city, v.state].filter(Boolean).join(', ') || 'US';
+    const tables = v.poker_tables ? `${v.poker_tables}` : 'Unpublished';
+    const trust = v.trust_score ? `${v.trust_score}/5` : 'N/A';
+    const st = String(v.state || '').toUpperCase();
+    const vt = String(v.venue_type || '').toLowerCase();
+    const feeModel = st === 'TX' && (vt === 'poker_club' || vt === 'card_room')
+      ? 'Time-Charge Club'
+      : vt === 'charity'
+        ? 'Charity Room'
+        : 'Pot-Rake Room';
+    const profileUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(v.slug || v.id)}`;
+    lines.push(`| ${v.name || 'Poker Room'} | ${loc} | ${tables} | ${trust} | ${feeModel} | ${profileUrl} |`);
+  }
+  lines.push('', 'Source: Smarter.Poker Verified Poker Room Directory (https://smarter.poker)');
+  return `${lines.join('\n')}\n`;
+}

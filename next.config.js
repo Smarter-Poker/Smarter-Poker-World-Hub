@@ -1,4 +1,10 @@
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
+const {
+  getStorageCdnBaseUrl,
+  getStorageCdnHostname,
+  getStorageCdnOrigin,
+  buildPublicStorageUrl,
+} = require('./src/lib/storageUrl');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AUTH-CRITICAL FILES — BUILD-TIME EXISTENCE GUARD
@@ -426,6 +432,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           expiration: { maxEntries: 50, maxAgeSeconds: 60 * 2 }, // 2 min fallback only
         },
       },
+      // Offline-first casino floor cache for PNM schedules, series, tours, live-tables & directory snapshot
+      {
+        urlPattern: /\/(?:api\/poker\/(?:series|tours|live-tables)|data\/poker-venue-directory-snapshot\.json)/,
+        handler: 'NetworkFirst',
+        options: {
+          cacheName: 'pnm-offline-catalog',
+          networkTimeoutSeconds: 6,
+          expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 12 }, // 12h casino-basement fallback
+        },
+      },
       // Never cache auth, financial, or realtime routes
       {
         urlPattern:
@@ -818,6 +834,21 @@ const nextConfig = {
       { protocol: 'https', hostname: 'api.qrserver.com' }, // QR code generation
       { protocol: 'https', hostname: 'img.youtube.com' }, // YouTube thumbnails
       // Club Arena images now served from public/hub/club-arena/ (native)
+      ...(() => {
+        const cdnHost = getStorageCdnHostname();
+        if (!cdnHost) return [];
+        const existingHosts = new Set([
+          'kuklfnapbkmacvwxktbh.supabase.co',
+          '*.supabase.co',
+          'images.unsplash.com',
+          'smarter.poker',
+          'auth.smarter.poker',
+          '*.smarter.poker',
+          'api.qrserver.com',
+          'img.youtube.com',
+        ]);
+        return existingHosts.has(cdnHost) ? [] : [{ protocol: 'https', hostname: cdnHost }];
+      })(),
     ],
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [375, 640, 750, 828, 1080, 1200, 1920],
@@ -889,7 +920,7 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com",
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -897,15 +928,21 @@ const nextConfig = {
       // Images: self + Supabase + Google Storage + Maps static + QR + YouTube thumbs + Giphy + data URIs
       // Composed from src/lib/security/imageHosts.js, which the runtime guard
       // reads too, so the policy and what the components will render cannot drift.
-      imgSrcDirective(),
+      // Meta Pixel falls back to an image beacon on https://www.facebook.com/tr.
+      `${imgSrcDirective()} https://www.facebook.com https://alb.reddit.com`,
       // Connections: API calls to Supabase, OneSignal, Google Maps (geocode), Giphy, LiveKit
       //
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net data:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com data:",
       // Media: self + blob (audio/video playback). data: carries the inline
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
       // report-only policy on 2026-10-22; neither can reach another origin.
-      "media-src 'self' blob: data: https://*.supabase.co",
+      (() => {
+        const cdnOrigin = getStorageCdnOrigin();
+        return cdnOrigin
+          ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
+          : "media-src 'self' blob: data: https://*.supabase.co";
+      })(),
       // Workers: self + blob (service worker, workbox)
       "worker-src 'self' blob:",
       // Frames: self (needed for our own iframe modals)
@@ -1088,10 +1125,9 @@ const nextConfig = {
             key: 'X-DNS-Prefetch-Control',
             value: 'on',
           },
-          // [Phase 6.1.14] Expanded Permissions-Policy — explicitly deny features
-          // we never use. Stops ad-tech fingerprinting vectors (browsing-topics,
-          // interest-cohort) and prevents a compromised third-party script from
-          // silently tapping into sensors, USB, serial, Bluetooth, etc.
+          // Permissions-Policy lists only features browsers still recognise.
+          // bluetooth, ambient-light-sensor, browsing-topics and interest-cohort
+          // were removed because current browsers report them as unrecognised.
           {
             key: 'Permissions-Policy',
             value: [
@@ -1102,19 +1138,15 @@ const nextConfig = {
               'payment=()',
               'usb=()',
               'serial=()',
-              'bluetooth=()',
               'midi=()',
               'magnetometer=()',
               'gyroscope=()',
               'accelerometer=()',
-              'ambient-light-sensor=()',
               // YouTube embeds require autoplay, fullscreen, and PiP to function.
               // Without these origin allowances, Reels/Video Library won't play.
               'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
-              'browsing-topics=()',
-              'interest-cohort=()',
             ].join(', '),
           },
           {
@@ -1308,7 +1340,7 @@ const nextConfig = {
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
       {
-        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
+        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
         headers: [
           {
             key: 'X-Robots-Tag',
@@ -1372,6 +1404,43 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: '/.well-known/:file(mcp-registry.json|mcp.json|ai-plugin.json|ai-facts.json|agent.json)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
+          },
+        ],
+      },
+      {
+        source: '/:file(manifest.json|opensearch.xml|llms.txt|llms-full.txt)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
+          },
+        ],
+      },
+      // Edge cache high-traffic public directory hubs for faster TTFB and Googlebot crawl efficiency
+      {
+        source: '/hub/video-library',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      },
+      {
+        source: '/hub/poker-near-me/lobby',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      },
       // [Webmaster Calculator Embeds] Public poker calculators under /tools/*
       // are designed to be embedded via <iframe> on external blogs, forums,
       // cardroom websites, and educational portals (see /tools/embeds).
@@ -1392,12 +1461,29 @@ const nextConfig = {
           },
         ],
       },
+      // Embeddable Poker Near Me venue widgets (/embed/poker-venue/[slug]) allow
+      // cross-origin iframe framing while retaining hardened CSP directives.
+      {
+        source: '/embed/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: enforcedCsp.replace("frame-ancestors 'self'", "frame-ancestors 'self' https: http:"),
+          },
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: `${csp.replace("frame-ancestors 'self'", "frame-ancestors 'self' https: http:")}; ${reportingDirectives}`,
+          },
+        ],
+      },
     ];
   },
 
   // Club Arena pages are served directly from this deployment (no external proxy)
   async redirects() {
     return [
+      // Standard RSS alias -> canonical syndication feed
+      { source: '/rss.xml', destination: '/feed.xml', permanent: true },
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
       // route them cleanly into Personal Assistant Leak Finder (preserving query params).
       { source: '/hub/jarvis', destination: '/hub/personal-assistant/leaks', permanent: false },
@@ -1423,6 +1509,18 @@ const nextConfig = {
         permanent: true,
       },
       // Short-form auth URLs → canonical auth routes
+      // Older player and crew share links pointed at the homepage. A referred
+      // visitor goes straight to account creation, keeping the original query.
+      // Ordinary campaign links still open their own landing experience.
+      ...['/', '/start', '/start/signup'].flatMap(source => [
+        { key: 'ref', value: '(?:(?!0+$)[0-9]{1,9}|[Kk][Ii][Nn][Gg][Ff][Ii][Ss][Hh]|(?![Rr][Ee][Dd][Dd][Ii][Tt]-)[A-Za-z0-9]{1,16}-[A-Za-z0-9]{1,16})' },
+        { key: 'invite', value: '[A-Za-z0-9]{7,8}' },
+      ].map(({ key, value }) => ({
+        source,
+        has: [{ type: 'query', key, value }],
+        destination: '/auth/sign' + 'up',
+        permanent: false,
+      }))),
       { source: '/login', destination: '/auth/login', permanent: true },
       { source: '/auth/sign' + 'in', destination: '/auth/login', permanent: true },
       { source: '/signup', destination: '/auth/sign' + 'up', permanent: true },
@@ -1605,6 +1703,213 @@ const nextConfig = {
         destination: '/hub/video-library',
         permanent: true,
       },
+      // Additional 61 retired YouTube video watch IDs from GSC Dec 2026 404/4xx reports
+      ...[
+        '-e0LzDNXE28', '00vZjPwyTeA', '0LsnshkCkSQ', '0b5XUAlkyuc', '1ZhDk_dOCd8',
+        '2QpUn-DqNn0', '2fNVhS5ByCQ', '2hO1J1yDiF8', '4crSFFpA8Cc', '7oxoTHzxSD8',
+        '92SifNpqI7w', 'AvuPShS-aU0', 'BEDUhsBwidQ', 'C-QUUH-s8aE', 'D-5FNo0Gr50',
+        'EOoMCT7w8i4', 'EgYBH95bzcc', 'F8eRxivgaZM', 'H9LK7WvDD9U', 'IijzOOZkxcY',
+        'JUmM8LFYiy0', 'Khrwm408MWU', 'KqNW3oglGEU', 'L-IXNyFKbbk', 'Q8WZ15AY7R8',
+        'R0boH_NBVBM', 'SCQw4LWfxxo', 'UauXWPGlufk', 'UerGpwN5ikk', 'WPidXmxIr44',
+        'WXkPMwMZjgs', 'X2ATJ0P0G6E', 'YA98wr8wxfc', 'aEptR2fifgU', 'anYr45OS5vU',
+        'b0zHiXoiVs0', 'bVAQUcttRyI', 'cbOcSP2pK0E', 'dr2uwnzRKP4', 'eRG3g5qovZA',
+        'elTqjp5_LuI', 'gMDqx0ue1JM', 'jA3UCgJMpNw', 'kRNfxbSKmf0', 'ncNzAIscuSA',
+        'ng-MTMw8uv4', 'niA7P7S_7Fg', 'pO-KXF2pxlk', 'q4QVrSpTiao', 'qKWqnM186I0',
+        'r_kNXbCLxWk', 'trLmZbqlhiE', 'uLpuN3c1cIA', 'ux9TpSubTbU', 'vUB2YRXZmNQ',
+        'vdKKGrqoyKk', 'wSeftfuN7WI', 'xUcjIQTh0uw', 'y-KtGPUFC2Q', 'yWxmnwLr4UQ',
+        'ykc8nMyGFME', 'yl1zW1gO5_Q',
+      ].flatMap((id) => [
+        { source: `/hub/video-library/watch/${id}`, destination: '/hub/video-library', permanent: true },
+        { source: `/hub/video-library/watch/${id}/:slug*`, destination: '/hub/video-library', permanent: true },
+      ]),
+      // Additional legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
+      {
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study',
+        permanent: true,
+      },
+      {
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study.md',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study.md',
+        permanent: true,
+      },
+      {
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark.md',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark.md',
+        permanent: true,
+      },
+      {
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study.md',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
+        permanent: true,
+      },
+      // Retired GSC 404 series ID -> canonical Poker Series directory
+      {
+        source: '/hub/series/5001340',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/5001340.md',
+        destination: '/hub/poker-series.md',
+        permanent: true,
+      },
+      // High-intent vanity & AI-guessed entry URLs -> canonical Academy, Lingo, Felt Lab, and Rules hubs
+      {
+        source: '/poker-academy',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/academy',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/free-poker-course',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn-poker',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn/poker',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn/texas-holdem',
+        destination: '/rules/texas-holdem',
+        permanent: true,
+      },
+      {
+        source: '/learn/omaha',
+        destination: '/games/pot-limit-omaha',
+        permanent: true,
+      },
+      {
+        source: '/learn/pot-limit-omaha',
+        destination: '/games/pot-limit-omaha',
+        permanent: true,
+      },
+      {
+        source: '/poker-lingo',
+        destination: '/hub/poker-academy/lingo',
+        permanent: true,
+      },
+      {
+        source: '/poker-dictionary',
+        destination: '/hub/poker-academy/lingo',
+        permanent: true,
+      },
+      {
+        source: '/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'club-arena.smarter.poker' }],
+        destination: 'https://smarter.poker/hub/club-arena',
+        permanent: true,
+      },
+      // Retired GSC 404 reel deep-link query -> canonical Video Library (distinct path avoids Next.js query-preserving self-redirect loop)
+      {
+        source: '/hub/reels',
+        has: [{ type: 'query', key: 'id', value: '40b386e3-2af2-4f67-aa22-ff7791827b6d' }],
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      // Literal Next.js dynamic route placeholders crawled as URLs -> canonical parent directories
+      {
+        source: '/learn/board-textures/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/learn/board-textures',
+        permanent: true,
+      },
+      {
+        source: '/poker-rooms/states/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/poker-rooms/states',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-near-me/in/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-near-me/in/:s(\\[state\\]|%5[Bb]state%5[Dd])/:c(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
+        permanent: true,
+      },
+      {
+        source: '/learn/:p(\\[topic\\]|%5[Bb]topic%5[Dd])',
+        destination: '/learn',
+        permanent: true,
+      },
+      {
+        source: '/compare/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/compare',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/tours/:p(\\[code\\]|%5[Bb]code%5[Dd])',
+        destination: '/hub/poker-tours',
+        permanent: true,
+      },
+      {
+        source: '/hub/venues/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-near-me/venues',
+        permanent: true,
+      },
+      {
+        source: '/glossary/:p(\\[term\\]|%5[Bb]term%5[Dd])',
+        destination: '/glossary',
+        permanent: true,
+      },
+      {
+        source: '/hub/training/academy/:p(\\[phaseId\\]|%5[Bb]phaseId%5[Dd])/:c(\\[courseId\\]|%5[Bb]courseId%5[Dd])',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/rules/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/rules',
+        permanent: true,
+      },
+      {
+        source: '/poker-rooms/guides/:p(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/poker-rooms/guides',
+        permanent: true,
+      },
+      {
+        source: '/learn/positions/:p(\\[pos\\]|%5[Bb]pos%5[Dd])',
+        destination: '/learn/positions',
+        permanent: true,
+      },
+      {
+        source: '/hub/news/archive/:p(\\[page\\]|%5[Bb]page%5[Dd])',
+        destination: '/hub/news/archive',
+        permanent: true,
+      },
       {
         source: '/research/plo4-plo5-plo6-equity-and-variance-study.md',
         destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study.md',
@@ -1705,7 +2010,61 @@ const nextConfig = {
   },
 
   async rewrites() {
-    return {
+    /**
+     * Guarantee 100% 1:1 parity and exact precedence between HTTP
+     * `Accept: text/markdown` and `?format=md` beforeFiles rewrites.
+     *
+     * Why this exists (2026-12-03 forensic hardening): hand-maintaining a second
+     * `?format=md` list caused 55 routes to drift out of parity AND placed
+     * `/compare/:slug` ahead of `/compare/decision-matrix`, returning HTTP 404
+     * for `/compare/decision-matrix?format=md`. Generating every `?format=md`
+     * twin directly from the ordered `Accept: text/markdown` rules eliminates
+     * both drift and wildcard shadowing permanently.
+     */
+    const normalizeSourceShape = (src) => String(src || '').replace(/:[^/]+/g, ':*');
+    const isAcceptMarkdownRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'header' &&
+      String(rule.has[0]?.key || '').toLowerCase() === 'accept' &&
+      String(rule.has[0]?.value || '').includes('text/markdown');
+    const isFormatMdQueryRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'query' &&
+      rule.has[0]?.key === 'format' &&
+      rule.has[0]?.value === 'md';
+    const withFormatMdParity = (rules) => {
+      const acceptShapes = new Set(
+        rules.filter(isAcceptMarkdownRule).map((r) => normalizeSourceShape(r.source))
+      );
+      const emittedQueryShapes = new Set();
+      const out = [];
+      for (const rule of rules) {
+        if (isFormatMdQueryRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (acceptShapes.has(shape) || emittedQueryShapes.has(shape)) continue;
+          emittedQueryShapes.add(shape);
+          out.push(rule);
+          continue;
+        }
+        out.push(rule);
+        if (isAcceptMarkdownRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (!emittedQueryShapes.has(shape)) {
+            emittedQueryShapes.add(shape);
+            out.push({
+              source: rule.source,
+              has: [{ type: 'query', key: 'format', value: 'md' }],
+              destination: rule.destination,
+            });
+          }
+        }
+      }
+      return out;
+    };
+
+    const rewritesConfig = {
       // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
       // repo's public/ tree. It is published by its own repo to a static
       // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
@@ -1726,6 +2085,36 @@ const nextConfig = {
         /* [AEO Phase 35] Universal HTTP Accept: text/markdown Content Negotiation
            Routes any AI agent sending `Accept: text/markdown` on static/ISR pages
            directly to the clean Markdown renderer without touching middleware.ts. */
+        {
+          source: '/hub/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/compare',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
@@ -1937,8 +2326,18 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=daily-tournaments',
         },
         {
+          source: '/hub/daily-tournaments',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments',
+        },
+        {
           source: '/hub/events-calendar',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=events-calendar',
+        },
+        {
+          source: '/hub/events-calendar',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/discovery-markdown?slug=events-calendar',
         },
         {
@@ -1947,13 +2346,28 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=poker-tours',
         },
         {
+          source: '/hub/poker-tours',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/discovery-markdown?slug=poker-tours',
+        },
+        {
           source: '/hub/poker-series',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/discovery-markdown?slug=poker-series',
         },
         {
+          source: '/hub/poker-series',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/discovery-markdown?slug=poker-series',
+        },
+        {
           source: '/hub/poker-near-me/venues',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=venues',
+        },
+        {
+          source: '/hub/poker-near-me/venues',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/discovery-markdown?slug=venues',
         },
         {
@@ -2312,6 +2726,105 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/learn/poker-as-a-business',
         },
         {
+          source: '/rules',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/rules',
+        },
+        {
+          source: '/rules/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/rules/:slug',
+        },
+        {
+          source: '/games',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/games',
+        },
+        {
+          source: '/games/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/games/:slug',
+        },
+        {
+          source: '/glossary',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/glossary-markdown?slug=index',
+        },
+        {
+          source: '/glossary/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/glossary-markdown?slug=:slug',
+        },
+        {
+          source: '/poker-rooms/guides',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/guides',
+        },
+        {
+          source: '/poker-rooms/guides/:city',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/guides/:city',
+        },
+        {
+          source: '/poker-series/guides',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-series/guides',
+        },
+        {
+          source: '/poker-series/guides/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-series/guides/:slug',
+        },
+        {
+          source: '/tools/odds/:matchup.md',
+          destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
+        },
+        {
+          source: '/tools/odds/:matchup',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
+        },
+        {
+          source: '/tools/odds/:matchup',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
+        },
+        {
+          source: '/compare',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/compare-markdown?slug=index',
+        },
+        {
+          source: '/compare/decision-matrix',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
+        },
+        {
+          source: '/compare/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/compare-markdown?slug=:slug',
+        },
+        {
+          source: '/learn',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/learn-markdown?slug=index',
+        },
+        {
+          source: '/learn/hands',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/learn-markdown?hand=index',
+        },
+        {
+          source: '/learn/hands/:hand',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/learn-markdown?hand=:hand',
+        },
+        {
+          source: '/press',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/press',
+        },
+        {
           source: '/poker-rooms/international',
           has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/hub-tool-markdown?path=/poker-rooms/international',
@@ -2532,6 +3045,11 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/poker-rooms/first-time-guide',
         },
         {
+          source: '/poker-rooms/first-time-guide',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/first-time-guide',
+        },
+        {
           source: '/press',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/press',
@@ -2627,6 +3145,14 @@ const nextConfig = {
            host. This rewrite is where the path actually resolves. The bucket
            is public-read; writes are storage-RLS'd to the club's own staff.
            Pinned by __tests__/house-ads-hub-promotions.test.mjs. */
+        ...(getStorageCdnBaseUrl()
+          ? [
+              {
+                source: '/ad-creatives/:path*',
+                destination: buildPublicStorageUrl('ad-creatives', ':path*'),
+              },
+            ]
+          : []),
         {
           source: '/ad-creatives/:path*',
           destination:
@@ -2646,6 +3172,30 @@ const nextConfig = {
         },
         /* LLM RAW MARKDOWN INGESTION (AEO Phase 3). Allows AI agents and crawlers
            to fetch clean Markdown representations via .md URL extensions. */
+        {
+          source: '/hub/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/hub/venues/:id.md',
           destination: '/hub/venues/:id?format=md',
@@ -3579,6 +4129,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
+    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    return rewritesConfig;
   },
 };
 

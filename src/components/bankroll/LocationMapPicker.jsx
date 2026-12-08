@@ -111,13 +111,17 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
             reverseGeocode(startLat, startLng);
 
             // Force map resize after render
-            setTimeout(() => map.invalidateSize(), 100);
+            invalidateTimer = setTimeout(() => {
+                if (!cancelled && mapInstanceRef.current) map.invalidateSize();
+            }, 100);
         };
 
+        let invalidateTimer = null;
         loadMap();
 
         return () => {
             cancelled = true;
+            if (invalidateTimer) clearTimeout(invalidateTimer);
             if (mapInstanceRef.current) {
                 mapInstanceRef.current.remove();
                 mapInstanceRef.current = null;
@@ -132,7 +136,8 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                 `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
                 { headers: { 'Accept-Language': 'en' } }
             );
-            const data = await res.json();
+            if (!res.ok) throw new Error('reverse-geocode-failed');
+            const data = await res.json().catch(() => ({}));
             if (data.display_name) {
                 setAddress(data.display_name);
             }
@@ -141,7 +146,7 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
         }
     }, []);
 
-    // Forward geocode: search address → move pin
+    // Forward geocode: search address -> move pin
     const handleSearch = useCallback(async () => {
         if (!searchQuery.trim()) return;
         setIsSearching(true);
@@ -150,8 +155,9 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                 `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=1`,
                 { headers: { 'Accept-Language': 'en' } }
             );
-            const results = await res.json();
-            if (results.length > 0) {
+            if (!res.ok) return;
+            const results = await res.json().catch(() => []);
+            if (Array.isArray(results) && results.length > 0) {
                 const { lat, lon, display_name } = results[0];
                 const newLat = parseFloat(lat);
                 const newLng = parseFloat(lon);

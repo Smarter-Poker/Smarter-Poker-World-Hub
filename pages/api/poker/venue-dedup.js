@@ -115,6 +115,7 @@ export default async function handler(req, res) {
     // Find duplicates that were resolved
     const resolvedDups = Object.values(merged || {}).filter(v => v.original_names.length > 1);
     
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     res.status(200).json({
       total_venues_raw: new Set((data || []).map(t => t.venue_name)).size,
       total_venues_after_dedup: Object.keys(merged || {}).length,

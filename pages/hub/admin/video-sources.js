@@ -1,8 +1,6 @@
 import Head from 'next/head';
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-
-const UniversalHeader = dynamic(() => import('../../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 
 const COLORS = { bg: '#02070d', panel: '#071520', edge: '#1e6687', cyan: '#31d7ff',
   text: '#eaf8ff', dim: '#8fa9b7', green: '#55f5a2', gold: '#ffc857', red: '#ff647c' };

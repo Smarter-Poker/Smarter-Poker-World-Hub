@@ -1,0 +1,127 @@
+import React from 'react';
+import Link from 'next/link';
+import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
+
+/**
+ * Sticky thumb-friendly mobile action bar for venue detail pages.
+ * Keeps Save Venue in the single hero deck action while surfacing Directions,
+ * Ride Share, Call Floor For Waitlist, Log Session, and Report Issue at the bottom of mobile viewports.
+ */
+export default function VenueMobileActionBar({
+  venue,
+  locationConflict = false,
+  onReportProblem,
+}) {
+  if (!venue) return null;
+  const navLinks = !locationConflict ? buildVenueNavigationLinks(venue) : null;
+  const phoneDigits = venue.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
+  const hasValidPhone = phoneDigits.replace(/\D/g, '').length >= 7;
+  const bankrollHref = venue.name
+    ? `/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(venue.id || '')}&venue_name=${encodeURIComponent(venue.name)}`
+    : null;
+
+  return (
+    <nav
+      className="venue-mobile-sticky-bar"
+      aria-label="Quick Venue Actions"
+      data-testid="venue-mobile-action-bar"
+    >
+      {navLinks?.googleMaps && (
+        <a
+          href={navLinks.googleMaps}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="venue-mobile-sticky-btn venue-mobile-sticky-btn--primary"
+          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' })}
+        >
+          Directions
+        </a>
+      )}
+      {(navLinks?.uber || navLinks?.lyft) && (
+        <a
+          href={navLinks.uber || navLinks.lyft}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="venue-mobile-sticky-btn"
+          aria-label="Request Ride To Room"
+          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: navLinks.uber ? 'uber' : 'lyft' })}
+        >
+          {navLinks.uber ? 'Uber' : 'Lyft'}
+        </a>
+      )}
+      {hasValidPhone && (
+        <a
+          href={`tel:${phoneDigits}`}
+          className="venue-mobile-sticky-btn"
+          title="Call Poker Floor For Live Waitlist Call-In"
+          data-testid="call-waitlist-btn"
+          onClick={() => trackPnmAttribution('call_waitlist', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'call_waitlist' })}
+        >
+          Call Waitlist
+        </a>
+      )}
+      {bankrollHref && (
+        <Link href={bankrollHref} className="venue-mobile-sticky-btn" onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'cash' })}>
+          Log Session
+        </Link>
+      )}
+      {typeof onReportProblem === 'function' && (
+        <button
+          type="button"
+          className="venue-mobile-sticky-btn"
+          onClick={onReportProblem}
+        >
+          Report Issue
+        </button>
+      )}
+
+      <style jsx>{`
+        .venue-mobile-sticky-bar {
+          display: none;
+        }
+        @media (max-width: 768px) {
+          .venue-mobile-sticky-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 95;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+            background: rgba(10, 15, 28, 0.96);
+            border-top: 1px solid rgba(148, 163, 184, 0.22);
+            backdrop-filter: blur(12px);
+          }
+          .venue-mobile-sticky-btn {
+            flex: 1 1 auto;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            background: rgba(30, 41, 59, 0.85);
+            color: #f8fafc;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            text-align: center;
+            cursor: pointer;
+            white-space: nowrap;
+          }
+          .venue-mobile-sticky-btn--primary {
+            background: #2563eb;
+            border-color: #3b82f6;
+            color: #ffffff;
+          }
+        }
+      `}</style>
+    </nav>
+  );
+}

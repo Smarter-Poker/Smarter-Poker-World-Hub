@@ -43,12 +43,31 @@ export default function MapTabPanel({
     setIframeModal,
     openVenueModal,
 }) {
+    const boundsFilter = mapFilters?.mapBounds || null;
+    const setBoundsFilter = (bounds) => {
+        if (typeof setMapFilters === 'function') {
+            setMapFilters((prev) => ({ ...prev, mapBounds: bounds || null }));
+        }
+    };
     // Apply map-specific filter chips:
     // Tours are MTTs — they survive cash-game chip filter, but NOT cash/stakes-only map chips.
     // PERF: memoized — an unmemoized chain handed VenueMap a fresh array identity on every
     // render, which tore down and rebuilt every marker (and slammed shut any open popup).
     const filteredVenues = React.useMemo(() => {
         let list = Array.isArray(allVenuesForMap) ? allVenuesForMap : [];
+        if (boundsFilter) {
+            list = list.filter((v) => {
+                const lat = Number(v?.latitude);
+                const lng = Number(v?.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+                return (
+                    lat >= boundsFilter.south &&
+                    lat <= boundsFilter.north &&
+                    lng >= boundsFilter.west &&
+                    lng <= boundsFilter.east
+                );
+            });
+        }
         if (mapFilters.cashGames) {
             // Cash games chip: exclude tour stops (they have no cash tables).
             // `games_offered` is the cash signal used everywhere else in the app (see the
@@ -76,16 +95,19 @@ export default function MapTabPanel({
             list = list.filter(v => isTour(v) || (v.trust_score || 0) >= 4.0);
         }
         return list;
-    }, [allVenuesForMap, mapFilters]);
+    }, [allVenuesForMap, mapFilters, boundsFilter]);
 
     // (Sidebar filters are now applied upstream in poker-near-me.js to keep feeds in sync)
 
     const toggleMapFilter = (key) => {
         setMapFilters(prev => ({ ...prev, [key]: !prev[key] }));
     };
-    const activeMapFilterCount = MAP_FILTER_OPTIONS.filter(([key]) => mapFilters[key]).length;
+    const activeMapFilterCount = MAP_FILTER_OPTIONS.filter(([key]) => mapFilters[key]).length + (boundsFilter ? 1 : 0);
     const resetMapFilters = () => {
-        setMapFilters(Object.fromEntries(MAP_FILTER_OPTIONS.map(([key]) => [key, false])));
+        setMapFilters({
+            ...Object.fromEntries(MAP_FILTER_OPTIONS.map(([key]) => [key, false])),
+            mapBounds: null,
+        });
     };
 
     return (
@@ -112,27 +134,36 @@ export default function MapTabPanel({
                             centerLocation={mapCenter}
                             fullHeight
                             onVenueClick={onMapVenueClick}
+                            onSearchBounds={setBoundsFilter}
                             radiusMiles={filters.radius}
                             mapEyebrow="National discovery grid"
                             mapTitle="Poker Discovery Map"
-                            mapDetail={`${filteredVenues.length} filtered locations · drag to explore the country`}
+                            mapDetail={boundsFilter
+                                ? `${filteredVenues.length} venues in selected map area`
+                                : `${filteredVenues.length} filtered locations · drag to explore the country`}
                             mapControls={(
                                 <>
+                                    {boundsFilter && (
+                                        <button
+                                            type="button"
+                                            className="pnm-map-recenter-control"
+                                            onClick={() => setBoundsFilter(null)}
+                                            aria-label="Clear map area filter"
+                                        >
+                                            Clear Area
+                                        </button>
+                                    )}
                                     <label className="pnm-map-radius-control">
                                         <span>Radius</span>
                                         <select
                                             aria-label="Map search radius"
-                                            value={filters.radius}
-                                            onChange={e => setFilters(p => ({ ...p, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) }))}
+                                            value={Math.min(Number(filters.radius) || 100, 150)}
+                                            onChange={e => setFilters(p => ({ ...p, radius: Math.min(Number(e.target.value) || 100, 150) }))}
                                         >
                                             <option value={25}>25 Mi</option>
                                             <option value={50}>50 Mi</option>
                                             <option value={100}>100 Mi</option>
                                             <option value={150}>150 Mi</option>
-                                            <option value={200}>200 Mi</option>
-                                            <option value={250}>250 Mi</option>
-                                            <option value={500}>500 Mi</option>
-                                            <option value="Any">Any</option>
                                         </select>
                                     </label>
                                     {requestGpsLocation && (

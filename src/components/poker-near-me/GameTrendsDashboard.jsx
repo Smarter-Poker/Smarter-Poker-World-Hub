@@ -148,7 +148,7 @@ export default function GameTrendsDashboard() {
           borderRadius: 2, padding: '8px 12px', marginBottom: 12, fontSize: 12,
           color: '#bfe6ff',
         }}>
-          Historical Comparison Is Not Yet Available Under The Verified Data Contract.
+          Historical Comparison Will Appear Once Multi-Day Table History Accumulates.
         </div>
       )}
 

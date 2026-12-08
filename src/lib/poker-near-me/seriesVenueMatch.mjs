@@ -13,7 +13,8 @@
  * name never matches: every string contains '', and that once listed 22
  * unrelated series on every room page. Two different states never match.
  */
-import { normalizeVenueName } from './venueMatching.js';
+import { normalizeForMatch, normalizeVenueName, resolveVenueName } from './venueMatching.js';
+export { normalizeForMatch, normalizeVenueName, resolveVenueName };
 
 const MIN_KEY_LENGTH = 4;
 

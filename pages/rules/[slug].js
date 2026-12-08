@@ -47,7 +47,9 @@ export async function getStaticProps({ params }) {
 
   const peerRules = POKER_RULES.filter(
     (r) => r.category === rule.category && r.slug !== rule.slug
-  ).slice(0, 5);
+  )
+    .slice(0, 5)
+    .map(({ slug, title }) => ({ slug, title }));
 
   // A ruling links a glossary term only when /glossary/<slug> exists. The
   // rules named terms the glossary never defined (club-arena, side-pot,
@@ -192,7 +194,7 @@ function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
             <div style={styles.badgeRow}>
               <span style={styles.primaryBadge}>{rule.tdaRef}</span>
               <span style={styles.cyanBadge}>{rule.category}</span>
-              <a href={mdPath} style={styles.mdBadge}>
+              <a href={mdPath} rel="nofollow" style={styles.mdBadge}>
                 RAW MARKDOWN ({mdPath})
               </a>
             </div>
@@ -489,6 +491,31 @@ function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
               >
                 Open {bridge.toolLabel} Free
               </Link>
+              <Link
+                href={bridge.academyHref || '/hub/poker-academy'}
+                data-testid="concept-bridge-academy-link"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '10px 16px',
+                  background: 'rgba(16, 185, 129, 0.14)',
+                  border: '1px solid rgba(74, 222, 128, 0.45)',
+                  borderRadius: 0,
+                  color: '#86efac',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                  textAlign: 'center',
+                  textDecoration: 'none',
+                  whiteSpace: 'normal',
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                Free Course: {bridge.academyLabel || 'Zero-To-Hero Poker Academy'}
+              </Link>
               <button
                 type="button"
                 data-testid="concept-bridge-signup-cta"
@@ -653,7 +680,7 @@ function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
             <Link href={RULES_BASE_PATH} style={styles.backBtn}>
               Back To All 30 Official Poker Rules &amp; Floor Rulings
             </Link>
-            <a href="/rules.md" style={styles.rawIndexLink}>
+            <a href="/rules.md" rel="nofollow" style={styles.rawIndexLink}>
               View Complete {'/rules.md'} Specification
             </a>
           </div>

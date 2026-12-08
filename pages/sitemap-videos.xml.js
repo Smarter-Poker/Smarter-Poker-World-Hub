@@ -15,10 +15,44 @@
  * time the file was generated (AEO phase 1 rule in pages/sitemap.xml.js).
  */
 import { BLOCKED_VIDEO_LIBRARY_IDS, isVideoLibraryVideoAllowed } from '../src/lib/videoLibraryAvailability';
+import { RETIRED_VIDEO_WATCH_IDS } from '../src/config/retiredVideoWatchRedirects';
 import { VIDEO_LIBRARY_POKER_TYPES, isCuratedFeedVideo, mixedContentFilter } from '../src/lib/videoLibraryCuration.mjs';
+
+const RETIRED_VIDEO_WATCH_ID_SET = new Set(RETIRED_VIDEO_WATCH_IDS);
 import { VIDEO_ROW_FIELDS, normaliseVideoRow, videoSitemapEntry } from '../src/lib/videoLibraryWatch.mjs';
 import { getVideoChannel } from '../src/lib/videoLibraryCards';
-import { sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';
+import { sendSitemapXmlResponse, escapeXml } from '../src/lib/seo/sitemapBuilders.mjs';
+import { listAllAcademyClips } from '../src/content/academy/videoSchema.js';
+
+function buildAcademyFirstPartyVideoEntries(origin = 'https://smarter.poker') {
+    const clips = listAllAcademyClips(origin);
+    const byLoc = new Map();
+    for (const clip of clips) {
+        if (!byLoc.has(clip.loc)) byLoc.set(clip.loc, []);
+        byLoc.get(clip.loc).push(clip);
+    }
+    const entries = [];
+    for (const [loc, locClips] of byLoc.entries()) {
+        const videoBlocks = locClips.map(clip => `    <video:video>
+      <video:thumbnail_loc>${escapeXml(clip.thumbnailLoc)}</video:thumbnail_loc>
+      <video:title>${escapeXml(clip.title)}</video:title>
+      <video:description>${escapeXml(clip.description)}</video:description>
+      <video:content_loc>${escapeXml(clip.contentLoc)}</video:content_loc>
+      <video:duration>${clip.seconds}</video:duration>
+      <video:publication_date>${escapeXml(clip.uploadDate)}</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+      <video:requires_subscription>no</video:requires_subscription>
+      <video:live>no</video:live>
+      <video:uploader info="${escapeXml(origin)}">Smarter.Poker Academy</video:uploader>
+    </video:video>`).join('\n');
+        entries.push(`  <url>
+    <loc>${escapeXml(loc)}</loc>
+    <lastmod>2026-12-07</lastmod>
+${videoBlocks}
+  </url>`);
+    }
+    return entries.join('\n');
+}
 
 const PAGE_SIZE = 1000;
 // Google accepts 50,000 entries per sitemap file; stop well before it.
@@ -52,7 +86,7 @@ async function fetchPokerVideos() {
     return rows
         .map(normaliseVideoRow)
         .filter(video => {
-            if (!video?.videoId || seen.has(video.videoId)) return false;
+            if (!video?.videoId || seen.has(video.videoId) || RETIRED_VIDEO_WATCH_ID_SET.has(video.videoId)) return false;
             if (!isVideoLibraryVideoAllowed(video) || !isCuratedFeedVideo(video)) return false;
             seen.add(video.videoId);
             return true;
@@ -60,10 +94,13 @@ async function fetchPokerVideos() {
 }
 
 function buildVideoSitemapXml(videos) {
+    const academyEntries = buildAcademyFirstPartyVideoEntries('https://smarter.poker');
+    const catalogEntries = videos.map(video => videoSitemapEntry(video, getVideoChannel(video).name)).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
-${videos.map(video => videoSitemapEntry(video, getVideoChannel(video).name)).join('\n')}
+${academyEntries}
+${catalogEntries}
 </urlset>`;
 }
 
@@ -71,9 +108,9 @@ export async function getServerSideProps({ req, res }) {
     try {
         const videos = await fetchPokerVideos();
         res.setHeader('Content-Type', 'text/xml');
-        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+        res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
         sendSitemapXmlResponse(req, res, buildVideoSitemapXml(videos), {
-            cacheControl: 'public, s-maxage=300, stale-while-revalidate=1800',
+            cacheControl: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
         });
         return { props: {} };
     } catch (error) {

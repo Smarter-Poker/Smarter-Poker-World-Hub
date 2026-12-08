@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import TriviaFormulaPill from './TriviaFormulaPill';
+import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { TriviaGlassAction } from './console/TriviaConsole';
+import { useAvatar } from '../../contexts/AvatarContext';
 import { authedFetch } from '../../lib/authUtils';
 import { resolveTrainingSpotForCategory } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import {
+    buildStudyMissDrillHref,
+    loadStudyBookmarks,
+    saveStudyBookmarks,
+    toggleStudyBookmark,
+} from '../../lib/trivia/studySpacedRepetition.mjs';
+import { buildSpoilerFreeSpotShareText } from '../../lib/trivia/referralAttribution.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
+import { buildPvpCategoryBreakdown } from './pvp/pvpModel.mjs';
 import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
 
 export default function PostSettlementReviewDrawer({
@@ -13,12 +24,44 @@ export default function PostSettlementReviewDrawer({
     sessionId,
     title = 'Post-Settlement Question Review',
 }) {
+    const { user } = useAvatar();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [lockedMessage, setLockedMessage] = useState('');
     const [review, setReview] = useState(null);
+    const [bookmarks, setBookmarks] = useState([]);
+    const [copiedSpotId, setCopiedSpotId] = useState('');
     const requestIdRef = useRef(0);
     const activeControllerRef = useRef(null);
+
+    useEffect(() => {
+        if (!user?.id || !open) {
+            if (!user?.id) setBookmarks([]);
+            return;
+        }
+        setBookmarks(loadStudyBookmarks(user.id));
+    }, [open, user?.id]);
+
+    const bookmarkedIdSet = useMemo(
+        () => new Set(bookmarks.map((entry) => entry.questionId)),
+        [bookmarks],
+    );
+
+    const handleToggleBookmark = useCallback((item) => {
+        if (!user?.id || !item?.questionId) return;
+        setBookmarks((prev) => {
+            const { items: next } = toggleStudyBookmark(prev, {
+                questionId: item.questionId,
+                question: item.question,
+                options: item.options,
+                correctIndex: item.correctIndex,
+                category: item.category,
+                explanation: item.explanation,
+            });
+            saveStudyBookmarks(user.id, next);
+            return next;
+        });
+    }, [user?.id]);
 
     useEffect(() => {
         activeControllerRef.current?.abort();
@@ -48,6 +91,11 @@ export default function PostSettlementReviewDrawer({
             );
             const payload = await response.json().catch(() => ({}));
             if (signal?.aborted || requestIdRef.current !== requestId) return;
+            if (response.status === 409 && payload?.error === 'review_not_available_until_round_closes') {
+                setReview(null);
+                setLockedMessage('Question Review Unlocks When This Round Closes For Every Match.');
+                return;
+            }
             if (response.status === 409 && payload?.error === 'review_not_available_before_settlement') {
                 setReview(null);
                 setLockedMessage('Question Review Unlocks Automatically After Your Match Or Round Settles.');
@@ -89,6 +137,15 @@ export default function PostSettlementReviewDrawer({
     }, [open, sessionId, triggerLoadReview]);
 
     const items = Array.isArray(review?.items) ? review.items : [];
+    const categoryBreakdown = useMemo(() => buildPvpCategoryBreakdown(items), [items]);
+    const weakestCategory = categoryBreakdown[0] || null;
+    const missedCount = useMemo(
+        () => items.filter((item) => !item?.wasCorrect).length,
+        [items],
+    );
+    const studyDrillHref = weakestCategory
+        ? buildStudyMissDrillHref(weakestCategory.category, { autoDrill: true })
+        : '/hub/trivia/study?drill=1';
 
     return (
         <TriviaConsoleDialog
@@ -123,6 +180,70 @@ export default function PostSettlementReviewDrawer({
 
                 {!loading && !lockedMessage && !error && items.length === 0 ? (
                     <p className="trivia-console-copy tc-ink--muted">No Settled Questions Found For This Session.</p>
+                ) : null}
+
+                {!loading && !lockedMessage && !error && weakestCategory ? (
+                    <section
+                        data-review-weakest-spot="true"
+                        aria-label="Train Your Weakest Spot"
+                        style={{
+                            border: '1px solid #86daff',
+                            borderRadius: '8px',
+                            background: '#0a1829',
+                            padding: '12px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className="tc-label">Train Your Weakest Spot</span>
+                            <strong className={weakestCategory.accuracyPct >= 75 ? 'tc-ink--green' : weakestCategory.accuracyPct >= 50 ? 'tc-ink--blue' : 'tc-ink--red'}>
+                                {weakestCategory.label}: {weakestCategory.correct} Of {weakestCategory.total} ({weakestCategory.accuracyPct}%)
+                            </strong>
+                        </div>
+                        <p style={{ margin: 0, color: '#bdd0e2', fontSize: '13px' }}>
+                            {missedCount > 0
+                                ? `Launch A Zero-Cost Study Miss Drill For ${weakestCategory.label} Or Open ${weakestCategory.trainingLabel}.`
+                                : `Sharpen ${weakestCategory.label} With Your Study Deck Or Open ${weakestCategory.trainingLabel}.`}
+                        </p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            <Link
+                                href={studyDrillHref}
+                                className="tc-word tc-ink--blue"
+                                data-review-drill-misses="true"
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #86daff',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#f2f7ff',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Drill Missed Questions
+                            </Link>
+                            <Link
+                                href={weakestCategory.trainingHref}
+                                className="tc-word tc-ink--blue"
+                                data-review-train-spot="true"
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #445e77',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#86daff',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Train This Spot: {weakestCategory.trainingLabel}
+                            </Link>
+                        </div>
+                    </section>
                 ) : null}
 
                 {!loading && !lockedMessage && !error && items.map((item) => {
@@ -174,9 +295,93 @@ export default function PostSettlementReviewDrawer({
                                 })}
                             </ul>
                             {item.explanation ? (
-                                <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
+                                <>
+                                    <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
+                                    <TriviaFormulaPill
+                                        question={item.question || ''}
+                                        explanation={item.explanation}
+                                        category={item.category || ''}
+                                    />
+                                </>
                             ) : null}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                            {(() => {
+                                const spot = getTrainingSpotForCategory(item.category);
+                                return spot?.href ? (
+                                    <div>
+                                        <a
+                                            href={`${spot.href}?source=trivia_review&leak=${encodeURIComponent(item.category || 'gto_scenarios')}`}
+                                            data-review-gto-deep-link="true"
+                                            className="tc-word tc-ink--cyan"
+                                            style={{
+                                                minHeight: '44px',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                fontSize: '13px',
+                                                fontWeight: 700,
+                                                textDecoration: 'underline',
+                                            }}
+                                        >
+                                            {`Practice This Spot In GTO Training (${spot.label})`}
+                                        </a>
+                                    </div>
+                                ) : null;
+                            })()}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                    {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (
+                                        <button
+                                            type="button"
+                                            className={`tc-word ${bookmarkedIdSet.has(item.questionId) ? 'tc-ink--green' : 'tc-ink--silver'}`}
+                                            data-bookmark-question="true"
+                                            aria-pressed={bookmarkedIdSet.has(item.questionId)}
+                                            onClick={() => handleToggleBookmark(item)}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '0 10px',
+                                                border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
+                                                borderRadius: '6px',
+                                                background: '#0a1829',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            {bookmarkedIdSet.has(item.questionId) ? 'Saved In Study Deck' : 'Save To Study Deck'}
+                                        </button>
+                                    ) : null}
+                                    {Array.isArray(item.options) && item.options.length >= 2 ? (
+                                        <button
+                                            type="button"
+                                            className="tc-word tc-ink--blue"
+                                            data-share-poker-spot="true"
+                                            onClick={async () => {
+                                                const text = buildSpoilerFreeSpotShareText({
+                                                    question: item.question,
+                                                    options: item.options,
+                                                    categoryLabel: spot.categoryLabel || 'Poker Trivia',
+                                                });
+                                                if (!text) return;
+                                                try {
+                                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                        await navigator.clipboard.writeText(text);
+                                                        setCopiedSpotId(item.questionId || String(item.position ?? ''));
+                                                        window.setTimeout(() => setCopiedSpotId(''), 2200);
+                                                    }
+                                                } catch (_err) {
+                                                    setCopiedSpotId('');
+                                                }
+                                            }}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '0 10px',
+                                                border: '1px solid #445e77',
+                                                borderRadius: '6px',
+                                                background: '#050607',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
+                                        </button>
+                                    ) : null}
+                                </div>
                                 <Link
                                     href={spot.href}
                                     className="tc-word tc-ink--blue"

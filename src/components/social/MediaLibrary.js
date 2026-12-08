@@ -327,7 +327,7 @@ export function MediaLibrary({
                 // Upload to storage
                 const { error: uploadError } = await supabase.storage
                     .from('user-media')
-                    .upload(storagePath, file);
+                    .upload(storagePath, file, { cacheControl: '31536000' });
 
                 if (uploadError) throw uploadError;
 

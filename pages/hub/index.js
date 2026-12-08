@@ -17,7 +17,7 @@ const HUB_SCHEMA = hubCollectionSchema({
     path: '/hub',
     name: 'Smarter.Poker Hub',
     description:
-        'Every Smarter.Poker Product In One Place: GTO Training, Private Clubs In Poker Arena, Club Commander Room Management, Poker Near Me, Home Games And The Bankroll Manager.',
+        'Every Smarter.Poker Product In One Place: Poker Academy, GTO Training, Private Clubs In Poker Arena, Club Commander Room Management, Poker Near Me, Home Games And The Bankroll Manager.',
     trail: [['Hub', '/hub']],
 });
 import dynamic from 'next/dynamic';
@@ -193,7 +193,7 @@ export default function HubPage() {
         <>
             <SEOHead
                 title="Poker Hub: Training, Clubs And Live Games"
-                description="Smarter.Poker World Hub: Free GTO Training, Private Clubs In Poker Arena, Poker Near Me, Home Games, Bankroll Tracking, Trivia And Poker News."
+                description="Smarter.Poker World Hub: Free Poker Academy, GTO Training, Private Clubs In Poker Arena, Poker Near Me, Home Games, Bankroll Tracking, Trivia And Poker News."
                 canonical="/hub"
                 jsonLd={HUB_SCHEMA}
             />

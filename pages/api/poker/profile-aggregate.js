@@ -3,6 +3,10 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { computeCheckinBadges } from '../../../src/lib/poker-near-me/checkinBadges.mjs';
+import {
+    POKER_SERIES_ROUTE_ID_OFFSET,
+    fromPokerSeriesRouteId,
+} from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 const { applyCors } = require('../../../src/lib/cors');
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -25,11 +29,15 @@ export default async function handler(req, res) {
 
     const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
     const user_id = safeQ(req.query.user_id);
-    const social_id = safeQ(req.query.social_id) || user_id;
+    const requestedSocialId = safeQ(req.query.social_id);
 
     if (!user_id || !UUID_RE.test(user_id)) {
         return res.status(400).json({ success: false, error: 'Valid user_id required' });
     }
+    if (requestedSocialId && (!UUID_RE.test(requestedSocialId) || requestedSocialId !== user_id)) {
+        return res.status(403).json({ success: false, error: 'Not authorized to query another social_id' });
+    }
+    const social_id = user_id;
 
     try {
         const token = req.headers.authorization?.replace('Bearer ', '');
@@ -206,8 +214,10 @@ export default async function handler(req, res) {
 
         // Compute Badges (one definition, shared with /api/poker/checkins/badges:
         // src/lib/poker-near-me/checkinBadges.mjs)
+        // NOTE: Do NOT attach nextBadge as a property on the `badges` Array —
+        // JSON.stringify silently drops non-index properties on arrays! Emit
+        // `nextBadge` as a first-class top-level field in the JSON payload below.
         const { badges, nextBadge } = computeCheckinBadges({ total, maxAtOneVenue, uniqueVenues, uniqueStates, longestStreak });
-        if (nextBadge) badges._nextBadge = nextBadge;
 
         // Compute Heatmap
         const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
@@ -271,11 +281,22 @@ export default async function handler(req, res) {
                 .map(f => parseInt(f.page_id, 10)).filter(n => !isNaN(n) && n > 0)
         )];
         if (seriesFollowIds.length > 0) {
-            const { data: rows } = await getSupabase()
-                .from('tournament_series')
-                .select('id, name, city, state')
-                .in('id', seriesFollowIds);
-            (rows || []).forEach(r => { detailsById.series[String(r.id)] = r; });
+            const legacySeriesIds = seriesFollowIds.filter(id => id <= POKER_SERIES_ROUTE_ID_OFFSET);
+            const pokerSeriesRouteIds = seriesFollowIds.filter(id => id > POKER_SERIES_ROUTE_ID_OFFSET);
+            const pokerSeriesDbIds = pokerSeriesRouteIds.map(id => fromPokerSeriesRouteId(id)).filter(Boolean);
+            const [legacyRes, pokerRes] = await Promise.all([
+                legacySeriesIds.length > 0
+                    ? getSupabase().from('tournament_series').select('id, name, city, state').in('id', legacySeriesIds.slice(0, 100))
+                    : Promise.resolve({ data: [] }),
+                pokerSeriesDbIds.length > 0
+                    ? getSupabase().from('poker_series').select('id, series_name, city, state').in('id', pokerSeriesDbIds.slice(0, 100))
+                    : Promise.resolve({ data: [] }),
+            ]);
+            (legacyRes.data || []).forEach(r => { detailsById.series[String(r.id)] = r; });
+            (pokerRes.data || []).forEach(r => {
+                const routeId = Number(r.id) + POKER_SERIES_ROUTE_ID_OFFSET;
+                detailsById.series[String(routeId)] = { id: routeId, name: r.series_name, city: r.city, state: r.state };
+            });
         }
 
         // page_type 'tour' is deliberately not hydrated: there is no `tours`
@@ -294,7 +315,8 @@ export default async function handler(req, res) {
             checkins: enrichedCheckins,
             following: followingParsed,
             streak: { currentStreak, longestStreak, totalCheckins: total },
-            badges: badges, // Note: _nextBadge is attached
+            badges: badges,
+            nextBadge: nextBadge || null,
             stats: { totalCheckins: total, uniqueVenues, uniqueStates, avgPerWeek, favoriteVenue },
             heatmap,
             shareStreak: shareStreak ? { streak_days: shareStreak.streak_days, is_active: shareStreak.is_active } : null

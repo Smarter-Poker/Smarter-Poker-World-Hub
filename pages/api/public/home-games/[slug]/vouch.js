@@ -55,6 +55,7 @@ async function resolvePage(slug) {
 }
 
 export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
         const method = (req.method || 'GET').toUpperCase();
         const limit = method === 'GET' ? LIMITS.read : LIMITS.write;
@@ -70,7 +71,7 @@ export default async function handler(req, res) {
         if (!slug) return res.status(400).json({ success: false, error: 'slug required' });
 
         const page = await resolvePage(slug);
-        if (!page) return res.status(404).json({ success: false, error: 'Home game not found' });
+        if (!page || page.is_public !== true) return res.status(404).json({ success: false, error: 'Home game not found' });
         if (!page.linked_entity_id) return res.status(400).json({ success: false, error: 'Home game not fully initialized' });
 
         const supabase = getSupabase();
@@ -79,12 +80,16 @@ export default async function handler(req, res) {
         if (method === 'GET') {
             const user = await resolveUser(req);
 
-            // Fetch the group's vouch_count
-            const { data: group } = await supabase
+            // Fetch the group's vouch_count + visibility flags so private/inactive groups stay hidden
+            const { data: group, error: groupErr } = await supabase
                 .from('commander_home_groups')
-                .select('vouch_count, quality_score, vitality_score')
+                .select('vouch_count, quality_score, vitality_score, is_private, is_active')
                 .eq('id', page.linked_entity_id)
                 .maybeSingle();
+            if (groupErr) throw groupErr;
+            if (!group || group.is_private === true || group.is_active === false) {
+                return res.status(404).json({ success: false, error: 'Home game not found' });
+            }
 
             // Fetch recent vouches
             const { data: vouches } = await supabase
@@ -97,10 +102,11 @@ export default async function handler(req, res) {
             // Fetch profiles for the vouchers
             let profiles = [];
             if (vouches && vouches.length > 0) {
-                const userIds = vouches.map(v => v.user_id);
+                const userIds = vouches.map(v => v.user_id).filter(Boolean).slice(0, 50);
                 const { data: pData } = await supabase
                     .from('profiles')
                     .select('id, display_name, username, avatar_url')
+                    // in-list: bounded max 50 voucher IDs
                     .in('id', userIds);
                 if (pData) profiles = pData;
             }
@@ -172,11 +178,11 @@ export default async function handler(req, res) {
             //      'pending' and 'banned' do NOT count).
             const { data: groupRow, error: groupErr } = await supabase
                 .from('commander_home_groups')
-                .select('id, owner_id')
+                .select('id, owner_id, is_private, is_active')
                 .eq('id', page.linked_entity_id)
                 .maybeSingle();
             if (groupErr) throw groupErr;
-            if (!groupRow) {
+            if (!groupRow || groupRow.is_private === true || groupRow.is_active === false) {
                 return res.status(404).json({ success: false, error: 'Home game not found' });
             }
 

@@ -1,0 +1,711 @@
+/**
+ * /admin/academy-analytics - Poker Academy Operator Analytics Console
+ * ===========================================================================
+ * Displays zero-PII Poker Academy funnel telemetry, Phase 1-5 drop-off,
+ * top courses, interactive lab breakdowns, and recent signed Friend Duels.
+ * ===========================================================================
+ */
+
+import React, { useCallback, useEffect, useState } from 'react';
+import Head from 'next/head';
+import Link from 'next/link';
+import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+import { countLabel } from '../../src/lib/format/countLabel.mjs';
+import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
+
+const DAY_RANGES = [7, 30, 90];
+
+function formatDateTime(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function formatResultSummary(resultsObj) {
+  if (!resultsObj || typeof resultsObj !== 'object') return '-';
+  const entries = Object.entries(resultsObj);
+  if (!entries.length) return '-';
+  return entries
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .slice(0, 4)
+    .map(([key, count]) => `${key}: ${Number(count).toLocaleString('en-US')}`)
+    .join(' · ');
+}
+
+export default function AdminAcademyAnalyticsPage() {
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [error, setError] = useState(null);
+
+  const loadAnalytics = useCallback(async (selectedDays) => {
+    const token = getAccessToken();
+    if (!token) {
+      setAuthRequired(true);
+      setLoading(false);
+      setError(null);
+      setData(null);
+      return;
+    }
+
+    setLoading(true);
+    setAuthRequired(false);
+    setError(null);
+
+    try {
+      const res = await authedFetch(
+        `/api/admin/academy-analytics?days=${encodeURIComponent(selectedDays)}`
+      );
+
+      if (res.status === 401) {
+        setAuthRequired(true);
+        setData(null);
+        setLoading(false);
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || `HTTP ${res.status}`);
+        setData(null);
+      } else {
+        setData(json);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable To Load Poker Academy Analytics');
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAnalytics(days);
+  }, [days, loadAnalytics]);
+
+  const kpis = data?.kpis || {
+    totalEvents: 0,
+    lessonViews: 0,
+    lessonCompletions: 0,
+    placementStarts: 0,
+    placementCompletions: 0,
+    labRuns: 0,
+    duelCreatedCount: 0,
+    duelRematchCount: 0,
+    duelConversionPct: 0,
+  };
+
+  const placementRatePct =
+    kpis.placementStarts > 0
+      ? Math.round((kpis.placementCompletions / kpis.placementStarts) * 1000) / 10
+      : 0;
+
+  const phaseDropoff = Array.isArray(data?.phaseDropoff) ? data.phaseDropoff : [];
+  const maxPhaseTotal = Math.max(
+    1,
+    ...phaseDropoff.map((p) => Number(p.totalEvents || 0))
+  );
+  const topCourses = Array.isArray(data?.topCourses) ? data.topCourses : [];
+  const topLabs = Array.isArray(data?.topLabs) ? data.topLabs : [];
+  const recentDuels = Array.isArray(data?.recentDuels) ? data.recentDuels : [];
+  const warnings = Array.isArray(data?.warnings) ? data.warnings : [];
+
+  return (
+    <>
+      <Head>
+        <title>Poker Academy Analytics - Smarter.Poker Operator Console</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Head>
+
+      <main className={consoleStyles.surface} style={S.page}>
+        <header style={S.header}>
+          <div>
+            <div style={S.eyebrow}>SMARTER.POKER OPERATOR CONSOLE</div>
+            <h1 style={S.h1}>Poker Academy Analytics</h1>
+            <p style={S.subtitle}>
+              Zero-PII Funnel Telemetry, Phase Drop-Off, Lab Activity &amp; Signed Friend Duels
+              {data?.generatedAt ? ` · Updated ${formatDateTime(data.generatedAt)}` : ''}
+            </p>
+            <div style={S.navLinks}>
+              <Link href="/admin/auth-health" style={S.link}>
+                Auth Health
+              </Link>
+              <span style={S.dot}>·</span>
+              <Link href="/admin/venue-reports" style={S.link}>
+                Venue Reports
+              </Link>
+              <span style={S.dot}>·</span>
+              <Link href="/hub/training/academy" style={S.link}>
+                Open Poker Academy
+              </Link>
+            </div>
+          </div>
+
+          <div style={S.controls}>
+            <div style={S.rangeGroup} role="group" aria-label="Analytics Date Range">
+              {DAY_RANGES.map((option) => {
+                const active = days === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDays(option)}
+                    style={active ? S.rangeBtnActive : S.rangeBtn}
+                  >
+                    {countLabel(option, 'Day')}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => loadAnalytics(days)}
+              disabled={loading}
+              style={S.refreshBtn}
+            >
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+        </header>
+
+        {authRequired && (
+          <section className={consoleStyles.panel} style={S.section} role="alert">
+            <h2 style={S.h2}>Admin Sign-In Required</h2>
+            <p style={S.stateText}>
+              Sign In With A Platform Admin Account To View Poker Academy Funnel Telemetry And Signed Duel Metrics.
+            </p>
+            <Link
+              href={`/auth/login?redirect=${encodeURIComponent('/admin/academy-analytics')}`}
+              style={S.primaryCta}
+            >
+              Sign In To Operator Console
+            </Link>
+          </section>
+        )}
+
+        {!authRequired && loading && !data && (
+          <section className={consoleStyles.panel} style={S.section} role="status">
+            <div style={S.stateText}>Loading Poker Academy Analytics...</div>
+          </section>
+        )}
+
+        {!authRequired && error && (
+          <section className={consoleStyles.panel} style={S.section} role="alert">
+            <h2 style={S.h2}>Unable To Load Analytics</h2>
+            <p style={S.errText}>{error}</p>
+            <button type="button" onClick={() => loadAnalytics(days)} style={S.refreshBtn}>
+              Retry
+            </button>
+          </section>
+        )}
+
+        {!authRequired && data && (
+          <>
+            {warnings.length > 0 && (
+              <section className={consoleStyles.panel} style={S.warnBanner} role="status">
+                <strong>Schema Notice:</strong> {warnings.join(' · ')}
+              </section>
+            )}
+
+            {/* 6 KPI Cards */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Academy Key Performance Indicators">
+              <h2 style={S.h2}>Key Metrics ({countLabel(days, 'Day')})</h2>
+              <div style={S.kpiGrid}>
+                <div className={consoleStyles.metric} style={S.statCard}>
+                  <div style={S.statLabel}>Total Events</div>
+                  <div style={S.statValue}>{Number(kpis.totalEvents).toLocaleString('en-US')}</div>
+                  <div style={S.statSub}>{countLabel(kpis.lessonViews, 'Lesson View')}</div>
+                </div>
+
+                <div className={consoleStyles.metric} style={S.statCard}>
+                  <div style={S.statLabel}>Lesson Completions</div>
+                  <div style={{ ...S.statValue, color: '#4ADE80' }}>
+                    {Number(kpis.lessonCompletions).toLocaleString('en-US')}
+                  </div>
+                  <div style={S.statSub}>
+                    {kpis.lessonViews > 0
+                      ? `${Math.min(100, Math.round((kpis.lessonCompletions / kpis.lessonViews) * 100))}% View-To-Complete`
+                      : 'No Views Recorded Yet'}
+                  </div>
+                </div>
+
+                <div className={consoleStyles.metric} style={S.statCard}>
+                  <div style={S.statLabel}>Placement Rate</div>
+                  <div style={{ ...S.statValue, color: '#38BDF8' }}>{placementRatePct}%</div>
+                  <div style={S.statSub}>
+                    {Number(kpis.placementCompletions).toLocaleString('en-US')} /{' '}
+                    {Number(kpis.placementStarts).toLocaleString('en-US')} Completed
+                  </div>
+                </div>
+
+                <div className={consoleStyles.metric} style={S.statCard}>
+                  <div style={S.statLabel}>Lab Runs</div>
+                  <div style={{ ...S.statValue, color: '#00D4FF' }}>
+                    {Number(kpis.labRuns).toLocaleString('en-US')}
+                  </div>
+                  <div style={S.statSub}>{countLabel(topLabs.length, 'Active Lab')}</div>
+                </div>
+
+                <div className={consoleStyles.metric} style={S.statCard}>
+                  <div style={S.statLabel}>Signed Duels</div>
+                  <div style={S.statValue}>
+                    {Number(kpis.duelCreatedCount).toLocaleString('en-US')}
+                  </div>
+                  <div style={S.statSub}>HMAC-SHA256 Verified</div>
+                </div>
+
+                <div className={consoleStyles.metric} style={S.statCard}>
+                  <div style={S.statLabel}>Rematch Conversion</div>
+                  <div style={{ ...S.statValue, color: '#4ADE80' }}>{kpis.duelConversionPct}%</div>
+                  <div style={S.statSub}>
+                    {countLabel(kpis.duelRematchCount, 'Rematch', 'Rematches')} Played
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Phase 1-5 Funnel Drop-Off */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Phase 1 To 5 Funnel Drop-Off">
+              <h2 style={S.h2}>Phase 1-5 Funnel Drop-Off</h2>
+              <div style={S.barList}>
+                {phaseDropoff.map((phase) => {
+                  const total = Number(phase.totalEvents || 0);
+                  const pctWidth = total > 0 ? Math.max(4, Math.round((total / maxPhaseTotal) * 100)) : 0;
+                  return (
+                    <div key={phase.phaseId} style={S.barRow}>
+                      <div style={S.barHeader}>
+                        <span style={S.barLabel}>{phase.title}</span>
+                        <span style={S.barMeta}>
+                          {countLabel(total, 'Event')} · {countLabel(phase.lessonViews, 'View')} ·{' '}
+                          {countLabel(phase.lessonCompletions, 'Completion')} ·{' '}
+                          {countLabel(phase.labRuns, 'Lab Run')}
+                        </span>
+                      </div>
+                      <div style={S.barTrack}>
+                        <div style={{ ...S.barFill, width: `${pctWidth}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Top Courses & Interactive Lab Breakdown */}
+            <div style={S.twoColGrid} className={consoleStyles.responsiveGrid}>
+              <section className={consoleStyles.panel} style={S.section} aria-label="Top Courses">
+                <h2 style={S.h2}>Top Courses</h2>
+                {topCourses.length === 0 ? (
+                  <p style={S.emptyText}>No Course Funnel Events Recorded In This Range.</p>
+                ) : (
+                  <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Top Courses Table">
+                    <table style={S.table}>
+                      <thead>
+                        <tr>
+                          <th style={S.th}>Course</th>
+                          <th style={S.th}>Phase</th>
+                          <th style={S.thRight}>Views</th>
+                          <th style={S.thRight}>Completed</th>
+                          <th style={S.thRight}>Rate</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {topCourses.map((course) => (
+                          <tr key={course.courseId}>
+                            <td style={S.td}>
+                              <div style={S.cellPrimary}>{course.title}</div>
+                              <div style={S.cellSub}>{course.courseId}</div>
+                            </td>
+                            <td style={S.td}>{course.phaseId}</td>
+                            <td style={S.tdRight}>{Number(course.lessonViews).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>{Number(course.lessonCompletions).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>{course.completionPct}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section className={consoleStyles.panel} style={S.section} aria-label="Interactive Lab Breakdown">
+                <h2 style={S.h2}>Interactive Lab Breakdown</h2>
+                {topLabs.length === 0 ? (
+                  <p style={S.emptyText}>No Interactive Lab Runs Recorded In This Range.</p>
+                ) : (
+                  <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Interactive Lab Breakdown Table">
+                    <table style={S.table}>
+                      <thead>
+                        <tr>
+                          <th style={S.th}>Lab ID</th>
+                          <th style={S.thRight}>Runs</th>
+                          <th style={S.thRight}>Avg Sec</th>
+                          <th style={S.th}>Results</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {topLabs.map((lab) => (
+                          <tr key={lab.labId}>
+                            <td style={S.td}>
+                              <code>{lab.labId}</code>
+                            </td>
+                            <td style={S.tdRight}>{Number(lab.totalRuns).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>{Number(lab.avgDurationSec || 0)}s</td>
+                            <td style={S.td}>{formatResultSummary(lab.results)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Recent Signed Friend Duels & Rematch Leaderboard */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Recent Signed Friend Duels">
+              <h2 style={S.h2}>Recent Signed Friend Duels &amp; Rematch Leaderboard</h2>
+              {recentDuels.length === 0 ? (
+                <p style={S.emptyText}>No Signed Friend Duels Created Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Recent Signed Friend Duels Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Duel Code</th>
+                        <th style={S.th}>Creator</th>
+                        <th style={S.th}>Mode</th>
+                        <th style={S.thRight}>Creator Score</th>
+                        <th style={S.thRight}>Rematches</th>
+                        <th style={S.thRight}>Best Challenger</th>
+                        <th style={S.th}>Created</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentDuels.map((duel) => (
+                        <tr key={duel.code}>
+                          <td style={S.td}>
+                            <Link
+                              href={`/hub/training/academy/duel/${encodeURIComponent(duel.code)}`}
+                              style={S.codeLink}
+                            >
+                              {duel.code}
+                            </Link>
+                          </td>
+                          <td style={S.td}>{duel.creatorName}</td>
+                          <td style={S.td}>
+                            <span style={S.modeBadge}>
+                              {duel.mode === 'floor' ? 'Floor Ruling' : 'Showdown'}
+                            </span>
+                          </td>
+                          <td style={S.tdRight}>
+                            {duel.score}/{duel.total}
+                          </td>
+                          <td style={S.tdRight}>{Number(duel.rematchCount).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>
+                            {duel.bestChallengerScore !== null
+                              ? `${duel.bestChallengerScore}/${duel.total}`
+                              : '-'}
+                          </td>
+                          <td style={S.td}>{formatDateTime(duel.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
+const S = {
+  page: {
+    minHeight: '100vh',
+    padding: 'clamp(14px, 4vw, 28px)',
+    maxWidth: 1280,
+    margin: '0 auto',
+    boxSizing: 'border-box',
+    color: '#EAF4F7',
+  },
+  header: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 16,
+    marginBottom: 24,
+  },
+  eyebrow: {
+    fontSize: 12,
+    fontWeight: 800,
+    letterSpacing: '0.14em',
+    color: '#38BDF8',
+    marginBottom: 4,
+  },
+  h1: {
+    fontSize: 28,
+    fontWeight: 800,
+    margin: '0 0 6px',
+    color: '#F8FAFC',
+  },
+  h2: {
+    fontSize: 16,
+    fontWeight: 800,
+    margin: '0 0 14px',
+    color: '#F8FAFC',
+    letterSpacing: '0.02em',
+  },
+  subtitle: {
+    fontSize: 13,
+    color: '#94A3B8',
+    margin: '0 0 8px',
+  },
+  navLinks: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    fontSize: 13,
+  },
+  dot: {
+    color: '#64748B',
+  },
+  link: {
+    color: '#00D4FF',
+    textDecoration: 'none',
+    fontWeight: 600,
+  },
+  controls: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+  },
+  rangeGroup: {
+    display: 'inline-flex',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
+    borderRadius: 4,
+    overflow: 'hidden',
+    background: '#06121C',
+  },
+  rangeBtn: {
+    minHeight: 44,
+    padding: '0 14px',
+    border: 'none',
+    background: 'transparent',
+    color: '#CBD5E1',
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+  rangeBtnActive: {
+    minHeight: 44,
+    padding: '0 14px',
+    border: 'none',
+    background: 'rgba(0, 212, 255, 0.2)',
+    color: '#00D4FF',
+    fontSize: 13,
+    fontWeight: 800,
+    cursor: 'pointer',
+  },
+  refreshBtn: {
+    minHeight: 44,
+    padding: '0 16px',
+    borderRadius: 4,
+    border: '1px solid #00D4FF',
+    background: 'rgba(0, 212, 255, 0.14)',
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+  primaryCta: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    padding: '0 18px',
+    borderRadius: 4,
+    background: '#00D4FF',
+    color: '#04101B',
+    fontWeight: 800,
+    fontSize: 13,
+    textDecoration: 'none',
+    marginTop: 8,
+  },
+  section: {
+    marginBottom: 22,
+    padding: 20,
+    minWidth: 0,
+  },
+  warnBanner: {
+    marginBottom: 18,
+    padding: '12px 16px',
+    fontSize: 13,
+    color: '#BAE6FD',
+  },
+  stateText: {
+    fontSize: 14,
+    color: '#CBD5E1',
+    margin: '0 0 10px',
+  },
+  errText: {
+    fontSize: 14,
+    color: '#FCA5A5',
+    margin: '0 0 12px',
+  },
+  emptyText: {
+    fontSize: 13,
+    color: '#94A3B8',
+    margin: 0,
+  },
+  kpiGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
+    gap: 12,
+  },
+  statCard: {
+    padding: 16,
+    minWidth: 0,
+  },
+  statLabel: {
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+    color: '#94A3B8',
+  },
+  statValue: {
+    fontSize: 28,
+    fontWeight: 800,
+    marginTop: 6,
+    color: '#F8FAFC',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  statSub: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+  barList: {
+    display: 'grid',
+    gap: 14,
+  },
+  barRow: {
+    display: 'grid',
+    gap: 6,
+  },
+  barHeader: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+    fontSize: 13,
+  },
+  barLabel: {
+    fontWeight: 700,
+    color: '#F8FAFC',
+  },
+  barMeta: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontVariantNumeric: 'tabular-nums',
+  },
+  barTrack: {
+    height: 12,
+    background: 'rgba(15, 23, 42, 0.9)',
+    border: '1px solid rgba(56, 189, 248, 0.25)',
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    background: 'linear-gradient(90deg, #0284C7 0%, #00D4FF 60%, #4ADE80 100%)',
+    transition: 'width 200ms ease',
+  },
+  twoColGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+    gap: 20,
+    alignItems: 'start',
+  },
+  tableWrap: {
+    overflowX: 'auto',
+    WebkitOverflowScrolling: 'touch',
+    maxWidth: '100%',
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    fontSize: 13,
+  },
+  th: {
+    textAlign: 'left',
+    padding: '10px 12px',
+    borderBottom: '1px solid rgba(138, 161, 172, 0.3)',
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+  },
+  thRight: {
+    textAlign: 'right',
+    padding: '10px 12px',
+    borderBottom: '1px solid rgba(138, 161, 172, 0.3)',
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+  },
+  td: {
+    padding: '10px 12px',
+    borderBottom: '1px solid rgba(30, 41, 59, 0.7)',
+    color: '#E2E8F0',
+    verticalAlign: 'middle',
+  },
+  tdRight: {
+    padding: '10px 12px',
+    borderBottom: '1px solid rgba(30, 41, 59, 0.7)',
+    color: '#E2E8F0',
+    textAlign: 'right',
+    fontVariantNumeric: 'tabular-nums',
+    verticalAlign: 'middle',
+  },
+  cellPrimary: {
+    fontWeight: 700,
+    color: '#F8FAFC',
+  },
+  cellSub: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  codeLink: {
+    color: '#00D4FF',
+    fontWeight: 800,
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    textDecoration: 'none',
+  },
+  modeBadge: {
+    display: 'inline-block',
+    padding: '2px 8px',
+    borderRadius: 3,
+    fontSize: 12,
+    fontWeight: 700,
+    background: 'rgba(0, 212, 255, 0.14)',
+    border: '1px solid rgba(0, 212, 255, 0.35)',
+    color: '#BAE6FD',
+  },
+};

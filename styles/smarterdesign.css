@@ -346,3 +346,27 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
 .sp-training-page-stage:has(.sp-training-head) :is(input, select, textarea)[style] {
   border-radius: 0 !important;
 }
+
+/* Academy uses the original World Hub frame artwork on its own surfaces.
+   Layered important declarations take precedence over the broader Training skin. */
+@layer academy-chrome {
+  :is([data-training-route="/hub/poker-academy"], [data-training-route^="/hub/training/academy"]) main :is(.sd-masthead, .sd-panel) {
+    border: 5px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch !important;
+    border-radius: 0 !important;
+  }
+  :is([data-training-route="/hub/poker-academy"], [data-training-route^="/hub/training/academy"]) main .sd-header-help {
+    --sd-help-border: 5px !important;
+    --sd-help-rim: 3.5px !important;
+  }
+  :is([data-training-route="/hub/poker-academy"], [data-training-route^="/hub/training/academy"]) main .sd-button {
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-radius: 0 !important;
+    background: var(--sd-control) !important;
+  }
+  :is([data-training-route="/hub/poker-academy"], [data-training-route^="/hub/training/academy"]) main .sd-button:is(.sd-primary, [aria-selected="true"], [aria-pressed="true"]):not(:disabled) {
+    border-image-source: url('/images/smarterdesign/chrome-active-v2.webp') !important;
+    background: var(--sd-cobalt) !important;
+  }
+}

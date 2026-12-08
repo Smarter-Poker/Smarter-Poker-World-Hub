@@ -3,7 +3,9 @@
  *
  * GET /api/news/magazine-pdf?issue=latest|<YYYY-MM>|<issue_number>|<slug>
  *   - `?download=1` -> `Content-Disposition: attachment; filename="Smarter-Poker-Magazine-<slug>.pdf"`
- *   - `?preview=1`  -> Allows proofing `review` / `accumulating` issues with `private, no-store`
+ *   - `?preview=1`  -> Admin/Cron-only proofing of `review` / `accumulating` issues with `private, no-store`.
+ *                      Anyone else gets the published-only behaviour: a draft stays private (404)
+ *                      until an administrator publishes it.
  *   - `?refresh=1`  -> Admin/Cron-only regeneration + Supabase Storage `magazine-assets` cache update
  *
  * When `magazine_issues.pdf_url` is already populated and `?refresh=1` is not set,
@@ -124,7 +126,10 @@ export default async function handler(req, res) {
     }
 
     const sb = await getSupabase(req);
-    const auth = wantsRefresh ? await authorizeAdminOrCron(req, sb) : null;
+    // A draft (review / accumulating) issue is private until an administrator
+    // publishes it, so `?preview=1` unlocks drafts only for a verified admin,
+    // operator or cron caller. Everyone else gets the published-only behaviour.
+    const auth = wantsRefresh || wantsPreview ? await authorizeAdminOrCron(req, sb) : null;
     if (wantsRefresh && !auth) {
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(401).json({
@@ -144,7 +149,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'Invalid Magazine Issue Selector' });
     }
 
-    const includeDrafts = Boolean(auth || wantsPreview);
+    const includeDrafts = Boolean(auth);
     const allowedStatuses = includeDrafts ? ['published', 'review', 'accumulating'] : ['published'];
 
     try {
@@ -185,9 +190,12 @@ export default async function handler(req, res) {
             rows = fallbackQuery.data || [];
         }
 
-        const chosen = Array.isArray(rows)
-            ? rows.find((r) => r?.status === 'published') || rows[0] || null
-            : null;
+        // Defence in depth: never serve a draft row to a caller who is not an admin,
+        // even if a query ever returned one.
+        const visibleRows = Array.isArray(rows)
+            ? rows.filter((r) => r && (includeDrafts || r.status === 'published'))
+            : [];
+        const chosen = visibleRows.find((r) => r?.status === 'published') || visibleRows[0] || null;
 
         if (!chosen) {
             return res.status(404).json({ success: false, error: 'Magazine Issue Not Found' });
@@ -219,7 +227,7 @@ export default async function handler(req, res) {
             }
             res.setHeader(
                 'Cache-Control',
-                includeDrafts ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=900'
+                includeDrafts || wantsPreview ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=900'
             );
             res.setHeader('Location', redirectTarget);
             if (typeof res.redirect === 'function') {
@@ -244,7 +252,7 @@ export default async function handler(req, res) {
                     const { error: uploadErr } = await bucket.upload(storagePath, pdfBuffer, {
                         contentType: 'application/pdf',
                         upsert: true,
-                        cacheControl: '3600',
+                        cacheControl: '86400',
                     });
                     if (!uploadErr && typeof bucket.getPublicUrl === 'function') {
                         const pubRes = bucket.getPublicUrl(storagePath);
@@ -286,7 +294,7 @@ export default async function handler(req, res) {
         res.setHeader('Content-Length', String(pdfBuffer.byteLength));
         res.setHeader(
             'Cache-Control',
-            !isPublishedIssue || includeDrafts || wantsRefresh
+            !isPublishedIssue || includeDrafts || wantsPreview || wantsRefresh
                 ? 'private, no-store'
                 : 'public, s-maxage=300, stale-while-revalidate=900'
         );

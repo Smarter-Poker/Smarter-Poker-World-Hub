@@ -93,7 +93,10 @@ export default function NewSeriesVenueCard({ series: s, index, isFavorited, onFa
     else if (rawTourString.includes('PGT')) matchedTourCode = 'PGT';
     else if (rawTourString.includes('NAPT')) matchedTourCode = 'NAPT';
     else {
-        matchedTourCode = Object.keys(TOUR_LOGO_MAP || {}).find(k => rawTourString.includes(k));
+        matchedTourCode = Object.keys(TOUR_LOGO_MAP || {}).find(k => {
+            const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(`\\b${escaped}\\b`).test(rawTourString);
+        });
     }
 
     // Logo cascade: series own logo → tour brand logo → nothing
@@ -154,7 +157,7 @@ export default function NewSeriesVenueCard({ series: s, index, isFavorited, onFa
                 
                 <div className="series-tags">
                     {(s.events_count || s.total_events) > 0 && <span className="series-tag">{s.events_count || s.total_events} Events</span>}
-                    {s.main_event_buyin != null && <span className="series-tag">{formatMoney(s.main_event_buyin)} Main</span>}
+                    {Number(s.main_event_buyin) > 0 && <span className="series-tag">{formatMoney(s.main_event_buyin)} Main</span>}
                     {gtd > 0 && <span className="series-tag pnm-console-card__tag--premium">{formatMoney(gtd)} GTD</span>}
                     {isNew && <span className="series-tag pnm-console-card__tag--blue">New Addition</span>}
                 </div>

@@ -17,15 +17,13 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { PokerNearMeConsoleIcon } from '../poker-near-me/PokerNearMeConsole';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../lib/poker-near-me/currencyFormat.mjs';
 import useSWR from 'swr';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function formatMoney(amount) {
-  if (!amount && amount !== 0) return '';
-  if (amount >= 1000000) return '$' + (amount / 1000000).toFixed(1) + 'M';
-  if (amount >= 1000) return '$' + Math.round(amount / 1000) + 'K';
-  return '$' + amount.toLocaleString();
+function formatMoney(amount, currency = 'USD') {
+  return formatPokerMoney(amount, { currency, compact: true, freeLabel: 'Free', emptyLabel: '' });
 }
 
 function formatChips(n) {
@@ -257,7 +255,13 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
   const tourText = tourColor?.text || '#fff';
 
   return (
-    <div className="ssm-backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className="ssm-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ssm-stop-modal-title"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
       <div className="ssm-panel">
 
         {/* ── Header ── */}
@@ -268,7 +272,7 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
                 {tourCode}
               </div>
               <div>
-                <h2 className="ssm-stop-name" style={{ color: tourText }}>{stopName}</h2>
+                <h2 id="ssm-stop-modal-title" className="ssm-stop-name" style={{ color: tourText }}>{stopName}</h2>
                 {venueLine.length > 0 && (
                   <p className="ssm-venue" style={{ color: tourText, opacity: 0.8 }}>
                     {venueLine.join('  •  ')}
@@ -289,7 +293,7 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
                   <span className="ssm-gtd-label">GUARANTEED</span>
                 </div>
               )}
-              <button className="ssm-close-btn sp-icon-btn" onClick={onClose} aria-label="Close">
+              <button type="button" className="ssm-close-btn sp-icon-btn" onClick={onClose} aria-label="Close">
                 <PokerNearMeConsoleIcon name="close" className="ssm-glyph ssm-glyph--close" />
               </button>
             </div>

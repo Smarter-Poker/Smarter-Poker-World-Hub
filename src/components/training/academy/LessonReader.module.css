@@ -1,0 +1,200 @@
+.reader {
+  display: grid;
+  width: min(100%, 760px);
+  min-width: 0;
+  margin-inline: auto;
+  font-family: var(--sd-type, Inter, system-ui, sans-serif);
+  color: #eff7ff;
+  overflow-wrap: anywhere;
+}
+.screen {
+  display: grid;
+  min-width: 0;
+  gap: clamp(12px, 2.6vw, 21px);
+  padding: clamp(18px, 4vw, 38px);
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 5px stretch;
+  background: linear-gradient(142deg, #102536, #071520 53%, #07111b);
+  box-shadow: 0 4px 12px #01070b99;
+}
+.screen > :is(h1, p, figure, dl), .screen dl, .screen dd { margin: 0; }
+.screen .number { font: 650 .84rem/1.3 Inter, system-ui, sans-serif; color: #b8d8ea; }
+.screen h1 {
+  color: #f5f9ff; font: 750 clamp(1.55rem, 3.6vw, 2.65rem)/1.1 var(--sd-type, Inter, system-ui, sans-serif);
+  letter-spacing: -.035em; text-wrap: pretty;
+}
+.screen h1:focus { outline: none; }
+.screen .copy, .screen .detail {
+  max-width: 64ch; font-family: Inter, system-ui, sans-serif; font-weight: 450; font-size: var(--lesson-body-size, 16px); line-height: var(--lesson-line-height, 1.48);
+  color: #e0ebf4;
+}
+.screen .detail {
+  padding-inline-start: 12px; border-inline-start: 2px solid #61b9e8; color: #bed5e4;
+}
+.anatomy, .board, .chips, .situation, .table, .calculation {
+  box-sizing: border-box; min-width: 0; padding: clamp(12px, 2.6vw, 22px);
+  border: 1px solid #315774; border-radius: 6px;
+  background: radial-gradient(ellipse at 45% 65%, #123d58 0%, #0b2435 49%, #071823 100%);
+}
+.anatomy { display: flex; align-items: center; justify-content: center; gap: clamp(28px, 8vw, 68px); }
+.anatomy [data-arena-card] { width: clamp(79px, 21vw, 132px) !important; height: auto !important; aspect-ratio: 5 / 7; }
+.anatomy dl { display: grid; gap: clamp(9px, 2vw, 16px); }
+.anatomy dt, .situation dt, .cardGroup > strong {
+  color: #b8d9ec; font-family: Inter, system-ui, sans-serif; font-size: .81rem; font-weight: 650; line-height: 1.3;
+}
+.anatomy dd { display: flex; align-items: baseline; gap: 5px; color: #f5fbff; font-size: clamp(1.03rem, 2.9vw, 1.4rem); line-height: 1.4; font-weight: 730; }
+.anatomy dd span { color: #87aec5; }
+.anatomy dd b { color: #ff7d87; }
+.board { display: grid; gap: 9px; }
+.cardGroup { display: grid; gap: 3px; }
+.cardGroup:only-child { justify-content: center; }
+.cards, .chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(5px, 1.8vw, 12px); }
+.card, .chips > div { display: grid; justify-items: center; gap: 5px; }
+.card > span:last-child:not([role="img"]), .chips > div > span, .board figcaption {
+  font-size: .79rem; line-height: 1.3; color: #cedeeb;
+}
+.cardGroup:has(strong) { grid-template-columns: minmax(56px, .24fr) 1fr; align-items: center; }
+.cardGroup:has(strong) .cards { justify-content: start; gap: 3px; }
+.cardGroup:has(strong) [data-arena-card] { width: clamp(25px, 7.8vw, 43px) !important; height: auto !important; aspect-ratio: 5 / 7; }
+.chips > div { flex: 1 1 60px; }
+.calculation, .situation { display: grid; gap: 8px; }
+.calculation { font-size: .93rem; line-height: 1.38; }
+.calculation > strong, .calculation figcaption { color: #dcf6ff; }
+.calculation > span { color: #b9cfdc; }
+.situation > div { display: grid; gap: 2px; }
+.situation > div + div { border-top: 1px solid #36576b; padding-top: 7px; }
+.situation dd { font-size: 1rem; font-weight: 620; }
+.table { display: grid; gap: 12px; }
+.table figcaption { color: #d1e1ec; font-size: .85rem; line-height: 1.4; }
+.seats { display: grid; align-items: center; justify-items: center; width: min(100%, 270px); height: 88px; margin: 3px auto; position: relative; }
+.seats::before { content: ''; position: absolute; inset: 11% 6%; border: 4px double #567a87; border-radius: 50%; background: #10343e; }
+.seat {
+  position: absolute; transform: translate(-50%, -50%); min-width: 24px; padding: 3px 4px;
+  border-radius: 6px; color: #d4e2e9; background: #152c3b; border: 1px solid #537181;
+  font: 650 .69rem/1.1 var(--sd-type, Inter, system-ui, sans-serif); text-align: center;
+}
+.seat[data-active="true"] { color: #fff; border-color: #53c8ff; background: #125079; }
+.answers { display: grid; gap: 6px; }
+.answers button, .turns button {
+  box-sizing: border-box; display: flex; align-items: center; min-width: 0; min-height: 44px; margin: 0;
+  color: #edf7ff; border: 1px solid #68859a; border-radius: 5px; background: linear-gradient(#193145, #0a1a27);
+  font: 650 .97rem/1.3 var(--sd-type, Inter, system-ui, sans-serif); cursor: pointer;
+}
+.answers button { padding: 9px 12px; text-align: start; }
+.answers button[data-outcome="correct"] { border-color: #5bd5a3; background: #123b32; }
+.answers button[data-outcome="retry"] { border-color: #f1b596; background: #3c2b27; }
+.screen .feedback { padding: 8px 10px; border-left: 2px solid #5dbcef; background: #102736; font-size: .91rem; line-height: 1.4; }
+.turns {
+  position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; padding: 10px 0 max(8px, env(safe-area-inset-bottom, 0px)); background: #07131d;
+}
+.turns button { justify-content: center; gap: 8px; padding: 7px 12px; }
+.turns button:last-child { border-color: #70cfff; box-shadow: inset 0 0 0 1px #2776c0; background: linear-gradient(#2464a5, #11417c 48%, #0b2d57); }
+.turns button:disabled { color: #9eaebc; border-color: #4d6474; background: #132331; box-shadow: none; cursor: default; }
+.answers button:focus-visible, .turns button:focus-visible { outline: 3px solid #97e1ff; outline-offset: 2px; }
+.tools { min-width: 0; display: grid; gap: 4px; }
+.tools > details { min-width: 0; }
+.tools button { max-width: 100%; }
+@media (min-width: 768px) {
+  .turns { gap: 12px; padding-top: 12px; }
+  .turns button { min-height: 49px; }
+  .situation { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .situation > div + div { padding: 0 0 0 13px; border: 0; border-left: 1px solid #36576b; }
+}
+.screen .bullet { margin: 0; padding-inline-start: 1.2em; color: #d6e6f0; font-family: Inter, system-ui, sans-serif; font-weight: 450; font-size: var(--lesson-body-size, 16px); line-height: var(--lesson-line-height, 1.48); }
+.bullet li::marker { color: #77cfff; }
+
+.reader[data-reading-comfort] .screen { background: #030b12; }
+.reader[data-reading-comfort] :is(.copy, .bullet, .feedback, .number, figcaption, dd) { color: #fff; }
+.reader[data-reading-comfort] .answers button { font-size: var(--lesson-body-size); line-height: var(--lesson-line-height); }
+
+/* Grow the current topic into the available viewport. Longer topics still flow
+   through the document, with Previous and Next available while scrolling. */
+@media screen {
+  .reader {
+    --reader-copy: calc(var(--lesson-body-size, 1rem) + clamp(.28rem, min(2.15vw, 1.4svh), .7rem));
+    --reader-label: clamp(1rem, min(4.3vw, 2.7svh), 1.25rem);
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    min-block-size: calc(100svh - 4.9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .reader .screen {
+    display: flex; flex-direction: column;
+    padding: clamp(.75rem, 3.7vw, 1.55rem);
+    gap: clamp(.65rem, 1.8svh, 1.15rem);
+  }
+  /* The Training shell sets its mobile h1 with !important. The reader owns its topic heading. */
+  .reader[data-academy-reader] .screen[data-reader-screen] h1 { font-size: clamp(1.95rem, min(10vw, 5.8svh), 3.4rem) !important; line-height: 1.08; }
+  .reader .screen :is(.copy, .bullet, .detail, .feedback) { font-size: var(--reader-copy); }
+  .reader .screen .number { font-size: var(--reader-label); }
+  .reader .screen :is(.anatomy, .board, .chips, .table, .situation, .calculation) {
+    flex: 1 0 auto; align-content: center; padding: clamp(.65rem, 3vw, 1rem);
+  }
+  .anatomy { gap: clamp(.7rem, 3vw, 1.5rem); }
+  .anatomy [role="img"] { width: min(49%, 16rem, 28svh); }
+  .screen [role="img"][data-suit] { min-width: 0; container-type: inline-size; }
+  .screen [role="img"][data-suit] [data-arena-card] { width: 100% !important; height: auto !important; aspect-ratio: 5 / 7; }
+  /* The image-loading fallback and accessible deck must grow with the card art. */
+  .screen [data-suit] > span[aria-hidden="true"],
+  .screen [data-deck-style="colorblind"] > span:first-child { font-size: clamp(1rem, 26cqi, 3.5rem) !important; }
+  .screen [data-deck-style="colorblind"] > span > span { font-size: clamp(.85rem, 17cqi, 2.2rem) !important; }
+  .anatomy dd, .situation dd, .calculation { font-size: var(--reader-copy); }
+  .screen :is(.anatomy dt, .situation dt, .cardGroup > strong, .chips > div > span, figcaption),
+  .card > span:last-child:not([role="img"]) { font-size: var(--reader-label); line-height: 1.35; }
+  .board, .table, .calculation, .situation { gap: .85rem; }
+  .screen .cardGroup { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: .4rem; }
+  .screen .cardGroup .cards { justify-content: center; gap: clamp(.25rem, 1.5vw, .6rem); }
+  .card { flex: 1 1 2.7rem; min-width: 0; max-width: clamp(5rem, min(36vw, 22svh), 11rem); }
+  .card [role="img"] { width: 100%; }
+  .cardGroup:has(strong) .card { max-width: clamp(4rem, min(19vw, 13svh), 6rem); }
+  .chips { align-items: center; row-gap: 1rem; }
+  .chips > div { flex: 1 1 5rem; }
+  .chips > div > div { width: clamp(3.5rem, 17vw, 5.5rem) !important; height: auto !important; aspect-ratio: 1; }
+  .chips > div > div > span { font-size: var(--reader-label) !important; }
+  .seats { width: min(100%, 25rem); height: auto; aspect-ratio: 1.8; }
+  .seat { min-width: 2rem; font-size: clamp(.95rem, 3.8vw, 1.2rem); }
+  .screen:not(:has(figure, dl)) {
+    --reader-copy: calc(var(--lesson-body-size, 1rem) + clamp(.45rem, min(3.3vw, 2svh), 1.05rem));
+  }
+  .screen:not(:has(figure, dl)) .answers {
+    flex: 1 0 auto; grid-auto-rows: minmax(min-content, 1fr);
+  }
+  .answers { gap: .55rem; }
+  .reader[data-academy-reader] .answers button[data-training-raw-control] { font-size: var(--reader-copy); min-height: 3rem; }
+  .turns { container-type: inline-size; grid-template-columns: repeat(2, minmax(min-content, 1fr)); gap: .55rem; padding: .45rem 0 max(.45rem, env(safe-area-inset-bottom, 0px)); }
+  .reader[data-academy-reader] .turns button[data-training-raw-control] { min-height: 3.1rem; font-size: clamp(1.12rem, 5vw, 1.45rem); padding-inline: clamp(2px, 1.4vw, 12px); overflow-wrap: normal; }
+  .turns svg { flex: none; width: 1.2em; height: 1.2em; }
+}
+@media (max-width: 768px) and (min-height: 700px) and (orientation: portrait) {
+  .anatomy { flex-direction: column; justify-content: center; }
+  .anatomy [role="img"] { width: clamp(8rem, min(53vw, 25svh), 14.5rem); }
+  .anatomy dl { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.5rem; }
+  .cardGroup:only-child .cards:has(> :nth-child(4):last-child):has(.card > span + span) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center;
+    row-gap: .75rem;
+  }
+  .cardGroup:only-child .cards:has(> :nth-child(4):last-child) .card {
+    width: 100%; max-width: clamp(5rem, min(28vw, 14svh), 8.5rem);
+  }
+  .screen:not(:has(figure, dl, .answers)) :is(.copy, .bullet) {
+    font-size: calc(var(--reader-copy) + .2rem);
+  }
+}
+
+/* Under text magnification the labels take priority over decorative arrows. */
+@container (max-width: 17rem) {
+  .turns button svg { display: none; }
+}
+
+/* A single short idea can be read at a much larger scale than a worked hand. */
+@media screen {
+  .reader[data-academy-reader] .screen[data-reader-brief] h1 {
+    margin-block-start: auto;
+    font-size: clamp(2rem, min(11.75vw, 6.4svh), 3.9rem) !important;
+  }
+  .reader .screen[data-reader-brief] :is(.copy, .bullet) {
+    font-size: calc(var(--lesson-body-size, 1rem) + clamp(.9rem, min(9.6vw, calc(9svh - 2rem)), 3.45rem));
+    line-height: var(--lesson-line-height, 1.48);
+  }
+  .reader .screen[data-reader-brief] .bullet { padding-inline-start: .85em; }
+  .reader .screen[data-reader-brief] > :last-child { margin-block-end: auto; }
+}

@@ -53,17 +53,47 @@ export default function CashoutRequestActions({ cashoutId, currentUserId, theme:
             if (scope.alive && scope.epoch === epoch && scope.readSequence === readSequence) setError('Could Not Refresh This Payout.');
         } finally { if (scope.alive && scope.epoch === epoch && scope.readSequence === readSequence) setLoading(false); }
     }, [cashoutId]);
+    const initialCardRef = useRef(initialCard);
+    initialCardRef.current = initialCard;
     useEffect(() => {
         const scope = requestState.current;
         scope.alive = true; scope.epoch++; scope.busy = false;
-        pendingOp.current = null; setCard(initialCard); setDone(null); setError(null);
+        pendingOp.current = null; setCard(initialCardRef.current); setDone(null); setError(null);
+        // When NoticeBoard already supplied initialCard, the board owns hydration
+        // and batch refreshes; skip N duplicate mount RPCs and N focus listeners.
+        if (initialCardRef.current) {
+            setLoading(false);
+            return () => { scope.alive = false; scope.epoch++; };
+        }
         void load();
-        const refresh = () => void load();
-        window.addEventListener('focus', refresh);
-        window.addEventListener('online', refresh);
+        let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        let lastWakeAt = 0;
+        const wakeFromHidden = () => {
+            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+            if (!wasHidden) return;
+            wasHidden = false;
+            const now = Date.now();
+            if (now - lastWakeAt < 1000) return;
+            lastWakeAt = now;
+            void load();
+        };
+        const onVisibility = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            wakeFromHidden();
+        };
+        const onFocus = () => { wakeFromHidden(); };
+        const onOnline = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') void load(); };
+        document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('focus', onFocus);
+        window.addEventListener('online', onOnline);
         return () => {
             scope.alive = false; scope.epoch++;
-            window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh);
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('focus', onFocus);
+            window.removeEventListener('online', onOnline);
         };
     }, [load, currentUserId]);
     useEffect(() => { if (initialCard) { setCard(initialCard); setDone(null); } }, [initialCard]);

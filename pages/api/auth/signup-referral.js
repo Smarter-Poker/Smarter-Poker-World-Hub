@@ -1,0 +1,22 @@
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { bindSignupReferral, readOrPromoteSignupReferral, resolveSignupReferralCode } from '../../../src/lib/signupReferralBinding';
+
+export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', 'POST');
+        return res.status(405).json({ error: 'Method Not Allowed' });
+    }
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    try {
+        const { code, mode, kind } = req.body || {};
+        if (!['read', 'link', 'manual'].includes(mode)) return res.status(400).json({ error: 'Unknown Referral Request' });
+        const existing = await readOrPromoteSignupReferral(req, res);
+        if (existing || mode === 'read') return res.status(200).json({ referral: existing, locked: Boolean(existing) });
+        const referral = mode === 'link' ? await bindSignupReferral(req, res, code, kind) : await resolveSignupReferralCode(code, kind);
+        if (!referral) return res.status(400).json({ error: 'Referral Code Not Found', referral: null, locked: false });
+        return res.status(200).json({ referral, locked: mode === 'link' });
+    } catch {
+        return res.status(503).json({ error: 'Your Referral Could Not Be Checked. Please Try Again.' });
+    }
+}

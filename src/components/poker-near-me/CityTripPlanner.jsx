@@ -23,6 +23,7 @@ import {
   validateCityTrip,
   CITY_TRIP_MAX_DAYS,
 } from '../../lib/poker-near-me/discoverySearch.mjs';
+import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { recordSearchGap } from '../../services/pokerNearMeSearchGaps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
@@ -92,7 +93,7 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
       for (let i = 0; i < checked.dates.length; i += 4) {
         const batch = checked.dates.slice(i, i + 4);
         const payloads = await Promise.all(batch.map((date) => readJson(
-          `/api/poker/daily-tournaments?${new URLSearchParams({ exact_date: date, state: checked.state, limit: '999' })}`,
+          `/api/poker/daily-tournaments?${new URLSearchParams({ exact_date: date, state: checked.state, limit: '999', compact: '1' })}`,
         )));
         payloads.forEach((payload, index) => {
           const { matches } = filterDailyTournamentRows(flattenDailyTournamentPayload(payload), { city: checked.city });
@@ -119,7 +120,12 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
         }
       }
       for (const t of followed) {
-        if (t.kind === 'venue' && t.following && !rooms.has(String(t.id)) && sameCity(String(t.place || '').split(',')[0], checked.city)) {
+        const placeParts = String(t.place || '').split(',').map((part) => part.trim());
+        const placeCity = placeParts[0] || '';
+        const placeState = (placeParts[1] || '').toUpperCase();
+        if (t.kind === 'venue' && t.following && !rooms.has(String(t.id))
+          && sameCity(placeCity, checked.city)
+          && (!placeState || placeState === checked.state)) {
           rooms.set(String(t.id), { id: String(t.id), name: t.name, followed: true });
         }
       }
@@ -183,14 +189,29 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
       {state.status === 'error' && <p className={`${styles.copy} ${styles.error}`} role="alert">{state.error}</p>}
       {state.status === 'loading' && <p className={styles.copy} role="status">Reading Schedules For Your Trip...</p>}
 
-      {state.status === 'ready' && plan && (
+      {state.status === 'ready' && plan && (() => {
+        const tripVenueIds = [...new Set(
+          (plan.days || []).flatMap((d) => (d.rows || []).map((r) => Number(r.venue_id))).filter((n) => Number.isFinite(n) && n > 0)
+        )].slice(0, 12);
+        const totalBuyins = (plan.days || []).reduce(
+          (sum, d) => sum + (d.rows || []).reduce((acc, r) => acc + (Number(r.buy_in) > 0 ? Number(r.buy_in) : 0), 0),
+          0,
+        );
+        const icsFeedHref = tripVenueIds.length > 0
+          ? `/api/poker/calendar-feed?venue_ids=${encodeURIComponent(tripVenueIds.join(','))}&start=${encodeURIComponent(plan.first)}&end=${encodeURIComponent(plan.last)}`
+          : null;
+        const webcalHref = icsFeedHref ? buildWebcalFeedUrl(icsFeedHref) : null;
+        return (
         <div className={styles.list} data-pnm-city-trip-result="ready">
           <p className={styles.copy} role="status">
             {plan.city}, {plan.state}: {plan.total} {plan.total === 1 ? 'Tournament' : 'Tournaments'} And {plan.series.length} Series From {formatDay(plan.first)} To {formatDay(plan.last)}.
+            {totalBuyins > 0 ? ` Combined Listed Buy-Ins: $${totalBuyins.toLocaleString()}.` : ''}
           </p>
           <div className={styles.actions}>
             <button type="button" className={styles.button} onClick={copyLink}>Copy Trip Link</button>
             <a className={styles.button} href={shareUrl}>Open Trip Link</a>
+            {webcalHref && <a className={styles.button} href={webcalHref}>Subscribe Live Feed</a>}
+            {icsFeedHref && <a className={styles.button} href={icsFeedHref}>Download ICS</a>}
           </div>
           {copied && <p className={styles.copy} role="status">{copied}</p>}
 
@@ -253,7 +274,8 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
             ? <DiscoveryNextSteps kind="tournament" context="empty" title={`No Published Poker In ${plan.city} For These Dates. Keep Playing`} />
             : <DiscoveryNextSteps kind={plan.total > 0 ? 'tournament' : 'cash'} context="trip" />}
         </div>
-      )}
+        );
+      })()}
     </PokerNearMePanelShell>
   );
 }

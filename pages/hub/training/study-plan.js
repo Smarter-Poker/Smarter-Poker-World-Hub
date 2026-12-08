@@ -13,6 +13,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
@@ -371,6 +372,23 @@ export default function StudyPlanPage() {
   const [signedOut, setSignedOut] = useState(false);
   const [activeVariant, setActiveVariant] = useState('nlh');
   const [effectiveStackBb, setEffectiveStackBb] = useState(100);
+  const [academyProgress, setAcademyProgress] = useState(null);
+
+  useEffect(() => {
+    if (!getAccessToken()) return undefined;
+    let active = true;
+    authedFetch('/api/training/academy/progress')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success) {
+          setAcademyProgress(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const leakAnalysis = useMemo(() => {
     const rawAnalysis = analyzeVerifiedTrainingWeaknesses(
@@ -561,6 +579,79 @@ export default function StudyPlanPage() {
         </TrainingPageHead>
 
         <div className={`sp-journey-main ${st.page} ${st.journey}`}>
+          {(() => {
+            const academyCompletedCount = academyProgress?.summary?.completedLessonsCount || 0;
+            const academyCompletionPct = academyProgress?.summary?.overallCompletionPct || 0;
+            const academyCurrentDay = academyProgress?.enrollment?.currentDay || 1;
+            const academyDueWarmup = academyProgress?.summary?.dueWarmupCount || 0;
+            const isAcademyActive = Boolean(
+              academyProgress?.enrollment &&
+              (academyCompletedCount > 0 ||
+                academyProgress.enrollment.placementCompleted ||
+                academyCurrentDay > 1),
+            );
+            return (
+              <section
+                className={`sd-panel ${st.panel}`}
+                aria-label="Zero-To-Hero Poker Academy Bridge"
+                style={{
+                  border: '1px solid rgba(0, 212, 255, 0.32)',
+                  borderRadius: 8,
+                }}
+              >
+                <div className={st.panelHead}>
+                  <div>
+                    <p className={st.eyebrow}>
+                      {isAcademyActive
+                        ? `Zero-To-Hero Poker Academy · Day ${academyCurrentDay} Of 30`
+                        : '30-Day Beginner Track'}
+                    </p>
+                    <h2 className={st.title}>
+                      {isAcademyActive
+                        ? 'Continue Your 30-Day Zero-To-Hero Academy'
+                        : 'New To Poker? Start The 30-Day Zero-To-Hero Academy'}
+                    </h2>
+                  </div>
+                  <Link
+                    href="/hub/training/academy"
+                    className="sd-button sd-primary"
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    {isAcademyActive ? 'Continue Academy' : 'Start 30-Day Academy'}
+                  </Link>
+                </div>
+
+                {isAcademyActive ? (
+                  <dl className={st.facts}>
+                    <div>
+                      <dt>Current Day</dt>
+                      <dd>Day {academyCurrentDay} Of 30</dd>
+                    </div>
+                    <div>
+                      <dt>Completion</dt>
+                      <dd>{academyCompletionPct}% ({countLabel(academyCompletedCount, 'Lesson')})</dd>
+                    </div>
+                    <div>
+                      <dt>Mistake Vault Due</dt>
+                      <dd>{countLabel(academyDueWarmup, 'Due Review')}</dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p className={st.copy}>
+                    Build Rock-Solid Fundamentals Across 5 Phases, 20 Courses, 100 Micro-Lessons, Interactive Mini-Labs, And Guided Felt Practice Before Diving Into Solver Drills.
+                  </p>
+                )}
+              </section>
+            );
+          })()}
+
           <section
             data-dynamic-leak-curriculum="true"
             data-leak-variant={topLeak.variant}

@@ -1,5 +1,5 @@
 /** Builds everything the daily digest email needs for one Central day. */
-import { buildHtml, buildSubject, buildText, promoViolationTitle } from './render.mjs';
+import { buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 
@@ -57,6 +57,18 @@ export async function loadSpinsSpend(sb, day, retry = {}) {
 }
 
 /**
+ * Trivia (fn_sp_digest_trivia, Dan 2026-12-06): the evening's Nightly with every
+ * real player's run, no-show outcomes, how reminders reached players, 1v1
+ * matches and the Trivia treasury. A failure never stops the digest.
+ */
+export async function loadTrivia(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_trivia', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/**
  * Free Buy And Guarantee Funding (fn_sp_digest_free_buy_funding, Dan
  * 2026-11-06): required against posted for every guaranteed event and Midway
  * Free Buy of the day. A failure never stops the digest.
@@ -104,6 +116,75 @@ export async function loadDailyResults(sb, day, retry = {}) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
+/**
+ * Rakeback And Invoices (fn_sp_digest_rakeback_invoices, Dan 2026-12-02): the
+ * weekly union rakeback run (rounds, amounts, start against the 4:00 AM Chicago
+ * due time, union books close) and every open and paid union square-up and
+ * agent credit bill by who owes whom, read through the Messenger invoice
+ * reader. A failure never stops the digest; the card then says it could not be
+ * read and Needs Your Attention says so too.
+ */
+export async function loadRakebackInvoices(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_rakeback_invoices', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/** Minutes a rakeback run may run past its 4:00 AM due time before it is raised as not finished. */
+export const RAKEBACK_GRACE_MIN = 30;
+/** Minutes after the due time a start counts as late. */
+export const RAKEBACK_LATE_START_MIN = 5;
+/** Hours after the due time the union books should be closed. */
+export const UNION_BOOKS_HOURS = 24;
+
+/**
+ * Needs Your Attention lines from the rakeback and invoice report: a run not
+ * finished past its grace, a late start, a shortfall, union books still open a
+ * day after the due time, invoices overdue, or the report unreadable.
+ */
+export function addRakebackInvoiceAttention(digest, ri) {
+    if (!digest) return;
+    digest.rakeback_invoices = ri;
+    const push = (rule, severity, title, detail) => pushAttention(digest, { rule, severity, status: 'not_picked_up', title, detail, dispatch: false });
+    if (!ri || ri.error) {
+        push('rakeback_invoices_unreadable', 'warning', 'The rakeback and invoice report could not be read (fn_sp_digest_rakeback_invoices)', { error: ri?.error || 'Report unavailable' });
+        return;
+    }
+    const rb = ri.rakeback || {};
+    const nowMs = Date.parse(ri.generated_at) || Date.now();
+    const dueMs = Date.parse(rb.due_at);
+    for (const u of Array.isArray(rb.unions) ? rb.unions : []) {
+        if (rb.run_due_yet && !u.complete && Number.isFinite(dueMs) && nowMs >= dueMs + RAKEBACK_GRACE_MIN * 60000) {
+            push('rakeback_not_finished', 'critical',
+                `${u.union} rakeback for ${rb.week_label} is not finished: ${Number(u.rounds_done) || 0} of 3 rounds paid (due ${rb.due_ct} Central)`,
+                { union: u.union, rounds: u.rounds });
+        } else if (rb.run_in_window && Number(u.start_minutes_late) > RAKEBACK_LATE_START_MIN) {
+            push('rakeback_started_late', 'warning',
+                `${u.union} rakeback first paid at ${u.first_payout_ct || u.started_ct} Central, ${Number(u.start_minutes_late)} minutes after the 4:00 AM due time`,
+                { union: u.union, started_ct: u.started_ct });
+        }
+        if (Number(u.shortfalls) > 0) {
+            push('rakeback_shortfalls', 'warning',
+                `${u.union} rakeback for ${rb.week_label} had ${Number(u.shortfalls)} shortfall${Number(u.shortfalls) === 1 ? '' : 's'}`,
+                { union: u.union, rounds: u.rounds });
+        }
+        if (u.books_status !== 'complete' && Number.isFinite(dueMs) && nowMs >= dueMs + UNION_BOOKS_HOURS * 3600000) {
+            push('union_books_not_closed', 'warning',
+                `${u.union} books for ${rb.week_label} are not closed (${String(u.books_status || 'not started').replace(/_/g, ' ')}) more than ${UNION_BOOKS_HOURS} hours after the due time`,
+                { union: u.union, books_status: u.books_status, attempts: u.books_attempts });
+        }
+    }
+    const inv = ri.invoices || {};
+    if (Number(inv.overdue_count) > 0) {
+        const top = (Array.isArray(inv.groups) ? inv.groups : []).filter((g) => Number(g.overdue) > 0).slice(0, 3)
+            .map((g) => `${g.payer} owes ${g.own_club ? 'its own club' : g.payee} ${fmtChips(g.overdue_remaining)}`);
+        push('invoices_overdue', 'warning',
+            `${Number(inv.overdue_count)} invoice${Number(inv.overdue_count) === 1 ? ' is' : 's are'} overdue for ${fmtChips(inv.overdue_remaining)} chips, oldest due ${inv.oldest_overdue_ct} (${top.join('; ')})`,
+            { overdue_count: inv.overdue_count, overdue_remaining: inv.overdue_remaining });
+    }
+}
+
 /** One Needs Your Attention line naming every event funded over or under. */
 export function fundingOffTitle(f) {
     const off = Array.isArray(f.off) ? f.off : [];
@@ -123,6 +204,100 @@ export async function loadSignups(sb, day, retry = {}) {
         const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_signups', { p_day: day }, retry);
         return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
     } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/**
+ * Club Commander saves the database rejected that day (2026-12-06). Commander
+ * records every best-effort write that fails in commander_system_log with
+ * action 'write_failed' (its noteWrite guard). Before that guard a rejected
+ * save only reached a server log nobody read, which is how twelve broken
+ * actions went unnoticed. Grouped by the write that failed.
+ */
+export async function loadCommanderFailedSaves(sb, day) {
+    try {
+        const from = `${day}T00:00:00.000Z`;
+        const to = new Date(Date.parse(from) + 86400000).toISOString();
+        const { data, error } = await sb.from('commander_system_log').select('venue_id, details, created_at')
+            .eq('action', 'write_failed').gte('created_at', from).lt('created_at', to).limit(5000);
+        if (error) return { day, error: error.message };
+        const byLabel = {};
+        const venues = new Set();
+        for (const r of data || []) {
+            const label = String(r?.details?.label || 'unknown');
+            byLabel[label] = (byLabel[label] || 0) + 1;
+            if (r.venue_id != null) venues.add(r.venue_id);
+        }
+        const top = Object.entries(byLabel).sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count }));
+        return { day, total: (data || []).length, venue_count: venues.size, top };
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+export function commanderFailedSavesTitle(f) {
+    const n = Number(f?.total) || 0;
+    const names = (f?.top || []).slice(0, 3).map((t) => `${t.label} x${t.count}`);
+    return `Club Commander: ${n} save${n === 1 ? '' : 's'} failed${names.length ? ` (${names.join('; ')}${(f.top || []).length > 3 ? '; more' : ''})` : ''}`;
+}
+
+/**
+ * Club Commander rooms left in a state nobody meant (2026-12-07). Three
+ * things a room never notices on its own, each seen on the review room:
+ *   - a tournament still marked live with no clock activity for twelve hours
+ *     (nothing ever finishes an event by itself);
+ *   - a business day still open twenty hours after it was opened (Close Day
+ *     was skipped, so tonight's money lands in yesterday's count);
+ *   - seats still held in a room with no game running and no session open
+ *     (they are refused as "taken" when the table reopens).
+ */
+export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
+    try {
+        const [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes] = await Promise.all([
+            sb.from('commander_tournaments').select('id, venue_id, name, status, settings, actual_start, scheduled_start')
+                .in('status', ['running', 'paused', 'final_table']).limit(2000),
+            sb.from('commander_venue_settings').select('venue_id, room_open, updated_at').eq('room_open', true).limit(2000),
+            sb.from('commander_table_seats').select('venue_id').neq('status', 'empty').limit(5000),
+            sb.from('commander_games').select('venue_id').in('status', ['running', 'breaking']).limit(5000),
+            sb.from('commander_table_sessions').select('venue_id').in('status', ['active', 'paused', 'meal_break']).limit(5000),
+        ]);
+        const failed = [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes].find((r) => r.error);
+        if (failed) return { error: failed.error.message };
+
+        const idleSince = (t) => {
+            const c = t?.settings?.clock_state || {};
+            const stamps = [c.levelStartedAt, c.pausedAt, t.actual_start, t.scheduled_start].map((v) => Date.parse(v || '')).filter(Number.isFinite);
+            return stamps.length ? Math.max(...stamps) : 0;
+        };
+        const unfinished = (eventsRes.data || []).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
+            .map((t) => ({ venue_id: t.venue_id, name: t.name || 'Tournament' }));
+        const daysLeftOpen = (daysRes.data || []).filter((d) => {
+            const at = Date.parse(d.updated_at || '');
+            return Number.isFinite(at) && nowMs - at >= 20 * 3600000;
+        }).map((d) => d.venue_id);
+        const liveVenues = new Set([...(gamesRes.data || []), ...(sessionsRes.data || [])].map((r) => r.venue_id));
+        const strandedByVenue = {};
+        for (const r of seatsRes.data || []) {
+            if (liveVenues.has(r.venue_id)) continue;
+            strandedByVenue[r.venue_id] = (strandedByVenue[r.venue_id] || 0) + 1;
+        }
+        const strandedSeats = Object.values(strandedByVenue).reduce((a, b) => a + b, 0);
+        return {
+            unfinished_events: unfinished,
+            days_left_open: daysLeftOpen,
+            stranded_seats: strandedSeats,
+            stranded_seat_venues: Object.keys(strandedByVenue).map(Number),
+            total: unfinished.length + daysLeftOpen.length + (strandedSeats > 0 ? 1 : 0),
+        };
+    } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+export function commanderRoomHealthTitle(h) {
+    const parts = [];
+    const ev = (h?.unfinished_events || []).length;
+    const days = (h?.days_left_open || []).length;
+    const seats = Number(h?.stranded_seats) || 0;
+    if (ev) parts.push(`${ev} event${ev === 1 ? '' : 's'} never finished`);
+    if (days) parts.push(`${days} day${days === 1 ? '' : 's'} left open`);
+    if (seats) parts.push(`${seats} seat${seats === 1 ? '' : 's'} held in closed rooms`);
+    return `Club Commander rooms: ${parts.join('; ')}`;
 }
 
 /**
@@ -394,6 +569,52 @@ export function addTourSourceAttention(digest, health) {
     pushAttention(digest, item);
 }
 
+export async function loadAcademyReminder(sb, nowMs = Date.now()) {
+    try {
+        if (!sb?.from) return null;
+        const now = new Date(nowMs);
+        const nowIso = now.toISOString();
+        const parts = Object.fromEntries(
+            new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+            }).formatToParts(now).map((p) => [p.type, p.value]),
+        );
+        const todayIso = `${parts.year}-${parts.month}-${parts.day}`;
+        const yDate = new Date(`${todayIso}T12:00:00Z`);
+        yDate.setUTCDate(yDate.getUTCDate() - 1);
+        const yesterdayIso = yDate.toISOString().slice(0, 10);
+
+        const [streakRes, dueRes] = await Promise.all([
+            sb.from('academy_enrollments')
+                .select('user_id, streak_days')
+                .gte('streak_days', 1)
+                .eq('last_activity_date', yesterdayIso)
+                .limit(500),
+            sb.from('academy_review_queue')
+                .select('user_id')
+                .is('mastered_at', null)
+                .lte('next_review_at', nowIso)
+                .limit(500),
+        ]);
+
+        const streakRows = !streakRes?.error && Array.isArray(streakRes?.data) ? streakRes.data : [];
+        const dueRows = !dueRes?.error && Array.isArray(dueRes?.data) ? dueRes.data : [];
+        const streakAtRiskCount = new Set(streakRows.map((r) => r?.user_id).filter(Boolean)).size;
+        const dueReviewCount = dueRows.length;
+        const dueLearnerCount = new Set(dueRows.map((r) => r?.user_id).filter(Boolean)).size;
+
+        if (streakAtRiskCount === 0 && dueReviewCount === 0) return null;
+        return {
+            streakAtRiskCount,
+            dueReviewCount,
+            dueLearnerCount,
+            href: '/hub/training/academy',
+        };
+    } catch {
+        return null;
+    }
+}
+
 /** Time the report loads may keep retrying, out of the route's 300 s. */
 const REPORT_BUDGET_MS = 150000;
 
@@ -414,6 +635,8 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const houseFigures = await loadHouseFigures(sb, day, withBudget);
     const dailyResults = await loadDailyResults(sb, day, withBudget);
     const promoChips = await loadPromoChips(sb, day, withBudget);
+    const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
+    const trivia = await loadTrivia(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -421,6 +644,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.free_buy_funding = freeBuyFunding;
     if (digest) digest.house_figures = houseFigures;
     if (digest) digest.daily_results = dailyResults;
+    if (digest) digest.trivia = trivia;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
     // here means a guard was bypassed; it leads the email, not the card.
     if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {
@@ -476,7 +700,36 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             dispatch: false,
         });
     }
+    const commanderFailedSaves = await loadCommanderFailedSaves(sb, day);
+    if (digest) digest.commander_failed_saves = commanderFailedSaves;
+    if (digest && commanderFailedSaves && !commanderFailedSaves.error && commanderFailedSaves.total > 0) {
+        pushAttention(digest, {
+            rule: 'commander_saves_failed',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: commanderFailedSavesTitle(commanderFailedSaves),
+            detail: commanderFailedSaves,
+            dispatch: false,
+        });
+    }
+    const commanderRoomHealth = await loadCommanderRoomHealth(sb);
+    if (digest) digest.commander_room_health = commanderRoomHealth;
+    if (digest && commanderRoomHealth && !commanderRoomHealth.error && commanderRoomHealth.total > 0) {
+        pushAttention(digest, {
+            rule: 'commander_room_health',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: commanderRoomHealthTitle(commanderRoomHealth),
+            detail: commanderRoomHealth,
+            dispatch: false,
+        });
+    }
+    if (digest) addRakebackInvoiceAttention(digest, rakebackInvoices);
     if (digest) addTourSourceAttention(digest, await loadTourSourceHealth(sb));
+    if (digest && !digest.academyReminder) {
+        const academyReminder = await loadAcademyReminder(sb);
+        if (academyReminder) digest.academyReminder = academyReminder;
+    }
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };
 }

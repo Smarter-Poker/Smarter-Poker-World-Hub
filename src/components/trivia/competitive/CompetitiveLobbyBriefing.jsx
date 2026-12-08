@@ -3,6 +3,8 @@ import { useRouter } from 'next/router';
 import TriviaConsole from '../console/TriviaConsole';
 import {
     deriveCompetitiveLobbyState,
+    formatLobbyHorseMetric,
+    getLobbyPrizePoolDisplay,
     getRegistrationLabel,
     getTournamentClock,
     getTournamentHeadline,
@@ -152,7 +154,7 @@ function pvpHeadline(resource, authState, enabled) {
     if (pvp.state === 'settling') return 'Match Settlement In Progress';
     if (pvp.state === 'result') return 'Match Result Ready';
     return pvp.match?.opponent?.kind === 'horse'
-        ? 'Resume Against Smarter Horse'
+        ? 'Resume Against House Player'
         : 'Resume Active Match';
 }
 
@@ -172,7 +174,7 @@ function pvpDetail(resource, authState, enabled) {
         return 'Your match was not changed. Retry when the connection is ready.';
     }
     const pvp = resource.data;
-    if (!pvp?.resumeAvailable) return 'No active match. Human opponents are searched before any Smarter Horse joins.';
+    if (!pvp?.resumeAvailable) return 'No active match. Human opponents are searched before any House Player joins.';
     const stake = pvp.match?.stake ?? pvp.ticket?.stake ?? pvp.result?.stake;
     const opponent = pvp.match?.opponent?.displayName;
     const details = [opponent, Number.isInteger(stake) ? `${stake} Diamond Stake` : null].filter(Boolean);
@@ -481,15 +483,29 @@ export default function CompetitiveLobbyBriefing({
         && authState === 'authenticated'
         && pvpResource.status === 'ready'
         && !showResume;
+    const firstNightlyFree = Boolean(
+        featuredTournament?.viewer?.firstNightlyFree === true
+        && !featuredTournament?.viewer?.entered
+        && ['scheduled', 'registration'].includes(featuredTournament?.state),
+    );
+    const seatTicketFree = Boolean(
+        !firstNightlyFree
+        && featuredTournament?.viewer?.seatTicket === true
+        && !featuredTournament?.viewer?.entered
+        && ['scheduled', 'registration'].includes(featuredTournament?.state),
+    );
+    const prizePoolDisplay = getLobbyPrizePoolDisplay(featuredTournament);
     const tournamentActionLabel = scheduleResource.status === 'stale'
         ? 'Verify Tournament'
         : featuredTournament?.viewer?.entered
             ? 'Open My Run'
-            : featuredTournament?.state === 'live'
-                ? 'View Live Bracket'
-                : featuredTournament?.state === 'settled'
-                    ? 'View Results'
-                    : 'View Tournament';
+            : firstNightlyFree || seatTicketFree
+                ? 'Enter Free'
+                : featuredTournament?.state === 'live'
+                    ? 'View Live Bracket'
+                    : featuredTournament?.state === 'settled'
+                        ? 'View Results'
+                        : 'View Tournament';
 
     return (
         <section
@@ -531,7 +547,7 @@ export default function CompetitiveLobbyBriefing({
                         <dl className={`${styles.readout} ${styles.tournamentReadout}`}>
                             <div className={styles.readoutRow}>
                                 <dt>Entry</dt>
-                                <dd>{formatDiamondMetric(featuredTournament?.entryFee)}</dd>
+                                <dd>{firstNightlyFree ? 'Free (First Nightly)' : seatTicketFree ? 'Free (Daily Seat)' : formatDiamondMetric(featuredTournament?.entryFee)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>Rake</dt>
@@ -542,21 +558,25 @@ export default function CompetitiveLobbyBriefing({
                                 <dd>{formatMetric(featuredTournament?.humansEntered)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
-                                <dt>Smarter Horses</dt>
-                                <dd>{formatMetric(featuredTournament?.horsesEntered)}</dd>
+                                <dt>House Players</dt>
+                                <dd>{formatLobbyHorseMetric(featuredTournament)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>Human Seats Open</dt>
                                 <dd>{formatMetric(featuredTournament?.humanSeatsRemaining)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
-                                <dt>Prize Pool</dt>
-                                <dd>{formatDiamondMetric(featuredTournament?.estimatedPrizePool)}</dd>
+                                <dt>{prizePoolDisplay.label}</dt>
+                                <dd>{formatDiamondMetric(prizePoolDisplay.amount)}</dd>
                             </div>
                         </dl>
                         <p className={styles.zoneDetail}>
                             {featuredTournament
-                                ? 'Single elimination. Human and Smarter Horse entries are disclosed before play.'
+                                ? firstNightlyFree
+                                    ? 'Your First Nightly Is Free. Single elimination. A full 256-seat bracket every night.'
+                                    : seatTicketFree
+                                        ? 'Your Daily Score Earned You A Free Seat. Single elimination. A full 256-seat bracket every night.'
+                                        : 'Single elimination. A full 256-seat bracket every night.'
                                 : tournamentsEnabled
                                     ? 'Waiting for the official nightly event to be posted.'
                                     : 'Nightly tournament upgrades are in progress.'}
@@ -584,7 +604,7 @@ export default function CompetitiveLobbyBriefing({
                     eyebrow="1 V 1 Matchmaking"
                     title="Head To Head"
                     titleId="competitive-pvp-title"
-                    subtitle="Human First / Smarter Horse Fallback"
+                    subtitle="Human First / House Player Fallback"
                     pill={pvpPill(pvpResource, authState, pvpEnabled)}
                     pillInk={showResume ? 'green' : ['error', 'offline'].includes(overall.key) ? 'red' : 'blue'}
                 >

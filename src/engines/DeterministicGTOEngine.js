@@ -47,8 +47,11 @@ import {
 } from '../lib/training/solverSpotTypes.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
 import {
+    CHART_RAISE_OPEN_BB,
     TOURNAMENT_ANTE_CHART_GAME_TYPE,
     TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE,
+    TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE,
+    chartRaiseOpenerSeat,
 } from '../services/SolverPolicyService';
 import { getPlayerCount } from '../data/PLAYER_COUNT_MAP';
 
@@ -2091,11 +2094,15 @@ export class DeterministicGTOEngine {
         const maxStackDepth = Number.isFinite(Number(gameConfig?.chartMaxStack))
             ? Number(gameConfig.chartMaxStack)
             : centre + 5;
-        const chartGameTypes = [isTournamentGame ? TOURNAMENT_ANTE_CHART_GAME_TYPE : 'Cash'];
+        const explicitChartGameType = typeof gameConfig?.chartGameType === 'string' && gameConfig.chartGameType.trim().length > 0
+            ? gameConfig.chartGameType.trim()
+            : null;
+        const defaultChartGameTypes = [isTournamentGame ? TOURNAMENT_ANTE_CHART_GAME_TYPE : 'Cash'];
         const firstInGameType = isTournamentGame
             ? TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE[tableSize]
             : null;
-        if (firstInGameType) chartGameTypes.push(firstInGameType);
+        if (firstInGameType) defaultChartGameTypes.push(firstInGameType);
+        const chartGameTypes = explicitChartGameType ? [explicitChartGameType] : defaultChartGameTypes;
 
         const charts = [];
         for (const gameType of chartGameTypes) {
@@ -2124,7 +2131,24 @@ export class DeterministicGTOEngine {
             });
             charts.push(...rows);
         }
-        return { charts, isTournamentGame, tableSize };
+        // Re-jam-over-a-raise charts belong to the games that teach them
+        // (config chartNodes: ['facing_raise']) and to no push/fold drill.
+        // Games declaring chartNodes: ['first_in'] (e.g. mtt-011 Ante Theft)
+        // serve only unopened fold_to_hero spots, and optional chartPositions
+        // restricts the hero seats dealt (e.g. CO/BTN/SB late-position steals).
+        const chartNodes = Array.isArray(gameConfig?.chartNodes) ? gameConfig.chartNodes : null;
+        const wantsRaise = Boolean(chartNodes && chartNodes.includes('facing_raise'));
+        const wantsFirstInOnly = Boolean(chartNodes && chartNodes.length > 0 && chartNodes.every((node) => node === 'first_in'));
+        const allowedPositions = Array.isArray(gameConfig?.chartPositions) && gameConfig.chartPositions.length > 0
+            ? new Set(gameConfig.chartPositions.map((pos) => String(pos || '').trim().toUpperCase()))
+            : null;
+        const served = charts.filter((row) => {
+            if (Boolean(chartRaiseOpenerSeat(row?.villain_action)) !== wantsRaise) return false;
+            if (wantsFirstInOnly && row?.villain_action !== 'fold_to_hero') return false;
+            if (allowedPositions && !allowedPositions.has(String(row?.hero_position || '').trim().toUpperCase())) return false;
+            return true;
+        });
+        return { charts: served, isTournamentGame, tableSize };
     }
 
     /** Per-batch memory of what has been asked, so a batch never repeats itself. */
@@ -2282,6 +2306,10 @@ export class DeterministicGTOEngine {
             return null;
         }
         if (jamOpener && (!jamTableSize || !['SB', 'BB'].includes(jamHero))) return null;
+        // A fourth: an earlier seat raised to 2 BB and the hero re-jams or
+        // folds ('<seat>_raise', solver_resteal.py, six-handed with the ante).
+        const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
+        if (raiseOpener && chart.game_type !== 'Tournament_6max_bba') return null;
 
         const readYesFreq = (entry) => {
             if (!entry || typeof entry !== 'object') return NaN;
@@ -2403,6 +2431,13 @@ export class DeterministicGTOEngine {
 
         const heroPosition = chart.hero_position || chart.position || 'BTN';
         const isUtgFirstToAct = !isCallNode && String(heroPosition).toUpperCase() === 'UTG';
+        const isPkoChart = String(chart.game_type || '') === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE;
+        const pkoBountyBb = isPkoChart && Number.isFinite(Number(chart.stack_depth))
+            ? Number((Number(chart.stack_depth) * 0.25).toFixed(2))
+            : null;
+        const pkoLeadClause = isPkoChart && pkoBountyBb !== null
+            ? `PKO (+${pkoBountyBb} BB cash bounty per knockout). `
+            : '';
         // generateFromCharts reads the chart solved with the ante for a
         // tournament game, so the pot shown is the pot that was solved.
         const isTournamentChart = typeof chartOptions.isTournament === 'boolean'
@@ -2439,15 +2474,37 @@ export class DeterministicGTOEngine {
             // from where, who folded, and the hero's seat. Kept short: it is
             // read on a 375px phone.
             villainActionText = `${jamTableSize}-handed, 1 BB ante, ${chart.stack_depth} BB stacks. `
-                + `${opening}. ${heroLine}`;
+                + `${pkoLeadClause}${opening}. ${heroLine}`;
+        } else if (raiseOpener) {
+            const SEAT_NAMES = {
+                UTG: 'Under The Gun', HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button', SB: 'the Small Blind',
+            };
+            const openerName = SEAT_NAMES[raiseOpener];
+            const opening = raiseOpener === 'UTG'
+                ? `Under The Gun raises to ${CHART_RAISE_OPEN_BB} BB first to act`
+                : `Folds to ${openerName}, who raises to ${CHART_RAISE_OPEN_BB} BB`;
+            const HERO_SEATS = {
+                HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button', SB: 'the Small Blind', BB: 'the Big Blind',
+            };
+            villainActionText = `6-handed, 1 BB ante, ${chart.stack_depth} BB stacks. ${opening}. `
+                + `You are in ${HERO_SEATS[jamHero] || jamHero}`;
         } else if (isCallNode && isTournamentChart && [2, 3, 6, 9].includes(Number(chartOptions.tableSize))) {
             // Blind against blind. The same rule: the line the question is
             // rebuilt from names the table, the ante and the depth, which the
             // short "folds to the Small Blind" sentence alone left out.
             const seats = Number(chartOptions.tableSize);
             villainActionText = `${seats === 2 ? 'Heads-up' : `${seats}-handed`}, 1 BB ante, ${chart.stack_depth} BB stacks. `
-                + `${seats === 2 ? 'The Small Blind moves all-in' : 'Folds to the Small Blind, who moves all-in'}. `
+                + `${pkoLeadClause}${seats === 2 ? 'The Small Blind moves all-in' : 'Folds to the Small Blind, who moves all-in'}. `
                 + 'You are in the Big Blind and close the action';
+        } else if (isPkoChart) {
+            const PKO_HERO_SEATS = {
+                UTG: 'Under The Gun', HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button', SB: 'the Small Blind',
+            };
+            const seatText = PKO_HERO_SEATS[String(heroPosition).toUpperCase()] || heroPosition;
+            const actionLine = isUtgFirstToAct
+                ? 'You are first to act Under The Gun'
+                : `Action folds to you in ${seatText}`;
+            villainActionText = `6-handed, 1 BB ante, ${chart.stack_depth} BB stacks. ${pkoLeadClause}${actionLine}`;
         }
 
         // The table this chart is: size, the one depth every seat started
@@ -2459,10 +2516,11 @@ export class DeterministicGTOEngine {
             tableSize: Number(chartOptions.tableSize) || 6,
             stackDepth: chart.stack_depth,
             heroPosition,
-            villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
+            villainPosition: raiseOpener || jamOpener || (isCallNode ? 'SB' : 'BB'),
             ante: tournamentAnte,
             anteIncluded: isTournamentChart,
-            chartNode: isCallNode || jamOpener ? 'facing_jam' : 'first_in',
+            chartNode: raiseOpener ? 'facing_raise' : isCallNode || jamOpener ? 'facing_jam' : 'first_in',
+            ...(raiseOpener ? { openerSeat: raiseOpener, raiseToBb: CHART_RAISE_OPEN_BB } : {}),
         };
         const chartTable = deriveChartTable(chartScenarioBase, { optionIds: [isCallNode ? 'call' : 'all_in'] });
         const chartPromptLead = villainActionText.includes('BB stacks.') ? villainActionText : null;
@@ -2487,12 +2545,13 @@ export class DeterministicGTOEngine {
                 chartGameType: chart.game_type,
                 heroPosition,
                 heroStack: chart.stack_depth || 15,
-                villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
+                villainPosition: raiseOpener || jamOpener || (isCallNode ? 'SB' : 'BB'),
                 villainStack: chart.stack_depth || 15,
                 // Blinds, the ante and, facing a jam, the all-in itself.
                 pot: chartTable ? chartTable.potBb : (isTournamentChart ? 2.5 : 1.5),
                 ante: tournamentAnte,
                 anteIncluded: isTournamentChart,
+                ...(isPkoChart ? { isPKO: true, bountyBb: pkoBountyBb, pkoBountyCashFactor: 0.25 } : {}),
                 ...chartScenarioFields(chartTable),
                 action: villainActionText,
                 heroHand,
@@ -2500,8 +2559,12 @@ export class DeterministicGTOEngine {
             },
             heroCards: parseHandToCards(heroHand),
             boardCards: [],  // Push/fold games are preflop — no board
-            question: chartPromptLead
+            question: raiseOpener
+                ? `${villainActionText}. You hold ${heroHand}. Every reply to the raise is all-in or fold: Push or Fold?`
+                : chartPromptLead && isCallNode
                 ? `${chartPromptLead}. You hold ${heroHand}. Should you call?`
+                : chartPromptLead
+                ? `${chartPromptLead}. You hold ${heroHand}. Push or Fold?`
                 : isCallNode
                 ? `Action folds to the Small Blind, who raises all-in. You are in the Big Blind with ${heroHand} at ${chart.stack_depth} BB effective. Should you call?`
                 : isUtgFirstToAct
@@ -2522,8 +2585,14 @@ export class DeterministicGTOEngine {
                 : (correctAction === 'fold' ? 'Fold' : yesText),
             frequencies: { [yesId]: yesFreq, fold: 1 - yesFreq },
             gtoFrequencies,
-            evidenceDisclosure: 'Computed push/fold Nash equilibrium (chip EV) for this table size and ante; no per-action EV is claimed.',
-            explanation: this.buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode),
+            evidenceDisclosure: isPkoChart
+                ? 'Computed 6-handed PKO push/fold Nash equilibrium (1 BB ante, equal stacks, +0.25x stack cash bounty per knockout); no per-action EV is claimed.'
+                : 'Computed push/fold Nash equilibrium (chip EV) for this table size and ante; no per-action EV is claimed.',
+            explanation: raiseOpener
+                ? this.buildRaiseChartExplanation(heroHand, chart, raiseOpener, yesFreq, correctAction)
+                : isPkoChart
+                ? this.buildPkoChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode, jamOpener)
+                : this.buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode),
             difficulty: level,
             heroHand,
         };
@@ -5411,6 +5480,37 @@ export class DeterministicGTOEngine {
             case 'BB': return 'BB checking option - you already have money invested and close the action.';
             default: return '';
         }
+    }
+
+    /** The re-jam-or-fold chart, in the terms of the model that solved it. */
+    buildRaiseChartExplanation(heroHand, chart, opener, yesFreq, correctAction) {
+        const verdict = correctAction === 'fold' ? 'folds' : 're-jams all-in with';
+        return `Computed chip-EV equilibrium for a six-handed table with the big-blind ante at ${chart.stack_depth} BB, `
+            + `in a game where the opener may fold, raise to ${CHART_RAISE_OPEN_BB} BB or jam, and every reply to the raise `
+            + `is all-in or fold (flat calls and small re-raises are not part of this model). Against the ${opener} raise, `
+            + `the equilibrium ${verdict} ${heroHand} ${Math.round((correctAction === 'fold' ? 1 - yesFreq : yesFreq) * 100)}% of the time. `
+            + 'Only hands the model plays one way are asked.';
+    }
+
+    /** The six-handed PKO push/fold chart, in the terms of the model that solved it. */
+    buildPkoChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false, jamOpener = null) {
+        const stack = chart.stack_depth || 10;
+        const pos = chart.hero_position || 'BTN';
+        const bountyBb = Number((Number(stack) * 0.25).toFixed(2));
+        const pct = Math.round((correctAction === 'fold' ? 1 - yesFreq : yesFreq) * 100);
+        const spot = isCallNode
+            ? `${pos} facing a first-in all-in from ${jamOpener || 'SB'}`
+            : `${pos} first in`;
+        const verdict = correctAction === 'fold'
+            ? 'folds'
+            : isCallNode
+                ? 'calls all-in with'
+                : 'pushes all-in with';
+        return `Computed 6-handed PKO all-in or fold equilibrium with a 1 BB big-blind ante, equal ${stack} BB stacks, `
+            + `and +${bountyBb} BB (+0.25x starting stack) immediate cash bounty per knockout (${spot}): `
+            + `the equilibrium ${verdict} ${heroHand} ${pct}% of the time. `
+            + 'Equal starting stacks and bounties are modeled with exact multiway showdowns and folded-hand card removal; '
+            + 'no postflop play or per-action EV is claimed.';
     }
 
     buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false) {

@@ -120,6 +120,26 @@ test('a single-raised cash node is servable; limped pots and ICM say exactly why
   })).spot;
   assert.equal(icm.evUnit, 'bb_equivalent_payout_equity');
   assert.ok(icm.servingBlockers.includes('icm_payouts_and_field_stacks_not_in_row'));
+
+  // A verified ICM snapshot whose SHA-256 checksum, stacks and root pot match
+  // the registered snapshot clears the blocker and exposes payouts and field stacks.
+  const verifiedIcm = readPioV31Spot(fixtureRow((row, node) => {
+    node.node_context.objective = 'icm';
+    node.complete_public_state.root_pot_chips = 500;
+    node.complete_public_state.pot_chips = 890;
+    node.complete_public_state.root_behind_chips = [2000, 2000];
+    node.complete_public_state.utility.objective = 'icm';
+    node.complete_public_state.utility.icm_model = {
+      model_id: 'authored.mtt.bubble.srp.20',
+      oop_stack_chips: 2000,
+      ip_stack_chips: 2000,
+      root_pot_chips: 500,
+      source_snapshot_checksum: '6affb2fe111a9d3855e30e57c5d6e6f22f316e568b2849c196859a6dfecb0410',
+    };
+  })).spot;
+  assert.deepEqual(verifiedIcm.servingBlockers, []);
+  assert.deepEqual([...verifiedIcm.icmSnapshot.payouts], [43.12, 24.76, 17.9, 14.22]);
+  assert.equal(verifiedIcm.icmSnapshot.playersRemaining, 5);
 });
 
 test('the answer is the solver output for the exact holding', () => {

@@ -62,7 +62,7 @@ test('migration 20261125024500 enforces predecessor MD5, idempotent push_outbox 
     assert.match(activeSql, /GRANT EXECUTE ON FUNCTION public\.trivia_dispatch_nightly_reminders_v1\(uuid, integer\)\s+TO postgres, service_role;/s);
 });
 
-test('trivia_nightly_reminder is registered in push-prefs and push-dispatch with urgent consent and 20m TTL', () => {
+test('trivia_nightly_reminder is registered in push-prefs and push-dispatch with urgent consent and 8m TTL', () => {
     assert.equal(eventToTypeKey('trivia_nightly_reminder'), 'tournament_starting');
     assert.equal(isUrgentType(eventToTypeKey('trivia_nightly_reminder')), true);
 
@@ -102,7 +102,7 @@ test('trivia_nightly_reminder is registered in push-prefs and push-dispatch with
 
     const dispatchSrc = read('pages/api/cron/push-dispatch.js');
     assert.match(dispatchSrc, /trivia_nightly_reminder:\s*'trivia nightly reminders'/);
-    assert.match(dispatchSrc, /trivia_nightly_reminder:\s*20 \* 60/);
+    assert.match(dispatchSrc, /trivia_nightly_reminder:\s*8 \* 60/);
 });
 
 test('OpenClaw Realtime broadcast helper sanitizes payloads, enforces 1.5s timeout, and detects transitions fail-safely', () => {

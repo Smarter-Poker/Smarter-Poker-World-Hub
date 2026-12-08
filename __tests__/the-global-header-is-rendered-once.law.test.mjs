@@ -25,9 +25,12 @@
  *      removed after it is parsed, and the PNG is never requested.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const header = read('src/components/ui/UniversalHeader.js');
 const app = read('pages/_app.js');
@@ -118,4 +121,34 @@ test('the mobile budget measures the rebuild and the PNG in a browser', () => {
   assert.match(spec, /global-header-desktop\\\.png/);
   assert.match(spec, /expect\(headerPngRequests, `\$\{route\} downloaded the desktop header PNG fallback`\)\.toEqual\(\[\]\);/);
   assert.match(spec, /expect\(metrics\.headerRemovals, `\$\{route\} removed and rebuilt the global header after it was parsed`\)\.toBe\(0\);/);
+});
+
+test('no page or component suppresses UniversalHeader SSR with dynamic(..., { ssr: false })', () => {
+  // _app.js already imports UniversalHeader statically, so dynamic(..., { ssr: false })
+  // saves zero client bytes and strips <header class="approved-global-header"> and its
+  // three AVIF preloads from SSR HTML, causing a post-hydration pop-in.
+  // Diamond Store keeps an explicit SSR-safe ApprovedHeaderSurface reserve pinned by
+  // __tests__/diamond-store-phase-20.test.mjs.
+  const ALLOWED_RESERVE_ONLY = new Set(['pages/hub/diamond-store.js']);
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      const st = statSync(full);
+      if (st.isDirectory()) {
+        if (entry === 'node_modules' || entry === '.next') continue;
+        walk(full);
+      } else if (/\.(jsx?|tsx?|mjs)$/.test(entry)) {
+        const rel = relative(ROOT, full).replaceAll('\\', '/');
+        if (ALLOWED_RESERVE_ONLY.has(rel)) continue;
+        const src = readFileSync(full, 'utf8');
+        if (/dynamic\(\s*\(\)\s*=>\s*import\(['"][^'"]*UniversalHeader['"]\)[\s\S]{0,120}?ssr\s*:\s*false/.test(src)) {
+          offenders.push(rel);
+        }
+      }
+    }
+  };
+  walk(join(ROOT, 'pages'));
+  walk(join(ROOT, 'src'));
+  assert.deepEqual(offenders, [], `Pages/components must import UniversalHeader statically so GlobalHeaderSlot renders it in SSR HTML: ${offenders.join(', ')}`);
 });

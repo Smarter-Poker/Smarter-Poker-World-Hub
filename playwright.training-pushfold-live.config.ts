@@ -13,6 +13,8 @@ import { defineConfig, devices } from '@playwright/test';
  * service account; it refuses to guess an account). No trace or video: they
  * would carry the session.
  */
+const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -37,8 +39,9 @@ export default defineConfig({
     {
       name: 'training-pushfold-live-mobile-375',
       testMatch: /training-pushfold-live\.spec\.ts$/,
+      grep: verifySafariScroll ? /mtt-001:/ : undefined,
       use: {
-        ...devices['Pixel 5'],
+        ...(verifySafariScroll ? devices['iPhone 13'] : devices['Pixel 5']),
         viewport: { width: 375, height: 812 },
         storageState: 'playwright/.auth/user.json',
       },

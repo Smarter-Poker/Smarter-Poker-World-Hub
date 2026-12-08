@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+from zoneinfo import ZoneInfo
 """
 tournament-schedule-daemon.py — Daily Venue Tournament Schedule Daemon
 ====================================================================
@@ -70,6 +71,18 @@ try:
 except Exception:  # pragma: no cover - heal is best-effort
     _browser_heal = None
 
+try:
+    from pnm_scraper_drift_guard import evaluate_tournament_drift as _evaluate_tournament_drift
+except Exception:  # pragma: no cover - drift guard is best-effort when standalone
+    _evaluate_tournament_drift = None
+
+
+def check_schedule_batch_drift(current_state_counts, baseline_state_counts, rows):
+    """Run statistical drift guard before publishing a full tournament cycle."""
+    if _evaluate_tournament_drift is None:
+        return {"ok": True, "anomalies": [], "null_buyin_ratio": 0.0}
+    return _evaluate_tournament_drift(current_state_counts, baseline_state_counts, rows)
+
 
 try:
     import pdfplumber
@@ -134,7 +147,56 @@ WATCHDOG_S   = 5400    # 90min no-data watchdog → hard exit
 SKIP_TYPES = {
     "charity","charity_event","charity_game","series","poker_series",
     "tour","poker_tour","traveling_tour","regional_tour","tournament_series",
+    "home_game",
 }
+LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED = "source.is.null,source.neq.self_registration,data_quality.in.(scraped_verified,canonical)"
+EXCLUDED_VENUE_IDS = ()
+
+
+def _configure_scrapling_logger():
+    import logging as _py_logging
+    class _NoChallengeIsNotAnError(_py_logging.Filter):
+        EXPECTED = "No Cloudflare challenge found."
+        def filter(self, record):
+            return not (record.levelno == _py_logging.ERROR and record.getMessage() == self.EXPECTED)
+    scrapling_logger = _py_logging.getLogger("scrapling")
+    if not any(getattr(f, "EXPECTED", None) == "No Cloudflare challenge found." for f in scrapling_logger.filters):
+        scrapling_logger.addFilter(_NoChallengeIsNotAnError())
+
+
+_configure_scrapling_logger()
+
+
+def _runtime_identity() -> dict:
+    parent_name = Path(__file__).resolve().parent.parent.name
+    loaded_rev = parent_name if re.fullmatch(r"[0-9a-f]{40}", parent_name) else None
+    env_rev = os.environ.get("SMARTER_RUNTIME_RELEASE_REVISION") or ""
+    rev = loaded_rev or (env_rev if re.fullmatch(r"[0-9a-f]{40}", env_rev) else None)
+    sup_sha = os.environ.get("SMARTER_RUNTIME_SUPERVISOR_SHA256") or ""
+    run_id = os.environ.get("SMARTER_RUNTIME_RUN_ID") or ""
+    out = {}
+    if rev:
+        out["release_revision"] = rev
+    if re.fullmatch(r"[0-9a-f]{64}", sup_sha):
+        out["supervisor_sha256"] = sup_sha
+    if re.fullmatch(r"[0-9a-f]{32}", run_id):
+        out["runtime_run_id"] = run_id
+    return out
+
+
+def _venue_has_pokeratlas_room_url(venue: dict) -> bool:
+    for key in ("schedule_scrape_url", "pokeratlas_url", "poker_atlas_url"):
+        raw = str(venue.get(key) or "").strip()
+        if raw and re.search(r"https?://(?:www\.)?pokeratlas\.com/poker-room/[^/]+", raw, re.IGNORECASE):
+            return True
+    return False
+
+
+def _admitted_schedule_venue_type(venue: dict) -> bool:
+    vtype = (venue.get("venue_type") or "").strip().lower()
+    if vtype == "charity" and _venue_has_pokeratlas_room_url(venue):
+        return True
+    return vtype not in SKIP_TYPES
 
 log_path = LOG_DIR / f"daemon_{datetime.now().strftime('%Y%m%d')}.log"
 
@@ -190,8 +252,11 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
     timestamp. (The watchdog still has to be pointed at this heartbeat path.)
     """
     try:
-        with open(LOG_DIR / "heartbeat.json", "w") as f:
+        hb_path = LOG_DIR / "heartbeat.json"
+        tmp_path = LOG_DIR / f"heartbeat.{os.getpid()}.tmp"
+        with open(tmp_path, "w") as f:
             json.dump({"daemon":"tournament-schedule-daemon","cycle":cycle,
+                       **_runtime_identity(),
                        "venues_done":venues_done,"records_total":total_rec,
                        "records_saved":total_rec,
                        "records_attempted":int(records_attempted or 0),
@@ -206,6 +271,7 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
                        "failure_causes":dict(failure_causes or {}),
                        "probe_outcomes":dict(probe_outcomes or {}),
                        "last_seen":datetime.now(timezone.utc).isoformat()}, f, indent=2)
+        os.replace(tmp_path, hb_path)
     except Exception: pass
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
@@ -429,6 +495,13 @@ MONTHS = {"january":1,"february":2,"march":3,"april":4,"may":5,"june":6,
 
 def parse_date(text: str) -> str | None:
     now = datetime.now(timezone.utc)
+    # Use Pacific time (westernmost contiguous US poker zone) as the floor so
+    # US evening scrapes (after 00:00 UTC / 7 PM ET) never discard tonight's
+    # dated tournaments before per-venue local_today() checks run.
+    try:
+        min_date = now.astimezone(ZoneInfo("America/Los_Angeles")).date()
+    except Exception:
+        min_date = (now - timedelta(hours=8)).date()
     m = re.search(r"\b(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b", text)
     if m: return m.group(0)
     m2 = re.search(r"\b("+"|".join(MONTHS)+r")\b\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(20\d\d))?", text, re.I)
@@ -439,7 +512,7 @@ def parse_date(text: str) -> str | None:
             # A source that omits the year does not authorize projecting a past
             # date into next year.  That turned an Oct 9 live panel into a
             # plausible-looking Oct 9, 2027 event on Oct 10, 2026.
-            if dt.date() < now.date():
+            if dt.date() < min_date:
                 return None
             return dt.strftime("%Y-%m-%d")
         except ValueError: pass
@@ -451,7 +524,7 @@ def parse_date(text: str) -> str | None:
         if 1<=mo<=12 and 1<=day<=31:
             try:
                 dt = datetime(yr,mo,day,tzinfo=timezone.utc)
-                if dt.date() < now.date():
+                if dt.date() < min_date:
                     return None
                 return dt.strftime("%Y-%m-%d")
             except ValueError: pass
@@ -471,11 +544,16 @@ def normalize_day(text: str) -> str:
     return "Daily"
 
 def normalize_time(raw: str) -> str:
-    m = re.search(r"(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?|\d{1,2}\s*(?:AM|PM|am|pm))", str(raw))
+    m = re.search(
+        r"(\d{1,2}:\d{2}\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b)?|\b(?:1[0-2]|0?[1-9])\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b))",
+        str(raw or ""),
+        re.I,
+    )
     if not m: return ""
-    t = m.group(1).upper().strip()
+    t = re.sub(r"\s+", " ", m.group(1).upper().replace(".", "")).strip()
+    t = re.sub(r"\b([AP])\s*M\b", r"\1M", t)
     if t.endswith("A"): t += "M"
-    if t.endswith("P"): t += "M"
+    elif t.endswith("P"): t += "M"
     return t
 
 
@@ -677,39 +755,80 @@ BUYIN_MAX = 100000
 #   $1099 = tech/software pricing artifact
 #   $2011..$2026 = year numbers scraped as dollar amounts
 #   $387/$229/$241/$202/$4591 = non-poker HTML price artifacts
-KNOWN_CORRUPT_AMOUNTS = {599, 1099, 2026, 2025, 2024, 2023, 2022, 2011,
-                         387, 241, 229, 202, 4591}
+KNOWN_CORRUPT_AMOUNTS = (
+    {599, 1099, 387, 241, 229, 202, 4591}
+    | set(range(2011, datetime.now(timezone.utc).year + 3))
+)
+
+_GTD_PREFIX_KM_RE = re.compile(
+    r'\$\s*(\d+(?:\.\d+)?)\s*([KkMm])(?:\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b|\b(?=\s*(?:GTD|Guaranteed|Guarantee)\b))',
+    re.IGNORECASE,
+)
+_GTD_PREFIX_NUM_RE = re.compile(
+    r'\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b',
+    re.IGNORECASE,
+)
+_GTD_SUFFIX_KM_RE = re.compile(
+    r'\b(?:GTD|Guaranteed|Guarantee)[\s:=-]{1,12}\$\s*(\d+(?:\.\d+)?)\s*([KkMm])\b',
+    re.IGNORECASE,
+)
+_GTD_SUFFIX_NUM_RE = re.compile(
+    r'\b(?:GTD|Guaranteed|Guarantee)[\s:=-]{1,12}\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\b',
+    re.IGNORECASE,
+)
+
+
+def extract_guaranteed_amount(text: str, buy_in: int | None = None) -> int | None:
+    """Extract a guaranteed prize-pool amount without leaking across HTML into buy-in fields."""
+    if not text:
+        return None
+    # Replace tags with ' | ' boundary separators so adjacent elements like
+    # <span class="buy-in">$150</span><span>Guaranteed</span> never fuse into "$150 Guaranteed".
+    plain = re.sub(r'<[^>]+>', ' | ', str(text))
+    plain = re.sub(r'\s+', ' ', plain).strip()
+    if not plain:
+        return None
+
+    candidate = None
+    explicit_prefix = False
+    m_pkm = _GTD_PREFIX_KM_RE.search(plain)
+    if m_pkm:
+        mult = 1_000_000 if m_pkm.group(2).lower() == 'm' else 1_000
+        candidate = int(round(float(m_pkm.group(1)) * mult))
+        explicit_prefix = True
+    if candidate is None:
+        m_pnum = _GTD_PREFIX_NUM_RE.search(plain)
+        if m_pnum:
+            candidate = int(m_pnum.group(1).replace(',', ''))
+            explicit_prefix = True
+    if candidate is None:
+        m_skm = _GTD_SUFFIX_KM_RE.search(plain)
+        if m_skm:
+            mult = 1_000_000 if m_skm.group(2).lower() == 'm' else 1_000
+            candidate = int(round(float(m_skm.group(1)) * mult))
+    if candidate is None:
+        m_snum = _GTD_SUFFIX_NUM_RE.search(plain)
+        if m_snum:
+            candidate = int(m_snum.group(1).replace(',', ''))
+
+    if candidate is None or not (100 <= candidate <= 50_000_000):
+        return None
+    if buy_in is not None and candidate == buy_in and candidate < 500 and not explicit_prefix:
+        return None
+    return candidate
+
 
 def extract_buyin_from_block(block: str) -> tuple:
     """Extract (buy_in, guaranteed) from a text block, correctly distinguishing the two.
     Returns (buy_in_int_or_None, guaranteed_int_or_None)."""
-    gtd = None
+    gtd = extract_guaranteed_amount(block)
     buyin = None
 
-    # Step 1: Extract guaranteed amount (look for "$XK GTD" or "$X,000 GTD" patterns)
-    # Handle $XK shorthand → multiply by 1000
-    km = DOLLAR_K_RE.search(block)
-    if km:
-        gtd = int(km.group(1)) * 1000
-
-    # Handle "GTD $X" or "Guaranteed $X" or "$X GTD"
-    gm = re.search(r'(?:GTD|Guaranteed|guarantee)[:\s]*\$?([\d,]+)', block, re.I)
-    if gm:
-        try:
-            g_val = int(gm.group(1).replace(',', ''))
-            if g_val > 0:
-                gtd = g_val
-        except ValueError:
-            pass
-    # Also: "$X,000 GTD" where the full number is before GTD
-    gm2 = re.search(r'\$([\d,]+)\s*(?:GTD|Guaranteed)', block, re.I)
-    if gm2:
-        try:
-            g_val = int(gm2.group(1).replace(',', ''))
-            if g_val >= 1000:
-                gtd = g_val
-        except ValueError:
-            pass
+    # Fallback: bare "$XK" shorthand when no explicit GTD keyword matched
+    if gtd is None:
+        km = DOLLAR_K_RE.search(block)
+        if km:
+            gtd = int(km.group(1)) * 1000
 
     # Step 2: Look for EXPLICIT buy-in label (strongest signal)
     bm = BUYIN_LABEL_RE.search(block)
@@ -1092,6 +1211,31 @@ def make_rec(venue_name:str, venue_id, batch_id:str, day:str, event_date,
         if age_val is not None and not (18 <= age_val <= 21): age_val = None
     except (TypeError, ValueError):
         age_val = None
+    # Defensive guarantee normalization: recover explicit "$XK Gtd" from the
+    # event name and reject legacy buy-in echoes (e.g. guaranteed=60 on $60
+    # buy-in "$1K Gtd. NLH").
+    effective_gtd = guaranteed
+    try:
+        effective_gtd = int(effective_gtd) if effective_gtd not in (None, "", 0) else None
+    except (TypeError, ValueError):
+        effective_gtd = None
+    name_gtd = extract_guaranteed_amount(clean_name or "", buy_in=buy_in)
+    if name_gtd is not None and (
+        effective_gtd is None
+        or (buy_in is not None and effective_gtd == buy_in and effective_gtd < name_gtd)
+    ):
+        effective_gtd = name_gtd
+    elif (
+        effective_gtd is not None
+        and buy_in is not None
+        and effective_gtd == buy_in
+        and effective_gtd < 500
+        and name_gtd != effective_gtd
+    ):
+        effective_gtd = None
+    if effective_gtd is not None and not (100 <= effective_gtd <= 50_000_000):
+        effective_gtd = None
+
     r = {
         "venue_id": venue_id,
         "venue_name": venue_name,
@@ -1105,7 +1249,7 @@ def make_rec(venue_name:str, venue_id, batch_id:str, day:str, event_date,
         "buy_in": buy_in,
         "game_type": game_type,
         "format": fmt,
-        "guaranteed": guaranteed,
+        "guaranteed": effective_gtd,
         "starting_stack": int(starting_stack) if starting_stack and int(starting_stack) >= 1000 else None,
         # NEVER default to 20 minutes just because a level count was found —
         # that fabricated value was published and inflated completeness_score.
@@ -1183,6 +1327,53 @@ def sb_get_checked(path: str, params: str = "") -> list | None:
 # process exit code so a run that wrote nothing can never look like a success.
 WRITE_FAILURES = 0
 
+_PRESERVABLE_RICH_COLUMNS = (
+    "starting_stack",
+    "level_duration_minutes",
+    "number_of_levels",
+    "rebuy_addon",
+    "late_registration",
+    "max_entries",
+    "min_players_to_run",
+    "bounty_amount",
+    "satellite_to",
+    "payout_levels",
+    "structure_sheet_url",
+)
+
+
+def merge_pa_next_data_rich_fields(recs: list, next_data_recs: list) -> int:
+    """Enrich weekly/calendar PA rows with rich fields parsed from __NEXT_DATA__
+    without dropping or replacing the full weekly schedule."""
+    if not recs or not next_data_recs:
+        return 0
+    by_slot = {}
+    for nd in next_data_recs:
+        if not isinstance(nd, dict):
+            continue
+        norm_time = str(canonical_start_time(nd.get("start_time")) or nd.get("start_time") or "").strip().lower()
+        key = (norm_time, nd.get("buy_in"))
+        if key[0]:
+            by_slot.setdefault(key, nd)
+    enriched = 0
+    for r in recs:
+        if not isinstance(r, dict):
+            continue
+        norm_time = str(canonical_start_time(r.get("start_time")) or r.get("start_time") or "").strip().lower()
+        key = (norm_time, r.get("buy_in"))
+        src = by_slot.get(key)
+        if not src:
+            continue
+        changed = False
+        for col in (*_PRESERVABLE_RICH_COLUMNS, "guaranteed"):
+            if r.get(col) is None and src.get(col) is not None:
+                r[col] = src[col]
+                changed = True
+        if changed:
+            enriched += 1
+    return enriched
+
+
 def sb_upsert(table: str, records: list) -> int:
     """Upsert and return the number of rows PostgREST ACTUALLY persisted.
 
@@ -1191,6 +1382,24 @@ def sb_upsert(table: str, records: list) -> int:
     """
     global WRITE_FAILURES
     if not records: return 0
+    # Prevent NULL-clobbering previously enriched rich tournament columns on
+    # daily schedule re-upserts while preserving PostgREST PGRST102 uniform keys
+    # per request by grouping batches by their non-null rich-column signature.
+    if table == "venue_daily_tournaments":
+        groups: dict[tuple, list] = {}
+        for rec in records:
+            if not isinstance(rec, dict):
+                continue
+            cleaned = {
+                k: v for k, v in rec.items()
+                if not (k in _PRESERVABLE_RICH_COLUMNS and v is None)
+            }
+            sig = tuple(sorted(k for k in _PRESERVABLE_RICH_COLUMNS if k in cleaned))
+            groups.setdefault(sig, []).append(cleaned)
+        if len(groups) > 1:
+            return sum(sb_upsert(table, grp) for grp in groups.values())
+        if len(groups) == 1:
+            records = next(iter(groups.values()))
     # PostgREST requires EVERY object in a bulk upsert to carry an identical key
     # set; a heterogeneous batch is rejected whole with
     #   PGRST102 "All object keys must match".
@@ -1934,7 +2143,7 @@ def extract_pdf(pdf_url:str, session=None) -> str:
 _PA_DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
 
 
-def _parse_money(s: str):
+def _parse_money(s: str, min_val: int = BUYIN_MIN, max_val: int = BUYIN_MAX):
     if not s: return None
     m = re.search(r'[\d,]+', str(s).replace(',', ''))
     if m:
@@ -1943,7 +2152,7 @@ def _parse_money(s: str):
             # Block known-corrupt amounts (membership fees, year numbers, price artifacts)
             if v in KNOWN_CORRUPT_AMOUNTS:
                 return None
-            return v if BUYIN_MIN <= v <= BUYIN_MAX else None
+            return v if min_val <= v <= max_val else None
         except: pass
     return None
 
@@ -1978,7 +2187,8 @@ def extract_pa_next_data(html:str, venue_name:str, vid, batch_id:str, url:str, s
                         return
                     game = game_from(tname or str(obj.get("gameType", "")))
                     fmt = fmt_from(tname or str(obj.get("format", "")))
-                    gtd = _parse_money(str(obj.get("guarantee") or obj.get("guaranteed") or ""))
+                    gtd_raw = str(obj.get("guarantee") or obj.get("guaranteed") or "")
+                    gtd = _parse_money(gtd_raw, min_val=100, max_val=50_000_000) or extract_guaranteed_amount(tname or "", buy_in=buyin)
                     
                     stack = obj.get("startingStack") or obj.get("chips")
                     # Validate starting stack (must be >= 1000 to be real chips)
@@ -2097,20 +2307,65 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         gm = re.search(r'class="type"[^>]*>([^<]{1,40})', block)
         game = game_from(gm.group(1).strip() if gm else (tname or (raw_tname if bare_game_title else "NLH")))
 
-        # Days — <li class="active">Mon</li> etc
+        # Days — <li class="active">Mon</li> etc (exact class token so "inactive" never matches)
         active = _PA_DAYS[:]
         dm = re.search(r'class="days"[^>]*>(.*?)(?:</ul>|</div>)', block, re.DOTALL)
         if dm:
             items = re.findall(r'<li[^>]*class="([^"]*)"[^>]*>\s*(\w+)\s*</li>', dm.group(1))
-            a = [_PA_DAYS[i] for i,(cls,_) in enumerate(items) if i<7 and "active" in cls]
-            if a: active = a
+            if items:
+                active = [_PA_DAYS[i] for i, (cls, _) in enumerate(items) if i < 7 and "active" in cls.split()]
+                if not active:
+                    continue
 
-        # Guaranteed prize
-        gtd = None
-        gm2 = re.search(r'(?:guaranteed|gtd)[^$]*\$?([\d,]+)', block, re.I)
-        if gm2:
-            try: gtd = int(gm2.group(1).replace(",",""))
-            except: pass
+        # Guaranteed prize — parse "$XK Gtd" / "$X,XXX GTD" without leaking across
+        # HTML tags into the <span class="buy-in"> element.
+        gtd = extract_guaranteed_amount(tname or raw_tname or "", buy_in=buyin)
+        if gtd is None:
+            gtd = extract_guaranteed_amount(block, buy_in=buyin)
+
+        # Inline structure metadata when PokerAtlas renders chips/levels/late-reg
+        # inside the tournament block (supports both "20,000 chips" and "20K chips").
+        plain_block = re.sub(r'<[^>]+>', ' ', block)
+        inline_stack = None
+        sm_k = re.search(r'(?:starting\s*(?:stack|chips)[:\s]*(\d+(?:\.\d+)?)\s*k\b|\b(\d+(?:\.\d+)?)\s*k\s*(?:chips|starting\s*stack)\b)', plain_block, re.I)
+        if sm_k:
+            try:
+                sv = int(round(float(sm_k.group(1) or sm_k.group(2)) * 1000))
+                if 1000 <= sv <= 500000:
+                    inline_stack = sv
+            except ValueError:
+                pass
+        if inline_stack is None:
+            sm_inline = re.search(r'(?:starting\s*(?:stack|chips)[:\s]*(\d[\d,]{3,6})|\b(\d{1,3}(?:,\d{3})+)\s*(?:chips|starting\s*stack)\b)', plain_block, re.I)
+            if sm_inline:
+                try:
+                    sv = int((sm_inline.group(1) or sm_inline.group(2)).replace(',', ''))
+                    if 1000 <= sv <= 500000:
+                        inline_stack = sv
+                except ValueError:
+                    pass
+        inline_level_min = None
+        lm_inline = re.search(r'\b(\d{1,3})\s*(?:-|\s)?min(?:ute)?s?\s*(?:levels?|blinds?)\b', plain_block, re.I)
+        if lm_inline:
+            try:
+                lv = int(lm_inline.group(1))
+                if 5 <= lv <= 120:
+                    inline_level_min = lv
+            except ValueError:
+                pass
+        inline_late_reg = None
+        lrm_inline = re.search(r'late\s*reg(?:istration)?[:\s]*((?:until\s+)?\d{1,2}:\d{2}\s*(?:AM|PM)|(?:through\s+|thru\s+|end\s+of\s+)?level\s+\d{1,2})', plain_block, re.I)
+        if lrm_inline:
+            inline_late_reg = lrm_inline.group(1).strip()[:200]
+        inline_struct_url = None
+        spdf_m = re.search(r'href=["\']([^"\']+\.pdf[^"\']*)["\']', block, re.I)
+        if spdf_m:
+            raw_pdf = spdf_m.group(1).strip()
+            inline_struct_url = ('https://www.pokeratlas.com' + raw_pdf) if raw_pdf.startswith('/') else raw_pdf
+        inline_rebuy = None
+        rm_inline = re.search(r'\b(unlimited\s+re-?entries|unlimited\s+rebuys|re-?entry|rebuy(?:\s*&\s*add-?on)?|freezeout)\b', plain_block, re.I)
+        if rm_inline:
+            inline_rebuy = rm_inline.group(1).strip()[:80]
 
         for day in active:
             dk = f"{day}-{st}-{buyin}-{game}"
@@ -2118,7 +2373,13 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
             seen.add(dk)
             rec = make_rec(venue_name, vid, batch_id, day, None, st, buyin, game,
                 fmt_from(tname or ""), gtd, tname or make_default_tournament_name(game, st, buyin, fmt_from(tname or "")),
-                url, "pokeratlas", h, state=state,
+                url, "pokeratlas", h,
+                starting_stack=inline_stack,
+                level_duration_minutes=inline_level_min,
+                late_reg=inline_late_reg,
+                struct_url=inline_struct_url,
+                rebuy_addon=inline_rebuy,
+                state=state,
                 quality="scraped_verified" if labelled else "scraped_inferred",
                 buyin_labelled=labelled)
             if rec:
@@ -2673,6 +2934,10 @@ _PA_EMPTY_SENTENCE_RE = re.compile(
     r"\bwe are told that\s+(?P<room>.+?)\s+does not currently run any poker tournaments\b",
     re.I | re.S,
 )
+_PA_NO_RECURRING_SENTENCE_RE = re.compile(
+    r"\balthough\s+(?P<room>.+?)\s+does not have a daily\s*\(recurring\)\s*tournament schedule\b",
+    re.I | re.S,
+)
 
 
 def pokeratlas_schedule_section(html_text: str) -> str | None:
@@ -2757,24 +3022,34 @@ def pokeratlas_schedule_confirms_empty(html_text: str, venue_name: str) -> tuple
     if not markers:
         return False, "empty_marker_missing"
     expected = _name_tokens(venue_name)
+    own_names = [venue_name, *_pa_page_room_names(html_text)]
     for room_name in _pa_page_room_names(html_text):
         expected |= _name_tokens(room_name)
+    own_initials = {
+        "".join(word[0] for word in re.findall(r"[a-z0-9]+", str(name or "").lower()))
+        for name in own_names if name
+    }
+    own_initials = {abbr for abbr in own_initials if len(abbr) >= 3}
     for text in markers:
         sentence = _PA_EMPTY_SENTENCE_RE.search(text)
+        match_kind = "matched"
+        if not sentence:
+            sentence = _PA_NO_RECURRING_SENTENCE_RE.search(text)
+            match_kind = "matched_no_recurring"
         if not sentence:
             continue
         named = _name_tokens(sentence.group("room"))
         if named and expected and named & expected:
-            return True, "matched"
+            return True, match_kind
+        named_key = normalized_venue_key(sentence.group("room"))
+        if named_key and len(named_key) >= 3 and named_key in own_initials:
+            return True, match_kind
         if not named:
             # A room named only in common words ("The D") leaves no token to
             # compare, which used to read as "names another room": The D was
             # never stamped empty. Compare the whole normalized name with the
             # venue's and the page's own room names instead.
-            named_key = normalized_venue_key(sentence.group("room"))
-            own_keys = {normalized_venue_key(venue_name)} | {
-                normalized_venue_key(room) for room in _pa_page_room_names(html_text)
-            }
+            own_keys = {normalized_venue_key(name) for name in own_names}
             if named_key and any(
                 key == named_key or key.startswith(named_key + " ") for key in own_keys if key
             ):
@@ -2814,8 +3089,10 @@ def pokeratlas_read_is_complete(html_text: str, *, schedule_rows: int, calendar_
     if fallback_rows or not (schedule_rows or calendar_rows):
         return False   # a fallback guess, or parser silence, proves nothing
     page = str(html_text or "")
-    if pokeratlas_schedule_shape(page).get("schedule_blocks") and not schedule_rows:
-        return False   # the weekly blocks are there but were not read
+    shape = pokeratlas_schedule_shape(page)
+    non_exception_blocks = max(0, int(shape.get("schedule_blocks") or 0) - int(shape.get("exception_blocks") or 0))
+    if non_exception_blocks and not schedule_rows:
+        return False   # non-exception weekly blocks are there but were not read
     return (
         pokeratlas_schedule_section(page) is not None
         and bool(_pa_calendar_sections(page))
@@ -3266,18 +3543,18 @@ def _name_tokens(name:str) -> set:
     # Numeric venue names such as Casino 99 carry their distinguishing identity
     # in a short number. Keep that complete token without accepting generic
     # words, substrings, one-character noise, or dropping the state/URL checks.
-    # Apostrophes are removed, not turned into spaces: "Binion's" must read as
-    # "binions", the way the catalog spells it, not "binion" plus a dropped
-    # "s" (Binion's and Cadillac Jack's failed identity every day until
-    # 2026-11-29).
-    text = re.sub(r"['\u2018\u2019`]", "", (name or "").lower())
+    # Unescape HTML entities first so "Harrah&#39;s" and "Binion&#39;s" become
+    # "harrahs" and "binions" rather than splitting on "39".
+    text = html_lib.unescape(str(name or "")).lower()
+    text = re.sub(r"['\u2018\u2019`]", "", text)
     return {w for w in re.sub(r"[^a-z0-9 ]"," ",text).split()
             if len(w) >= 3 or (w.isdigit() and len(w) >= 2)} - MATCH_STOP_WORDS
 
 
 def _place_tokens(place: str) -> set:
     """Words of a city name, for comparing a room's city with a page's."""
-    text = re.sub(r"['\u2018\u2019`.]", "", (place or "").lower())
+    text = html_lib.unescape(str(place or "")).lower()
+    text = re.sub(r"['\u2018\u2019`.]", "", text)
     return {w for w in re.sub(r"[^a-z0-9 ]", " ", text).split() if w}
 
 
@@ -3708,7 +3985,16 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 log(f"      [PA:CALENDAR] {len(cal_recs)} dated records")
                 recs = recs + cal_recs
             fallback_count = 0
-            if not recs:
+            if recs:
+                # Non-destructive rich-field enrichment: copy starting_stack,
+                # level_duration_minutes, late_registration, structure_sheet_url, etc.
+                # from __NEXT_DATA__ into matching weekly/calendar records without
+                # dropping any recurring schedule rows.
+                nd_rich = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
+                enriched_n = merge_pa_next_data_rich_fields(recs, nd_rich)
+                if enriched_n:
+                    log(f"      [PA:RICH_MERGE] enriched {enriched_n} record(s) from __NEXT_DATA__")
+            else:
                 recs = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
                 if recs:
                     fallback_count = len(recs)
@@ -4273,18 +4559,34 @@ def sb_insert_audit_rows(rows: list) -> bool:
         return False
 
 
+def _sb_get_all_checked(table: str, base_params: str, page_size: int = 1000, max_rows: int = 10000) -> list | None:
+    rows = []
+    for offset in range(0, max_rows, page_size):
+        page = sb_get_checked(table, f"{base_params}&limit={page_size}&offset={offset}")
+        if page is None:
+            return None
+        rows.extend(page)
+        if len(page) < page_size:
+            return rows
+    return None
+
+
 # ── Load venues ───────────────────────────────────────────────────────────────
 def load_venues(batch_num: int = 0) -> list | None:
+    excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
+        "&canonical_venue_id=is.null"
+        f"{excluded_clause}"
+        f"&or=({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED})"
         "&has_tournaments=eq.true"
-        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=2000"
+        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc"
     )
-    rows=sb_get_checked("poker_venues",params)
+    rows=_sb_get_all_checked("poker_venues",params)
     if rows is None:
         log("  [VENUE LOAD ERR] primary venue cohort read failed")
         return None
@@ -4306,17 +4608,14 @@ def load_venues(batch_num: int = 0) -> list | None:
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
+        "&canonical_venue_id=is.null"
+        f"{excluded_clause}"
+        f"&and=(or({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED}),"
+        f"or(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},scrape_status.eq.no_tournaments))"
         "&has_tournaments=not.is.true"
-        # A room PokerAtlas confirms empty is stamped with a fresh read
-        # (persist_confirmed_empty_schedules) but keeps has_tournaments as it
-        # was. Without the scrape_status clause an unproven room confirmed
-        # empty today would drop out of this cohort for 14 days, and its page
-        # would turn "May Be Out Of Date" after 7 of them.
-        f"&or=(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},"
-        "scrape_status.eq.no_tournaments)"
-        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=500"
+        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc"
     )
-    retry_rows=sb_get_checked("poker_venues",retry_params)
+    retry_rows=_sb_get_all_checked("poker_venues",retry_params)
     if retry_rows is None:
         log("  [VENUE LOAD ERR] unproven venue retry cohort read failed")
         return None
@@ -4328,7 +4627,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     rows=rows+retry_rows
 
     before=len(rows)
-    rows=[v for v in rows if (v.get("venue_type") or "").lower() not in SKIP_TYPES]
+    rows=[v for v in rows if _admitted_schedule_venue_type(v)]
     log(f"  {before} venues loaded → {len(rows)} card rooms ({before-len(rows)} tour/series/no-tournament excluded)")
     if batch_num > 0:
         # Batches slice a fixed id order so --batch 1, 2, 3 ... cover the
@@ -4367,20 +4666,24 @@ def order_stalest_first(rows: list) -> list:
 
 def load_missing_venues(venue_ids: list = None) -> list | None:
     """Load venues that have NO tournament data yet. Ignores has_tournaments filter."""
+    excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
-        "&order=id.asc&limit=2000"
+        "&canonical_venue_id=is.null"
+        f"{excluded_clause}"
+        f"&or=({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED})"
+        "&order=id.asc"
     )
-    rows=sb_get_checked("poker_venues",params)
+    rows=_sb_get_all_checked("poker_venues",params)
     if rows is None:
         log("  [VENUE LOAD ERR] targeted venue cohort read failed")
         return None
     before=len(rows)
-    rows=[v for v in rows if (v.get("venue_type") or "").lower() not in SKIP_TYPES]
+    rows=[v for v in rows if _admitted_schedule_venue_type(v)]
     log(f"  {before} venues loaded → {len(rows)} after type filter")
 
     if venue_ids:
@@ -4746,14 +5049,9 @@ def extract_pa_detail_rich(html: str) -> dict:
                 pass
 
     # ── Guaranteed Prize ─────────────────────────────────────────────────
-    gtd = re.search(r'(?:guaranteed|gtd|guarantee)[^$]*\$\s*([0-9,]+)', html, re.I)
-    if gtd:
-        try:
-            v = int(gtd.group(1).replace(',', ''))
-            if 100 <= v <= 10_000_000:
-                enrichment["guaranteed"] = v
-        except:
-            pass
+    gtd_val = extract_guaranteed_amount(html)
+    if gtd_val is not None:
+        enrichment["guaranteed"] = gtd_val
 
     # ── Bounty Amount ────────────────────────────────────────────────────
     bounty = re.search(r'(?:bounty|bounties)[:\s]*\$\s*([0-9,]+)', html, re.I)
@@ -4981,6 +5279,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         "payout_levels,structure_sheet_url,is_recurring,parent_tournament_id,timezone,"
         "id,min_players_to_run,registration_opens,online_registration_url,series_name,"
         "series_event_number,is_special_event,human_verified"
+        "&is_active=eq.true"
         "&scrape_completeness_score=lt.60"
         "&human_verified=eq.false"
         "&order=scrape_completeness_score.asc"

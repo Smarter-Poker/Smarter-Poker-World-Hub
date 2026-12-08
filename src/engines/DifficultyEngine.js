@@ -59,14 +59,35 @@ const UI_DIFFICULTY_TO_ENGINE = {
     beginner: DIFFICULTY.SIMPLE,
     standard: DIFFICULTY.GROUPED,
     expert: DIFFICULTY.STANDARD,
-    // engine vocabulary, passed straight through
+    // explicit engine vocabulary aliases (non-colliding)
     simple: DIFFICULTY.SIMPLE,
     grouped: DIFFICULTY.GROUPED,
     exact: DIFFICULTY.STANDARD,
 };
 
-export function toEngineDifficulty(uiDifficulty) {
+const ENGINE_DIFFICULTY_TO_ENGINE = {
+    [DIFFICULTY.SIMPLE]: DIFFICULTY.SIMPLE,
+    [DIFFICULTY.GROUPED]: DIFFICULTY.GROUPED,
+    [DIFFICULTY.STANDARD]: DIFFICULTY.STANDARD,
+    exact: DIFFICULTY.STANDARD,
+    beginner: DIFFICULTY.SIMPLE,
+    expert: DIFFICULTY.STANDARD,
+};
+
+/**
+ * Translate a UI or engine difficulty token into a canonical engine difficulty.
+ *
+ * By default (`vocabulary: 'ui'`), maps the 3 UI tiers 1-to-1 onto the 3
+ * engine tiers (`beginner -> simple`, `standard -> grouped`, `expert -> standard`,
+ * plus `exact -> standard`). Pass `{ vocabulary: 'engine' }` (or `{ isEngineKey: true }`)
+ * when the caller already holds an engine-vocabulary key so `DIFFICULTY.STANDARD`
+ * (`'standard'`) is preserved verbatim instead of being downgraded to `GROUPED`.
+ */
+export function toEngineDifficulty(uiDifficulty, options = {}) {
     const key = String(uiDifficulty || '').toLowerCase();
+    if (options && (options.vocabulary === 'engine' || options.isEngineKey === true)) {
+        return ENGINE_DIFFICULTY_TO_ENGINE[key] || DIFFICULTY.GROUPED;
+    }
     return UI_DIFFICULTY_TO_ENGINE[key] || DIFFICULTY.GROUPED;
 }
 
@@ -83,7 +104,7 @@ export const DIFFICULTY_CONFIG = {
     },
     [DIFFICULTY.GROUPED]: {
         label: 'Grouped',
-        description: 'Action type only - Bet, Raise, Check, Call, Fold',
+        description: 'Sizing categories - Small, Medium, Large, Overbet plus Check, Call, Fold',
         timer: 20,
         scoreMultiplier: 1.0,
         maxOptions: 5,
@@ -305,10 +326,11 @@ export function filterScenarios(scenarios, filters = {}) {
     if (filters.removeTrivialFolds) {
         filtered = filtered.filter(s => {
             if (!s.correctAction) return true;
-            // Keep folds that are close decisions
+            // Remove trivial high-frequency folds (> 80% fold); keep non-trivial / close folds (<= 80%)
             if (s.correctAction === 'fold') {
-                const freq = s.strategy?.frequency || 0;
-                return freq >= 0.20; // Only keep non-obvious folds
+                const freq = s.strategy?.frequency;
+                if (typeof freq !== 'number' || !Number.isFinite(freq)) return true;
+                return freq <= 0.80;
             }
             return true;
         });
@@ -342,32 +364,41 @@ function isPremiumHand(hand) {
  * @returns {{ score: number, diamonds: number, classification: string }}
  */
 export function calculateDifficultyScore(baseScore, difficulty, context = {}) {
-    const config = DIFFICULTY_CONFIG[difficulty] || DIFFICULTY_CONFIG[DIFFICULTY.GROUPED];
-    let score = baseScore * config.scoreMultiplier;
+    const resolvedDifficulty = ENGINE_DIFFICULTY_TO_ENGINE[String(difficulty || '').toLowerCase()]
+        || toEngineDifficulty(difficulty);
+    const config = DIFFICULTY_CONFIG[resolvedDifficulty] || DIFFICULTY_CONFIG[DIFFICULTY.GROUPED];
+    const rawScore = Math.max(0, Math.min(100, Number.isFinite(Number(baseScore)) ? Number(baseScore) : 0));
 
-    // Time bonus/penalty
-    if (context.timeUsed !== undefined && config.timer) {
-        const timeRatio = context.timeUsed / config.timer;
-        if (timeRatio < 0.5) score *= 1.1;       // Fast and correct = bonus
-        else if (timeRatio > 0.9) score *= 0.95;  // Slow = slight penalty
-    }
-
-    score = Math.round(Math.max(0, Math.min(100, score)));
-
-    // Classification thresholds
+    // Classification is determined strictly from raw accuracy (0-100) BEFORE
+    // difficulty scoreMultiplier is applied, so a 100% GTO play in SIMPLE (0.8x)
+    // is never downgraded to 'inaccuracy' and a 60-score inaccuracy in STANDARD (1.5x)
+    // is never inflated to 'correct'.
     let classification;
-    if (score >= 90) classification = 'correct';
-    else if (score >= 60) classification = 'inaccuracy';
-    else if (score >= 30) classification = 'mistake';
+    if (rawScore >= 95) classification = 'best';
+    else if (rawScore >= 80) classification = 'correct';
+    else if (rawScore >= 60) classification = 'inaccuracy';
+    else if (rawScore >= 30) classification = 'wrong';
     else classification = 'blunder';
 
-    // Diamond calculation: base 10 for correct, scaled by difficulty
-    const diamondBase = classification === 'correct' ? 10
+    // Scale points / XP cleanly with difficulty multiplier and optional speed modifier
+    let scaledPoints = rawScore * config.scoreMultiplier;
+    if (context.timeUsed !== undefined && config.timer) {
+        const timeRatio = context.timeUsed / config.timer;
+        if (timeRatio < 0.5 && rawScore >= 80) scaledPoints *= 1.1; // Fast and correct = bonus
+        else if (timeRatio > 0.9) scaledPoints *= 0.95;              // Slow = slight penalty
+    }
+
+    const score = Math.round(Math.max(0, scaledPoints));
+    const xp = score;
+
+    // Base diamond reward determined from raw classification, then scaled by difficulty
+    const diamondBase = classification === 'best' ? 12
+        : classification === 'correct' ? 10
         : classification === 'inaccuracy' ? 3
         : 0;
     const diamonds = Math.round(diamondBase * config.scoreMultiplier);
 
-    return { score, diamonds, classification };
+    return { score, rawScore: Math.round(rawScore), xp, diamonds, classification };
 }
 
 // ●● Default Export ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -375,6 +406,7 @@ export function calculateDifficultyScore(baseScore, difficulty, context = {}) {
 export default {
     DIFFICULTY,
     DIFFICULTY_CONFIG,
+    toEngineDifficulty,
     simplifyActions,
     filterScenarios,
     calculateDifficultyScore,

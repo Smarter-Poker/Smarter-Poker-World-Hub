@@ -15,6 +15,8 @@
  * (servable dataset, zero rake, the reconstructed preflop line).
  */
 
+import { resolveVerifiedPioV31IcmModel } from './pioV31IcmModels.mjs';
+
 export const PIO_V31_ARTIFACT_SCHEMA = 'smarter-poker.pio-artifact.v31.1';
 export const PIO_V31_NODE_SCHEMA = 'smarter-poker.pio-policy.v4';
 export const PIO_V31_PUBLIC_STATE_SCHEMA = 'smarter-poker.pio-complete-public-state.v1';
@@ -85,22 +87,227 @@ function sameKeys(left, right) {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
-function servingBlockersFor(node, state) {
+function verifyExplicitPreflopLine(node, state) {
+  const pl = node.line_proof?.preflop_line;
+  if (!isObject(pl)) return null;
+  const cpb = state.chips_per_bb;
+  if (!Number.isSafeInteger(cpb) || cpb < 2 || cpb % 2 !== 0) return null;
+  const sb = cpb / 2;
+  const positions = state.positions;
+  if (!Array.isArray(positions) || positions.length !== 2) return null;
+  const inHand = new Set(positions);
+  const aggressor = node.line_proof?.preflop_aggressor_solver_player;
+  if (aggressor !== 0 && aggressor !== 1) return null;
+
+  if (pl.pot_type === '3bet') {
+    const opener = pl.opener;
+    const threeBettor = pl.three_bettor;
+    const caller = pl.caller;
+    const openChips = pl.open_chips;
+    const threeBetChips = pl.three_bet_chips;
+    if (typeof opener !== 'string' || typeof threeBettor !== 'string' || caller !== opener
+      || opener === threeBettor || !inHand.has(opener) || !inHand.has(threeBettor)
+      || positions[aggressor] !== threeBettor) return null;
+    if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
+      || openChips <= cpb || threeBetChips <= openChips) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0);
+    if (state.root_pot_chips !== 2 * threeBetChips + deadChips) return null;
+    return {
+      potType: '3bet',
+      opener,
+      openChips,
+      threeBettor,
+      threeBetChips,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      finalPreflopChips: threeBetChips,
+      deadChips,
+    };
+  }
+
+  if (['srp', 'straddle_srp', 'straddle'].includes(pl.pot_type)
+    && ((Number.isSafeInteger(pl.straddle_bb) && pl.straddle_bb > 0)
+      || (Number.isSafeInteger(pl.straddle_chips) && pl.straddle_chips > 0 && pl.straddle_chips % cpb === 0))) {
+    const opener = pl.opener;
+    const caller = pl.caller;
+    const straddler = pl.straddle_seat || pl.straddler || caller;
+    const openChips = pl.open_chips;
+    const straddleBb = Number.isSafeInteger(pl.straddle_bb) && pl.straddle_bb > 0
+      ? pl.straddle_bb
+      : Math.trunc(pl.straddle_chips / cpb);
+    const straddleChips = straddleBb * cpb;
+    if (typeof opener !== 'string' || typeof caller !== 'string' || typeof straddler !== 'string'
+      || opener === caller || !inHand.has(opener) || !inHand.has(caller)
+      || positions[aggressor] !== opener) return null;
+    if (!Number.isSafeInteger(openChips) || openChips <= straddleChips) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0)
+      + (!inHand.has('BB') ? cpb : 0)
+      + (!inHand.has(straddler) ? straddleChips : 0);
+    if (state.root_pot_chips !== 2 * openChips + deadChips) return null;
+    return {
+      potType: 'srp',
+      opener,
+      openChips,
+      threeBettor: null,
+      threeBetChips: null,
+      caller,
+      straddleBb,
+      straddler,
+      finalPreflopChips: openChips,
+      deadChips,
+    };
+  }
+
+  if (pl.pot_type === 'limped') {
+    const limper = pl.limper;
+    const checker = pl.checker;
+    const limpChips = pl.limp_chips;
+    if (typeof limper !== 'string' || typeof checker !== 'string'
+      || limper === checker || checker !== 'BB'
+      || !inHand.has(limper) || !inHand.has(checker)) return null;
+    if (!Number.isSafeInteger(limpChips) || limpChips !== cpb) return null;
+    const deadChips = !inHand.has('SB') ? sb : 0;
+    if (state.root_pot_chips !== 2 * cpb + deadChips) return null;
+    return {
+      potType: 'limped',
+      opener: limper,
+      openChips: cpb,
+      threeBettor: null,
+      threeBetChips: null,
+      fourBettor: null,
+      fourBetChips: null,
+      caller: checker,
+      straddleBb: 0,
+      straddler: null,
+      anteChips: 0,
+      finalPreflopChips: cpb,
+      deadChips,
+    };
+  }
+
+  if (pl.pot_type === '4bet') {
+    const {
+      opener,
+      open_chips: openChips,
+      three_bettor: threeBettor,
+      three_bet_chips: threeBetChips,
+      four_bettor: fourBettor,
+      four_bet_chips: fourBetChips,
+      caller,
+    } = pl;
+    if (typeof opener !== 'string' || typeof threeBettor !== 'string'
+      || typeof fourBettor !== 'string' || typeof caller !== 'string'
+      || opener !== fourBettor || threeBettor !== caller || opener === threeBettor
+      || !inHand.has(fourBettor) || !inHand.has(caller)
+      || positions[aggressor] !== fourBettor) return null;
+    if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
+      || !Number.isSafeInteger(fourBetChips)
+      || openChips <= cpb || threeBetChips <= openChips || fourBetChips <= threeBetChips) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0);
+    if (state.root_pot_chips !== 2 * fourBetChips + deadChips) return null;
+    return {
+      potType: '4bet',
+      opener,
+      openChips,
+      threeBettor,
+      threeBetChips,
+      fourBettor,
+      fourBetChips,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      anteChips: 0,
+      finalPreflopChips: fourBetChips,
+      deadChips,
+    };
+  }
+
+  if (pl.pot_type === 'squeeze') {
+    const {
+      opener,
+      open_chips: openChips,
+      flat_caller: flatCaller,
+      three_bettor: threeBettor,
+      three_bet_chips: threeBetChips,
+      caller,
+      ante_chips: anteChips = 0,
+    } = pl;
+    if (typeof opener !== 'string' || typeof flatCaller !== 'string'
+      || typeof threeBettor !== 'string' || typeof caller !== 'string'
+      || opener !== caller || opener === flatCaller || opener === threeBettor || flatCaller === threeBettor
+      || !inHand.has(threeBettor) || !inHand.has(caller) || inHand.has(flatCaller)
+      || positions[aggressor] !== threeBettor) return null;
+    if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
+      || !Number.isSafeInteger(anteChips) || anteChips < 0
+      || openChips <= cpb || threeBetChips <= openChips) return null;
+    const deadBlinds = (!inHand.has('SB') && flatCaller !== 'SB' ? sb : 0)
+      + (!inHand.has('BB') && flatCaller !== 'BB' ? cpb : 0);
+    const deadChips = openChips + deadBlinds + anteChips;
+    if (state.root_pot_chips !== 2 * threeBetChips + deadChips) return null;
+    return {
+      potType: 'squeeze',
+      opener,
+      openChips,
+      flatCaller,
+      threeBettor,
+      threeBetChips,
+      fourBettor: null,
+      fourBetChips: null,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      anteChips,
+      finalPreflopChips: threeBetChips,
+      deadChips,
+    };
+  }
+
+  if (pl.pot_type === 'srp' && Number.isSafeInteger(pl.ante_chips) && pl.ante_chips > 0) {
+    const { opener, open_chips: openChips, caller, ante_chips: anteChips } = pl;
+    if (typeof opener !== 'string' || typeof caller !== 'string' || opener === caller
+      || !inHand.has(opener) || !inHand.has(caller)
+      || positions[aggressor] !== opener) return null;
+    if (!Number.isSafeInteger(openChips) || openChips <= cpb) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0) + anteChips;
+    if (state.root_pot_chips !== 2 * openChips + deadChips) return null;
+    return {
+      potType: 'srp',
+      opener,
+      openChips,
+      threeBettor: null,
+      threeBetChips: null,
+      fourBettor: null,
+      fourBetChips: null,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      anteChips,
+      finalPreflopChips: openChips,
+      deadChips,
+    };
+  }
+
+  return null;
+}
+
+function servingBlockersFor(node, state, icmSnapshot, explicitPreflop) {
   const blockers = [];
-  // The preflop line is not recorded, but a single-raised cash pot proves it:
-  // pioV31Question.mjs reconstructs the opener, caller and raise size from the
-  // root pot and checks them against line_proof. Limped and 3-bet pots cannot
-  // be proved that way.
-  if (node.node_context?.pot_type !== 'srp') blockers.push('preflop_line_not_reconstructible');
-  if (state.utility?.objective === 'icm') {
-    // Only a model id and a snapshot checksum are present: the payouts and the
-    // field stacks that make the decision an ICM decision cannot be displayed.
+  // The preflop line is not recorded in R7/R8 rows, so only single-raised pots
+  // can be reconstructed from root pot + line_proof unless the row itself
+  // carries a verified explicit `line_proof.preflop_line` (e.g. 3-bet or straddle).
+  if (node.node_context?.pot_type !== 'srp' && !explicitPreflop) {
+    blockers.push('preflop_line_not_reconstructible');
+  }
+  if (state.utility?.objective === 'icm' && !icmSnapshot) {
+    // Only a model id and a snapshot checksum are present unless the row's
+    // checksum matches a verified snapshot in pioV31IcmModels.mjs.
     blockers.push('icm_payouts_and_field_stacks_not_in_row');
   }
   if (!isObject(node.line_proof)) blockers.push('line_proof_missing');
   // Convergence is not exported per node, but the V31 worker refuses to
-  // export a cash solve whose exploitability is above solve_accuracy (at most
-  // 1% of the pot), so every exported cash node carries that bound.
+  // export a solve whose exploitability is above solve_accuracy (at most
+  // 1% of the pot), so every exported node carries that bound.
   return blockers;
 }
 
@@ -192,6 +399,11 @@ export function readPioV31Spot(row) {
     return fail('action_spec_invalid');
   }
 
+  const icmSnapshot = objective === 'icm'
+    ? resolveVerifiedPioV31IcmModel(state.utility.icm_model, state.root_pot_chips, state.root_behind_chips)
+    : null;
+  const explicitPreflop = verifyExplicitPreflopLine(node, state);
+
   return {
     ok: true,
     spot: {
@@ -202,6 +414,12 @@ export function readPioV31Spot(row) {
       board,
       tableSize: state.table_size ?? null,
       potType: context.pot_type ?? null,
+      wave2Family: context.wave2_family ?? null,
+      wave5Family: context.wave5_family ?? null,
+      nodelockProfile: context.nodelock_profile ?? null,
+      nodelockSummary: context.nodelock_summary ?? null,
+      rake: Array.isArray(state.utility?.rake) ? state.utility.rake.map(Number) : [0, 0],
+      explicitPreflop,
       heroPosition: positions[actor],
       villainPosition: positions[1 - actor],
       heroIsInPosition: actor === 1,
@@ -211,7 +429,7 @@ export function readPioV31Spot(row) {
       heroBehindBb: remaining[actor] / chipsPerBb,
       villainBehindBb: remaining[1 - actor] / chipsPerBb,
       stackSemantics: state.stack_semantics ?? null,
-      // Postflop only. The preflop line is not recorded (see servingBlockers).
+      // Postflop only. The preflop line is not recorded unless explicitPreflop is verified.
       publicHistory: state.public_history.map((entry) => ({
         street: entry.street,
         position: entry.position,
@@ -223,8 +441,9 @@ export function readPioV31Spot(row) {
       // ICM exports are BB-equivalent payout equity, not chips.
       evUnit: objective === 'icm' ? 'bb_equivalent_payout_equity' : 'bb',
       icmModelId: objective === 'icm' ? state.utility.icm_model.model_id ?? null : null,
+      icmSnapshot,
       actions,
-      servingBlockers: servingBlockersFor(node, state),
+      servingBlockers: servingBlockersFor(node, state, icmSnapshot, explicitPreflop),
     },
     node,
     heroRange,
@@ -299,4 +518,30 @@ export function gradePioV31Action(answer, actionCode) {
     solverFrequency: chosen.frequency,
     bestActions: answer.actions.filter((action) => action.evLossBb === 0).map((action) => action.code),
   };
+}
+
+const PIO_V31_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Fetch and provenance-validate a single V31 PioSOLVER artifact by UUID.
+ * Fails closed (returns null) unless the row is `quality_status = 'validated'`,
+ * passes full `readPioV31Spot()` structural + checksum validation, and has zero
+ * serving blockers.
+ */
+export async function fetchValidatedPioV31SpotById(supabase, artifactId) {
+  if (!supabase || typeof supabase.from !== 'function') return null;
+  if (typeof artifactId !== 'string' || !PIO_V31_UUID_RE.test(artifactId)) return null;
+  const { data: rows, error } = await supabase
+    .from('solved_spots_gold')
+    .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+    .eq('id', artifactId)
+    .eq('quality_status', 'validated')
+    .limit(1);
+  if (error || !Array.isArray(rows) || !rows[0]) return null;
+  const row = rows[0];
+  const read = readPioV31Spot(row);
+  if (!read.ok || !Array.isArray(read.spot?.servingBlockers) || read.spot.servingBlockers.length > 0) {
+    return null;
+  }
+  return { row, read };
 }

@@ -1,5 +1,8 @@
 import { simplifyActions, DIFFICULTY } from '../../engines/DifficultyEngine.js';
 import { enforceTrainingQuestionContract } from './questionContract.mjs';
+import { roundHalfAwayFromZero } from './cacheTruthContract.mjs';
+
+export { roundHalfAwayFromZero };
 
 function actionToken(option) {
   const id = String(option?.id || '').toLowerCase();
@@ -156,23 +159,33 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
       }
     }
 
+    const policyEvByAction = question.solverPolicy?.chipEv?.measuredByAction === true
+      ? question.solverPolicy.chipEv.byAction
+      : (question.solverPolicy?.tournamentUtilityEv?.measuredByAction === true
+        ? question.solverPolicy.tournamentUtilityEv.byAction
+        : null);
+    const policyDist = question.solverPolicy?.distribution || null;
+
     const remapEVs = (evs) => {
-      if (!evs || typeof evs !== 'object') return evs;
+      const effectiveEvs = policyEvByAction || evs;
+      if (!effectiveEvs || typeof effectiveEvs !== 'object') return evs;
       const mapped = {};
       for (const option of simplified) {
         const id = option.id || option.action;
-        const members = memberIds(option).filter((member) => typeof evs[member] === 'number');
+        const members = memberIds(option).filter((member) => typeof effectiveEvs[member] === 'number' && Number.isFinite(effectiveEvs[member]));
         if (!members.length) continue;
         let weighted = 0;
         let totalFrequency = 0;
         let best = -Infinity;
         for (const member of members) {
-          const frequency = question.gtoFrequencies?.[member] || 0;
-          weighted += evs[member] * frequency;
+          const frequency = policyEvByAction && policyDist && typeof policyDist[member] === 'number'
+            ? policyDist[member]
+            : (question.gtoFrequencies?.[member] || 0);
+          weighted += effectiveEvs[member] * frequency;
           totalFrequency += frequency;
-          if (evs[member] > best) best = evs[member];
+          if (effectiveEvs[member] > best) best = effectiveEvs[member];
         }
-        mapped[id] = Math.round((totalFrequency > 0 ? weighted / totalFrequency : best) * 100) / 100;
+        mapped[id] = roundHalfAwayFromZero(totalFrequency > 0 ? weighted / totalFrequency : best, 2);
       }
       return mapped;
     };
@@ -180,7 +193,9 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
     const actionEVs = remapEVs(question.actionEVs);
     const evData = question.evData
       ? { ...question.evData, actionEVs: remapEVs(question.evData.actionEVs) }
-      : question.evData;
+      : (policyEvByAction
+        ? { actionEVs, actionEVsMeasured: true, quality: 'SOLVER_EXACT_ACTION_EV' }
+        : question.evData);
 
     const contracted = enforceTrainingQuestionContract({
       ...question,
@@ -199,10 +214,14 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
       ),
     });
     // Never present a synthesized zero-frequency sizing bucket as though the
-    // solver had actually solved it. If grouping collapses the source below
-    // the four-choice contract, serve the original four exact solver actions.
+    // solver had actually solved it, and mirror Postgres
+    // `fn_training_grade_delivered_policy_v1`: whenever grouping leaves fewer
+    // than 4 distinct options (including 2-choice Call/Fold or Yes/No and
+    // 3-choice solver nodes), fall back to the exact ungrouped solver actions
+    // so JS and Postgres agree 100% on `v_grouped_applied` and exact EVs.
     if (
-      contracted.questionContract?.valid !== true
+      options.length < 4
+      || contracted.questionContract?.valid !== true
       || contracted.options?.some((option) => option.contractDistractor === true)
     ) {
       const exact = enforceTrainingQuestionContract(question);

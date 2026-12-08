@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
  */
 
 import { useRouter } from 'next/router';
+import Link from 'next/link';
 import layout from '../../styles/BankrollManager.module.css';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -512,12 +513,17 @@ export default function BankrollManagerPage() {
 
   // Initialize bankroll for new users
   useEffect(() => {
-    if (userId) {
-      initializeUserBankroll(userId).catch(console.warn);
-      // Check VIP status
-      supabase.from('profiles').select('is_vip').eq('id', userId).maybeSingle()
-        .then(({ data }) => { if (data) setIsVip(!!data.is_vip); });
+    if (!userId) {
+      setIsVip(false);
+      return undefined;
     }
+    let cancelled = false;
+    initializeUserBankroll(userId).catch(console.warn);
+    // Check VIP status
+    supabase.from('profiles').select('is_vip').eq('id', userId).maybeSingle()
+      .then(({ data }) => { if (!cancelled && data) setIsVip(!!data.is_vip); })
+      .catch((err) => console.warn('[Bankroll] VIP status check failed:', err?.message || err));
+    return () => { cancelled = true; };
   }, [userId]);
 
   // Load all data
@@ -636,8 +642,14 @@ export default function BankrollManagerPage() {
             showVenueAlert(venue, 'checkin');
             // Send server-side OneSignal push (all devices, background-capable)
             sendGeofenceNotification(venue, userId);
-            // Also open log modal pre-filled with this venue
-            toast.show(`You Are Near ${venue.name}. Tap To Log A Session.`);
+            // Offer a one-tap toast action to open the log modal pre-filled with this venue
+            toast.action(`You Are Near ${venue.name}. Tap To Log A Session.`, {
+              label: 'Log',
+              onClick: () => {
+                setDefaultReceiptData({ vendor: venue.name || '' });
+                void handleLogClick();
+              },
+            });
           });
         }
       } catch (err) { console.warn('[App] Handled exception:', err?.message || err); }
@@ -726,7 +738,7 @@ export default function BankrollManagerPage() {
   // A deep link must use the exact same authorization and initialization gates
   // as the visible Log button. Navigating away also closes stale modal state.
   useEffect(() => {
-    if (!router.isReady) return;
+    if (!router.isReady || authInitializing) return;
     const requestedView = Array.isArray(router.query.view) ? router.query.view[0] : router.query.view;
     if (requestedView === 'log-session') {
       void handleLogClick().then((opened) => {
@@ -734,12 +746,36 @@ export default function BankrollManagerPage() {
         // the sheet shut. Leave the address, or the footer's Log button points
         // at the URL already showing and does nothing the second time.
         if (!opened) clearActionView('log-session');
+        else {
+          const qVenueId = Array.isArray(router.query.venue_id) ? router.query.venue_id[0] : router.query.venue_id;
+          const qVenueName = Array.isArray(router.query.venue_name) ? router.query.venue_name[0] : router.query.venue_name;
+          const qBuyinRaw = router.query.buy_in ?? router.query.buyin;
+          const qBuyin = Array.isArray(qBuyinRaw) ? qBuyinRaw[0] : qBuyinRaw;
+          const qCategory = Array.isArray(router.query.category) ? router.query.category[0] : router.query.category;
+          const qDesc = Array.isArray(router.query.description) ? router.query.description[0] : router.query.description;
+          const qGameType = Array.isArray(router.query.game_type) ? router.query.game_type[0] : router.query.game_type;
+          const qStakes = Array.isArray(router.query.stakes) ? router.query.stakes[0] : router.query.stakes;
+          if (qVenueId || qVenueName || qBuyin || qDesc || qGameType || qStakes) {
+            const parsedBuyin = qBuyin != null && Number.isFinite(Number(qBuyin)) && Number(qBuyin) > 0 ? Number(qBuyin) : null;
+            const parsedVenueId = qVenueId != null && /^\d+$/.test(String(qVenueId).trim()) ? Number(qVenueId) : null;
+            setDefaultReceiptData({
+              poker_venue_id: parsedVenueId,
+              vendor: qVenueName ? String(qVenueName).trim().slice(0, 120) : '',
+              amount: parsedBuyin,
+              description: qDesc ? String(qDesc).trim().slice(0, 160) : '',
+              game_type: qGameType ? String(qGameType).trim().slice(0, 40) : '',
+              stakes: qStakes ? String(qStakes).trim().slice(0, 40) : '',
+            });
+          }
+          if (qCategory === 'tournament' || qCategory === 'poker_mtt') setDefaultReceiptCategory('poker_mtt');
+          else if (qCategory === 'cash' || qCategory === 'cash_game' || qCategory === 'poker_cash') setDefaultReceiptCategory('poker_cash');
+        }
       });
       return;
     }
     setShowLogModal(false);
     setLivePrefill(null);
-  }, [router.asPath, router.isReady]);
+  }, [router.asPath, router.isReady, authInitializing]);
 
   // Check starting bankroll on mount
   useEffect(() => {
@@ -779,6 +815,7 @@ export default function BankrollManagerPage() {
 
   const openAdjustModal = () => {
     haptic('light');
+    if (!userId) { toast.error('Please Sign In To Adjust Your Bankroll'); return; }
     if (!requireOnline()) return;
     setShowAdjustModal(true);
   };
@@ -826,7 +863,7 @@ export default function BankrollManagerPage() {
     if (alreadySavedRow(record, recentHashes)) {
       await releaseHeld(record.id);
       refreshHeldScans();
-      toast.show('That Scan Was Already Saved. It Is Under Receipts Waiting Or Already Filed.');
+      toast.info('That Scan Was Already Saved. It Is Under Receipts Waiting Or Already Filed.');
       return;
     }
     await noteAttempt(record.id);
@@ -1418,9 +1455,12 @@ export default function BankrollManagerPage() {
 
   // Load preferences from Supabase on mount
   useEffect(() => {
-    if (userId) {
-      getBankrollPreferences(userId).then(setPreferences);
-    }
+    if (!userId) return undefined;
+    let cancelled = false;
+    getBankrollPreferences(userId)
+      .then((prefs) => { if (!cancelled && prefs) setPreferences(prefs); })
+      .catch((err) => console.warn('[Bankroll] Failed to load preferences:', err?.message || err));
+    return () => { cancelled = true; };
   }, [userId]);
 
   // Hamburger menu handlers - save to Supabase
@@ -1490,17 +1530,22 @@ export default function BankrollManagerPage() {
   // Kept here, beside the other receipt writes, so the ledger update stays
   // in the file the table-access review lists.
   const attachScannerReceiptToEntry = async (entry) => {
+    if (!userId) { toast.error('You Must Be Logged In'); return; }
     if (!requireOnline()) return;
     try {
       // Append receipt URL to entry's media_urls
       const existing = entry.media_urls || [];
       const updated = [...existing, scannerImageUrl];
-      const { error: err_bankroll_ledger_chehe } = await supabase
+      const { data: updatedRows, error: err_bankroll_ledger_chehe } = await supabase
         .from('bankroll_ledger')
         .update({ media_urls: updated })
-        .eq('id', entry.id);
+        .eq('id', entry.id)
+        .eq('user_id', userId)
+        .select('id');
       if (err_bankroll_ledger_chehe) throw err_bankroll_ledger_chehe;
+      if (!updatedRows || updatedRows.length === 0) throw new Error('Entry Not Found');
       await markReceiptAssigned(scannerReceiptId, RECEIPT_TARGETS.LEDGER_ENTRY, entry.id);
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
       await loadData();
       closeScannerAfterChoice();
       setScannerEntryId(null);
@@ -1809,6 +1854,74 @@ export default function BankrollManagerPage() {
               <JarvisLeakInsights userId={userId} displayEUR={preferences.currencyEUR} onRefresh={loadData} />
             </div>
           )}
+          {(isDashboard || activeSection === 'rules') && (() => {
+            const hasDownswing = Boolean(
+              (stats && Number(stats.allInNet) < 0) ||
+              (Array.isArray(entries) && entries.length > 0 && Number(entries[0]?.net_result) < 0)
+            );
+            return (
+              <div
+                data-bankroll-academy-reset={hasDownswing ? 'downswing' : 'discipline'}
+                style={{ maxWidth: 1120, margin: '14px auto 0', padding: '0 16px' }}
+              >
+                <Link
+                  href="/hub/training/academy/phase-5/course-5-4"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '13px 16px',
+                    borderRadius: 8,
+                    background: hasDownswing
+                      ? 'linear-gradient(135deg, rgba(248, 113, 113, 0.14) 0%, rgba(11, 18, 32, 0.94) 62%, rgba(0, 212, 255, 0.1) 100%)'
+                      : 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(11, 18, 32, 0.94) 68%, rgba(56, 189, 248, 0.08) 100%)',
+                    border: hasDownswing
+                      ? '1px solid rgba(248, 113, 113, 0.44)'
+                      : '1px solid rgba(56, 189, 248, 0.3)',
+                    color: '#F8FAFC',
+                    textDecoration: 'none',
+                    minHeight: 48,
+                  }}
+                >
+                  <span style={{ display: 'grid', gap: 2, flex: '1 1 260px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        letterSpacing: '0.06em',
+                        color: hasDownswing ? '#FCA5A5' : '#00D4FF',
+                      }}
+                    >
+                      {hasDownswing
+                        ? 'Downswing Check-In \u00B7 Zero-To-Hero Mindset Reset'
+                        : 'Bankroll Discipline Tool \u00B7 Zero-To-Hero Academy'}
+                    </span>
+                    <span style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.35, color: '#F8FAFC' }}>
+                      Downswing Or Tilt? 3-Min Academy Mindset &amp; Stop-Loss Reset {'\u2192'}
+                    </span>
+                  </span>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '6px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0, 212, 255, 0.16)',
+                      border: '1px solid rgba(0, 212, 255, 0.42)',
+                      color: '#BAE6FD',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Open Reset Lesson
+                  </span>
+                </Link>
+              </div>
+            );
+          })()}
           <div style={{ maxWidth: 1120, margin: '24px auto 0', padding: '0 16px 28px' }}>
             <SmarterAccountUnlockGate
               variant="calculator-pro"
@@ -1894,6 +2007,7 @@ export default function BankrollManagerPage() {
             onComplete={() => {
               setShowStartingBankroll(false);
               setBankrollInitialized(true);
+              if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
               loadData();
               setShowLogModal(true); // Now open log modal
             }}
@@ -1911,6 +2025,7 @@ export default function BankrollManagerPage() {
             onComplete={() => {
               clearActionView('adjust-bankroll');
               setShowAdjustModal(false);
+              if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
               loadData();
             }}
             onClose={() => { clearActionView('adjust-bankroll'); setShowAdjustModal(false); }}

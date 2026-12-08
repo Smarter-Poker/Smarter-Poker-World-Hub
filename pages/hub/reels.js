@@ -814,6 +814,18 @@ export default function ReelsPage({ reelsListing = null, initialReel = null, ree
     };
   }, [activeReelId, activeReelVideoUrl, loading, preferences.autoplay, preferences.soundOnScroll, preferencesLoaded]);
 
+  // Meta Pixel ViewContent: once per reel the viewer lands on (deduped in the
+  // pixel helper). Only the reel id is sent, never user captions.
+  useEffect(() => {
+    if (!activeReelId || loading) return;
+    import('../../src/lib/meta/pixel')
+      .then((m) => m.trackMetaViewContent({ id: activeReelId, kind: 'reel' }))
+      .catch(() => {});
+    import('../../src/lib/reddit/pixel')
+      .then((m) => m.trackRedditViewContent({ id: activeReelId, kind: 'reel' }))
+      .catch(() => {});
+  }, [activeReelId, loading]);
+
   const handleUnmute = () => {
     sendYouTubeCommand('unMute');
     sendYouTubeCommand('setVolume', [100]);
@@ -3539,7 +3551,7 @@ null
               <ReelAction onClick={() => { setTtsOverlay(null); router.push(`/hub/training?autoLaunch=${game.id}`); }}>Start Drill</ReelAction>
             </div>
           ))}
-          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 100 Training Games</ReelAction>
+          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</ReelAction>
         </ReelsConsoleDialog>
       )}
       {/* Server rendered: measured on production this page returned

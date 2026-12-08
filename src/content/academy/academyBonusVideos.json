@@ -1,0 +1,393 @@
+[
+  {
+    "slug": "academy-welcome-zero-to-hero",
+    "code": "V01",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Welcome To Zero-To-Hero: Winning Poker In 30 Days",
+    "subtitle": "Smarter.Poker Academy \u00b7 Official Overview",
+    "seconds": 33,
+    "transcript": [
+      "Never Played A Hand Of Poker In Your Life? Welcome To The Smarter.Poker",
+      "Zero-To-Hero Academy, Built To Take Complete Beginners To Confident Winning",
+      "Players In Thirty Days.",
+      "Across Five Structured Phases, One Hundred Bite-Sized Lessons, Eight",
+      "Interactive Mini-Labs, And Our Training Wheels Practice Table, You Learn By",
+      "Actually Playing.",
+      "Pass Each Phase Boss Exam, Earn Your Verified Graduate Diploma, And Carry",
+      "Your Deck Straight Into Twenty Guided Play-Credit Hands In Kings Club!"
+    ]
+  },
+  {
+    "slug": "phase-1-intro-absolute-basics",
+    "code": "V02",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Phase 1 Kickoff: Cards, Hand Ranks, Actions & Seats",
+    "subtitle": "Phase 1 \u00b7 Days 1 To 5",
+    "seconds": 21,
+    "transcript": [
+      "Welcome To Phase One! Over The Next Five Days, You Will Master The",
+      "Fifty-Two-Card Deck, All Ten Poker Hand Rankings, And How Kickers Break",
+      "Every Tie.",
+      "You Will Practice Blinds, Check, Bet, Call, Raise, And Fold On Our Club",
+      "Arena Teaching Table Until Every Turn Feels Effortless."
+    ]
+  },
+  {
+    "slug": "phase-2-intro-lingo-and-live-etiquette",
+    "code": "V03",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Phase 2 Kickoff: Speak The Language & Walk Into Any Cardroom",
+    "subtitle": "Phase 2 \u00b7 Days 6 To 10",
+    "seconds": 19,
+    "transcript": [
+      "Welcome To Phase Two! You Will Decode Real Table Lingo Like Suited,",
+      "Open-Raise, Three-Bet, And C-Bet So You Never Feel Lost At Any Table.",
+      "Test Your Instincts Inside Felt Lab Live Rules Mode And Learn How To Join A",
+      "Real Waitlist Through Smarter.Poker Poker Near Me."
+    ]
+  },
+  {
+    "slug": "phase-3-intro-preflop-and-math",
+    "code": "V04",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Phase 3 Kickoff: Starting Ranges, Pot Odds & Rule Of 4 And 2",
+    "subtitle": "Phase 3 \u00b7 Days 11 To 16",
+    "seconds": 18,
+    "transcript": [
+      "Welcome To Phase Three! Stop Guessing Which Hands To Play. Watch Your",
+      "Starting Range Expand Smoothly From Tight Under The Gun To Wide On The",
+      "Button.",
+      "Then Master Counting Clean Outs, Multiplying By Four Or Two, And Comparing",
+      "Your Equity Straight Against Pot Odds Inside Our Pot Odds HUD."
+    ]
+  },
+  {
+    "slug": "phase-4-intro-postflop-mastery",
+    "code": "V05",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Phase 4 Kickoff: Board Textures, Value Bets, Pot Control & Bluffs",
+    "subtitle": "Phase 4 \u00b7 Days 17 To 23",
+    "seconds": 19,
+    "transcript": [
+      "Welcome To Phase Four! Learn To Read Dry, Wet, Paired, And Monotone Boards",
+      "Instantly, Pick The Right C-Bet Size, And Give Every Single Bet A Clear Job.",
+      "Combine Value Betting, Pot Control, Semi- Bluffs, And River Blocker Reads To",
+      "Outplay Opponents Across All Three Postflop Streets."
+    ]
+  },
+  {
+    "slug": "phase-5-intro-exploits-tournaments-mindset",
+    "code": "V06",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Phase 5 Kickoff: Exploits, Tournaments, Tilt Control & Graduation",
+    "subtitle": "Phase 5 \u00b7 Days 24 To 30",
+    "seconds": 21,
+    "transcript": [
+      "Welcome To The Final Phase! Adjust Cleanly Against Calling Stations, Nits,",
+      "And Maniacs, Master Short-Stack Push-Fold And ICM Bubbles, And Bulletproof",
+      "Your Mindset.",
+      "Graduate With A Ten-Hand Training Wheels Off Felt Lab Match And Unlock Your",
+      "Verifiable Smarter.Poker Zero-To-Hero Diploma!"
+    ]
+  },
+  {
+    "slug": "graduation-bridge-first-20-hands",
+    "code": "V07",
+    "lane": 1,
+    "category": "Academy Intros & Graduation",
+    "title": "Day 30 Graduate Handoff: Your First 20 Live Play-Credit Hands",
+    "subtitle": "Academy Graduation \u00b7 Kings Club Bridge",
+    "seconds": 20,
+    "transcript": [
+      "You Completed All One Hundred Lessons And Passed Every Phase Boss Exam! Your",
+      "Verified Smarter.Poker Diploma And Permanent Profile Badge Are Unlocked.",
+      "Tap Play Your First Twenty Hands To Launch Kings Club In Club Arena With",
+      "Your Live Twenty-Hand Checklist HUD, Then Step Into GTO Trainer Drills!"
+    ]
+  },
+  {
+    "slug": "live-cam-shielded-peek-and-card-protector",
+    "code": "V35",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Live Table Procedure: Shielded Peek & Card Protector",
+    "subtitle": "Live Cardroom Guide \u00b7 Hand Protection",
+    "seconds": 20,
+    "transcript": [
+      "Never Lift Your Hole Cards Off The Table Where Neighbors Can Spot Them. Cup",
+      "Both Hands Over The Cards And Bend Only The Near Corners Slightly Toward",
+      "Your Eyes.",
+      "When Folding, Slide Both Cards Face-Down Gently Toward The Dealer Across The",
+      "Felt So Neither Card Flips Over Or Flashes To Active Players."
+    ]
+  },
+  {
+    "slug": "live-cam-oversized-chip-call-vs-raise",
+    "code": "V36",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Live Table Rule: Oversized Chip Call Vs Verbal Raise",
+    "subtitle": "Live Cardroom Guide \u00b7 One-Chip Rule",
+    "seconds": 18,
+    "transcript": [
+      "Facing A Five-Chip Bet, Tossing A Single Green Twenty-Five Chip Without",
+      "Speaking Is Ruled A Call Of Five. The Dealer Makes Twenty Change",
+      "Automatically.",
+      "To Make It Twenty-Five, Say Raise To Twenty-Five Clearly Before Your Hand",
+      "Crosses The Line. Verbal Declarations Are Binding And Eliminate All",
+      "Confusion."
+    ]
+  },
+  {
+    "slug": "live-cam-one-motion-vs-string-bet",
+    "code": "V37",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Live Table Rule: One Forward Motion Vs String Bet",
+    "subtitle": "Live Cardroom Guide \u00b7 Clean Betting",
+    "seconds": 19,
+    "transcript": [
+      "Dropping Five Chips To Call And Then Reaching Back To Your Stack For Ten",
+      "More Without Announcing Raise First Is An Illegal String Bet, Ruled A Call",
+      "Only.",
+      "Stack All Fifteen Chips Cleanly In Your Hand And Push Them Across The Line",
+      "In One Smooth Forward Release \u2014 Textbook Live Poker!"
+    ]
+  },
+  {
+    "slug": "live-cam-twenty-chip-barrels-and-big-chips-front",
+    "code": "V38",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Live Table Procedure: Twenty-Chip Barrels & Big Chips Front",
+    "subtitle": "Live Cardroom Guide \u00b7 Stack Visibility",
+    "seconds": 15,
+    "transcript": [
+      "Keep Your Chips Stacked In Clean Twenty- Chip Barrels So You, The Dealer, And",
+      "Every Opponent Can Read Your Stack Size In A Single Glance.",
+      "Keeping Your Largest Denominations Visibly On Top Or In Front Prevents",
+      "Disputes And Lets Every Player Make Fair Decisions."
+    ]
+  },
+  {
+    "slug": "live-cam-burn-and-turn-dealer-procedure",
+    "code": "V39",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Dealer Procedure: Burn Cards, Flop Spread & Uncalled Excess",
+    "subtitle": "Live Cardroom Guide \u00b7 How The Dealer Runs The Hand",
+    "seconds": 18,
+    "transcript": [
+      "Before Dealing The Three-Card Flop, The Turn, And The River, The Dealer",
+      "Places One Face-Down Burn Card Beside The Pot To Protect The Deck From",
+      "Marked Backs.",
+      "When A Bet Goes Uncalled, The Dealer Slides The Uncalled Bet Back To The",
+      "Bettor First Before Pushing The Remaining Pot To The Winner."
+    ]
+  },
+  {
+    "slug": "live-cam-prompt-showdown-vs-slowroll",
+    "code": "V40",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Live Showdown: Table Both Cards Promptly & Odd-Chip Rule",
+    "subtitle": "Live Cardroom Guide \u00b7 Showdown Etiquette",
+    "seconds": 22,
+    "transcript": [
+      "When Your River Bet Is Called, Turn Both Hole Cards Face-Up Right Away.",
+      "Never Stall With A Monster Hand \u2014 Slowrolling Breaks Poker's #1 Unwritten",
+      "Rule.",
+      "In An Uneven Split Pot Like Twenty-One Chips, Both Players Receive Ten And",
+      "The Single Odd Chip Goes To The Player Closest Clockwise Left Of The Dealer",
+      "Button."
+    ]
+  },
+  {
+    "slug": "live-cam-calling-floor-calmly",
+    "code": "V41",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Live Protection: Spotting Angle-Shoots & Calling Floor",
+    "subtitle": "Live Cardroom Guide \u00b7 Player Safety",
+    "seconds": 19,
+    "transcript": [
+      "If A Player Pump-Fakes Chips Forward, Hides Large Chips, Or Tries To Make",
+      "You Show First Out Of Turn, Do Not Touch Your Cards And Calmly Say Floor,",
+      "Please.",
+      "Floor Supervisors Enforce Standard TDA Rules Every Hour. Staying Polite And",
+      "Letting The Dealer Hold The Pot Protects Your Chips Cleanly."
+    ]
+  },
+  {
+    "slug": "live-cam-cardroom-arrival-to-first-big-blind",
+    "code": "V42",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Cardroom Arrival: Poker Near Me To Your First Big Blind",
+    "subtitle": "Live Cardroom Guide \u00b7 Step-By-Step Arrival",
+    "seconds": 17,
+    "transcript": [
+      "Open Poker Near Me In Smarter.Poker To Check Running Tables, Stakes, And",
+      "Waitlists Before You Drive To The Room.",
+      "Buy One Hundred Big Blinds At The Cage, Take Your Assigned Seat, And Tell",
+      "The Dealer I Will Wait For The Big Blind. Now Relax And Play Your A-Game!"
+    ]
+  },
+  {
+    "slug": "lab-demo-felt-lab-training-wheels",
+    "code": "V43",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Felt Lab Quick-Start: Five Levels Of Training Wheels",
+    "subtitle": "Interactive Mini-Lab \u00b7 Guided Practice Table",
+    "seconds": 18,
+    "transcript": [
+      "Our Playable Felt Lab Lets You Practice Real Club Arena Hands Against Four",
+      "AI Styles With Training Wheels That Fade From Phase One To Phase Five!",
+      "Start With Live Hand Naming And Pot-Odds Hints, Then Graduate With A Full",
+      "Ten-Hand Training Wheels Off Match In Smarter.Poker Academy."
+    ]
+  },
+  {
+    "slug": "lab-demo-showdown-judge-speed-arena",
+    "code": "V44",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Showdown Judge Speed Arena: Can You Score 3 Out Of 3?",
+    "subtitle": "Interactive Mini-Lab \u00b7 Showdown Speed Drill",
+    "seconds": 21,
+    "transcript": [
+      "Can You Beat The Showdown Judge Speed Arena? On King-King-Seven-Seven-Ace,",
+      "Does Pocket Fives Beat Ace-Two? Think Fast!",
+      "Ace-Two Wins With Aces And Kings! Train Kickers, Counterfeits, And Split",
+      "Pots Free Inside The Smarter.Poker Academy."
+    ]
+  },
+  {
+    "slug": "lab-demo-chip-stack-five-second-count",
+    "code": "V45",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Five-Second Chip Count Challenge: Read The Pot Fast",
+    "subtitle": "Interactive Mini-Lab \u00b7 Chip Stack Speed Drill",
+    "seconds": 17,
+    "transcript": [
+      "Can You Count One Green Twenty-Five, Three Red Fives, And Four White Ones",
+      "Before The Five-Second Shot Clock Hits Zero?",
+      "Forty-Four Chips! Build Instant Live-Table Chip Speed Inside The",
+      "Smarter.Poker Academy Chip Stack Speed Lab."
+    ]
+  },
+  {
+    "slug": "lab-demo-six-max-orbit-simulator",
+    "code": "V46",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Six-Max Orbit Simulator: Play All Six Seats",
+    "subtitle": "Interactive Mini-Lab \u00b7 Full Orbit Practice",
+    "seconds": 16,
+    "transcript": [
+      "Play A Full Six-Hand Orbit From Under The Gun To The Button, Watching How",
+      "Your Opening Range Widens With Every Single Seat You Move Clockwise.",
+      "Review Your Decision Score Across All Six Seats And Turn Late-Position",
+      "Leverage Into Your Biggest Edge."
+    ]
+  },
+  {
+    "slug": "lab-demo-position-radar-drill",
+    "code": "V47",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Position Radar Drill: Who Acts First Preflop Vs Postflop?",
+    "subtitle": "Interactive Mini-Lab \u00b7 Turn Order Speed Quiz",
+    "seconds": 16,
+    "transcript": [
+      "Quick Quiz! At A Six-Player Table, Who Acts First Before The Flop, And Who",
+      "Acts First After The Flop?",
+      "Under The Gun Acts First Preflop, And Small Blind Acts First After The Flop.",
+      "Master Every Seat Turn In Seconds With Position Radar!"
+    ]
+  },
+  {
+    "slug": "lab-demo-lingo-decoder-challenge",
+    "code": "V48",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Lingo Decoder Challenge: Translate Real Table Talk In 15s",
+    "subtitle": "Interactive Mini-Lab \u00b7 Poker Vocabulary",
+    "seconds": 15,
+    "transcript": [
+      "Under The Gun Opens Three-X, Button Three- Bets, Dry Rainbow Flop C-Bet.",
+      "Confused? Here Is What It Means In Plain English!",
+      "Master Every Poker Term From Limp To Cooler Inside The Smarter.Poker Academy",
+      "Lingo Decoder Lab!"
+    ]
+  },
+  {
+    "slug": "lab-demo-floor-director-ruling-quiz",
+    "code": "V49",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Floor Director Quiz: Silent 100 Chip Facing A 10 Bet!",
+    "subtitle": "Interactive Mini-Lab \u00b7 Live Casino Rulings",
+    "seconds": 19,
+    "transcript": [
+      "Facing A Ten-Chip Bet, A Player Quietly Drops A Single Black One-Hundred",
+      "Chip Across The Line Without Saying A Word. Call Or Raise?",
+      "Official Floor Ruling: Call Ten! One Oversized Chip Without A Verbal Raise",
+      "Is Always A Call. Test Ten Real Casino Rulings Free In Academy!"
+    ]
+  },
+  {
+    "slug": "lab-demo-hand-matrix-snap-drill",
+    "code": "V50",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Hand Matrix Snap Drill: King-Jack Offsuit UTG Vs Button",
+    "subtitle": "Interactive Mini-Lab \u00b7 Preflop Range Trainer",
+    "seconds": 17,
+    "transcript": [
+      "You Look Down At King-Jack Offsuit. Under The Gun With Five Players Behind,",
+      "It Is A Disciplined Fold. On The Button, It Is A Clear Open-Raise!",
+      "Build Instant Preflop Muscle Memory Across Every Six-Max Seat Free Inside",
+      "The Smarter.Poker Hand Matrix Lab!"
+    ]
+  },
+  {
+    "slug": "lab-demo-pot-odds-rule-of-4-and-2",
+    "code": "V51",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Pot Odds Drill: Nine-Out Flush Draw Facing A Pot Bet",
+    "subtitle": "Interactive Mini-Lab \u00b7 Rule Of 4 And 2",
+    "seconds": 22,
+    "transcript": [
+      "On The Turn With A Nine-Out Flush Draw, Multiply Nine By Two For Eighteen",
+      "Percent Equity. Facing A Full Pot-Sized Bet, You Need Thirty-Three Percent",
+      "To Call.",
+      "Eighteen Percent Is Way Short Of Thirty- Three Percent \u2014 Snap Fold And Save",
+      "Your Stack! Drill Pot Odds Free In Smarter.Poker Academy."
+    ]
+  },
+  {
+    "slug": "reel-challenge-a-friend-five-hand-duel",
+    "code": "V52",
+    "lane": 5,
+    "category": "Interactive Mini-Lab Quick-Starts",
+    "title": "Challenge A Friend: Five-Hand Poker Duel",
+    "subtitle": "Smarter.Poker Academy \u00b7 Viral Friend Duel",
+    "seconds": 18,
+    "transcript": [
+      "Think Your Friend Knows Poker Rules And Showdowns? Send Them A One-Tap",
+      "Five-Hand Poker Duel Straight From The Smarter.Poker Academy!",
+      "Compare Scores Side-By-Side, Tap Rematch, And Start The Free Zero-To-Hero",
+      "Poker Academy Together On Smarter.Poker!"
+    ]
+  }
+]

@@ -130,3 +130,53 @@ Checks done before publishing (2026-12-01):
 `--fixture` rewrites `tests/fixtures/training-early-seat-chart-rows.json`).
 Run with a Python that has numpy and eval7 (eval7 does not build on 3.14;
 3.12 works). The UTG solves take about 18 minutes per depth on 24 workers.
+
+## Resteal Wars: re-jam or fold against a 2 BB raise (2026-12-01)
+
+`solver_resteal.py` solves the six-handed tree that `mtt-009` (Resteal Wars)
+asks about: 1 BB big-blind ante, equal stacks of 12, 15, 20 or 25 BB, chip
+EV. Everyone in front of the opener folded; the opener folds, raises to 2 BB
+or jams; facing the raise every later seat re-jams or folds (no flat calls,
+no small 3-bets); after a jam the others call or fold and the opener calls or
+folds. Every terminal is a fold or an all-in showdown, so the tree is solved
+exactly from showdown results. The restriction is stated in every question
+and explanation.
+
+Method as `solver_nway.py`, generalised to a tree: real deals with the
+folded seats' cards weighted by their own solved folds, CFR+ then damped best
+response (the least exploitable checkpoint is kept), two seeds of 2,000,000
+training deals, each evaluated on the other seed's 8,000,000. A hand is
+published pure only if both seeds play it 99.5% or more and its held-out
+margin clears 3 standard errors in both seeds, also when every unpublished
+spot plays its pure best response. A spot is published only if its in-sample
+deviation gain is 0.0005 BB or less: 56 of the 60 re-jam spots; the four
+withheld are listed in the migration header.
+
+`resteal_charts.json` here keeps the 60 re-jam charts (the full 4.4 MB
+output is not in the repo). `RESTEAL_RESULTS.md` has the run, the checks and
+the caveats: (a) pot accounting exact, (b) with the raise removed the solver
+reproduces `solver_nway.py` (`ref_nway6.py` six-handed, and
+`nway_charts.json` nine-handed) with no opposite publication, (c) monotonicity
+reported. `test_solver_resteal.py` runs the checks.
+`build_resteal_migration.py` writes the migration (`--check` decodes it,
+`--fixture` rewrites `tests/fixtures/training-resteal-chart-rows.json`).
+
+## PKO Bounty Hunter: 6-handed progressive knockout push/fold (2026-12-02)
+
+`solver_pko.py` solves the six-handed PKO all-in-or-fold game that `mtt-005`
+(PKO Bounty Hunter) asks about: 1 BB big-blind ante, equal stacks of 6, 8, 10,
+12 or 15 BB, and standard PKO starting bounties (+0.25x starting stack
+immediate cash bounty per knockout, split evenly on tied showdowns). Every
+player behind the opener acts on who has called; every multiway all-in up to
+six-way is settled by a real showdown with exact chip zero-sum and exact PKO
+bounty conservation.
+
+Method as `solver_nway.py`: real deals with folded-hand card removal weighted
+by solved earlier-seat folds, CFR+ then damped best response across two pools
+of 1,000,000 training deals evaluated on 4,000,000 held-out deals. All 70
+charts (25 first-in jams + 45 blind calls facing first-in jam) converged at
+<= 0.00049 BB deviation gain (standard: 0.0005 BB). `pko_charts.json` stores
+the 70 charts; `build_pko_migration.py` generates the migration
+(`Tournament_6max_pko_bba`), `--check` decodes it, and `--fixture` writes
+`tests/fixtures/training-pko-chart-rows.json`. `mtt-005` serves the 56 rows at
+6 to 12 BB (`chartMinStack: 6, chartMaxStack: 12`).

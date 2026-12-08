@@ -291,7 +291,10 @@ export default function BankrollGoals({ userId, displayEUR = false }) {
                     </div>
 
                     <div style={styles.daysRemaining}>
-                        {getDaysRemaining(activeGoal.end_date)} Days Remaining
+                        {(() => {
+                            const days = getDaysRemaining(activeGoal.end_date);
+                            return `${days} ${days === 1 ? 'Day' : 'Days'} Remaining`;
+                        })()}
                     </div>
 
                     {/* Milestone Check */}

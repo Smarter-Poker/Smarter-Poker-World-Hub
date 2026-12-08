@@ -52,7 +52,7 @@ import { supabase } from '../../../src/lib/supabase';
 import { subscribeSocialAuthority } from '../../../src/lib/socialAuthorityBroadcast.mjs';
 import { eventBus, EventType, busEmit } from '../../../src/engine/EventBus';
 import { getAuthUser, ensureAuthReady } from '../../../src/lib/authUtils';
-import { useUnreadCount } from '../../../src/hooks/useUnreadCount';
+import { useUnreadCount, MESSENGER_ACTIVITY_EVENT } from '../../../src/hooks/useUnreadCount';
 import { StoriesBar } from '../../../src/components/social/Stories';
 import { ReelsFeedCarousel } from '../../../src/components/social/ReelsFeedCarousel';
 import ReelPublicationRecoveryBanner from '../../../src/components/reels/ReelPublicationRecoveryBanner';
@@ -71,6 +71,10 @@ const GoLiveModal = dynamic(
 import { LiveStreamCard } from '../../../src/components/social/LiveStreamCard';
 const LiveStreamViewer = dynamic(
   () => import('../../../src/components/social/LiveStreamViewer').then((m) => m.LiveStreamViewer),
+  { ssr: false, loading: () => null }
+);
+const ActiveWaitlistPill = dynamic(
+  () => import('../../../src/components/social/ActiveWaitlistPill'),
   { ssr: false, loading: () => null }
 );
 // Reads only (getLiveStreams / getStream). Importing LiveStreamService here
@@ -122,6 +126,8 @@ const ShareStreakLeaderboard = dynamic(
 const ClubPageDashboard = dynamic(() => import("../../../src/components/social/ClubPageDashboard"));
 const PublicGameBoard = dynamic(() => import("../../../src/components/social/PublicGameBoard"));
 const ClubPagesView = dynamic(() => import("../../../src/components/social/ClubPagesView"));
+const LiveClubsFeedStrip = dynamic(() => import("../../../src/components/social/LiveClubsFeedStrip"), { ssr: false });
+const ClubWaitlistModal = dynamic(() => import("../../../src/components/social/ClubWaitlistModal"), { ssr: false });
 
 // Shared utilities — single source of truth (extracted from this file)
 import {
@@ -183,9 +189,17 @@ const SOCIAL_SCHEMA = hubProductSchema({
 // typing events want.
 let _typingSendChannel = null;
 function getTypingChannel() {
-  if (!_typingSendChannel || _typingSendChannel.state === 'closed' || _typingSendChannel.state === 'errored') {
-    _typingSendChannel = supabase.channel('social-feed');
+  if (_typingSendChannel && _typingSendChannel.state !== 'closed' && _typingSendChannel.state !== 'errored') {
+    return _typingSendChannel;
   }
+  if (_typingSendChannel) {
+    try { supabase.removeChannel(_typingSendChannel); } catch { /* already removed */ }
+    _typingSendChannel = null;
+  }
+  const existing = typeof supabase.getChannels === 'function'
+    ? supabase.getChannels().find((ch) => ch.topic === 'realtime:social-feed' || ch.topic === 'social-feed')
+    : null;
+  _typingSendChannel = existing || supabase.channel('social-feed');
   return _typingSendChannel;
 }
 
@@ -226,6 +240,7 @@ const PostCard = React.memo(
     onOpenArticle,
     onBlock,
     onShare,
+    onOpenClubWaitlist,
     authorOnline = false,
   }) {
     const router = useRouter();
@@ -1101,6 +1116,17 @@ const PostCard = React.memo(
       )
     );
 
+    const clubSlugOrId = post.clubPage?.slug || post.clubPage?.id || post.metadata?.source_page_id || null;
+    const authorHref = clubSlugOrId
+      ? `/hub/social-pages/${clubSlugOrId}`
+      : `/hub/user/${post.author?.username || 'player'}`;
+    const clubLiveSummary = post.clubPage?.live_summary || null;
+    const hasClubLiveActivity = Boolean(
+      clubSlugOrId &&
+      clubLiveSummary &&
+      (clubLiveSummary.tables_running > 0 || clubLiveSummary.total_waiting > 0 || clubLiveSummary.room_open)
+    );
+
     return (
       <div
         className="no-capitalize"
@@ -1118,28 +1144,32 @@ const PostCard = React.memo(
       >
         <div style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
           <Link prefetch={false}
-            href={`/hub/user/${post.author?.username || 'player'}`}
+            href={authorHref}
             style={{ textDecoration: 'none', position: 'relative', display: 'inline-block' }}
           >
             <Avatar src={post.author?.avatar} name={post.author?.name} size={40} />
-            {authorOnline && (
-              <span
-                style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  right: 0,
-                  width: 12,
-                  height: 12,
-                  background: '#31a24c',
-                  border: '2px solid white',
-                  borderRadius: '50%',
-                }}
-              />
+            {!clubSlugOrId && (
+              <>
+                {authorOnline && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      right: 0,
+                      width: 12,
+                      height: 12,
+                      background: '#31a24c',
+                      border: '2px solid white',
+                      borderRadius: '50%',
+                    }}
+                  />
+                )}
+              </>
             )}
           </Link>
           <div style={{ flex: 1 }}>
             <Link prefetch={false}
-              href={`/hub/user/${post.author?.username || 'player'}`}
+              href={authorHref}
               className="no-capitalize"
               data-preserve-case="true"
               style={{ fontWeight: 600, color: C.text, textDecoration: 'none', textTransform: 'none' }}
@@ -1263,6 +1293,76 @@ const PostCard = React.memo(
             </>
           )}
         </div>
+        {hasClubLiveActivity && (
+          <div
+            style={{
+              margin: '0 12px 10px',
+              padding: '8px 12px',
+              borderRadius: 10,
+              background: '#0F172A',
+              border: '1px solid #334155',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 8,
+              color: '#F8FAFC',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, fontWeight: 700 }}>
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: '#22C55E',
+                  boxShadow: '0 0 6px rgba(34, 197, 94, 0.8)',
+                  display: 'inline-block',
+                }}
+              />
+              <span style={{ color: '#34D399' }}>
+                {clubLiveSummary.tables_running || 0} Table{(clubLiveSummary.tables_running || 0) === 1 ? '' : 's'} Running
+              </span>
+              <span style={{ color: '#CBD5E1' }}>· {clubLiveSummary.total_seated || 0} Seated</span>
+              <span style={{ color: '#22D3EE' }}>· {clubLiveSummary.total_waiting || 0} Waiting</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Link
+                prefetch={false}
+                href={`/hub/social-pages/${clubSlugOrId}?tab=games`}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  border: '1px solid #475569',
+                  background: '#1E293B',
+                  color: '#E2E8F0',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                Live Look
+              </Link>
+              <button
+                type="button"
+                onClick={() => onOpenClubWaitlist?.(post.clubPage)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: '#1877F2',
+                  color: '#FFFFFF',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                Join List
+              </button>
+            </div>
+          </div>
+        )}
         {/* The author's words always precede their media in DOM and visual order. */}
         {postBody}
         {/* Phase 7: a puzzle post carries its options in metadata.puzzle. The
@@ -3764,6 +3864,7 @@ function SocialMediaPage() {
   // Identity context for feed filter
   const { activeIdentity, switchToPersonal, switchToClub, isClubMode, clubPage, hasClubPage, ownedPages } = useActiveIdentity();
   const [showClubPostsOnly, setShowClubPostsOnly] = useState(false);
+  const [waitlistModalClub, setWaitlistModalClub] = useState(null);
   // ?compose=1 from the footer's Create control - focus the inline composer
   // instead of routing to the /compose redirect stub.
   useEffect(() => {
@@ -4253,8 +4354,11 @@ function SocialMediaPage() {
         }
       )
       .subscribe();
-    const typingChannel = supabase
-      .channel('social-feed')
+    if (_typingSendChannel && (_typingSendChannel.state === 'closed' || _typingSendChannel.state === 'errored')) {
+      try { supabase.removeChannel(_typingSendChannel); } catch { /* already removed */ }
+      _typingSendChannel = null;
+    }
+    const typingChannel = (_typingSendChannel || supabase.channel('social-feed'))
       .on('broadcast', { event: 'typing' }, (payload) => {
         const p = payload?.payload;
         if (p) {
@@ -4272,6 +4376,7 @@ function SocialMediaPage() {
         }
       })
       .subscribe();
+    _typingSendChannel = typingChannel;
 
     // ── Bus Listeners: cross-page + horse engine reactive hydration ──
     // (Phase 26/27/28: Horse Engine emits masterBus events when commenting/liking)
@@ -4307,6 +4412,10 @@ function SocialMediaPage() {
     return () => {
       realtimeActive = false;
       supabase.removeChannel(feedChannel);
+      if (_typingSendChannel && _typingSendChannel !== typingChannel) {
+        supabase.removeChannel(_typingSendChannel);
+        _typingSendChannel = null;
+      }
       if (_typingSendChannel === typingChannel) {
         _typingSendChannel = null;
       }
@@ -6306,44 +6415,17 @@ function SocialMediaPage() {
     }
   };
 
-  // 📡 Supabase Realtime: Forward incoming messages to the global EventBus
-  // (Messenger page handles all rendering — this just keeps unread counts fresh)
-  //
-  // NOTE: previous version filtered by `receiver_id=eq.${user.id}`, but
-  // social_messages has NO receiver_id column (schema is conversation-based:
-  // sender_id + conversation_id only). That bogus filter caused Postgres
-  // realtime to emit "invalid column for filter receiver_id" errors at
-  // ~4/min in prod logs and the subscription never fired any events.
-  // Membership gating is handled inside the handler via sender_id check
-  // and downstream by Messenger page (it knows which conversations belong
-  // to the user). A proper RLS-bound realtime filter is a future
-  // optimization; for now subscribing to all INSERTs and filtering in JS
-  // is the correct shape given the conversation-based schema.
+  // Forward incoming messenger activity from the existing MessengerDockHost
+  // listener (MESSENGER_ACTIVITY_EVENT) onto EventBus without opening a
+  // duplicate unfiltered social_messages Postgres WAL subscription here.
   useEffect(() => {
-    if (!user?.id) return;
-    const channel = supabase
-      .channel(`social-media-realtime-${user.id}-${Math.random().toString(36).slice(2, 8)}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'social_messages' },
-        (payload) => {
-          const newMsg = payload.new;
-          if (!newMsg) return;
-          const convId = newMsg.conversation_id;
-          if (newMsg.sender_id !== user.id) {
-            // Fire global event bus so unread badges update
-            eventBus.emit(
-              EventType.MESSAGE_RECEIVED,
-              { conversationId: convId, senderId: newMsg.sender_id },
-              'SocialMedia'
-            );
-          }
-        }
-      )
-      .subscribe();
-
+    if (!user?.id || typeof window === 'undefined') return undefined;
+    const onMessengerActivity = () => {
+      eventBus.emit(EventType.MESSAGE_RECEIVED, { userId: user.id }, 'SocialMedia');
+    };
+    window.addEventListener(MESSENGER_ACTIVITY_EVENT, onMessengerActivity);
     return () => {
-      supabase.removeChannel(channel);
+      window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onMessengerActivity);
     };
   }, [user?.id]);
 
@@ -6726,7 +6808,7 @@ function SocialMediaPage() {
             <span style={{ fontSize: 15, fontWeight: 500, color: '#1c1e21' }}>Friends</span>
           </Link>
           {/* Club Arena - Purple columns SVG (fallback) */}
-          <Link prefetch={false}
+          <a
             href="/hub/club-arena"
             onClick={() => setSidebarOpen(false)}
             style={{
@@ -6747,7 +6829,7 @@ function SocialMediaPage() {
               <ellipse cx="12" cy="20" rx="10" ry="2" fill="#ddd6fe" opacity="0.5" />
             </svg>
             <span style={{ fontSize: 15, fontWeight: 500, color: '#1c1e21' }}>Club Arena</span>
-          </Link>
+          </a>
           {/* Diamond Store - Custom AI icon */}
           <Link prefetch={false}
             href="/hub/diamond-store"
@@ -8123,7 +8205,7 @@ function SocialMediaPage() {
                       filter expressions below and the "No Club Posts Yet" empty
                       state were dead code. This is the switch. It only appears for
                       someone who actually has a club page. */}
-                  {user && (hasClubPage || ownedPages.length > 0) && (
+                  {(hasClubPage || ownedPages.length > 0 || posts.some((p) => p.isClubPagePost || p.clubPage?.id || p.metadata?.source_page_id)) && (
                     <div
                       role="group"
                       aria-label="Filter the feed"
@@ -8139,7 +8221,7 @@ function SocialMediaPage() {
                     >
                       {[
                         { on: false, label: 'All Posts' },
-                        { on: true, label: `${clubPage?.name || 'Club'} Only` },
+                        { on: true, label: 'Clubs Only' },
                       ].map((opt) => {
                         const active = showClubPostsOnly === opt.on;
                         return (
@@ -8246,7 +8328,8 @@ function SocialMediaPage() {
                             (p) =>
                               !showClubPostsOnly ||
                               p.isClubPagePost ||
-                              p.metadata?.source_page_id === clubPage?.id
+                              Boolean(p.clubPage?.id) ||
+                              Boolean(p.metadata?.source_page_id)
                           );
                         if (showClubPostsOnly && filteredPosts.length === 0) {
                           return (
@@ -8325,6 +8408,9 @@ function SocialMediaPage() {
                         // cannot reparent and remount it under a different post.
                         return buildSocialFeedSequence(filteredPosts).map((item) => {
                           if (item.kind === 'reels') return inlineReelsCarousel;
+                          if (item.kind === 'live-clubs') {
+                            return <LiveClubsFeedStrip key={item.key} />;
+                          }
                           if (item.kind === 'trending-venues') {
                             return (
                               <TrendingVenues
@@ -8370,6 +8456,7 @@ function SocialMediaPage() {
                               onShare={(postObj, onSuccess) =>
                                 setShareModalPost({ ...postObj, _onSuccess: onSuccess })
                               }
+                              onOpenClubWaitlist={(clubObj) => setWaitlistModalClub(clubObj)}
                               onOpenArticle={(url, cardTitle) => {
                                 // All articles open in-app via the proxy reader.
                                 // Cardplayer.com is handled via RSS fallback in /api/proxy — no redirect needed.
@@ -8397,7 +8484,8 @@ function SocialMediaPage() {
                             (p) =>
                               !showClubPostsOnly ||
                               p.isClubPagePost ||
-                              p.metadata?.source_page_id === clubPage?.id
+                              Boolean(p.clubPage?.id) ||
+                              Boolean(p.metadata?.source_page_id)
                           );
                         return fp.length < 5 ? (
                           <ShareStreakLeaderboard
@@ -8736,6 +8824,13 @@ function SocialMediaPage() {
           }}
         />
       )}
+      {/* Live Club Waitlist Modal triggered from Club Posts in Feed */}
+      <ClubWaitlistModal
+        isOpen={Boolean(waitlistModalClub)}
+        onClose={() => setWaitlistModalClub(null)}
+        club={waitlistModalClub}
+      />
+
       {newPostsCount > 0 && (
         <button
           onClick={async () => {
@@ -8763,6 +8858,7 @@ function SocialMediaPage() {
           {newPostsCount === 1 ? '1 new post' : `${newPostsCount} new posts`} ↑
         </button>
       )}
+      <ActiveWaitlistPill />
     </PageTransition>
   );
 }

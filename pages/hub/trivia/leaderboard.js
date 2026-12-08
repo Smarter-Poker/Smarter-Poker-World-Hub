@@ -19,6 +19,7 @@ import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { eloTierInk } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import {
     TRIVIA_PERIOD_FILTERS,
@@ -35,6 +36,7 @@ const SCORE_PAGE_SIZE = 1000;
 const SCORE_PAGE_LIMIT = 20;
 const SOLO_BOARD = 'solo';
 const TOURNAMENT_BOARD = 'tournament';
+const SEASON_BOARD = 'nightly_season';
 const PVP_ELO_BOARD = 'pvp_elo';
 
 function titleName(name) {
@@ -188,6 +190,32 @@ function PvpEloRankDock({ currentUserId, viewerRating, onSignIn }) {
     );
 }
 
+function SeasonRankDock({ currentUserId, seasonMeta, onSignIn }) {
+    if (!currentUserId) {
+        return (
+            <aside className="trivia-progress-rank-dock" aria-labelledby="trivia-your-season">
+                <h2 id="trivia-your-season" className="trivia-progress-heading">Your Season Rank</h2>
+                <p>Sign In To Track Your Monthly Nightly Championship Points And Top 20 Qualification.</p>
+                <button type="button" className="tc-word" onClick={onSignIn}>Sign In</button>
+            </aside>
+        );
+    }
+    const cutoff = Number(seasonMeta?.qualifierCutoff) || 20;
+    const rank = seasonMeta?.viewerRank ?? null;
+    const qualified = seasonMeta?.viewerQualified === true;
+    return (
+        <aside className="trivia-progress-rank-dock" aria-labelledby="trivia-your-season">
+            <h2 id="trivia-your-season" className="trivia-progress-heading">Your Season Rank</h2>
+            <ul className="tc-rows" aria-label="Your Monthly Nightly Season Standing">
+                <li className="tc-row"><span className="tc-row__label">Month</span><span className="tc-row__value tc-ink--blue">{seasonMeta?.month || 'Current'}</span></li>
+                <li className="tc-row"><span className="tc-row__label">Status</span><span className={`tc-row__value ${qualified ? 'tc-ink--green' : 'tc-ink--blue'}`}>{qualified ? `Top ${cutoff} Qualified` : `Chase Top ${cutoff}`}</span></li>
+                <li className="tc-row"><span className="tc-row__label">Rank</span><span className="tc-row__value">{rank ? rankLabel(rank) : 'Unranked'}</span></li>
+                <li className="tc-row"><span className="tc-row__label">Settled Nightlies</span><span className="tc-row__value">{formatTriviaDisplayNumber(seasonMeta?.settledTournaments || 0)}</span></li>
+            </ul>
+        </aside>
+    );
+}
+
 function Pager({ page, pageCount, total, label, onPage }) {
     return (
         <nav className="trivia-progress-pager" aria-label={label}>
@@ -211,6 +239,7 @@ export default function TriviaLeaderboard() {
     const [page, setPage] = useState(1);
     const [rows, setRows] = useState([]);
     const [pvpViewer, setPvpViewer] = useState(null);
+    const [seasonMeta, setSeasonMeta] = useState(null);
     const [tournament, setTournament] = useState(null);
     const [tournamentSettled, setTournamentSettled] = useState(false);
     const [tournamentTotal, setTournamentTotal] = useState(0);
@@ -224,9 +253,11 @@ export default function TriviaLeaderboard() {
 
     const validBoard = board === TOURNAMENT_BOARD
         ? TOURNAMENT_BOARD
-        : board === PVP_ELO_BOARD
-            ? PVP_ELO_BOARD
-            : SOLO_BOARD;
+        : board === SEASON_BOARD
+            ? SEASON_BOARD
+            : board === PVP_ELO_BOARD
+                ? PVP_ELO_BOARD
+                : SOLO_BOARD;
     const validMode = TRIVIA_SCORE_MODES.some((option) => option.id === mode) ? mode : 'daily';
     const validPeriod = TRIVIA_PERIOD_FILTERS.some((option) => option.id === period) ? period : 'all';
     const validScope = entrantScope === 'human' ? 'human' : 'all';
@@ -257,6 +288,7 @@ export default function TriviaLeaderboard() {
                 today,
             });
             setRows(rankComparableTriviaScores(filtered));
+            setPvpViewer(null);
             setPartial(result.partial);
             setTournament(null);
             setTournamentSettled(false);
@@ -308,18 +340,53 @@ export default function TriviaLeaderboard() {
             setLoadedAt(new Date());
         }
 
+        async function loadSeason() {
+            if (!online) throw new Error('offline');
+            const includeHorses = validScope === 'human' ? 'false' : 'true';
+            const url = `/api/trivia/championship?includeHorses=${includeHorses}&limit=100`;
+            const response = currentUserId
+                ? await authedFetch(url)
+                : await fetch(url, { credentials: 'include', cache: 'no-store' });
+            const payload = await readJson(response);
+            if (cancelled) return;
+            const eventStatus = payload.eventStatus || {};
+            setRows(Array.isArray(payload.items) ? payload.items : []);
+            setPvpViewer(null);
+            setSeasonMeta({
+                month: payload.month || null,
+                settledTournaments: Number(payload.settledTournaments) || 0,
+                qualifierCutoff: Number(eventStatus.qualifierCutoff ?? eventStatus.qualifier_cutoff ?? 20),
+                viewerQualified: eventStatus.viewerQualified === true || eventStatus.viewer_qualified === true,
+                viewerRank: eventStatus.viewerRank ?? eventStatus.viewer_rank ?? null,
+            });
+            setTournament(null);
+            setTournamentSettled(false);
+            setTournamentTotal(0);
+            setPartial(false);
+            setLoadedAt(new Date());
+        }
+
         async function load() {
             setIsLoading(true);
             setLoadError('');
             try {
                 if (validBoard === SOLO_BOARD) await loadSolo();
                 else if (validBoard === PVP_ELO_BOARD) await loadPvpElo();
+                else if (validBoard === SEASON_BOARD) await loadSeason();
                 else await loadTournament();
             } catch (error) {
                 console.warn('[TriviaLeaderboard] Load failed:', error?.message || error);
                 if (!cancelled) {
+                    if (validBoard === PVP_ELO_BOARD) setPvpViewer(null);
+                    if (validBoard === SEASON_BOARD) setSeasonMeta(null);
                     if (error?.message === 'offline') setLoadError('You Are Offline. Official Results Need A Live Server Read.');
-                    else if (error?.status === 503) setLoadError('Official Nightly Results Are Not Available Right Now.');
+                    else if (error?.status === 503) {
+                        setLoadError(validBoard === PVP_ELO_BOARD
+                            ? 'Ranked PvP Elo Ratings Are Not Available Right Now.'
+                            : validBoard === SEASON_BOARD
+                                ? 'Monthly Nightly Championship Standings Are Not Available Right Now.'
+                                : 'Official Nightly Results Are Not Available Right Now.');
+                    }
                     else setLoadError('We Could Not Load This Leaderboard Right Now. Please Try Again.');
                 }
             } finally {
@@ -327,11 +394,24 @@ export default function TriviaLeaderboard() {
             }
         }
 
+        let debounceTimer = null;
+        const scheduleReload = () => {
+            if (cancelled || debounceTimer) return;
+            debounceTimer = window.setTimeout(() => {
+                debounceTimer = null;
+                if (!cancelled) void load();
+            }, 2500);
+        };
+
         load();
         if (validBoard === SOLO_BOARD) {
             channel = supabase
                 .channel(`trivia-leaderboard:${validMode}:${validPeriod}`)
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trivia_scores' }, load)
+                .on(
+                    'postgres_changes',
+                    { event: 'INSERT', schema: 'public', table: 'trivia_scores', filter: `mode=eq.${validMode}` },
+                    scheduleReload,
+                )
                 .subscribe((status) => {
                     if (cancelled) return;
                     if (status === 'SUBSCRIBED') setConnectionState('live');
@@ -341,12 +421,17 @@ export default function TriviaLeaderboard() {
         }
         return () => {
             cancelled = true;
+            if (debounceTimer) window.clearTimeout(debounceTimer);
             if (channel) supabase.removeChannel(channel);
         };
     }, [currentUserId, online, reloadKey, requestPage, validBoard, validMode, validPeriod, validScope]);
 
     const soloPage = useMemo(
-        () => paginateRankedScores(validBoard === SOLO_BOARD || validBoard === PVP_ELO_BOARD ? rows : [], page, PAGE_SIZE),
+        () => paginateRankedScores(
+            validBoard === SOLO_BOARD || validBoard === PVP_ELO_BOARD || validBoard === SEASON_BOARD ? rows : [],
+            page,
+            PAGE_SIZE,
+        ),
         [page, rows, validBoard],
     );
     const tournamentPageCount = Math.max(1, Math.ceil(tournamentTotal / PAGE_SIZE));
@@ -375,6 +460,7 @@ export default function TriviaLeaderboard() {
                     title="Trivia Leaderboard - Comparable Rankings"
                     description="Compare Verified Poker Trivia Scores By Mode, Follow Your Rank, Or Review Official Nightly Tournament Results Across Comparable Boards."
                     canonical="/hub/trivia/leaderboard"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=LEADERBOARD&title=Poker+Trivia+Leaderboard&subtitle=Verified+Solo+Rankings+%7C+1v1+Elo+%7C+Monthly+Championship"
                 />
                 <HubPageSummarySchema page="trivia-leaderboard" />
                 <PageTransition>
@@ -387,7 +473,13 @@ export default function TriviaLeaderboard() {
                                 title="Trivia Leaderboard"
                                 titleAs="h1"
                                 titleId="trivia-leaderboard-title"
-                                subtitle={validBoard === SOLO_BOARD ? `${triviaModeLabel(validMode)} · ${periodLabel}` : validBoard === PVP_ELO_BOARD ? 'Ranked Head To Head Elo' : 'Official Nightly Results'}
+                                subtitle={validBoard === SOLO_BOARD
+                                    ? `${triviaModeLabel(validMode)} · ${periodLabel}`
+                                    : validBoard === PVP_ELO_BOARD
+                                        ? 'Ranked Head To Head Elo'
+                                        : validBoard === SEASON_BOARD
+                                            ? `Monthly Nightly Season${seasonMeta?.month ? ` · ${seasonMeta.month} CT` : ''}`
+                                            : 'Official Nightly Results'}
                                 pill={isLoading ? 'Loading' : loadError ? 'Error' : `${formatTriviaDisplayNumber(total)} Entrants`}
                                 pillInk={loadError ? 'red' : total > 0 ? 'green' : 'blue'}
                                 headerAction={(
@@ -412,6 +504,7 @@ export default function TriviaLeaderboard() {
                                             <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === SOLO_BOARD} onClick={() => setBoard(SOLO_BOARD)}>Solo Scores</button>
                                             <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === PVP_ELO_BOARD} onClick={() => setBoard(PVP_ELO_BOARD)}>PvP Elo Ratings</button>
                                             <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === TOURNAMENT_BOARD} onClick={() => setBoard(TOURNAMENT_BOARD)}>Nightly Results</button>
+                                            <button type="button" className="tc-word trivia-progress-filter__option" data-nightly-season-board="true" aria-pressed={validBoard === SEASON_BOARD} onClick={() => setBoard(SEASON_BOARD)}>Nightly Season</button>
                                         </div>
                                     </fieldset>
 
@@ -430,7 +523,7 @@ export default function TriviaLeaderboard() {
                                                 </div>
                                             </fieldset>
                                         </div>
-                                    ) : validBoard === TOURNAMENT_BOARD ? (
+                                    ) : validBoard === TOURNAMENT_BOARD || validBoard === SEASON_BOARD ? (
                                         <fieldset className="trivia-progress-filter trivia-progress-filter--entrants">
                                             <legend className="tc-label">Entrants</legend>
                                             <div className="trivia-progress-filter__options">
@@ -443,20 +536,43 @@ export default function TriviaLeaderboard() {
                                     {stale ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>{online ? 'Live Updates Paused. The Last Verified Board Remains Visible.' : 'Offline. The Last Verified Board Remains Visible.'}</p></section> : null}
                                     {partial ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>Partial Board: Some Verified Runs Are Outside The Current Read Window.</p></section> : null}
                                     {validBoard === SOLO_BOARD ? <p className="trivia-progress-intro">One Best Verified {triviaModeLabel(validMode)} Run Per Entrant. Equal Scores Share A Rank, And The Next Rank Skips.</p> : null}
-                                    {validBoard === PVP_ELO_BOARD ? <p className="trivia-progress-intro">Ranked Head To Head Elo Ratings For Humans And Smarter Horses. Tiers Span Bronze Through Master Based On Settled Match Results.</p> : null}
-                                    {validBoard === TOURNAMENT_BOARD && tournament ? <p className="trivia-progress-intro">{tournament.name || 'Nightly Trivia Tournament'} · {formatEventDate(tournament)} · {validScope === 'human' ? 'Humans Only' : 'Humans And Smarter Horses'}</p> : null}
+                                    {validBoard === PVP_ELO_BOARD ? <p className="trivia-progress-intro">Ranked Head To Head Elo Ratings For Humans And House Players. Tiers Span Bronze Through Master Based On Settled Match Results.</p> : null}
+                                    {validBoard === SEASON_BOARD ? <p className="trivia-progress-intro">Monthly Nightly Championship Standings. Top {formatTriviaDisplayNumber(seasonMeta?.qualifierCutoff || 20)} Qualify For The End-Of-Month Finale And Permanent Season Badges.</p> : null}
+                                    {validBoard === TOURNAMENT_BOARD && tournament ? <p className="trivia-progress-intro">{nightlyDisplayName(tournament.name)} · {formatEventDate(tournament)} · {validScope === 'human' ? 'Humans Only' : 'All Players'}</p> : null}
 
                                     <div className="trivia-progress-leaderboard-grid">
                                         {validBoard === SOLO_BOARD ? <SoloRankDock currentUserId={currentUserId} ranked={rows} partial={partial} onSignIn={handleSignIn} /> : null}
                                         {validBoard === PVP_ELO_BOARD ? <PvpEloRankDock currentUserId={currentUserId} viewerRating={pvpViewer} onSignIn={handleSignIn} /> : null}
+                                        {validBoard === SEASON_BOARD ? <SeasonRankDock currentUserId={currentUserId} seasonMeta={seasonMeta} onSignIn={handleSignIn} /> : null}
                                         <section className="trivia-progress-board" aria-labelledby="trivia-board-heading">
-                                            <h2 id="trivia-board-heading" className="trivia-progress-heading">{validBoard === SOLO_BOARD ? 'Verified Rankings' : validBoard === PVP_ELO_BOARD ? 'PvP Elo Ratings' : 'Official Results'}</h2>
+                                            <h2 id="trivia-board-heading" className="trivia-progress-heading">{validBoard === SOLO_BOARD ? 'Verified Rankings' : validBoard === PVP_ELO_BOARD ? 'PvP Elo Ratings' : validBoard === SEASON_BOARD ? 'Nightly Season Standings' : 'Official Results'}</h2>
                                             {!hasMounted || authLoading || isLoading ? (
                                                 <p className="trivia-progress-state trivia-progress-state--loading" role="status">Loading Leaderboard</p>
                                             ) : loadError ? (
                                                 <section className="trivia-progress-state trivia-progress-state--error" role="alert"><p>{loadError}</p></section>
                                             ) : pageRows.length === 0 ? (
-                                                <section className="trivia-progress-state trivia-progress-state--empty"><p>{validBoard === SOLO_BOARD ? `No Verified ${triviaModeLabel(validMode)} Scores Match This Period Yet.` : validBoard === PVP_ELO_BOARD ? 'No Ranked PvP Elo Ratings Have Posted Yet.' : tournament ? (tournamentSettled && validScope === 'human' ? 'No Human Entrants Finished In This Settled Event.' : 'Official Results Have Not Posted For This Event Yet.') : 'No Nightly Event Is Available In The Official Schedule Window.'}</p></section>
+                                                <section className="trivia-progress-state trivia-progress-state--empty" data-leaderboard-empty-cta="true">
+                                                    <p>{validBoard === SOLO_BOARD ? `No Verified ${triviaModeLabel(validMode)} Scores Match This Period Yet.` : validBoard === PVP_ELO_BOARD ? 'No Ranked PvP Elo Ratings Have Posted Yet.' : validBoard === SEASON_BOARD ? 'No Settled Public Nightly Tournaments Have Posted Points For This Month Yet.' : tournament ? (tournamentSettled && validScope === 'human' ? 'No Human Entrants Finished In This Settled Event.' : 'Official Results Have Not Posted For This Event Yet.') : 'No Nightly Event Is Available In The Official Schedule Window.'}</p>
+                                                    <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                                        <button
+                                                            type="button"
+                                                            className="tc-word tc-ink--blue"
+                                                            onClick={() => router.push(
+                                                                validBoard === PVP_ELO_BOARD
+                                                                    ? '/hub/trivia/pvp'
+                                                                    : validBoard === SEASON_BOARD || validBoard === TOURNAMENT_BOARD
+                                                                        ? '/hub/trivia/tournaments'
+                                                                        : '/hub/trivia/daily',
+                                                            )}
+                                                        >
+                                                            {validBoard === PVP_ELO_BOARD
+                                                                ? 'Play 1v1 PvP Match'
+                                                                : validBoard === SEASON_BOARD || validBoard === TOURNAMENT_BOARD
+                                                                    ? 'Enter 8 PM CT Nightly'
+                                                                    : 'Play Daily Trivia'}
+                                                        </button>
+                                                    </div>
+                                                </section>
                                             ) : (
                                                 <>
                                                     <div className="trivia-progress-table-wrap" tabIndex="0" role="region" aria-label="Paged Trivia Leaderboard">
@@ -479,6 +595,25 @@ export default function TriviaLeaderboard() {
                                                                     })}
                                                                 </tbody>
                                                             </table>
+                                                        ) : validBoard === SEASON_BOARD ? (
+                                                            <table className="trivia-progress-table trivia-progress-table--board" data-nightly-season-table="true">
+                                                                <caption>Monthly Nightly Championship Standings</caption>
+                                                                <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Entrant</th><th scope="col" className="trivia-progress-table__num">Points</th><th scope="col" className="trivia-progress-table__num">Wins / Payout</th></tr></thead>
+                                                                <tbody>
+                                                                    {pageRows.map((entry, index) => {
+                                                                        const isCurrent = entry.participantId === currentUserId;
+                                                                        return (
+                                                                            <tr key={`${entry.participantId || entry.displayName}-${entry.rank}-${index}`} data-rank-tier={rankTier(entry.rank)} data-current-player={isCurrent ? 'true' : 'false'}>
+                                                                                <td className="trivia-progress-table__rank" data-label="Rank">{rankLabel(entry.rank)}</td>
+                                                                                <th className="trivia-progress-table__player" scope="row" data-label="Player"><span>{titleName(entry.displayName)}{isCurrent ? <span className="trivia-progress-table__you">You</span> : null}</span></th>
+                                                                                <td className="trivia-progress-table__entrant" data-label="Entrant">{entry.participantKind === 'horse' ? 'House Player' : 'Human'}</td>
+                                                                                <td className="trivia-progress-table__score trivia-progress-table__num" data-label="Points">{formatTriviaDisplayNumber(entry.points)} Pts</td>
+                                                                                <td className="trivia-progress-table__accuracy trivia-progress-table__num" data-label="Wins / Payout">{`${formatTriviaDisplayNumber(entry.wins || 0)}W · ${formatTriviaDisplayNumber(entry.totalPayout || 0)} Diamonds`}</td>
+                                                                            </tr>
+                                                                        );
+                                                                    })}
+                                                                </tbody>
+                                                            </table>
                                                         ) : (
                                                             <table className="trivia-progress-table trivia-progress-table--board">
                                                                 <caption>{validBoard === SOLO_BOARD ? `${triviaModeLabel(validMode)} Verified Rankings` : 'Official Nightly Tournament Results'}</caption>
@@ -490,7 +625,7 @@ export default function TriviaLeaderboard() {
                                                                             <tr key={`${entry.identity || entry.displayName}-${entry.rank}-${index}`} data-rank-tier={rankTier(entry.rank)} data-current-player={isCurrent ? 'true' : 'false'}>
                                                                                 <td className="trivia-progress-table__rank" data-label="Rank">{rankLabel(entry.rank)}</td>
                                                                                 <th className="trivia-progress-table__player" scope="row" data-label="Player"><span>{titleName(entry.displayName)}{isCurrent ? <span className="trivia-progress-table__you">You</span> : null}</span></th>
-                                                                                {validBoard === TOURNAMENT_BOARD ? <td className="trivia-progress-table__entrant" data-label="Entrant">{entry.participantKind === 'horse' ? 'Smarter Horse' : 'Human'}</td> : null}
+                                                                                {validBoard === TOURNAMENT_BOARD ? <td className="trivia-progress-table__entrant" data-label="Entrant">{entry.participantKind === 'horse' ? 'House Player' : 'Human'}</td> : null}
                                                                                 <td className="trivia-progress-table__score trivia-progress-table__num" data-label="Score">{formatTriviaDisplayNumber(entry.score)}</td>
                                                                                 <td className="trivia-progress-table__accuracy trivia-progress-table__num" data-label={validBoard === SOLO_BOARD ? 'Accuracy' : 'Payout'}>{validBoard === SOLO_BOARD ? (entry.accuracy === null ? 'Not Available' : `${entry.accuracy}%`) : tournamentPayoutLabel(entry, tournamentSettled)}</td>
                                                                             </tr>
@@ -500,7 +635,7 @@ export default function TriviaLeaderboard() {
                                                             </table>
                                                         )}
                                                     </div>
-                                                    <Pager page={validBoard === TOURNAMENT_BOARD ? page : soloPage.page} pageCount={pageCount} total={total} label={validBoard === SOLO_BOARD ? 'Verified Ranking Pages' : validBoard === PVP_ELO_BOARD ? 'PvP Elo Ranking Pages' : 'Official Result Pages'} onPage={setPage} />
+                                                    <Pager page={validBoard === TOURNAMENT_BOARD ? page : soloPage.page} pageCount={pageCount} total={total} label={validBoard === SOLO_BOARD ? 'Verified Ranking Pages' : validBoard === PVP_ELO_BOARD ? 'PvP Elo Ranking Pages' : validBoard === SEASON_BOARD ? 'Nightly Season Ranking Pages' : 'Official Result Pages'} onPage={setPage} />
                                                 </>
                                             )}
                                         </section>

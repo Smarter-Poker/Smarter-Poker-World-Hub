@@ -184,6 +184,51 @@ export function summarySchema(page, entry) {
     });
   }
 
+  if (page === 'trivia-tournaments') {
+    const url = `${SITE}${route.path.startsWith('/') ? '' : '/'}${route.path}`;
+    nodes.push({
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      url,
+      inLanguage: 'en-US',
+      isPartOf: { '@id': WEBSITE_ID },
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: 'What Time Does The Smarter.Poker Nightly Trivia Tournament Start?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'The Smarter.Poker Nightly Trivia Tournament starts every evening at 8:00 PM Central Time with server-timed single-elimination rounds.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'How Much Does Nightly Trivia Tournament Entry Cost?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Your first Nightly Trivia Tournament entry is free via the Trivia Treasury. Subsequent entries cost 100 Diamonds with full payout ladder disclosure before registration closes.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'How Are Ties Broken In The Nightly Poker Trivia Bracket?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Matchups are decided by more correct answers, then lower total server-measured answer time, then earlier round completion, then better bracket seed.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'Is The Nightly Poker Trivia Bracket Always Full?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Yes. Any seat a member does not take is filled by a Smarter.Poker house player, an AI competitor run by the site, so every 8 PM CT Nightly runs on time with a full bracket. The Event Ledger shows how many house players are in each field.',
+          },
+        },
+      ],
+    });
+  }
+
   const serialized = JSON.stringify(nodes);
   if (
     !nodes.some((n) => n && n['@id'] === WEBSITE_ID) &&

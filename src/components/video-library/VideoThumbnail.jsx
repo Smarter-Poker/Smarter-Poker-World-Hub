@@ -17,6 +17,7 @@ export default function VideoThumbnail({ video, size = THUMBNAIL_SIZES.card, pri
         image.parentElement?.classList.add('vl-media-failed');
     };
     return <img key={`${video.videoId}:${size}:${vertical}`} src={candidates[0]} alt=""
+        width={vertical ? 360 : 480} height={vertical ? 640 : 270}
         loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} decoding="async"
         onLoad={recover} onError={recover} />;
 }

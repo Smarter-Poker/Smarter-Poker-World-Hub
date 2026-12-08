@@ -108,6 +108,22 @@ _legacy_sql/
 # every tracked Node contract test so new gate members cannot disappear from a
 # direct Vercel CLI upload while remaining present in Git and local CI.
 !/__tests__/*.test.mjs
+# 2026-12-07: main sat at 13,998 of the 14,000-file ceiling, so the next pull
+# request to add three files was refused whatever it changed. 1,480 tests were
+# uploaded and build:vercel runs 205. These families have no member in
+# build:vercel; GitHub runs them. check-vercelignore-parity.mjs refuses a
+# build test that lands here.
+/__tests__/trivia-*.test.mjs
+/__tests__/horses-*.test.mjs
+/__tests__/video-*.test.mjs
+/__tests__/pnm-*.test.mjs
+/__tests__/bankroll-*.test.mjs
+/__tests__/poker-*.test.mjs
+/__tests__/messenger-*.test.mjs
+/__tests__/gsc-*.test.mjs
+/__tests__/reels-*.test.mjs
+/__tests__/otc-*.test.mjs
+/__tests__/social-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
@@ -128,6 +144,7 @@ _legacy_sql/
 !/__tests__/diamond-store-phase-6.test.mjs
 !/__tests__/diamond-store-v3.test.mjs
 !/__tests__/diamond-store-smarterdesign.test.mjs
+!/__tests__/marketplace-stacking-and-play-money-integrity.law.test.mjs
 !/__tests__/format-store-money.test.mjs
 !/__tests__/store-header-art-manifest.test.mjs
 !/__tests__/smarterdesign-standard.test.mjs
@@ -174,6 +191,7 @@ _legacy_sql/
 !/__tests__/marketplace-operations.test.mjs
 !/__tests__/cash-value-diamond-redemption.test.mjs
 !/__tests__/meta-pixel-and-capi.test.mjs
+!/__tests__/reddit-pixel-and-capi.test.mjs
 !/__tests__/marketplace-club-shop-signed-out-preview.test.mjs
 !/__tests__/marketplace-first-party-operations.test.mjs
 !/__tests__/marketplace-launch-migrations-postgres.test.mjs
@@ -205,6 +223,9 @@ _legacy_sql/
 
 # ── Misc tooling ──────────────────────────────────────────────
 /eslint-plugin-smarter-poker/
+/scripts/horse-solver-v31/
+/scripts/qualification/
+/scripts/trivia-art/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs

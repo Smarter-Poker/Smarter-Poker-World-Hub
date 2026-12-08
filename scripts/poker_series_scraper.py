@@ -34,7 +34,24 @@ from pathlib import Path
 
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
-from scraper_data_truth import is_poker_tournament_event_text
+from scraper_data_truth import is_poker_tournament_event_text, classify_persisted_run
+
+
+def _runtime_identity() -> dict:
+    parent_name = Path(__file__).resolve().parent.parent.name
+    loaded_rev = parent_name if re.fullmatch(r"[0-9a-f]{40}", parent_name) else None
+    env_rev = os.environ.get("SMARTER_RUNTIME_RELEASE_REVISION") or ""
+    rev = loaded_rev or (env_rev if re.fullmatch(r"[0-9a-f]{40}", env_rev) else None)
+    sup_sha = os.environ.get("SMARTER_RUNTIME_SUPERVISOR_SHA256") or ""
+    run_id = os.environ.get("SMARTER_RUNTIME_RUN_ID") or ""
+    out = {}
+    if rev:
+        out["release_revision"] = rev
+    if re.fullmatch(r"[0-9a-f]{64}", sup_sha):
+        out["supervisor_sha256"] = sup_sha
+    if re.fullmatch(r"[0-9a-f]{32}", run_id):
+        out["runtime_run_id"] = run_id
+    return out
 
 # Browser self-heal — launchd runs this daemon directly, so shell-level healing
 # in the launchers never fires. See scripts/browser_heal.py for the 2026-07-26
@@ -764,6 +781,11 @@ STATE_TZ = {
     "SC":"America/New_York","GA":"America/New_York","FL":"America/New_York",
     "OH":"America/New_York","IN":"America/Indiana/Indianapolis",
     "KY":"America/New_York",
+    # Canadian provinces (for North American series stops such as Calgary/Montreal/Toronto)
+    "AB":"America/Edmonton","BC":"America/Vancouver","MB":"America/Winnipeg",
+    "NB":"America/Moncton","NL":"America/St_Johns","NS":"America/Halifax",
+    "ON":"America/Toronto","PE":"America/Halifax","QC":"America/Toronto",
+    "SK":"America/Regina",
 }
 
 log_path = LOG_DIR / f"poker_series_scraper_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
@@ -969,7 +991,7 @@ def series_event_date(month: str, day: str, series_year: int,
 
 def extract_series_year(series_uid: str) -> int:
     """Extract year from a series uid like 'pa_2026-spring-classic' -> 2026."""
-    m = re.search(r"\b(202[3-9])\b", series_uid)
+    m = re.search(r"(?:^|[^0-9])(20[2-9]\d)(?:[^0-9]|$)", str(series_uid or ""))
     if m: return int(m.group(1))
     return 0
 
@@ -982,21 +1004,34 @@ def normalize_day(text: str) -> str:
     return "Daily"
 
 def normalize_time(raw: str) -> str:
-    m = re.search(r"(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?|\b[1-9]\d?\s*(?:AM|PM|am|pm|a\.m\.|p\.m\.))\b", str(raw))
+    m = re.search(
+        r"(\d{1,2}:\d{2}\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b)?|\b(?:1[0-2]|0?[1-9])\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b))",
+        str(raw or ""),
+        re.I,
+    )
     if not m: return ""
-    t = m.group(1).upper().strip()
+    t = re.sub(r"\s+", " ", m.group(1).upper().replace(".", "")).strip()
+    t = re.sub(r"\b([AP])\s*M\b", r"\1M", t)
     if t.endswith("A"): t += "M"
-    if t.endswith("P"): t += "M"
+    elif t.endswith("P"): t += "M"
     return t
 
 def normalize_time_to_24h(raw: str) -> Optional[str]:
-    """Convert '11:00am' / '6:00 PM' → '11:00:00' (24h HH:MM:SS for DB)."""
+    """Convert '11:00am' / '6:00 PM' / '7 PM' / '1:00 p.m.' → '11:00:00' (24h HH:MM:SS for DB)."""
     if not raw: return None
-    raw = raw.strip().upper().replace("A.M.","AM").replace("P.M.","PM")
-    m = re.match(r"(\d{1,2}):(\d{2})\s*(AM|PM)?", raw)
+    cleaned = re.sub(r"\s+", " ", str(raw).strip().upper().replace(".", ""))
+    cleaned = re.sub(r"\b([AP])\s*M\b", r"\1M", cleaned)
+    m = re.match(r"(\d{1,2})(?::(\d{2}))?\s*(AM|PM|A|P)?\b", cleaned)
     if not m: return None
-    h, mi = int(m.group(1)), int(m.group(2))
+    # Require either :MM or an explicit meridiem so bare integers never parse as times
+    if m.group(2) is None and not m.group(3):
+        return None
+    h, mi = int(m.group(1)), int(m.group(2) or 0)
+    if not (0 <= h <= 23 and 0 <= mi <= 59):
+        return None
     ampm = m.group(3)
+    if ampm == "A": ampm = "AM"
+    elif ampm == "P": ampm = "PM"
     if ampm == "PM" and h < 12: h += 12
     if ampm == "AM" and h == 12: h = 0
     return f"{h:02d}:{mi:02d}:00"
@@ -1205,7 +1240,59 @@ def sb_upsert_events(records: list) -> int:
     return len(sb_upsert_events_confirmed(records))
 
 
-def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[dict]:
+_SERIES_VENUE_NOISE_RE = re.compile(
+    r"\b(?:hotel|casino|resort|spa|poker|room|card|club|house|the|and|at|of)\b",
+    re.I,
+)
+
+
+def resolve_series_venue_id(series_result: dict, listed_rooms: list[dict]) -> Optional[int]:
+    """Deterministically resolve poker_series.venue_id against active listed US rooms."""
+    existing = series_result.get("venue_id")
+    if isinstance(existing, int) and existing > 0:
+        return existing
+    if not listed_rooms:
+        return None
+
+    venue_name = html_lib.unescape(str(series_result.get("venue_name") or "")).strip()
+    state = str(series_result.get("state") or "").strip().upper()
+    series_uid = str(series_result.get("series_uid") or "").strip().lower()
+
+    if venue_name and state:
+        norm_target = re.sub(r"[^a-z0-9]+", "", venue_name.lower())
+        if len(norm_target) >= 3:
+            exact_hits = [
+                int(r["id"]) for r in listed_rooms
+                if r.get("id") and str(r.get("state") or "").strip().upper() == state
+                and re.sub(r"[^a-z0-9]+", "", str(r.get("name") or "").lower()) == norm_target
+            ]
+            if len(exact_hits) == 1:
+                return exact_hits[0]
+
+        core_target = re.sub(r"[^a-z0-9]+", "", _SERIES_VENUE_NOISE_RE.sub(" ", venue_name.lower()))
+        if len(core_target) >= 4:
+            core_hits = [
+                int(r["id"]) for r in listed_rooms
+                if r.get("id") and str(r.get("state") or "").strip().upper() == state
+                and re.sub(r"[^a-z0-9]+", "", _SERIES_VENUE_NOISE_RE.sub(" ", str(r.get("name") or "").lower())) == core_target
+            ]
+            if len(core_hits) == 1:
+                return core_hits[0]
+
+    if series_uid:
+        slug_hits = []
+        for r in listed_rooms:
+            slug = str(r.get("pokeratlas_slug") or "").strip().lower()
+            if r.get("id") and len(slug) >= 6:
+                if f"-{slug}-" in series_uid or series_uid.endswith(f"-{slug}") or f"_{slug}-" in series_uid:
+                    slug_hits.append((len(slug), int(r["id"])))
+        if slug_hits:
+            slug_hits.sort(reverse=True)
+            return slug_hits[0][1]
+    return None
+
+
+def build_series_parent_record(series_result: dict, batch_id: str, listed_rooms: Optional[list[dict]] = None) -> Optional[dict]:
     """Build the minimum provenance-complete parent required by event FKs."""
     events = series_result.get("events") or []
     if not series_result.get("found") or not events:
@@ -1223,11 +1310,11 @@ def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[d
     resolved_url = str(series_result.get("resolved_url") or "")
     record = {
         "series_uid": str(series_result.get("series_uid") or ""),
-        "series_name": str(
+        "series_name": html_lib.unescape(str(
             series_result.get("canonical_series_name")
             or series_result.get("series_name")
             or "Poker tournament series"
-        )[:180],
+        )).strip()[:180],
         "source": source,
         "source_url": resolved_url or None,
         "scrape_url": resolved_url or None,
@@ -1254,15 +1341,28 @@ def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[d
         value = str(series_result.get(key) or "").strip()
         if value:
             record[key] = value
+    venue_id_val = series_result.get("venue_id")
+    if not (isinstance(venue_id_val, int) and venue_id_val > 0) and listed_rooms:
+        venue_id_val = resolve_series_venue_id(series_result, listed_rooms)
+    if isinstance(venue_id_val, int) and venue_id_val > 0:
+        record["venue_id"] = venue_id_val
     if not record["series_uid"]:
         return None
     return record
 
 
+def _cached_listed_rooms_safe() -> list:
+    if not SUPABASE_KEY or not _LISTED_ROOMS_CACHE:
+        return []
+    return list(_LISTED_ROOMS_CACHE)
+
+
 def build_series_parent_refresh_patch(series_result: dict, batch_id: str,
-                                      preserve_manual: bool = False) -> Optional[dict]:
+                                      preserve_manual: bool = False,
+                                      listed_rooms: Optional[list[dict]] = None) -> Optional[dict]:
     """Build a provenance-coherent refresh patch for an existing parent."""
-    parent = build_series_parent_record(series_result, batch_id)
+    rooms = listed_rooms if listed_rooms is not None else _cached_listed_rooms_safe()
+    parent = build_series_parent_record(series_result, batch_id, listed_rooms=rooms)
     if not parent:
         return None
     if not preserve_manual:
@@ -1290,7 +1390,7 @@ def series_identity_name(name: object) -> str:
     prefix is kept, so the MSPT Main Event stop inside a festival stays a
     different listing from the festival itself.
     """
-    text = str(name or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    text = html_lib.unescape(str(name or "")).lower().replace("\u2019", "'").replace("\u2018", "'")
     text = re.sub(r"\([^)]*\)", " ", text).replace("'", "")
     tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
     return " ".join(t for t in tokens if not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", t))
@@ -1365,7 +1465,8 @@ def sb_find_duplicate_series(parent: dict) -> Optional[str]:
 
 def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
     """Verify or create a provenance-complete poker_series parent row."""
-    parent = build_series_parent_record(series_result, batch_id)
+    rooms = _cached_listed_rooms_safe()
+    parent = build_series_parent_record(series_result, batch_id, listed_rooms=rooms)
     if not parent:
         log(f"  [PARENT ERR] incomplete provenance for {series_result.get('series_uid', '?')}")
         RUN_ERRORS["upsert_failed"] += 1
@@ -1503,13 +1604,20 @@ def retirable_series_event_ids(existing_rows: list[dict],
                                current_event_uids: set[str],
                                series_uid: str, source_url: str,
                                today: date_cls | None = None,
-                               window: Optional[tuple] = None) -> list[str]:
+                               window: Optional[tuple] = None,
+                               current_source: Optional[str] = None) -> list[str]:
     """Return exact auto-scraped row IDs disproved by a complete source page.
 
     Keep historical rows (older than a 14-day grace window), curated rows,
     other sources, and rows without machine-readable provenance.  An empty
     current set is never authoritative enough to retire anything: it may mean a
     parser regression rather than a truly empty schedule.
+
+    When ``current_source`` is ``pokeratlas_html`` (full flight-level schedule),
+    lower-priority fallback rows from ``cardplayer`` (``scraped_inferred``) for
+    the same ``series_uid`` are also retired so fallback summaries never
+    duplicate PokerAtlas flights once PokerAtlas publishes (2026-12-01,
+    Borgata December Deep Stack Series).
 
     ``window`` is the series' own dates read from the same page (its header).
     A row outside it, beyond SERIES_WINDOW_SLACK, cannot be this edition's
@@ -1540,9 +1648,14 @@ def retirable_series_event_ids(existing_rows: list[dict],
             continue
         if row.get("data_quality") not in RECONCILABLE_SERIES_EVENT_QUALITIES:
             continue
-        if row.get("source") not in RECONCILABLE_SERIES_EVENT_SOURCES:
+        superseded_fallback = (
+            current_source == "pokeratlas_html"
+            and row.get("source") == "cardplayer"
+            and row.get("data_quality") == "scraped_inferred"
+        )
+        if not superseded_fallback and row.get("source") not in RECONCILABLE_SERIES_EVENT_SOURCES:
             continue
-        if _event_provenance_source_url(row.get("notes")) != expected_source:
+        if not superseded_fallback and _event_provenance_source_url(row.get("notes")) != expected_source:
             continue
 
         # Source pages often remove completed events as the series advances.
@@ -1554,7 +1667,7 @@ def retirable_series_event_ids(existing_rows: list[dict],
         except (TypeError, ValueError):
             continue
         outside_edition = bool(edition_start) and not (edition_start <= last_date <= edition_end)
-        if last_date < cutoff and not outside_edition:
+        if last_date < cutoff and not outside_edition and not superseded_fallback:
             continue
         if row.get("id"):
             retirable.append(str(row["id"]))
@@ -1705,6 +1818,7 @@ def reconcile_authoritative_series_events(series_result: dict) -> bool:
     retire_ids = retirable_series_event_ids(
         existing, current_uids, series_uid, source_url,
         window=series_result.get("reconcile_window"),
+        current_source=series_result.get("source"),
     )
     if not retire_ids:
         return True
@@ -2024,9 +2138,15 @@ def make_event_rec(series_uid, series_name, batch_id, event_uid,
     extractors that have no per-event state, and is used ONLY for the timezone
     lookup so the `state` column keeps its existing value.
     """
-    clean_event_name = sanitize_series_event_name(event_name)
+    clean_event_name = sanitize_series_event_name(html_lib.unescape(str(event_name or "")))
     if not clean_event_name:
         return None
+    if venue_name:
+        venue_name = html_lib.unescape(str(venue_name)).strip()
+    if city:
+        city = html_lib.unescape(str(city)).strip()
+    if notes:
+        notes = html_lib.unescape(str(notes)).strip()
     ts = datetime.now(timezone.utc).isoformat()
     dq, conf = quality_for(source)
     notes = add_provenance_notes(notes, source_url=source_url,
@@ -2337,19 +2457,19 @@ def extract_pa_next_data(html: str, series_uid: str, series_name: str,
                     st_raw     = str(has_time or "")
                     start_time = normalize_time_to_24h(st_raw) or normalize_time_to_24h(normalize_time(st_raw))
 
-                    # Start date
+                    # Start date — validate ISO YYYY-MM-DD before slicing
                     start_date = None
                     for dk in ("startDate","date","eventDate","start_date"):
                         dv = obj.get(dk)
-                        if isinstance(dv, str) and len(dv) >= 8:
-                            start_date = dv[:10]; break
+                        if isinstance(dv, str) and re.match(r"^\d{4}-\d{2}-\d{2}", dv.strip()):
+                            start_date = dv.strip()[:10]; break
 
-                    # End date
+                    # End date — validate ISO YYYY-MM-DD before slicing
                     end_date = None
                     for dk in ("endDate","end_date"):
                         dv = obj.get(dk)
-                        if isinstance(dv, str) and len(dv) >= 8:
-                            end_date = dv[:10]; break
+                        if isinstance(dv, str) and re.match(r"^\d{4}-\d{2}-\d{2}", dv.strip()):
+                            end_date = dv.strip()[:10]; break
 
                     # Event number
                     event_number = safe_int(obj, ["eventNumber","event_number","number","eventNo"])
@@ -2395,9 +2515,10 @@ def extract_pa_next_data(html: str, series_uid: str, series_name: str,
                     if structure_url: notes_parts.append(f"Structure: {structure_url}")
                     notes = " | ".join(notes_parts) if notes_parts else None
 
-                    # Build unique event_uid
+                    # Build unique event_uid — include start_time and flight so same-day
+                    # multi-flight events/satellites never collide and overwrite each other.
                     event_num_str = str(event_number) if event_number else "0"
-                    uid_seed = f"{series_uid}_{event_name}_{start_date}_{buyin}_{event_num_str}"
+                    uid_seed = f"{series_uid}_{event_name}_{start_date}_{start_time or ''}_{flight or ''}_{buyin}_{event_num_str}"
                     uid_hash = hashlib.md5(uid_seed.encode()).hexdigest()[:8]
                     event_uid = f"{series_uid}_e{event_num_str}_{uid_hash}"
 
@@ -3250,7 +3371,13 @@ def scrape_series(series: dict, session, batch_id: str,
                     existing_uids = {e["event_uid"] for e in result["events"]}
                     new_pdf = [e for e in pdf_events if e["event_uid"] not in existing_uids]
                     if new_pdf:
+                        for ev in new_pdf:
+                            ev["scrape_source"] = "pdf_fallback"
                         result["events"].extend(new_pdf)
+                        if not result["found"]:
+                            result["found"] = True
+                            result["source"] = "pdf_fallback"
+                            result["resolved_url"] = pdf_url
                         log(f"        [PDF] +{len(new_pdf)} events from {pdf_url[:60]}")
     else:
         log(f"        HTTP {status} — SKIPPED (no fabrication)")
@@ -4116,6 +4243,8 @@ def run_daemon():
     while running:
         cycle_started_at = time.time()
         try:
+            global _LISTED_ROOMS_CACHE
+            _LISTED_ROOMS_CACHE = None
             rows_written = main()
             cycle_control = daemon_cycle_control(
                 rows_written,
@@ -4124,6 +4253,73 @@ def run_daemon():
             )
             consecutive_error_cycles = cycle_control["error_streak"]
             sleep_seconds = cycle_control["sleep_seconds"]
+            cycle_duration_s = max(0, int(time.time() - cycle_started_at))
+            own_fault_count = (
+                int(RUN_ERRORS.get("upsert_failed") or 0)
+                + int(RUN_ERRORS.get("rows_lost") or 0)
+                + int(RUN_ERRORS.get("patch_failed") or 0)
+                + int(RUN_ERRORS.get("window_violations") or 0)
+            )
+            third_party_count = int(RUN_ERRORS.get("series_errors") or 0)
+            saved_count = max(0, int(rows_written or 0))
+            rejected_count = max(0, int(RUN_ERRORS.get("rows_lost") or 0))
+            attempted_count = saved_count + rejected_count
+            reason_parts = []
+            if third_party_count > 0:
+                reason_parts.append(f"third_party_source_errors:{third_party_count}")
+            if own_fault_count > 0:
+                reason_parts.append(f"own_faults:{own_fault_count}")
+            series_outcome = classify_persisted_run(
+                attempted=attempted_count,
+                persisted=saved_count,
+                rejected=rejected_count,
+                errors=own_fault_count,
+                valid_empty=(attempted_count == 0 and own_fault_count == 0),
+                status_reason=";".join(reason_parts) or (
+                    "series_catalog_current_no_new_events" if attempted_count == 0 and own_fault_count == 0 else None
+                ),
+            )
+            try:
+                metric_payload = {
+                    "source": "series-scraper",
+                    "cycle_start": datetime.fromtimestamp(cycle_started_at, tz=timezone.utc).isoformat(),
+                    "duration_seconds": cycle_duration_s,
+                    "venues_scraped": max(0, int(RUN_STATS.get("series_resolved") or 0) + third_party_count),
+                    "venues_with_data": max(0, int(RUN_STATS.get("series_resolved") or 0)),
+                    **series_outcome,
+                }
+                mreq = urllib.request.Request(
+                    f"{SUPABASE_URL}/rest/v1/scraper_metrics",
+                    data=json.dumps(metric_payload).encode(),
+                    method="POST",
+                    headers={**SB_HDRS, "Prefer": "return=minimal"},
+                )
+                with urllib.request.urlopen(mreq, timeout=10):
+                    pass
+            except Exception as metric_err:
+                log(f"  [METRICS WARN] series-scraper metric write failed: {str(metric_err)[:120]}")
+            try:
+                hb_path = LOG_DIR / "series_heartbeat.json"
+                tmp_path = LOG_DIR / f"series_heartbeat.{os.getpid()}.tmp"
+                with open(tmp_path, "w", encoding="utf-8") as hf:
+                    json.dump({
+                        "daemon": "poker-series-scraper",
+                        "pid": os.getpid(),
+                        **_runtime_identity(),
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "status": "degraded" if cycle_control["degraded"] else "ok",
+                        "run_status": series_outcome["run_status"],
+                        "status_reason": series_outcome["status_reason"],
+                        "rows_written": saved_count,
+                        "records_saved": saved_count,
+                        "records_attempted": attempted_count,
+                        "records_rejected": rejected_count,
+                        "series_resolved": int(RUN_STATS.get("series_resolved") or 0),
+                        "errors": dict(RUN_ERRORS),
+                    }, hf, indent=2)
+                os.replace(tmp_path, hb_path)
+            except OSError:
+                pass
             if cycle_control["degraded"]:
                 log(
                     f"Run completed with integrity errors {RUN_ERRORS}; "
@@ -4192,7 +4388,7 @@ if __name__ == "__main__":
         # run that resolved nothing, or lost more than half of what it tried,
         # has not and pages.
         ours = (RUN_ERRORS["upsert_failed"] or RUN_ERRORS["rows_lost"]
-                or RUN_ERRORS["patch_failed"])
+                or RUN_ERRORS["patch_failed"] or RUN_ERRORS.get("window_violations", 0))
         resolved = RUN_STATS.get("series_resolved") or 0
         src_errors = RUN_ERRORS["series_errors"]
 

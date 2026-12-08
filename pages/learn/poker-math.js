@@ -19,6 +19,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const POKER_FORMULAS = [
   {
@@ -306,6 +307,14 @@ export default function PokerMathReferencePage() {
             </Link>
           </div>
         </header>
+
+        <AcademyPublicEntryBanner
+          topic="poker-math"
+          title="Master Pot Odds & Rule Of 4 And 2 With Interactive Sliders"
+          subtitle="Turn Draw Outs, Pot Odds, And Breakeven Equity Into Automatic Table Instincts Inside Our Guided Math Course And Procedural Drill Lab."
+          ctaHref="/hub/training/academy/phase-3/course-3-4?tab=lab"
+          ctaLabel="Launch Pot Odds Lab"
+        />
 
         {/* Interactive Instant Poker Math Sandbox */}
         <section aria-label="Interactive Instant Poker Math Calculator" style={styles.sectionPlate}>

@@ -41,6 +41,18 @@ const LiveStreamViewer = dynamic(
   () => import('../../../src/components/social/LiveStreamViewer').then((m) => m.LiveStreamViewer),
   { ssr: false, loading: () => null }
 );
+const LiveClubFloorPanel = dynamic(
+  () => import('../../../src/components/social/LiveClubFloorPanel'),
+  { ssr: false, loading: () => null }
+);
+const ClubWaitlistModal = dynamic(
+  () => import('../../../src/components/social/ClubWaitlistModal'),
+  { ssr: false, loading: () => null }
+);
+const ActiveWaitlistPill = dynamic(
+  () => import('../../../src/components/social/ActiveWaitlistPill'),
+  { ssr: false, loading: () => null }
+);
 // Reads only (getLiveStreams). See the note in src/services/liveStreamReads.js.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import ArticleReaderModal from '../../../src/components/social/ArticleReaderModal';
@@ -988,19 +1000,29 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
     );
 }
 
-function SocialPageHead({ page }) {
+function SocialPageHead({ page, floorData = null }) {
     if (!page) return null;
+    const liveSummary = floorData?.summary || page?.live_summary || null;
+    const liveTables = Number(liveSummary?.tables_running || 0);
+    const topStakes = Array.isArray(liveSummary?.games_summary)
+        ? liveSummary.games_summary.slice(0, 3).map((g) => g.label).join(', ')
+        : '';
+    const dynamicTitle = liveTables > 0 ? `${page.name} (${liveTables} Tables Live)` : page.name;
+    const baseDesc = page.description || `Follow ${page.name} on Smarter.Poker`;
+    const dynamicDesc = liveTables > 0
+        ? `Live Floor: ${liveTables} Tables Running${topStakes ? ` (${topStakes})` : ''}. ${baseDesc}`.slice(0, 300)
+        : baseDesc;
     return (
         <SEOHead
-            title={page.name}
-            description={page.description || `Follow ${page.name} on Smarter.Poker`}
+            title={dynamicTitle}
+            description={dynamicDesc}
             ogImage={absoluteShareImage(page.avatar_url || page.cover_url)}
             twitterCard={absoluteShareImage(page.avatar_url || page.cover_url) === 'https://smarter.poker/hub/club-arena/images/kings-club-logo.png' ? 'summary' : 'summary_large_image'}
             canonical={`/hub/social-pages/${page.slug || page.id}`}
             jsonLd={{
                 '@type': 'Organization',
                 name: page.name,
-                description: page.description || `${page.name} on Smarter.Poker`,
+                description: dynamicDesc,
                 url: `https://smarter.poker/hub/social-pages/${page.slug || page.id}`,
                 ...(page.avatar_url ? { logo: absoluteShareImage(page.avatar_url) } : {}),
             }}
@@ -1252,18 +1274,168 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 
     // #10: View count — already handled server-side via rpc('increment_page_views') on GET by slug
 
-    // Fetch Games (#2) — MUST be declared before cross-tab sync effect
-    const fetchGames = useCallback(async () => {
+    // Fetch Live Floor & Games on initial mount (not only when clicking the games tab)
+    const [floorData, setFloorData] = useState(null);
+    const [waitlistModalOpen, setWaitlistModalOpen] = useState(false);
+    const [waitlistInitialGame, setWaitlistInitialGame] = useState(null);
+    const [friendsHere, setFriendsHere] = useState(null);
+    const floorDebounceRef = useRef(null);
+
+    const fetchGames = useCallback(async ({ silent = false } = {}) => {
         if (!page?.id) return;
-        setGamesLoading(true);
+        if (!silent) setGamesLoading(true);
         try {
-            const res = await fetch(`/api/social/pages/games?page_id=${page.id}`);
+            const res = await fetch(`/api/social/pages/games?page_id=${page.id}`, { cache: 'no-store' });
             const json = await res.json();
-            if (json.success) setGames(json.data || []);
+            if (json.success) {
+                const liveList = json.data || [];
+                setGames(liveList);
+                setFloorData({
+                    games: liveList,
+                    waitlists: json.waitlists || [],
+                    summary: json.summary || null,
+                    high_hands: json.high_hands || [],
+                    active_tournaments: json.active_tournaments || [],
+                    room_open: json.room_open === true,
+                    source: json.source || null,
+                    venue_id: json.venue_id || page?.linked_venue_id || null,
+                    venue_type: json.venue_type || 'texas',
+                    checkins_24h: json.checkins_24h || 0,
+                });
+                if (json.summary) {
+                    setPage((prev) => (prev ? { ...prev, live_summary: json.summary } : prev));
+                }
+            }
         } catch (e) { console.warn('Games fetch error:', e); }
-        setGamesLoading(false);
-    }, [page?.id]);
-    useEffect(() => { if (page?.id && activeTab === 'games') fetchGames(); }, [fetchGames, page?.id, activeTab]);
+        if (!silent) setGamesLoading(false);
+    }, [page?.id, page?.linked_venue_id]);
+
+    // Fetch live floor immediately on mount + whenever page changes
+    useEffect(() => {
+        if (!page?.id) return;
+        fetchGames();
+    }, [fetchGames, page?.id]);
+
+    // Fetch "Friends Here Now" via /api/poker/checkins/whos-here (authenticated only)
+    useEffect(() => {
+        const vid = floorData?.venue_id || page?.linked_venue_id || page?.metadata?.linked_venue_id;
+        if (!user || !vid) {
+            setFriendsHere(null);
+            return;
+        }
+        let cancelled = false;
+        (async () => {
+            try {
+                const token = getAccessToken();
+                if (!token) return;
+                const res = await fetch(`/api/poker/checkins/whos-here?venue_id=${encodeURIComponent(vid)}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                    cache: 'no-store',
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                if (!cancelled && json.success) {
+                    setFriendsHere(json);
+                }
+            } catch { /* non-critical */ }
+        })();
+        return () => { cancelled = true; };
+    }, [user, floorData?.venue_id, page?.linked_venue_id, page?.metadata?.linked_venue_id]);
+
+    // Supabase Realtime subscription for live Commander floor, waitlists, tournaments & social games
+    useEffect(() => {
+        if (!page?.id) return;
+        const vid = floorData?.venue_id || page?.linked_venue_id || page?.metadata?.linked_venue_id;
+        let dirtyWhileHidden = false;
+        const scheduleRefresh = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                if (floorDebounceRef.current) {
+                    clearTimeout(floorDebounceRef.current);
+                    floorDebounceRef.current = null;
+                }
+                return;
+            }
+            if (floorDebounceRef.current) clearTimeout(floorDebounceRef.current);
+            floorDebounceRef.current = setTimeout(() => {
+                floorDebounceRef.current = null;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                    dirtyWhileHidden = true;
+                    return;
+                }
+                fetchGames({ silent: true });
+            }, 600);
+        };
+        let hiddenAt = 0;
+        const onVisibilityChange = () => {
+            if (typeof document === 'undefined') return;
+            if (document.visibilityState === 'hidden') {
+                if (!hiddenAt) hiddenAt = Date.now();
+                return;
+            }
+            const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+            hiddenAt = 0;
+            if (dirtyWhileHidden || wasAway) {
+                dirtyWhileHidden = false;
+                if (floorDebounceRef.current) {
+                    clearTimeout(floorDebounceRef.current);
+                    floorDebounceRef.current = null;
+                }
+                fetchGames({ silent: true });
+            }
+        };
+        const onPageShow = (e) => {
+            if (e?.persisted) {
+                dirtyWhileHidden = false;
+                hiddenAt = 0;
+                if (floorDebounceRef.current) {
+                    clearTimeout(floorDebounceRef.current);
+                    floorDebounceRef.current = null;
+                }
+                fetchGames({ silent: true });
+            }
+        };
+        let ch = supabase
+            .channel(`social-page-live-floor:${page.id}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games', filter: `page_id=eq.${page.id}` }, scheduleRefresh)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'club_game_seats' }, scheduleRefresh);
+
+        if (vid) {
+            ch = ch
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${vid}` }, scheduleRefresh)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${vid}` }, scheduleRefresh)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${vid}` }, scheduleRefresh)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tournaments', filter: `venue_id=eq.${vid}` }, scheduleRefresh);
+        }
+        ch.subscribe();
+        const poll = setInterval(() => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                return;
+            }
+            fetchGames({ silent: true });
+        }, 25000);
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibilityChange);
+        }
+        if (typeof window !== 'undefined') {
+            window.addEventListener('pageshow', onPageShow);
+        }
+        return () => {
+            clearInterval(poll);
+            if (floorDebounceRef.current) {
+                clearTimeout(floorDebounceRef.current);
+                floorDebounceRef.current = null;
+            }
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+            }
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('pageshow', onPageShow);
+            }
+            supabase.removeChannel(ch);
+        };
+    }, [page?.id, floorData?.venue_id, page?.linked_venue_id, page?.metadata?.linked_venue_id, fetchGames]);
 
     // Cross-tab sync: refresh data when other tabs mutate social-pages
     useEffect(() => {
@@ -1381,12 +1553,16 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
             const res = await fetch('/api/social/pages/games', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-                body: JSON.stringify({ action: actionType === 'seat' ? 'take_seat' : 'join_waitlist', game_id: gameId, seat_number: actionType === 'seat' ? 1 : undefined, player_name: playerName }),
+                body: JSON.stringify({
+                    action: actionType === 'seat' ? 'take_seat' : 'join_waitlist',
+                    game_id: gameId,
+                    player_name: playerName,
+                }),
             });
             const json = await res.json();
             if (json.success) {
-                toast.success(actionType === 'seat' ? 'Seat reserved!' : 'Added to waitlist!');
-                fetchGames();
+                toast.success(actionType === 'seat' ? `Seat ${json.seat_number || ''} reserved!`.trim() : 'Added to waitlist!');
+                fetchGames({ silent: true });
             } else {
                 toast.error(json.error || 'Action failed');
             }
@@ -1441,7 +1617,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         }
         setTogglingNotify(false);
     };
-  // Realtime subscription — live updates (posts, interactions, followers)
+  // Realtime subscription — live updates (posts, interactions, followers), hidden-tab gated
   useEffect(() => {
 
     if (!router.isReady) return;
@@ -1449,30 +1625,99 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
     if (!pageId || !page) return;
     // Use resolved page.id UUID for realtime, not the raw URL param (which may be a slug)
     const resolvedId = page.id;
+    let dirtyPosts = false;
+    let dirtyReviews = false;
+    let dirtyFollowers = false;
+    let postsTimer = null;
+    const schedulePosts = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyPosts = true;
+        return;
+      }
+      if (postsTimer) clearTimeout(postsTimer);
+      postsTimer = setTimeout(() => {
+        postsTimer = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyPosts = true;
+          return;
+        }
+        fetchPosts();
+      }, 400);
+    };
+    let hiddenAt = 0;
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if (dirtyPosts || wasAway) {
+        dirtyPosts = false;
+        fetchPosts();
+      }
+      if (dirtyReviews || wasAway) {
+        dirtyReviews = false;
+        fetchReviews();
+      }
+      if (dirtyFollowers || wasAway) {
+        dirtyFollowers = false;
+        fetchFollowers();
+        fetchPage(undefined, { silent: true });
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted) {
+        dirtyPosts = false;
+        dirtyReviews = false;
+        dirtyFollowers = false;
+        hiddenAt = 0;
+        fetchPosts();
+        fetchReviews();
+        fetchFollowers();
+        fetchPage(undefined, { silent: true });
+      }
+    };
     const _ch = supabase
       .channel(`social-page:${resolvedId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_posts', filter: `page_id=eq.${resolvedId}` }, () => {
-        fetchPosts();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_likes' }, () => {
-        fetchPosts();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_comment_likes' }, () => {
-        fetchPosts();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_comments' }, () => {
-        fetchPosts();
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_posts', filter: `page_id=eq.${resolvedId}` }, schedulePosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_likes' }, schedulePosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_comment_likes' }, schedulePosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_comments' }, schedulePosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_reviews', filter: `page_id=eq.${resolvedId}` }, () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyReviews = true;
+          return;
+        }
         fetchReviews();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_followers', filter: `page_id=eq.${resolvedId}` }, () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyFollowers = true;
+          return;
+        }
         fetchFollowers();
         // Refresh page data to get updated follower count (silent — no loading flash)
         fetchPage(undefined, { silent: true });
       })
       .subscribe();
-    return () => { supabase.removeChannel(_ch); };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
+    return () => {
+      if (postsTimer) clearTimeout(postsTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
+      }
+      supabase.removeChannel(_ch);
+    };
   }, [pageId, page?.id, fetchPosts, fetchFollowers, fetchPage, fetchReviews]);
 
     // Phase 9: Fetch live streams for this page
@@ -2274,11 +2519,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                         {/* P9-3: Sticky tab bar */}
                         <div style={{ display: 'flex', gap: 0, borderTop: `1px solid ${C.border}`, position: 'sticky', top: 56, zIndex: 20, background: C.card, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                             {['posts', 'about', 'members', 'reviews', 'games', 'schedule', 'media'].map(t => {
-                                // P9-8 + P10-3: Tab count badges
+                                // P9-8 + P10-3: Tab count badges (including live running tables)
                                 const allMedia = posts.flatMap(p => (p.media_urls || []));
+                                const liveTablesBadge = floorData?.summary?.tables_running || games.length || 0;
                                 const badge = t === 'posts' ? posts.length
                                     : t === 'members' ? (page?.follower_count || 0)
                                     : t === 'reviews' ? reviews.length
+                                    : t === 'games' ? liveTablesBadge
                                     : t === 'media' ? allMedia.length
                                     : null;
                                 return (
@@ -2299,6 +2546,23 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 
                 {/* Content Area */}
                 <div style={{ maxWidth: 960, margin: '0 auto', padding: 16 }}>
+                    {/* Compact Live Floor Hero Bar above tabs/posts */}
+                    {activeTab !== 'games' && page && (
+                        <LiveClubFloorPanel
+                            compact
+                            page={page}
+                            floorData={floorData}
+                            loading={gamesLoading && !floorData}
+                            user={user}
+                            isFollowing={isFollowing}
+                            friendsHere={friendsHere}
+                            onOpenGamesTab={() => setActiveTab('games')}
+                            onOpenWaitlistModal={(initGame) => {
+                                setWaitlistInitialGame(initGame || null);
+                                setWaitlistModalOpen(true);
+                            }}
+                        />
+                    )}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 16, alignItems: 'start' }}>
                         {/* Main Content */}
                         <div style={{ minWidth: 0 }}>
@@ -2868,91 +3132,23 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                 </div>
                             )}
 
-                            {/* Live Games Tab (#2) */}
+                            {/* Live Games Tab (#2) — Full Live Floor, Live Look & Waitlists */}
                             {activeTab === 'games' && (
-                                <div style={{ background: C.card, borderRadius: 12, border: `1px solid ${C.border}`, padding: 20 }}>
-                                    <h2 style={{ fontSize: 18, fontWeight: 800, color: C.text, margin: '0 0 16px' }}>
-                                        Live Games {games.length > 0 && `(${games.length})`}
-                                    </h2>
-
-                                    {gamesLoading ? (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                                            {[1,2].map(i => (
-                                                <div key={i} style={{ padding: 16, background: C.bg, borderRadius: 12, border: `1px solid ${C.border}` }}>
-                                                    <div className="shimmer" style={{ width: '60%', height: 16, borderRadius: 6, background: '#E4E6EB', marginBottom: 10 }} />
-                                                    <div className="shimmer" style={{ width: '40%', height: 12, borderRadius: 6, background: '#E4E6EB', marginBottom: 8 }} />
-                                                    <div className="shimmer" style={{ width: '30%', height: 28, borderRadius: 6, background: '#E4E6EB' }} />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : games.length === 0 ? (
-                                        <div style={{ textAlign: 'center', padding: 30 }}>
-                                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#DADDE1" strokeWidth="1.5" style={{ marginBottom: 12 }}>
-                                                <rect x="2" y="6" width="20" height="12" rx="2" /><line x1="6" y1="12" x2="6" y2="12" /><line x1="18" y1="12" x2="18" y2="12" /><circle cx="12" cy="12" r="2" />
-                                            </svg>
-                                            <p style={{ fontSize: 15, fontWeight: 600, color: C.text, margin: '0 0 4px' }}>No Live Games Right Now</p>
-                                            <p style={{ fontSize: 13, color: C.textSec, margin: 0 }}>Check Back Later For Active Tables!</p>
-                                        </div>
-                                    ) : (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                                            {games.map(g => (
-                                                <div key={g.id} style={{ padding: 16, background: C.bg, borderRadius: 12, border: `1px solid ${C.border}` }}>
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                                                        <div>
-                                                            <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>{g.game_name || `${g.game_type} ${g.stakes}`}</div>
-                                                            <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>
-                                                                {g.table_number && `${g.table_number} · `}{g.stakes}
-                                                                {g.dealer_name && ` · Dealer: ${g.dealer_name}`}
-                                                            </div>
-                                                        </div>
-                                                        <span style={{
-                                                            padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700,
-                                                            background: g.status === 'running' ? '#E8F5E9' : '#FFF3E0',
-                                                            color: g.status === 'running' ? '#2E7D32' : '#E65100',
-                                                        }}>{g.status === 'running' ? 'Running' : 'Open'}</span>
-                                                    </div>
-
-                                                    {/* Seat Grid */}
-                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 32px)', gap: 4, marginBottom: 10 }}>
-                                                        {Array.from({ length: g.max_seats || 9 }).map((_, i) => {
-                                                            const seat = (g.seats || []).find(s => s.seat_number === i + 1);
-                                                            return (
-                                                                <div key={i} title={seat ? seat.player_name : `Seat ${i + 1} (empty)`} style={{
-                                                                    width: 30, height: 30, borderRadius: '50%',
-                                                                    background: seat?.avatar_url ? `url(${seat.avatar_url}) center/cover` : seat ? C.blue : '#E0E0E0',
-                                                                    border: `2px solid ${seat ? C.blue : '#CCC'}`,
-                                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                                    fontSize: 10, color: seat ? '#fff' : '#999', fontWeight: 700,
-                                                                }}>{!seat?.avatar_url && (seat ? seat.player_name?.[0]?.toUpperCase() : i + 1)}</div>
-                                                            );
-                                                        })}
-                                                    </div>
-
-                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                                        <span style={{ fontSize: 12, color: C.textSec }}>
-                                                            {g.seated_count}/{g.max_seats || 9} Seated
-                                                            {g.waitlist_count > 0 && ` · ${g.waitlist_count} waitlisted`}
-                                                        </span>
-                                                        {user && isFollowing && g.seated_count < (g.max_seats || 9) && !g.source && (
-                                                            <button onClick={() => handleSeatAction(g.id, 'seat')} disabled={!!seatAction} style={{
-                                                                padding: '5px 14px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600,
-                                                                cursor: 'pointer', fontFamily: 'inherit', background: C.green, color: '#fff',
-                                                                opacity: seatAction?.gameId === g.id ? 0.6 : 1,
-                                                            }}>{seatAction?.gameId === g.id ? 'Joining...' : 'Take Seat'}</button>
-                                                        )}
-                                                        {user && isFollowing && g.seated_count >= (g.max_seats || 9) && !g.source && (
-                                                            <button onClick={() => handleSeatAction(g.id, 'waitlist')} disabled={!!seatAction} style={{
-                                                                padding: '5px 14px', borderRadius: 8, border: `1px solid ${C.blue}`, fontSize: 12, fontWeight: 600,
-                                                                cursor: 'pointer', fontFamily: 'inherit', background: 'transparent', color: C.blue,
-                                                                opacity: seatAction?.gameId === g.id ? 0.6 : 1,
-                                                            }}>{seatAction?.gameId === g.id ? 'Joining...' : 'Join Waitlist'}</button>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                <LiveClubFloorPanel
+                                    page={page}
+                                    floorData={floorData}
+                                    loading={gamesLoading && !floorData}
+                                    user={user}
+                                    isFollowing={isFollowing}
+                                    friendsHere={friendsHere}
+                                    onRefresh={() => fetchGames()}
+                                    onTakeSocialSeat={(gameId) => handleSeatAction(gameId, 'seat')}
+                                    seatActionBusy={seatAction}
+                                    onOpenWaitlistModal={(initGame) => {
+                                        setWaitlistInitialGame(initGame || null);
+                                        setWaitlistModalOpen(true);
+                                    }}
+                                />
                             )}
 
                             {/* Media Gallery Tab */}
@@ -3876,6 +4072,16 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     </div>
                 </div>
             )}
+
+            <ClubWaitlistModal
+                isOpen={waitlistModalOpen}
+                onClose={() => setWaitlistModalOpen(false)}
+                club={page}
+                initialGame={waitlistInitialGame}
+                floorData={floorData}
+                onUpdated={() => fetchGames({ silent: true })}
+            />
+            <ActiveWaitlistPill />
         </>
     );
 }

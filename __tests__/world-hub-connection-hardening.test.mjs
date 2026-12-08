@@ -111,7 +111,8 @@ test('Phase 5: Secondary Hub surfaces isolate channels, protect shared typing/so
     assert.match(socialSrc, /_typingSendChannel\.state\s*===\s*'closed'/, 'getTypingChannel must recreate _typingSendChannel if closed');
     assert.match(socialSrc, /if\s*\(_typingSendChannel\s*===\s*typingChannel\)\s*\{\s*_typingSendChannel\s*=\s*null;\s*\}/, 'social-media cleanup must clear _typingSendChannel when removing shared channel');
     assert.match(socialSrc, /notifications:\$\{user\.id\}:\$\{Math\.random\(\)\.toString\(36\)\.slice\(2,\s*8\)\}/, 'social-media notifications channel must use per-instance suffix');
-    assert.match(socialSrc, /social-media-realtime-\$\{user\.id\}-\$\{Math\.random\(\)\.toString\(36\)\.slice\(2,\s*8\)\}/, 'social-media-realtime channel must use per-instance suffix');
+    assert.doesNotMatch(socialSrc, /table:\s*['"]social_messages['"]/, 'social-media must not open a duplicate unfiltered social_messages channel');
+    assert.match(socialSrc, /addEventListener\(MESSENGER_ACTIVITY_EVENT,\s*onMessengerActivity\)/, 'social-media bridges MESSENGER_ACTIVITY_EVENT onto EventType.MESSAGE_RECEIVED');
 
     assert.match(messengerPageSrc, /conversation:\$\{activeConversation\.id\}:\$\{Math\.random\(\)\.toString\(36\)\.slice\(2,\s*8\)\}/, 'messenger.js conversation channel must use per-instance suffix');
     assert.match(messengerPageSrc, /if\s*\(ownsTypingChannel\)\s*supabase\.removeChannel\(typingChannel\)/, 'messenger.js must only remove typingChannel when ownsTypingChannel is true');

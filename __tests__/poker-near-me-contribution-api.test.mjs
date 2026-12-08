@@ -64,6 +64,7 @@ function fixture({ user = OWNER, role = 'admin', mfa = true, error = null, throw
     routes[path] = compile(`pages/api/${path}.js`, {
       [`${prefix}poker-near-me/venueContributionsServer`]: helper,
       [`${prefix}poker-near-me/venueIntegrityServer`]: integrityServer,
+      [`${prefix}poker-near-me/venueIntegrityState`]: { syncVenueIntegrityState: async () => ({ synced_rows: 1 }) },
       [`${prefix}apiRateLimit`]: { applyRateLimit: () => true, LIMITS: {} },
       [`${prefix}apiErrorHandler`]: { reportApiError() {} },
       [`${prefix}serverAuth`]: modules['../serverAuth'],

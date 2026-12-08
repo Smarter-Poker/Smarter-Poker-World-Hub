@@ -76,7 +76,7 @@ export function parseBuyInBounds(raw) {
     if (v != null) return { minBuyIn: v, maxBuyIn: null, matched: m[0].trim() };
   }
   m = q.match(/(?:^|\s)\$\s*(\d{1,6}(?:,\d{3})*)\s*(k)?\s*\+/);
-  if (m) {
+  if (m && !/\b(?:gtd|guaranteed|guarantee)\b/i.test(q)) {
     const v = money(m[1], m[2]);
     if (v != null) return { minBuyIn: v, maxBuyIn: null, matched: m[0].trim() };
   }
@@ -93,6 +93,16 @@ export function buyInLabel(bounds) {
 
 /* ─── Date windows ──────────────────────────────────────────────────────── */
 
+const WEEKDAY_INDEX = Object.freeze({
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+});
+
 /**
  * Calendar dates a time window covers, from the viewer's own today.
  * Daily tournament reads are per date, so a window is capped at `max` dates.
@@ -100,13 +110,15 @@ export function buyInLabel(bounds) {
 export function datesForTimeWindow(timeWindow, todayIso, max = 7) {
   if (!isIsoDate(todayIso)) return [];
   const dow = weekdayIso(todayIso);
+  const key = String(timeWindow || '').toLowerCase();
   let start = todayIso;
   let count = 1;
-  switch (timeWindow) {
+  switch (key) {
     case 'today': break;
     case 'tomorrow': start = addDaysIso(todayIso, 1); break;
     case 'this_week': count = 7 - dow; break;
     case 'next_week': start = addDaysIso(todayIso, 7 - dow); count = 7; break;
+    case 'weekend':
     case 'this_weekend':
       // Friday, Saturday and Sunday. On a weekend day the rest of it.
       if (dow === 0) count = 1;
@@ -114,7 +126,14 @@ export function datesForTimeWindow(timeWindow, todayIso, max = 7) {
       else if (dow === 5) count = 3;
       else { start = addDaysIso(todayIso, 5 - dow); count = 3; }
       break;
-    default: return [];
+    default:
+      if (Object.prototype.hasOwnProperty.call(WEEKDAY_INDEX, key)) {
+        const delta = (WEEKDAY_INDEX[key] - dow + 7) % 7;
+        start = addDaysIso(todayIso, delta);
+        count = 1;
+        break;
+      }
+      return [];
   }
   const out = [];
   for (let i = 0; i < Math.min(count, max); i++) out.push(addDaysIso(start, i));
@@ -134,9 +153,10 @@ export function datesBetween(startIso, endIso, max = 14) {
 
 /* ─── Daily tournaments ─────────────────────────────────────────────────── */
 
-/** /api/poker/daily-tournaments groups rows by time slot; flatten them. */
+/** /api/poker/daily-tournaments returns flat `tournaments` (or legacy `byTimeSlot`). */
 export function flattenDailyTournamentPayload(payload) {
   if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.tournaments)) return payload.tournaments;
   const slots = payload?.byTimeSlot;
   if (!slots || typeof slots !== 'object') return [];
   const seen = new Set();
@@ -163,7 +183,7 @@ const TOURNAMENT_GAME_PATTERNS = {
  * Rows with no published buy-in (or game) under an active filter are counted
  * in `unknown`, never returned as matches.
  */
-export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = null, gameType = null, venueIds = null, city = null } = {}) {
+export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = null, minGuaranteed = null, gameType = null, venueIds = null, city = null } = {}) {
   const matches = [];
   let unknown = 0;
   const pattern = TOURNAMENT_GAME_PATTERNS[gameType] || null;
@@ -177,6 +197,11 @@ export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = nu
     if (needsBuyIn && !(Number.isFinite(buyIn) && buyIn > 0)) { unknown += 1; continue; }
     if (minBuyIn != null && buyIn < minBuyIn) continue;
     if (maxBuyIn != null && buyIn > maxBuyIn) continue;
+    if (minGuaranteed != null && Number(minGuaranteed) > 0) {
+      const gtd = row.guaranteed == null || row.guaranteed === '' ? null : Number(row.guaranteed);
+      if (!(Number.isFinite(gtd) && gtd > 0)) { unknown += 1; continue; }
+      if (gtd < Number(minGuaranteed)) continue;
+    }
     if (pattern) {
       const text = `${row.game_type || ''} ${row.tournament_name || ''}`;
       if (!String(row.game_type || '').trim() && !pattern.test(text)) { unknown += 1; continue; }
@@ -205,6 +230,8 @@ export function minutesOfDay(value) {
   return h * 60 + min;
 }
 
+import { parseCanonicalCashGame, matchesCanonicalGameFilter } from './gameTaxonomy.mjs';
+
 /* ─── Cash games from the live-tables catalog ───────────────────────────── */
 
 const CASH_GAME_PATTERNS = {
@@ -213,8 +240,12 @@ const CASH_GAME_PATTERNS = {
   Mixed: /mixed|horse|stud|dealer/i,
 };
 
-/** Parse "2/5 No Limit Holdem" -> [2, 5]. */
+/** Parse "2/5 No Limit Holdem" or "2-5 NL" -> [2, 5]. */
 export function stakesOfGame(name) {
+  const parsed = parseCanonicalCashGame(name);
+  if (parsed.smallBlind != null && parsed.bigBlind != null) {
+    return [parsed.smallBlind, parsed.bigBlind];
+  }
   const m = String(name || '').match(/\$?(\d+(?:\.\d+)?)\s*\/\s*\$?(\d+(?:\.\d+)?)/);
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
@@ -230,7 +261,11 @@ export function matchingCashGames(entry, { stakes = null, gameType = null } = {}
   return games.filter((g) => {
     if (!g || g.is_simulated === true) return false;
     const name = String(g.game || '');
-    if (pattern && !pattern.test(name)) return false;
+    if (gameType && gameType !== 'all') {
+      const patternMatched = pattern ? pattern.test(name) : false;
+      const canonicalMatched = matchesCanonicalGameFilter(g.canonical || name, { family: gameType });
+      if (!patternMatched && !canonicalMatched) return false;
+    }
     if (stakes) {
       const s = stakesOfGame(name);
       if (!s || s[0] !== stakes[0] || s[1] !== stakes[1]) return false;

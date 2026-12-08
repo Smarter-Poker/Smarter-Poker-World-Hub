@@ -47,11 +47,15 @@ const decodeTourEventPayload = (event) => {
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
 
+let _supabase = null;
 function getSupabase() {
-    return createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-        process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    );
+    if (!_supabase) {
+        _supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        );
+    }
+    return _supabase;
 }
 
 
@@ -219,6 +223,7 @@ const standardizeEvent = (row) => ({
   starting_chips_display: row.starting_chips ? row.starting_chips.toLocaleString() : 'TBD',
   blind_levels_min: row.blind_levels_min || null,
   late_reg_levels: row.late_reg_levels || null,
+  late_registration: row.late_registration || (row.late_reg_levels ? `Level ${row.late_reg_levels}` : null),
 
   // Timing
   start_date: row.start_date || null,
@@ -431,10 +436,30 @@ export default async function handler(req, res) {
     const summaries = databaseTourStops(rawEvents || [], summaryTours);
     const classified = classifyStops(events, today, summaries);
 
+    const sendCachedJson = (payload) => {
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Vary', 'Accept-Encoding');
+      const rawStr = JSON.stringify(payload);
+      let h1 = 0x811c9dc5;
+      let h2 = 5381;
+      for (let i = 0; i < rawStr.length; i += 1) {
+        const c = rawStr.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193);
+        h2 = ((h2 << 5) + h2) ^ c;
+      }
+      const etag = `W/"ts-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+      res.setHeader('ETag', etag);
+      const inm = String(req.headers?.['if-none-match'] || '').trim();
+      if (inm && inm === etag && typeof res.end === 'function') {
+        return res.status(304).end();
+      }
+      return res.status(200).json(payload);
+    };
+
     if (stop === 'current') {
       const stopData = classified.current || classified.next;
       if (!stopData) {
-        return res.status(200).json({
+        return sendCachedJson({
           success: true,
           tour_code,
           stop_type: 'none',
@@ -443,7 +468,7 @@ export default async function handler(req, res) {
           data_source: 'database',
         });
       }
-      return res.status(200).json({
+      return sendCachedJson({
         success: true,
         tour_code,
         stop_type: classified.current ? 'current' : 'next',
@@ -468,11 +493,11 @@ export default async function handler(req, res) {
     if (stop === 'next') {
       const stopData = classified.next;
       if (!stopData) {
-        return res.status(200).json({
+        return sendCachedJson({
           success: true, tour_code, stop_type: 'none', events: [], data_source: 'database'
         });
       }
-      return res.status(200).json({
+      return sendCachedJson({
         success: true,
         tour_code,
         stop_type: 'next',
@@ -498,7 +523,7 @@ export default async function handler(req, res) {
         ...classified.future.map(s => ({ ...s, stop_type: s.stop_type || 'future' })),
         ...classified.past.map(s => ({ ...s, stop_type: 'past' })),
       ];
-      return res.status(200).json({
+      return sendCachedJson({
         success: true,
         tour_code,
         current_stop: classified.current?.stop_name || null,
@@ -511,7 +536,7 @@ export default async function handler(req, res) {
     }
 
     // Default: return flat list with classification metadata
-    return res.status(200).json({
+    return sendCachedJson({
       success: true,
       tour_code,
       current_stop: classified.current?.stop_name || null,

@@ -867,6 +867,7 @@ test('[P1-5] audit-hand-history.js never fabricates hero/board cards or flop str
         }),
       },
       '../../../src/lib/training/customTrainingLaunchContract.mjs': { buildCustomTrainingArenaHref: () => '/hub/training' },
+      '../../../src/lib/training/wave9Logic.mjs': { matchClubHandToSolverNode: () => null },
       '../../../src/lib/training/clubArenaTableParity.js': {
         parseStakesToBlinds: () => ({ smallBlind: 1, bigBlind: 2, stakesLabel: '1/2' }),
       },

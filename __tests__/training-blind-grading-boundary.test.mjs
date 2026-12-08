@@ -763,7 +763,7 @@ test('record-question reveals the semantic continuation id and raw source token 
     solverPolicy: {
       actions: [
         { id: 'check', sourceCode: 'c', family: 'check', legal: true },
-        { id: 'bet_75pct', sourceCode: 'b412', family: 'bet', legal: true },
+        { id: 'bet_75pct', sourceCode: 'b412', family: 'bet', legal: true, size: { exact: true, bigBlinds: 4.12 } },
       ],
     },
   };
@@ -801,6 +801,7 @@ test('record-question reveals the semantic continuation id and raw source token 
   assert.deepEqual(response.body.feedback.continuation, {
     actionId: 'bet_75pct',
     sourceAction: 'b412',
+    incrementBb: 4.12,
   });
   assert.notEqual(
     response.body.feedback.continuation.actionId,

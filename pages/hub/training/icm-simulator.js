@@ -10,12 +10,13 @@
 // TRAIN-CSS-TOKENS-BATCH5-25 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-21 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import {
   evaluateTrainingSpotWithHorseBrain,
   buildCustomTrainingArenaHref,
@@ -66,18 +67,21 @@ export default function IcmSimulatorPage() {
       }
       const nextEquities = payload.results.map((result) => result.icmDollars);
       setEquities(nextEquities);
-      authedFetch('/api/training/tool-records', {
-        method: 'POST',
-        body: JSON.stringify({
-          tool_id: 'icm-simulator',
-          record_type: 'icm_simulation',
-          payload: {
-            stacks,
-            prizes: pays,
-            equities: nextEquities,
-          },
-        }),
-      }).catch(() => {});
+      if (getAccessToken()) {
+        authedFetch('/api/training/tool-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tool_id: 'icm-simulator',
+            record_type: 'icm_simulation',
+            payload: {
+              stacks,
+              prizes: pays,
+              equities: nextEquities,
+            },
+          }),
+        }).catch(() => {});
+      }
     } catch (error) {
       setEquities([]);
       setCalculationError(error.message || 'ICM Calculation Failed');
@@ -307,6 +311,51 @@ export default function IcmSimulatorPage() {
                 <Calculator size={36} aria-hidden />
                 <h3 className={at.subTitle}>Run The Calculator</h3>
                 <p className={at.copy}>Fill In Stacks And Payouts.</p>
+              </div>
+            )}
+
+            {icmBrainEval && (
+              <div
+                data-icm-coaching-card="true"
+                className={`sd-metric ${at.panel} ${at.tight}`}
+                style={{
+                  marginTop: 16,
+                  textAlign: 'left',
+                  borderColor: 'rgba(0, 212, 255, 0.42)',
+                  background: 'linear-gradient(155deg, rgba(0, 212, 255, 0.1), rgba(15, 23, 42, 0.92))',
+                }}
+              >
+                <div className={at.panelHead} style={{ marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <span className={at.label} style={{ color: '#00D4FF', display: 'block' }}>
+                      ICM Strategy Coaching
+                    </span>
+                    <strong className={at.white} style={{ fontSize: '1.05rem' }}>
+                      Recommended Line: {icmBrainEval.recommendedAction || icmBrainEval.correctAnswerText || 'Tighten Under ICM'}
+                    </strong>
+                  </div>
+                  {icmBrainEval.brainEvaluation?.icmAdjustment?.bubbleFactor && (
+                    <span className={at.tag}>
+                      Bubble Factor {icmBrainEval.brainEvaluation.icmAdjustment.bubbleFactor}x
+                    </span>
+                  )}
+                </div>
+                <p className={at.copy} style={{ margin: '0 0 12px', color: '#E4E6EB' }}>
+                  {icmBrainEval.explanation || icmBrainEval.structuredExplanation?.takeaway || 'Adjust opening and calling ranges to protect tournament equity under payout pressure.'}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span className={at.small} style={{ color: '#B0B3B8' }}>
+                    Hero Effective Depth: {heroStackBb}BB | Format: {String(icmVariant).toUpperCase()} MTT
+                  </span>
+                  <Link
+                    href={icmArenaHref}
+                    className="sd-button sd-primary"
+                    data-icm-drill-cta="true"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Drill This ICM Spot
+                  </Link>
+                </div>
               </div>
             )}
           </section>

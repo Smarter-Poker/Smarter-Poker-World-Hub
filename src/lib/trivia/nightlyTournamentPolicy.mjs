@@ -5,6 +5,8 @@
  * service-role RPC per request. The database owns every decision.
  */
 
+import { nightlyDisplayName } from './nightlyDisplayName.mjs';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const NIGHTLY_ACTIONS = Object.freeze({
@@ -35,9 +37,9 @@ const ERROR_STATUS = Object.freeze({
     start_must_be_in_future: 400,
     invalid_display_index: 400, question_not_in_session: 400, legacy_submission_shape: 400,
     client_timing_not_accepted: 400, invalid_matchup_id: 400, invalid_position: 400,
-    authentication_required: 401, not_your_session: 401,
+    authentication_required: 401,
     insufficient_diamonds: 402,
-    vip_required: 403, horses_enter_through_population: 403,
+    not_your_session: 403, vip_required: 403, horses_enter_through_population: 403,
     tournament_not_found: 404, matchup_not_found: 404, not_entered: 404, no_session: 404, no_live_seat: 404,
     profile_not_found: 404,
     registration_closed: 409, registration_not_open: 409, tournament_full: 409, horse_target_reached: 409,
@@ -221,7 +223,7 @@ function projectFormat(value) {
 
 function projectViewer(value) {
     return value == null ? null : pick(value, ['entered', 'entrantId', 'entryReference', 'entryState',
-        'freeEntry', 'firstNightlyFree']);
+        'freeEntry', 'firstNightlyFree', 'seatTicket']);
 }
 
 function projectTournament(value) {
@@ -230,6 +232,8 @@ function projectTournament(value) {
         'state', 'rulesVersionId', 'rulesProvisional', 'currency', 'entryFee', 'rakePerEntry',
         'bracketCapacity', 'horseTarget', 'horsesEntered', 'humansEntered', 'humanSeatsRemaining',
         'estimatedPrizePool', 'projectedEntrants', 'projectedPrizePool', 'prizePoolBasis', 'terminalReason']);
+    // Stored names created before 2026-12-03 carry no zone; every client sees CT.
+    if (own(out, 'name')) out.name = nightlyDisplayName(out.name);
     if (own(value, 'format')) out.format = projectFormat(value.format);
     if (own(value, 'viewer')) out.viewer = projectViewer(value.viewer);
     return out;
@@ -383,8 +387,12 @@ export function projectNightlyDto(action, value) {
         }
         case 'history': {
             const out = pick(d, ['success', 'total']);
-            out.items = list(d.items, (item) => pick(item, ['tournamentId', 'name', 'localDate', 'state',
-                'rank', 'placementTier', 'payout', 'entryState', 'eliminatedRound', 'entrants']));
+            out.items = list(d.items, (item) => {
+                const row = pick(item, ['tournamentId', 'name', 'localDate', 'state',
+                    'rank', 'placementTier', 'payout', 'entryState', 'eliminatedRound', 'entrants']);
+                if (own(row, 'name')) row.name = nightlyDisplayName(row.name);
+                return row;
+            });
             return out;
         }
         default:

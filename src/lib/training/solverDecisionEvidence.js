@@ -11,6 +11,8 @@
 import {
   gradeCanonicalPolicyDecision,
   isSolverEvidenceClassification,
+  roundHalfAwayFromZero,
+  roundMeasuredEvLoss,
   sourceClassificationForQuestion,
 } from './cacheTruthContract.mjs';
 
@@ -173,6 +175,7 @@ export function classifyFrequencyDecision(frequencies = {}, selectedAnswer, decl
 
   let classification;
   if (answerMatches) classification = selectedFrequency === 0 && optimalFrequency > 0 ? 'correct' : 'best';
+  else if (selectedFrequency >= optimalFrequency - 0.0000001) classification = 'best';
   else if (selectedFrequency >= 20) classification = 'best';
   else if (selectedFrequency >= 5) classification = 'correct';
   else if (selectedFrequency >= 1) classification = 'inaccuracy';
@@ -183,21 +186,38 @@ export function classifyFrequencyDecision(frequencies = {}, selectedAnswer, decl
 
   const optimalAction = Object.entries(frequencies).reduce((best, [id, value]) => {
     const n = finiteNumber(value) ?? 0;
-    return !best || n > best.frequency ? { id, frequency: n } : best;
+    return !best
+      || n > best.frequency
+      || (n === best.frequency && String(id).toLowerCase() < String(best.id).toLowerCase())
+      ? { id, frequency: n }
+      : best;
   }, null);
 
   return {
     classification,
-    selectedFrequency: +selectedFrequency.toFixed(2),
-    optimalFrequency: +optimalFrequency.toFixed(2),
+    selectedFrequency: roundHalfAwayFromZero(selectedFrequency, 2),
+    optimalFrequency: roundHalfAwayFromZero(optimalFrequency, 2),
     optimalAction: optimalAction?.id || null,
     hasDistribution: true,
   };
 }
 
 export function gradeSolverDecision(question, selectedAnswer) {
-  const canonicalGrade = gradeCanonicalPolicyDecision(question?.solverPolicy, selectedAnswer);
-  if (canonicalGrade.valid) return canonicalGrade;
+  // When grouped/simple difficulty actually remapped the served options (not
+  // the exact-solver fallback), `question.solverPolicy` still holds the raw
+  // pre-grouping actions. Never short-circuit into it for passthrough ids
+  // (`allin`, `x`, `c`, `f`), or JS grades against ungrouped unrounded EVs
+  // while Postgres `fn_training_grade_delivered_policy_v1` grades against the
+  // grouped distribution and 2-decimal rounded EVs (`training_answer_ev_evidence_mismatch`).
+  const isGroupedServedQuestion = Boolean(question?._originalOptions)
+    && question?._difficultyFallback !== 'exact-solver-actions'
+    && (question?._difficultyApplied === 'grouped' || question?._difficultyApplied === 'simple')
+    && Array.isArray(question?.options)
+    && question.options.length >= 4;
+  if (!isGroupedServedQuestion) {
+    const canonicalGrade = gradeCanonicalPolicyDecision(question?.solverPolicy, selectedAnswer);
+    if (canonicalGrade.valid) return canonicalGrade;
+  }
   const frequencyGrade = classifyFrequencyDecision(
     question?.gtoFrequencies || {},
     selectedAnswer,
@@ -213,7 +233,7 @@ export function gradeSolverDecision(question, selectedAnswer) {
     ? readActionEV(question?.evData, frequencyGrade.optimalAction)
     : null;
   const measuredEVLoss = selectedEV !== null && optimalEV !== null
-    ? Math.max(0, optimalEV - selectedEV)
+    ? roundMeasuredEvLoss(optimalEV, selectedEV)
     : null;
   const solverVerified = isVerifiedSolverQuestion(question);
 
@@ -224,7 +244,7 @@ export function gradeSolverDecision(question, selectedAnswer) {
     isCorrect: GOOD_CLASSIFICATIONS.has(frequencyGrade.classification),
     selectedFrequency: frequencyGrade.selectedFrequency,
     optimalFrequency: frequencyGrade.optimalFrequency,
-    evLoss: measuredEVLoss === null ? null : +measuredEVLoss.toFixed(3),
+    evLoss: measuredEVLoss,
     evLossMeasured: measuredEVLoss !== null,
     optimalAction: frequencyGrade.optimalAction,
     // Grouped answers use ids such as grouped_medium which deliberately do
@@ -360,7 +380,7 @@ export function resolveSolverRecommendedDrill(group = {}) {
       if (/(?:squeeze)/.test(spot)) return 'mtt-010';
       if (/(?:3bet|three_bet|vs3bet|resteal)/.test(spot)) return 'mtt-009';
       if (/(?:bb_defense|blind|facing_steal|sb_push)/.test(spot)) return 'mtt-017';
-      if (pos === 'btn') return 'mtt-018';
+      if (pos === 'btn') return 'mtt-011';
       return 'mtt-001';
     }
     if (/(?:4bet|four_bet)/.test(spot)) return 'cash-008';

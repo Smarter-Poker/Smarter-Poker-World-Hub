@@ -47,7 +47,8 @@ export default function TimeAttackGame({
     // Server-dealt questions have NO correct_index, so without a grader the
     // component cannot grade at all - time-attack.js (the only consumer)
     // always passes one; handleAnswer guards against a missing prop.
-    serverGrader = null
+    serverGrader = null,
+    onTimeLeftChange = null,
 }) {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [correctCount, setCorrectCount] = useState(0);
@@ -123,17 +124,38 @@ export default function TimeAttackGame({
     // save and the diamond count.
     const pendingGameOverRef = useRef(false);
 
-    // Main timer. The updater only decrements — deciding to end the game
-    // inside a state updater is a side effect that React 18 StrictMode
-    // double-invokes.
+    // Main wall-clock timer with instant visibilitychange resync so returning
+    // from a backgrounded mobile tab never drifts against the real deadline.
+    const deadlineMsRef = useRef(null);
     useEffect(() => {
-        if (gameOver) return undefined;
-
-        const timer = setInterval(() => {
-            setTimeLeft(prev => (prev <= 1 ? 0 : prev - 1));
-        }, 1000);
-
-        return () => clearInterval(timer);
+        if (gameOver) {
+            deadlineMsRef.current = null;
+            return undefined;
+        }
+        if (!deadlineMsRef.current) {
+            deadlineMsRef.current = Date.now() + Math.max(0, Number(timeLeft) || 0) * 1000;
+        }
+        const syncClock = () => {
+            const remaining = Math.max(0, Math.ceil((deadlineMsRef.current - Date.now()) / 1000));
+            setTimeLeft(remaining);
+            if (typeof onTimeLeftChange === 'function') onTimeLeftChange(remaining);
+        };
+        syncClock();
+        const timer = setInterval(syncClock, 250);
+        const onVisibility = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                syncClock();
+            }
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibility);
+        }
+        return () => {
+            clearInterval(timer);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibility);
+            }
+        };
     }, [gameOver]);
 
     useEffect(() => {

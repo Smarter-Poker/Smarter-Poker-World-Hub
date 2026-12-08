@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
+import { startResponse } from './src/lib/redditStart/edge.mjs';
 
 /**
  * Smarter.Poker Edge Middleware
@@ -41,6 +42,10 @@ const ADMIN_BYPASS_HEADER = geoBlocks.admin_bypass_header || 'x-geo-bypass';
 const AUTH_ALWAYS_ALLOW = [
   '/auth/',
   '/api/auth/',
+  // Referral entry and profile completion are part of account creation.
+  '/i/',
+  '/r/',
+  '/api/profile/signup-details',
   '/api/sms/send-otp',
   '/api/sms/verify-otp',
   '/api/promo/validate-promo-code',
@@ -49,6 +54,7 @@ const AUTH_ALWAYS_ALLOW = [
   '/api/health/signup',
   // CAN-SPAM 15 U.S.C. § 7704(a)(3) requires opt-out & preference routes to remain reachable from every jurisdiction including restricted US states
   '/api/news/subscribe',
+  '/api/retention/unsubscribe',
   '/api/news/email-image',
   '/api/news/wire-rss',
   '/api/news/calendar-ics',
@@ -58,6 +64,30 @@ const AUTH_ALWAYS_ALLOW = [
   '/hub/wire/',
   '/hub/magazine',
   '/hub/magazine/',
+  '/hub/poker-academy',
+  '/hub/poker-academy/',
+  '/hub/poker-academy.md',
+  '/hub/training/academy',
+  '/hub/training/academy/',
+  '/embed/',
+  '/api/ai/',
+  '/sitemap_index.xml',
+  '/sitemap-core.xml',
+  '/sitemap-tools.xml',
+  '/sitemap-authority.xml',
+  '/sitemap-venues.xml',
+  '/sitemap-tournaments.xml',
+  '/sitemap-series.xml',
+  '/sitemap-compare.xml',
+  '/sitemap-learn.xml',
+  '/sitemap-videos.xml',
+  '/sitemap-news.xml',
+  '/llms.txt',
+  '/llms-full.txt',
+  '/.well-known/',
+  '/feed.xml',
+  '/opensearch.xml',
+  '/knowledge-graph.jsonld',
   '/api/news/magazine',
   '/api/news/magazine-pdf',
   '/api/news/magazine-rooms',
@@ -65,6 +95,11 @@ const AUTH_ALWAYS_ALLOW = [
   '/go/promo',
   '/go/welcome-back',
   '/promo/welcome-back',
+  // Reddit ad landing and signup. Account creation must stay reachable, same as /auth/.
+  '/start',
+  '/start/',
+  '/api/reddit/start-signup',
+  '/api/reddit/claim-welcome-bonus',
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {
@@ -144,11 +179,22 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ── 1. Redirect www → root domain ──────────────────────────────────────
+  // ── 1. Redirect www → root domain & noindex internal infra subdomains ──
   if (hostname.startsWith('www.')) {
     const cleanHost = hostname.replace('www.', '');
     const newUrl = `https://${cleanHost}${pathname}${search}`;
     return NextResponse.redirect(newUrl, 301);
+  }
+  if (
+    hostname === 'monitor.smarter.poker' ||
+    hostname === 'engine-us-east.smarter.poker' ||
+    hostname === 'engine-eu-west.smarter.poker'
+  ) {
+    const infraRes = new NextResponse('Internal Infrastructure Endpoint', { status: 200 });
+    infraRes.headers.set('Content-Type', 'text/plain; charset=utf-8');
+    infraRes.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    infraRes.headers.set('Cache-Control', 'public, max-age=3600');
+    return infraRes;
   }
 
   // ── 2. Jurisdiction gate (geo-block) ───────────────────────────────────
@@ -346,7 +392,8 @@ export async function middleware(request: NextRequest) {
   const PUBLIC_AUTH_PREFIX_EXEMPT = new Set<string>([
     '/api/bankroll/fx-rates',
   ]);
-  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(pathname);
+  const normalizedPublicPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(normalizedPublicPath);
 
   const needsAuth =
     !isTombstoned
@@ -369,6 +416,9 @@ export async function middleware(request: NextRequest) {
     }
     // Token presence confirmed — handler validates it fully
   }
+
+  const redditStart = startResponse(request);
+  if (redditStart) return redditStart;
 
   return NextResponse.next();
 }

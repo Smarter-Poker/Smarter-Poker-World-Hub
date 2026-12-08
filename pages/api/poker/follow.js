@@ -42,13 +42,15 @@ export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
+    } else if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
     }
 
       try {
           if (req.method === 'GET') {
-              return handleGet(req, res);
+              return await handleGet(req, res);
           } else if (req.method === 'POST') {
-              return handlePost(req, res);
+              return await handlePost(req, res);
           } else {
               return res.status(405).json({ success: false, error: 'Method not allowed' });
           }
@@ -128,7 +130,21 @@ async function handleGet(req, res) {
 
     // Check if specific user follows a specific page — must come BEFORE the
     // follower-count branch because both require page_type + page_id.
+    // SECURITY: Require JWT self-check matching ?user_id= so arbitrary UUIDs
+    // cannot be probed for follow-graph membership.
     if (checkUserId && page_type && page_id) {
+        const token = req.headers.authorization?.replace('Bearer ', '');
+        if (!token) {
+            return res.status(401).json({ success: false, error: 'Authentication required to check follow status' });
+        }
+        const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+        if (authErr || !authUser) {
+            return res.status(401).json({ success: false, error: 'Invalid token' });
+        }
+        if (checkUserId !== authUser.id) {
+            return res.status(403).json({ success: false, error: 'Cannot check another user follow status' });
+        }
+        res.setHeader('Cache-Control', 'private, no-store');
         if (!UUID_RE.test(checkUserId)) {
             return res.status(200).json({ success: true, is_following: false });
         }

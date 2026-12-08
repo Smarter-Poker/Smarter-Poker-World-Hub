@@ -12,6 +12,8 @@ import { getHubPageSummaries } from '../../src/lib/seo/hubPageSummariesData.js';
 import { SCHEMA_ROUTES } from '../../src/lib/seo/summarySchema.js';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { computeValidatedSolvedSpot } from '../../src/lib/seo/solvedSpotEngine.js';
+import { getToolHandMatchup } from '../../src/content/tools/handMatchups.js';
+import { computeMatchupMathInsights } from '../../src/lib/seo/matchupMathInsights.mjs';
 import {
   PLAYER_ARCHETYPES,
   findPlayerArchetype,
@@ -123,6 +125,14 @@ import {
   renderResearchBenchmarksMarkdown,
   renderFactsLedgerMarkdown,
 } from '../../src/lib/seo/markdownIngestion.mjs';
+import {
+  POKER_ACADEMY_PATH,
+  POKER_ACADEMY_LINGO_PATH,
+  renderPokerAcademyCourseMarkdown,
+  renderPokerAcademyFeltLabMarkdown,
+  renderPokerAcademyLingoMarkdown,
+  renderPokerAcademyMarkdown,
+} from '../../src/lib/seo/pokerAcademySeo.mjs';
 // Room counts state the read this request made: the handler renders inside
 // renderWithLiveVenueStats (live, or the snapshot when the database cannot answer).
 import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
@@ -903,6 +913,20 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return `${md.trimEnd()}\n${liveScenarioBlock}`;
   };
 
+  if (cleanPath === '/hub/poker-academy' || cleanPath === '/hub/training/academy') {
+    return renderPokerAcademyMarkdown();
+  }
+  if (cleanPath === POKER_ACADEMY_LINGO_PATH || cleanPath === '/hub/training/academy/lingo') {
+    return renderPokerAcademyLingoMarkdown();
+  }
+  if (cleanPath === '/hub/training/academy/felt-lab') {
+    return renderPokerAcademyFeltLabMarkdown();
+  }
+  const academyCourseMatch = cleanPath.match(/^\/hub\/training\/academy\/(phase-[1-5])\/(course-[1-5]-[1-4])$/);
+  if (academyCourseMatch) {
+    return renderPokerAcademyCourseMarkdown(academyCourseMatch[1], academyCourseMatch[2]);
+  }
+
   if (cleanPath === '/tools') {
     return renderToolsDirectoryMarkdown();
   }
@@ -1601,6 +1625,43 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     const slug = cleanPath.slice('/learn/matchups/'.length);
     return renderMatchupDetailMarkdown(slug);
   }
+  if (cleanPath.startsWith('/tools/odds/')) {
+    const slug = cleanPath.slice('/tools/odds/'.length).replace(/\.md$/i, '');
+    const matchup = getToolHandMatchup(slug);
+    if (!matchup) return null;
+    const math = computeMatchupMathInsights(matchup);
+    const lines = [
+      `# ${matchup.handA} Vs ${matchup.handB} Preflop Poker Odds (${matchup.gameLabel})`,
+      '',
+      `- **Canonical URL:** https://smarter.poker/tools/odds/${matchup.slug}`,
+      `- **Category:** ${matchup.category || matchup.gameLabel}`,
+      `- **Audited By:** Smarter.Poker Quantitative Solver Desk (https://smarter.poker/authors/quantitative-solver-desk)`,
+      '',
+      '## Exact Preflop Equity Breakdown',
+      '',
+      `| Hand | Outright Win | Split Pot | Total Equity |`,
+      `| --- | --- | --- | --- |`,
+      `| ${matchup.handAName} (${matchup.handA}) | ${Number(matchup.winA).toFixed(2)}% | ${Number(matchup.tie).toFixed(2)}% | ${Number(matchup.equityA).toFixed(2)}% |`,
+      `| ${matchup.handBName} (${matchup.handB}) | ${Number(matchup.winB).toFixed(2)}% | ${Number(matchup.tie).toFixed(2)}% | ${Number(matchup.equityB).toFixed(2)}% |`,
+      '',
+      '## All-In Pot Odds, EV And Variance Benchmarks',
+      '',
+      `- **Underdog Break-Even Pot Odds Ratio:** ${math.underdogBreakevenOddsRatio}:1`,
+      `- **Underdog Max Call Sizing (% Of Pot):** ${math.underdogMaxCallPctOfPot}%`,
+      `- **Favorite Expected Value Per 100bb All-In:** +${math.favoriteEvPer100bb} bb`,
+      `- **Favorite Win/Loss Edge Ratio:** ${math.edgeMultiplier}x`,
+      `- **Single-Trial Std Dev (100bb Pot):** ${math.stdDevPer100bbAllIn} bb`,
+      `- **100-Trial Standard Deviation:** ${math.stdDev100TrialsBb} bb`,
+      '',
+      '## Related Smarter.Poker Tools',
+      '',
+      '- Full Multiway Poker Odds Calculator: https://smarter.poker/tools/poker-odds-calculator',
+      '- Pot Odds & MDF Calculator: https://smarter.poker/tools/pot-odds-calculator',
+      '- Poker Decision & Recommendation Matrix: https://smarter.poker/compare/decision-matrix',
+      '',
+    ];
+    return lines.join('\n');
+  }
   if (cleanPath === '/poker-series/guides') {
     return renderSeriesGuidesIndexMarkdown();
   }
@@ -1781,7 +1842,7 @@ export function buildOpenSearchXml() {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">',
     '  <ShortName>Smarter.Poker</ShortName>',
-    `  <Description>Search 52 Free Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Matchups, 30 TDA Rules, 15 Game Variants &amp; ${currentRoomLabel()} Poker Rooms</Description>`,
+    `  <Description>Search Free 100-Lesson Poker Academy, 52 Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Matchups, 30 TDA Rules, 15 Game Variants &amp; ${currentRoomLabel()} Poker Rooms</Description>`,
     '  <InputEncoding>UTF-8</InputEncoding>',
     '  <Image width="192" height="192" type="image/png">https://smarter.poker/icons/icon-192x192.png</Image>',
     '  <Url type="text/html" method="get" template="https://smarter.poker/search?q={searchTerms}" />',
@@ -1826,6 +1887,7 @@ export function buildHumansTxt() {
     'Location: United States',
     '',
     '/* QUANTITATIVE & AI DISCOVERY INFRASTRUCTURE */',
+    'Zero-To-Hero Poker Academy: 5 Phases, 20 Courses, 100 Free Interactive Lessons & Playable Felt Lab (https://smarter.poker/hub/poker-academy)',
     'Interactive Calculators: 52 Browser-Native GTO & Math Solvers (https://smarter.poker/tools)',
     'Starting Hand Encyclopedia: 169 Canonical Holdem Hands (https://smarter.poker/learn/hands)',
     'Preflop Hand Matchups: 25 Combinatoric Matchup Guides (https://smarter.poker/learn/matchups)',
@@ -1902,7 +1964,14 @@ export default async function handler(req, res) {
     return res.status(404).send('World Hub tool Markdown representation not found');
   }
 
+  const cleanCanonicalPath =
+    '/' + String(targetPath || '').replace(/^\/+/, '').replace(/\.md$/i, '');
+  const resolvedCanonicalPath =
+    cleanCanonicalPath === '/hub/training/academy' ? POKER_ACADEMY_PATH : cleanCanonicalPath;
+
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  res.setHeader('Link', `<${SITE}${resolvedCanonicalPath}>; rel="canonical"`);
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.setHeader('Vary', 'Accept');
   return res.status(200).send(md);

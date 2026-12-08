@@ -189,3 +189,140 @@ export function derivePreferenceSyncState({
   if (pending && localFingerprint !== cloudFingerprint) return 'pending';
   return 'cloud';
 }
+
+/**
+ * Derives cross-mode accuracy and streak consistency telemetry from verified
+ * per-mode summaries (`summarizeModes`). Pure and deterministic.
+ */
+export function buildCrossModeTelemetry(modeBreakdown, {
+  currentStreak = 0,
+  bestStreak = 0,
+  activeDaysIn30 = 0,
+} = {}) {
+  const modes = Array.isArray(modeBreakdown) ? modeBreakdown.filter(Boolean) : [];
+  if (modes.length === 0) return null;
+
+  let totalGames = 0;
+  let totalQuestions = 0;
+  let totalCorrect = 0;
+  let totalDiamonds = 0;
+  for (const entry of modes) {
+    totalGames += Math.max(0, Number(entry.games) || 0);
+    totalQuestions += Math.max(0, Number(entry.questions) || 0);
+    totalCorrect += Math.max(0, Number(entry.correct) || 0);
+    totalDiamonds += Math.max(0, Number(entry.diamonds) || 0);
+  }
+
+  const ratedModes = modes
+    .filter((entry) => entry.accuracy !== null && entry.accuracy !== undefined && Number.isFinite(Number(entry.accuracy)) && Number(entry.questions) > 0)
+    .map((entry) => ({
+      mode: entry.mode,
+      label: triviaModeLabel(entry.mode),
+      games: Math.max(0, Number(entry.games) || 0),
+      questions: Math.max(0, Number(entry.questions) || 0),
+      accuracy: Math.round(Number(entry.accuracy)),
+      best: Math.max(0, Number(entry.best) || 0),
+      diamonds: Math.max(0, Number(entry.diamonds) || 0),
+    }));
+
+  const byStrongest = ratedModes.slice().sort((left, right) => (
+    (right.accuracy - left.accuracy)
+    || (right.questions - left.questions)
+    || (right.games - left.games)
+    || left.label.localeCompare(right.label)
+  ));
+  const byWeakest = ratedModes.slice().sort((left, right) => (
+    (left.accuracy - right.accuracy)
+    || (right.questions - left.questions)
+    || (right.games - left.games)
+    || left.label.localeCompare(right.label)
+  ));
+
+  const strongestMode = byStrongest[0] || null;
+  const weakestMode = ratedModes.length >= 2 ? byWeakest[0] : null;
+  const accuracySpread = strongestMode && weakestMode
+    ? Math.max(0, strongestMode.accuracy - weakestMode.accuracy)
+    : null;
+  const safeActiveDays = Math.min(30, Math.max(0, Math.floor(Number(activeDaysIn30) || 0)));
+
+  return {
+    modesPlayed: modes.length,
+    totalGames,
+    totalQuestions,
+    totalCorrect,
+    totalDiamonds,
+    overallAccuracy: totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : null,
+    strongestMode,
+    weakestMode,
+    accuracySpread,
+    activeDaysIn30: safeActiveDays,
+    consistencyPct: Math.round((safeActiveDays / 30) * 100),
+    currentStreak: Math.max(0, Math.floor(Number(currentStreak) || 0)),
+    bestStreak: Math.max(0, Math.floor(Number(bestStreak) || 0)),
+  };
+}
+
+/**
+ * Compares verified 7-day accuracy against the prior 23-day baseline (30-day
+ * window) per mode to surface the player's biggest weekly improvement.
+ */
+export function computeWeeklyAccuracyImprovement(scores, todayChicago) {
+  const rows = Array.isArray(scores) ? scores : [];
+  if (rows.length === 0 || typeof todayChicago !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(todayChicago)) {
+    return null;
+  }
+  const todayMs = Date.parse(`${todayChicago}T12:00:00Z`);
+  if (!Number.isFinite(todayMs)) return null;
+  const sevenDaysMs = 7 * 86400000;
+  const thirtyDaysMs = 30 * 86400000;
+
+  const buckets = new Map();
+  for (const row of rows) {
+    if (!row || row.server_verified !== true || typeof row.play_date !== 'string') continue;
+    const rowMs = Date.parse(`${row.play_date.slice(0, 10)}T12:00:00Z`);
+    if (!Number.isFinite(rowMs)) continue;
+    const ageMs = todayMs - rowMs;
+    if (ageMs < 0 || ageMs >= thirtyDaysMs) continue;
+    const total = Math.max(0, Number(row.total_questions) || 0);
+    const correct = Math.min(total, Math.max(0, Number(row.correct_count) || 0));
+    if (total === 0) continue;
+
+    const modeKey = String(row.mode || 'daily');
+    const bucket = buckets.get(modeKey) || {
+      mode: modeKey,
+      label: triviaModeLabel(modeKey),
+      recentCorrect: 0,
+      recentTotal: 0,
+      priorCorrect: 0,
+      priorTotal: 0,
+    };
+    if (ageMs < sevenDaysMs) {
+      bucket.recentCorrect += correct;
+      bucket.recentTotal += total;
+    } else {
+      bucket.priorCorrect += correct;
+      bucket.priorTotal += total;
+    }
+    buckets.set(modeKey, bucket);
+  }
+
+  let best = null;
+  for (const b of buckets.values()) {
+    if (b.recentTotal < 5 || b.priorTotal < 5) continue;
+    const recentPct = Math.round((b.recentCorrect / b.recentTotal) * 100);
+    const priorPct = Math.round((b.priorCorrect / b.priorTotal) * 100);
+    const deltaPct = recentPct - priorPct;
+    if (!best || deltaPct > best.deltaPct || (deltaPct === best.deltaPct && b.recentTotal > best.recentTotal)) {
+      best = {
+        mode: b.mode,
+        label: b.label,
+        recentPct,
+        priorPct,
+        deltaPct,
+        recentTotal: b.recentTotal,
+        priorTotal: b.priorTotal,
+      };
+    }
+  }
+  return best;
+}

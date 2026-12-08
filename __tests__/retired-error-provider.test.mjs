@@ -1,3 +1,4 @@
+import { nonProductionCrashReason } from '../src/lib/crashSource.mjs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -153,6 +154,9 @@ test('auth error reporting retains rate limits, allowlisting, truncation and dur
   let allowed = true;
   const api = await load('pages/api/auth/log-client-error.js', {
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => allowed },
+    '../../../src/lib/crashSource.mjs': {
+      nonProductionCrashReason: ({ url }) => nonProductionCrashReason({ url, env: { VERCEL_ENV: 'production' } }),
+    },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({ from(table) {
       assert.equal(table, 'client_crash_log');
       return { async insert(row) { records.push(row); return { error: null }; } };
@@ -166,6 +170,10 @@ test('auth error reporting retains rate limits, allowlisting, truncation and dur
   assert.equal(records[0].section, 'unknown');
   assert.equal(records[0].message.length, 500);
   assert.equal(records[0].route, '/auth/login');
+  const local = response();
+  await api.default({ ...req, body: { ...req.body, url: 'http://127.0.0.1:3569/auth/login' } }, local);
+  assert.deepEqual(local.body, { ok: false, reason: 'local-page' });
+  assert.equal(records.length, 1, 'a local build never writes a production crash row');
   allowed = false;
   await api.default(req, response());
   assert.equal(records.length, 1);

@@ -6,7 +6,6 @@ import PokerNearMeIntentPage from '../../../../../../src/components/poker-near-m
 import { fetchPokerVenueLocation, resolveStateSlug } from '../../../../../../src/lib/poker-near-me/locationPages';
 import {
   MIN_GAME_ROOMS,
-  gameIntentInventory,
   gamePagePath,
   gamePageTitle,
   intentGameBySlug,
@@ -14,16 +13,32 @@ import {
 } from '../../../../../../src/lib/poker-near-me/intentPages.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 
-export async function getServerSideProps({ params, req, res }) {
+const GAME_SLUG_ALIASES = Object.freeze({
+  'pot-limit-omaha': 'plo',
+  omaha: 'plo',
+  mixed: 'mixed-games',
+  horse: 'mixed-games',
+  stud: 'seven-card-stud',
+  '7-stud': 'seven-card-stud',
+  'limit-he': 'limit-holdem',
+  lhe: 'limit-holdem',
+  bigo: 'big-o',
+  'big-omaha': 'big-o',
+});
+
+export async function getServerSideProps({ params, req, res, query }) {
   const state = resolveStateSlug(params?.state);
-  const game = intentGameBySlug(params?.game);
+  const rawGameSlug = String(params?.game || '').trim().toLowerCase();
+  const aliasedSlug = GAME_SLUG_ALIASES[rawGameSlug] || rawGameSlug;
+  const game = intentGameBySlug(aliasedSlug);
   if (!state || !game) return { notFound: true };
   const canonicalPath = gamePagePath(state.code, game.slug);
   if (`/hub/poker-near-me/in/${params.state}/games/${params.game}` !== canonicalPath) {
     return { redirect: { destination: canonicalPath, permanent: true } };
   }
-  const result = await fetchPokerVenueLocation({ state: state.code });
+  const result = await fetchPokerVenueLocation({ req, state: state.code });
   const rooms = roomsForGame(result.venues, state.code, game);
+  res.setHeader('Vary', 'Accept');
   if (rooms.length < MIN_GAME_ROOMS) {
     if (result.degraded) {
       res.statusCode = 503;
@@ -41,19 +56,47 @@ export async function getServerSideProps({ params, req, res }) {
     venues: result.venues,
     excludePath: canonicalPath,
   });
+  const mappedRooms = rooms.map((room) => ({
+    id: room.id,
+    slug: room.slug || null,
+    name: room.name,
+    city: room.city || null,
+    state: room.state || null,
+    address: room.address || null,
+    venue_type: room.venue_type || null,
+    poker_tables: room.poker_tables ?? null,
+    has_tournaments: Boolean(room.has_tournaments),
+    hours: room.hours || null,
+    hours_weekday: room.hours_weekday || null,
+    hours_weekend: room.hours_weekend || null,
+    timezone: room.timezone || null,
+    games_offered: Array.isArray(room.games_offered) ? room.games_offered : [],
+  }));
+
+  const acceptHeader = String(req?.headers?.accept || '');
+  const isMarkdownRequested = acceptHeader.includes('text/markdown') || query?.format === 'md' || String(req?.url || '').includes('format=md');
+  if (isMarkdownRequested && rooms.length >= MIN_GAME_ROOMS) {
+    const { renderIntentPageMarkdown } = await import('../../../../../../src/lib/seo/markdownIngestion.mjs');
+    const title = gamePageTitle(game, state.name);
+    const md = renderIntentPageMarkdown({
+      title,
+      description: `${mappedRooms.length} ${state.name} Poker Rooms List ${game.label} In Their Game Lineup.`,
+      canonicalUrl: `https://smarter.poker${canonicalPath}`,
+      kind: 'rooms',
+      rooms: mappedRooms,
+      related,
+    });
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.write(md);
+    res.end();
+    return { props: {} };
+  }
+
   return {
     props: {
       state,
       game: { slug: game.slug, title: game.title, label: game.label },
-      rooms: rooms.map((room) => ({
-        id: room.id,
-        name: room.name,
-        city: room.city || null,
-        state: room.state || null,
-        address: room.address || null,
-        venue_type: room.venue_type || null,
-        games_offered: Array.isArray(room.games_offered) ? room.games_offered : [],
-      })),
+      rooms: mappedRooms,
       related,
       unavailable: rooms.length < MIN_GAME_ROOMS,
     },
@@ -69,11 +112,14 @@ export default function PokerGameInStatePage({ state, game, rooms, related, unav
       title={title}
       description={`${count} ${state.name} Poker ${count === 1 ? 'Room Lists' : 'Rooms List'} ${game.label} In Their Game Lineup. Open A Room For Its Schedule, Address, And Contact Details.`}
       canonical={canonical}
+      geoRegion={`US-${String(state.code).toUpperCase()}`}
+      geoPlacename={state.name}
       summary={unavailable
         ? 'The Directory Is Temporarily Unavailable. Please Check Back Shortly.'
         : `${count} ${count === 1 ? 'Room' : 'Rooms'} In ${state.name} ${count === 1 ? 'Lists' : 'List'} ${game.label} Among The Games They Spread.`}
       breadcrumbs={[
         { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
+        { name: 'United States', href: '/hub/poker-near-me/in' },
         { name: state.name, href: `/hub/poker-near-me/in/${state.slug}` },
         { name: title, href: gamePagePath(state.code, game.slug) },
       ]}

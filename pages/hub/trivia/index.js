@@ -5,6 +5,8 @@
 
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { supabase } from '../../../src/lib/supabase';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
@@ -15,8 +17,25 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
 import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
-import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
+import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
+import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import { LOBBY_MODE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../../src/lib/trivia/afterLoadIdle.mjs';
+// Rendered on the server too, so its slot is in the first paint and the lobby never jumps.
+import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
+const NightlyReminderButton = dynamic(
+    () => import('../../../src/components/trivia/NightlyReminderButton'),
+    { ssr: false },
+);
+
+const GuestSampleQuizCard = dynamic(
+    () => import('../../../src/components/trivia/GuestSampleQuizCard'),
+    { ssr: false },
+);
+const HamburgerMenu = dynamic(
+    () => import('../../../src/components/ui/HamburgerMenu'),
+    { ssr: false },
+);
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
@@ -204,29 +223,14 @@ export default function TriviaHubPage({ modeAvailability }) {
     const lastCompletedFetchKeyRef = useRef(null);
     const deepLinkHandledRef = useRef('');
 
-    // Prefetch free Trivia routes on mount/idle for fast 1-tap launch.
-    useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
-        let cancelled = false;
-        const runPrefetch = () => {
-            if (cancelled) return;
-            FREE_PREFETCH_ROUTES.forEach((route) => {
-                router.prefetch(route).catch(() => {});
-            });
-        };
-        if (typeof window.requestIdleCallback === 'function') {
-            const idleId = window.requestIdleCallback(runPrefetch, { timeout: 1200 });
-            return () => {
-                cancelled = true;
-                window.cancelIdleCallback?.(idleId);
-            };
-        }
-        const timerId = window.setTimeout(runPrefetch, 250);
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timerId);
-        };
-    }, [router]);
+    // Warm the free one-tap mode routes, but only after the page has loaded:
+    // a timer counted from mount still lands inside a slow cold load and costs
+    // the first view its query budget (afterLoadIdle.mjs explains the cause).
+    useEffect(() => runAfterLoadIdle(() => {
+        FREE_PREFETCH_ROUTES.forEach((route) => {
+            router.prefetch(route).catch(() => {});
+        });
+    }, { delayMs: LOBBY_MODE_PREFETCH_DELAY_MS }), [router]);
 
     // Deep-link support: honor ?mode=<slug> cleanly once router is ready.
     useEffect(() => {
@@ -242,6 +246,11 @@ export default function TriviaHubPage({ modeAvailability }) {
             void router.replace(getTriviaModeRoute(matched.id));
         }
     }, [modeAvailability, router, router.isReady, router.query.mode]);
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
 
     // Account-owned values must never survive an identity transition.
     useEffect(() => {
@@ -443,16 +452,43 @@ export default function TriviaHubPage({ modeAvailability }) {
         return () => { supabase.removeChannel(_ch); };
     }, [user?.id, loadUserData]);
 
+    const [chicagoHour, setChicagoHour] = useState(null);
+
+    useEffect(() => {
+        const readChicagoHour = () => {
+            try {
+                const raw = new Intl.DateTimeFormat('en-US', {
+                    timeZone: 'America/Chicago',
+                    hour: 'numeric',
+                    hour12: false,
+                }).format(new Date());
+                const parsed = Number.parseInt(raw, 10);
+                setChicagoHour(Number.isFinite(parsed) ? (parsed % 24) : null);
+            } catch {
+                setChicagoHour(null);
+            }
+        };
+        readChicagoHour();
+        const intervalId = window.setInterval(readChicagoHour, 60_000);
+        return () => window.clearInterval(intervalId);
+    }, []);
+
+    const isEveningStreakAtRisk = Boolean(
+        userId && !authLoading && currentStreak > 0 && !dailyCompleted && chicagoHour !== null && chicagoHour >= 18
+    );
+
     return (
-        <PageTransition>
+        <PageTransition disableInitialAnimation>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
                 description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
                 canonical="/hub/trivia"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+TRIVIA+ARENA&title=Smarter.Poker+Trivia+Arena&subtitle=1v1+PvP+Battles+%7C+8+PM+CT+Nightly+%7C+Free+Daily+Trivia"
             />
             <HubPageSummarySchema page="trivia" />
 
             <div className={`${styles.page} smarterdesign`} style={{ background: 'var(--tc-black, #040d18)' }}>
+                <span className={styles.horizontalClip} hidden />
                 <UniversalHeader
                     pageDepth={1}
                     commandMenuOpen={menuOpen}
@@ -473,6 +509,10 @@ export default function TriviaHubPage({ modeAvailability }) {
 
                 <main className={styles.content}>
                     <WeeklyWireTriviaBanner router={router} />
+                    <NightlyCountdownBanner
+                        enabled={modeAvailability?.tournaments === true}
+                        signedIn={Boolean(userId)}
+                    />
                     <TriviaLobby
                         userDiamonds={userDiamonds}
                         isVip={isVip}
@@ -488,6 +528,229 @@ export default function TriviaHubPage({ modeAvailability }) {
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
+                    {!authLoading && !userId ? (
+                        <GuestSampleQuizCard tournamentsEnabled={modeAvailability?.tournaments === true} />
+                    ) : null}
+                    <section
+                        data-trivia-public-quiz-strip="true"
+                        aria-label="Free Poker Quizzes"
+                        style={{
+                            marginTop: 18,
+                            padding: '16px 18px',
+                            borderRadius: 12,
+                            background: '#0a1829',
+                            border: '1px solid #445e77',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
+                                Free Topic Poker Quizzes
+                            </h2>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                    Zero Sign-In Required | Instant Explanations
+                                </span>
+                                <Link
+                                    href="/hub/trivia/quiz"
+                                    prefetch={false}
+                                    data-quiz-library-link="true"
+                                    style={{
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        color: '#86daff',
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        minHeight: 44,
+                                        padding: '0 4px',
+                                    }}
+                                >
+                                    Browse Full Quiz Library
+                                </Link>
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {listPublicQuizTopics().map((topic) => (
+                                <Link
+                                    key={topic.slug}
+                                    href={`/hub/trivia/quiz/${topic.slug}`}
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#86daff',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    {topic.title}
+                                </Link>
+                            ))}
+                        </div>
+                    </section>
+                    {userId && !authLoading ? (
+                        <section
+                            aria-label="Today's Trivia Checklist"
+                            data-trivia-daily-checklist="true"
+                            style={{
+                                maxWidth: 1100,
+                                margin: '14px auto 0',
+                                padding: '14px 16px',
+                                borderRadius: 12,
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 10,
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#f2f7ff' }}>
+                                    Today's Trivia Checklist
+                                </h2>
+                                <span style={{ fontSize: 12, color: isEveningStreakAtRisk ? '#ef4444' : '#86daff', fontWeight: 700 }}>
+                                    {isEveningStreakAtRisk
+                                        ? `Streak At Risk: ${currentStreak}-Day Streak Expires At Midnight`
+                                        : currentStreak > 0
+                                            ? `${currentStreak}-Day Active Streak`
+                                            : 'Start Your Streak Today'}
+                                </span>
+                            </div>
+                            {isEveningStreakAtRisk ? (
+                                <div
+                                    data-streak-at-risk-banner="true"
+                                    role="status"
+                                    style={{
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #ef4444',
+                                        color: '#f2f7ff',
+                                        fontSize: 12,
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        gap: 8,
+                                    }}
+                                >
+                                    <span>Complete Daily Trivia Before Midnight Or Equip A Streak Freeze.</span>
+                                    <Link
+                                        href="/hub/trivia/achievements"
+                                        prefetch={false}
+                                        style={{
+                                            color: '#86daff',
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            minHeight: 44,
+                                            padding: '0 4px',
+                                        }}
+                                    >
+                                        Streak Freeze Shield
+                                    </Link>
+                                </div>
+                            ) : null}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                <Link
+                                    href="/hub/trivia/daily"
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: `1px solid ${dailyCompleted ? '#4ade80' : '#86daff'}`,
+                                        color: dailyCompleted ? '#4ade80' : '#f2f7ff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    {dailyCompleted ? 'Daily Trivia Complete' : 'Play Daily Trivia'}
+                                </Link>
+                                <Link
+                                    href="/hub/trivia/study"
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#86daff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Study Due Misses
+                                </Link>
+                                <Link
+                                    href="/hub/trivia/achievements"
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#f2f7ff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Check Claimable Achievements
+                                </Link>
+                                {modeAvailability?.tournaments ? (
+                                    <Link
+                                        href="/hub/trivia/tournaments"
+                                        prefetch={false}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '8px 12px',
+                                            borderRadius: 8,
+                                            background: '#0a1829',
+                                            border: '1px solid #86daff',
+                                            color: '#f2f7ff',
+                                            fontSize: 13,
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                        }}
+                                    >
+                                        Enter 8 PM CT Nightly
+                                    </Link>
+                                ) : null}
+                            </div>
+                            {modeAvailability?.tournaments === true ? (
+                                <div data-lobby-nightly-reminder="true" style={{ marginTop: 4 }}>
+                                    <NightlyReminderButton
+                                        signedIn={Boolean(userId)}
+                                        onSignIn={() => router.push('/auth/login?redirect=%2Fhub%2Ftrivia')}
+                                    />
+                                </div>
+                            ) : null}
+                        </section>
+                    ) : null}
                     <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>
@@ -500,7 +763,10 @@ export default function TriviaHubPage({ modeAvailability }) {
  * destination routes. No private environment value is serialized—only the
  * two resolved booleans required to render an accurate launch state.
  */
-export function getServerSideProps() {
+export function getServerSideProps({ res } = {}) {
+    if (res && typeof res.setHeader === 'function') {
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    }
     return {
         props: {
             modeAvailability: {

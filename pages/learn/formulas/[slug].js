@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_FORMULAS,
@@ -30,6 +31,7 @@ import {
   formulaPath,
   renderFormulaDetailMarkdown,
 } from '../../../src/content/learn/formulas';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function PokerFormulaDetailPage({ formula, allFormulas = [] }) {
   if (!formula) return null;
@@ -214,6 +216,7 @@ export default function PokerFormulaDetailPage({ formula, allFormulas = [] }) {
           label={formula.name || formula.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="formulas" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-formula-${formula.slug}`}
@@ -310,6 +313,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       formula,

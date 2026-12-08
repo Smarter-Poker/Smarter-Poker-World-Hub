@@ -1,3 +1,5 @@
+import { isDefaultPlo4Game } from './trainingPresets.mjs';
+
 const NON_SCORING_TOOLS = new Set(['focus-timer', 'risk-analyzer', 'gto-preloader']);
 const VALID_VARIANTS = new Set(['nlh', 'plo4', 'plo5', 'plo6', 'plo8']);
 const VALID_STREETS = new Set(['preflop', 'flop', 'turn', 'river']);
@@ -24,8 +26,7 @@ function inferVariant({ rawVariant, questionId, gameId, holeCards } = {}) {
     if (holeCards.length === 5) return 'plo5';
     if (holeCards.length === 4) return 'plo4';
   }
-  const gid = String(gameId || '').toLowerCase();
-  if (['cash-005', 'cash-015', 'mtt-018'].includes(gid)) return 'plo4';
+  if (isDefaultPlo4Game(gameId)) return 'plo4';
   return 'nlh';
 }
 

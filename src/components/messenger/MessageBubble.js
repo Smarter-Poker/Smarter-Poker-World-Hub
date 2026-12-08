@@ -4,19 +4,22 @@ import { defaultTheme } from './MessengerTheme';
 import { Avatar } from './Avatar';
 import { Phone, PhoneMissed, Video } from 'lucide-react';
 import AccountingInvoiceCard from './AccountingInvoiceCard';
+import AgentStatementCard from './AgentStatementCard';
 import InvoicePaymentStatus from './InvoicePaymentStatus';
 import CashoutRequestActions, { formatChips } from './CashoutRequestActions';
 import ReliabilityIncidentControls, { ReliabilityMessageHeader, ReliabilityMessageDelete } from './ReliabilityIncidentControls';
 import { isUnverifiedCorrectionPlaceholder } from '../../lib/accountingMessage.mjs';
+import { invoiceReminderMessageMeta } from '../../lib/invoiceDisplay.mjs';
+import InvoiceReminderCard from './InvoiceReminderCard';
 import { unionEcoRows } from '../../lib/unionEco.mjs';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
 import { reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
+import { REACTION_EMOJIS, groupMessageReactions, hasUserReacted, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
 
 const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
-const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '😡', '🔥', '👏', '🎯', '💎', '♠️', '♥️'];
 const linkPreviewCache = {}; // Module-level cache for link previews
 
 function formatMessageTime(timestamp) {
@@ -693,19 +696,21 @@ export function MessageBubble({
 }) {
     const senderIsVip = sender?.is_vip || false;
     const isInvoice = message?.message_type === 'invoice';
-    const isFinancialDocument = isInvoice || (message?.media_metadata || message?.metadata)?.kind === 'weekly_agent_transaction_summary';
+    const isFinancialDocument = isInvoice || ['weekly_agent_transaction_summary', 'agent_weekly_statement'].includes((message?.media_metadata || message?.metadata)?.kind);
     const [showReactions, setShowReactions] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
-    const [reactions, setReactions] = useState(message?.reactions || []);
+    const [reactions, setReactions] = useState(() => normalizeMessageReactions(message?.reactions));
 
     // Reactions used to exist only as optimistic local state, because
     // /api/messenger/get-messages never returned them. It does now, so the
     // bubble has to adopt what the server says - otherwise a reload would
-    // still show nothing. Keyed on the serialised value so a fresh array
-    // identity from the API mapping does not loop.
-    const reactionsKey = JSON.stringify(message?.reactions || []);
+    // still show nothing. Keyed on the serialised canonical array so a fresh
+    // identity from the API mapping does not loop, and non-array payloads can
+    // never crash rendering with `reactions.reduce is not a function`.
+    const normalizedPropReactions = normalizeMessageReactions(message?.reactions);
+    const reactionsKey = JSON.stringify(normalizedPropReactions);
     useEffect(() => {
-        setReactions(message?.reactions || []);
+        setReactions(normalizeMessageReactions(message?.reactions));
     }, [reactionsKey]);
     const status = message?.status || 'sent';
     const longPressTimer = useRef(null);
@@ -797,12 +802,7 @@ export function MessageBubble({
     };
 
     const handleReaction = async (emoji) => {
-        const hasReaction = reactions.some(r => r.reaction === emoji && r.user_id === currentUserId);
-        if (hasReaction) {
-            setReactions(prev => prev.filter(r => !(r.reaction === emoji && r.user_id === currentUserId)));
-        } else {
-            setReactions(prev => [...prev, { reaction: emoji, user_id: currentUserId }]);
-        }
+        setReactions(prev => toggleMessageReaction(prev, emoji, currentUserId));
         setShowReactions(false);
         if (navigator.vibrate) navigator.vibrate(15);
 
@@ -811,10 +811,7 @@ export function MessageBubble({
         }
     };
 
-    const groupedReactions = reactions.reduce((acc, r) => {
-        acc[r.reaction] = (acc[r.reaction] || 0) + 1;
-        return acc;
-    }, {});
+    const groupedReactions = groupMessageReactions(reactions);
 
     const rawBubbleContent = message.content || message.text || '';
     const strippedBubbleContent = rawBubbleContent.replace(/^\[REPLY:[^\]]+\]\s*/, '');
@@ -1178,8 +1175,16 @@ export function MessageBubble({
                         const meta = message.media_metadata || message.metadata;
                         if (message.message_type === 'invoice' && meta?.kind === 'accounting_invoice' &&
                             (meta?.accounting_verified === true || isUnverifiedCorrectionPlaceholder(meta))) {
-                            return <AccountingInvoiceCard renderPaymentStatus={id => <InvoicePaymentStatus invoiceId={id} theme={C} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
+                            return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} />;
+                        }
+                        // 48 hour nudge and 5 day flag for unpaid invoices.
+                        const reminderMeta = invoiceReminderMessageMeta(message);
+                        if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} />;
+                        // Weekly agent statement, sent with the Monday invoice. The
+                        // card reads the live statement through the authorized reader.
+                        if (meta?.kind === 'agent_weekly_statement') {
+                            return <AgentStatementCard meta={meta} content={content} theme={C} />;
                         }
                         // Auto-sent cashout request from the player to their agent.
                         // The card reads the live request; Accept / Cancel are
@@ -1450,23 +1455,49 @@ export function MessageBubble({
                 {reactions.length > 0 && (
                     <div style={{
                         position: 'absolute',
-                        bottom: -10,
+                        bottom: -12,
                         [isOwn ? 'left' : 'right']: 10,
-                        background: C.card,
-                        borderRadius: 12,
-                        padding: '2px 6px',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        border: `1px solid ${C.border}`,
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
-                        fontSize: 12,
+                        gap: 4,
+                        zIndex: 2,
                     }}>
-                        {Object.entries(groupedReactions || {}).map(([emoji, count]) => (
-                            <span key={emoji} style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                {emoji}{count > 1 && <span style={{ fontSize: 10, color: C.textSec }}>{count}</span>}
-                            </span>
-                        ))}
+                        {Object.entries(groupedReactions || {}).map(([emoji, count]) => {
+                            const reacted = hasUserReacted(reactions, emoji, currentUserId);
+                            return (
+                                <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleReaction(emoji);
+                                    }}
+                                    aria-pressed={reacted}
+                                    aria-label={reacted ? `Remove ${emoji} Reaction` : `Add ${emoji} Reaction`}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 3,
+                                        background: reacted ? 'rgba(0, 132, 255, 0.16)' : C.card,
+                                        border: `1px solid ${reacted ? C.blue : C.border}`,
+                                        borderRadius: 12,
+                                        padding: '2px 6px',
+                                        boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
+                                        fontSize: 12,
+                                        lineHeight: 1.2,
+                                        color: reacted ? C.blue : C.text,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <span>{emoji}</span>
+                                    {count > 1 && (
+                                        <span style={{ fontSize: 10, fontWeight: reacted ? 700 : 500, color: reacted ? C.blue : C.textSec }}>
+                                            {count}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
                     </div>
                 )}
             </div>

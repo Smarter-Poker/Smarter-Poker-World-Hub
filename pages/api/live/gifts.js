@@ -67,6 +67,7 @@ export default async function handler(req, res) {
         const legacyMap = {};
         ranked.forEach(r => { legacyMap[r.name] = (legacyMap[r.name] || 0) + r.amount; });
 
+        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
         return res.json({
             topGifters: legacyMap,   // legacy shape — used by older UI consumers
             leaderboard: ranked,     // new shape — used by upgraded UI consumers

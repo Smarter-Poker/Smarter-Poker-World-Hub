@@ -549,32 +549,34 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                       {/* Results Table */}
                       <section className={`sd-panel ${sd.panel}`} aria-labelledby="icm-results-title">
                         <h2 id="icm-results-title" className={sd.sectionTitle}>Tournament Equity By Seat</h2>
-                        <div className={sd.table} role="table" aria-label="ICM Results">
-                          <div className={`${sd.tableRow} ${sd.tableHead}`} role="row">
-                            <span role="columnheader">Seat</span>
-                            <span role="columnheader">Chips</span>
-                            <span role="columnheader">Chip %</span>
-                            <span role="columnheader">ICM $</span>
-                            <span role="columnheader">ICM %</span>
-                            <span role="columnheader">Diff $</span>
+                        <div className={sd.tableWrap}>
+                          <div className={sd.table} role="table" aria-label="ICM Results">
+                            <div className={`${sd.tableRow} ${sd.tableHead}`} role="row">
+                              <span role="columnheader">Seat</span>
+                              <span role="columnheader">Chips</span>
+                              <span role="columnheader">Chip %</span>
+                              <span role="columnheader">ICM $</span>
+                              <span role="columnheader">ICM %</span>
+                              <span role="columnheader">Diff $</span>
+                            </div>
+                            {results.results.map((r, i) => {
+                              const diff = Number.isFinite(Number(r.difference)) ? Number(r.difference) : 0;
+                              return (
+                                <div key={i} className={sd.tableRow} role="row">
+                                  <span role="cell"><span className={`${sd.seatTag} ${sd.seatSmall}`}>{r.player}</span></span>
+                                  <span role="cell" className={sd.cell}>{r.chips.toLocaleString()}</span>
+                                  <span role="cell" className={`${sd.cell} ${sd.cellMuted}`}>{r.chipPct}%</span>
+                                  <span role="cell" className={`${sd.cell} ${sd.cellIce}`}>
+                                    ${(Number.isFinite(Number(r.icmDollars)) ? Number(r.icmDollars) : 0).toFixed(0)}
+                                  </span>
+                                  <span role="cell" className={sd.cell}>{r.icmPct}%</span>
+                                  <span role="cell" className={`${sd.cell} ${diff >= 0 ? sd.cellUp : sd.cellDown}`}>
+                                    {diff >= 0 ? '+' : '-'}${Math.abs(diff).toFixed(0)}
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
-                          {results.results.map((r, i) => {
-                            const diff = Number.isFinite(Number(r.difference)) ? Number(r.difference) : 0;
-                            return (
-                              <div key={i} className={sd.tableRow} role="row">
-                                <span role="cell"><span className={`${sd.seatTag} ${sd.seatSmall}`}>{r.player}</span></span>
-                                <span role="cell" className={sd.cell}>{r.chips.toLocaleString()}</span>
-                                <span role="cell" className={`${sd.cell} ${sd.cellMuted}`}>{r.chipPct}%</span>
-                                <span role="cell" className={`${sd.cell} ${sd.cellIce}`}>
-                                  ${(Number.isFinite(Number(r.icmDollars)) ? Number(r.icmDollars) : 0).toFixed(0)}
-                                </span>
-                                <span role="cell" className={sd.cell}>{r.icmPct}%</span>
-                                <span role="cell" className={`${sd.cell} ${diff >= 0 ? sd.cellUp : sd.cellDown}`}>
-                                  {diff >= 0 ? '+' : '-'}${Math.abs(diff).toFixed(0)}
-                                </span>
-                              </div>
-                            );
-                          })}
                         </div>
                       </section>
 

@@ -1916,3 +1916,63 @@ body.world-poker-near-me .pnm-venue-compare__search input,
   letter-spacing: 0.08em;
   text-shadow: 0 1px 0 #050607, 0 0 6px rgb(69 173 255 / 35%);
 }
+
+/* Commander live strip, home-game address privacy pill, and Club Social Page CTA */
+.pnm-commander-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  margin-bottom: 4px;
+}
+
+.pnm-commander-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pnm-commander-badge--live {
+  background: rgb(16 185 129 / 18%);
+  border: 1px solid rgb(16 185 129 / 45%);
+  color: #c8ffd2;
+}
+
+.pnm-commander-badge--privacy {
+  background: rgb(56 189 248 / 14%);
+  border: 1px solid rgb(56 189 248 / 35%);
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.pnm-commander-action {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.pnm-commander-action--waitlist {
+  border: none;
+  background: #1877f2;
+  color: #ffffff;
+}
+
+.pnm-commander-action--social {
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #38bdf8;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .pnm-console-card,
+  .pnm-console-card * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

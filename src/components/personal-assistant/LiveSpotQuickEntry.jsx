@@ -228,20 +228,42 @@ function AuditResult({ result, onDismiss }) {
           {summary.decisions.map((decision, index) => (
             <li
               key={`${decision.street}-${index}`}
-              style={{ padding: '8px 10px', borderRadius: R.sm, background: T.surface2, border: `1px solid ${T.border}`, color: T.text, fontSize: F.bodySm, lineHeight: 1.4 }}
+              style={{ padding: '8px 10px', borderRadius: R.sm, background: T.surface2, border: `1px solid ${T.border}`, color: T.text, fontSize: F.bodySm, lineHeight: 1.4, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}
             >
-              <strong>{titleCase(decision.street)}</strong>
-              {decision.position ? ` · ${decision.position}` : ''}
-              {decision.playerAction ? ` · You: ${titleCase(decision.playerAction)}` : ''}
-              {decision.verified
-                ? ` · Solver: ${titleCase(decision.solverAction)} · ${titleCase(decision.classification)}${decision.evLoss !== null ? ` · ${Math.abs(decision.evLoss).toFixed(2)} BB Lost` : ''}`
-                : ' · Unpriced'}
+              <span>
+                <strong>{titleCase(decision.street)}</strong>
+                {decision.position ? ` · ${decision.position}` : ''}
+                {decision.playerAction ? ` · You: ${titleCase(decision.playerAction)}` : ''}
+                {decision.verified
+                  ? ` · Solver: ${titleCase(decision.solverAction)} · ${titleCase(decision.classification)}${decision.evLoss !== null ? ` · ${Math.abs(decision.evLoss).toFixed(2)} BB Lost` : ''}`
+                  : ' · Unpriced'}
+              </span>
+              {decision?.matchedSolverNode?.spotLabHref && (
+                <a
+                  href={decision.matchedSolverNode.spotLabHref}
+                  data-open-spot-lab-audit="true"
+                  className="pa-btn"
+                  style={{ ...btn('secondary'), textDecoration: 'none', minHeight: 32, padding: '4px 10px', fontSize: 12 }}
+                >
+                  Inspect In Spot Lab →
+                </a>
+              )}
             </li>
           ))}
         </ul>
       )}
       {!summary.complete && (
         <p style={noteStyle}>This Audit Stopped Early. Run It Again To Finish Checking Every Decision.</p>
+      )}
+      {(summary.matchedSolverNode?.spotLabHref || summary.spotLabHref) && (
+        <a
+          href={summary.matchedSolverNode?.spotLabHref || summary.spotLabHref}
+          data-open-spot-lab-audit="true"
+          className="pa-btn"
+          style={{ ...btn('secondary', { block: true }), textDecoration: 'none' }}
+        >
+          Inspect In Spot Lab →
+        </a>
       )}
       {summary.drillHref && (
         <a href={summary.drillHref} className="pa-btn" style={{ ...btn('secondary', { block: true }), textDecoration: 'none' }}>
@@ -528,7 +550,15 @@ export default function LiveSpotQuickEntry({
         }
         return { ok: false, status: response.status, title, error: message };
       }
-      const summary = summarizeLiveSpotAudit(payload);
+      const rawSummary = summarizeLiveSpotAudit(payload);
+      const matchedSolverNode = rawSummary?.matchedSolverNode
+        || payload?.matchedSolverNode
+        || payload?.analyses?.find((a) => a?.matchedSolverNode?.spotLabHref)?.matchedSolverNode
+        || payload?.syncedHands?.find((h) => h?.matchedSolverNode?.spotLabHref)?.matchedSolverNode
+        || null;
+      const summary = matchedSolverNode
+        ? { ...rawSummary, matchedSolverNode, spotLabHref: matchedSolverNode.spotLabHref || rawSummary?.spotLabHref || null }
+        : rawSummary;
       if (payload?.reviewQueue?.saved !== true || !summary.savedForReview) {
         const message = 'Saving To Review My Play Could Not Be Confirmed. Retry This Import Safely.';
         if (!suppressEvents) setResult({ kind: 'error', title: 'Save Not Confirmed', message });
@@ -752,6 +782,10 @@ export default function LiveSpotQuickEntry({
           }
           if (!combinedSummary.drillHref && outcome.summary.drillHref) {
             combinedSummary.drillHref = outcome.summary.drillHref;
+          }
+          if (!combinedSummary.matchedSolverNode && outcome.summary.matchedSolverNode?.spotLabHref) {
+            combinedSummary.matchedSolverNode = outcome.summary.matchedSolverNode;
+            combinedSummary.spotLabHref = outcome.summary.matchedSolverNode.spotLabHref;
           }
           if (Array.isArray(outcome.summary.decisions) && combinedSummary.decisions.length < 12) {
             combinedSummary.decisions.push(

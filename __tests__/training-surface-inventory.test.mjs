@@ -50,8 +50,7 @@ test('Phase 2 Training surface inventory is exhaustive and current', () => {
   assert.equal(aggregate.linkedDestination, '/hub/training/reports');
   assert.ok(aggregate.reachableFiles.includes('pages/hub/training/reports.js'));
   const rake = manifest.routeCoverage.find(route => route.route === '/hub/training/custom-rake');
-  assert.equal(rake.states.loading.status, 'not-applicable');
-  assert.match(rake.states.loading.rationale, /Local Controls/);
+  assert.equal(rake.states.loading.status, 'implemented-or-detected');
   const risk = manifest.routeCoverage.find(route => route.route === '/hub/training/risk-analyzer');
   for (const state of ['loading', 'error', 'retry']) {
     assert.equal(risk.states[state].status, 'implemented-or-detected');

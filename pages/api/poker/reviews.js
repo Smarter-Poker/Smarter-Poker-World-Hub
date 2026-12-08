@@ -4,6 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGrokClient } from '../../../src/lib/grokClient';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -53,7 +54,11 @@ try {
           return res.status(400).json({ success: false, error: 'Missing required fields: venue_id, rating' });
         }
 
-        const venueIdStr = String(venue_id);
+        const venueIdStr = String(venue_id).trim();
+        if (!/^\d+$/.test(venueIdStr)) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(400).json({ success: false, error: 'venue_id must be a numeric venue ID' });
+        }
         const ratingNum = parseInt(rating, 10);
         if (isNaN(ratingNum) || ratingNum < 1 || ratingNum > 5) {
           return res.status(400).json({ success: false, error: 'Rating must be an integer between 1 and 5' });
@@ -232,7 +237,10 @@ try {
             .map(v => v.trim())
             .filter(v => /^\d+$/.test(v))
             .slice(0, 50);
-          if (ids.length === 0) return res.status(200).json({ success: true, stats: {} });
+          if (ids.length === 0) {
+            res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+            return res.status(200).json({ success: true, stats: {} });
+          }
 
           // PostgREST caps a single response at the project max (1000 rows), and
           // this query had no .limit()/.range() at all — so once a busy set of
@@ -288,7 +296,11 @@ try {
           return res.status(400).json({ success: false, error: 'venue_id is required' });
         }
 
-        const venueIdStr = String(venue_id);
+        const venueIdStr = String(venue_id).trim();
+        if (!/^\d+$/.test(venueIdStr)) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(400).json({ success: false, error: 'venue_id must be a numeric venue ID' });
+        }
         const limitNum = Math.min(parseInt(limit, 10) || 20, 100);
         const offsetNum = parseInt(offset, 10) || 0;
 
@@ -414,15 +426,23 @@ try {
           profile: profileMap[r.user_id] || null,
         }));
 
-        return res.status(200).json({
-          success: true,
-          reviews: enrichedReviews,
-          avg_rating,
-          total_reviews,
-          rating_distribution,
-          category_averages,
-          verified_count,
-        });
+        return sendJsonWithEtag(
+          req,
+          res,
+          {
+            success: true,
+            reviews: enrichedReviews,
+            avg_rating,
+            total_reviews,
+            rating_distribution,
+            category_averages,
+            verified_count,
+          },
+          {
+            prefix: 'rev',
+            cacheControl: 'public, s-maxage=120, stale-while-revalidate=600',
+          },
+        );
       }
 
       // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

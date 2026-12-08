@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   POKER_FORMULAS,
   FORMULA_CATEGORIES,
@@ -29,6 +30,7 @@ import {
   formulaPath,
   renderFormulasIndexMarkdown,
 } from '../../../src/content/learn/formulas';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const INDEX_FAQS = [
   {
@@ -277,6 +279,7 @@ export default function PokerFormulasIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="formulas" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-formulas-index"
@@ -369,6 +372,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

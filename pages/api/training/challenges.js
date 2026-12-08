@@ -7,6 +7,8 @@
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -53,8 +55,10 @@ export default async function handler(req, res) {
           });
       }
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
 
       const supabase = getSupabase();
       const periods = getPeriodKeys();
@@ -62,8 +66,10 @@ export default async function handler(req, res) {
       // ●● Auth: verify JWT identity ●●
       const token = req.headers.authorization?.replace('Bearer ', '');
       if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-      const { data: authData, error: authErr } = await supabase.auth['getUser'](token);
-      const user = authData?.user;
+      const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
+      if (authStatus === 503) {
+          return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+      }
       if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
       const userId = user.id; // From JWT, not request
 
@@ -74,13 +80,13 @@ export default async function handler(req, res) {
               const [definitionResult, historicalResult] = await Promise.all([
                   supabase
                       .from('training_challenge_definitions')
-                      .select('*')
+                      .select('id, name, description, challenge_type, target_type, target_value, target_category, diamond_reward, icon, is_active, created_at')
                       .eq('is_active', true)
                       .order('challenge_type', { ascending: true })
                       .limit(100),
                   supabase
                       .from('training_user_challenges')
-                      .select('*')
+                      .select('id, user_id, challenge_id, period_key, progress, completed, claimed, created_at, completed_at, claimed_at')
                       .eq('user_id', userId)
                       .in('period_key', [periods.weekly, periods.monthly])
                       .limit(100)
@@ -141,6 +147,7 @@ export default async function handler(req, res) {
           }
       }
 
+      res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   } catch (err) {

@@ -15,6 +15,7 @@
 import {
   entryCents,
   formatCents,
+  isCurrentRow,
   isSessionRow,
   sessionHours,
   toCents,
@@ -26,7 +27,7 @@ function sumSessions(rows, saved, keep) {
   let total = 0;
   let sawSaved = false;
   for (const row of rows || []) {
-    if (!isSessionRow(row) || !keep(row)) continue;
+    if (!isCurrentRow(row) || !isSessionRow(row) || !keep(row)) continue;
     if (sameRow(row, saved)) {
       sawSaved = true;
       total += entryCents(saved);

@@ -52,7 +52,12 @@ function readGameSettings() {
 function applyGameSettings(preferences) {
     if (typeof window === 'undefined') return;
     let audioApplied = true;
-    try { triviaAudio.setMuted(!preferences.soundEffects); }
+    try {
+        triviaAudio.setMuted(!preferences.soundEffects);
+        if (typeof triviaAudio.setShotClockTicksEnabled === 'function') {
+            triviaAudio.setShotClockTicksEnabled(preferences.shotClockTicks !== false);
+        }
+    }
     catch (error) {
         audioApplied = false;
         console.warn('[TriviaSettings] Could Not Apply Audio:', error?.message || error);
@@ -63,8 +68,10 @@ function applyGameSettings(preferences) {
             ...current,
             audio: preferences.soundEffects === true,
             soundEffects: preferences.soundEffects === true,
+            shotClockTicks: preferences.shotClockTicks !== false,
             timerEnabled: preferences.timerEnabled === true,
             autoAdvanceOnCorrect: preferences.autoAdvanceOnCorrect === true,
+            fourColorDeck: preferences.fourColorDeck !== false,
             haptics: preferences.haptics === true,
             screenShake: preferences.screenShake === true,
             intensity: preferences.intensity,
@@ -445,10 +452,12 @@ export default function TriviaSettings() {
                                         <SettingsSection id="trivia-settings-gameplay" title="Gameplay">
                                             <SettingRow title="Timer Visibility" description="Show The Countdown During Questions" status={messageKey === 'timerEnabled' ? statusMessage : null}><NativeToggle id="trivia-setting-timer" label="Timer Visibility" checked={preferences.timerEnabled} disabled={locked} onChange={(value) => update('timerEnabled', value)} /></SettingRow>
                                             <SettingRow title="Auto-Advance On Correct" description="Advance Automatically After A Correct Answer" status={messageKey === 'autoAdvanceOnCorrect' ? statusMessage : null}><NativeToggle id="trivia-setting-auto-advance" label="Auto-Advance On Correct" checked={preferences.autoAdvanceOnCorrect === true} disabled={locked} onChange={(value) => update('autoAdvanceOnCorrect', value)} /></SettingRow>
+                                            <SettingRow title="4-Color Poker Deck" description="Use Blue Diamonds And Green Clubs For Instant Suit Clarity" status={messageKey === 'fourColorDeck' ? statusMessage : null}><NativeToggle id="trivia-setting-four-color-deck" label="4-Color Poker Deck" checked={preferences.fourColorDeck !== false} disabled={locked} onChange={(value) => update('fourColorDeck', value)} /></SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-feedback" title="Feedback">
                                             <SettingRow title="Sound Effects" description="Countdown And Answer Feedback Audio" status={messageKey === 'soundEffects' ? statusMessage : null}><NativeToggle id="trivia-setting-sound" label="Sound Effects" checked={preferences.soundEffects} disabled={locked} onChange={(value) => update('soundEffects', value)} /></SettingRow>
+                                            <SettingRow title="Shot-Clock Ticks" description="Final 5-Second Heartbeat Ticks During Live Play" status={messageKey === 'shotClockTicks' ? statusMessage : null}><NativeToggle id="trivia-setting-shot-clock-ticks" label="Shot-Clock Ticks" checked={preferences.shotClockTicks !== false} disabled={locked} onChange={(value) => update('shotClockTicks', value)} /></SettingRow>
                                             <SettingRow title="Haptic Vibration" description="Mobile Vibration During Time Pressure" status={messageKey === 'haptics' ? statusMessage : null}><NativeToggle id="trivia-setting-haptics" label="Haptic Vibration" checked={preferences.haptics} disabled={locked} onChange={(value) => update('haptics', value)} /></SettingRow>
                                             <SettingRow title="Screen Shake" description="Board Motion During Final Countdown" status={messageKey === 'screenShake' ? statusMessage : null}><NativeToggle id="trivia-setting-shake" label="Screen Shake" checked={preferences.screenShake} disabled={locked} onChange={(value) => update('screenShake', value)} /></SettingRow>
                                             <SettingRow title="Feedback Intensity" description="Strength Of Audio, Haptic, And Motion Cues" status={messageKey === 'intensity' ? statusMessage : null} stacked><ChoiceRow label="Feedback Intensity" options={INTENSITY_OPTIONS} value={preferences.intensity} disabled={locked} onSelect={(value) => update('intensity', value)} /></SettingRow>
@@ -461,7 +470,7 @@ export default function TriviaSettings() {
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-notifications" title="Notifications">
-                                            <SettingRow title="Trivia Notifications" description="No Trivia-Specific Notification Subscription Is Active. Notification Controls Will Appear Only When A Maintained Delivery API Exists."><span className="tc-ink--muted">Not Available</span></SettingRow>
+                                            <SettingRow title="Nightly 8 PM CT Reminder" description="Manage The 7:57 PM CT Tournament Lock Push Reminder Directly From The Nightly Lobby On /hub/trivia/tournaments."><span className="tc-ink--blue">Managed In Nightly Lobby</span></SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-privacy" title="Privacy">

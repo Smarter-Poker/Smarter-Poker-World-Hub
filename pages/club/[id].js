@@ -5,8 +5,10 @@
  * UI: SmarterPoker color scheme, no emojis, Inter font
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
+const ClubWaitlistModal = dynamic(() => import('../../src/components/social/ClubWaitlistModal'), { ssr: false, loading: () => null });
 import { getSafeUser, getAccessToken } from '../../src/lib/authUtils';
 import SEOHead from '../../src/components/seo/SEOHead';
 import PokerCardText from '../../src/components/social/PokerCardText';
@@ -65,23 +67,61 @@ const GAME_TYPE_LABELS = {
   omaha: 'Omaha'
 };
 
-function LiveGameCard({ game }) {
+function LiveGameCard({ game, onJoinWaitlist }) {
+  const seatedPlayers = Array.isArray(game.seats)
+    ? game.seats.filter((s) => s.status !== 'waitlist' && s.player_name)
+    : [];
+  const seatedCount = game.seated_count ?? game.current_players ?? seatedPlayers.length;
+  const maxSeats = game.max_seats ?? game.max_players ?? 9;
+  const openSeats = Math.max(0, maxSeats - seatedCount);
+  const wlCount = Number(game.waitlist_count || 0);
+
   return (
-    <div className="flex items-center justify-between p-3 bg-[#F3F4F6] rounded-lg">
-      <div>
-        <p className="font-medium text-[#1F2937]">
-          {GAME_TYPE_LABELS[game.game_type] || game.game_type?.toUpperCase()} {game.stakes}
-        </p>
-        <p className="text-sm text-[#6B7280]">
-          {game.current_players}/{game.max_players} Players
-        </p>
+    <div className="p-3 bg-[#0F172A] border border-[#334155] rounded-xl text-[#F8FAFC] space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="font-bold text-white text-sm">
+            {GAME_TYPE_LABELS[(game.game_type || '').toLowerCase()] || game.game_type?.toUpperCase()} {game.stakes}
+          </p>
+          <p className="text-xs text-[#94A3B8]">
+            {game.table_number ? `${game.table_number} · ` : ''}
+            {seatedCount}/{maxSeats} Seated
+            {openSeats > 0 ? ` · ${openSeats} Open` : ''}
+            {wlCount > 0 ? ` · ${wlCount} Waiting` : ''}
+            {game.dealer_name ? ` · Dealer: ${game.dealer_name}` : ''}
+          </p>
+        </div>
+        <div className={`px-2 py-0.5 rounded-full text-xs font-bold ${game.status === 'running'
+          ? 'bg-[#10B981]/20 text-[#34D399]'
+          : 'bg-[#22D3EE]/20 text-[#22D3EE]'
+          }`}>
+          {game.status === 'running' ? 'Live' : 'Forming'}
+        </div>
       </div>
-      <div className={`px-2 py-1 rounded text-xs font-medium ${game.status === 'running'
-        ? 'bg-[#10B981]/10 text-[#10B981]'
-        : 'bg-[#F59E0B]/10 text-[#F59E0B]'
-        }`}>
-        {game.status === 'running' ? 'Live' : 'Forming'}
-      </div>
+
+      {/* Visible redacted "First L." seated players */}
+      {seatedPlayers.length > 0 && (
+        <div className="flex flex-wrap gap-1 pt-1 border-t border-[#1E293B]">
+          {seatedPlayers.map((s, idx) => (
+            <span
+              key={s.id || `${game.id}-s-${idx}`}
+              className="px-2 py-0.5 rounded bg-[#1E293B] border border-[#334155] text-[11px] font-medium text-[#E2E8F0]"
+            >
+              S{s.seat_number || idx + 1}: {s.player_name}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {onJoinWaitlist && (
+        <button
+          type="button"
+          onClick={() => onJoinWaitlist(game)}
+          className="w-full py-1.5 px-3 rounded-lg bg-[#1877F2] hover:bg-[#1664d9] text-white text-xs font-bold transition-colors"
+        >
+          Put Name On List{wlCount > 0 ? ` (${wlCount} Waiting)` : ''}
+        </button>
+      )}
     </div>
   );
 }
@@ -359,6 +399,9 @@ export default function ClubPage() {
   const [photos, setPhotos] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [liveGames, setLiveGames] = useState([]);
+  const [waitlists, setWaitlists] = useState([]);
+  const [waitlistModalOpen, setWaitlistModalOpen] = useState(false);
+  const [waitlistInitialGame, setWaitlistInitialGame] = useState(null);
   const [tournaments, setTournaments] = useState([]);
   const [dailyScheduleUnavailable, setDailyScheduleUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -428,15 +471,16 @@ export default function ClubPage() {
     checkFollowStatus();
   }, [id, user]);
 
-  // Refetch live data (games + tournaments) without resetting the whole page
+  // Refetch live data (games + waitlists + tournaments) without resetting the whole page
   const refetchLiveData = useCallback(async () => {
     if (!id) return;
     try {
-      const res = await fetch(`/api/public/venue/${id}`);
+      const res = await fetch(`/api/public/venue/${id}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       if (data.success) {
         setLiveGames(data.data.live_games || []);
+        setWaitlists(data.data.waitlists || []);
         setTournaments(data.data.upcoming_tournaments || []);
         setDailyScheduleUnavailable(data.data.daily_schedule_unavailable === true);
       }
@@ -460,6 +504,7 @@ export default function ClubPage() {
         if (data.success) {
           setVenue(data.data.venue);
           setLiveGames(data.data.live_games || []);
+          setWaitlists(data.data.waitlists || []);
           setTournaments(data.data.upcoming_tournaments || []);
           setDailyScheduleUnavailable(data.data.daily_schedule_unavailable === true);
 
@@ -497,35 +542,118 @@ export default function ClubPage() {
     return () => controller.abort();
   }, [id]);
 
-  // Real-time: Supabase channel for live game + tournament updates
+  // Real-time: Supabase channel for live Commander tables, sessions, waitlists & tournaments
   useEffect(() => {
     if (!venue?.id) return;
-    const venueId = venue.id;
+    const cmdVenueId = venue.linked_venue_id || (/^\d+$/.test(String(venue.id)) ? Number(venue.id) : null);
+    if (!cmdVenueId) return;
+
+    let timer = null;
+    let dirtyWhileHidden = false;
+    const schedule = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyWhileHidden = true;
+          return;
+        }
+        refetchLiveData();
+      }, 600);
+    };
+    let hiddenAt = 0;
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if (dirtyWhileHidden || wasAway) {
+        dirtyWhileHidden = false;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        refetchLiveData();
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted) {
+        dirtyWhileHidden = false;
+        hiddenAt = 0;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        refetchLiveData();
+      }
+    };
 
     const channel = supabase
-      .channel(`club-page:${venueId}`)
+      .channel(`club-page:${cmdVenueId}`)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
-        table: 'commander_games',
-        filter: `venue_id=eq.${venueId}`
-      }, () => { refetchLiveData(); })
+        table: 'commander_tables',
+        filter: `venue_id=eq.${cmdVenueId}`
+      }, schedule)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'commander_table_sessions',
+        filter: `venue_id=eq.${cmdVenueId}`
+      }, schedule)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'commander_waitlist',
+        filter: `venue_id=eq.${cmdVenueId}`
+      }, schedule)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
         table: 'commander_tournaments',
-        filter: `venue_id=eq.${venueId}`
-      }, () => { refetchLiveData(); })
+        filter: `venue_id=eq.${cmdVenueId}`
+      }, schedule)
       .subscribe();
 
-    // Fallback polling every 30s for live data freshness
-    const pollInterval = setInterval(refetchLiveData, 30000);
+    // Fallback polling every 30s for live data freshness (paused while hidden)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        return;
+      }
+      refetchLiveData();
+    }, 30000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
 
     return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
+      }
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };
-  }, [venue?.id, refetchLiveData]);
+  }, [venue?.id, venue?.linked_venue_id, refetchLiveData]);
 
   async function handleFollow() {
     // Use pre-loaded user if available, otherwise do inline auth check
@@ -1123,26 +1251,39 @@ export default function ClubPage() {
               {/* Live Games */}
               {venue.commander_enabled && liveGames.length > 0 && (
                 <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-2 h-2 bg-[#10B981] rounded-full animate-pulse" />
-                    <h3 className="font-semibold text-[#1F2937]">Live Games</h3>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-[#10B981] rounded-full animate-pulse" />
+                      <h3 className="font-semibold text-[#1F2937]">Live Games ({liveGames.length})</h3>
+                    </div>
                   </div>
                   <div className="space-y-2">
-                    {liveGames.slice(0, 5).map((game) => (
-                      <LiveGameCard key={game.id} game={game} />
+                    {liveGames.slice(0, 6).map((game) => (
+                      <LiveGameCard
+                        key={game.id}
+                        game={game}
+                        onJoinWaitlist={(g) => {
+                          setWaitlistInitialGame({ game_type: g.game_type, stakes: g.stakes, source: 'commander' });
+                          setWaitlistModalOpen(true);
+                        }}
+                      />
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Join Waitlist — always visible when Commander is enabled */}
+              {/* Join Waitlist — opens inline ClubWaitlistModal when Commander is enabled */}
               {venue.commander_enabled && (
-                <Link
-                  href={`/hub/commander/waitlist/${venue.linked_venue_id || id}?from=${id}`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaitlistInitialGame(null);
+                    setWaitlistModalOpen(true);
+                  }}
                   className="block w-full text-center py-3 px-4 bg-[#1877F2] text-white font-semibold rounded-xl hover:bg-[#1664d9] transition-colors shadow-sm"
                 >
-                  Join Waitlist
-                </Link>
+                  Put Name On Waitlist{waitlists.length > 0 ? ` (${waitlists.reduce((s, w) => s + (w.count || 0), 0)} Waiting)` : ''}
+                </button>
               )}
 
               {/* Games Offered */}
@@ -1784,6 +1925,22 @@ export default function ClubPage() {
           <p>Powered By <a href="https://smarter.poker" className="text-[#1877F2]">Smarter Poker</a></p>
         </footer>
       </div>
+
+      <ClubWaitlistModal
+        isOpen={waitlistModalOpen}
+        onClose={() => setWaitlistModalOpen(false)}
+        club={{
+          id: venue?.social_page_id || null,
+          slug: venue?.slug || null,
+          name: venue?.name || 'Poker Club',
+          avatar_url: venue?.profile_photo_url || null,
+          linked_venue_id: venue?.linked_venue_id || (/^\d+$/.test(String(venue?.id || '')) ? Number(venue.id) : null),
+          location_city: venue?.city || null,
+          location_state: venue?.state || null,
+        }}
+        initialGame={waitlistInitialGame}
+        onUpdated={refetchLiveData}
+      />
     </>
   );
 }

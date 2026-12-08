@@ -57,7 +57,7 @@ const POKER_SERIES_FAQS = [
     },
     {
         question: 'Does Each Series Include Its Full Event-By-Event Schedule?',
-        answer: 'Yes. Selecting Any Series Opens Its Dedicated Page (/hub/series/[id]) Featuring Individual Event Dates, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools.',
+        answer: 'Yes. Selecting Any Series In The Directory (/hub/poker-series) Opens Its Dedicated Schedule Page Featuring Individual Event Dates, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools.',
     },
 ];
 
@@ -278,6 +278,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     // upcoming series. Finished ones appear only when a past filter is picked.
     const [selectedStatus, setSelectedStatus] = useState(DEFAULT_SERIES_STATUS_FILTER);
     const [selectedState, setSelectedState] = useState('all');
+    const [buyinFilter, setBuyinFilter] = useState('all');
+    const [minGuaranteed, setMinGuaranteed] = useState('');
     const [sortBy, setSortBy] = useState('date');
     const [dateRange, setDateRange] = useState('all'); // BUG FIX: default 'all' not '60d'
     // '60d' default was hiding 51% of series (105/206 have null start_date, all filtered out)
@@ -312,6 +314,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         const q = safeString(router.query.q);
         const range = safeString(router.query.range);
         const tour = safeString(router.query.tour);
+        const state = safeString(router.query.state);
+        const buyin = safeString(router.query.buyin);
+        const minGtd = safeString(router.query.minGuaranteed);
         const distance = safeString(router.query.distance);
         const sort = safeString(router.query.sort);
         const status = safeString(router.query.status);
@@ -322,6 +327,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         }
         if (range && ['7d','14d','30d','60d','90d','6m','1y','all'].includes(range)) setDateRange(range);
         if (tour) setSelectedTour(tour);
+        if (state && /^[A-Za-z]{2}$/.test(state.trim())) setSelectedState(state.trim().toUpperCase());
+        if (buyin && ['under500','500-2000','2000+'].includes(buyin)) setBuyinFilter(buyin);
+        if (minGtd && /^\d+$/.test(minGtd)) setMinGuaranteed(minGtd);
         if (distance && ['50','100','250','500','1000'].includes(distance)) setDistanceFilter(distance);
         if (sort) setSortBy(sort);
         if (status && SERIES_STATUS_FILTERS.includes(status)) setSelectedStatus(status);
@@ -335,6 +343,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (searchQuery) params.q = searchQuery;
         if (dateRange !== 'all') params.range = dateRange;
         if (selectedTour !== 'all') params.tour = selectedTour;
+        if (selectedState !== 'all') params.state = selectedState;
+        if (buyinFilter !== 'all') params.buyin = buyinFilter;
+        if (minGuaranteed) params.minGuaranteed = minGuaranteed;
         if (distanceFilter !== 'all') params.distance = distanceFilter;
         if (sortBy !== 'date') params.sort = sortBy;
         if (selectedStatus !== DEFAULT_SERIES_STATUS_FILTER) params.status = selectedStatus;
@@ -345,7 +356,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             undefined, 
             { shallow: true }
         );
-    }, [searchQuery, dateRange, selectedTour, distanceFilter, sortBy, selectedStatus, isInitialized, router.isReady]);
+    }, [searchQuery, dateRange, selectedTour, selectedState, buyinFilter, minGuaranteed, distanceFilter, sortBy, selectedStatus, isInitialized, router.isReady]);
 
     // ─── Keyboard shortcut ─── (stable ref: no re-register on every searchQuery change)
     const searchQueryRef = useRef(searchQuery);
@@ -594,6 +605,26 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             });
         }
 
+        // Main Event / Series Buy-In filter
+        if (buyinFilter !== 'all') {
+            result = result.filter(s => {
+                const b = Number(s.main_event_buyin || s.min_buyin || 0);
+                if (b <= 0) return false;
+                if (buyinFilter === 'under500') return b < 500;
+                if (buyinFilter === '500-2000') return b >= 500 && b <= 2000;
+                if (buyinFilter === '2000+') return b > 2000;
+                return true;
+            });
+        }
+
+        // Minimum Guarantee filter
+        if (minGuaranteed) {
+            const minG = Number(minGuaranteed);
+            if (Number.isFinite(minG) && minG > 0) {
+                result = result.filter(s => Number(s.total_guaranteed || s.main_event_guaranteed || 0) >= minG);
+            }
+        }
+
         // Search filter (uses deferred value to never block input thread)
         if (deferredSearchQuery.trim()) {
             const q = deferredSearchQuery.toLowerCase().trim();
@@ -653,7 +684,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         }
 
         return result;
-    }, [allSeries, selectedTour, selectedStatus, selectedState, deferredSearchQuery, sortBy, dateRangeCutoff, distanceFilter, userLocation, findVenueCoords, browserNow, directoryToday]);
+    }, [allSeries, selectedTour, selectedStatus, selectedState, buyinFilter, minGuaranteed, deferredSearchQuery, sortBy, dateRangeCutoff, distanceFilter, userLocation, findVenueCoords, browserNow, directoryToday]);
 
     // ─── Stats ───
     const liveCount = useMemo(() => directoryToday ? filteredSeries.filter(s => seriesStatus(s, directoryToday) === 'live').length : null, [filteredSeries, directoryToday]);
@@ -740,9 +771,11 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (selectedTour !== 'all') count++;
         if (selectedStatus !== DEFAULT_SERIES_STATUS_FILTER) count++;
         if (selectedState !== 'all') count++;
+        if (buyinFilter !== 'all') count++;
+        if (minGuaranteed) count++;
         if (distanceFilter !== 'all') count++;
         return count;
-    }, [searchQuery, dateRange, selectedTour, selectedStatus, selectedState, distanceFilter]);
+    }, [searchQuery, dateRange, selectedTour, selectedStatus, selectedState, buyinFilter, minGuaranteed, distanceFilter]);
 
     // ─── Favorites toggle ───
     const toggleFavorite = useCallback((seriesId, e) => {
@@ -778,6 +811,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         setSelectedTour('all');
         setSelectedStatus(DEFAULT_SERIES_STATUS_FILTER);
         setSelectedState('all');
+        setBuyinFilter('all');
+        setMinGuaranteed('');
         setDistanceFilter('all');
         setSortBy('date');
     }, []);
@@ -788,10 +823,20 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 <title>Live Poker Series Directory | Smarter.Poker</title>
                 <meta name="description" content="Browse all live and upcoming poker tournament series. Filter by tour (WSOP, WPT, MSPT, RGPS), date, buy-in, and location." />
                 <link key="canonical" rel="canonical" href="https://smarter.poker/hub/poker-series" />
+                <link key="hreflang-en" rel="alternate" hrefLang="en" href="https://smarter.poker/hub/poker-series" />
+                <link key="hreflang-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/hub/poker-series" />
                 <link key="alternate-markdown" rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-series.md" />
+                <link key="alternate-rss" rel="alternate" type="application/rss+xml" title="Smarter.Poker RSS Feed" href="https://smarter.poker/feed.xml" />
+                <link key="alternate-llms" rel="alternate" type="text/plain" title="LLMs Index" href="https://smarter.poker/llms.txt" />
                 <meta key="og-title" property="og:title" content="Poker Series Directory | Smarter.Poker" />
                 <meta key="og-description" property="og:description" content="Live and upcoming poker series tracked in real-time. Find your next big tournament." />
                 <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-series" />
+                <meta key="og-image" property="og:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Live+Poker+Series+Directory&subtitle=Live+And+Upcoming+Multi-Event+Poker+Tournament+Series+Across+North+America&statLabel=LIVE+SERIES&statValue=2026+SCHEDULE" />
+                <meta key="og-image-type" property="og:image:type" content="image/png" />
+                <meta key="og-image-width" property="og:image:width" content="1200" />
+                <meta key="og-image-height" property="og:image:height" content="630" />
+                <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
+                <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Live+Poker+Series+Directory&subtitle=Live+And+Upcoming+Multi-Event+Poker+Tournament+Series+Across+North+America&statLabel=LIVE+SERIES&statValue=2026+SCHEDULE" />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd(directorySchema) }} />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     '@context': 'https://schema.org',
@@ -902,6 +947,21 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             {availableStates.map(st => (
                                 <option key={st} value={st}>{st}</option>
                             ))}
+                        </select>
+
+                        <select className="pnm-filter-select" value={buyinFilter} onChange={e => setBuyinFilter(e.target.value)} aria-label="Filter by buy-in">
+                            <option value="all">Buy-In: All</option>
+                            <option value="under500">Under $500</option>
+                            <option value="500-2000">$500 - $2,000</option>
+                            <option value="2000+">$2,000+</option>
+                        </select>
+
+                        <select className="pnm-filter-select" value={minGuaranteed} onChange={e => setMinGuaranteed(e.target.value)} aria-label="Filter by guaranteed prize pool">
+                            <option value="">GTD: Any</option>
+                            <option value="100000">$100K+ GTD</option>
+                            <option value="500000">$500K+ GTD</option>
+                            <option value="1000000">$1M+ GTD</option>
+                            <option value="5000000">$5M+ GTD</option>
                         </select>
 
                         <select className="pnm-filter-select" value={dateRange} onChange={e => setDateRange(e.target.value)} aria-label="Filter by date range">
@@ -1191,6 +1251,25 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                         >
                                                             View Schedule
                                                         </Link>
+                                                    )}
+                                                    {(series.venue_slug || series.venue_id) && (
+                                                        <Link
+                                                            href={`/hub/venues/${series.venue_slug || series.venue_id}`}
+                                                            className="tour-action-btn"
+                                                            onClick={e => e.stopPropagation()}
+                                                        >
+                                                            Host Room
+                                                        </Link>
+                                                    )}
+                                                    {series.id && (
+                                                        <a
+                                                            href={`webcal://smarter.poker/api/poker/series-calendar?id=${encodeURIComponent(String(series.id))}&inline=1`}
+                                                            className="tour-action-btn"
+                                                            onClick={e => e.stopPropagation()}
+                                                            title="Subscribe To This Series In Your Calendar"
+                                                        >
+                                                            Subscribe
+                                                        </a>
                                                     )}
                                                     {series.source_url && (
                                                         <a

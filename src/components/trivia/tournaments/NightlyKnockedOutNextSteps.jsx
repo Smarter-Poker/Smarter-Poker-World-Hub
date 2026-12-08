@@ -1,0 +1,120 @@
+import Link from 'next/link';
+import NightlyReminderButton from '../NightlyReminderButton';
+import { TriviaGlassAction } from '../console/TriviaConsole';
+
+const PVP_HREF = '/hub/trivia/pvp';
+
+const linkStyle = {
+    minHeight: '44px',
+    padding: '8px 12px',
+    border: '1px solid #86daff',
+    borderRadius: '8px',
+    background: '#0a1829',
+    display: 'inline-flex',
+    alignItems: 'center',
+    textDecoration: 'none',
+    fontSize: '0.84rem',
+    fontWeight: 700,
+};
+
+/**
+ * Shown on the Nightly page to an entrant whose run is over (knocked out,
+ * paid or settled). Four one-tap next steps, each reusing what already exists:
+ * the reminder for the next Nightly (the same /api/trivia/nightly-reminder
+ * toggle, aimed at the next event's id from the schedule the page already
+ * read), following the bracket, sharing the finish, and a 1v1 right now.
+ */
+export default function NightlyKnockedOutNextSteps({ steps, signedIn, onSignIn, onFollowBracket, onShare }) {
+    if (!steps) return null;
+    return (
+        <section
+            className="tt-section"
+            data-nightly-knocked-out-next="true"
+            aria-labelledby="tt-knocked-out-title"
+            style={{
+                marginTop: '10px',
+                padding: '12px',
+                border: '1px solid #86daff',
+                borderRadius: '8px',
+                background: '#0a1829',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+            }}
+        >
+            <h2 id="tt-knocked-out-title" className="tc-label tc-ink--blue" style={{ margin: 0 }}>
+                {steps.eliminated ? 'Your Run Is Over. What Is Next' : 'What Is Next'}
+            </h2>
+            {steps.next ? (
+                <div data-nightly-remind-next="true" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
+                        {`Next Nightly: ${steps.next.label}. One Tap Sets The 7:57 PM CT Push.`}
+                    </p>
+                    <NightlyReminderButton
+                        tournamentId={steps.next.tournamentId}
+                        signedIn={signedIn}
+                        entered={steps.next.entered}
+                        onSignIn={onSignIn}
+                        offLabel={steps.remindLabel}
+                        onLabel={steps.remindOnLabel}
+                    />
+                </div>
+            ) : (
+                <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>
+                    The Next Nightly Is Not Published Yet. Check Back Tomorrow To Set Its Reminder.
+                </p>
+            )}
+            <div className="tt-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {typeof onFollowBracket === 'function' ? (
+                    <TriviaGlassAction
+                        label={steps.followLabel}
+                        ink={steps.following ? 'green' : 'blue'}
+                        data-nightly-follow-bracket="true"
+                        onClick={onFollowBracket}
+                    />
+                ) : null}
+                {typeof onShare === 'function' ? (
+                    <TriviaGlassAction
+                        label="Share My Finish"
+                        ink="blue"
+                        data-nightly-share-finish="true"
+                        onClick={onShare}
+                    />
+                ) : null}
+                <Link
+                    href={PVP_HREF}
+                    prefetch={false}
+                    className="tc-word tc-ink--blue"
+                    data-nightly-play-pvp="true"
+                    style={linkStyle}
+                >
+                    Play A 1v1 Now
+                </Link>
+            </div>
+        </section>
+    );
+}
+
+/** Before 8 PM CT (and while watching), a visible path to a 1v1 match. */
+export function NightlyPvpShortcut() {
+    return (
+        <div
+            className="tt-actions"
+            data-nightly-pvp-shortcut="true"
+            style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}
+        >
+            <span className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>
+                Waiting On The Nightly?
+            </span>
+            <Link
+                href={PVP_HREF}
+                prefetch={false}
+                className="tc-word tc-ink--blue"
+                data-nightly-play-pvp="true"
+                style={linkStyle}
+            >
+                Play A 1v1 Now
+            </Link>
+        </div>
+    );
+}

@@ -4,6 +4,7 @@ import tourSeriesData from '../../../data/poker-tour-series-2026.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -203,15 +204,23 @@ try {
       const pagedPromotions = promotions.slice(offsetNum, offsetNum + limitNum);
 
       // Public read-only: promotions change daily at most. Cache at the edge for
-      // 5 minutes and serve stale for up to 10 minutes while revalidating.
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      return res.status(200).json({
-        success: true,
-        promotions: pagedPromotions,
-        total: totalCount != null ? totalCount : promotions.length,
-        offset: offsetNum,
-        limit: limitNum,
-      });
+      // 5 minutes unless a secondary source query errored (never pin partial data).
+      return sendJsonWithEtag(
+        req,
+        res,
+        {
+          success: true,
+          promotions: pagedPromotions,
+          total: totalCount != null ? totalCount : promotions.length,
+          offset: offsetNum,
+          limit: limitNum,
+        },
+        {
+          prefix: 'promo',
+          cacheControl: notifError ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600',
+          skipEtag: Boolean(notifError),
+        },
+      );
     } catch (err) {
       console.warn('Promotions API error:', err);
       return res.status(500).json({ success: false, error: 'Internal server error' });

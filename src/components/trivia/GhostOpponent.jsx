@@ -42,9 +42,15 @@ export default function GhostOpponent({
     isGameActive = true,
     realAccuracy = null, // Community accuracy from trivia_scores (0-1), null = fallback
     questionDifficulty = null, // optional: 'easy' | 'medium' | 'hard'
+    friendGhost = null, // optional real friend-ghost run: { displayName, perQuestionOutcomes, avgMsPerQuestion }
     onOpponentResult, // callback: (opponentScore, opponentName) when game ends
 }) {
-    const [opponent] = useState(() => getOpponent(Date.now()));
+    const [fallbackOpponent] = useState(() => getOpponent(Date.now()));
+    const opponent = friendGhost?.displayName
+        ? { name: `${friendGhost.displayName} (Ghost)` }
+        : fallbackOpponent;
+    const friendGhostRef = useRef(friendGhost);
+    friendGhostRef.current = friendGhost;
     const [opponentScore, setOpponentScore] = useState(0);
     const [opponentAnswered, setOpponentAnswered] = useState(false);
     const [opponentCorrect, setOpponentCorrect] = useState(null);
@@ -63,7 +69,10 @@ export default function GhostOpponent({
     const applyOpponentAnswer = (questionIndex) => {
         if (answeredQuestionsRef.current.has(questionIndex)) return null;
         answeredQuestionsRef.current.add(questionIndex);
-        const correct = Math.random() < accuracyRef.current;
+        const ghostSplits = friendGhostRef.current?.perQuestionOutcomes;
+        const correct = Array.isArray(ghostSplits) && ghostSplits[questionIndex]
+            ? Boolean(ghostSplits[questionIndex].correct)
+            : Math.random() < accuracyRef.current;
         if (correct) {
             scoreRef.current += 1;
             setOpponentScore(scoreRef.current);

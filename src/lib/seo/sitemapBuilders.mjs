@@ -17,6 +17,7 @@ import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.j
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../trivia/tournamentReleaseControl.mjs';
+import { listPublicQuizTopics } from '../trivia/publicQuizTopics.mjs';
 import {
   canonicalSeriesRouteId,
   isServableSeriesParentEvidence,
@@ -52,6 +53,7 @@ import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../../content/auth
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../../content/guides/corridors.js';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../../content/guides/byGame.js';
 import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.mjs';
+import { ALL_COURSES } from '../../content/academy/curriculum.js';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -80,6 +82,15 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
+  { path: '/hub/poker-academy', priority: '0.95', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/hub/poker-academy/lingo', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/hub/training/academy/felt-lab', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
+  ...ALL_COURSES.map((course) => ({
+    path: `/hub/training/academy/${course.phaseId}/${course.id}`,
+    priority: '0.85',
+    changefreq: 'monthly',
+    lastmod: '2026-12-07',
+  })),
   ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/poker-math', priority: '0.85', changefreq: 'monthly' },
@@ -248,15 +259,18 @@ export const STATIC_PAGES = [
   { path: '/hub', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/poker-near-me/lobby', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/poker-near-me/in', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/poker-near-me/compare', priority: '0.8', changefreq: 'weekly' },
   ...POKER_DISCOVERY_SITEMAP_ROUTES,
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/news', priority: '0.9', changefreq: 'hourly' },
+  { path: '/hub/news/archive', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/wire', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/magazine', priority: '0.85', changefreq: 'monthly' },
   { path: '/hub/magazine/poker-rooms', priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/magazine/table-tent', priority: '0.75', changefreq: 'monthly' },
   { path: '/hub/video-library', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/video-library/archive', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/video-library/channels', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/video-library/players', priority: '0.8', changefreq: 'weekly' },
   ...VIDEO_LIBRARY_PLAYERS.map((p) => ({ path: p.path, priority: '0.75', changefreq: 'weekly' })),
@@ -329,6 +343,12 @@ export const STATIC_PAGES = [
   { path: '/hub/trivia/time-attack', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/mixed', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
+  { path: '/hub/trivia/quiz', priority: '0.8', changefreq: 'weekly' },
+  ...listPublicQuizTopics().map((topic) => ({
+    path: `/hub/trivia/quiz/${topic.slug}`,
+    priority: '0.75',
+    changefreq: 'monthly',
+  })),
 
   // Hub — Training sub-pages
   { path: '/hub/training/challenges', priority: '0.6', changefreq: 'daily' },
@@ -402,6 +422,7 @@ export const COMPARE_PAGES = [
     lastmod: COMPARE_AS_OF,
   })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
 ];
 
 export const AUTHORITY_PAGES = [
@@ -688,7 +709,9 @@ export function extractLatestLastmodHttpDate(xml, fallbackIso = COMPARE_AS_OF) {
  * conditional request handling (If-None-Match / If-Modified-Since) while preserving
  * res.setHeader('Content-Type', 'text/xml') and Cache-Control.
  */
-export function sendSitemapXmlResponse(req, res, xml, { cacheControl = 'public, s-maxage=300, stale-while-revalidate=1800', lastModified = null } = {}) {
+export const DEFAULT_SITEMAP_CACHE_CONTROL = 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400';
+
+export function sendSitemapXmlResponse(req, res, xml, { cacheControl = DEFAULT_SITEMAP_CACHE_CONTROL, lastModified = null } = {}) {
   const etag = computeSitemapEtag(xml);
   const httpLastMod = lastModified || extractLatestLastmodHttpDate(xml);
 

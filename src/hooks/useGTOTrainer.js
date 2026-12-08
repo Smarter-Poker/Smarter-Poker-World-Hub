@@ -12,6 +12,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { authedFetch, getAuthUser } from '../lib/authUtils';
 import { createBoundedTrainingFetch } from '../lib/training/boundedTrainingFetch';
+import { recordTrainingJourney } from '../lib/training/trainingJourney';
 import TRAINING_CONFIG, {
   getRequiredCorrect,
 } from '../config/trainingConfig';
@@ -25,6 +26,17 @@ import { MultiStreetHand } from '../engines/MultiStreetHandManager';
 import { scoreAction, mapToSolverAction } from '../engines/ActionTreeEngine';
 import { isCustomTrainerConfig } from '../lib/training/trainerConfigMode.mjs';
 import {
+  forgetTrainingAttempt,
+  projectTrainingAttemptResume,
+  readTrainingAttemptResume,
+  restoreScoredTrainingStreet,
+  rememberTrainingAttempt,
+  trainingAttemptBrowserStorage,
+  trainingAttemptResumeKey,
+  trainingDailyCapNotice,
+  trainingReplayQuestion,
+} from '../lib/training/browserAttemptResume.mjs';
+import {
   consumeOfflineQuestion,
   createOfflineQuestionCacheContract,
   getOfflineQuestions,
@@ -33,92 +45,61 @@ import {
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 
-const RECORD_OUTBOX_STORAGE_KEY = 'sp_training_record_outbox';
+const RECORD_OUTBOX_STORAGE_PREFIX = 'sp_training_record_outbox';
 const RECORD_OUTBOX_MAX_ENTRIES = 25;
+const getOutboxStorageKey = (uid) => (typeof uid === 'string' && uid.trim() ? `${RECORD_OUTBOX_STORAGE_PREFIX}:${uid.trim()}` : null);
 
-function readFailedAnswerOutbox() {
-  if (typeof sessionStorage === 'undefined') return [];
+function readFailedAnswerOutbox(userId = null) {
+  const key = getOutboxStorageKey(userId);
+  if (typeof sessionStorage === 'undefined' || !key) return [];
   try {
-    const raw = sessionStorage.getItem(RECORD_OUTBOX_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item) => item && typeof item === 'object' && item.submissionId);
-    }
-    if (parsed && typeof parsed === 'object') {
-      return Object.values(parsed).filter((item) => item && typeof item === 'object' && item.submissionId);
-    }
-    return [];
-  } catch (_) {
-    return [];
-  }
+    const parsed = JSON.parse(sessionStorage.getItem(key) || '[]');
+    const list = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? Object.values(parsed) : []);
+    return list.filter((it) => it && typeof it === 'object' && it.submissionId && String(it.userId || '') === String(userId));
+  } catch (_) { return []; }
 }
 
-function writeFailedAnswerOutbox(entries) {
-  if (typeof sessionStorage === 'undefined') return;
+function writeFailedAnswerOutbox(entries, userId = null) {
+  const key = getOutboxStorageKey(userId);
+  if (typeof sessionStorage === 'undefined' || !key) return;
   try {
     const valid = (Array.isArray(entries) ? entries : [])
-      .filter((item) => item && typeof item === 'object' && item.submissionId)
+      .filter((it) => it && typeof it === 'object' && it.submissionId && String(it.userId || '') === String(userId))
       .slice(-RECORD_OUTBOX_MAX_ENTRIES);
-    if (valid.length === 0) {
-      sessionStorage.removeItem(RECORD_OUTBOX_STORAGE_KEY);
-    } else {
-      sessionStorage.setItem(RECORD_OUTBOX_STORAGE_KEY, JSON.stringify(valid));
-    }
-  } catch (_) {
-    /* ignore storage quota errors */
-  }
+    if (valid.length === 0) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(valid));
+  } catch (_) { /* ignore storage quota errors */ }
 }
 
-export function enqueueFailedAnswerOutbox(submissionPayload) {
-  if (!submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) {
-    return [];
-  }
-  const existing = readFailedAnswerOutbox();
-  const deduped = existing.filter(
-    (entry) => String(entry.submissionId) !== String(submissionPayload.submissionId),
-  );
+export function enqueueFailedAnswerOutbox(submissionPayload, explicitUserId = null) {
+  const ownerId = explicitUserId || submissionPayload?.userId || null;
+  if (!ownerId || !submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) return [];
   const next = [
-    ...deduped,
-    {
-      ...submissionPayload,
-      queuedAt: Date.now(),
-    },
+    ...readFailedAnswerOutbox(ownerId).filter((e) => String(e.submissionId) !== String(submissionPayload.submissionId)),
+    { ...submissionPayload, userId: ownerId, queuedAt: Date.now() },
   ].slice(-RECORD_OUTBOX_MAX_ENTRIES);
-  writeFailedAnswerOutbox(next);
+  writeFailedAnswerOutbox(next, ownerId);
   return next;
 }
 
-export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch) {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { flushed: 0, remaining: readFailedAnswerOutbox().length };
-  }
-  const queue = readFailedAnswerOutbox();
+export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, activeUserId = null) {
+  if (!activeUserId) return { flushed: 0, remaining: 0 };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { flushed: 0, remaining: readFailedAnswerOutbox(activeUserId).length };
+  const queue = readFailedAnswerOutbox(activeUserId);
   if (queue.length === 0) return { flushed: 0, remaining: 0 };
-
   const remaining = [];
   let flushed = 0;
-
   for (const item of queue) {
+    if (String(item.userId || '') !== String(activeUserId)) continue;
     try {
       const response = await trainingFetchFn('/api/training/record-question', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(item),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item),
       });
-      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
-        flushed += 1;
-      } else {
-        remaining.push(item);
-      }
-    } catch (_) {
-      remaining.push(item);
-    }
+      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) flushed += 1;
+      else remaining.push(item);
+    } catch (_) { remaining.push(item); }
   }
-
-  writeFailedAnswerOutbox(remaining);
+  writeFailedAnswerOutbox(remaining, activeUserId);
   return { flushed, remaining: remaining.length };
 }
 
@@ -153,6 +134,13 @@ export function applyStreetFilter(questions, gameMode, targetStreet) {
 
 const QUESTIONS_PER_LEVEL = TRAINING_CONFIG.questionsPerLevel;
 const TOTAL_LEVELS = TRAINING_CONFIG.totalLevels; // 12 (from LevelRegistry)
+
+function trainingLevelResult(completion, level) {
+  return {
+    passed: completion.passed === true,
+    nextLevelUnlocked: completion.passed === true && completion.practiceOnly === false && level < TOTAL_LEVELS,
+  };
+}
 
 // classifyMove returns lowercase classifications — compare in lowercase everywhere
 const MISTAKE_CLASSES = ['inaccuracy', 'wrong', 'blunder'];
@@ -195,12 +183,22 @@ function createServerFeedbackOnlyInsightBoundary() {
   });
 }
 
+const NOOP_INSIGHT = () => null;
+
 const RECOVERABLE_ATTEMPT_START_CODES = new Set([
   'TRAINING_ATTEMPT_NONCE_CONFLICT',
   'TRAINING_ATTEMPT_EXPIRED',
   'TRAINING_ATTEMPT_NOT_OPEN',
   'TRAINING_ATTEMPT_ALREADY_COMPLETED',
 ]);
+
+function requestNextTrainingStreet(activeContext) {
+  return trainingFetch('/api/training/next-street', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gradingReceipt: activeContext.receipt }),
+  });
+}
 
 function trainingApiResponseError(payload, response, fallback) {
   const error = new Error(payload?.error || fallback || `Training request failed (${response?.status || 500}).`);
@@ -276,6 +274,11 @@ function createDeliveryFamilyKey(gameId, level, trainerConfig) {
     format: String(trainerConfig?.format || '').toLowerCase() || null,
     duelToken: String(trainerConfig?.duelToken || '').trim() || null,
     syncedHandId: String(trainerConfig?.syncedHandId || '').trim() || null,
+    studyMode: String(trainerConfig?.studyMode || '').trim().toLowerCase() || null,
+    artifactId: String(trainerConfig?.artifactId || '').trim() || null,
+    holding: String(trainerConfig?.holding || '').trim() || null,
+    drillPackToken: String(trainerConfig?.drillPackToken || '').trim() || null,
+    exploitPreset: String(trainerConfig?.exploitPreset || trainerConfig?.preset || '').trim().toLowerCase() || null,
     custom: isCustomTrainerConfig(trainerConfig) ? {
       gameType: String(trainerConfig?.gameType || 'cash').toLowerCase(),
       stackDepth: Number(trainerConfig?.stackDepth) || 100,
@@ -462,6 +465,23 @@ export default function useGTOTrainer(
   // below. This is the inert boundary above, never the solver/question engine.
   const postAnswerInsights = postAnswerInsightsRef.current;
 
+  // PvP Blitz Match state: enforce 15s shot clock and auto-settle on match completion
+  const pvpMatchCode = trainerConfig?.matchCode
+    ? String(trainerConfig.matchCode).trim().toUpperCase()
+    : null;
+  const pvpShotClockSec = pvpMatchCode
+    ? Math.max(5, Math.min(60, Number(trainerConfig?.shotClockSec) || 15))
+    : null;
+  const [pvpMatchSettlement, setPvpMatchSettlement] = useState(null);
+  const pvpSettledCodeRef = useRef(null);
+  const pvpAnswersRef = useRef([]);
+
+  useEffect(() => {
+    pvpAnswersRef.current = [];
+    pvpSettledCodeRef.current = null;
+    setPvpMatchSettlement(null);
+  }, [pvpMatchCode]);
+
   // If custom trainer config provided, use its questions count
   const baseQuestionsPerLevel = trainerConfig?.questionsCount || QUESTIONS_PER_LEVEL;
   const [effectiveQuestionsPerLevel, setEffectiveQuestionsPerLevel] =
@@ -493,7 +513,7 @@ export default function useGTOTrainer(
   const nextQuestionInFlightRef = useRef(null);
   const submitAnswerInFlightRef = useRef(null);
   const [answerSaveError, setAnswerSaveError] = useState(null);
-  const [answerSaveRetrying, setAnswerSaveRetrying] = useState(false);
+  const [answerSavePending, setAnswerSavePending] = useState(false);
   const [answerSaveRequiresRefresh, setAnswerSaveRequiresRefresh] = useState(false);
   // A persisted verdict and the transition that follows it have different
   // retry semantics. Keep transition failures out of the answer-save channel
@@ -501,7 +521,7 @@ export default function useGTOTrainer(
   // the same ordinal, continuation, or completion operation.
   const [transitionError, setTransitionError] = useState(null);
   const [transitionRetrying, setTransitionRetrying] = useState(false);
-  const [outboxPendingCount, setOutboxPendingCount] = useState(() => readFailedAnswerOutbox().length);
+  const [outboxPendingCount, setOutboxPendingCount] = useState(0);
   const singleQuestionPrefetchRef = useRef(null);
   const trainingSessionIdRef = useRef(null);
   const trainingSessionGameIdRef = useRef(null);
@@ -515,6 +535,16 @@ export default function useGTOTrainer(
   const resetAttemptRuntimeRef = useRef(() => {});
   const [, bumpTrainingSessionRevision] = useState(0);
   const normalizedExternalSessionId = normalizeExternalTrainingSessionId(externalSessionId);
+  const userId = getAuthUser()?.id;
+  const resumeKey = trainingAttemptResumeKey({
+    launchId: normalizedExternalSessionId,
+    gameId,
+    userId,
+    configType: trainerConfig?.configType,
+  });
+  const launchFamily = resumeKey && createDeliveryFamilyKey(gameId, initialLevel, trainerConfig);
+  const completeResumedAttemptRef = useRef(null);
+  const lastJourneyAnswerRef = useRef(null);
   if (
     !trainingSessionIdRef.current
     || trainingSessionGameIdRef.current !== gameId
@@ -533,6 +563,7 @@ export default function useGTOTrainer(
   const trainingSessionId = trainingSessionIdRef.current;
 
   const activateFreshTrainingSession = useCallback((purpose, explicitSessionId = null) => {
+    if (purpose !== 'browser-resume') forgetTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey);
     const nextSessionId = normalizeExternalTrainingSessionId(explicitSessionId)
       || createChildTrainingSessionId(trainingSessionIdRef.current, purpose);
     trainingSessionIdRef.current = nextSessionId;
@@ -547,7 +578,7 @@ export default function useGTOTrainer(
     }
     bumpTrainingSessionRevision((revision) => revision + 1);
     return nextSessionId;
-  }, [gameId, normalizedExternalSessionId]);
+  }, [gameId, normalizedExternalSessionId, resumeKey]);
 
   const captureTrainingLease = useCallback(() => ({
     generation: deliveryGenerationRef.current,
@@ -596,11 +627,16 @@ export default function useGTOTrainer(
 
   // Game completion state
   const [gameComplete, setGameComplete] = useState(false);
-  const [levelPassed, setLevelPassed] = useState(false);
+  const [restoredResults, setRestoredResults] = useState(false);
+  const [masteryStatus, setMasteryStatus] = useState(null);
+  const levelPassed = masteryStatus?.passed === true;
+  const nextLevelUnlocked = masteryStatus?.nextLevelUnlocked === true;
   const [diamondsEarned, setDiamondsEarned] = useState(0);
+  const [diamondDailyCapReached, setDiamondDailyCapReached] = useState(false);
 
   // GTOW scoring integration
   const gtowScoring = useGTOWScore();
+  const { recordMove: recordResumedMove, resetScore: resetResumedScore } = gtowScoring;
   const [lastMoveClassification, setLastMoveClassification] = useState(null);
   const [lastEVLoss, setLastEVLoss] = useState(null);
   const [lastEVLossMeasured, setLastEVLossMeasured] = useState(false);
@@ -640,6 +676,7 @@ export default function useGTOTrainer(
   // ═══ PHASE 14: NEXT-LEVEL PREFETCH STATE ═══
   const nextLevelCacheRef = useRef(null); // { level, questions } — prefetched next level
   const prefetchTriggeredRef = useRef(false);
+  const consumedArtifactIdRef = useRef(null);
 
   // Tracks per-position, per-street, per-spotType accuracy for smart targeting.
   // This must be declared before the preload callback because preload uses the
@@ -654,8 +691,6 @@ export default function useGTOTrainer(
       .slice(0, 5);
   }, []);
 
-  // Get user ID for no-repeat tracking
-  const userId = getAuthUser()?.id;
   const offlineCacheContract = createOfflineQuestionCacheContract({
     difficulty: resolveDeliveryDifficulty(trainerConfig),
     gameMode: trainerConfig?.gameMode || 'full',
@@ -672,6 +707,7 @@ export default function useGTOTrainer(
     if (prefetchTriggeredRef.current) return;
     if (selectedLevel >= TOTAL_LEVELS) return; // Max campaign level, nothing to prefetch
     if (isCustomTrainerConfig(trainerConfig)) return; // Custom trainers don't auto-advance
+    if (trainerConfig?.artifactId || trainerConfig?.drillPackToken || trainerConfig?.studyMode === 'adaptive') return;
 
     prefetchTriggeredRef.current = true;
     const nextLevel = selectedLevel + 1;
@@ -734,9 +770,6 @@ export default function useGTOTrainer(
           sessionId: prefetchSessionId,
           questions: selected,
         };
-        console.debug(
-          `[GTOTrainer] 🚀 Prefetched ${selected.length} questions for level ${nextLevel}`
-        );
       }
     } catch (err) {
       if (!isTrainingLeaseActive(requestLease)) return;
@@ -778,7 +811,7 @@ export default function useGTOTrainer(
   const fetchSingleQuestion = useCallback(async (
     levelOverride = null,
     handOrdinalOverride = questionNumber,
-    { throwOnError = false } = {},
+    { throwOnError = false, prefetchOnly = false } = {},
   ) => {
     if (!gameId) {
       const missingGameError = new Error('A Training game is required to load a signed hand.');
@@ -790,8 +823,24 @@ export default function useGTOTrainer(
     const requestLease = captureTrainingLease();
     const requestSessionId = requestLease.sessionId;
     if (!isTrainingLeaseActive(requestLease) || trainingSessionId !== requestSessionId) return null;
-    setLoading(true);
-    if (!throwOnError) setError(null);
+    const targetOrdinal = Math.max(1, Number(handOrdinalOverride) || 1);
+    if (!prefetchOnly) {
+      const pendingPrefetch = singleQuestionPrefetchRef.current;
+      if (pendingPrefetch?.handOrdinal === targetOrdinal && String(pendingPrefetch.sessionId) === String(requestSessionId)) {
+        singleQuestionPrefetchRef.current = null;
+        try {
+          const prefetched = await pendingPrefetch.promise;
+          if (prefetched?.prefetchedQuestion && isTrainingLeaseActive(requestLease)) {
+            const activatedQuestion = activateNewTrainingQuestion(prefetched.prefetchedQuestion);
+            setEffectiveQuestionsPerLevel(prefetched.signedTargetHands);
+            setShowFeedback(false);
+            return activatedQuestion;
+          }
+        } catch { /* fall through to live single-question fetch */ }
+      }
+      setLoading(true);
+      if (!throwOnError) setError(null);
+    }
 
     try {
       const params = new URLSearchParams({
@@ -825,6 +874,23 @@ export default function useGTOTrainer(
       if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
         params.set('format', String(trainerConfig.format).toLowerCase());
       }
+      const sp = typeof window !== 'undefined' && window.location?.search
+        ? new URLSearchParams(window.location.search)
+        : null;
+      const requestedArt = trainerConfig?.artifactId || sp?.get('artifactId') || null;
+      const requestedHold = trainerConfig?.holding || sp?.get('holding') || null;
+      const requestedMode = trainerConfig?.studyMode || sp?.get('mode') || null;
+      const rawPackParam = trainerConfig?.drillPackToken || sp?.get('pack') || null;
+      const requestedPack = rawPackParam && !String(rawPackParam).startsWith('sp1.') ? String(rawPackParam) : null;
+      if (requestedArt && Number(handOrdinalOverride || 1) === 1 && consumedArtifactIdRef.current !== requestedArt) {
+        params.set('artifactId', requestedArt);
+        if (requestedHold) params.set('holding', requestedHold);
+        consumedArtifactIdRef.current = requestedArt;
+      }
+      if (requestedMode && ['adaptive', 'strict_rng'].includes(String(requestedMode).toLowerCase())) {
+        params.set('mode', String(requestedMode).toLowerCase());
+      }
+      if (requestedPack) params.set('pack', requestedPack);
 
       const response = await trainingFetch(`/api/training/get-question?${params}`);
       if (!isTrainingLeaseActive(requestLease)) return null;
@@ -869,11 +935,15 @@ export default function useGTOTrainer(
         familyKey: createDeliveryFamilyKey(gameId, effectiveLevel, trainerConfig),
         used: false,
       };
+      if (prefetchOnly) {
+        return { prefetchedQuestion: selected[0], signedTargetHands };
+      }
       const activatedQuestion = activateNewTrainingQuestion(selected[0]);
       setEffectiveQuestionsPerLevel(signedTargetHands);
       setShowFeedback(false);
       return activatedQuestion;
     } catch (err) {
+      if (prefetchOnly) return null;
       if (!isTrainingLeaseActive(requestLease)) return null;
       if (RECOVERABLE_ATTEMPT_START_CODES.has(err?.code)) {
         recoverTerminalAttempt(err, effectiveLevel, requestLease);
@@ -884,9 +954,95 @@ export default function useGTOTrainer(
       if (throwOnError) throw err;
       return null;
     } finally {
-      if (isTrainingLeaseActive(requestLease)) setLoading(false);
+      if (!prefetchOnly && isTrainingLeaseActive(requestLease)) setLoading(false);
     }
   }, [activateNewTrainingQuestion, captureTrainingLease, engineType, gameId, isTrainingLeaseActive, questionNumber, recoverTerminalAttempt, selectedLevel, trainerConfig, trainingSessionId]);
+
+  /**
+   * Load a linked multi-street or Flip-Seat solver node in-place without
+   * reloading the browser, preserving streak, hand history, and Coach Dossier.
+   */
+  const loadLinkedNodeInline = useCallback(async (
+    artifactId,
+    { preserveHolding = false, holding = null } = {},
+  ) => {
+    const cleanArtifactId = String(artifactId || '').trim();
+    if (!gameId || !cleanArtifactId) return null;
+    const requestLease = captureTrainingLease();
+    if (!isTrainingLeaseActive(requestLease)) return null;
+    setLoading(true);
+    setTransitionError(null);
+    setError(null);
+    try {
+      const inlineSessionId = `${trainingSessionId}-node-${Date.now().toString(36)}`;
+      const params = new URLSearchParams({
+        gameId,
+        level: String(selectedLevel),
+        engineType,
+        difficulty: resolveDeliveryDifficulty(trainerConfig),
+        sessionId: inlineSessionId,
+        handOrdinal: '1',
+        gameMode: 'spot',
+        handSelection: trainerConfig?.handSelection || 'all',
+        artifactId: cleanArtifactId,
+      });
+      if (preserveHolding && holding) {
+        const holdingToken = Array.isArray(holding)
+          ? holding.join('')
+          : String(holding).replace(/[\s,]+/g, '');
+        if (holdingToken.length === 4) {
+          params.set('holding', holdingToken);
+        }
+      }
+      if (trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())) {
+        params.set('variant', String(trainerConfig.variant).toLowerCase());
+      }
+      if (trainerConfig?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())) {
+        params.set('bettingStructure', String(trainerConfig.bettingStructure).toLowerCase());
+      }
+      if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
+        params.set('format', String(trainerConfig.format).toLowerCase());
+      }
+      const response = await trainingFetch(`/api/training/get-question?${params}`);
+      if (!isTrainingLeaseActive(requestLease)) return null;
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.question) {
+        throw trainingApiResponseError(data, response, 'Unable to load linked solver node');
+      }
+      assertSignedTrainingDelivery(data, inlineSessionId, {
+        handOrdinal: 1,
+        decisionOrdinal: 1,
+      });
+      consumedArtifactIdRef.current = cleanArtifactId;
+      const activated = activateNewTrainingQuestion(data.question);
+      setShowFeedback(false);
+      setFeedbackResult(null);
+      setExplanation('');
+      setStructuredExplanation(null);
+      setLastGTOFrequencies(null);
+      setLastSelectedAction(null);
+      return activated;
+    } catch (err) {
+      if (!isTrainingLeaseActive(requestLease)) return null;
+      console.warn('[GTOTrainer] Inline linked node load failed:', err?.message || err);
+      setTransitionError({
+        kind: 'linked-node',
+        message: err?.message || 'Unable to load linked solver node inline.',
+      });
+      return null;
+    } finally {
+      if (isTrainingLeaseActive(requestLease)) setLoading(false);
+    }
+  }, [
+    activateNewTrainingQuestion,
+    captureTrainingLease,
+    engineType,
+    gameId,
+    isTrainingLeaseActive,
+    selectedLevel,
+    trainerConfig,
+    trainingSessionId,
+  ]);
 
   const reissueSignedQuestions = useCallback(async (
     sourceQuestions,
@@ -1050,7 +1206,150 @@ export default function useGTOTrainer(
     setLoading(true);
     setError(null);
 
+    const resumeFamily = createDeliveryFamilyKey(gameId, effectiveLevel, trainerConfig);
+    const resume = readTrainingAttemptResume(trainingAttemptBrowserStorage(), resumeKey, resumeFamily, launchFamily);
+    if (resume) {
+      if (resume.sessionId !== requestSessionId) {
+        activateFreshTrainingSession('browser-resume', resume.sessionId);
+        return;
+      }
+      try {
+        const response = await trainingFetch('/api/training/resume-attempt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ attemptId: resume.attemptId, sessionId: resume.sessionId, gameId }),
+        });
+        const payload = await response.json();
+        if (!isTrainingLeaseActive(requestLease)) return;
+        if (!response.ok) throw trainingApiResponseError(payload, response, 'Saved Training could not be loaded.');
+        const recoveredLevel = resume.advancedFamilyKey ? payload.level : effectiveLevel;
+        if (resume.advancedFamilyKey && (!Number.isInteger(recoveredLevel) || recoveredLevel <= effectiveLevel
+          || recoveredLevel > TOTAL_LEVELS
+          || createDeliveryFamilyKey(gameId, recoveredLevel, trainerConfig) !== resume.advancedFamilyKey)) {
+          throw new Error('The saved Training level does not match this launch.');
+        }
+        const saved = projectTrainingAttemptResume(payload, { ...resume, gameId, level: recoveredLevel });
+        if (saved.state === 'open') assertSignedTrainingDelivery(payload, requestSessionId, resume);
+        let recoveredStreet = null;
+        if (saved.continuation && (saved.continuation.hasPendingSlot || (trainerConfig?.gameMode || 'full') === 'full')) {
+          const hand = restoreScoredTrainingStreet(saved, resume, assertSignedTrainingDelivery);
+          const parentContext = hand.currentQuestion._gradingContext;
+          const response = await requestNextTrainingStreet(parentContext);
+          const next = await response.json();
+          if (!isTrainingLeaseActive(requestLease)) return;
+          if (response.ok && next.question) {
+            assertSignedTrainingDelivery({ ...next, targetHands: saved.targetHands }, requestSessionId, {
+              attemptId: resume.attemptId, handOrdinal: saved.answeredHands, decisionOrdinal: parentContext.decisionOrdinal + 1,
+            });
+            if (next.question._gradingContext.practiceOnly !== payload.practiceOnly
+              || next.question._gradingContext.sessionKind !== payload.sessionKind) {
+              throw new Error('Training returned a different saved hand.');
+            }
+            hand.applyServerContinuation(next);
+            recoveredStreet = hand;
+          } else if (response.status === 404 && next.code === 'TRAINING_CONTINUATION_SOLVER_MISS'
+            && !saved.continuation.hasPendingSlot) {
+            hand.finishAtSolverBoundary(next.code);
+          } else {
+            throw trainingApiResponseError(next, response, 'The saved street could not be reopened.');
+          }
+        }
+        let completion = null;
+        if (saved.state !== 'open' || (!recoveredStreet && saved.answeredHands === saved.targetHands)) {
+          completion = saved.state === 'complete' && payload.completion?.hasResults
+            ? payload.completion
+            : await completeResumedAttemptRef.current(resume.attemptId, requestLease, recoveredLevel);
+        }
+        if (!isTrainingLeaseActive(requestLease)) return;
+        if (recoveredLevel !== effectiveLevel) {
+          // The authenticated owner-bound attempt verified this level. Adopt
+          // its delivery contract without issuing or completing another attempt.
+          loadedSessionConfigContractRef.current = resume.advancedFamilyKey;
+          loadedDeliveryContractRef.current = createDeliveryContractKey(gameId, requestSessionId, trainerConfig, recoveredLevel);
+          pendingSessionConfigContractRef.current = null;
+          setSelectedLevel(recoveredLevel);
+          setLevel(recoveredLevel);
+        }
+        mistakeQuestionsRef.current = saved.answers
+          .map((answer) => trainingReplayQuestion(answer, resume.attemptId)).filter(Boolean);
+        resetResumedScore();
+        for (const answer of saved.answers) {
+          recordResumedMove({
+            classification: answer.classification,
+            evLoss: answer.evLoss,
+            isRealData: answer.evLossMeasured,
+            frequencyDiff: answer.solverVerified
+              ? Math.max(0, Number(answer.optimalFrequency) - Number(answer.selectedFrequency)) : 0,
+            handData: {
+              handId: `q_${recoveredLevel}_${answer.handOrdinal}`,
+              handOrdinal: answer.handOrdinal,
+              isCorrect: answer.isCorrect,
+              questionId: answer.questionId,
+              action: answer.answerId,
+              street: answer.street,
+              spotType: answer.spotType,
+              heroPosition: answer.heroPosition,
+              villainPosition: answer.villainPosition,
+              solverVerified: answer.solverVerified,
+              evLossMeasured: answer.evLossMeasured,
+            },
+          });
+        }
+        setCorrectCount(completion ? Number(completion.correct) || 0 : saved.correct);
+        setStreak(saved.streak);
+        setBestStreak(saved.bestStreak);
+        setEffectiveQuestionsPerLevel(saved.targetHands);
+        setQuestionNumber(recoveredStreet ? saved.answeredHands : Math.min(saved.targetHands, saved.answeredHands + 1));
+        if (completion) {
+          setRestoredResults(saved.state === 'complete');
+          if (saved.state === 'complete' && payload.completion?.hasResults) {
+            setMasteryStatus(trainingLevelResult(completion, recoveredLevel));
+          }
+          setDiamondsEarned(Number(completion.diamondsEarned) || 0);
+          setDiamondDailyCapReached(trainingDailyCapNotice(trainingAttemptBrowserStorage(), resumeKey, resume, completion));
+          setGameComplete(true);
+        } else {
+          setPreloadedQuestions([...Array(saved.answeredHands).fill(null), ...saved.questions]);
+          setPreloadComplete(true);
+          if (recoveredStreet) {
+            multiStreetHandRef.current = recoveredStreet;
+            setIsMultiStreetActive(true);
+            setCurrentStreet(recoveredStreet.currentStreet);
+            setCurrentQuestion(recoveredStreet.currentQuestion);
+            questionActivatedAtRef.current = Date.now();
+          } else {
+            activateNewTrainingQuestion(saved.questions[0]);
+          }
+        }
+      } catch (resumeError) {
+        if (isTrainingLeaseActive(requestLease)) {
+          setError(resumeError instanceof Error ? resumeError : 'Saved Training could not be loaded.');
+        }
+      } finally {
+        if (isTrainingLeaseActive(requestLease)) setLoading(false);
+      }
+      return;
+    }
+
     try {
+      // Linked solver node (Play Full Hand / Flip Seat), Auto-Adaptive Leak-Weighted
+      // mode, or HMAC-signed Custom Drill Pack route directly through /api/training/get-question
+      // so batch-preload cannot silently override them with a generic campaign pool.
+      const spInit = typeof window !== 'undefined' && window.location?.search
+        ? new URLSearchParams(window.location.search)
+        : null;
+      const activeArtId = trainerConfig?.artifactId || spInit?.get('artifactId') || null;
+      const activeStudyMode = String(trainerConfig?.studyMode || spInit?.get('mode') || '').toLowerCase();
+      const rawInitPack = trainerConfig?.drillPackToken || spInit?.get('pack') || '';
+      const activeSignedPack = rawInitPack && !String(rawInitPack).startsWith('sp1.') ? rawInitPack : null;
+      if (
+        !isCustomTrainerConfig(trainerConfig)
+        && ((activeArtId && consumedArtifactIdRef.current !== activeArtId) || activeStudyMode === 'adaptive' || activeSignedPack)
+      ) {
+        await fetchSingleQuestion(effectiveLevel, 1);
+        return;
+      }
+
       let apiUrl;
       let params;
 
@@ -1107,7 +1406,6 @@ export default function useGTOTrainer(
           params.set('format', String(trainerConfig.format).toLowerCase());
         }
         apiUrl = `/api/training/custom-train?${params}`;
-        console.debug(`[GTOTrainer] Custom trainer: ${trainerConfig.label || 'custom config'}`);
       } else {
         // STANDARD MODE — use batch-preload
         params = new URLSearchParams({
@@ -1131,9 +1429,6 @@ export default function useGTOTrainer(
           if (weakSpots[0].street && weakSpots[0].mistakeRate >= 0.5) {
             params.set('targetStreet', weakSpots[0].street);
           }
-          console.debug(
-            `[GTOTrainer] 🎯 Targeting weak spots: positions=${weakPositions.join(',')} street=${weakSpots[0].street || 'any'}`
-          );
         }
 
         // Session configuration is authoritative. Reading localStorage here
@@ -1173,9 +1468,6 @@ export default function useGTOTrainer(
         }
 
         apiUrl = `/api/training/batch-preload?${params}`;
-        console.debug(
-          `[GTOTrainer] Pre-loading ${effectiveQuestionsPerLevel} questions for ${gameId} level ${effectiveLevel}`
-        );
       }
 
       let data;
@@ -1186,6 +1478,9 @@ export default function useGTOTrainer(
       const isStandardSession = !isCustomTrainerConfig(trainerConfig)
         && !trainerConfig?.syncedHandId
         && !trainerConfig?.duelToken
+        && !trainerConfig?.artifactId
+        && !trainerConfig?.studyMode
+        && !trainerConfig?.drillPackToken
         && !trainerConfig?.targetStreet
         && !trainerConfig?.targetPositions
         && (!trainerConfig?.bettingStructure || isCatalogPresetDefault)
@@ -1204,7 +1499,6 @@ export default function useGTOTrainer(
         if (cachedQuestions.length > 0) {
           data = await recoverCachedQuestions(cachedQuestions, effectiveLevel);
           if (!isTrainingLeaseActive(requestLease)) return;
-          console.debug(`[GTOTrainer] Recovered ${cachedQuestions.length} signed session questions`);
         }
       }
 
@@ -1277,8 +1571,6 @@ export default function useGTOTrainer(
         if (!isTrainingLeaseActive(requestLease)) return;
       }
 
-      console.debug(`[GTOTrainer] ✅ Pre-loaded ${data.questions.length} questions`);
-
       // Hand/street selection was already applied before this immutable
       // attempt was signed. Validate the visible street only; never filter the
       // blind DTO and redefine the server-owned target.
@@ -1303,6 +1595,9 @@ export default function useGTOTrainer(
         used: false,
       };
 
+      if (data.sessionKind === 'campaign' && !selected[0]?._gradingContext?.practiceOnly) {
+        rememberTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey, resumeFamily, data, launchFamily);
+      }
       setPreloadedQuestions(selected);
       setPreloadComplete(true);
       // The API has already applied the requested difficulty and signed the
@@ -1381,6 +1676,10 @@ export default function useGTOTrainer(
     effectiveQuestionsPerLevel,
     fetchSingleQuestion,
     offlineCacheContract,
+    recordResumedMove,
+    resetResumedScore,
+    launchFamily,
+    resumeKey,
     recoverCachedQuestions,
     resolveDifficultyMode,
     getWeakSpots,
@@ -1459,6 +1758,10 @@ export default function useGTOTrainer(
         };
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { ok: false, error: 'Reconnect and retry this answer. Offline hands cannot be graded or credited.' };
+      }
+
       const { questionId, selectedAnswer } = submission;
       const submissionPayload = {
         userId,
@@ -1523,11 +1826,7 @@ export default function useGTOTrainer(
             });
           } catch (networkErr) {
             lastNetworkFailure = true;
-            if (attempt === 2) {
-              const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
-              setOutboxPendingCount(nextOutbox.length);
-              throw networkErr;
-            }
+            if (attempt === 2) throw networkErr;
             await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
             continue;
           }
@@ -1539,7 +1838,7 @@ export default function useGTOTrainer(
             if (!serverEvidence || !payload?.feedback || typeof serverEvidence.isCorrect !== 'boolean') {
               throw new Error('The Training server did not return an authoritative verdict and feedback reveal.');
             }
-            void flushFailedAnswerOutbox(trainingFetch).then((flushedRes) => {
+            void flushFailedAnswerOutbox(trainingFetch, userId).then((flushedRes) => {
               if (flushedRes && typeof flushedRes.remaining === 'number') {
                 setOutboxPendingCount(flushedRes.remaining);
               }
@@ -1574,15 +1873,15 @@ export default function useGTOTrainer(
           await new Promise(resolve => setTimeout(resolve, 250 * (2 ** attempt)));
         }
       } catch (err) {
-        if (lastNetworkFailure) {
-          const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
+        if (lastNetworkFailure && userId) {
+          const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload, userId);
           setOutboxPendingCount(nextOutbox.length);
         }
         console.warn('[Training] Answer evidence was not persisted:', err?.message || err);
         return { ok: false, error: err?.message || 'Answer persistence failed' };
       }
     },
-    [userId, gameId, selectedLevel]
+    [userId, gameId, selectedLevel, trainerConfig?.variant, trainerConfig?.bettingStructure, trainerConfig?.format]
   );
 
   const isPendingAnswerEntryActive = useCallback((entry) => Boolean(
@@ -1599,12 +1898,16 @@ export default function useGTOTrainer(
     if (entry.result?.ok) return entry.result;
 
     entry.inFlight = true;
-    if (retry) setAnswerSaveRetrying(true);
+    setAnswerSavePending(true);
+    if (retry) setAnswerSaveError(null);
     entry.promise = recordAnswer(entry.submission)
       .then(async (result) => {
         entry.result = result;
         if (!isPendingAnswerEntryActive(entry)) return { ...result, stale: true };
+        setAnswerSavePending(false);
         if (result?.ok) {
+          lastJourneyAnswerRef.current = { sessionId: trainingSessionIdRef.current, at: Date.now() };
+          recordTrainingJourney(gameId, normalizedExternalSessionId, 'answer-saved');
           if (!entry.finalized && typeof entry.onPersisted === 'function') {
             entry.onPersisted(result);
             entry.finalized = true;
@@ -1641,33 +1944,37 @@ export default function useGTOTrainer(
         const result = { ok: false, error: error?.message || 'The saved answer could not be rendered.' };
         entry.result = result;
         if (!isPendingAnswerEntryActive(entry)) return { ...result, stale: true };
+        setAnswerSavePending(false);
         setAnswerSaveError(result.error);
         return result;
       })
       .finally(() => {
         entry.inFlight = false;
-        if (retry && isPendingAnswerEntryActive(entry)) setAnswerSaveRetrying(false);
       });
     return entry.promise;
-  }, [gameId, isPendingAnswerEntryActive, offlineCacheContract, recordAnswer, selectedLevel, userId]);
+  }, [gameId, isPendingAnswerEntryActive, normalizedExternalSessionId, offlineCacheContract, recordAnswer, selectedLevel, userId]);
 
   const retryAnswerPersistence = useCallback(async () => {
     const entry = pendingAnswerPersistenceRef.current;
     if (!entry || !isPendingAnswerEntryActive(entry)) return false;
     if (entry.result?.ok) return true;
     if (entry.result?.refreshRequired) {
-      setAnswerSaveRetrying(true);
+      if (entry.refreshing) return false;
+      entry.refreshing = true;
+      setAnswerSavePending(true);
       try {
         const replacement = await fetchSingleQuestion(selectedLevel, questionNumber, { throwOnError: true });
         if (!replacement || !isPendingAnswerEntryActive(entry)) return false;
         setShowFeedback(false);
         setLastGTOFrequencies(null);
         refreshRequiredQuestionIdsRef.current.delete(String(entry.submission?.questionId || ''));
+        setAnswerSavePending(false);
         pendingAnswerPersistenceRef.current = null;
         setAnswerSaveRequiresRefresh(false);
         setAnswerSaveError(null);
         return true;
       } catch (refreshError) {
+        if (!isPendingAnswerEntryActive(entry)) return false;
         // Keep the expired entry as a recovery token so the same visible
         // button can retry loading a replacement after a transient failure.
         setAnswerSaveRequiresRefresh(true);
@@ -1676,7 +1983,8 @@ export default function useGTOTrainer(
         );
         return false;
       } finally {
-        setAnswerSaveRetrying(false);
+        entry.refreshing = false;
+        if (isPendingAnswerEntryActive(entry)) setAnswerSavePending(false);
       }
     }
     const result = await persistPendingAnswer(entry, { retry: true });
@@ -1696,7 +2004,15 @@ export default function useGTOTrainer(
 
       if (Number(publicQuestion?._retryCount) > 0 && publicQuestion?.correctAnswer) {
         const retryCorrectAnswer = publicQuestion.correctAnswer;
-        const retryFrequencies = publicQuestion.gtoFrequencies || publicQuestion.frequencies || lastGTOFrequencies || {};
+        const rawRetryFrequencies = publicQuestion.gtoFrequencies || publicQuestion.frequencies || lastGTOFrequencies || {};
+        const numericValues = Object.values(rawRetryFrequencies).map(Number).filter(Number.isFinite);
+        const maxRawFreq = numericValues.length > 0 ? Math.max(...numericValues) : 0;
+        const isUnitScale = maxRawFreq > 0 && maxRawFreq <= 1.0001;
+        const retryFrequencies = {};
+        for (const [k, v] of Object.entries(rawRetryFrequencies)) {
+          const num = Number(v);
+          retryFrequencies[k] = Number.isFinite(num) ? (isUnitScale ? Math.round(num * 1000) / 10 : num) : 0;
+        }
         const selectedFreq = Number(retryFrequencies?.[selectedOptionId]);
         const optimalFreq = Number(retryFrequencies?.[retryCorrectAnswer]);
         const isRetryCorrect = String(selectedOptionId) === String(retryCorrectAnswer)
@@ -1724,12 +2040,10 @@ export default function useGTOTrainer(
         return;
       }
 
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setAnswerSaveError(
-          'Reconnect before submitting. Offline hands remain visible, but cannot be graded or credited.'
-        );
-        return;
-      }
+      const retained = pendingAnswerPersistenceRef.current;
+      if (submitAnswerInFlightRef.current || (retained && (
+        !retained.result?.ok || retained.submission.submissionId === publicQuestion._gradingContext?.submissionId
+      ))) return;
       if (!userId) {
         setAnswerSaveError('Sign in again before this answer can be graded and credited.');
         return;
@@ -1785,6 +2099,9 @@ export default function useGTOTrainer(
         bettingStructure: trainerConfig?.bettingStructure || publicQuestion?.bettingStructure || scenario?.bettingStructure || null,
         format: trainerConfig?.format || publicQuestion?.format || scenario?.format || null,
         timeSpentMs: Math.max(50, Date.now() - (questionActivatedAtRef.current || Date.now())),
+        ...(Number.isFinite(Number(meta?.decisionMs)) && Number(meta.decisionMs) > 0
+          ? { decisionTimeMs: Math.max(50, Math.round(Number(meta.decisionMs))) }
+          : {}),
       };
       const submissionLease = captureTrainingLease();
       if (
@@ -1794,7 +2111,6 @@ export default function useGTOTrainer(
         setAnswerSaveError('This Training session changed before the answer could be submitted.');
         return;
       }
-      if (submitAnswerInFlightRef.current) return;
 
       const finalizePersistedAnswer = (recorded) => {
         const serverEvidence = recorded?.evidence || null;
@@ -1812,6 +2128,7 @@ export default function useGTOTrainer(
           ? {
               ...(publicQuestion.scenario || {}),
               nextStreetContinuationAction: revealedContinuationAction,
+              nextStreetContinuationIncrementBb: feedback.continuation.incrementBb,
               ...(revealedContinuationSourceAction
                 ? { nextStreetContinuationSourceAction: revealedContinuationSourceAction }
                 : {}),
@@ -1959,6 +2276,8 @@ export default function useGTOTrainer(
           // nextQuestion increments it and advanceToNextStreet deliberately
           // never touches it. Key off that and nothing else.
           handId: `q_${selectedLevel}_${questionNumber}`,
+          handOrdinal: gradingContext.handOrdinal,
+          isCorrect,
           heroCards: currentQuestion.heroCards || scenario.heroHand,
           board: scenario.board,
           heroPosition: scenario.heroPosition || scenario.position,
@@ -2000,21 +2319,27 @@ export default function useGTOTrainer(
         console.warn('[GTOTrainer] Local score projection failed (non-critical):', scoreError?.message || scoreError);
       }
 
-      // Save full question for mistake replay
-      const isMistakeMove = MISTAKE_CLASSES.includes(
-        (moveResult?.classification || '').toLowerCase()
-      );
-      if (isMistakeMove) {
-        mistakeQuestionsRef.current.push({
-          ...currentQuestion,
-          _mistakeMeta: {
-            classification: moveResult.classification,
-            evLoss: moveResult.isRealData ? moveResult.evLoss : null,
-            evLossMeasured: moveResult.isRealData,
-            chosenAction: selectedOptionId,
-          },
+      // Track PvP Blitz match answers when matchCode is active
+      if (pvpMatchCode) {
+        pvpAnswersRef.current.push({
+          questionId: currentQuestion?.id || null,
+          selectedOptionId,
+          isCorrect: Boolean(isCorrect),
+          evLoss: moveResult?.isRealData ? Number(moveResult.evLoss) || 0 : 0,
+          shotClockSec: pvpShotClockSec,
+          answeredAt: Date.now(),
         });
       }
+
+      // The replay API authorizes incorrect opening decisions from the
+      // completed attempt's immutable manifest. Continuation misses are not
+      // eligible and browser question objects need not be retained.
+      const replayQuestion = trainingReplayQuestion({
+        decisionOrdinal: publicQuestion._gradingContext?.decisionOrdinal,
+        isCorrect: serverEvidence.isCorrect,
+        questionId: submission.questionId,
+      }, submission.attemptId);
+      if (replayQuestion) mistakeQuestionsRef.current.push(replayQuestion);
 
       // Phase 75: Update adaptive difficulty tracking
       try {
@@ -2236,28 +2561,18 @@ export default function useGTOTrainer(
         console.warn('[App] Handled exception:', e?.message || e);
       }
 
-      // Update legacy scores
-      // Multi-street: questionNumber only advances once per hand, so only the
-      // FIRST street answer of a hand may credit correctCount. Continuation
-      // streets (recordAction already called at least once on the active hand)
-      // must not inflate the numerator past the question denominator.
-      const isStreetContinuation =
-        multiStreetHandRef.current &&
-        !multiStreetHandRef.current.isComplete &&
-        (multiStreetHandRef.current.streetActions?.length || 0) > 0;
-      if (isCorrect) {
-        if (!isStreetContinuation) {
-          setCorrectCount((prev) => prev + 1);
-        }
+      // SQL scores the hand and its streak from exactly one signed opening.
+      // Later streets remain visible as decisions in the move history.
+      if (gradingContext.countsTowardCompletion && isCorrect) {
+        setCorrectCount((prev) => prev + 1);
         setStreak((prev) => {
           const newStreak = prev + 1;
-          if (newStreak > bestStreak) setBestStreak(newStreak);
           if (newStreak % 5 === 0) {
             try { trainingSounds.play('streak'); } catch (_) { /* non-critical audio */ }
           }
           return newStreak;
         });
-      } else {
+      } else if (gradingContext.countsTowardCompletion) {
         setStreak(0);
       }
 
@@ -2498,9 +2813,6 @@ export default function useGTOTrainer(
           } catch (_) {
             console.warn('[App] Handled exception:', _?.message || _);
           }
-          console.debug(
-            `[GTOTrainer] 📈 Adaptive: Level ${level} → ${newLevel} (accuracy ${recentAccuracy}%)`
-          );
         } else if (recentAccuracy < 50 && level > 1) {
           // Player struggling → decrease difficulty
           const newLevel = Math.max(1, level - 1);
@@ -2516,9 +2828,6 @@ export default function useGTOTrainer(
           } catch (_) {
             console.warn('[App] Handled exception:', _?.message || _);
           }
-          console.debug(
-            `[GTOTrainer] 📉 Adaptive: Level ${level} → ${newLevel} (accuracy ${recentAccuracy}%)`
-          );
         }
 
         // ═══ PHASE 14: Emit weak-spot analysis for UI consumption ═══
@@ -2534,15 +2843,6 @@ export default function useGTOTrainer(
           } catch (_) {
             console.warn('[App] Handled exception:', _?.message || _);
           }
-          console.debug(
-            `[GTOTrainer] 🎯 Weak spots detected:`,
-            weakSpots
-              .map(
-                (s) =>
-                  `${s.position}/${s.street}/${s.spotType} (${Math.round(s.mistakeRate * 100)}%)`
-              )
-              .join(', ')
-          );
         }
 
         adaptiveCheckpointRef.current = answeredSoFar + 5; // Next checkpoint
@@ -2563,10 +2863,26 @@ export default function useGTOTrainer(
 
       // ═══ PHASE 14: Trigger background prefetch at 60% through level ═══
       const progress = questionNumber / effectiveQuestionsPerLevel;
-      if (progress >= 0.6 && !prefetchTriggeredRef.current) {
+      if (progress >= 0.6 && gradingContext.practiceOnly === false && !prefetchTriggeredRef.current) {
         void Promise.resolve(prefetchNextLevel()).catch((prefetchError) => {
           console.warn('[GTOTrainer] Background prefetch failed (non-critical):', prefetchError?.message || prefetchError);
         });
+      }
+      // Single-question mode: opportunistically prefetch hand N+1 while the
+      // player reviews feedback so tapping Next feels instantaneous.
+      if (!preloadComplete && questionNumber < effectiveQuestionsPerLevel) {
+        const nextOrd = questionNumber + 1;
+        if (singleQuestionPrefetchRef.current?.handOrdinal !== nextOrd) {
+          const prefetchLease = captureTrainingLease();
+          const prefetchPromise = Promise.resolve(
+            fetchSingleQuestion(selectedLevel, nextOrd, { throwOnError: false, prefetchOnly: true })
+          ).catch(() => null);
+          singleQuestionPrefetchRef.current = {
+            handOrdinal: nextOrd,
+            sessionId: prefetchLease.sessionId,
+            promise: prefetchPromise,
+          };
+        }
       }
 
       // ═══ PHASE 14: Track weak spots + record with spot metadata ═══
@@ -2673,11 +2989,7 @@ export default function useGTOTrainer(
       // attempt field from the immutable signed snapshot. The browser sends
       // only the parent receipt, so it cannot splice a more favourable hand
       // state into a continuation.
-      const response = await trainingFetch('/api/training/next-street', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gradingReceipt: activeContext.receipt }),
-      });
+      const response = await requestNextTrainingStreet(activeContext);
       if (!isTrainingLeaseActive(requestLease) || multiStreetHandRef.current !== hand) return null;
 
       let data = null;
@@ -2738,9 +3050,8 @@ export default function useGTOTrainer(
    */
   // ═══ MASTERY GATE: Store mastery token from server response ═══
   const [masteryToken, setMasteryToken] = useState(null);
-  const [masteryStatus, setMasteryStatus] = useState(null); // server-verified mastery result
 
-  const saveProgress = useCallback(async (attemptId, requestLease = captureTrainingLease()) => {
+  const saveProgress = useCallback(async (attemptId, requestLease = captureTrainingLease(), completionLevel = selectedLevel) => {
     if (!userId || !gameId || !attemptId) {
       throw new Error('This Training attempt cannot be completed without a signed identity.');
     }
@@ -2749,7 +3060,7 @@ export default function useGTOTrainer(
     }
 
     try {
-      const flushedRes = await flushFailedAnswerOutbox(trainingFetch);
+      const flushedRes = await flushFailedAnswerOutbox(trainingFetch, userId);
       if (flushedRes && typeof flushedRes.remaining === 'number') {
         setOutboxPendingCount(flushedRes.remaining);
       }
@@ -2788,23 +3099,25 @@ export default function useGTOTrainer(
     // one database transaction. The analytics projection is a second
     // idempotent server-derived operation over that completed attempt.
     const completion = await postAttempt('/api/training/save-progress', 'Training completion');
+    const dailyCapNotice = trainingDailyCapNotice(trainingAttemptBrowserStorage(), resumeKey,
+      { attemptId, sessionId: requestLease.sessionId }, completion);
     await postAttempt('/api/training/save-session', 'Training analytics');
     if (!isTrainingLeaseActive(requestLease)) {
       throw new Error('The Training session changed while completion was being verified.');
     }
 
     const mastery = {
-      passed: Boolean(completion.passed),
+      ...trainingLevelResult(completion, completionLevel),
       requiredCorrect: Number(completion.requiredCorrect) || 0,
       requiredQuestions: Number(completion.requiredQuestions) || 0,
-      nextLevelUnlocked: Boolean(completion.passed) && selectedLevel < TOTAL_LEVELS,
-      message: completion.passed
-        ? `Mastery verified: ${completion.correct}/${completion.requiredQuestions}.`
-        : `Keep training: ${completion.correct}/${completion.requiredCorrect} required answers.`,
+      message: completion.practiceOnly === true
+        ? `Practice score: ${completion.correct}/${completion.requiredQuestions}.`
+        : completion.passed
+          ? `Mastery verified: ${completion.correct}/${completion.requiredQuestions}.`
+          : `Keep training: ${completion.correct}/${completion.requiredCorrect} required answers.`,
     };
     setMasteryStatus(mastery);
     setMasteryToken(null);
-    setLevelPassed(mastery.passed);
 
     try {
       eventBus.emit(
@@ -2820,8 +3133,9 @@ export default function useGTOTrainer(
     } catch (busError) {
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
     }
-    return completion;
-  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, selectedLevel, userId]);
+    return { ...completion, dailyCapNotice };
+  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, resumeKey, selectedLevel, userId]);
+  completeResumedAttemptRef.current = saveProgress;
 
   /**
    * Advance to next question or complete level
@@ -2844,6 +3158,9 @@ export default function useGTOTrainer(
     const pendingPersistence = pendingAnswerPersistenceRef.current;
 
     if (options && typeof options === 'object' && options.retry === true) {
+      if (pendingPersistence) {
+        await Promise.resolve(persistPendingAnswer(pendingPersistence)).catch(() => {});
+      }
       pendingAnswerPersistenceRef.current = null;
       setAnswerSaveError(null);
       setTransitionError(null);
@@ -2869,9 +3186,6 @@ export default function useGTOTrainer(
       setShowFeedback(false);
       setFeedbackResult(null);
       setLastSelectedAction(null);
-      if (pendingPersistence) {
-        await Promise.resolve(persistPendingAnswer(pendingPersistence)).catch(() => {});
-      }
       return;
     }
 
@@ -2980,8 +3294,44 @@ export default function useGTOTrainer(
         setIsMultiStreetActive(false);
         multiStreetHandRef.current = null;
         setDiamondsEarned(Number(completion.diamondsEarned) || 0);
-        setLevelPassed(passed);
+        setDiamondDailyCapReached(completion.dailyCapNotice);
         setGameComplete(true);
+        if (pvpMatchCode && pvpSettledCodeRef.current !== pvpMatchCode) {
+          pvpSettledCodeRef.current = pvpMatchCode;
+          const settledScore = Math.max(
+            0,
+            Math.min(100, Number(completion.correctCount ?? correctCount) || 0),
+          );
+          const settledEvLoss = Math.max(
+            0,
+            Math.min(500, Number(gtowScoring.measuredTotalEVLoss) || 0),
+          );
+          const oppScore = Math.max(0, Math.min(100, Number(trainerConfig?.opponentScore ?? 0) || 0));
+          const oppEvLoss = Math.max(0, Math.min(500, Number(trainerConfig?.opponentEvLoss ?? 0) || 0));
+          void authedFetch('/api/training/pvp-match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'complete',
+              matchCode: pvpMatchCode,
+              attemptId,
+              challengerScore: settledScore,
+              opponentScore: oppScore,
+              challengerEvLoss: settledEvLoss,
+              opponentEvLoss: oppEvLoss,
+              answersCount: pvpAnswersRef.current.length || effectiveQuestionsPerLevel,
+            }),
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+              if (json && isTrainingLeaseActive(transitionLease)) {
+                setPvpMatchSettlement(json);
+              }
+            })
+            .catch((pvpErr) => {
+              console.warn('[GTOTrainer] PvP match auto-settlement failed:', pvpErr?.message || pvpErr);
+            });
+        }
         try {
           if (passed) {
             if (accuracy === 100) trainingSounds.play('mastery');
@@ -3082,7 +3432,7 @@ export default function useGTOTrainer(
    * 🚀 Uses prefetched cache if available, otherwise fetches fresh
    */
   const startNextLevel = useCallback(async () => {
-    if (!levelPassed || selectedLevel >= TOTAL_LEVELS) return;
+    if (!nextLevelUnlocked) return;
     const operationLease = captureTrainingLease();
     if (!isTrainingLeaseActive(operationLease)) return;
 
@@ -3118,6 +3468,9 @@ export default function useGTOTrainer(
 
     if (!isTrainingLeaseActive(operationLease)) return;
 
+    // Capture the next batch above before clearing the previous attempt's
+    // scores, replay candidates, feedback and pending writes.
+    resetAttemptRuntimeRef.current();
     activateFreshTrainingSession('level', nextSessionId);
     loadedSessionConfigContractRef.current = createDeliveryFamilyKey(
       gameId,
@@ -3127,44 +3480,33 @@ export default function useGTOTrainer(
     pendingSessionConfigContractRef.current = null;
     setSelectedLevel(nextLevel);
     setLevel(nextLevel);
-    setQuestionNumber(1);
-    setCorrectCount(0);
-    setStreak(0);
-    setGameComplete(false);
-    setLevelPassed(false);
-    setDiamondsEarned(0);
-    prefetchTriggeredRef.current = false; // Reset for next level
 
     // Background prefetch already created a distinct server-owned attempt for
     // the next level. Adopt that exact attempt instead of minting a duplicate
     // reward-eligible campaign from its browser-visible question ids.
     if (prefetchedQuestions?.length > 0) {
-      console.debug(
-        `[GTOTrainer] ⚡ Using signed prefetch for level ${nextLevel} (${prefetchedQuestions.length} questions)`
-      );
+      // Using signed prefetch for level transition without duplicate attempt creation
       loadedDeliveryContractRef.current = createDeliveryContractKey(
         gameId,
         nextSessionId,
         trainerConfig,
         nextLevel,
       );
+      rememberTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey, loadedSessionConfigContractRef.current, {
+        attemptId: prefetchedQuestions[0]._gradingContext.attemptId,
+        sessionId: nextSessionId,
+      }, launchFamily);
       setPreloadedQuestions(prefetchedQuestions);
       setPreloadComplete(true);
       activateNewTrainingQuestion(prefetchedQuestions[0]);
-      if (prefetchedQuestions.length !== effectiveQuestionsPerLevel) {
-        setEffectiveQuestionsPerLevel(prefetchedQuestions.length);
-      }
+      setEffectiveQuestionsPerLevel(prefetchedQuestions.length);
       setLoading(false);
-    } else {
-      setCurrentQuestion(null);
-      setPreloadComplete(false);
-      setLoading(true);
     }
-    nextLevelCacheRef.current = null;
   }, [
-    levelPassed,
+    nextLevelUnlocked,
+    launchFamily,
+    resumeKey,
     selectedLevel,
-    effectiveQuestionsPerLevel,
     activateFreshTrainingSession,
     gameId,
     trainerConfig,
@@ -3186,8 +3528,10 @@ export default function useGTOTrainer(
     setCorrectCount(0);
     setStreak(0);
     setGameComplete(false);
-    setLevelPassed(false);
+    setRestoredResults(false);
+    setMasteryStatus(null);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setPreloadComplete(false);
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel); // Reset to original count
     // Reset per-session scoring + tracking state
@@ -3232,6 +3576,12 @@ export default function useGTOTrainer(
         parentAttemptId: parentAttemptIds[0],
       });
       if (!isTrainingLeaseActive(operationLease)) return false;
+      if (reissued.some((question, i) => {
+        const signed = question._gradingContext;
+        return signed.sessionKind !== 'replay' || signed.practiceOnly !== true
+          || signed.sessionTargetHands !== reissued.length || signed.handOrdinal !== i + 1
+          || signed.decisionOrdinal !== 1;
+      })) throw new Error('Training returned an incomplete or unordered practice replay.');
     } catch (reissueError) {
       setError(reissueError?.message || 'Mistake hands could not be refreshed.');
       setLoading(false);
@@ -3246,25 +3596,26 @@ export default function useGTOTrainer(
     );
     pendingSessionConfigContractRef.current = null;
 
-    // Shuffle mistake questions for varied practice.
-    // Phase 62: Fisher-Yates instead of biased sort(()=>Math.random()-0.5).
-    const shuffled = [...reissued];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
+    // The server assigns each snapshot an ordinal. Deal in that same order
+    // so a refresh can recover the next decision from the scored prefix.
+    rememberTrainingAttempt(trainingAttemptBrowserStorage(), resumeKey, loadedSessionConfigContractRef.current, {
+      attemptId: reissued[0]._gradingContext.attemptId,
+      sessionId: nextSessionId,
+    }, launchFamily);
 
     setQuestionNumber(1);
     setCorrectCount(0);
     setStreak(0);
     setGameComplete(false);
-    setLevelPassed(false);
+    setRestoredResults(false);
+    setMasteryStatus(null);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setShowFeedback(false);
-    setPreloadedQuestions(shuffled);
+    setPreloadedQuestions(reissued);
     setPreloadComplete(true);
-    setEffectiveQuestionsPerLevel(shuffled.length);
-    activateNewTrainingQuestion(shuffled[0]);
+    setEffectiveQuestionsPerLevel(reissued.length);
+    activateNewTrainingQuestion(reissued[0]);
     setLoading(false);
     loadedDeliveryContractRef.current = createDeliveryContractKey(
       gameId,
@@ -3279,9 +3630,8 @@ export default function useGTOTrainer(
     // Clear the mistakes ref so this retrain session tracks fresh mistakes
     mistakeQuestionsRef.current = [];
 
-    console.debug(`[GTOTrainer] Retraining ${shuffled.length} mistake hands`);
     return true;
-  }, [activateFreshTrainingSession, activateNewTrainingQuestion, captureTrainingLease, gameId, gtowScoring, isTrainingLeaseActive, selectedLevel, reissueSignedQuestions, trainerConfig]);
+  }, [activateFreshTrainingSession, activateNewTrainingQuestion, captureTrainingLease, gameId, gtowScoring, isTrainingLeaseActive, selectedLevel, reissueSignedQuestions, launchFamily, resumeKey, trainerConfig]);
 
   /**
    * Reset entire game
@@ -3298,8 +3648,10 @@ export default function useGTOTrainer(
     setStreak(0);
     setBestStreak(0);
     setGameComplete(false);
-    setLevelPassed(false);
+    setRestoredResults(false);
+    setMasteryStatus(null);
     setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
     setPreloadComplete(false);
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel); // Reset to original count
     // Reset per-session scoring + tracking state
@@ -3340,7 +3692,7 @@ export default function useGTOTrainer(
     setEffectiveQuestionsPerLevel(baseQuestionsPerLevel);
     setError(null);
     setAnswerSaveError(null);
-    setAnswerSaveRetrying(false);
+    setAnswerSavePending(false);
     setAnswerSaveRequiresRefresh(false);
     setTransitionError(null);
     setTransitionRetrying(false);
@@ -3349,10 +3701,11 @@ export default function useGTOTrainer(
     setExplanation('');
     setStructuredExplanation(null);
     setGameComplete(false);
-    setLevelPassed(false);
-    setDiamondsEarned(0);
-    setMasteryToken(null);
+    setRestoredResults(false);
     setMasteryStatus(null);
+    setDiamondsEarned(0);
+    setDiamondDailyCapReached(false);
+    setMasteryToken(null);
     setLastMoveClassification(null);
     setLastEVLoss(null);
     setLastEVLossMeasured(false);
@@ -3435,9 +3788,36 @@ export default function useGTOTrainer(
   ]);
 
   useEffect(() => {
+    if (gameComplete) {
+      const last = lastJourneyAnswerRef.current;
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'results',
+        last?.sessionId === trainingSessionId ? last.at : undefined);
+    } else if (error) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'load-failed');
+    } else if (answerSaveError) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'answer-failed');
+    } else if (transitionError) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId,
+        transitionError.kind === 'completion' ? 'completion-failed' : 'advance-failed');
+    } else if (!loading && !answerSavePending && !showFeedback && currentQuestion?._gradingContext?.attemptId) {
+      recordTrainingJourney(gameId, normalizedExternalSessionId, 'decision-ready');
+    }
+  }, [answerSaveError, answerSavePending, currentQuestion, error, gameComplete, gameId,
+    loading, normalizedExternalSessionId, showFeedback, trainingSessionId, transitionError]);
+
+  useEffect(() => {
+    setBestStreak((prev) => (streak > prev ? streak : prev));
+  }, [streak]);
+
+  useEffect(() => {
+    setOutboxPendingCount(readFailedAnswerOutbox(userId).length);
+  }, [userId]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleOnlineFlush = () => {
-      void flushFailedAnswerOutbox(trainingFetch).then((res) => {
+      if (!userId) return;
+      void flushFailedAnswerOutbox(trainingFetch, userId).then((res) => {
         if (res && typeof res.remaining === 'number') {
           setOutboxPendingCount(res.remaining);
         }
@@ -3445,7 +3825,22 @@ export default function useGTOTrainer(
     };
     window.addEventListener('online', handleOnlineFlush);
     return () => window.removeEventListener('online', handleOnlineFlush);
-  }, []);
+  }, [userId]);
+
+  const getSessionGrade = useCallback(() => {
+    try {
+      const score = Number(gtowScoring.gtowScore) || 0;
+      const GRADE_LABELS = {
+        S: 'GTO Master', 'A+': 'Elite', A: 'Excellent', 'B+': 'Strong',
+        B: 'Solid', 'C+': 'Developing', C: 'Learning', D: 'Struggling',
+        F: 'Review Fundamentals',
+      };
+      const g = getScoreGrade(score);
+      return { grade: g, label: GRADE_LABELS[g] || '', color: getScoreColor(score) };
+    } catch (e) {
+      return { grade: '-', label: 'N/A', color: '#64748b' };
+    }
+  }, [gtowScoring.gtowScore]);
 
   const nextHandPrefetched = Boolean(
     (preloadComplete && preloadedQuestions[questionNumber])
@@ -3464,9 +3859,11 @@ export default function useGTOTrainer(
     contentLevel: level,
     trainingSessionId,
     loading,
-    error,
+    error: error instanceof Error ? error.message : error,
+    loadErrorCode: error?.code || null,
     answerSaveError,
-    answerSaveRetrying,
+    answerSavePending,
+    answerSaveCanRetry: Boolean(pendingAnswerPersistenceRef.current),
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
@@ -3532,8 +3929,13 @@ export default function useGTOTrainer(
 
     // Completion state
     gameComplete,
+    restoredResults,
+    replayableMistakeCount: mistakeQuestionsRef.current.length,
+    canReplayMistakes: mistakeQuestionsRef.current.length > 0,
     levelPassed,
+    nextLevelUnlocked,
     diamondsEarned,
+    diamondDailyCapReached,
 
     // Adaptive difficulty
     adaptiveLevelChange,
@@ -3542,1432 +3944,20 @@ export default function useGTOTrainer(
     getWeakSpots,
     weakSpotMap: weakSpotMapRef.current,
 
-    // ═══ PHASE 90: Session weakness summary ═══
-    getSessionSummary: () => {
-      try {
-        return postAnswerInsights.generateSessionSummary();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMistakeTrackerData: () => {
-      try {
-        return postAnswerInsights.getMistakeTrackerData();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 94: Milestone coaching ═══
-    getMilestoneCoaching: (qNum) => {
-      try {
-        return postAnswerInsights.getMilestoneCoaching(qNum);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 124: Performance trend tracking ═══
-    getPerformanceTrend: () => {
-      try {
-        return postAnswerInsights.getPerformanceTrend();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 125: Engine stats ═══
-    getEngineStats: () => {
-      try {
-        return postAnswerInsights.getEngineStats();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 140: GTO deviation summary ═══
-    getDeviationSummary: () => {
-      try {
-        return postAnswerInsights.getDeviationSummary();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 143: Auto-adjusted difficulty ═══
-    getAutoAdjustedDifficulty: () => {
-      try {
-        return postAnswerInsights.getAutoAdjustedDifficulty();
-      } catch (e) {
-        return 'standard';
-      }
-    },
-    // ═══ PHASE 144: Concept mastery ═══
-    getConceptMastery: () => {
-      try {
-        return postAnswerInsights.getConceptMastery();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 145: Weakness targets ═══
-    getWeaknessTargets: () => {
-      try {
-        return postAnswerInsights.getWeaknessTargets();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 146: Spaced repetition ═══
-    getSpacedRepetitionDue: () => {
-      try {
-        return postAnswerInsights.getSpacedRepetitionDue();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 148: Optimal play comparison ═══
-    getOptimalPlayComparison: () => {
-      try {
-        return postAnswerInsights.getOptimalPlayComparison();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 149: Detailed session report ═══
-    generateDetailedSessionReport: () => {
-      try {
-        return postAnswerInsights.generateDetailedSessionReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 151: Range grid data ═══
-    generateRangeGridData: (handActions, nodeType) => {
-      try {
-        return postAnswerInsights.generateRangeGridData(handActions, nodeType);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 152: Action heatmap ═══
-    generateActionHeatmap: () => {
-      try {
-        return postAnswerInsights.generateActionHeatmap();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 153: EV graph data ═══
-    getEVGraphData: () => {
-      try {
-        return postAnswerInsights.getEVGraphData();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 158: Aggression factors ═══
-    getAggressionFactors: () => {
-      try {
-        return postAnswerInsights.getAggressionFactors();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 159: Preflop stats ═══
-    getPreflopStats: () => {
-      try {
-        return postAnswerInsights.getPreflopStats();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 160: Positional awareness ═══
-    getPositionalAwarenessScore: () => {
-      try {
-        return postAnswerInsights.getPositionalAwarenessScore();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 178: Streak messages ═══
-    getStreakMessage: (streak) => {
-      try {
-        return postAnswerInsights.getStreakMessage(streak);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 181-183: Quiz generators ═══
-    generateTextureQuiz: (board) => {
-      try {
-        return postAnswerInsights.generateTextureQuiz(board);
-      } catch (e) {
-        return null;
-      }
-    },
-    generateRangeQuiz: (position) => {
-      try {
-        return postAnswerInsights.generateRangeQuiz(position);
-      } catch (e) {
-        return null;
-      }
-    },
-    generatePotOddsQuiz: () => {
-      try {
-        return postAnswerInsights.generatePotOddsQuiz();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 185: Frequency comparison ═══
-    getFrequencyComparison: () => {
-      try {
-        return postAnswerInsights.getFrequencyComparison();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 187: Leak finder ═══
-    generateLeakFinderReport: () => {
-      try {
-        return postAnswerInsights.generateLeakFinderReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 188: Timing analysis ═══
-    getTimingAnalysis: () => {
-      try {
-        return postAnswerInsights.getTimingAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 190: Hand history ═══
-    getHandHistory: (filter) => {
-      try {
-        return filter
-          ? postAnswerInsights.getFilteredHandHistory(filter)
-          : postAnswerInsights.getHandHistory();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 191: Custom drills ═══
-    createCustomDrill: (config) => {
-      try {
-        return postAnswerInsights.createCustomDrill(config);
-      } catch (e) {
-        return null;
-      }
-    },
-    getCustomDrills: () => {
-      try {
-        return postAnswerInsights.getCustomDrills();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 192: Progressive level ═══
-    getProgressiveLevel: () => {
-      try {
-        return postAnswerInsights.getProgressiveLevelDescription();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 196: Thought prompts ═══
-    generateThoughtPrompts: (scenario, heroHand, board) => {
-      try {
-        return postAnswerInsights.generateThoughtPrompts(scenario, heroHand, board);
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 198: Mental game ═══
-    getMentalGameNote: () => {
-      try {
-        return postAnswerInsights.getMentalGameNote();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 200: Engine health ═══
-    getEngineHealth: () => {
-      try {
-        return postAnswerInsights.getEngineHealth();
-      } catch (e) {
-        return null;
-      }
-    },
-    resetSession: () => {
-      try {
-        postAnswerInsights.resetSession();
-      } catch (e) {
-        console.warn('[App] Handled exception:', e?.message || e);
-      }
-    },
-    // ═══ PHASE 203: Board coverage ═══
-    generateBoardCoverageData: (board, heroPos, isPFR) => {
-      try {
-        return postAnswerInsights.generateBoardCoverageData(board, heroPos, isPFR);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 204: Nut combos ═══
-    countNutCombos: (board) => {
-      try {
-        return postAnswerInsights.countNutCombos(board);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 213: Action clusters ═══
-    getActionClusters: () => {
-      try {
-        return postAnswerInsights.getActionClusters();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 214: Tagging ═══
-    tagScenario: (handId, tag) => {
-      try {
-        postAnswerInsights.tagScenario(handId, tag);
-      } catch (e) {
-        console.warn('[App] Handled exception:', e?.message || e);
-      }
-    },
-    getTaggedScenarios: (tag) => {
-      try {
-        return postAnswerInsights.getTaggedScenarios(tag);
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 216: Explanation ratings ═══
-    rateExplanation: (handId, rating, feedback) => {
-      try {
-        postAnswerInsights.rateExplanation(handId, rating, feedback);
-      } catch (e) {
-        console.warn('[App] Handled exception:', e?.message || e);
-      }
-    },
-    // ═══ PHASE 218: Frequency-weighted scoring ═══
-    calculateFrequencyWeightedScore: (chosen, handActions) => {
-      try {
-        return postAnswerInsights.calculateFrequencyWeightedScore(chosen, handActions);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 219: Challenge mode ═══
-    initChallengeMode: (config) => {
-      try {
-        return postAnswerInsights.initChallengeMode(config);
-      } catch (e) {
-        return null;
-      }
-    },
-    recordChallengeAnswer: (isCorrect, timeMs) => {
-      try {
-        return postAnswerInsights.recordChallengeAnswer(isCorrect, timeMs);
-      } catch (e) {
-        return null;
-      }
-    },
-    getChallengeResults: () => {
-      try {
-        return postAnswerInsights.getChallengeResults();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 220: Achievements ═══
-    checkAchievements: () => {
-      try {
-        return postAnswerInsights.checkAchievements();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 221-222: Concept tree & drill recommendations ═══
-    getConceptDependencyTree: () => {
-      try {
-        return postAnswerInsights.getConceptDependencyTree();
-      } catch (e) {
-        return {};
-      }
-    },
-    getRecommendedDrills: () => {
-      try {
-        return postAnswerInsights.getRecommendedDrills();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 224: Frequency balance ═══
-    getExpectedFrequencyBalance: () => {
-      try {
-        return postAnswerInsights.getExpectedFrequencyBalance();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 225: Smart recap ═══
-    generateSmartRecap: (qNum) => {
-      try {
-        return postAnswerInsights.generateSmartRecap(qNum);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 227: Cumulative deviation cost ═══
-    getCumulativeDeviationCost: () => {
-      try {
-        return postAnswerInsights.getCumulativeDeviationCost();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 229: Runout simulation ═══
-    simulateRunouts: (board, handStrength, street) => {
-      try {
-        return postAnswerInsights.simulateRunouts(board, handStrength, street);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 230: 3-bet defense matrix ═══
-    get3BetDefenseMatrix: () => {
-      try {
-        return postAnswerInsights.get3BetDefenseMatrix();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 232: Sizing optimizer ═══
-    recommendBetSizing: (handStrength, street, texture, pot, stack) => {
-      try {
-        return postAnswerInsights.recommendBetSizing(handStrength, street, texture, pot, stack);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 236: Draw equity ═══
-    calculateDrawEquity: (handStrength, street) => {
-      try {
-        return postAnswerInsights.calculateDrawEquity(handStrength, street);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 237: Fold equity ═══
-    calculateFoldEquity: (betSize, potSize) => {
-      try {
-        return postAnswerInsights.calculateFoldEquity(betSize, potSize);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 238: EV calculator ═══
-    calculateActionEV: (action, equity, potSize, betSize, foldEquity) => {
-      try {
-        return postAnswerInsights.calculateActionEV(action, equity, potSize, betSize, foldEquity);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 239: Bluff ratio ═══
-    calculateOptimalBluffRatio: (betSizePct) => {
-      try {
-        return postAnswerInsights.calculateOptimalBluffRatio(betSizePct);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 240: Leaderboard ═══
-    getLeaderboardEntry: () => {
-      try {
-        return postAnswerInsights.getLeaderboardEntry();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 241: Training calendar ═══
-    getTrainingCalendar: () => {
-      try {
-        return postAnswerInsights.getTrainingCalendar();
-      } catch (e) {
-        return {};
-      }
-    },
-    getTrainingStreak: () => {
-      try {
-        return postAnswerInsights.getTrainingStreak();
-      } catch (e) {
-        return 0;
-      }
-    },
-    // ═══ PHASE 244: Board texture classification ═══
-    classifyBoardTexture: (board) => {
-      try {
-        return postAnswerInsights.classifyBoardTexture(board);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 245: Action tree ═══
-    generateActionTree: (handActions, heroHand) => {
-      try {
-        return postAnswerInsights.generateActionTree(handActions, heroHand);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 246: Range vs range ═══
-    getRangeVsRangeEquity: (heroRange, villainRange, boardType) => {
-      try {
-        return postAnswerInsights.getRangeVsRangeEquity(heroRange, villainRange, boardType);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 249: Tilt detection ═══
-    detectTilt: () => {
-      try {
-        return postAnswerInsights.detectTilt();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 250: Training dashboard ═══
-    getTrainingDashboard: () => {
-      try {
-        return postAnswerInsights.getTrainingDashboard();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 251: Structured explanation ═══
-    structuredExplanation,
-    // ═══ PHASE 254: Leak report ═══
-    generateLeakReport: () => {
-      try {
-        return postAnswerInsights.generateLeakReport();
-      } catch (e) {
-        return { leaks: [], summary: '' };
-      }
-    },
-    // ═══ PHASE 255: Session grade ═══
-    getSessionGrade: () => {
-      // 2026-07-19 AUDIT FIX (wave-1 E2E): the review screen graded via TWO
-      // systems at once — this returned postAnswerInsights's internal grade
-      // while other panels graded gtowScore, so one screen showed "C-" and
-      // "D" simultaneously. Single source of truth: grade the GTOW score.
-      try {
-        const score = Number(gtowScoring.gtowScore) || 0;
-        const GRADE_LABELS = {
-          S: 'GTO Master', 'A+': 'Elite', A: 'Excellent', 'B+': 'Strong',
-          B: 'Solid', 'C+': 'Developing', C: 'Learning', D: 'Struggling',
-          F: 'Review Fundamentals',
-        };
-        const g = getScoreGrade(score);
-        return { grade: g, label: GRADE_LABELS[g] || '', color: getScoreColor(score) };
-      } catch (e) {
-        return { grade: '-', label: 'N/A', color: '#64748b' };
-      }
-    },
-    // ═══ PHASE 256: Spot difficulty ═══
-    estimateSpotDifficulty: (frequencies, street, stackDepth, nodeType) => {
-      try {
-        return postAnswerInsights.estimateSpotDifficulty(
-          frequencies,
-          street,
-          stackDepth,
-          nodeType
-        );
-      } catch (e) {
-        return { difficulty: 3, label: 'Intermediate' };
-      }
-    },
-    // ═══ PHASE 257: Improvement velocity ═══
-    getImprovementVelocity: () => {
-      try {
-        return postAnswerInsights.getImprovementVelocity();
-      } catch (e) {
-        return { velocity: 0, trend: 'INSUFFICIENT_DATA' };
-      }
-    },
-    // ═══ PHASE 258: Drill prescription ═══
-    prescribeDrills: () => {
-      try {
-        return postAnswerInsights.prescribeDrills();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 259: Frequency mastery ═══
-    getFrequencyMasteryScore: () => {
-      try {
-        return postAnswerInsights.getFrequencyMasteryScore();
-      } catch (e) {
-        return { score: 0, label: 'No data' };
-      }
-    },
-    // ═══ PHASE 260: Full session report ═══
-    generateSessionReport: () => {
-      try {
-        return postAnswerInsights.generateSessionReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 261-270: Deep coaching intelligence ═══
-    getTeachingPrinciple: (street, nodeType, correctAction, handStrength, texture) => {
-      try {
-        const fromBoundary = postAnswerInsights.getTeachingPrinciple(
-          street,
-          nodeType,
-          correctAction,
-          handStrength,
-          texture
-        );
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        const act = String(correctAction || '').toLowerCase();
-        if (act.includes('fold')) {
-          return {
-            principle: `On the ${st}, disciplined folds preserve stack EV when range equity falls below pot-odds continuation thresholds.`,
-          };
-        }
-        if (act.includes('bet') || act.includes('raise') || act.includes('all')) {
-          return {
-            principle: `Proactive aggression on the ${st} leverages range and nut advantage to deny villain equity and build geometric pot growth.`,
-          };
-        }
-        return {
-          principle: `Pot-control and range protection on the ${st} keep villain's bluffs live while preventing bloated pots out of equilibrium.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getPositionReminder: (heroPosition, street, nodeType) => {
-      try {
-        const fromBoundary = postAnswerInsights.getPositionReminder(heroPosition, street, nodeType);
-        if (fromBoundary) return fromBoundary;
-        const pos = String(heroPosition || '').toUpperCase();
-        if (!pos) return null;
-        const isOOP = pos === 'SB' || pos === 'BB' || pos === 'UTG' || pos === 'EP';
-        return {
-          tip: isOOP
-            ? `Acting from ${pos} requires tighter polarization and higher check frequencies to protect your capped lines.`
-            : `Acting in position from ${pos} grants superior equity realization-utilize positional leverage to pressure capped checks.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getTextureStrategyGuide: (texture, street, heroPosition, villainPosition) => {
-      try {
-        const fromBoundary = postAnswerInsights.getTextureStrategyGuide(
-          texture,
-          street,
-          heroPosition,
-          villainPosition
-        );
-        if (fromBoundary) return fromBoundary;
-        if (!texture) return null;
-        const texStr =
-          typeof texture === 'string'
-            ? texture
-            : [texture.suitTexture, texture.connectTexture].filter(Boolean).join(' ');
-        if (!texStr) return null;
-        const lower = texStr.toLowerCase();
-        return {
-          strategy: lower.includes('monotone') || lower.includes('dynamic') || lower.includes('wet')
-            ? `Dynamic / ${texStr} boards compress range advantage-size down or check more frequently without nut blockers.`
-            : `Static / ${texStr} boards favor the preflop aggressor-employ high-frequency small c-bets to deny raw overcard equity.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getSPRStrategyGuide: (estimatedPot, stackDepth) => {
-      try {
-        const fromBoundary = postAnswerInsights.getSPRStrategyGuide(estimatedPot, stackDepth);
-        if (fromBoundary) return fromBoundary;
-        const pot = Number(estimatedPot) || 6;
-        const stack = Number(stackDepth) || 100;
-        const spr = pot > 0 ? stack / pot : 10;
-        if (!Number.isFinite(spr) || spr <= 0) return null;
-        return {
-          spr,
-          guidance:
-            spr <= 3
-              ? 'Low SPR commitment zone-top pair+ and high-equity draws play for stacks across 1-2 geometric streets.'
-              : spr <= 8
-                ? 'Medium SPR-two-pair+ targets full commitment while single-pair hands require selective pot control.'
-                : 'Deep SPR-nut advantage dominates; avoid over-committing one-pair hands against multi-street polar aggression.',
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getVillainRangeNarration: (street, nodeType, villainActions) => {
-      try {
-        const fromBoundary = postAnswerInsights.getVillainRangeNarration(street, nodeType, villainActions);
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        const nd = String(nodeType || '').toLowerCase();
-        return {
-          narration: nd.includes('3bet')
-            ? `In 3-bet configurations on the ${st}, villain's range is condensed toward broadways, suited aces, and medium-to-high pocket pairs.`
-            : `On the ${st}, villain's continuing range weights suited connectors, pocket pairs, and high-card broadways that interact with board texture.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getMultiStreetPlanningGuide: (
-      street,
-      handStrength,
-      optimalAction,
-      estimatedPot,
-      stackDepth
-    ) => {
-      try {
-        const fromBoundary = postAnswerInsights.getMultiStreetPlanningGuide(
-          street,
-          handStrength,
-          optimalAction,
-          estimatedPot,
-          stackDepth
-        );
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        if (st === 'river') {
-          return {
-            plan: 'Final street decision-evaluate blocker removal against villain’s folding and bluff-catching thresholds.',
-          };
-        }
-        return {
-          plan: `Plan turn/river barrel runouts before acting on the ${st}: identify which rank/suit shifts accelerate aggression vs check-back.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getFrequencyCorrectionPrompt: () => {
-      try {
-        return postAnswerInsights.getFrequencyCorrectionPrompt();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTiltRecoveryAdvice: () => {
-      try {
-        return postAnswerInsights.getTiltRecoveryAdvice();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionPacingAnalysis: () => {
-      try {
-        return postAnswerInsights.getSessionPacingAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    estimateSpotDifficultyEnhanced: (
-      frequencies,
-      street,
-      stackDepth,
-      nodeType,
-      heroPosition,
-      villainPosition,
-      handStrength,
-      texture
-    ) => {
-      try {
-        return postAnswerInsights.estimateSpotDifficultyEnhanced(
-          frequencies,
-          street,
-          stackDepth,
-          nodeType,
-          heroPosition,
-          villainPosition,
-          handStrength,
-          texture
-        );
-      } catch (e) {
-        return { difficulty: 3, label: 'Intermediate' };
-      }
-    },
-    // ═══ PHASE 271-280: Advanced coaching + analytics ═══
-    classifyHandStrength: (handCategory, boardTexture, street) => {
-      try {
-        return postAnswerInsights.classifyHandStrength(handCategory, boardTexture, street);
-      } catch (e) {
-        return null;
-      }
-    },
-    estimateEquityVsRange: (handCategory, street, nodeType, heroPosition, villainPosition) => {
-      try {
-        return postAnswerInsights.estimateEquityVsRange(
-          handCategory,
-          street,
-          nodeType,
-          heroPosition,
-          villainPosition
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getActionEVComparison: (frequencies, correctAction, selectedAction) => {
-      try {
-        return postAnswerInsights.getActionEVComparison(
-          frequencies,
-          correctAction,
-          selectedAction
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getSolverLineComparison: (selectedAction, correctAction, frequencies, street, nodeType) => {
-      try {
-        return postAnswerInsights.getSolverLineComparison(
-          selectedAction,
-          correctAction,
-          frequencies,
-          street,
-          nodeType
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getConceptMasteryReport: () => {
-      try {
-        return postAnswerInsights.getConceptMasteryReport();
-      } catch (e) {
-        return { concepts: [], overallMastery: 0 };
-      }
-    },
-    generateHints: (frequencies, street, nodeType, handCategory, heroPosition, texture) => {
-      try {
-        return postAnswerInsights.generateHints(
-          frequencies,
-          street,
-          nodeType,
-          handCategory,
-          heroPosition,
-          texture
-        );
-      } catch (e) {
-        return { hints: [], currentLevel: 0, maxLevel: 0 };
-      }
-    },
-    getRunoutImpactPreview: (handCategory, street, correctAction, boardTexture) => {
-      try {
-        return postAnswerInsights.getRunoutImpactPreview(
-          handCategory,
-          street,
-          correctAction,
-          boardTexture
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getMixedFrequencyDrillData: () => {
-      try {
-        return postAnswerInsights.getMixedFrequencyDrillData();
-      } catch (e) {
-        return { mixedSpots: [], needsPractice: false };
-      }
-    },
-    getHandCategoryBreakdown: () => {
-      try {
-        return postAnswerInsights.getHandCategoryBreakdown();
-      } catch (e) {
-        return { categories: [] };
-      }
-    },
-    getSessionComparison: (previousSessionData) => {
-      try {
-        return postAnswerInsights.getSessionComparison(previousSessionData);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 281-290: Advanced analytics + coaching ═══
-    getPreDecisionPreview: (handCategory, street, nodeType, heroPosition, frequencies) => {
-      try {
-        return postAnswerInsights.getPreDecisionPreview(
-          handCategory,
-          street,
-          nodeType,
-          heroPosition,
-          frequencies
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getRunningActionFrequencies: () => {
-      try {
-        return postAnswerInsights.getRunningActionFrequencies();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMistakeClusters: () => {
-      try {
-        return postAnswerInsights.getMistakeClusters();
-      } catch (e) {
-        return { clusters: [], totalMistakes: 0 };
-      }
-    },
-    getBoardCoverageAnalysis: () => {
-      try {
-        return postAnswerInsights.getBoardCoverageAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBluffToValueRatio: () => {
-      try {
-        return postAnswerInsights.getBluffToValueRatio();
-      } catch (e) {
-        return null;
-      }
-    },
-    getEVLossHeatmap: () => {
-      try {
-        return postAnswerInsights.getEVLossHeatmap();
-      } catch (e) {
-        return null;
-      }
-    },
-    getQuickFireReviewCards: () => {
-      try {
-        return postAnswerInsights.getQuickFireReviewCards();
-      } catch (e) {
-        return [];
-      }
-    },
-    generateFrequencyQuizQuestion: () => {
-      try {
-        return postAnswerInsights.generateFrequencyQuizQuestion();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPositionLeaderboard: () => {
-      try {
-        return postAnswerInsights.getPositionLeaderboard();
-      } catch (e) {
-        return null;
-      }
-    },
-    generateCoachingSummary: () => {
-      try {
-        return postAnswerInsights.generateCoachingSummary();
-      } catch (e) {
-        return { summary: '', tips: [] };
-      }
-    },
+    // Memoized/static session report helpers (replaces 159 dead unmemoized wrappers)
+    getSessionGrade,
+    getComprehensiveSessionReport: NOOP_INSIGHT,
+    getSessionSummaryCard: NOOP_INSIGHT,
+    getEndgameReport: NOOP_INSIGHT,
 
-    // Phase 291-300: Advanced Training Intelligence II
-    getStreakAnalysis: () => {
-      try {
-        return postAnswerInsights.getStreakAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTimePressureAnalysis: () => {
-      try {
-        return postAnswerInsights.getTimePressureAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getRangeConstructionDrill: (position, nodeType) => {
-      try {
-        const fromBoundary = postAnswerInsights.getRangeConstructionDrill(position, nodeType);
-        if (fromBoundary) return fromBoundary;
-        const pos = String(position || 'CO').toUpperCase();
-        const is3Bet = String(nodeType || '').toLowerCase().includes('3bet');
-        return {
-          tip: is3Bet
-            ? `From ${pos} in 3-bet nodes, construct a balanced linear-or-polar range anchored around suited wheel/broadway blockers.`
-            : `Opening and continuing from ${pos} favors suited connectivity and high-card blockers that retain playability across runouts.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getExploitativeAdjustments: () => {
-      try {
-        return postAnswerInsights.getExploitativeAdjustments();
-      } catch (e) {
-        return null;
-      }
-    },
-    getICMPressureAnalysis: (stackSize, avgStack, playersLeft, payoutSpots) => {
-      try {
-        return postAnswerInsights.getICMPressureAnalysis(
-          stackSize,
-          avgStack,
-          playersLeft,
-          payoutSpots
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getMultiGameTypeStats: () => {
-      try {
-        return postAnswerInsights.getMultiGameTypeStats();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBettingSizeAnalysis: () => {
-      try {
-        return postAnswerInsights.getBettingSizeAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getHandReadingDrill: (street, villainActions) => {
-      try {
-        const fromBoundary = postAnswerInsights.getHandReadingDrill(street, villainActions);
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        return {
-          keyPrinciple: `Narrow villain's ${st} range by discounting combinations that would have taken a different sizing or line on earlier actions.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getVarianceSimulator: (winRate, sampleSize) => {
-      try {
-        return postAnswerInsights.getVarianceSimulator(winRate, sampleSize);
-      } catch (e) {
-        return null;
-      }
-    },
-    getPerformanceTrendAnalysis: () => {
-      try {
-        return postAnswerInsights.getPerformanceTrendAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 301-310: Advanced Training Intelligence III
-    getOptimalLineNarration: (
-      correctAction,
-      frequencies,
-      street,
-      nodeType,
-      heroPosition,
-      handCategory
-    ) => {
-      try {
-        const fromBoundary = postAnswerInsights.getOptimalLineNarration(
-          correctAction,
-          frequencies,
-          street,
-          nodeType,
-          heroPosition,
-          handCategory
-        );
-        if (fromBoundary) return fromBoundary;
-        if (!correctAction) return null;
-        const st = String(street || 'flop').toLowerCase();
-        const pos = heroPosition ? ` from ${heroPosition}` : '';
-        return {
-          narration: `GTO equilibrium selects ${correctAction}${pos} on the ${st} to maximize EV across all range combinations.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getStreetTransitionAnalysis: () => {
-      try {
-        return postAnswerInsights.getStreetTransitionAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getDefenseFrequencyCheck: () => {
-      try {
-        return postAnswerInsights.getDefenseFrequencyCheck();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPolarizationIndex: () => {
-      try {
-        return postAnswerInsights.getPolarizationIndex();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMistakeRecoveryRate: () => {
-      try {
-        return postAnswerInsights.getMistakeRecoveryRate();
-      } catch (e) {
-        return null;
-      }
-    },
-    getConceptQuiz: () => {
-      try {
-        return postAnswerInsights.getConceptQuiz();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionMilestones: () => {
-      try {
-        return postAnswerInsights.getSessionMilestones();
-      } catch (e) {
-        return [];
-      }
-    },
-    getAdaptiveDrillRecommendation: () => {
-      try {
-        return postAnswerInsights.getAdaptiveDrillRecommendation();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCriticalHandHighlights: () => {
-      try {
-        return postAnswerInsights.getCriticalHandHighlights();
-      } catch (e) {
-        return null;
-      }
-    },
-    getComprehensiveSessionReport: () => {
-      try {
-        return postAnswerInsights.getComprehensiveSessionReport();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 311-320: Training Edge Features
-    getNodeTypeBreakdown: () => {
-      try {
-        return postAnswerInsights.getNodeTypeBreakdown();
-      } catch (e) {
-        return null;
-      }
-    },
-    getActionTimeline: () => {
-      try {
-        return postAnswerInsights.getActionTimeline();
-      } catch (e) {
-        return null;
-      }
-    },
-    getStreetSpecificLeaks: () => {
-      try {
-        return postAnswerInsights.getStreetSpecificLeaks();
-      } catch (e) {
-        return null;
-      }
-    },
-    getOverbetAnalysis: () => {
-      try {
-        return postAnswerInsights.getOverbetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCheckRaiseAnalysis: () => {
-      try {
-        return postAnswerInsights.getCheckRaiseAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getCBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPositionPairAnalysis: () => {
-      try {
-        return postAnswerInsights.getPositionPairAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getFrequencyConvergenceTracker: () => {
-      try {
-        return postAnswerInsights.getFrequencyConvergenceTracker();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSmartSessionLength: () => {
-      try {
-        return postAnswerInsights.getSmartSessionLength();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTrainingPlan: () => {
-      try {
-        return postAnswerInsights.getTrainingPlan();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 321-330: Polish & Competitive Edge
-    getHandStrengthDistribution: () => {
-      try {
-        return postAnswerInsights.getHandStrengthDistribution();
-      } catch (e) {
-        return null;
-      }
-    },
-    getAggressionProfile: () => {
-      try {
-        return postAnswerInsights.getAggressionProfile();
-      } catch (e) {
-        return null;
-      }
-    },
-    getWinRateByHandCategory: () => {
-      try {
-        return postAnswerInsights.getWinRateByHandCategory();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTightLooseProfile: () => {
-      try {
-        return postAnswerInsights.getTightLooseProfile();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBluffSpotAnalysis: () => {
-      try {
-        return postAnswerInsights.getBluffSpotAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getValueBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getValueBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionSummaryCard: () => {
-      try {
-        return postAnswerInsights.getSessionSummaryCard();
-      } catch (e) {
-        return null;
-      }
-    },
-    getDifficultyProgression: () => {
-      try {
-        return postAnswerInsights.getDifficultyProgression();
-      } catch (e) {
-        return null;
-      }
-    },
-    getWeaknessHeatmap: () => {
-      try {
-        return postAnswerInsights.getWeaknessHeatmap();
-      } catch (e) {
-        return null;
-      }
-    },
-    getGTOComplianceScore: () => {
-      try {
-        return postAnswerInsights.getGTOComplianceScore();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 331-340: Ultimate Training Intelligence
-    getRangeBalanceScore: () => {
-      try {
-        return postAnswerInsights.getRangeBalanceScore();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCheckBackAnalysis: () => {
-      try {
-        return postAnswerInsights.getCheckBackAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getDonkBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getDonkBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMultiWayPotAnalysis: () => {
-      try {
-        return postAnswerInsights.getMultiWayPotAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getThinValueFrequency: () => {
-      try {
-        return postAnswerInsights.getThinValueFrequency();
-      } catch (e) {
-        return null;
-      }
-    },
-    getProtectionBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getProtectionBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getShowdownAnalysis: () => {
-      try {
-        return postAnswerInsights.getShowdownAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getRiverDecisionQuality: () => {
-      try {
-        return postAnswerInsights.getRiverDecisionQuality();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPreFlopLeaks: () => {
-      try {
-        return postAnswerInsights.getPreFlopLeaks();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionProgressionChart: () => {
-      try {
-        return postAnswerInsights.getSessionProgressionChart();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 341-350: Mastery & Deep Analysis
-    getEquityRealizationAnalysis: () => {
-      try {
-        return postAnswerInsights.getEquityRealizationAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPotControlAnalysis: () => {
-      try {
-        return postAnswerInsights.getPotControlAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBoardTextureQuiz: () => {
-      try {
-        return postAnswerInsights.getBoardTextureQuiz();
-      } catch (e) {
-        return null;
-      }
-    },
-    getStackDepthStrategy: (effectiveStack) => {
-      try {
-        return postAnswerInsights.getStackDepthStrategy(effectiveStack);
-      } catch (e) {
-        return null;
-      }
-    },
-    getMixedStrategyAccuracy: () => {
-      try {
-        return postAnswerInsights.getMixedStrategyAccuracy();
-      } catch (e) {
-        return null;
-      }
-    },
-    getEndgameReport: () => {
-      try {
-        return postAnswerInsights.getEndgameReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPlaystyleEvolution: () => {
-      try {
-        return postAnswerInsights.getPlaystyleEvolution();
-      } catch (e) {
-        return null;
-      }
-    },
-    getKeyConceptReminders: (street, nodeType, heroPosition) => {
-      try {
-        return postAnswerInsights.getKeyConceptReminders(street, nodeType, heroPosition);
-      } catch (e) {
-        return null;
-      }
-    },
-    getNextSessionPrep: () => {
-      try {
-        return postAnswerInsights.getNextSessionPrep();
-      } catch (e) {
-        return null;
-      }
-    },
-    getUltimatePlayerRating: () => {
-      try {
-        return postAnswerInsights.getUltimatePlayerRating();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 356: Post-session game tree. Until it has an authenticated report
-    // endpoint this compatibility callback returns no browser-authored tree.
-    buildDetailedGameTree: (spotData, heroHand, heroPosition, villainPosition, street) => {
-      try {
-        return postAnswerInsights.buildDetailedGameTree(
-          spotData,
-          heroHand,
-          heroPosition,
-          villainPosition,
-          street
-        );
-      } catch (e) {
-        return null;
-      }
-    },
+    // PvP Blitz Match state
+    pvpMatchCode,
+    pvpShotClockSec,
+    pvpMatchSettlement,
 
     // Actions
     submitAnswer,
+    loadLinkedNodeInline,
     nextQuestion,
     retryAnswerPersistence,
     retryTransition: nextQuestion,

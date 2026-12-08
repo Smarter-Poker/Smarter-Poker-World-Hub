@@ -12,6 +12,7 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'The World Hub Is The Command Center For Smarter Poker, A Free Online Poker Platform From Smarter Software Inc. Every Product Below Opens From Here: GTO Training, Private Poker Clubs, A Live Poker Room Directory, Home Games, A Bankroll Manager And The Community Feed. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.',
     links: [
+      { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Beginner-To-Winner Poker Course With The Playable Felt Lab.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Private Online Poker Clubs With Chips, Tournaments And Hand Histories.' },
       { name: 'Club Commander', href: '/hub/commander', text: 'Live Poker Room Waitlists, Tournament Clocks And Seat Alerts.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Hand Analysis.' },
@@ -62,6 +63,7 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'GTO Training Is The Smarter Poker Practice Room. Play Over 100 Scenario Games Graded By The Server, Read Back Where A Decision Left Value Behind, Take The Daily Hand Challenge, And Upload Real Hand Histories For Review. The First Three Levels Of Each Game Are Free; Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
     links: [
+      { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Curriculum With 10 Skill Labs And The Playable Felt Lab.' },
       { name: 'Jarvis Training Insights', href: '/hub/training/jarvis', text: 'A Priority Leak Curriculum Ranked By EV Loss From Your Recorded Sessions.' },
       { name: 'Hand History Upload', href: '/hub/training/hand-history-upload', text: 'Bring Real Sessions In And Have Them Read For Leaks.' },
       { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Audited PioSOLVER Flop Solutions With Action Frequencies And Hand-Class EV.' },
@@ -87,6 +89,19 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Poker Glossary', href: '/glossary', text: 'Plain Definitions For The Terms Used Across The Site.' },
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Quiz Games On Rules, Odds And History, With Leaderboards.' },
       { name: 'Poker Strategy Lessons', href: '/learn', text: 'Forty Free Lessons That Answer The Question Before The Drill.' },
+    ],
+  },
+  'poker-academy': {
+    heading: 'About The Zero-To-Hero Poker Academy',
+    lead:
+      'Zero-To-Hero Poker Academy Is The Always-Free Interactive Poker Course On Smarter Poker, Taking Anyone From Complete Beginner To Confident Table Regular With Zero Paywalls And Zero Credit Card Required. Study 100 Plain-English Micro-Lessons Across 5 Phases And 20 Courses, Drill 10 Hands-On Skill Labs Plus The Playable 6-Max Felt Lab Table Using Play Credits Only, Search 120+ Bilingual English And Spanish Lingo Terms, And Earn A Publicly Verifiable Graduation Diploma.',
+    links: [
+      { name: 'The Felt Lab Practice Table', href: '/hub/training/academy/felt-lab', text: 'Playable 6-Max Texas Holdem Coaching Table Using Free Play Credits Only.' },
+      { name: 'Course 1.1: Welcome To The Poker Table', href: '/hub/training/academy/phase-1/course-1-1', text: 'Seats, Blinds, Streets, And Your Very First Hand Of Texas Holdem.' },
+      { name: 'Course 2.1: Table Talk And Poker Lingo', href: '/hub/training/academy/phase-2/course-2-1', text: 'Decode 120+ Bilingual English And Spanish Live Table Phrases.' },
+      { name: 'Course 3.4: Pot Odds And Equity Made Easy', href: '/hub/training/academy/phase-3/course-3-4', text: 'Turn Rule Of 4 And 2 Into Fast Profitable Calling Decisions.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'Advance Into 107 Server-Graded GTO Scenario Games After Graduation.' },
+      { name: 'Poker Strategy Lessons', href: '/learn', text: 'Forty Free Reference Lessons With Solver Charts Inline.' },
     ],
   },
   'bankroll-manager': {
@@ -510,7 +525,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-pvp': {
     heading: 'About Head To Head',
     lead:
-      'Head To Head Puts Two Players On The Same Twenty Questions With A Diamond Stake Selected Before Search. The Server Shows The Exact Stake, Rake And Possible Return Before Entry, Tries To Find A Human First, And May Seat A Disclosed Smarter Horse After The Stored Twenty To Forty Five Second Window. Ties And Cancelled Searches Return Diamonds Under The Published Rules.',
+      'Head To Head Puts Two Players On The Same Twenty Questions With A Diamond Stake Selected Before Search. The Server Shows The Exact Stake, Rake And Possible Return Before Entry, Tries To Find A Human First, And May Seat A House Player, An AI Opponent Run By Smarter.Poker, After The Stored Twenty To Forty Five Second Window. Ties And Cancelled Searches Return Diamonds Under The Published Rules.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Leaderboard', href: '/hub/trivia/leaderboard', text: 'Who Is Winning Matches Today, This Week And All Time.' },
@@ -519,7 +534,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-tournaments': {
     heading: 'About Trivia Tournaments',
     lead:
-      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Humans And Disclosed Smarter Horses Advance Through Server Timed Head To Head Rounds, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Order. Results, Refunds And Diamond References Remain Available After The Event.',
+      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Every Entrant Advances Through Server Timed Head To Head Rounds, And House Players Fill Any Open Seats So The Bracket Is Always Full, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Order. Results, Refunds And Diamond References Remain Available After The Event.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Live Poker Series And Festivals By Date.' },
@@ -938,6 +953,26 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Guided Coach Mode', href: '/hub/training/coach-mode', text: 'Six Guided Strategy Lessons, Each With A Practice Quiz.' },
       { name: 'Poker Strategy Syllabus', href: '/learn', text: 'Forty Free Written Strategy Lessons.' },
       { name: 'Position Mastery Heatmap', href: '/hub/training/position-mastery', text: 'Check Your Seat-By-Seat Accuracy Across The Table.' },
+    ],
+  },
+  'training-diagnostic': {
+    heading: 'About The GTO Skill Diagnostic And 14-Day Study Plan',
+    lead:
+      'The GTO Skill Diagnostic Calibrates Your Poker Strategy Across Five Core Solver Pillars Using Audited PioSOLVER 3.8.0 Postflop Solutions And Converged Nash Equilibrium Spots, Computes A Real BB/100 EV-Loss Leak Index By Seat Position And Street Directly From Your Verified Training History, And Generates A Focused 14-Day Personalized Study Plan. Free Skill Assessment.',
+    links: [
+      { name: 'GTO Training Hub', href: '/hub/training', text: 'Launch Verified Solver And Nash Training Games.' },
+      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Inspect Audited PioSOLVER Postflop Matrices And Hand-Class EV.' },
+      { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'Review Measured Positional And Street Accuracy.' },
+    ],
+  },
+  'training-spot-lab': {
+    heading: 'About The GTO Spot Lab, Node-Lock Diff, And Texture Aggregate',
+    lead:
+      'The GTO Spot Lab Compares Audited PioSOLVER 3.8.0 Equilibrium Frequencies Against Five Exploitative Node-Locked Pool Archetypes Side By Side, Aggregates C-Bet And Check Strategies Across Dry, Wet, Monotone, And Paired Board Textures, And Includes An Interactive 13x13 Range Painting And Indifferent Combo Study Drill. Free Solver Study Lab.',
+    links: [
+      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Browse Validated PioSOLVER Postflop Matrices.' },
+      { name: 'Custom Solve Studio', href: '/hub/training/custom-solve', text: 'Inspect Audited Matrices Or Queue On-Demand PioSOLVER 3.8.0 Solves.' },
+      { name: 'GTO Training Hub', href: '/hub/training', text: 'Return To Server-Graded Training Drills.' },
     ],
   },
   'training-spot-trainer': {
@@ -1360,6 +1395,36 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Club Commander Software', href: '/features/club-commander', text: 'Venue Waitlists, Tournament Clocks And Player Tools For Card Rooms.' },
     ],
   },
+  'poker-rooms': {
+    heading: 'About The Smarter.Poker Live Poker Rooms Directory & Travel Hub',
+    lead:
+      'The Smarter.Poker Live Poker Rooms Hub Brings Together Verified US State Legality & Tax Guides, 12 Major Regional Market Guides, 10 North American Airport And Border Travel Corridors, 6 Game-Format Directories, 10 International Poker Destinations, And Direct Links Into Live Cash Game And Daily Tournament Schedules.',
+    metrics: [
+      { label: 'Listed US Cardrooms', get value() { return `${currentRoomLabel()} Listed Rooms`; } },
+      { label: 'Regulatory Coverage', value: '51 US Jurisdictions & 10 Global Hubs' },
+      { label: 'Live Schedule Feeds', value: `${WEEKLY_TOURNAMENT_LABEL} Weekly Tournaments` },
+    ],
+    links: [
+      { name: 'Poker Near Me Live Lobby', href: '/hub/poker-near-me/lobby', text: 'Search Listed Rooms, Live Cash Games And Daily Tournaments Near You.' },
+      { name: 'Major Poker Series Calendar', href: '/hub/poker-series', text: 'Browse Upcoming Live Tournament Festivals, Main Events And Schedules.' },
+      { name: 'Daily Poker Tournaments', href: '/hub/daily-tournaments', text: 'Filter Tonight And Weekend Schedules By Buy-In, Game And Guarantee.' },
+    ],
+  },
+  'poker-series-guides': {
+    heading: 'About The Major Poker Series & Tour Strategy Guides Hub',
+    lead:
+      'The Smarter.Poker Major Series Strategy Guides Compare Blind Structures, Starting Stack Depth, Late-Registration Windows, Satellite Formats, Field Sizes, And Bankroll Requirements Across 10 Flagship North American Poker Festivals Including WSOP, WPT, WSOP Circuit, MSPT, RunGood, Wynn, Venetian, Borgata, SHRPO, And Texas Championships, Connecting Every Guide Directly To Live Schedules, Daily Tournaments, And Listed Cardrooms.',
+    metrics: [
+      { label: 'Flagship Festivals', value: '10 Major Series Guides' },
+      { label: 'Connected Directory', get value() { return `${currentRoomLabel()} Listed Rooms`; } },
+      { label: 'Schedule Coverage', value: `${WEEKLY_TOURNAMENT_LABEL} Weekly Tournaments` },
+    ],
+    links: [
+      { name: 'Live Poker Series Calendar', href: '/hub/poker-series', text: 'Track Upcoming Live Festivals, Main Events And Guaranteed Prize Pools.' },
+      { name: 'Daily Poker Tournaments', href: '/hub/daily-tournaments', text: 'Browse Daily Schedules And Satellites Across Listed US Cardrooms.' },
+      { name: 'Poker Near Me Live Lobby', href: '/hub/poker-near-me/lobby', text: 'Explore Live Cash Action, Waitlists And Rooms Near Every Host Venue.' },
+    ],
+  },
   'poker-rooms-corridors': {
     heading: 'About The 10 Major Airport, Interstate And Cross-Border Live Poker Travel Corridors',
     lead:
@@ -1501,6 +1566,8 @@ const PATH_ALIAS_ENTRIES = [
   ['/authors', 'authors-index'],
   ['authors', 'authors-index'],
   ['/compare/decision-matrix', 'compare-decision-matrix'],
+  ['/poker-rooms', 'poker-rooms'],
+  ['/poker-series/guides', 'poker-series-guides'],
   ['/poker-rooms/corridors', 'poker-rooms-corridors'],
   ['/poker-rooms/by-game', 'poker-rooms-by-game'],
   ['/poker-rooms/security-and-disputes-guide', 'poker-rooms-security-and-disputes-guide'],

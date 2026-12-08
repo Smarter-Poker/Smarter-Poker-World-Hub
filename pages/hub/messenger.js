@@ -6,6 +6,8 @@
  */
 
 import Head from 'next/head';
+import { invoiceQuestionHref } from '../../src/lib/invoiceDisplay.mjs';
+import { toggleMessageReaction } from '../../src/lib/messengerReactions.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
@@ -34,7 +36,7 @@ import { HubErrorBoundary } from '../../src/components/ui/HubErrorBoundary';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import { messengerPreferences } from '../../src/services/preferences-service';
 
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 // The plain submission form for every account; the configured bug report
 // recipient also gets the incoming reports and their unread badge here.
 const BugReportInboxWidget = dynamic(() => import('../../src/components/messenger/BugReportInboxWidget'), { ssr: false });
@@ -57,7 +59,8 @@ import { dockFailureText } from '../../src/components/messenger/dock/dockState.m
 // God-Mode Stack
 import { useMessengerStore } from '../../src/stores/messengerStore';
 import { useOneSignal } from '../../src/contexts/OneSignalContext';
-import { useUnreadCount } from '../../src/hooks/useUnreadCount';
+import { useUnreadCount, UNREAD_IDLE_AFTER_MS } from '../../src/hooks/useUnreadCount';
+import { announceMessengerActivity } from '../../src/lib/messenger/refreshGate.mjs';
 import { useCall } from '../../src/components/calls/CallProvider';
 import { isOnline } from '../../src/utils/authGuard';
 import { usePresence, refreshPresence } from '../../src/hooks/usePresence';
@@ -67,7 +70,7 @@ import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 import NoticeBoard from '../../src/components/messenger/NoticeBoard';
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
-import InvoicePaymentsPanel from '../../src/components/messenger/InvoicePaymentsPanel';
+import InvoicesFolder from '../../src/components/messenger/InvoicesFolder';
 import StatementsPanel from '../../src/components/messenger/StatementsPanel';
 import AccountingConversationIntroduction from '../../src/components/messenger/AccountingConversationIntroduction';
 import { getTheme } from '../../src/components/messenger/MessengerTheme';
@@ -75,6 +78,7 @@ import { encodeMessageMedia, extractSharedThreadMedia, formatReplyQuote, isStruc
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../src/lib/messenger/mediaUpload';
 import MediaViewer from '../../src/components/messenger/MediaViewer';
 import { messengerPreviewText } from '../../src/lib/messengerPreview.mjs';
+import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../src/lib/messengerDisplayName.mjs';
 
 // Default light theme (overridden at component level)
 let C = getTheme(false);
@@ -329,6 +333,11 @@ function MessengerPage() {
     const { ownedPages, switchToPersonal, switchToClub } = useActiveIdentity();
     const [clubAccess, setClubAccess] = useState({ userId: null, clubs: [] });
     const [workspaceSelection, setWorkspaceSelection] = useState({ clubId: null, folder: 'messages' });
+    // The combined inbox folds an issuer's per-club invoice threads into one
+    // row; a read from it reads them all (see /api/messenger/mark-read).
+    const combinedInboxRef = useRef(true);
+    combinedInboxRef.current = !workspaceSelection.clubId;
+    const [markingAllRead, setMarkingAllRead] = useState(false);
     const [inboxError, setInboxError] = useState(null);
     const [pendingConversationId, setPendingConversationId] = useState(null);
     const clubDrawerOpen = !!workspaceSelection.clubId;
@@ -626,6 +635,7 @@ function MessengerPage() {
     // Global unread count for header badge - refresh after reading messages
     const { refreshUnread, messengerUnread } = useUnreadCount();
     const [workspaceUnread, setWorkspaceUnread] = useState(null);
+    const loadedWorkspaceUnreadRef = useRef({ key: null, byConv: new Map(), counts: null, noticeBoardUnread: null });
     const [incomingRead, setIncomingRead] = useState(null);
     // Owner rule 2026-10-24: a message notification must put that thread at
     // the top right away. The header snapshot updates on the notification's
@@ -742,6 +752,7 @@ function MessengerPage() {
         historyWindowRef.current = { conversationId: null, hasNewer: false };
         pendingScrollRef.current = null;
         lastVisibleReadRef.current = null;
+        loadedWorkspaceUnreadRef.current = { key: null, byConv: new Map(), counts: null, noticeBoardUnread: null };
         setReplyToMessage(null);
         if (user?.id) { setLoading(true); loadConversationsRef.current?.(user.id); }
     }, [workspaceKey]);
@@ -766,8 +777,24 @@ function MessengerPage() {
                 }
             }
         };
-        const onVisibility = () => {
-            if (document.visibilityState === 'visible' && isOnline()) goOnline();
+        // visibilitychange and focus arrive together on a tab return; one
+        // reload serves both (each was a forced inbox read). Only wake on
+        // focus when returning from an actually hidden tab so Alt-Tab while
+        // the tab stayed visible never fires a 35-query inbox refresh.
+        let lastWakeAt = 0;
+        let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        const onVisibility = (event) => {
+            if (document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            if (document.visibilityState !== 'visible' || !isOnline()) return;
+            if (event?.type === 'focus' && !wasHidden) return;
+            wasHidden = false;
+            const now = Date.now();
+            if (now - lastWakeAt < 1000) return;
+            lastWakeAt = now;
+            goOnline();
         };
         const goOffline = () => setConnectionStatus('disconnected');
         const stopUnreadSync = listenBroadcast('smarter_poker_unread_sync', msg => {
@@ -867,6 +894,7 @@ function MessengerPage() {
     const lastHandledUid = useRef(null);
     const [composeFocus, setComposeFocus] = useState(false);
     const deepLinkDraftRef = useRef(null);
+    const [questionChoices, setQuestionChoices] = useState(null);
     useEffect(() => {
         if (!user?.id) return;
         const { compose, uid } = router.query;
@@ -918,13 +946,21 @@ function MessengerPage() {
             const token = getAccessToken();
             const response = await authedFetch('/api/messenger/get-conversations', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ workspace: 'resolve', conversationId }),
+                body: JSON.stringify(controls.invoiceId ? { workspace: 'invoice-question', invoiceId: controls.invoiceId, conversationId } : { workspace: 'resolve', conversationId }),
             });
             const result = await response.json();
             if (workspaceRef.current !== requestScope || controls.isCurrent?.() === false) return;
-            if (!response.ok || !result.success || result.conversation?.id !== conversationId
+            if (controls.invoiceId && response.ok && result.success && result.question?.invoiceId === controls.invoiceId
+                && Array.isArray(result.question.choices) && result.question.choices.length > 1) {
+                controls.onResolved?.();
+                setQuestionChoices({ actor: accountId, ...result.question });
+                return;
+            }
+            const target = result.conversation?.id;
+            if (!response.ok || !result.success || !target || (conversationId && target !== conversationId)
+                || (controls.invoiceId && (result.question?.invoiceId !== controls.invoiceId || !result.question.text || !result.question.messageId))
                 || !Array.isArray(result.clubs) || !Array.isArray(result.conversations)
-                || !result.conversations.some(conversation => conversation.id === conversationId)
+                || !result.conversations.some(conversation => conversation.id === target)
                 || !['messages', 'invoices'].includes(result.folder)) {
                 throw new Error(result.error || 'Conversation Unavailable');
             }
@@ -933,16 +969,30 @@ function MessengerPage() {
             setWorkspaceSelection({ clubId: result.clubId, folder: result.folder });
             setConversations(result.conversations);
             setPendingConversationId(result.conversation.id);
-            if (draftText) deepLinkDraftRef.current = { actorId: accountId, conversationId, text: draftText.slice(0, 2000) };
+            if (controls.invoiceId) {
+                setQuestionChoices(null);
+                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
+                explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
+            } else if (draftText) deepLinkDraftRef.current = { actorId: accountId, conversationId, text: draftText.slice(0, 2000) };
         } catch (error) {
-            if (workspaceRef.current === requestScope && controls.isCurrent?.() !== false) setToast({ type: 'error', message: error.message });
+            if (workspaceRef.current === requestScope && controls.isCurrent?.() !== false) {
+                if (controls.invoiceId) setQuestionChoices({ actor: accountId, invoiceId: controls.invoiceId, error: error.message });
+                else setToast({ type: 'error', message: error.message });
+            }
         }
     };
     useMessengerConversationLink({
-        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation, draft: router.query.draft,
+        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation, draft: router.query.draft, invoiceId: router.query.askInvoice,
         resolve: (...args) => resolveConversationRef.current(...args),
     });
     const lastHandledConvLink = useRef(null);
+    // ?recipientId=...&suggest=... (Club Arena's Add Chips, owner 2026-12-05):
+    // the suggested message waits as ghost writing in that person's thread.
+    const linkSuggestion = useMemo(() => {
+        const { recipientId, suggest } = router.query;
+        if (typeof recipientId !== 'string' || typeof suggest !== 'string' || !suggest.trim()) return null;
+        return { recipientId, text: suggest.trim().slice(0, 200) };
+    }, [router.query]);
     useEffect(() => {
         if (!user?.id) return;
         const { conversation, recipientId } = router.query;
@@ -966,6 +1016,7 @@ function MessengerPage() {
         const url = new URL(window.location.href);
         url.searchParams.delete('conversation');
         url.searchParams.delete('draft');
+        url.searchParams.delete('askInvoice');
         window.history.replaceState(null, '', url.pathname + url.search);
     }, [pendingConversationId, conversations, workspaceKey]);
 
@@ -1196,8 +1247,40 @@ function MessengerPage() {
     // Refresh the same authorized workspace used for initial loading.
     useEffect(() => {
         if (!user?.id) return;
-        const timer = setInterval(() => loadConversationsRef.current?.(user.id), 30000);
-        return () => clearInterval(timer);
+        // Hidden tabs skip the poll (2026-12-05), and tabs idle > 10 minutes
+        // pause polling until the next user input (matching useUnreadCount).
+        const inputEvents = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+        let lastInputAt = Date.now();
+        let missedWhileIdle = false;
+        const pollTick = () => {
+            if (document.visibilityState === 'hidden') return;
+            if (Date.now() - lastInputAt > UNREAD_IDLE_AFTER_MS) {
+                missedWhileIdle = true;
+                return;
+            }
+            loadConversationsRef.current?.(user.id);
+        };
+        const onInput = () => {
+            lastInputAt = Date.now();
+            if (missedWhileIdle) {
+                missedWhileIdle = false;
+                pollTick();
+            }
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+                lastInputAt = Date.now();
+                missedWhileIdle = false;
+            }
+        };
+        const timer = setInterval(pollTick, 30000);
+        document.addEventListener('visibilitychange', onVisible);
+        for (const type of inputEvents) window.addEventListener(type, onInput, { passive: true });
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisible);
+            for (const type of inputEvents) window.removeEventListener(type, onInput);
+        };
     }, [workspaceKey]);
 
     // Load this account's block list once, so the conversation menu can offer
@@ -1561,9 +1644,30 @@ function MessengerPage() {
             const result = await resp.json();
             if (!current()) return;
             if (!resp.ok || !result.success || !Array.isArray(result.conversations)) throw new Error(result.error || 'Inbox Unavailable');
-            const previous = new Map(conversationsRef.current.map(c => [c.id, c.unreadCount]));
-            if (result.conversations.some(c => previous.has(c.id) && c.unreadCount > previous.get(c.id) && c.id !== activeConversationRef.current?.id)) {
+            const prevSnapshot = loadedWorkspaceUnreadRef.current;
+            const hadPreviousForWorkspace = prevSnapshot.key === requestKey;
+            const previous = prevSnapshot.byConv;
+            if (hadPreviousForWorkspace && result.conversations.some(c => (c.unreadCount || 0) > (previous.get(c.id) || 0) && c.id !== activeConversationRef.current?.id)) {
                 if (preferencesRef.current.messageSounds !== false) playMessageSound();
+            }
+            const nextByConv = new Map(result.conversations.map(c => [c.id, Number(c.unreadCount) || 0]));
+            const convUnreadChanged = hadPreviousForWorkspace && (
+                [...nextByConv.entries()].some(([id, cnt]) => (previous.get(id) || 0) !== cnt)
+                || [...previous.entries()].some(([id, cnt]) => !nextByConv.has(id) && cnt > 0)
+            );
+            const countsChanged = hadPreviousForWorkspace && (
+                Number(result.unreadCounts?.messages || 0) !== Number(prevSnapshot.counts?.messages || 0)
+                || Number(result.unreadCounts?.invoices || 0) !== Number(prevSnapshot.counts?.invoices || 0)
+                || Number(result.noticeBoardUnread || 0) !== Number(prevSnapshot.noticeBoardUnread || 0)
+            );
+            loadedWorkspaceUnreadRef.current = {
+                key: requestKey,
+                byConv: nextByConv,
+                counts: result.unreadCounts || null,
+                noticeBoardUnread: result.noticeBoardUnread ?? null,
+            };
+            if (convUnreadChanged || countsChanged) {
+                announceMessengerActivity();
             }
             setConnectionStatus('connected');
             setClubAccess({ userId, clubs: Array.isArray(result.clubs) ? result.clubs : [] });
@@ -1597,7 +1701,9 @@ function MessengerPage() {
                 const readResponse = await authedFetch('/api/messenger/mark-read', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
-                    body: JSON.stringify({ conversationId, throughMessageId }),
+                    // The combined inbox shows one row per invoice issuer; reading
+                    // it reads that issuer's other per-club threads too.
+                    body: JSON.stringify({ conversationId, throughMessageId, ...(combinedInboxRef.current ? { includeIssuerThreads: true } : {}) }),
                 });
                 let receipt = null;
                 try { receipt = await readResponse.json(); } catch { /* unreadable body is a failed receipt */ }
@@ -1635,6 +1741,7 @@ function MessengerPage() {
             //  Immediately refresh global unread count to clear header badge
             if (workspaceRef.current !== requestScope) return false;
             if (refreshUnread) refreshUnread();
+            else announceMessengerActivity();
             // DEEP SWEEP FIX: Push native global unread sync event to clear badges on other tabs
             broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
             return true;
@@ -1945,7 +2052,13 @@ function MessengerPage() {
         if (selectionSequence !== restoreSequenceRef.current || scope !== workspaceRef.current || activeConversationRef.current?.id !== conversation.id) return;
         const linkedDraft = deepLinkDraftRef.current;
         if (linkedDraft?.actorId === user.id && linkedDraft.conversationId === conversation.id) {
-            if (!continuity.state(conversation.id).draft.text) editContinuity(conversation.id, 'draft', { text: linkedDraft.text, replyToId: null });
+            const saved = continuity.state(conversation.id).draft;
+            if (linkedDraft.messageId) {
+                const prefix = linkedDraft.text + ' ';
+                const text = saved.text.startsWith(prefix) ? saved.text : prefix + saved.text;
+                if (text.length <= 2000) editContinuity(conversation.id, 'draft', { text, replyToId: saved.replyToId || linkedDraft.messageId });
+                else setToast({ type: 'info', message: 'Invoice Opened. Your Existing Draft Was Kept.' });
+            } else if (!saved.text) editContinuity(conversation.id, 'draft', { text: linkedDraft.text, replyToId: null });
             else setToast({ type: 'info', message: 'Your Existing Draft Was Kept.' });
             deepLinkDraftRef.current = null;
         }
@@ -2204,32 +2317,24 @@ function MessengerPage() {
     // Handle message reaction
     const handleReaction = async (messageId, emoji) => {
         if (!user) return;
-        // Optimistic UI: immediately toggle the reaction locally
+        // Optimistic UI: immediately toggle the reaction in the canonical
+        // Array<{ reaction, user_id }> shape returned by /api/messenger/get-messages
+        // and consumed by MessageBubble.
         setMessages(prev => prev.map(m => {
             if (!m || m.id !== messageId) return m;
-            const existing = m.reactions || {};
-            const userList = existing[emoji] || [];
-            const hasReacted = userList.includes(user.id);
-            const updated = hasReacted
-                ? userList.filter(id => id !== user.id)
-                : [...userList, user.id];
             return {
                 ...m,
-                reactions: { ...existing, [emoji]: updated },
+                reactions: toggleMessageReaction(m.reactions, emoji, user.id),
             };
         }));
 
         const rollbackReaction = () => {
             setMessages(prev => prev.map(m => {
                 if (!m || m.id !== messageId) return m;
-                const existing = m.reactions || {};
-                const userList = existing[emoji] || [];
-                // Reverse the toggle
-                const wasAdded = userList.includes(user.id);
-                const reverted = wasAdded
-                    ? userList.filter(id => id !== user.id)
-                    : [...userList, user.id];
-                return { ...m, reactions: { ...existing, [emoji]: reverted } };
+                return {
+                    ...m,
+                    reactions: toggleMessageReaction(m.reactions, emoji, user.id),
+                };
             }));
         };
 
@@ -2248,6 +2353,7 @@ function MessengerPage() {
             if (!resp.ok || !result.success) {
                 // API returned failure — roll back optimistic update
                 rollbackReaction();
+                setToast({ type: 'error', message: 'Could Not Update Reaction. Please Try Again.' });
                 return;
             }
             // DEEP SWEEP FIX: Push native global Message Reacted event
@@ -2255,6 +2361,7 @@ function MessengerPage() {
         } catch (e) {
             console.warn('Reaction error:', e);
             rollbackReaction();
+            setToast({ type: 'error', message: 'Could Not Update Reaction. Please Try Again.' });
         }
     };
 
@@ -2324,6 +2431,7 @@ function MessengerPage() {
         const newContent = editText.trim();
         const editingId = editingMessage.id;
         const originalContent = editingMessage.content; // Capture for targeted rollback
+        const wasEdited = Boolean(editingMessage.is_edited);
         setMessages(prev => prev.map(m =>
             m.id === editingId ? { ...m, content: newContent, is_edited: true } : m
         ));
@@ -2346,8 +2454,8 @@ function MessengerPage() {
                         content: newContent,
                     }),
                 });
-                const result = await resp.json();
-                if (result.success) {
+                const result = await resp.json().catch(() => ({}));
+                if (resp.ok && result.success) {
                     // Apply server sanitized content if different
                     const sanitizedContent = result.content || newContent;
                     if (sanitizedContent !== newContent) {
@@ -2358,9 +2466,9 @@ function MessengerPage() {
                     setToast({ type: 'success', message: 'Message Edited' });
                     busEmit.messageEdited(activeConversation?.id, editingId);
                 } else {
-                    // Targeted rollback — restore only the edited message, not the entire snapshot
+                    // Targeted rollback — restore both original content and original is_edited flag
                     setMessages(prev => prev.map(m =>
-                        m.id === editingId ? { ...m, content: originalContent, is_edited: m.is_edited && m.content !== originalContent } : m
+                        m.id === editingId ? { ...m, content: originalContent, is_edited: wasEdited } : m
                     ));
                     setToast({ type: 'error', message: result.error || 'Edit Failed' });
                 }
@@ -2368,7 +2476,7 @@ function MessengerPage() {
                 console.warn('Edit message error:', e);
                 // Targeted rollback on network error
                 setMessages(prev => prev.map(m =>
-                    m.id === editingId ? { ...m, content: originalContent } : m
+                    m.id === editingId ? { ...m, content: originalContent, is_edited: wasEdited } : m
                 ));
                 setToast({ type: 'error', message: 'Failed To Edit Message' });
             }
@@ -2580,15 +2688,20 @@ function MessengerPage() {
 
         searchTimeout.current = setTimeout(async () => {
             try {
-                const escaped = query.replace(/[%_\\]/g, '\\$&');
+                const sanitized = query.replace(/[,()]/g, ' ').trim();
+                if (!sanitized) {
+                    setSearchResults([]);
+                    return;
+                }
+                const escaped = sanitized.replace(/[%_\\]/g, '\\$&');
                 const { data } = await supabase
                     .from('profiles')
-                    .select('id, username, avatar_url')
+                    .select(MESSENGER_PROFILE_COLUMNS)
                     .or(`username.ilike.%${escaped}%,display_name.ilike.%${escaped}%`)
                     .neq('id', user?.id)
                     .limit(10);
 
-                setSearchResults(data || []);
+                setSearchResults((data || []).map(withMessengerDisplayName).filter(Boolean));
             } catch (e) {
                 console.warn('Search error:', e);
             }
@@ -2632,16 +2745,15 @@ function MessengerPage() {
                 isRequest: isRequest || false,
             };
 
-            // Add to list if not exists. If it DOES exist, grab the hydrated version
-            // (which has last_message_preview, unreadCount, etc.) so the sidebar
-            // preview doesn't blank out when the user opens an existing thread.
-            let convToSelect = newConv;
+            // Add to list if not exists. Look up synchronously from conversationsRef
+            // so React 18 state batching never passes an unhydrated shell to
+            // handleSelectConversation when opening an existing thread.
+            const existingConv = conversationsRef.current.find(c => c.id === convId);
+            const convToSelect = existingConv ? { ...existingConv, otherUser } : newConv;
             setConversations(prev => {
                 const existing = prev.find(c => c.id === convId);
                 if (existing) {
-                    // Merge in the latest otherUser profile in case avatar/name changed
-                    convToSelect = { ...existing, otherUser };
-                    return prev;
+                    return prev.map(c => c.id === convId ? { ...c, otherUser } : c);
                 }
                 return [newConv, ...prev];
             });
@@ -2950,6 +3062,31 @@ function MessengerPage() {
         );
     }
 
+    // MARK ALL READ (owner, 2026-12-05). Clears every thread the Messages badge
+    // counts, invoice threads included, in one acknowledged request.
+    const markAllConversationsRead = async () => {
+        if (markingAllRead || !user?.id) return;
+        setMarkingAllRead(true);
+        try {
+            const response = await authedFetch('/api/messenger/mark-all-read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
+                body: '{}',
+            });
+            let receipt = null;
+            try { receipt = await response.json(); } catch { /* unreadable body is a failed receipt */ }
+            if (!response.ok || receipt?.success !== true) throw new Error(receipt?.error || 'Read Status Could Not Be Saved');
+            loadConversationsRef.current?.(user.id, { invalidate: true });
+            if (refreshUnread) refreshUnread();
+            else announceMessengerActivity();
+            broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+        } catch (error) {
+            setToast({ type: 'error', message: readFailureMessage(error) });
+        } finally {
+            setMarkingAllRead(false);
+        }
+    };
+
     const continuityButtonStyle = { minHeight: 44, border: `1px solid ${C.border}`, borderRadius: 8, background: C.card, color: C.blue, padding: '8px 12px', cursor: 'pointer', fontSize: 13, fontWeight: 600 };
     const otherUser = activeConversation?.otherUser;
 
@@ -3153,6 +3290,12 @@ function MessengerPage() {
                                     fontSize: 12, fontWeight: 700, padding: '0 6px',
                                 }}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</div>
                             )}
+                            {totalUnreadCount > 0 && (
+                                <button type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
+                                    aria-label="Mark All Messages As Read" style={{ ...continuityButtonStyle, opacity: markingAllRead ? 0.6 : 1 }}>
+                                    {markingAllRead ? 'Marking...' : 'Mark All Read'}
+                                </button>
+                            )}
                         </div>
                         <button
                             onClick={() => {
@@ -3186,6 +3329,11 @@ function MessengerPage() {
                         theme={C}
                     />
 
+                    {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
+                        {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
+                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
+                            style={{ display: 'block', padding: '8px 0', color: C.blue }}>{choice.label}</a>)}
+                    </section>}
                     <ClubArenaWorkspace clubs={joinedClubs} open={clubDrawerOpen}
                         clubId={workspaceSelection.clubId} folder={workspaceSelection.folder} theme={C}
                         unreadCounts={workspaceUnread?.key === workspaceKey ? workspaceUnread.counts : messengerUnread?.clubs?.[workspaceSelection.clubId]}
@@ -3234,7 +3382,7 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicePaymentsPanel clubId={selectedClub.id} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {loading || inboxError ? null : conversations.length === 0 ? (
@@ -4029,7 +4177,8 @@ function MessengerPage() {
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
                                 <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
-                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })} theme={C} />
+                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })}
+                                    suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
 
                                 {showUserInfo && !activeConversation.isJarvis && (() => {
                                     const sharedMedia = extractSharedThreadMedia(messages);

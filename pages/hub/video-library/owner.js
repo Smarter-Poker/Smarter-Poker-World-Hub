@@ -5,9 +5,9 @@ import '../../../src/styles/worlds/video-library.css';
 import '../../../src/styles/worlds/video-library-pages.css';
 import Head from 'next/head';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import HubPageShell from '../../../src/components/ui/HubPageShell';
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { getAccessToken, getAuthUserId } from '../../../src/lib/authUtils';
 import { createVideoLibraryOwnerScope } from '../../../src/lib/videoLibraryOwnerScope.mjs';
@@ -15,8 +15,6 @@ import { VIDEO_OWNER_TOOLS, summarizeVideoOwnerSnapshot } from '../../../src/lib
 import styles from '../../../src/components/video-library/OwnerPanel.module.css';
 import VideoLibraryWorkspaceHeader from '../../../src/components/video-library/VideoLibraryWorkspaceHeader';
 import { VIDEO_LIBRARY_HELP_STEPS } from '../../../src/lib/videoLibraryHelpSteps.mjs';
-
-const UniversalHeader = dynamic(() => import('../../../src/components/ui/UniversalHeader'), { ssr: false });
 
 // Help steps live in the shared Video Library help standard (src/lib/videoLibraryHelpSteps.mjs).
 const OWNER_HELP_STEPS = VIDEO_LIBRARY_HELP_STEPS.owner;
@@ -42,12 +40,15 @@ export default function VideoLibraryOwnerPanel() {
                 const token = getAccessToken();
                 if (!token || getAuthUserId() !== ownerId) throw new Error('Sign In Again To Open The Control Panel.');
                 const response = await fetch('/api/admin/video-operations?windowHours=24', { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store' });
-                const payload = await response.json();
+                const payload = await response.json().catch(() => null);
                 if (!response.ok) {
                     if ([401, 403].includes(response.status)) {
                         if (active && scope.current.isCurrent(owner)) setState({ owner, status: 'denied' });
                         return;
                     }
+                    throw new Error('The Control Panel Could Not Be Loaded.');
+                }
+                if (!payload || typeof payload !== 'object' || !payload.snapshot) {
                     throw new Error('The Control Panel Could Not Be Loaded.');
                 }
                 const metrics = summarizeVideoOwnerSnapshot(payload.snapshot);
@@ -68,7 +69,7 @@ export default function VideoLibraryOwnerPanel() {
                     : current?.status === 'denied' ? <section className="vl-console-frame"><p role="alert">An Owner Or Admin Account Is Required To Open The Control Panel.</p></section>
                         : current?.status === 'error' ? <section className="vl-console-frame"><p role="alert">{current.error}</p><div className="vl-console-actions"><button className="vl-pill-button" type="button" onClick={() => setRevision(value => value + 1)}>Reload Control Panel</button></div></section>
                             : current?.status === 'ready' ? <>
-                                <section className="vl-console-frame" data-tutorial="owner-metrics" aria-labelledby="vl-owner-snapshot"><h2 id="vl-owner-snapshot" className="vl-console-frame-title">Last 24 Hours</h2><p className="vl-console-updated">Updated {new Date(current.snapshot.generatedAt).toLocaleString()}</p>
+                                <section className="vl-console-frame" data-tutorial="owner-metrics" aria-labelledby="vl-owner-snapshot"><h2 id="vl-owner-snapshot" className="vl-console-frame-title">Last 24 Hours</h2>{Number.isFinite(Date.parse(current.snapshot.generatedAt)) && <p className="vl-console-updated">Updated {new Date(current.snapshot.generatedAt).toLocaleString()}</p>}
                                 <dl className="vl-console-stats">{current.metrics.map(metric => <div key={metric.label} className="vl-console-stat"><dt>{metric.label}</dt><dd>{metric.value.toLocaleString()}</dd></div>)}</dl>
                                 <div className="vl-console-actions"><button className="vl-pill-button" type="button" onClick={() => setRevision(value => value + 1)}>Refresh</button></div></section>
                                 <section className="vl-console-frame" data-tutorial="owner-tools" aria-labelledby="vl-owner-tools"><h2 id="vl-owner-tools" className="vl-console-frame-title">Owner Tools</h2><nav className="vl-console-tools" aria-label="Owner Tools">{VIDEO_OWNER_TOOLS.map(tool => <Link key={tool.href} className="vl-console-tool" href={tool.href}>Open {tool.title}</Link>)}</nav></section>

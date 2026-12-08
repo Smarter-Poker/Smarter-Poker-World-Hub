@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { isMessageId, visibleMessageBoundary } from '../src/lib/messengerContinuity.mjs';
 import { persistReadWithRetry as realPersistReadWithRetry, readFailureMessage } from '../src/lib/messengerReadRetry.mjs';
+import { dockFailureText } from '../src/components/messenger/dock/dockState.mjs';
 // Retries run without real delays in these fixtures.
 const persistReadWithRetry = (attempt, options) => realPersistReadWithRetry(attempt, { ...options, wait: async () => {} });
 
@@ -24,14 +25,14 @@ function readFixture() {
     const readReceiptsMountedRef = { current: true };
     const code = slice(messenger, '    const markConversationRead =', '    const loadMessages =');
     const read = evaluate(code, {
-        workspaceKey: 'scope-a', workspaceRef, activeConversationRef, getHiddenMessageIds: () => new Set(), markConversationReadRef: {},
+        workspaceKey: 'scope-a', workspaceRef, activeConversationRef, combinedInboxRef: { current: false }, getHiddenMessageIds: () => new Set(), markConversationReadRef: {},
         document: { get visibilityState() { return state.hidden ? 'hidden' : 'visible'; } },
         user: { id: 'account-a' }, getAccessToken: () => 'fixture',
         authedFetch: (url, options) => { const pending = deferred(); state.requests.push({ url, options, ...pending }); return pending.promise; },
         setConversations: update => state.cleared.push(update([{ id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', unreadCount: 2 }])),
         loadConversationsRef: { current: (...args) => state.refreshes.push(args) },
         preferencesRef: { current: {} }, typingChannelRef: { current: { send: async msg => { state.receipts.push(msg); } } },
-        refreshUnread: () => state.refreshes.push('header'), broadcastSync: (...args) => state.broadcasts.push(args),
+        refreshUnread: () => state.refreshes.push('header'), announceMessengerActivity: () => state.refreshes.push('activity'), broadcastSync: (...args) => state.broadcasts.push(args),
         setToast: toast => state.toasts.push(toast), console: { warn() {} }, persistReadWithRetry, readFailureMessage, readReceiptsMountedRef,
     }, 'markConversationRead');
     return { state, read, workspaceRef, activeConversationRef, readReceiptsMountedRef };
@@ -123,7 +124,8 @@ function inboxFixture() {
         loadConvInFlightRef: { current: null }, inboxRequestSequence: { current: 0 }, loadConversationsRef: {},
         isOnline: () => true, getAccessToken: () => 'fixture',
         authedFetch: () => { const p = deferred(); pending.push(p); return p.promise; },
-        conversationsRef: { current: [] }, activeConversationRef: { current: null }, preferencesRef: { current: {} },
+        conversationsRef: { current: [] }, loadedWorkspaceUnreadRef: { current: { key: null, byConv: new Map(), counts: null, noticeBoardUnread: null } }, activeConversationRef: { current: null }, preferencesRef: { current: {} },
+        announceMessengerActivity() {}, dockFailureText,
         setConversations: rows => painted.push(rows), setWorkspaceUnread: counts => painted.push(counts),
         setClubAccess() {}, setWeeklyPreview() {}, setInboxError() {}, setLoading() {}, setConnectionStatus() {}, setFeedOlder() {},
     }, 'loadConversations');

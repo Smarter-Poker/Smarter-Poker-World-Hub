@@ -46,6 +46,7 @@ import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/po
 
 import { firstThatFits } from '../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
+import { stateCodeToSlug, cityTitleToSlug } from '../../../src/lib/home-games/locationUtils';
 const GAME_TYPE_LABELS = {
   nlh: "No-Limit Hold'em",
   nlhe: "No-Limit Hold'em",
@@ -149,7 +150,7 @@ function formatSchedule(group) {
 function formatDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 function formatTime(t) {
@@ -454,14 +455,15 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // is already following this home game. Silent failure for anonymous users —
   // the Follow button just shows the "follow" state and gates auth on click.
   const slugForFollow = data?.page?.slug;
+  const encodedSlug = slugForFollow ? encodeURIComponent(slugForFollow) : '';
   useEffect(() => {
-    if (!slugForFollow) return;
+    if (!encodedSlug) return;
     let cancelled = false;
     (async () => {
       try {
         const token = await getAccessToken();
         if (!token) return;
-        const resp = await fetch(`/api/public/home-games/${slugForFollow}/follow`, {
+        const resp = await fetch(`/api/public/home-games/${encodedSlug}/follow`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!resp.ok) return;
@@ -474,17 +476,17 @@ export default function PublicHomeGamePage({ data, serverError }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [slugForFollow]);
+  }, [encodedSlug]);
 
   // Fetch vouch state + voucher list on mount
   useEffect(() => {
-    if (!slugForFollow) return;
+    if (!encodedSlug) return;
     let cancelled = false;
     (async () => {
       try {
         const token = await getAccessToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const resp = await fetch(`/api/public/home-games/${slugForFollow}/vouch`, { headers });
+        const resp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers });
         if (!resp.ok) return;
         const json = await resp.json();
         if (cancelled) return;
@@ -496,7 +498,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       } catch { /* non-fatal */ }
     })();
     return () => { cancelled = true; };
-  }, [slugForFollow]);
+  }, [encodedSlug]);
 
   const handleFollowToggle = async () => {
     if (followBusy || followLockRef.current) return;
@@ -515,12 +517,12 @@ export default function PublicHomeGamePage({ data, serverError }) {
         // Not signed in — rollback optimistic state and bounce to login
         setIsFollowing(wasFollowing);
         setFollowerCount(prev => wasFollowing ? prev + 1 : Math.max(0, prev - 1));
-        const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${slugForFollow}`;
+        const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${encodedSlug}`;
         router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
         return;
       }
       const method = wasFollowing ? 'DELETE' : 'POST';
-      const resp = await fetch(`/api/public/home-games/${slugForFollow}/follow`, {
+      const resp = await fetch(`/api/public/home-games/${encodedSlug}/follow`, {
         method,
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -537,7 +539,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       try {
         const token = await getAccessToken();
         if (token) {
-          const resp = await fetch(`/api/public/home-games/${slugForFollow}/follow`, {
+          const resp = await fetch(`/api/public/home-games/${encodedSlug}/follow`, {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (resp.ok) {
@@ -562,7 +564,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
     // Gate: must be signed in
     const token = await getAccessToken();
     if (!token) {
-      const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${slugForFollow}`;
+      const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${encodedSlug}`;
       vouchLockRef.current = false;
       router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
       return;
@@ -574,7 +576,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
     setVouchCount(prev => wasVouched ? Math.max(0, prev - 1) : prev + 1);
     try {
       const method = wasVouched ? 'DELETE' : 'POST';
-      const resp = await fetch(`/api/public/home-games/${slugForFollow}/vouch`, {
+      const resp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, {
         method,
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -582,7 +584,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (!resp.ok || !json.success) throw new Error(json.error || 'Vouch action failed');
       if (typeof json.vouch_count === 'number') setVouchCount(json.vouch_count);
       // Refresh vouchers list for the modal
-      const listResp = await fetch(`/api/public/home-games/${slugForFollow}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
+      const listResp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
       if (listResp.ok) {
         const listJson = await listResp.json();
         if (Array.isArray(listJson.vouchers)) setVouchers(listJson.vouchers);
@@ -591,7 +593,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       console.warn('Vouch error:', err);
       toast.error('Network error. Resyncing state...');
       try {
-        const listResp = await fetch(`/api/public/home-games/${slugForFollow}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
+        const listResp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
         if (listResp.ok) {
           const listJson = await listResp.json();
           if (typeof listJson.has_vouched === 'boolean') setHasVouched(listJson.has_vouched);
@@ -647,7 +649,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
     setJoinBusy(true); // Set AFTER all early-returns — guaranteed to reach finally
     try {
-      const res = await fetch(`/api/commander/home-games/join/${codeToUse}`, {
+      const res = await fetch(`/api/commander/home-games/join/${encodeURIComponent(codeToUse)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1147,6 +1149,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
       const response = json.data?.rsvp?.response || 'yes';
       const membership = json.data?.membership?.status || 'pending';
       setSeatRequestResult({ response, membership });
+      // Meta Pixel Lead: a player asked the host for a seat.
+      import('../../../src/lib/meta/pixel').then((m) => m.trackMetaLead('home_game_seat_request')).catch(() => {});
       if (membership && membership !== 'active') setMemberStatus(membership);
       toast.success(
         response === 'waitlist'
@@ -1197,7 +1201,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
         title={metaTitle}
         description={metaDesc}
         canonical={canonical}
-        ogImage={page.cover_url || page.avatar_url || undefined}
+        ogImage={
+          page.cover_url
+          || page.avatar_url
+          || `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(page.name || 'Poker Home Game')}&statLabel=HOME%20GAME&statValue=${encodeURIComponent(page.city && page.state ? `${page.city}, ${page.state}` : 'PRIVATE CLUB')}`
+        }
         noindex={!!group.is_private}
       />
       <Head>
@@ -1220,7 +1228,17 @@ export default function PublicHomeGamePage({ data, serverError }) {
         ))}
       </Head>
       <div className="hgs-page">
-        <UniversalHeader onMenuClick={() => setMenuOpen(true)} pageDepth={2} onBackClick={() => router.back()} />
+        <UniversalHeader
+          onMenuClick={() => setMenuOpen(true)}
+          pageDepth={2}
+          onBackClick={() => {
+            if (typeof window !== 'undefined' && window.history.length > 1) {
+              router.back();
+            } else {
+              router.push('/hub/home-games');
+            }
+          }}
+        />
         <PokerNearMeFamilyNav />
         <div className="smarterdesign pnm-sd-top">
           <PnmImageHeader route="home-games" title="Home Game" heading="p" />
@@ -1237,7 +1255,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
           kind="home_game"
           breadcrumbs={[
             { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
-            { label: 'Home Games', href: '/hub/home-games/near-me' },
+            { label: 'Home Games', href: '/hub/home-games' },
+            ...(page.state ? [{ label: page.state, href: `/hub/home-games/in/${stateCodeToSlug(page.state)}` }] : []),
+            ...(page.state && page.city ? [{ label: page.city, href: `/hub/home-games/in/${stateCodeToSlug(page.state)}/${cityTitleToSlug(page.city)}` }] : []),
             { label: page.name },
           ]}
           status={upcoming_games.length > 0 ? `${upcoming_games.length} upcoming ${upcoming_games.length === 1 ? 'game' : 'games'}` : 'Community profile available'}
@@ -1434,7 +1454,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                               return (
                                 <span key={idx} style={{ padding: '4px 10px', background: 'rgba(34,211,238,0.1)', border: '1px solid rgba(34,211,238,0.2)', borderRadius: '6px', fontSize: '13px', color: '#e2e8f0', fontWeight: '500' }}>
                                   {dayStr && <span style={{ color: '#22d3ee', marginRight: '4px' }}>{dayStr}</span>}
-                                  {t.name}{t.buy_in ? ` · $${t.buy_in}` : ''}
+                                  {t.name}{timeStr}{t.buy_in ? ` · $${t.buy_in}` : ''}
                                 </span>
                               );
                             })}
@@ -1534,10 +1554,19 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     </dd>
                   </div>
                 )}
-                {(group.settings?.schedule_summary || formatSchedule(group)) && <div><dt></dt><dd>{group.settings?.schedule_summary || formatSchedule(group)}</dd></div>}
+                {(group.settings?.schedule_summary || formatSchedule(group)) && <div><dt>Schedule</dt><dd>{group.settings?.schedule_summary || formatSchedule(group)}</dd></div>}
                 {group.typical_time && !group.settings?.schedule_summary && <div><dt>Time</dt><dd>{formatTime(group.typical_time)}</dd></div>}
                 {(group.typical_buyin_min || group.typical_buyin_max) && (
-                  <div><dt>Buy-In</dt><dd>${group.typical_buyin_min || '?'} - ${group.typical_buyin_max || '?'}</dd></div>
+                  <div>
+                    <dt>Buy-In</dt>
+                    <dd>
+                      {group.typical_buyin_min && group.typical_buyin_max
+                        ? `$${group.typical_buyin_min} - $${group.typical_buyin_max}`
+                        : group.typical_buyin_min
+                          ? `$${group.typical_buyin_min}+`
+                          : `Up To $${group.typical_buyin_max}`}
+                    </dd>
+                  </div>
                 )}
                 {(() => {
                     // max_players is a single group-level column: the total cap
@@ -1562,17 +1591,17 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     </dd>
                   </div>
                 )}
-                {group.website_url && (
+                {group.website_url && !/^(?:javascript|data|vbscript):/i.test(String(group.website_url).trim()) && (
                   <div>
                     <dt>Website</dt>
                     <dd>
                       <a
-                        href={group.website_url.startsWith('http') ? group.website_url : `https://${group.website_url}`}
+                        href={/^https?:\/\//i.test(String(group.website_url).trim()) ? String(group.website_url).trim() : `https://${String(group.website_url).trim()}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ color: '#22d3ee', wordBreak: 'break-all' }}
                       >
-                        {group.website_url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                        {String(group.website_url).trim().replace(/^https?:\/\//i, '').replace(/\/$/, '')}
                       </a>
                     </dd>
                   </div>

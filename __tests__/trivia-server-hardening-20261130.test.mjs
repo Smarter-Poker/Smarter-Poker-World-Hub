@@ -402,7 +402,8 @@ function poolGuardSurface() {
 test('6. the pool guard checks the v3 Daily roster snapshot, not trivia_questions.daily_date', async () => {
     const guard = read('pages/api/cron/trivia-pool-guard.js');
     assert.doesNotMatch(guard, /\.eq\('daily_date'|trivia-grok-seed|rosterToday|ROSTER_TAG_PER_CATEGORY/);
-    assert.match(guard, /const healthy = below\.length === 0 && survivalReport\.meetsGuarantee && daily\.servable;/);
+    assert.match(guard, /const poolHealthy = below\.length === 0 && survivalReport\.meetsGuarantee && daily\.servable;/);
+    assert.match(guard, /const healthy = poolHealthy && phase3Healthy && stepsHealthy;/);
     assert.match(guard, /export const CATEGORY_DAILY_DEMAND = \{/, 'generate-trivia keeps importing the demand map');
 
     const { checkV3DailyRoster, DAILY_ROSTER_PROFILE_ID } = poolGuardSurface();

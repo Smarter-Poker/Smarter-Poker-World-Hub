@@ -89,6 +89,11 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 const vipStatus = data.isVip === true;
                 setIsVip(vipStatus);
                 writeVipProof(userId, vipStatus);
+                try {
+                    if (typeof sessionStorage !== 'undefined') {
+                        sessionStorage.removeItem('sp_vip_force_refresh');
+                    }
+                } catch (_) { /* SSR / private-mode Safari */ }
             } else {
                 // Only the user-bound, expiring server proof is an offline fallback.
                 setIsVip(readVipProof(userId));
@@ -120,6 +125,16 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
         async function ensureUserProfile(user, session) {
             // Staff evidence navigation must not initialize player records or rewards.
             if (!automaticPlayerWrites || !user) return;
+            const ensureKey = `sp_ensure_profile_ok:${user.id}`;
+            const ENSURE_PROFILE_TTL_MS = 10 * 60 * 1000;
+            try {
+                if (typeof sessionStorage !== 'undefined') {
+                    const lastOk = Number(sessionStorage.getItem(ensureKey) || 0);
+                    if (Number.isFinite(lastOk) && lastOk > 0 && (Date.now() - lastOk) < ENSURE_PROFILE_TTL_MS) {
+                        return;
+                    }
+                }
+            } catch (_) { /* SSR / private-mode Safari */ }
             const generation = identityRef.current.generation;
             try {
                 // Use the session passed in directly (avoids race condition where
@@ -153,6 +168,11 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 });
                 if (!data || identityRef.current.id !== user.id ||
                     identityRef.current.generation !== generation || !playerWritesAllowedRef.current) return;
+                try {
+                    if (typeof sessionStorage !== 'undefined') {
+                        sessionStorage.setItem(ensureKey, String(Date.now()));
+                    }
+                } catch (_) { /* SSR / private-mode Safari */ }
                 // THE WELCOME PACKAGE IS EARNED BY PHONE VERIFICATION (2026-10-07).
                 // The "500 Diamonds + 30-Day VIP Card" popup is only true once the
                 // package was actually granted; a brand-new unverified player is
@@ -185,6 +205,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
             // Supabase awaits subscribers under the shared session lock. Never
             // return a network promise: other tabs need this lock to join Realtime.
+            const prevUserId = identityRef.current.id;
             recordIdentity(session?.user?.id ?? null);
             console.debug('[AvatarContext] Auth event:', event, session?.user?.email || 'no session');
 
@@ -204,8 +225,41 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                     // run genuinely concurrently - the VIP fetch still updates
                     // context state when it lands, it just no longer gates the
                     // refresh.
-                    fetchVipStatus(session.user.id)
-                        .catch(e => console.warn('[AvatarContext] fetchVipStatus error:', e?.message || e));
+                    // Return handoff deduplication: if a fresh (<5 min) user-bound
+                    // server VIP proof already exists and no vip-status-changed event
+                    // forced a refresh, hydrate immediately without a redundant round-trip.
+                    const VIP_FRESH_TTL_MS = 5 * 60 * 1000;
+                    const VIP_PROOF_TTL_MS_FALLBACK = 24 * 60 * 60 * 1000;
+                    let hasFreshVipProof = false;
+                    let vipRefreshForced = false;
+                    try {
+                        if (typeof sessionStorage !== 'undefined') {
+                            vipRefreshForced = sessionStorage.getItem('sp_vip_force_refresh') === '1';
+                        }
+                    } catch (_) { /* SSR / private-mode Safari */ }
+                    if (!vipRefreshForced && readVipProof(session.user.id) === true) {
+                        try {
+                            if (typeof localStorage !== 'undefined') {
+                                const rawProof = localStorage.getItem('sp-vip-proof');
+                                if (rawProof) {
+                                    const parsedProof = JSON.parse(rawProof);
+                                    const writtenAt = Number.isFinite(parsedProof?.ts)
+                                        ? parsedProof.ts
+                                        : (Number.isFinite(parsedProof?.exp) ? parsedProof.exp - VIP_PROOF_TTL_MS_FALLBACK : 0);
+                                    if (writtenAt > 0 && (Date.now() - writtenAt) >= 0 && (Date.now() - writtenAt) < VIP_FRESH_TTL_MS) {
+                                        hasFreshVipProof = true;
+                                    }
+                                }
+                            }
+                        } catch (_) { /* ignore malformed proof */ }
+                    }
+                    if (hasFreshVipProof) {
+                        setIsVip(true);
+                        setVipResolved(true);
+                    } else {
+                        fetchVipStatus(session.user.id)
+                            .catch(e => console.warn('[AvatarContext] fetchVipStatus error:', e?.message || e));
+                    }
 
                     // AUTH (2026-09-01): a background `supabase.auth.refreshSession()`
                     // used to run here, and it is deliberately gone.
@@ -251,6 +305,14 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 setVipResolved(true);
                 // Clear VIP cache so next user doesn't get stale VIP status
                 clearVipProof();
+                try {
+                    if (typeof sessionStorage !== 'undefined') {
+                        if (prevUserId) {
+                            sessionStorage.removeItem(`sp_ensure_profile_ok:${prevUserId}`);
+                        }
+                        sessionStorage.removeItem('sp_vip_force_refresh');
+                    }
+                } catch (_) { /* SSR / private-mode Safari */ }
                 // Same reason, different cache: getHeaderStats memoises the
                 // payload (diamonds, avatar, is_admin, unread counts) and its
                 // in-flight request. Both must die with the session or the next
@@ -263,6 +325,11 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             setUser(session?.user ?? null);
             if (session?.user) {
                 if (event === 'SIGNED_IN') {
+                    try {
+                        if (typeof sessionStorage !== 'undefined') {
+                            sessionStorage.removeItem(`sp_ensure_profile_ok:${session.user.id}`);
+                        }
+                    } catch (_) { /* SSR / private-mode Safari */ }
                     void ensureUserProfile(session.user, session);
                 }
                 void fetchVipStatus(session.user.id);
@@ -298,6 +365,11 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
     useEffect(() => {
         function handleVipChange(e) {
             console.debug('[AvatarContext] VIP status change event received:', e.detail);
+            try {
+                if (typeof sessionStorage !== 'undefined') {
+                    sessionStorage.setItem('sp_vip_force_refresh', '1');
+                }
+            } catch (_) { /* SSR / private-mode Safari */ }
             // SECURITY (2026-08-05): this used to grant VIP optimistically from
             // the event detail. Any page script could fire
             //   window.dispatchEvent(new CustomEvent('vip-status-changed',

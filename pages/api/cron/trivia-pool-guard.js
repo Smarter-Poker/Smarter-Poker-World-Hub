@@ -116,6 +116,87 @@ export async function runPhase3Health(supabase, record = recordOperationalAlerts
     return out;
 }
 
+/**
+ * Nightly no-show safety net (2026-12-06). Reviews settled public Nightlies:
+ * a no-show whose page asked to open or view the round inside its window was
+ * caused by the platform, so trivia_nightly_noshow_review_v1 returns the entry
+ * through the ledger's idempotent repair path and hands back one alert event
+ * per case, delivered here to the Production Alerts inbox the same night. An
+ * absent player's paid entry is returned once per 30 days. Never throws.
+ */
+export async function runNightlyNoShowReview(supabase, record = recordOperationalAlerts) {
+    const out = { reviewed: 0, refunded: 0, pending: 0, delivered: 0, error: null };
+    try {
+        const { data, error } = await supabase.rpc('trivia_nightly_noshow_review_v1', { p_days: 3 });
+        if (error || !data || data.success !== true) {
+            throw new Error(String(error?.message || 'noshow_review_failed').slice(0, 200));
+        }
+        out.reviewed = Number(data.reviewed) || 0;
+        out.refunded = Number(data.refunded) || 0;
+    } catch (e) {
+        out.error = String(e?.message || e).slice(0, 200);
+        console.warn('[TriviaPoolGuard] nightly no-show review failed:', out.error);
+    }
+    // Alerts are delivered from the durable pending list, never from the
+    // review's one-time return: an outcome stays pending until a good receipt
+    // stamps it, so an alerts outage delays an alert instead of losing it
+    // (2026-12-06 audit). Runs even when the review itself failed.
+    try {
+        const { data, error } = await supabase.rpc('trivia_nightly_noshow_pending_alerts_v1');
+        if (error || !data || data.success !== true) {
+            throw new Error(String(error?.message || 'noshow_pending_alerts_failed').slice(0, 200));
+        }
+        const events = Array.isArray(data.events) ? data.events : [];
+        out.pending = events.length;
+        if (events.length > 0) {
+            await record(events.map(e => ({
+                source: TRIVIA_QUESTIONS_ALERT_SOURCE,
+                event_key: e.event_key,
+                alertname: e.alertname,
+                status: e.status,
+                severity: e.severity,
+                payload: { summary: e.summary, tournament_id: e.tournament_id, participant_id: e.participant_id },
+            })));
+            const stamped = await supabase.rpc('trivia_nightly_noshow_alerts_delivered_v1', {
+                p_event_keys: events.map(e => e.event_key),
+            });
+            if (stamped.error) throw new Error(String(stamped.error.message || 'noshow_alert_stamp_failed').slice(0, 200));
+            out.delivered = events.length;
+        }
+    } catch (e) {
+        const message = String(e?.message || e).slice(0, 200);
+        out.error = out.error ? `${out.error}; ${message}` : message;
+        console.warn('[TriviaPoolGuard] nightly no-show alert delivery failed (stays pending):', message);
+    }
+    return out;
+}
+
+/**
+ * Daily Trivia earns a Nightly seat (2026-12-06): a Daily score of 8 or more
+ * out of 10 issues one free Nightly Seat Ticket (valid 7 days, one unused per
+ * account). Issued for today and yesterday (Central) every hour; the database
+ * function is idempotent. Never throws.
+ */
+export async function runDailySeatTicketIssue(supabase, nowMs = Date.now()) {
+    const out = { issued: 0, days: [], error: null };
+    try {
+        const today = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+        const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+        for (const day of [yesterday, today]) {
+            const { data, error } = await supabase.rpc('trivia_nightly_seat_ticket_issue_v1', { p_day: day });
+            if (error || !data || data.success !== true) {
+                throw new Error(String(error?.message || 'seat_ticket_issue_failed').slice(0, 200));
+            }
+            out.issued += Number(data.issued) || 0;
+            out.days.push(day);
+        }
+    } catch (e) {
+        out.error = String(e?.message || e).slice(0, 200);
+        console.warn('[TriviaPoolGuard] daily seat ticket issue failed:', out.error);
+    }
+    return out;
+}
+
 export const config = { maxDuration: 60 };
 
 /** category -> questions that category must supply per player per day. */
@@ -211,6 +292,12 @@ async function handler(req, res) {
         const today = getTodayCST();
         const ids = Object.keys(CATEGORY_DAILY_DEMAND);
 
+        // Player money and owner alerts run first and never throw, so a failure
+        // in the pool-depth checks below can never skip a refund, a seat ticket
+        // or a no-show alert (2026-12-06 audit).
+        const seatTickets = await runDailySeatTicketIssue(supabase);
+        const noShowReview = await runNightlyNoShowReview(supabase);
+
         const rows = await Promise.all(ids.map(async (id) => {
             const perDay = CATEGORY_DAILY_DEMAND[id];
             const report = await getPoolDepthReport(supabase, {
@@ -274,19 +361,33 @@ async function handler(req, res) {
                   `for a ${daily.questionCount}-question roster.`);
         }
 
-        const healthy = below.length === 0 && survivalReport.meetsGuarantee && daily.servable;
+        if (seatTickets.error) actions.push(`Daily seat ticket issue failed: ${seatTickets.error}`);
+        const phase3 = await runPhase3Health(supabase);
+        if (noShowReview.error) actions.push(`Nightly no-show review failed: ${noShowReview.error}`);
+        const phase3Healthy = !phase3?.error && phase3?.healthy !== false;
+        if (!phase3Healthy) {
+            actions.push(phase3?.error
+                ? `Phase 3 engine health check failed: ${phase3.error}`
+                : 'Phase 3 engine health check reported unhealthy status.');
+        }
+
+        const poolHealthy = below.length === 0 && survivalReport.meetsGuarantee && daily.servable;
+        // A failed seat-ticket or no-show step is unhealthy, never silently 'healthy'.
+        const stepsHealthy = !seatTickets.error && !noShowReview.error;
+        const healthy = poolHealthy && phase3Healthy && stepsHealthy;
 
         if (!healthy) {
             console.warn(
                 `[TriviaPoolGuard] UNHEALTHY - ${below.length} categories below the ` +
-                `${NO_REPEAT_WINDOW_DAYS}-day floor, total shortfall ${totalShortfall} usable questions.`
+                `${NO_REPEAT_WINDOW_DAYS}-day floor, total shortfall ${totalShortfall} usable questions` +
+                `${phase3Healthy ? '' : ', phase3 unhealthy'}${stepsHealthy ? '' : ', a seat-ticket or no-show step failed'}.`
             );
         }
 
-        const phase3 = await runPhase3Health(supabase);
-
         return res.status(200).json({
             phase3,
+            noShowReview,
+            seatTickets,
             healthy,
             checkedAt: new Date().toISOString(),
             todayCST: today,

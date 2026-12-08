@@ -84,7 +84,7 @@ test('every library game is classified and the classes add up', async () => {
   assert.equal(total, TRAINING_LIBRARY.length);
   assert.equal(TRAINING_LIBRARY.length, 107);
 
-  assert.deepEqual(byClass.computed_charts.sort(), ['mtt-001', 'mtt-008', 'mtt-016', 'spins-004', 'spins-007']);
+  assert.deepEqual(byClass.computed_charts.sort(), ['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016', 'mtt-020', 'spins-004', 'spins-007']);
 
   const psychology = TRAINING_LIBRARY.filter((game) => game.category === 'PSYCHOLOGY').map((game) => game.id);
   assert.equal(psychology.length, 20);
@@ -92,7 +92,7 @@ test('every library game is classified and the classes add up', async () => {
   assert.deepEqual(byClass.scenario_quiz.sort(), [...psychology, 'cash-020'].sort());
 
   // Every remaining game is either proven to reach a catalog spot or asks concepts.
-  assert.equal(byClass.solver_spots.length + byClass.solver_mixed.length + byClass.concepts_only.length, 107 - 5 - 21);
+  assert.equal(byClass.solver_spots.length + byClass.solver_mixed.length + byClass.concepts_only.length, 107 - 9 - 21);
   for (const id of byClass.concepts_only) assert.equal(resolve(id).startNote, CONCEPTS_ONLY_START_NOTE, id);
   for (const id of byClass.solver_mixed) assert.equal(resolve(id).startNote, SOLVER_MIXED_START_NOTE, id);
   for (const id of [...byClass.computed_charts, ...byClass.scenario_quiz, ...byClass.solver_spots]) {
@@ -112,11 +112,15 @@ test('every library game is classified and the classes add up', async () => {
   assert.deepEqual(reached('cash-011'), ['hu_cash_BTN_100bb_2c4c7c']);
   assert.deepEqual(reached('cash-004'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
   assert.deepEqual(reached('cash-013'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
-  // Same family and stack, but a subject the two spots are not, and not on
-  // the V31 catalog: still concepts.
-  for (const id of ['cash-007', 'cash-009', 'cash-016', 'cash-019']) {
+  // Same family and stack, but a subject the legacy two-spot catalog does not cover
+  // and not yet on the V31 solver catalog: still concepts.
+  for (const id of ['cash-001', 'cash-016']) {
     assert.equal(resolve(id).id, ANSWER_SOURCE.CONCEPTS_ONLY, id);
     assert.deepEqual(reached(id), [], id);
+  }
+  // Wave 2, Wave 5 & Wave 6 PioSOLVER 3.8.0 catalog games are now SOLVER_SPOTS.
+  for (const id of ['cash-007', 'cash-008', 'cash-009', 'cash-015', 'cash-019', 'mtt-010', 'mtt-019', 'adv-003', 'adv-015', 'adv-016', 'adv-019']) {
+    assert.equal(resolve(id).id, ANSWER_SOURCE.SOLVER_SPOTS, id);
   }
 });
 
@@ -224,7 +228,7 @@ test('the lobby can filter by answer source', async () => {
   assert.equal(countAdvancedFilters({ ...DEFAULT_LOBBY_FILTERS, answerSource: 'computed_charts' }), 1);
   const ctx = { getAnswerSource: (id) => resolve(id).id };
   const charts = filterAndSortTrainingGames(TRAINING_LIBRARY, { answerSource: 'computed_charts' }, ctx);
-  assert.deepEqual(charts.map((item) => item.game.id).sort(), ['mtt-001', 'mtt-008', 'mtt-016', 'spins-004', 'spins-007']);
+  assert.deepEqual(charts.map((item) => item.game.id).sort(), ['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016', 'mtt-020', 'spins-004', 'spins-007']);
   assert.equal(filterAndSortTrainingGames(TRAINING_LIBRARY, { answerSource: 'scenario_quiz' }, ctx).length, 21);
   const all = filterAndSortTrainingGames(TRAINING_LIBRARY, {}, ctx);
   assert.equal(all.length, TRAINING_LIBRARY.length);

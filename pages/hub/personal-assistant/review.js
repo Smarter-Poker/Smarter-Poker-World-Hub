@@ -25,9 +25,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   FlaskConical,
+  GraduationCap,
   Plus,
   RefreshCw,
   Save,
@@ -38,6 +40,7 @@ import {
   Tag,
   Trash2,
   Undo2,
+  X,
 } from 'lucide-react';
 
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -67,6 +70,7 @@ const MAX_TAG_LENGTH = 32;
 const DELETE_UNDO_SECONDS = 5;
 const VISIBILITY_REFRESH_THROTTLE_MS = 10000;
 const SANDBOX_HANDOFF_KEY = 'pa-sandbox-handoff-v1';
+const ACADEMY_PREFILL_STORAGE_KEY = 'sp_pa_prefill_hand_v1';
 const SAVED_HANDS_CHANNEL = 'smarter-poker-saved-hands';
 const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID()
@@ -794,6 +798,251 @@ function broadcastSavedHandsSync(payload) {
   }
 }
 
+export function matchBeginnerAcademyLessonsForHand(hand) {
+  const recommendations = [];
+  const seenHrefs = new Set();
+  const pushRec = (title, reason, href) => {
+    if (!href || seenHrefs.has(href) || recommendations.length >= 2) return;
+    seenHrefs.add(href);
+    recommendations.push({ title, reason, href });
+  };
+
+  if (hand && typeof hand === 'object') {
+    if (hand.source === 'academy_felt_lab') {
+      const combined = `${hand.handTitle || ''} ${hand.coachNote || ''} ${hand.heroLabel || ''}`.toLowerCase();
+      const heroTokens = String(hand.heroCards || '')
+        .split(/[\s,]+/)
+        .map(toStandardCardCode)
+        .filter(Boolean);
+      const boardTokens = String(hand.boardCards || '')
+        .split(/[\s,]+/)
+        .map(toStandardCardCode)
+        .filter(Boolean);
+
+      if (/\bplo[456]?\b|omaha/.test(combined) || heroTokens.length >= 4) {
+        pushRec(
+          'PLO 2-Card Trap & Bomb Pot Lab',
+          'Practice strict 2-card Omaha hand reading and avoid misreading 4-card boards.',
+          '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap',
+        );
+      }
+      if (/bomb\s*pot|straddle/.test(combined)) {
+        pushRec(
+          'Bomb Pot & Straddle Survival Lab',
+          'Drill disciplined multiway equity thresholds in bomb pots and straddled pots.',
+          '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap',
+        );
+      }
+      if (/short[\s-]*stack|push[\s/]*fold|bubble|\bicm\b|20\s*bb|15\s*bb|10\s*bb/.test(combined)) {
+        pushRec(
+          'Short-Stack Push/Fold & ICM Lab',
+          'Lock in 20 BB shove/fold ranges and tournament bubble survival decisions.',
+          '/hub/training/academy/phase-5/course-5-2?tab=lab',
+        );
+      }
+      if (
+        boardTokens.length >= 5
+        && (/lost|loss|mistake|bluff|river|hero call|missed/.test(combined) || Number(hand.heroNet || 0) < 0)
+      ) {
+        pushRec(
+          '3-Street Villain Story Hand-Reading Lab',
+          'Trace preflop, flop, turn, and river bets together before calling big river spots.',
+          '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story',
+        );
+      }
+      if (/multiway|3-way|4-way|three-way/.test(combined)) {
+        pushRec(
+          'Multiway Board Texture & C-Bet Lab',
+          'Tighten continuation-bet sizing and value thresholds against multiple opponents.',
+          '/hub/training/academy/phase-4/course-4-2?tab=lab',
+        );
+      }
+    } else {
+      const heroCards = getHeroCards(hand);
+      const boards = getBoards(hand);
+      const streets = getStreets(hand);
+      const variantInfo = getVariantInfo(hand, heroCards, boards, streets);
+      const hd = hand.hand_data || {};
+      const meta = getReviewMeta(hand);
+      const tagsLower = meta.tags.map((t) => String(t).toLowerCase());
+      const players = Array.isArray(hd.players) ? hd.players : [];
+      const hero = getHeroPlayer(hand);
+      const bigBlind = Number(hand.big_blind || hd.bigBlind || 0);
+      const effStackChips = Number(
+        hero?.startingStack ?? hero?.stack ?? hd.effectiveStack ?? 0,
+      );
+      const effStackBb = bigBlind > 0 && effStackChips > 0
+        ? effStackChips / bigBlind
+        : Number(hd.effectiveStackBb || 0);
+      const heroNet = Number(hd.heroNet ?? hero?.netResult ?? 0);
+      const hasRiverStreet =
+        streets.some((st) => String(st?.name || '').toLowerCase() === 'river')
+        || boards.some((b) => Array.isArray(b?.cards) && b.cards.length >= 5)
+        || (Array.isArray(hd.communityCards) && hd.communityCards.length >= 5);
+      const isPlo = /\bplo[456]?\b|omaha/i.test(variantInfo.label) || heroCards.length >= 4;
+      const isBombOrStraddle =
+        variantInfo.isBombPot
+        || variantInfo.hasStraddle
+        || tagsLower.some((t) => t.includes('bomb') || t.includes('straddle'));
+      const isShortOrBubble =
+        (effStackBb > 0 && effStackBb <= 20)
+        || (getGameFormat(hand) === 'tournament' && Boolean(hd.isBubble || hd.bubble))
+        || tagsLower.some((t) => t.includes('bubble') || t.includes('icm') || t.includes('short'));
+      const isRiverLoss = heroNet < 0 && hasRiverStreet;
+      const isMultiwayFlop = players.length >= 3;
+
+      if (isPlo) {
+        pushRec(
+          'PLO 2-Card Trap & Bomb Pot Lab',
+          'Practice strict 2-card Omaha hand reading so you never misread 4-card to 6-card boards.',
+          '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap',
+        );
+      }
+      if (isBombOrStraddle) {
+        pushRec(
+          'Bomb Pot & Straddle Survival Lab',
+          'Build disciplined equity thresholds for multiway bomb pots and live straddle action.',
+          '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap',
+        );
+      }
+      if (isShortOrBubble) {
+        pushRec(
+          'Short-Stack Push/Fold & ICM Lab',
+          'Master profitable <=20 BB push/fold ranges and tournament bubble survival pressure.',
+          '/hub/training/academy/phase-5/course-5-2?tab=lab',
+        );
+      }
+      if (isRiverLoss) {
+        pushRec(
+          '3-Street Villain Story Hand-Reading Lab',
+          'Connect preflop, flop, turn, and river lines before calling big river bets.',
+          '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story',
+        );
+      }
+      if (isMultiwayFlop) {
+        pushRec(
+          'Multiway Board Texture & C-Bet Lab',
+          'Adjust continuation-bet sizing and value thresholds in multiway pots.',
+          '/hub/training/academy/phase-4/course-4-2?tab=lab',
+        );
+      }
+    }
+  }
+
+  pushRec(
+    '1:1 Poker Arena Felt Lab',
+    'Replay core 6-Max spots with guided training wheels and street-by-street coaching.',
+    '/hub/training/academy/felt-lab',
+  );
+  pushRec(
+    'Facing A Raise Response Lab',
+    'Sharpen your preflop call, 3-bet, and fold decisions from every table seat.',
+    '/hub/training/academy/phase-3/course-3-3?tab=lab',
+  );
+
+  return recommendations.slice(0, 2);
+}
+
+function AcademyLeakMatcherStrip({ recommendations, testId = 'academy-leak-matcher-strip' }) {
+  if (!Array.isArray(recommendations) || recommendations.length === 0) return null;
+  return (
+    <div
+      data-testid={testId}
+      aria-label="Fix This Leak In Poker Academy"
+      style={{
+        marginTop: 12,
+        padding: '12px 14px',
+        borderRadius: 8,
+        background: 'rgba(6, 16, 31, 0.88)',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 10,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 7,
+            fontSize: 13,
+            fontWeight: 800,
+            color: '#BAE6FD',
+          }}
+        >
+          <GraduationCap size={16} color="#00D4FF" aria-hidden="true" />
+          <span>Fix This Leak In Poker Academy</span>
+        </div>
+        <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+          Matched To This Hand
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 10,
+        }}
+      >
+        {recommendations.map((rec) => (
+          <div
+            key={rec.href}
+            style={{
+              padding: '10px 12px',
+              borderRadius: 8,
+              background: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'grid', gap: 3 }}>
+              <strong style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.35 }}>
+                {rec.title}
+              </strong>
+              <span style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
+                {rec.reason}
+              </span>
+            </div>
+            <Link
+              href={rec.href}
+              style={{
+                minHeight: 40,
+                padding: '0 12px',
+                borderRadius: 6,
+                background: 'rgba(0, 212, 255, 0.14)',
+                border: '1px solid rgba(0, 212, 255, 0.42)',
+                color: '#E0F2FE',
+                fontSize: 12.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 6,
+              }}
+            >
+              <span>Practice In Academy</span>
+              <ExternalLink size={13} color="#00D4FF" aria-hidden="true" />
+            </Link>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function getHandPosition(hand) {
   const hero = getHeroPlayer(hand);
   const raw = String(hero?.position || hand?.hand_data?.heroPosition || '').trim().toUpperCase();
@@ -992,6 +1241,10 @@ export default function PersonalAssistantReviewPage() {
   const [exportingFormat, setExportingFormat] = useState('');
   const [exportError, setExportError] = useState('');
 
+  // Cross-hub one-shot handoff from Poker Academy Felt Lab
+  const [academyPrefillHand, setAcademyPrefillHand] = useState(null);
+  const [academyLogCopied, setAcademyLogCopied] = useState(false);
+
   // Native <dialog> Safe Deletion + 5-second Undo Delete countdown toast
   const deleteDialogRef = useRef(null);
   const [deleteDialogHand, setDeleteDialogHand] = useState(null);
@@ -1034,6 +1287,40 @@ export default function PersonalAssistantReviewPage() {
     }, 280);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
+
+  // Consume one-shot Felt Lab handoff from sessionStorage on mount
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    try {
+      const raw = window.sessionStorage.getItem(ACADEMY_PREFILL_STORAGE_KEY);
+      if (!raw) return;
+      window.sessionStorage.removeItem(ACADEMY_PREFILL_STORAGE_KEY);
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.source === 'academy_felt_lab') {
+        setAcademyPrefillHand({
+          source: 'academy_felt_lab',
+          tier: Math.max(1, Math.min(5, Number(parsed.tier || 1))),
+          handTitle: String(parsed.handTitle || 'Felt Lab Practice Hand'),
+          heroPosition: String(parsed.heroPosition || 'BTN').toUpperCase(),
+          villainName: String(parsed.villainName || 'Academy Opponent'),
+          villainStyle: String(parsed.villainStyle || 'Practice Archetype'),
+          heroCards: String(parsed.heroCards || '').trim(),
+          boardCards: String(parsed.boardCards || 'Preflop Fold').trim(),
+          finalPot: Math.max(0, Number(parsed.finalPot || 0)),
+          heroLabel: String(parsed.heroLabel || 'Completed Hand'),
+          coachNote: String(parsed.coachNote || '').trim(),
+          summaryText: String(parsed.summaryText || '').trim(),
+          createdAt: parsed.createdAt || null,
+        });
+      }
+    } catch {
+      try {
+        window.sessionStorage.removeItem(ACADEMY_PREFILL_STORAGE_KEY);
+      } catch {
+        /* ignore restricted storage */
+      }
+    }
+  }, []);
 
   const requestedQueryHandId = useMemo(() => {
     const raw = router?.query?.hand;
@@ -2132,6 +2419,77 @@ export default function PersonalAssistantReviewPage() {
     router.push(`/hub/personal-assistant/sandbox?fromReview=${encodeURIComponent(ILLUSTRATIVE_SAMPLE_HAND.id)}`);
   }, [router]);
 
+  const handleCopyAcademyHandLog = useCallback(async () => {
+    if (!academyPrefillHand) return;
+    const text =
+      academyPrefillHand.summaryText ||
+      [
+        `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${academyPrefillHand.tier} - $1/$2 6-Max`,
+        `Seat: Hero (${academyPrefillHand.heroPosition}) vs ${academyPrefillHand.villainName} (${academyPrefillHand.villainStyle})`,
+        `Hero Hand: ${academyPrefillHand.heroCards} | Board: ${academyPrefillHand.boardCards}`,
+        `Final Pot: $${academyPrefillHand.finalPot} | Result: ${academyPrefillHand.heroLabel}`,
+        `Coach Note: ${academyPrefillHand.coachNote}`,
+      ].join('\n');
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setAcademyLogCopied(true);
+      window.setTimeout(() => setAcademyLogCopied(false), 2400);
+    } catch {
+      setAcademyLogCopied(false);
+    }
+  }, [academyPrefillHand]);
+
+  const handleOpenAcademyHandInSandbox = useCallback(() => {
+    if (!academyPrefillHand) return;
+    const parseCardList = (raw) =>
+      String(raw || '')
+        .split(/[\s,]+/)
+        .map((token) => toStandardCardCode(token))
+        .filter(Boolean);
+    const cleanHeroCards = parseCardList(academyPrefillHand.heroCards);
+    const cleanBoardCards = /preflop/i.test(academyPrefillHand.boardCards || '')
+      ? []
+      : parseCardList(academyPrefillHand.boardCards);
+    const smallBlind = 1;
+    const bigBlind = 2;
+    const potChips = Math.max(0, Number(academyPrefillHand.finalPot || 0));
+    const effectiveStackChips = 200;
+    const potBb = potChips > 0 ? Math.round((potChips / bigBlind) * 10) / 10 : 0;
+    const effectiveStackBb = Math.round((effectiveStackChips / bigBlind) * 10) / 10;
+    // Strictly sanitized: ZERO opponent hole cards, ZERO opponent IDs or names.
+    const payload = {
+      version: 1,
+      sourceRowId: 'academy-felt-lab',
+      sourceHandId: `academy-felt-lab-t${academyPrefillHand.tier}`,
+      heroCards: cleanHeroCards,
+      board: cleanBoardCards,
+      boardCards: cleanBoardCards,
+      heroPosition: String(academyPrefillHand.heroPosition || 'BTN').toUpperCase(),
+      pot: potBb,
+      potBase: potBb,
+      potBb,
+      potChips,
+      effectiveStack: effectiveStackBb,
+      effectiveStackBb,
+      effectiveStackChips,
+      smallBlind,
+      bigBlind,
+      gameFormat: 'cash',
+      format: 'cash',
+      variant: 'NLH',
+      createdAt: Date.now(),
+    };
+    try {
+      window.sessionStorage.setItem(SANDBOX_HANDOFF_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore restricted storage */
+    }
+    recordPaMilestone('review_opened_on_table', { surface: 'review', source: 'academy_felt_lab' });
+    router.push('/hub/personal-assistant/sandbox?fromReview=academy-felt-lab');
+  }, [academyPrefillHand, router]);
+
   const handleShareAnonymized = useCallback(async () => {
     if (!selectedHand) return;
     try {
@@ -2469,6 +2827,14 @@ export default function PersonalAssistantReviewPage() {
     ? selectedHand.hand_data.winners
     : [];
   const selectedSourceHandId = selectedHand?.sourceHandId || selectedHand?.hand_data?.sourceHandId || null;
+  const selectedAcademyLessons = useMemo(
+    () => (selectedHand ? matchBeginnerAcademyLessonsForHand(selectedHand) : []),
+    [selectedHand],
+  );
+  const academyPrefillLessons = useMemo(
+    () => (academyPrefillHand ? matchBeginnerAcademyLessonsForHand(academyPrefillHand) : []),
+    [academyPrefillHand],
+  );
 
   const isDirty = selectedMeta
     ? (
@@ -2610,6 +2976,124 @@ export default function PersonalAssistantReviewPage() {
                 </button>
               </div>
             </header>
+
+            {academyPrefillHand && (
+              <section
+                className={styles.panel}
+                aria-label="Imported From Poker Academy Felt Lab"
+                data-testid="academy-felt-lab-handoff-banner"
+                style={{
+                  border: '1px solid rgba(0, 212, 255, 0.42)',
+                  background: 'rgba(11, 20, 36, 0.94)',
+                }}
+              >
+                <div className={styles.panelHead}>
+                  <h2 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <GraduationCap size={16} color="#00D4FF" aria-hidden="true" />
+                    <span>Imported From Poker Academy Felt Lab</span>
+                  </h2>
+                  <div className={styles.panelHeadActions}>
+                    <span className={styles.panelCount}>
+                      Tier {academyPrefillHand.tier} · {academyPrefillHand.handTitle}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.compactBtn}
+                      onClick={() => {
+                        setAcademyPrefillHand(null);
+                        setAcademyLogCopied(false);
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: 10,
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(6, 12, 24, 0.78)',
+                    border: '1px solid rgba(148, 163, 184, 0.18)',
+                    fontSize: 13,
+                    color: '#E2E8F0',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Hero Seat &amp; Hand</div>
+                    <strong style={{ color: '#F8FAFC' }}>
+                      {academyPrefillHand.heroPosition} · {academyPrefillHand.heroCards || 'N/A'}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Villain Archetype</div>
+                    <strong style={{ color: '#F8FAFC' }}>
+                      {academyPrefillHand.villainName} ({academyPrefillHand.villainStyle})
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Board Cards</div>
+                    <strong style={{ color: '#BAE6FD' }}>{academyPrefillHand.boardCards}</strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Final Pot &amp; Result</div>
+                    <strong style={{ color: '#86EFAC' }}>
+                      {formatChips(academyPrefillHand.finalPot)} Chips · {academyPrefillHand.heroLabel}
+                    </strong>
+                  </div>
+                </div>
+
+                {academyPrefillHand.coachNote && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(0, 212, 255, 0.08)',
+                      border: '1px solid rgba(0, 212, 255, 0.24)',
+                      fontSize: 13,
+                      color: '#E2E8F0',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <strong style={{ color: '#00D4FF' }}>Coach Note: </strong>
+                    <span>{academyPrefillHand.coachNote}</span>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={handleOpenAcademyHandInSandbox}
+                  >
+                    <FlaskConical size={15} aria-hidden="true" />
+                    Open In Virtual Sandbox
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={handleCopyAcademyHandLog}
+                  >
+                    {academyLogCopied ? (
+                      <CheckCircle2 size={15} aria-hidden="true" />
+                    ) : (
+                      <Copy size={15} aria-hidden="true" />
+                    )}
+                    {academyLogCopied ? 'Copied 15-Sec Hand Log!' : 'Copy 15-Sec Hand Log'}
+                  </button>
+                </div>
+
+                <AcademyLeakMatcherStrip
+                  recommendations={academyPrefillLessons}
+                  testId="academy-prefill-leak-matcher"
+                />
+              </section>
+            )}
 
             {importStatusMessage && (
               <div className={styles.importSuccessBanner} role="status" aria-live="polite" data-testid="import-status-banner">
@@ -3618,6 +4102,11 @@ export default function PersonalAssistantReviewPage() {
                             })}
                           </div>
                         )}
+
+                        <AcademyLeakMatcherStrip
+                          recommendations={selectedAcademyLessons}
+                          testId="selected-hand-academy-leak-matcher"
+                        />
                       </section>
 
                       {/* Private Notes, Tags & Review Status Persistence + Offline Draft Recovery */}

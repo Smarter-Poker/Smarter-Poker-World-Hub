@@ -53,7 +53,24 @@ HEARTBEAT = LOG_DIR / "heartbeat.json"
 LOG_FILE = LOG_DIR / f"tour_stealth_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-from scraper_data_truth import tour_stop_identity, US_STATE_NAME_TO_CODE
+from scraper_data_truth import tour_stop_identity, US_STATE_NAME_TO_CODE, classify_persisted_run
+
+
+def _runtime_identity() -> dict:
+    parent_name = Path(__file__).resolve().parent.parent.name
+    loaded_rev = parent_name if re.fullmatch(r"[0-9a-f]{40}", parent_name) else None
+    env_rev = os.environ.get("SMARTER_RUNTIME_RELEASE_REVISION") or ""
+    rev = loaded_rev or (env_rev if re.fullmatch(r"[0-9a-f]{40}", env_rev) else None)
+    sup_sha = os.environ.get("SMARTER_RUNTIME_SUPERVISOR_SHA256") or ""
+    run_id = os.environ.get("SMARTER_RUNTIME_RUN_ID") or ""
+    out = {}
+    if rev:
+        out["release_revision"] = rev
+    if re.fullmatch(r"[0-9a-f]{64}", sup_sha):
+        out["supervisor_sha256"] = sup_sha
+    if re.fullmatch(r"[0-9a-f]{32}", run_id):
+        out["runtime_run_id"] = run_id
+    return out
 
 try:
     import browser_heal as _browser_heal
@@ -290,7 +307,7 @@ def seminole_schedule_title(page_html: str) -> str | None:
         r'<h1\b[^>]*>(.*?)</h1>', page_html or '', re.I | re.S,
     )]
     return next((value for value in titles if re.fullmatch(
-        r'20\d{2} Rock .N. Roll Poker Open Schedule', value,
+        r'20\d{2}\s+.+\s+Poker\s+(?:Open|Showdown|Championship)\s+Schedule', value, re.I,
     )), None)
 
 
@@ -885,34 +902,54 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             stops.append(stop)
         return stops
     if code == 'BORGATA' and host == 'borgata.mgmresorts.com':
-        # "Borgata Poker Opens" showcase cards print "November 4 - 17" without
-        # a year. Each links its official schedule PDF, whose rows print the
-        # weekday ("WED NOV 4"); every weekday/date pair there must certify the
-        # same year, and that year must cover the card's first day.
+        # Borgata publishes multi-day series on borgata.mgmresorts.com in two
+        # MGM Vega layouts:
+        #   1. "Borgata Poker Opens" showcase cards (data-testid="showcase-item-N")
+        #      printing "November 4 - 17" without a year, linked to an official
+        #      assets.contentstack.io schedule PDF.
+        #   2. SingleTwoColumn series blocks (<h2> + markdown body with explicit
+        #      date ranges + data-testid="single-two-column-primary-cta" linking
+        #      an official assets.contentstack.io structure/schedule PDF), e.g.
+        #      "December Deep Stack Week" ("$750 Deep Stack: December 7-9",
+        #      "$1,500 Deep Stack: December 10-12").
+        # In both layouts the year is NEVER guessed: every weekday/date pair
+        # inside the linked official PDF ("WED NOV 4", "Mon, Dec 7") must
+        # certify one single year covering the card's dates.
+        weekday_re = re.compile(
+            r'\b(MON|TUE|TUES|WED|THU|THUR|THURS|FRI|SAT|SUN)[,.]?\s+'
+            r'(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)\.?\s+(\d{1,2})\b',
+            re.I,
+        )
         stops, seen = [], set()
         items = re.split(r'data-testid=["\']showcase-item-\d+["\']', html)[1:]
-        if not items and diagnostics is not None:
-            diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
         for item in items:
-            label = re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item)
-            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</h3>', item, re.S)
-            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</p>', item, re.S)
+            label = (
+                re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item, re.I)
+                or re.search(r'href=["\']([^"\']+)["\'][^>]*aria-label=["\']View details for ([^"\']+)["\']', item, re.I)
+            )
+            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</(?:h[1-6]|div|p|span)>', item, re.I | re.S)
+            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</(?:p|div|span|h[1-6])>', item, re.I | re.S)
             if not label or not title or not subtitle:
                 if diagnostics is not None:
+                    if title and subtitle and not label:
+                        card_name = normalize_stop_name(title[1])
+                        card_when = normalize_stop_name(subtitle[1])
+                        if DATE_RANGE.fullmatch(card_when) and is_plausible_tour_stop_name(card_name):
+                            diagnostics.append(f'{card_name}: schedule PDF link not published yet')
+                            continue
                     diagnostics.append('showcase card without its title, date line or details link')
                 continue
+            label_text, label_href = (label[1], label[2]) if 'aria-label' in label.group(0)[:20] else (label[2], label[1])
             name, when = normalize_stop_name(title[1]), normalize_stop_name(subtitle[1])
             span = DATE_RANGE.fullmatch(when)
-            if (normalize_stop_name(label[1]) != name or not span or span['y1'] or span['y2']
+            if (normalize_stop_name(label_text) != name or not span or span['y1'] or span['y2']
                     or not is_plausible_tour_stop_name(name)):
                 if diagnostics is not None:
                     diagnostics.append(f'{name}: date line {when!r} is not a yearless range of this card')
                 continue
-            pdf_url = html_lib.unescape(label[2])
+            pdf_url = html_lib.unescape(label_href)
             text = schedule_pdf_text(pdf_url)
-            pairs = re.findall(
-                r'\b(MON|TUE|TUES|WED|THU|THUR|THURS|FRI|SAT|SUN)\s+'
-                r'(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)\s+(\d{1,2})\b', text)
+            pairs = weekday_re.findall(text)
             years = {weekday_certified_year(month, int(day), weekday, today) for weekday, month, day in pairs}
             first_day = any(month[:3].upper() == span['m1'][:3].upper() and int(day) == int(span['d1'])
                             for _weekday, month, day in pairs)
@@ -932,6 +969,63 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             seen.add((name.lower(), dates[0]))
             stops.append({'stop_name': name, 'start': dates[0].isoformat(), 'end': dates[1].isoformat(),
                           'source_scope': 'weekday-certified schedule'})
+
+        # SingleTwoColumn series blocks (e.g. "December Deep Stack Week")
+        # anchored only on semantic h2 + data-testid="single-two-column-primary-cta",
+        # never on volatile generated CSS class names.
+        two_col_blocks = re.split(r'(?=<h2\b[^>]*data-testid=["\']typography["\'][^>]*>)', html, flags=re.I)[1:]
+        two_col_found = 0
+        for block in two_col_blocks:
+            # Bound the block before any Showcase section or next section header.
+            chunk = re.split(r'data-testid=["\'](?:showcase|showcase-header-title|grid)["\']', block, maxsplit=1)[0]
+            heading = re.search(r'<h2\b[^>]*data-testid=["\']typography["\'][^>]*>(.*?)</h2>', chunk, re.I | re.S)
+            cta = (
+                re.search(r'<a\b[^>]*data-testid=["\']single-two-column-primary-cta["\'][^>]*href=["\']([^"\']+)["\']', chunk, re.I | re.S)
+                or re.search(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*data-testid=["\']single-two-column-primary-cta["\']', chunk, re.I | re.S)
+            )
+            if not heading or not cta:
+                continue
+            name = normalize_stop_name(heading[1])
+            pdf_url = html_lib.unescape(cta[1])
+            if not is_plausible_tour_stop_name(name):
+                continue
+            body_html = chunk[heading.end():cta.start()]
+            body_text = normalize_stop_name(re.sub(r'<br\s*/?>|</p>', ' | ', body_html, flags=re.I))
+            spans = [m for m in DATE_RANGE.finditer(body_text) if not m['y1'] and not m['y2']]
+            if not spans:
+                continue
+            two_col_found += 1
+            text = schedule_pdf_text(pdf_url)
+            pairs = weekday_re.findall(text)
+            years = {weekday_certified_year(month, int(day), weekday, today) for weekday, month, day in pairs}
+            if not pairs or len(years) != 1 or None in years:
+                if diagnostics is not None:
+                    reason = ('schedule PDF unreadable or not on assets.contentstack.io'
+                              if not text else 'schedule PDF has no weekday dates' if not pairs
+                              else f'schedule PDF weekdays certify no single year ({sorted(map(str, years))})')
+                    diagnostics.append(f'{name}: {reason} ({pdf_url[:100]})')
+                continue
+            cert_year = years.pop()
+            resolved = [d for d in (_yearless_span(s, cert_year) for s in spans) if d]
+            if not resolved:
+                continue
+            start_day = min(d[0] for d in resolved)
+            end_day = max(d[1] for d in resolved)
+            pdf_month_days = {(MONTHS.get(m[:3].lower()), int(d)) for _wd, m, d in pairs}
+            if (start_day.month, start_day.day) not in pdf_month_days or (end_day.month, end_day.day) not in pdf_month_days:
+                if diagnostics is not None:
+                    diagnostics.append(f'{name}: schedule PDF does not list start/end dates ({start_day.isoformat()}..{end_day.isoformat()})')
+                continue
+            if end_day < cutoff_day or (name.lower(), start_day) in seen:
+                if diagnostics is not None and end_day < cutoff_day:
+                    diagnostics.append(f'{name}: ended {end_day.isoformat()}')
+                continue
+            seen.add((name.lower(), start_day))
+            stops.append({'stop_name': name, 'start': start_day.isoformat(), 'end': end_day.isoformat(),
+                          'source_scope': 'weekday-certified schedule'})
+
+        if not items and not two_col_found and diagnostics is not None:
+            diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
         return stops
     if code == 'WYNN' and host in {'www.wynnlasvegas.com', 'wynnlasvegas.com'}:
         # Series cards are "<h3>TITLE</h3>" then a rich-text "<h3>September
@@ -1164,7 +1258,7 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         # Scope the explicit year to the schedule heading and its adjacent table;
         # archived navigation, JSON app data and copyright cannot supply a year.
         for year, table in re.findall(
-            r'<h2\b[^>]*>\s*(20\d{2}) RunGood Poker Series Fall Schedule\s*</h2>\s*'
+            r'<h2\b[^>]*>\s*(20\d{2}) RunGood Poker Series (?:(?:Spring|Summer|Fall|Winter)\s+)?Schedule\s*</h2>\s*'
             r'(?:<div\b[^>]*\bclass=["\']table-wrapper["\'][^>]*>\s*)?'
             r'<table\b[^>]*>(.*?)</table>',
             html, re.I | re.S,
@@ -1248,7 +1342,7 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
                 stop = {'stop_name': name, 'start': start.isoformat(), 'end': start.isoformat(), 'start_only': True}
                 location = event.get('location') or {}
                 if isinstance(location, dict) and location.get('name'):
-                    stop['venue'] = str(location['name'])
+                    stop['venue'] = normalize_stop_name(location['name'])
                 stops.append(stop)
         return stops
     if code in {'WSOP', 'WSOPC'} and host in {'www.wsop.com', 'wsop.com'}:
@@ -1333,9 +1427,14 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             continue
         if end < start and yr:
             continue  # An explicitly contradictory end year is never repaired.
-        if end < start:  # yearless end range wrapped (Dec 28 - Jan 4)
-            y, mo, dd = end.split("-")
-            end = f"{int(y) + 1}-{mo}-{dd}"
+        if end < start:  # yearless end range wrapped (Dec 28 - Jan 4 only; never reversed same-month typos or invalid Feb 29)
+            if not crosses_year:
+                continue
+            y, _mo, _dd = end.split("-")
+            wrapped = _iso(m2 or m1, d2, int(y) + 1)
+            if not wrapped:
+                continue
+            end = wrapped
         if datetime.strptime(end, "%Y-%m-%d").date() < cutoff:
             continue
         # walk back for the nearest heading/anchor text - but never past the
@@ -1690,11 +1789,146 @@ def load_tours() -> list:
 
 def write_heartbeat(**kw):
     hb = {"daemon": "tour-stealth-scraper", "pid": os.getpid(),
+          **_runtime_identity(),
           "timestamp": datetime.now(timezone.utc).isoformat(), **kw}
     try:
-        HEARTBEAT.write_text(json.dumps(hb, indent=2))
+        tmp = HEARTBEAT.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(hb, indent=2))
+        os.replace(tmp, HEARTBEAT)
     except OSError:
         pass
+
+
+TOUR_RUNTIME_ALERT_SOURCE = "local.tour-scraper-runtime"
+LAYOUT_DRIFT_CONSECUTIVE_ERRORS = 2
+SERIES_KEYWORDS_RE = re.compile(
+    r"\b(poker\s+open|deep\s*stack|championship|circuit|main\s+event|poker\s+series|poker\s+tour)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_pending_unlinked_cards(parser_notes: list) -> list:
+    """Extract announced yearless/unlinked cards reported by tour parsers (e.g. Borgata Winter Poker Open)."""
+    pending = []
+    for note in parser_notes or []:
+        text = str(note or "")
+        low = text.lower()
+        if ("yearless" in low or "no pdf" in low or "unlinked" in low
+                or "not published yet" in low):
+            pending.append(text[:160])
+    return pending
+
+
+def detect_layout_drift(valid_page: bool, stops: list, html: str, prior_error_count: int) -> bool:
+    """Flag early layout drift when a valid poker page returns 0 stops on 2+ consecutive runs."""
+    if not valid_page or stops:
+        return False
+    if int(prior_error_count or 0) + 1 < LAYOUT_DRIFT_CONSECUTIVE_ERRORS:
+        return False
+    return bool(SERIES_KEYWORDS_RE.search(html or ""))
+
+
+def load_tour_health_map() -> dict:
+    """Read current scrape_status, error_count, and scrape_selectors per tour_code."""
+    rows = sb_get(
+        "tour_source_registry",
+        "?select=tour_code,scrape_status,error_count,scrape_selectors&is_active=eq.true",
+    )
+    out = {}
+    for r in rows or []:
+        code = str(r.get("tour_code") or "").strip().upper()
+        if code:
+            out[code] = {
+                "scrape_status": str(r.get("scrape_status") or "").strip().lower(),
+                "error_count": int(r.get("error_count") or 0),
+                "scrape_selectors": r.get("scrape_selectors") if isinstance(r.get("scrape_selectors"), dict) else {},
+            }
+    return out
+
+
+def sync_tour_source_alerts(
+    code: str,
+    status: str,
+    prior_status: str,
+    prior_error_count: int,
+    layout_drift: bool,
+    detail: dict,
+    now_iso: str,
+    *,
+    selectors: dict = None,
+    supabase_url: str = "",
+    service_key: str = "",
+    opener=None,
+) -> list:
+    """Emit firing or :resolved local-runtime operational alerts with episode-scoped keys.
+
+    Episode-scoped keys prevent a historical :resolved row from Outage #1 from
+    colliding with Outage #2 under the operational inbox's immutable
+    ON CONFLICT (source, event_key) payload semantics.
+    """
+    url = supabase_url or SUPABASE_URL
+    key = service_key or SUPABASE_KEY
+    if not url or not key:
+        return []
+    import operational_alerts
+    emitted = []
+    existing_stale = str((selectors or {}).get("active_stale_event_key") or "").strip()
+    existing_drift = str((selectors or {}).get("active_drift_event_key") or "").strip()
+    if status == "error":
+        stale_key = existing_stale or f"tour-source-stale:{code}:{now_iso}"
+        payload = {"tour_code": code, "consecutive_errors": int(prior_error_count or 0) + 1, **dict(detail or {})}
+        operational_alerts.record_local_runtime_alert(
+            TOUR_RUNTIME_ALERT_SOURCE, stale_key, "DailyDigest.tour_sources_stale",
+            "warning", payload, url, key, opener=opener,
+        )
+        emitted.append(("firing", stale_key))
+        if selectors is not None:
+            selectors["active_stale_event_key"] = stale_key
+        if layout_drift:
+            drift_key = existing_drift or f"tour-layout-drift:{code}:{now_iso}"
+            operational_alerts.record_local_runtime_alert(
+                TOUR_RUNTIME_ALERT_SOURCE, drift_key, "TourLayoutDriftSuspected",
+                "warning", payload, url, key, opener=opener,
+            )
+            emitted.append(("firing", drift_key))
+            if selectors is not None:
+                selectors["active_drift_event_key"] = drift_key
+    elif status in {"active", "pending"} and (
+        existing_stale or existing_drift or prior_status == "error" or int(prior_error_count or 0) > 0
+    ):
+        payload = {"tour_code": code, "scrape_status": status, **dict(detail or {})}
+        stale_key = existing_stale or f"tour-source-stale:{code}"
+        operational_alerts.resolve_local_runtime_alert(
+            TOUR_RUNTIME_ALERT_SOURCE, stale_key, "DailyDigest.tour_sources_stale",
+            now_iso, payload, url, key, opener=opener,
+        )
+        emitted.append(("resolved", stale_key + ":resolved"))
+        if selectors is not None:
+            selectors.pop("active_stale_event_key", None)
+        if existing_drift or int(prior_error_count or 0) >= LAYOUT_DRIFT_CONSECUTIVE_ERRORS:
+            drift_key = existing_drift or f"tour-layout-drift:{code}"
+            operational_alerts.resolve_local_runtime_alert(
+                TOUR_RUNTIME_ALERT_SOURCE, drift_key, "TourLayoutDriftSuspected",
+                now_iso, payload, url, key, opener=opener,
+            )
+            emitted.append(("resolved", drift_key + ":resolved"))
+            if selectors is not None:
+                selectors.pop("active_drift_event_key", None)
+    return emitted
+
+
+def update_tour_registry_diagnostics(
+    code: str,
+    error_count: int,
+    last_error: str = None,
+    scrape_selectors: dict = None,
+) -> bool:
+    """Persist non-blocking diagnostic telemetry (error_count, last_error, pending cards)."""
+    filt = f"tour_code=eq.{urllib.parse.quote(code)}"
+    body = {"error_count": int(error_count), "last_error": last_error}
+    if scrape_selectors is not None:
+        body["scrape_selectors"] = scrape_selectors
+    return sb_patch("tour_source_registry", filt, body)
 
 
 def update_tour_registry(code: str, checked_at: str, status: str,
@@ -1747,6 +1981,7 @@ def main():
         raise SystemExit(2)
 
     tours = load_tours()
+    prior_health = {} if args.dry_run else load_tour_health_map()
     if args.tour:
         tours = [t for t in tours if t[0] == args.tour.upper()]
     if not tours:
@@ -1971,9 +2206,47 @@ def main():
             # tour_source_registry is the authoritative registry loaded above.
             # The older tour_scrape_registry contains a different 13-code seed
             # and silently matched no row for half of the active tour catalog.
+            prior = prior_health.get(code, {})
+            prior_status = prior.get("scrape_status", "")
+            prior_err_cnt = int(prior.get("error_count", 0))
+            pending_cards = extract_pending_unlinked_cards(parser_notes)
+            layout_drift = detect_layout_drift(valid_page, stops, html, prior_err_cnt)
+            next_err_cnt = 0 if status in {"active", "pending"} else prior_err_cnt + 1
+            err_summary = None
+            if status == "error":
+                prefix = "layout_drift_suspected: " if layout_drift else ""
+                err_summary = (prefix + ("; ".join(parser_notes[:4]) or source_context_reason or "0 stops extracted"))[:400]
+            selectors = dict(prior.get("scrape_selectors") or {})
+            if pending_cards:
+                selectors["pending_unlinked_cards"] = pending_cards
+                selectors["pending_unlinked_observed_at"] = now_iso
+            elif "pending_unlinked_cards" in selectors:
+                selectors.pop("pending_unlinked_cards", None)
+                selectors.pop("pending_unlinked_observed_at", None)
             if not update_tour_registry(code, now_iso, status, found):
                 source_errors += 1
                 write_errors += 1
+            else:
+                try:
+                    sync_tour_source_alerts(
+                        code, status, prior_status, prior_err_cnt, layout_drift,
+                        {"url": final_url or url, "events_count": found, "last_error": err_summary,
+                         "pending_unlinked_cards": pending_cards},
+                        now_iso,
+                        selectors=selectors,
+                    )
+                except Exception as exc:
+                    log(f"    [ALERT] runtime alert sync failed for {code}: {exc}")
+                try:
+                    prior_selectors = prior.get("scrape_selectors") or {}
+                    selectors_changed = selectors != prior_selectors
+                    if not update_tour_registry_diagnostics(
+                        code, next_err_cnt, err_summary,
+                        selectors if selectors_changed else None,
+                    ):
+                        log(f"    [DIAG] diagnostic registry patch returned false for {code}")
+                except Exception as exc:
+                    log(f"    [DIAG] diagnostic registry patch failed for {code}: {exc}")
         heartbeat_status = "degraded" if source_errors else "running"
         write_heartbeat(status=heartbeat_status, tours_done=i + 1, stops_found=total_stops,
                         records_attempted=total_attempted, records_written=total_written,
@@ -1995,8 +2268,45 @@ def main():
     )
     write_heartbeat(status=final_status, tours_done=len(tours), stops_found=total_stops,
                     records_attempted=total_attempted, records_written=total_written,
+                    records_saved=total_written,
                     records_rejected=total_rejected, errors=source_errors,
                     run_status=final_run_status)
+    if SUPABASE_KEY and not args.dry_run:
+        try:
+            failed_sites_count = max(0, int(source_errors - write_errors))
+            reason_parts = []
+            if failed_sites_count > 0:
+                reason_parts.append(f"third_party_source_errors:{failed_sites_count}")
+            if write_errors > 0:
+                reason_parts.append(f"own_faults:{int(write_errors)}")
+            tour_outcome = classify_persisted_run(
+                attempted=max(0, int(total_attempted)),
+                persisted=max(0, int(total_written)),
+                rejected=max(0, int(total_rejected)),
+                errors=max(0, int(write_errors)),
+                valid_empty=(total_attempted == 0 and write_errors == 0 and tours_ok > 0),
+                status_reason=";".join(reason_parts) or (
+                    "tour_schedules_current_no_new_stops" if total_attempted == 0 and write_errors == 0 and tours_ok > 0 else None
+                ),
+            )
+            metric_payload = {
+                "source": "tour-scraper",
+                "cycle_start": datetime.now(timezone.utc).isoformat(),
+                "duration_seconds": 0,
+                "venues_scraped": len(tours),
+                "venues_with_data": tours_ok,
+                **tour_outcome,
+            }
+            mreq = urllib.request.Request(
+                f"{SUPABASE_URL}/rest/v1/scraper_metrics",
+                data=json.dumps(metric_payload).encode(),
+                method="POST",
+                headers={**SB_HDRS, "Prefer": "return=minimal"},
+            )
+            with urllib.request.urlopen(mreq, timeout=10):
+                pass
+        except Exception as metric_err:
+            log(f"  [METRICS WARN] tour-scraper metric write failed: {str(metric_err)[:120]}")
     log("=" * 70)
     log(f"DONE - {tours_ok}/{len(tours)} tours fetched, {total_stops} stops found, "
         f"{total_written}/{total_attempted} persisted rows confirmed, "

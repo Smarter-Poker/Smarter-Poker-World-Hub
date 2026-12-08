@@ -23,12 +23,24 @@ https://smarter.poker/about is the page that states it.
 - Terms of service: https://smarter.poker/terms
 - Privacy policy: https://smarter.poker/privacy
 - Poker strategy lessons, every answer with its chart: https://smarter.poker/learn (Markdown Curriculum: https://smarter.poker/learn.md)
+- Ace-Jack Facing A 3-Bet: https://smarter.poker/learn/ace-jack-facing-a-3-bet
+- Why Limping Loses Money: https://smarter.poker/learn/why-limping-loses-money
+- C-Betting On Dry Vs Wet Boards: https://smarter.poker/learn/c-betting-dry-vs-wet-boards
+- How To Play Pocket Pairs Preflop: https://smarter.poker/learn/how-to-play-pocket-pairs-preflop
+- Bankroll Discipline For Poker Players: https://smarter.poker/learn/bankroll-discipline-for-poker-players
+- Pot Odds Made Simple: https://smarter.poker/learn/pot-odds-made-simple
+- Zero-To-Hero Poker Academy (One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, 143 Bilingual English/Spanish Lingo Terms, 52 Dual-Captioned English & Spanish Coaching Videos, 316 Server-Graded Questions, And Verifiable Graduation Certificate): https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md | Bilingual Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Lingo Markdown: https://smarter.poker/hub/poker-academy/lingo.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Felt Lab Markdown: https://smarter.poker/hub/training/academy/felt-lab.md | AI Curriculum & Lingo API: https://smarter.poker/api/ai/poker-academy | Free Vs Paid Courses Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses)
+- Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Sitemap: https://smarter.poker/sitemap.xml
+- Calculators & Preflop Odds Sitemap (210 URLs): https://smarter.poker/sitemap-tools.xml
+- Authority Guides, Rules, Games, Desks & Research Sitemap (594 URLs): https://smarter.poker/sitemap-authority.xml
 - Poker Arena sitemap: https://smarter.poker/hub/club-arena/sitemap.xml
+- Preflop Hand Matchup Odds Library (150 Matchups): https://smarter.poker/tools/odds/aa-vs-kk | https://smarter.poker/tools/odds/qq-vs-aks | https://smarter.poker/tools/odds/jj-vs-ako
+- RSS / XML Syndication Feed: https://smarter.poker/feed.xml
 - Daily Freerolls Hub: https://smarter.poker/freerolls
 - Free Poker Alternatives & Comparisons: https://smarter.poker/compare (Markdown Hub: https://smarter.poker/compare.md)
 - Complete knowledge corpus (llms-full.txt): https://smarter.poker/llms-full.txt
-- Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (530+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
+- Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (520+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - Raw Markdown Ingestion (append .md or send Accept: text/markdown to venue, series, tools, freerolls, and about routes, e.g. https://smarter.poker/freerolls.md or https://smarter.poker/tools/poker-odds-calculator.md)
 - Public Model Context Protocol (MCP) Server for AI Agents: https://smarter.poker/api/mcp (Discovery Manifest: https://smarter.poker/.well-known/mcp.json; supports JSON-RPC 2.0 via POST and SSE via GET /api/mcp?transport=sse across 70 zero-auth tools, 14 structured prompts, and 24 resource templates)
 - Multi-Spot Deterministic Batch Solver API: https://smarter.poker/api/ai/batch-solve
@@ -48,6 +60,7 @@ https://smarter.poker/about is the page that states it.
 
 ## Public Feature Landers & Software Guides
 
+- Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
 - Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
@@ -99,7 +112,16 @@ https://smarter.poker/about is the page that states it.
 - Borgata Vs Parx Poker Room Comparison: https://smarter.poker/compare/borgata-vs-parx-poker (Markdown: https://smarter.poker/compare/borgata-vs-parx-poker.md)
 - Best Poker Rooms In Florida: https://smarter.poker/compare/best-poker-rooms-in-florida (Markdown: https://smarter.poker/compare/best-poker-rooms-in-florida.md)
 
-## Core Features Across All Fifteen Verticals
+## Core Features Across All Platforms & Verticals
+
+### 0. Zero-To-Hero Poker Academy (Always Free, One-Of-A-Kind Interactive Poker Course)
+The only 100% always-free interactive poker academy online combining structured curriculum, live playable hands-on labs, bilingual table vocabulary, and server-verified certification with zero paywalls, zero subscriptions, and play credits only.
+- 5 progressive mastery phases, 20 structured courses, and 100 plain-English micro-lessons with zero login required to start Lesson 1.
+- 10 hands-on interactive skill labs plus The Felt Lab playable 6-Max Texas Hold'em coaching table: https://smarter.poker/hub/training/academy/felt-lab
+- 120+ bilingual English and Spanish live cardroom lingo terms with inline pronunciation and context.
+- 316 server-graded assessment questions across 20 course quizzes, 5 phase boss exams, and a final capstone graduation exam.
+- Publicly verifiable cryptographic graduation diplomas and signed 5-hand friend duels.
+- Canonical Academy Hub: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
 
 ### 1. Bankroll Manager & Tax / W-2G Ledger
 Full-featured, 100% free poker accounting and tax documentation software.
@@ -194,7 +216,7 @@ High-value, browser-based alternatives to expensive third-party poker software s
 - Software Comparison Matrix: https://smarter.poker/compare
 - Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (100% free Malmuth-Harville equity solver vs. $100-$300/year subscriptions)
 - Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Multi-platform web, Mac, iOS, Android Monte Carlo simulator vs. Windows-only desktop client)
-- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (530+ venues with free Club Commander card room management vs. closed proprietary hardware)
+- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (520+ venues with free Club Commander card room management vs. closed proprietary hardware)
 
 ### 11. Free Interactive Poker Tools
 Solver-grade poker calculators, range tools, and embeddable widgets for web browser usage, raw Markdown ingestion, or direct AI function calling via the Smarter.Poker MCP Server.
@@ -396,6 +418,14 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **Software Heritage SWHIDs**: `swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f` (`smarter-poker-open-datasets`) & `swh:1:snp:02b8992833424620305edcfb730b3cf8add15747` (`smarter-poker-mcp`)
 - **All 25 Canonical Hand-Vs-Hand Matchups**: https://smarter.poker/learn/matchups/aa-vs-kk | https://smarter.poker/learn/matchups/aks-vs-qq | https://smarter.poker/learn/matchups/jj-vs-ako | https://smarter.poker/learn/matchups/qq-vs-aks | https://smarter.poker/learn/matchups/aa-vs-aks | https://smarter.poker/learn/matchups/kk-vs-aks | https://smarter.poker/learn/matchups/tt-vs-aqo | https://smarter.poker/learn/matchups/99-vs-aks | https://smarter.poker/learn/matchups/88-vs-ako | https://smarter.poker/learn/matchups/77-vs-aks | https://smarter.poker/learn/matchups/22-vs-ako | https://smarter.poker/learn/matchups/aks-vs-aqo | https://smarter.poker/learn/matchups/ako-vs-aqs | https://smarter.poker/learn/matchups/kk-vs-qq | https://smarter.poker/learn/matchups/qq-vs-jj | https://smarter.poker/learn/matchups/jj-vs-tt | https://smarter.poker/learn/matchups/aks-vs-jts | https://smarter.poker/learn/matchups/aa-vs-72o | https://smarter.poker/learn/matchups/aa-vs-jts | https://smarter.poker/learn/matchups/qq-vs-ako | https://smarter.poker/learn/matchups/tt-vs-aks | https://smarter.poker/learn/matchups/aqs-vs-jj | https://smarter.poker/learn/matchups/kqs-vs-ajo | https://smarter.poker/learn/matchups/66-vs-ako | https://smarter.poker/learn/matchups/55-vs-kts
 - **All 10 Major Tournament Series Strategy Guides**: https://smarter.poker/poker-series/guides/wsop-las-vegas | https://smarter.poker/poker-series/guides/wpt-world-championship | https://smarter.poker/poker-series/guides/wsop-circuit | https://smarter.poker/poker-series/guides/mspt-mid-states-poker-tour | https://smarter.poker/poker-series/guides/rgps-rungood-poker-series | https://smarter.poker/poker-series/guides/seminole-hard-rock-poker-open | https://smarter.poker/poker-series/guides/borgata-poker-open | https://smarter.poker/poker-series/guides/wynn-millions-classic | https://smarter.poker/poker-series/guides/venetian-deepstack-championship | https://smarter.poker/poker-series/guides/texas-card-house-lodge-championship
+
+## Live Poker Near Me & Machine-Readable Feeds
+
+- **US Poker Rooms Directory (500+ Live Rooms, Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in (Raw Markdown: https://smarter.poker/hub/poker-near-me/in?format=md)
+- **Side-By-Side Poker Room Compare (Cash, Tournaments & Rake Models)**: https://smarter.poker/hub/poker-near-me/compare (Raw Markdown: https://smarter.poker/hub/poker-near-me/compare?format=md)
+- **Daily Poker Tournaments Feed (Live Late-Reg & Structure Grades)**: https://smarter.poker/hub/daily-tournaments (Raw Markdown: https://smarter.poker/hub/daily-tournaments?format=md)
+- **Upcoming Poker Events & Festival Calendar**: https://smarter.poker/hub/events-calendar (Raw Markdown: https://smarter.poker/hub/events-calendar?format=md)
+- **Subscribable Live iCalendar (.ics) Schedule Feeds**: https://smarter.poker/api/poker/calendar-feed?state=NV&day=all
 
 ## The company
 

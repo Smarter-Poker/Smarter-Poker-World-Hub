@@ -13,14 +13,12 @@ import styles from './ShoppingCart.module.css';
 // pages/api/store/create-checkout-session.js. The store clamps the value;
 // this constant only drives the disabled state so the cap is visible.
 const MAX_DIAMOND_QUANTITY_PER_PACKAGE = 10;
-const PRINT_ON_DEMAND_ITEM_IDS = new Set(['hoodie-neural', 'tshirt-gto', 'hat-diamond']);
 
 const atQuantityCap = (item) =>
   item?.type === 'diamonds' && (item.quantity || 1) >= MAX_DIAMOND_QUANTITY_PER_PACKAGE;
 
 export default function ShoppingCartComponent({
   onCheckout,
-  onPayWithDiamonds,
   isProcessing = false,
 }) {
   const {
@@ -66,7 +64,7 @@ export default function ShoppingCartComponent({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 1000,
+          zIndex: 10100,
           padding: 6,
           overflow: 'visible',
         }}
@@ -124,7 +122,7 @@ export default function ShoppingCartComponent({
                 right: 0,
                 bottom: 0,
                 background: 'rgba(0, 0, 0, 0.5)',
-                zIndex: 1001,
+                zIndex: 10110,
               }}
             />
 
@@ -145,7 +143,7 @@ export default function ShoppingCartComponent({
                 boxSizing: 'border-box',
                 background: '#242526',
                 boxShadow: '-4px 0 20px rgba(0, 0, 0, 0.3)',
-                zIndex: 1002,
+                zIndex: 10120,
                 display: 'flex',
                 flexDirection: 'column',
               }}
@@ -447,54 +445,7 @@ export default function ShoppingCartComponent({
                   >
                     {isProcessing ? 'Processing...' : 'Proceed to Checkout'}
                   </button>
-
-                  {/* Pay with Diamonds: hidden when the cart holds diamond packages
-                                        or VIP subscriptions. Diamonds can't buy diamonds, and VIP is
-                                        activated only by the Stripe webhook / purchase-daily-vip
-                                        endpoint, so /api/store/purchase-with-diamonds rejects both.
-                                        Keep this in sync with handlePayWithDiamonds in
-                                        pages/hub/diamond-store.js. */}
-                  {onPayWithDiamonds &&
-                    items.every(
-                      (i) =>
-                        i?.type !== 'diamonds' &&
-                        i?.type !== 'vip' &&
-                        !PRINT_ON_DEMAND_ITEM_IDS.has(i?.id)
-                    ) && (
-                      <button
-                        disabled={isProcessing}
-                        aria-busy={isProcessing}
-                        onClick={() => {
-                          if (isProcessing) return;
-                          if (onPayWithDiamonds) {
-                            onPayWithDiamonds(items);
-                          }
-                        }}
-                        style={{
-                          width: '100%',
-                          marginTop: 10,
-                          padding: '14px 24px',
-                          background: '#02070b',
-                          border: 'none',
-                          borderRadius: 12,
-                          color: '#000',
-                          fontSize: 15,
-                          fontWeight: 700,
-                          cursor: isProcessing ? 'wait' : 'pointer',
-                          opacity: isProcessing ? 0.6 : 1,
-                          fontFamily:
-                            "var(--font-roboto-condensed), 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif",
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                        }}
-                        className={styles.secondaryAction}
-                      >
-                        <img src="/images/diamond.webp" alt="" style={{ width: 20, height: 20 }} />
-                        {isProcessing ? 'Processing...' : 'Pay with Diamonds'}
-                      </button>
-                    )}
+                  {/* Diamond merchandise purchases are closed (#3404). Card checkout remains. */}
                 </div>
               )}
             </motion.div>

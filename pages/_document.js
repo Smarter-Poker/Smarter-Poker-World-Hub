@@ -5,6 +5,7 @@
 
 import Document, { Html, Head, Main, NextScript } from 'next/document';
 import { getWorldFromPath } from '../src/components/WorldThemeProvider';
+import { getSupabaseOrigin, getStorageCdnBaseUrl } from '../src/lib/storageUrl';
 
 export default class MyDocument extends Document {
     // WORLD CLASS IN THE SERVER HTML (2026-10-16). WorldThemeProvider adds
@@ -21,6 +22,8 @@ export default class MyDocument extends Document {
     }
 
     render() {
+        const supabaseOrigin = getSupabaseOrigin();
+        const storageCdnBaseUrl = getStorageCdnBaseUrl();
         return (
             <Html lang="en">
                 <Head>
@@ -29,8 +32,11 @@ export default class MyDocument extends Document {
                     <link rel="preconnect" href="https://auth.smarter.poker" crossOrigin="anonymous" />
                     <link rel="dns-prefetch" href="https://auth.smarter.poker" />
                     {/* Supabase project API — every page's first DB/auth call goes here */}
-                    <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" crossOrigin="anonymous" />
-                    <link rel="dns-prefetch" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
+                    <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+                    <link rel="dns-prefetch" href={supabaseOrigin} />
+                    {storageCdnBaseUrl && (
+                        <link rel="preconnect" href={storageCdnBaseUrl} crossOrigin="anonymous" />
+                    )}
                     {/* No preconnect to Google Fonts: _app.js loads every font
                         through next/font, which self-hosts them under
                         /_next/static/media, so the two connections were opened
@@ -43,13 +49,13 @@ export default class MyDocument extends Document {
                         real SDK until 2026-08-29 — that is removed too. */}
                     {/* iOS PWA support */}
                     {/* Route-specific icon links are owned by _app.js.
-                        Use opaque "black" (never "black-translucent"): on iOS 26+,
-                        black-translucent triggers the system progressive Liquid Glass
-                        top blur extending ~38-40pt below the status bar directly over
-                        the global header artwork. Guarded by
+                        Let iOS derive status-bar presentation from the opaque page
+                        and header backgrounds. WebKit recommends removing the legacy
+                        status-bar style override: https://bugs.webkit.org/show_bug.cgi?id=317153#c2
+                        Forcing "black" did not resolve the owner's Home Screen blur.
+                        Native appearance still needs device verification. Guarded by
                         __tests__/mobile-header-never-faded.law.test.mjs. */}
                     <meta name="apple-mobile-web-app-capable" content="yes" />
-                    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
                     <meta name="apple-mobile-web-app-title" content="Smarter.Poker" />
                     <meta name="mobile-web-app-capable" content="yes" />
                     {/* Supabase storage CDN (avatars, uploads, media) */}

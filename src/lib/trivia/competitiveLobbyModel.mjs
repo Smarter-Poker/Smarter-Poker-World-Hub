@@ -51,7 +51,13 @@ function sanitizeTournamentInstance(raw) {
         ? {
             entered: raw.viewer.entered === true,
             entryState: safeString(raw.viewer.entryState, 40),
+            freeEntry: raw.viewer.freeEntry === true,
+            firstNightlyFree: raw.viewer.firstNightlyFree === true,
+            seatTicket: raw.viewer.seatTicket === true,
         }
+        : null;
+    const prizePoolBasis = raw.prizePoolBasis === 'projected' || raw.prizePoolBasis === 'actual'
+        ? raw.prizePoolBasis
         : null;
 
     return {
@@ -71,8 +77,55 @@ function sanitizeTournamentInstance(raw) {
         humansEntered: safeInteger(raw.humansEntered),
         humanSeatsRemaining: safeInteger(raw.humanSeatsRemaining),
         estimatedPrizePool: safeInteger(raw.estimatedPrizePool),
+        projectedEntrants: safeInteger(raw.projectedEntrants),
+        projectedPrizePool: safeInteger(raw.projectedPrizePool),
+        prizePoolBasis,
         viewer,
     };
+}
+
+/**
+ * Resolves the Nightly prize pool display for the lobby briefing from
+ * server-published fields only (never computed client-side). Before the field
+ * locks, leads with the server's projected pool instead of 0 Diamonds.
+ */
+export function getLobbyPrizePoolDisplay(tournament) {
+    if (!tournament) {
+        return { label: 'Prize Pool', amount: null, isProjected: false };
+    }
+    if (
+        tournament.prizePoolBasis === 'projected'
+        && Number.isInteger(tournament.projectedPrizePool)
+        && tournament.projectedPrizePool > 0
+    ) {
+        return {
+            label: 'Projected Prize Pool',
+            amount: tournament.projectedPrizePool,
+            isProjected: true,
+        };
+    }
+    return {
+        label: 'Prize Pool',
+        amount: Number.isInteger(tournament.estimatedPrizePool) ? tournament.estimatedPrizePool : null,
+        isProjected: false,
+    };
+}
+
+/**
+ * Formats the lobby House Players count so an unopened field shows its
+ * server-published target (e.g. "0 / 112 Target") rather than a bare "0".
+ */
+export function formatLobbyHorseMetric(tournament) {
+    if (!tournament || !Number.isInteger(tournament.horsesEntered)) return 'Pending';
+    if (
+        tournament.horsesEntered === 0
+        && Number.isInteger(tournament.horseTarget)
+        && tournament.horseTarget > 0
+        && ['scheduled', 'registration'].includes(tournament.state)
+    ) {
+        return `0 / ${tournament.horseTarget.toLocaleString('en-US')} Target`;
+    }
+    return tournament.horsesEntered.toLocaleString('en-US');
 }
 
 export function sanitizeNightlySchedule(raw) {
@@ -119,9 +172,9 @@ export function sanitizePvpResume(raw) {
         stake: safeInteger(matchRaw.stake),
         opponent: opponentRaw ? {
             kind: isHorse ? 'horse' : 'human',
-            label: isHorse ? 'Smarter Horse' : 'Player',
+            label: isHorse ? 'House Player' : 'Player',
             displayName: isHorse
-                ? 'Smarter Horse'
+                ? 'House Player'
                 : (safeString(opponentRaw.displayName, 80) || 'Player'),
         } : null,
     } : null;
@@ -186,7 +239,7 @@ export function selectFeaturedTournament(schedule) {
 
 /** A route headline tied to the selected event, never just the browser date. */
 export function getTournamentHeadline(tournament, nowValue = Date.now()) {
-    if (!tournament) return 'Tonight At 8 PM';
+    if (!tournament) return 'Tonight At 8 PM CT';
     const stateLabels = {
         live: 'Nightly Live Now',
         settling: 'Nightly Settling',
@@ -197,11 +250,20 @@ export function getTournamentHeadline(tournament, nowValue = Date.now()) {
 
     const startsAt = Date.parse(tournament.startsAt);
     const now = typeof nowValue === 'number' ? nowValue : Date.parse(nowValue);
-    if (!Number.isFinite(startsAt) || !Number.isFinite(now)) return 'Next Nightly At 8 PM';
+    if (!Number.isFinite(startsAt) || !Number.isFinite(now)) return 'Next Nightly At 8 PM CT';
     const dateKey = (value) => new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(value);
-    return dateKey(startsAt) === dateKey(now) ? 'Tonight At 8 PM' : 'Next Nightly At 8 PM';
+    // The 8 PM CT Nightly keeps its wording. An earlier public start (the 1 PM CT
+    // second daily event, off unless the owner enables it) names its own time.
+    const [hourText, minuteText] = String(tournament.localStartTime || '20:00').split(':');
+    const hour = Number(hourText);
+    const minute = Number(minuteText) || 0;
+    if (!Number.isInteger(hour) || (hour === 20 && minute === 0)) {
+        return dateKey(startsAt) === dateKey(now) ? 'Tonight At 8 PM CT' : 'Next Nightly At 8 PM CT';
+    }
+    const clock = `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour >= 12 ? 'PM' : 'AM'} CT`;
+    return dateKey(startsAt) === dateKey(now) ? `${hour >= 17 ? 'Tonight' : 'Today'} At ${clock}` : `Next Event At ${clock}`;
 }
 
 export function getRegistrationLabel(tournament, nowValue = Date.now()) {

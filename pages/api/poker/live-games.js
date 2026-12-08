@@ -4,6 +4,7 @@ import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -27,12 +28,18 @@ function enrichGamesWithVenue(games) {
   }));
 }
 
+function liveGameDedupKey(g) {
+  return `${String(g?.venue_id ?? '')}::${String(g?.game_type || '').trim().toUpperCase()}::${String(g?.stakes || '').trim().replace(/^\$/, '')}`;
+}
+
 
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
 try {
-    if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
+    if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
+    } else if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
 
@@ -93,14 +100,14 @@ try {
       }
 
       if (req.method === 'GET') {
-        // Live game lists change slowly — safe to cache 60s at the CDN edge.
-        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+        // Live Commander floor + user-reported live games change in real time.
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         const venue_id = safeQ(req.query.venue_id);
         const active = safeQ(req.query.active);
         const game_type = safeQ(req.query.game_type);
         const now = new Date().toISOString();
 
-        // Active games for a specific venue
+        // Active games for a specific venue (merged with live Commander floor)
         if (venue_id) {
           const venueIdNum = parseInt(venue_id, 10);
           if (isNaN(venueIdNum) || venueIdNum < 1) {
@@ -120,20 +127,35 @@ try {
                 .limit(100);
           }
 
-          const { data, error } = await query;
+          const [{ data, error }, cmdBridge] = await Promise.all([
+            query,
+            fetchCommanderLiveBridge(getSupabase(), { venueId: venueIdNum }).catch(() => ({
+              commanderGamesFlat: [],
+              homeGamesFlat: [],
+            })),
+          ]);
 
           if (error) {
             console.warn('Error fetching live games:', error);
             return res.status(500).json({ success: false, error: 'Internal server error' });
           }
 
-          return res.status(200).json({ success: true, games: enrichGamesWithVenue(data) });
+          const cmdGames = (cmdBridge.commanderGamesFlat || []).filter((g) =>
+            !game_type || String(g.game_type || '').toLowerCase() === String(game_type).toLowerCase()
+          );
+          const reportedGames = enrichGamesWithVenue(data);
+          // Dedup by normalized (venue_id, game_type, stakes) with Commander live authoritative
+          const seenKeys = new Set(cmdGames.map((g) => liveGameDedupKey(g)));
+          const merged = [
+            ...cmdGames,
+            ...reportedGames.filter((g) => !seenKeys.has(liveGameDedupKey(g))),
+          ];
+
+          return res.status(200).json({ success: true, games: merged });
         }
 
-        // All active games grouped by venue
+        // All active games grouped by venue (merged with live Commander floors + public Commander home games)
         if (active === 'true') {
-          // `limit` was accepted by callers (NearMeNowFeed sends limit=50) but the
-          // handler hardcoded 100 and ignored it. Clamp to 1..100.
           const parsedLimit = parseInt(safeQ(req.query.limit), 10);
           const maxRows = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 100, 1), 100);
 
@@ -149,29 +171,51 @@ try {
                 .limit(maxRows);
           }
 
-          const { data, error } = await query;
+          const [{ data, error }, cmdBridge] = await Promise.all([
+            query,
+            fetchCommanderLiveBridge(getSupabase()).catch(() => ({
+              commanderGamesFlat: [],
+              homeGamesFlat: [],
+            })),
+          ]);
 
           if (error) {
             console.warn('Error fetching active games:', error);
             return res.status(500).json({ success: false, error: 'Internal server error' });
           }
 
-          // Enrich with venue names and group by venue_id
-          const enriched = enrichGamesWithVenue(data);
+          const filterByType = (arr) => (arr || []).filter((g) =>
+            !game_type || String(g.game_type || '').toLowerCase() === String(game_type).toLowerCase()
+          );
+          const cmdGames = filterByType(cmdBridge.commanderGamesFlat);
+          const cmdHomeGames = filterByType(cmdBridge.homeGamesFlat);
+          const reported = enrichGamesWithVenue(data);
+
+          // Dedup user reports against authoritative Commander games by (venue_id, game_type, stakes)
+          // rather than suppressing unrelated game types/stakes at the same Commander venue.
+          const seenKeys = new Set(cmdGames.map((g) => liveGameDedupKey(g)));
+          const merged = [
+            ...cmdGames,
+            ...cmdHomeGames,
+            ...reported.filter((g) => !seenKeys.has(liveGameDedupKey(g))),
+          ].slice(0, maxRows);
+
           const grouped = {};
-          enriched.forEach((game) => {
+          merged.forEach((game) => {
             if (!grouped[game.venue_id]) {
               grouped[game.venue_id] = [];
             }
             grouped[game.venue_id].push(game);
           });
 
-          // `venues` is the grouped-by-venue map this branch has always returned.
-          // `games` is the same rows as a flat array: the Near Me Now feed reads
-          // `liveData.games || liveData.data`, found neither key, and so rendered
-          // an empty live-games section on every load. Both shapes are published
-          // so neither consumer has to change to see data.
-          return res.status(200).json({ success: true, venues: grouped, games: enriched, total: enriched.length });
+          return res.status(200).json({
+            success: true,
+            venues: grouped,
+            games: merged,
+            total: merged.length,
+            commander_live_count: cmdGames.length,
+            commander_home_games_count: cmdHomeGames.length,
+          });
         }
 
         return res.status(400).json({ success: false, error: 'venue_id or active=true is required' });

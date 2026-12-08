@@ -5,6 +5,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import ResponsiveTable from '../ui/ResponsiveTable';
 import { haversineMiles } from './pnm-utils';
+import useDistanceUnit from '../../hooks/useDistanceUnit';
+import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
 import {
   buildLiveCashGameIndex,
   cashGameCountLabel,
@@ -38,7 +40,7 @@ function cashGameMode(live) {
   return 'reported';
 }
 
-function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading = false) {
+function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading = false, distanceUnit = 'mi') {
   const findLive = (v) => findLiveCashGameEntry(v, liveDataMap);
 
   switch (field) {
@@ -47,7 +49,7 @@ function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading
     case 'distance':
       if (!userLocation || !venue.latitude || !venue.longitude) return '-';
       const d = haversineMiles(userLocation.lat, userLocation.lng, parseFloat(venue.latitude), parseFloat(venue.longitude));
-      return d < 1 ? `${(d * 5280).toFixed(0)} ft` : `${d.toFixed(1)} mi`;
+      return formatDistance(d, distanceUnit);
     case 'live_games': {
       const live = findLive(venue);
       // UX FIX: while the live-tables fetch is in flight this used to render the same
@@ -94,8 +96,13 @@ function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading
   }
 }
 
-export default function VenueCompare({ venues = [], userLocation, onClose }) {
-  const [selectedIds, setSelectedIds] = useState([]);
+export default function VenueCompare({ venues = [], userLocation, onClose, initialSelectedIds = [] }) {
+  const distanceUnit = useDistanceUnit();
+  const [selectedIds, setSelectedIds] = useState(() =>
+    Array.isArray(initialSelectedIds)
+      ? [...new Set(initialSelectedIds.map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 3)
+      : []
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [liveData, setLiveData] = useState({});
   const [liveLoading, setLiveLoading] = useState(true);
@@ -103,6 +110,14 @@ export default function VenueCompare({ venues = [], userLocation, onClose }) {
   // advertised 2-3 venue comparison was capped at 2 and '+ Add Venue' dead-clicked
   // (its onClick was `setSelectedIds(prev => prev)` — a no-op).
   const [showPicker, setShowPicker] = useState(false);
+
+  useEffect(() => {
+    if (!Array.isArray(initialSelectedIds) || initialSelectedIds.length === 0) return;
+    const normalized = [...new Set(initialSelectedIds.map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 3);
+    if (normalized.length > 0) {
+      setSelectedIds((prev) => (prev.length === 0 ? normalized : prev));
+    }
+  }, [initialSelectedIds]);
 
   useEffect(() => {
     let mounted = true;
@@ -253,7 +268,7 @@ export default function VenueCompare({ venues = [], userLocation, onClose }) {
                 key: `venue-${v.id}`,
                 label: v.name,
                 align: 'center',
-                render: (row) => getFieldValue(v, row.key, userLocation, liveData, liveLoading),
+                render: (row) => getFieldValue(v, row.key, userLocation, liveData, liveLoading, distanceUnit),
               })),
             ]}
             rows={COMPARE_FIELDS.slice(1).map((field) => ({ key: field.key, label: field.label }))}

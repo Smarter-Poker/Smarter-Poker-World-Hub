@@ -152,6 +152,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderPokerRoomsMasterHubMarkdown(stats.label);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -209,6 +210,7 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         title="Live Poker Room Guides And Travel Hubs"
         description="Explore Smarter.Poker's Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 51 US State & DC Tax Guides, 10 Global Destinations, And Floor Security Rules."
         canonical={canonicalPath}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent('Live Poker Room Guides & Travel Hubs')}&statLabel=VERIFIED%20ROOMS&statValue=${encodeURIComponent(`${venueCountLabel} VENUES`)}`}
         jsonLd={jsonLd}
       />
 
@@ -263,6 +265,15 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
             </Link>
             <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
               Interactive Live Venue Map
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms Side-By-Side
+            </Link>
+            <Link href="/hub/daily-tournaments" style={styles.crossBtnOutline}>
+              Daily Tournaments
+            </Link>
+            <Link href="/hub/poker-series" style={styles.crossBtnOutline}>
+              Live Poker Series
             </Link>
           </div>
         </section>
@@ -414,7 +425,7 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
           ]}
         />
 
-        <HubPageSummary page="poker-rooms-international" path={canonicalPath} />
+        <HubPageSummary page="poker-rooms" path={canonicalPath} />
 
         <div style={{ marginBottom: 24 }}>
           <SmarterConversionCta

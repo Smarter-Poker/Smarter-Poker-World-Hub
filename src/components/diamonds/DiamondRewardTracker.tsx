@@ -119,6 +119,7 @@ function formatAmount(r: CatalogReward): string {
 
 /** The honest limit line. Nothing on this screen is uncapped. */
 function formatNote(r: CatalogReward): string {
+    if (r.key === 'daily_v1_mission') return r.description;
     if (r.key === 'referral_qualified') {
         return `${fmt(REFERRAL.referrer)} 💎 to you + ${fmt(REFERRAL.referee)} 💎 to your friend - paid as soon as they confirm their email.`;
     }
@@ -257,7 +258,6 @@ export function DiamondRewardTracker({
     const monthlyCap: number = isVip ? MONTHLY_CAP.vip : MONTHLY_CAP.free;
     const streakMultiplier = multiplierFor(shareStreak);
     const remainingCap = Math.max(0, dailyCap - diamondsToday);
-    const todaysLogin = Math.min(LOGIN_MIN + Math.max(0, currentStreak - 1) * 2, LOGIN_MAX);
 
     return (
         <div style={styles.container}>
@@ -288,7 +288,7 @@ export function DiamondRewardTracker({
                 <div style={styles.streakSection}>
                     <div style={styles.streakNumber}>{currentStreak}</div>
                     <div style={styles.streakLabel}>Day Streak</div>
-                    <div style={styles.streakSub}>Login Pays {todaysLogin} 💎</div>
+                    <a style={styles.streakSub} href="/hub/daily-rewards?from=wallet">View World Hub Passport</a>
                     {streakMultiplier > 1 && (
                         <div style={styles.multiplierBadge}>{streakMultiplier}x</div>
                     )}
@@ -348,8 +348,8 @@ export function DiamondRewardTracker({
                                 {' '}- Reaches The Cap With Less Work, Never Raises It
                             </div>
                             <div style={styles.rule}>
-                                📅 Daily Login: <strong>{LOGIN_MIN}-{LOGIN_MAX} 💎</strong> On A True Consecutive-Day
-                                Streak (+2 💎 A Day, Resets If You Miss One)
+                                📅 Legacy Login Schedule · <strong>{LOGIN_MIN}-{LOGIN_MAX} 💎</strong> For Eligible Accounts.
+                                World Hub Passport Visits Earn Collection Stamps.
                             </div>
                             <div style={styles.rule}>
                                 👥 Referrals: <strong>{fmt(REFERRAL.referrer)} 💎 To You + {fmt(REFERRAL.referee)} 💎 To Your Friend</strong>,

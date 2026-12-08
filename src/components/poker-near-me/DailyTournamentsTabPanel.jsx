@@ -2,9 +2,11 @@
  * DailyTournamentsTabPanel — Extracted from poker-near-me.js renderDailyTournaments()
  * Daily tournament listing with day selector, game type chips, and filters.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
+import NextStartingEventBanner from './NextStartingEventBanner';
+import { computeEntriesToCover, describeLateRegWindow } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PAGE_SIZE = 50;
@@ -59,6 +61,11 @@ export default function DailyTournamentsTabPanel({
     const dtMaxBuyin = filters.hubDailyMaxBuyin || '';
     const dtMinGtd = filters.hubDailyMinGtd || '';
     const dtSort = filters.hubDailySort || 'time';
+    const [nowTick, setNowTick] = useState(() => new Date());
+    useEffect(() => {
+        const timer = setInterval(() => setNowTick(new Date()), 60000);
+        return () => clearInterval(timer);
+    }, []);
 
     // UX FIX: the list used to be hard-capped at 50 with no way to reach the rest,
     // while the counter above advertised the full (unsliced) total.
@@ -122,9 +129,9 @@ export default function DailyTournamentsTabPanel({
             return true;
         });
     }
-    if (dtMinBuyin) filtered = filtered.filter(t => (t.buy_in || 0) >= Number(dtMinBuyin));
-    if (dtMaxBuyin) filtered = filtered.filter(t => (t.buy_in || 0) <= Number(dtMaxBuyin));
-    if (dtMinGtd) filtered = filtered.filter(t => (t.guaranteed || 0) >= Number(dtMinGtd));
+    if (dtMinBuyin) filtered = filtered.filter(t => Number(t.buy_in) >= Number(dtMinBuyin));
+    if (dtMaxBuyin) filtered = filtered.filter(t => Number(t.buy_in) > 0 && Number(t.buy_in) <= Number(dtMaxBuyin));
+    if (dtMinGtd) filtered = filtered.filter(t => Number(t.guaranteed) >= Number(dtMinGtd));
 
     // Sort
     if (dtSort === 'buyin') filtered = [...filtered].sort((a, b) => (a.buy_in || 0) - (b.buy_in || 0));
@@ -213,18 +220,39 @@ export default function DailyTournamentsTabPanel({
                 </div>
             ) : (
                 <>
+                <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />
                 <div className="card-grid daily-grid">
-                    {shown.map((t, i) => (
+                    {shown.map((t, i) => {
+                        const valueInfo = computeEntriesToCover(t.guaranteed, t.buy_in);
+                        const regWindow = describeLateRegWindow(t, t.timezone, nowTick);
+                        const structHref = t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim())
+                            ? String(t.structure_sheet_url).trim()
+                            : null;
+                        const logHref = `/hub/bankroll-manager?view=log-session&category=tournament${t.venue_id ? `&venue_id=${encodeURIComponent(String(t.venue_id))}` : ''}${t.venue_name ? `&venue_name=${encodeURIComponent(t.venue_name)}` : ''}${Number(t.buy_in) > 0 ? `&buy_in=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`;
+                        return (
                         <PokerNearMePanelShell key={t.id || i} className="entity-card daily-card">
                             <div className="card-header">
                                 <span className="time-badge">{t.start_time}</span>
                                 <span className="badge game-type">{formatGameType(t.game_type)}</span>
                             </div>
-                            <h4>{t.venue_name}</h4>
+                            <h4>
+                                {t.venue_id ? (
+                                    <a href={`/hub/venues/${encodeURIComponent(t.venue_id)}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                                        {t.venue_name}
+                                    </a>
+                                ) : t.venue_name}
+                            </h4>
                             {(t.city || t.state) && <p className="card-location">{[t.city, t.state].filter(Boolean).join(', ')}</p>}
                             <div className="card-tags">
                                 <span className="tag buyin">{formatBuyIn(t.buy_in)}</span>
                                 {t.guaranteed > 0 && <span className="tag gtd">{formatMoney(t.guaranteed)} GTD</span>}
+                                {valueInfo && <span className="tag format">{valueInfo.label}</span>}
+                                {regWindow?.label && <span className="tag format">{regWindow.label}</span>}
+                                {t.structure_speed && <span className="tag format">{t.structure_speed}</span>}
+                                {Number(t.starting_stack) > 0 && <span className="tag format">{Number(t.starting_stack).toLocaleString()} Chips</span>}
+                                {Number(t.level_duration_minutes) > 0 && <span className="tag format">{t.level_duration_minutes}m Levels</span>}
+                                {t.late_registration && <span className="tag format">Late Reg: {t.late_registration}</span>}
+                                {t.rebuy_addon && <span className="tag format">{t.rebuy_addon}</span>}
                                 {t.format && <span className="tag format">{t.format}</span>}
                             </div>
                             {t.tournament_name && (
@@ -232,14 +260,23 @@ export default function DailyTournamentsTabPanel({
                             )}
                             <div className="card-footer">
                                 {t.venueType && t.venueType !== 'Unknown' && <span className="venue-type">{t.venueType.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>}
-                                {t.pokerAtlasUrl && (
-                                    <a href={t.pokerAtlasUrl} target="_blank" rel="noopener noreferrer" className="action-btn primary pnm-console-cta pnm-console-cta--primary">
+                                <a href={logHref} className="action-btn secondary" style={{ textDecoration: 'none' }}>
+                                    Log Entry
+                                </a>
+                                {structHref && (
+                                    <a href={structHref} target="_blank" rel="noopener noreferrer" className="action-btn secondary" style={{ textDecoration: 'none' }}>
+                                        Structure PDF
+                                    </a>
+                                )}
+                                {t.pokerAtlasUrl && /^https?:\/\//i.test(String(t.pokerAtlasUrl).trim()) && (
+                                    <a href={String(t.pokerAtlasUrl).trim()} target="_blank" rel="noopener noreferrer" className="action-btn primary pnm-console-cta pnm-console-cta--primary">
                                         Info
                                     </a>
                                 )}
                             </div>
                         </PokerNearMePanelShell>
-                    ))}
+                        );
+                    })}
                 </div>
                 {filtered.length > shown.length && (
                     <div className="load-more">

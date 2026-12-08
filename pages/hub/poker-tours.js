@@ -47,7 +47,7 @@ import {
 import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay';
 
 // ─── Lazy-load components ───
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.default })), { ssr: false });
 const MapErrorBoundary = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.MapErrorBoundary })), { ssr: false });
@@ -120,8 +120,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const [tours, setTours] = useState(initialTours || []);
     const [loading, setLoading] = useState(false);
     
-    const fetcher = url => fetch(url).then(res => res.json()).then(d => d.data || d);
-    const { data: liveTours, error: swrError } = useSWR('/api/poker/tours?include_series=true&limit=100&traveling_only=true', fetcher, {
+    const fetcher = async (url) => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Tours API returned ${res.status}`);
+        const d = await res.json();
+        return d.data || d;
+    };
+    const { data: liveTours, error: swrError, mutate: refreshTours } = useSWR('/api/poker/tours?include_series=true&limit=100&traveling_only=true', fetcher, {
         fallbackData: initialTours,
         refreshInterval: 300000, // 5 min background refresh
         revalidateOnFocus: true
@@ -147,21 +152,14 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const [dateRange, setDateRange] = useState('all');
     const [buyinFilter, setBuyinFilter] = useState('all');
     const [distanceFilter, setDistanceFilter] = useState('all');
+    const [liveOnly, setLiveOnly] = useState(false);
     const searchInputRef = useRef(null);
     const [searchFocused, setSearchFocused] = useState(false);
     const [isInitialized, setIsInitialized] = useState(false);
     const [nowTick, setNowTick] = useState(0);
 
-    // Provide robust fallback to prevent hydration errors and script crashing
-    const [favorites, setFavorites] = useState(() => {
-        if (typeof window === 'undefined') return {};
-        try {
-            return JSON.parse(localStorage.getItem('pnm_tour_favorites') || '{}');
-        } catch (e) { 
-            console.warn('[LocalStorage] Corrupt favorites list, resetting.');
-            return {}; 
-        }
-    });
+    // Hydrate device-only favorites after mount so SSR and initial client render match.
+    const [favorites, setFavorites] = useState({});
 
     // ─── Midnight safe ticker for date range cutoff ───
     useEffect(() => {
@@ -169,9 +167,15 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         return () => clearInterval(i);
     }, []);
 
-    // ─── Cross-Tab Favorites Sync ───
+    // ─── Cross-Tab Favorites Sync + Hydration ───
     useEffect(() => {
         if (typeof window === 'undefined') return;
+        try {
+            const stored = localStorage.getItem('pnm_tour_favorites');
+            if (stored) setFavorites(JSON.parse(stored));
+        } catch {
+            setFavorites({});
+        }
         const handleStorage = (e) => {
             if (e.key === 'pnm_tour_favorites') {
                 try {
@@ -481,6 +485,11 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const filteredTours = useMemo(() => {
         let result = [...tours];
 
+        // Filter by live now
+        if (liveOnly) {
+            result = result.filter(t => Boolean(tourCurrentStops[t.tour_code]?.isLive));
+        }
+
         // Filter by type
         if (selectedType !== 'all') {
             result = result.filter(t => t.tour_type === selectedType);
@@ -606,34 +615,34 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         switch (sortBy) {
             case 'distance':
                 if (userLocation && userLocation.lat && userLocation.lng) {
+                    const distCache = new Map();
+                    for (const t of result) {
+                        let minD = Infinity;
+                        const allStops = [...(t.stops_2026 || []), ...(t.series_2026 || [])];
+                        for (const stop of allStops) {
+                            const coords = findVenueCoords(stop);
+                            if (coords && coords.latitude && coords.longitude) {
+                                const d = haversineDistance(userLocation.lat, userLocation.lng, coords.latitude, coords.longitude);
+                                if (d < minD) minD = d;
+                            }
+                        }
+                        const upcomingSeries = t.upcoming_series || [];
+                        for (const s of upcomingSeries) {
+                            const coords = findVenueCoords({
+                                venue: s.venue || s.short_name || '',
+                                location: s.location || '',
+                                name: s.short_name || s.name || '',
+                            });
+                            if (coords && coords.latitude && coords.longitude) {
+                                const d = haversineDistance(userLocation.lat, userLocation.lng, coords.latitude, coords.longitude);
+                                if (d < minD) minD = d;
+                            }
+                        }
+                        distCache.set(t, minD);
+                    }
                     result.sort((a, b) => {
-                        const getMinDist = (t) => {
-                            let minD = Infinity;
-                            const allStops = [...(t.stops_2026 || []), ...(t.series_2026 || [])];
-                            for (const stop of allStops) {
-                                const coords = findVenueCoords(stop);
-                                if (coords && coords.latitude && coords.longitude) {
-                                    const d = haversineDistance(userLocation.lat, userLocation.lng, coords.latitude, coords.longitude);
-                                    if (d < minD) minD = d;
-                                }
-                            }
-                            const upcomingSeries = t.upcoming_series || [];
-                            for (const s of upcomingSeries) {
-                                const coords = findVenueCoords({
-                                    venue: s.venue || s.short_name || '',
-                                    location: s.location || '',
-                                    name: s.short_name || s.name || '',
-                                });
-                                if (coords && coords.latitude && coords.longitude) {
-                                    const d = haversineDistance(userLocation.lat, userLocation.lng, coords.latitude, coords.longitude);
-                                    if (d < minD) minD = d;
-                                }
-                            }
-                            return minD;
-                        };
-                        const distA = getMinDist(a);
-                        const distB = getMinDist(b);
-                        // Fallback to priority if no location matches for either
+                        const distA = distCache.get(a) ?? Infinity;
+                        const distB = distCache.get(b) ?? Infinity;
                         if (distA === Infinity && distB === Infinity) {
                             return (a.priority || 99) - (b.priority || 99);
                         }
@@ -672,24 +681,31 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         }
 
         return result;
-    }, [tours, selectedType, selectedRegion, searchQuery, sortBy, parseStopDates, dateRangeCutoff, buyinFilter, distanceFilter, userLocation, findVenueCoords, haversineDistance]);
+    }, [tours, liveOnly, tourCurrentStops, selectedType, selectedRegion, searchQuery, sortBy, parseStopDates, dateRangeCutoff, buyinFilter, distanceFilter, userLocation, findVenueCoords, haversineDistance]);
 
-    // ─── Compute total matching stops across filtered tours ───
+    // ─── Compute total matching stops across filtered tours (deduplicated) ───
     const totalMatchingStops = useMemo(() => {
         let count = 0;
         const today = pokerCalendarStart();
         filteredTours.forEach(t => {
+            const seenKeys = new Set();
             const allStops = [...(t.stops_2026 || []), ...(t.series_2026 || [])];
             allStops.forEach(s => {
                 const dates = parseStopDates(s.dates);
                 if (!dates) return;
                 if (dates.end >= today) {
                     if (!dateRangeCutoff || (dates.end >= dateRangeCutoff.start && dates.start <= dateRangeCutoff.end)) {
-                        count++;
+                        const startIso = dates.start.toISOString().slice(0, 10);
+                        const normName = String(s.name || s.venue || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24);
+                        const key = `${startIso}:${normName}`;
+                        if (!seenKeys.has(key)) {
+                            seenKeys.add(key);
+                            count++;
+                        }
                     }
                 }
             });
-            // Also count upcoming_series
+            // Only add upcoming_series entries not already counted above
             (t.upcoming_series || []).forEach(s => {
                 if (s.start_date) {
                     const sDate = parseCalendarDate(s.start_date);
@@ -697,7 +713,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                     if (!sDate) return;
                     if (eDate >= today) {
                         if (!dateRangeCutoff || (eDate >= dateRangeCutoff.start && sDate <= dateRangeCutoff.end)) {
-                            count++;
+                            const startIso = sDate.toISOString().slice(0, 10);
+                            const normName = String(s.short_name || s.name || s.venue || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24);
+                            const key = `${startIso}:${normName}`;
+                            if (!seenKeys.has(key)) {
+                                seenKeys.add(key);
+                                count++;
+                            }
                         }
                     }
                 }
@@ -756,8 +778,9 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         if (selectedRegion !== 'all') count++;
         if (buyinFilter !== 'all') count++;
         if (distanceFilter !== 'all') count++;
+        if (liveOnly) count++;
         return count;
-    }, [searchQuery, dateRange, selectedType, selectedRegion, buyinFilter, distanceFilter]);
+    }, [searchQuery, dateRange, selectedType, selectedRegion, buyinFilter, distanceFilter, liveOnly]);
 
     // ─── Favorites toggle ───
     const toggleFavorite = useCallback((tourCode, e) => {
@@ -803,10 +826,20 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 <title>Poker Tours: Series And Circuits | Smarter.Poker</title>
                 <meta name="description" content="Browse all major poker tours including WSOP, WPT, MSPT, RGPS and more. Find upcoming series, tour stops, and schedules." />
                 <link key="canonical" rel="canonical" href="https://smarter.poker/hub/poker-tours" />
+                <link key="hreflang-en" rel="alternate" hrefLang="en" href="https://smarter.poker/hub/poker-tours" />
+                <link key="hreflang-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/hub/poker-tours" />
                 <link key="alternate-markdown" rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-tours.md" />
+                <link key="alternate-rss" rel="alternate" type="application/rss+xml" title="Smarter.Poker RSS Feed" href="https://smarter.poker/feed.xml" />
+                <link key="alternate-llms" rel="alternate" type="text/plain" title="LLMs Index" href="https://smarter.poker/llms.txt" />
                 <meta key="og-title" property="og:title" content="Poker Tours Directory | Smarter.Poker" />
                 <meta key="og-description" property="og:description" content="Browse traveling poker tours, upcoming stops, and tournament circuits in one national directory." />
                 <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-tours" />
+                <meta key="og-image" property="og:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Poker+Tours+Directory&subtitle=Browse+WSOP%2C+WPT%2C+MSPT%2C+RGPS+And+Major+Poker+Circuits&statLabel=POKER+TOURS&statValue=2026+CIRCUITS" />
+                <meta key="og-image-type" property="og:image:type" content="image/png" />
+                <meta key="og-image-width" property="og:image:width" content="1200" />
+                <meta key="og-image-height" property="og:image:height" content="630" />
+                <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
+                <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Poker+Tours+Directory&subtitle=Browse+WSOP%2C+WPT%2C+MSPT%2C+RGPS+And+Major+Poker+Circuits&statLabel=POKER+TOURS&statValue=2026+CIRCUITS" />
             
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     "@context": "https://schema.org",
@@ -958,6 +991,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                     </div>
                 )}
 
+                {swrError && (
+                    <div className="tours-geo-notice" role="alert">
+                        <span>Live Tour Schedule Refresh Unavailable. Showing Cached Directory.</span>
+                        <button type="button" onClick={() => refreshTours()}>Retry</button>
+                    </div>
+                )}
+
                 {/* ═══ SIDEBAR + MAIN LAYOUT ═══ */}
                 <div className="pnm-layout">
 
@@ -1002,11 +1042,29 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 {activeFilterCount > 0 && (
                                     <button
                                         className="tours-clear-all-btn"
-                                        onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setSortBy('distance'); }}
+                                        onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
                                     >
                                         Clear All ({activeFilterCount})
                                     </button>
                                 )}
+                                <button
+                                    type="button"
+                                    className="tours-clear-all-btn"
+                                    aria-pressed={liveOnly}
+                                    onClick={() => setLiveOnly(v => !v)}
+                                    style={liveOnly ? { borderColor: '#22c55e', color: '#4ade80' } : undefined}
+                                >
+                                    {liveOnly ? 'Live Now Only: On' : 'Live Now Only'}
+                                </button>
+                                <div className="tours-results-sort">
+                                    <label htmlFor="tour-type-filter">Type:</label>
+                                    <select id="tour-type-filter" aria-label="Filter tours by type" value={selectedType} onChange={e => setSelectedType(e.target.value)}>
+                                        <option value="all">All Types</option>
+                                        {availableTypes.map(tp => (
+                                            <option key={tp} value={tp}>{TOUR_TYPE_INFO[tp]?.label || tp}</option>
+                                        ))}
+                                    </select>
+                                </div>
                                 <div className="tours-results-sort">
                                     <label htmlFor="tour-buyin-filter">Buy-In:</label>
                                     <select id="tour-buyin-filter" aria-label="Filter tours by buy-in" value={buyinFilter} onChange={e => setBuyinFilter(e.target.value)}>
@@ -1053,7 +1111,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 <p>No Tours Match Your Current Filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}{distanceFilter !== 'all' ? ` within ${distanceFilter} miles` : ''}.</p>
                                 <button
                                     className="tours-empty-reset"
-                                    onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setSortBy('distance'); }}
+                                    onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
                                 >
                                     Reset All Filters
                                 </button>
@@ -2215,6 +2273,75 @@ function withBuildTimeout(promise, label) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+const SSR_MAX_PAST_STOPS_PER_TOUR = 12;
+
+function sanitizeTourStopForSsr(stop) {
+    if (!stop || typeof stop !== 'object') return stop;
+    const {
+        source_url: _su,
+        scrape_timestamp: _st,
+        data_quality: _dq,
+        schedule_source: _ss,
+        short_name: _sn,
+        tour: _tr,
+        ...rest
+    } = stop;
+    const out = {};
+    for (const [k, v] of Object.entries(rest)) {
+        if (v !== null && v !== undefined && v !== '') out[k] = v;
+    }
+    return out;
+}
+
+function capTourStopsForSsr(stops, todayIso) {
+    if (!Array.isArray(stops)) return [];
+    const activeOrUpcoming = [];
+    const past = [];
+    for (const raw of stops) {
+        const clean = sanitizeTourStopForSsr(raw);
+        const endIso = clean?.end_date || clean?.start_date || '';
+        if (!endIso || String(endIso) >= todayIso) {
+            activeOrUpcoming.push(clean);
+        } else {
+            past.push(clean);
+        }
+    }
+    // Keep 100% of current + upcoming stops and cap historical stops in __NEXT_DATA__
+    // (SWR hydrates the complete historical archive after mount).
+    return [...activeOrUpcoming, ...past.slice(-SSR_MAX_PAST_STOPS_PER_TOUR)];
+}
+
+function sanitizeTourForSsr(tour) {
+    if (!tour || typeof tour !== 'object') return tour;
+    const {
+        scrape_method: _sm,
+        scrape_selectors: _sc,
+        requires_auth: _ra,
+        refresh_interval_days: _ri,
+        last_checked_at: _lc,
+        next_check_at: _nc,
+        last_successful_scrape: _ls,
+        scrape_status: _ss,
+        error_count: _ec,
+        last_error: _le,
+        created_at: _ca,
+        updated_at: _ua,
+        alternate_urls: _au,
+        notes: _nt,
+        schedule_source: _scsrc,
+        ...rest
+    } = tour;
+    const out = {};
+    for (const [k, v] of Object.entries(rest)) {
+        if (v !== null && v !== undefined && v !== '') out[k] = v;
+    }
+    const todayIso = tourCalendarToday();
+    if (Array.isArray(out.stops_2026)) out.stops_2026 = capTourStopsForSsr(out.stops_2026, todayIso);
+    if (Array.isArray(out.series_2026)) out.series_2026 = capTourStopsForSsr(out.series_2026, todayIso);
+    if (Array.isArray(out.upcoming_series)) out.upcoming_series = out.upcoming_series.map(sanitizeTourStopForSsr);
+    return out;
+}
+
 export async function getStaticProps() {
     try {
         const [data, house] = await Promise.all([
@@ -2223,7 +2350,10 @@ export async function getStaticProps() {
         ]);
 
         return {
-            props: { initialTours: data || [], houseSeries: house || [] },
+            props: {
+                initialTours: Array.isArray(data) ? data.map(sanitizeTourForSsr) : [],
+                houseSeries: Array.isArray(house) ? house.map(sanitizeTourForSsr) : [],
+            },
             revalidate: 3600, // 60 second Edge caching
         };
     } catch (e) {

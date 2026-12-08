@@ -10,11 +10,11 @@ export const PLAYER_COUNT_MAP = {
     'mtt-002': 9, // ICM Fundamentals
     'mtt-003': 9, // Bubble Pressure
     'mtt-004': 9, // Final Table ICM
-    'mtt-005': 9, // PKO Bounty Hunter
+    'mtt-005': 6, // PKO Bounty Hunter (six-handed PKO push/fold charts, solver_pko.py)
     'mtt-006': 9, // Satellite Survival
     'mtt-007': 9, // Deep Stack MTT
     'mtt-008': 9, // Short Stack Ninja
-    'mtt-009': 9, // Resteal Wars
+    'mtt-009': 6, // Resteal Wars (six-handed re-jam charts, solver_resteal.py)
     'mtt-010': 9, // Squeeze Master
     'mtt-011': 9, // Ante Theft
     'mtt-012': 9, // Big Stack Bully
@@ -25,7 +25,7 @@ export const PLAYER_COUNT_MAP = {
     'mtt-017': 9, // Blind Defense MTT
     'mtt-018': 9, // Button Warfare
     'mtt-019': 9, // Stop & Go
-    'mtt-020': 9, // Multi-way Bounty
+    'mtt-020': 6, // Multi-way Bounty (6-Max Late-Stage PKO Charts)
     'mtt-021': 9, // Check-Shove Power
     'mtt-022': 9, // Clock Management
     'mtt-023': 9, // Registration Edge
@@ -67,7 +67,7 @@ export const PLAYER_COUNT_MAP = {
     'spins-005': 3, // Phase Shifting
     'spins-006': 3, // Limp Trap
     'spins-007': 3, // 50/50 Survival
-    'spins-008': 3, // Aggression Mode
+    'spins-008': 2, // Aggression Mode (Heads-Up Spin & Go, 20 BB)
     'spins-009': 3, // Chip Lead Lock
     'spins-010': 3, // Boss: Spin Master
 
@@ -100,7 +100,7 @@ export const PLAYER_COUNT_MAP = {
     'adv-004': 6, // Range Construction
     'adv-005': 6, // Frequency Math
     'adv-006': 6, // EV Calculations
-    'adv-007': 2, // Indifference Theory (TOY GAME / HEADS UP)
+    'adv-007': 6, // Indifference Theory (6-Max Cash R8 solver spots)
     'adv-008': 6, // Range Advantage
     'adv-009': 6, // Nut Advantage
     'adv-010': 6, // Board Coverage
@@ -114,6 +114,15 @@ export const PLAYER_COUNT_MAP = {
     'adv-018': 6, // Polarity Index
     'adv-019': 6, // Solver Scripts
     'adv-020': 6, // Boss: GTO Apex
+
+    // SPECIAL GAMES (7 games in TRAINING_LIBRARY)
+    'tournament-prep': 9, // Tournament Prep (9-Max MTT ICM)
+    'final-table-sim': 9, // Final Table Sim (9-Max Final Table ICM)
+    'quiz-gauntlet': 6, // Quiz Gauntlet (6-Max Cash/MTT/Spins)
+    'hand-lab': 6, // Hand Lab V2 (6-Max Cash)
+    'bluff-catcher': 6, // Bluff Catcher (6-Max Cash)
+    'mixed-strategy-lab': 6, // Mixed Strategy Lab (6-Max Cash)
+    'study-group': 6, // Study Group (6-Max Cash/MTT)
 };
 
 // Helper function to get player count for a game

@@ -1602,6 +1602,56 @@ class AuthoritativeEventReconciliationTests(unittest.TestCase):
             [],
         )
 
+    def test_pokeratlas_schedule_retires_superseded_cardplayer_fallback_rows(self):
+        # Borgata December Deep Stack Series (2026-12-01): CardPlayer fallback
+        # wrote two summary rows while PokerAtlas was down; once PokerAtlas
+        # republished full flight rows, the lower-priority CardPlayer rows must
+        # retire instead of duplicating Day 1A.
+        pa_row = self._row("pa-keep", "pa-flight-1a", source_url=self.SOURCE_URL)
+        cp_row = {
+            **self._row(
+                "cp-dup", "cp-summary-1",
+                source_url="https://www.cardplayer.com/poker-tournaments/1636441-2026-december-deep-stack-series",
+            ),
+            "source": "cardplayer",
+            "data_quality": "scraped_inferred",
+        }
+        curated_row = {
+            **self._row("manual-keep", "curated-1", source_url="https://borgata.mgmresorts.com/poker"),
+            "source": "manual",
+            "data_quality": "curated_verified",
+        }
+        self.assertEqual(
+            scraper.retirable_series_event_ids(
+                [pa_row, cp_row, curated_row],
+                {"pa-flight-1a"},
+                "pa_daytona",
+                self.SOURCE_URL,
+                today=date(2026, 9, 6),
+                current_source="pokeratlas_html",
+            ),
+            ["cp-dup"],
+        )
+
+    def test_series_parent_record_unescapes_html_entities_in_series_name(self):
+        rec = scraper.build_series_parent_record(
+            {
+                "found": True,
+                "series_uid": "pa_mspt-26-test",
+                "series_name": "MSPT &#39;26 Spring &amp; Summer",
+                "source": "pokeratlas_html",
+                "resolved_url": "https://www.pokeratlas.com/poker-tournament-series/test",
+                "events": [{
+                    "start_date": "2026-12-10",
+                    "buy_in": 400,
+                    "scrape_html_hash": "a" * 64,
+                    "scrape_timestamp": "2026-12-01T12:00:00Z",
+                }],
+            },
+            "00000000-0000-0000-0000-000000000001",
+        )
+        self.assertEqual(rec["series_name"], "MSPT '26 Spring & Summer")
+
     def test_reconciliation_claim_without_collection_evidence_fails_closed(self):
         result = {
             "series_uid": "pa_daytona",
@@ -1964,6 +2014,77 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
                        'log(f"  ♻️  Recycle at', 'log(f"  ⚡ Circuit breaker'):
             start = source.index(marker)
             self.assertIn("restart_session(session", source[start:start + 300], marker)
+
+    def test_wave3_series_hardening_year_time_entities_and_multiflight_uid(self):
+        # pa_2026-... and 2027 slugs must extract their real year despite leading underscore
+        self.assertEqual(scraper.extract_series_year("pa_2026-spring-classic"), 2026)
+        self.assertEqual(scraper.extract_series_year("pa_2027-winter-open"), 2027)
+        # normalize_time_to_24h handles whole hours, p.m., and bare p
+        self.assertEqual(scraper.normalize_time_to_24h("1:00 p.m."), "13:00:00")
+        self.assertEqual(scraper.normalize_time_to_24h("7 PM"), "19:00:00")
+        self.assertEqual(scraper.normalize_time_to_24h("7:15p"), "19:15:00")
+        self.assertEqual(scraper.normalize_time("1:00 p.m."), "1:00 PM")
+        # HTML entity unescaping in series_identity_name and make_event_rec
+        self.assertEqual(
+            scraper.series_identity_name("Rock &amp; Roll &#39;26"),
+            scraper.series_identity_name("Rock & Roll '26"),
+        )
+        rec = scraper.make_event_rec(
+            series_uid="pa_test-2026",
+            series_name="Test Series",
+            batch_id="batch-1",
+            event_uid="pa_test-2026_e1_deadbeef",
+            event_name="2026 Winnin&#39; O&#39; the Green - $240 Event",
+            event_number=1,
+            buy_in=240,
+            game_type="NLH",
+            fmt="No-Limit Hold'em",
+            guarantee=50000,
+            start_date="2026-12-10",
+            start_time="11:00:00",
+            end_date="2026-12-10",
+            starting_stack=25000,
+            blind_levels=30,
+            fee=None,
+            entries=None,
+            prize_pool=None,
+            day_number=1,
+            flight="1A",
+            late_reg_levels=None,
+            re_entry=True,
+            re_entry_limit=None,
+            unlimited_re_entry=False,
+            venue_name="Bicycle &amp; Casino",
+            city="Bell Gardens",
+            state="CA",
+            source="pokeratlas_html",
+            source_url="https://www.pokeratlas.com/poker-tournament-series/test",
+            html_hash="a" * 64,
+        )
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec["event_name"], "2026 Winnin' O' the Green - $240 Event")
+        self.assertEqual(rec["venue_name"], "Bicycle & Casino")
+
+    def test_resolve_series_venue_id_matches_name_core_and_slug(self):
+        rooms = [
+            {"id": 2499, "name": "Bellagio Poker Room", "state": "NV", "pokeratlas_slug": "bellagio-las-vegas"},
+            {"id": 1828, "name": "Lodge Poker Club", "state": "TX", "pokeratlas_slug": "lodge-card-club-austin-round-rock"},
+        ]
+        self.assertEqual(
+            scraper.resolve_series_venue_id({"venue_name": "Bellagio Hotel & Casino", "state": "NV"}, rooms),
+            2499,
+        )
+        self.assertEqual(
+            scraper.resolve_series_venue_id({"series_uid": "pa_winter-series-lodge-card-club-austin-round-rock-2026"}, rooms),
+            1828,
+        )
+        self.assertIsNone(
+            scraper.resolve_series_venue_id({"venue_name": "Unknown Room", "state": "NV"}, rooms)
+        )
+
+    def test_state_tz_includes_canadian_provinces(self):
+        for prov, expected in [("ON", "America/Toronto"), ("BC", "America/Vancouver"), ("QC", "America/Toronto"), ("AB", "America/Edmonton")]:
+            self.assertEqual(scraper.STATE_TZ.get(prov), expected)
 
 
 if __name__ == "__main__":

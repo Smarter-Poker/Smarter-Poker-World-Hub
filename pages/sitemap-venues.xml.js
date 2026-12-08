@@ -24,14 +24,25 @@ export async function getServerSideProps({ req, res }) {
     fetchTournamentIntentInventory({ origin: requestOrigin(req) }).catch(() => ({ complete: false, pages: [] })),
   ]);
 
-  const sitemap = generateSitemapXml([
+  const allUrls = [
     ...homeGameUrls,
     ...pokerVenueUrls,
     ...tournamentIntent.pages.map((page) => ({ path: page.path, priority: '0.6', changefreq: 'daily' })),
-  ]);
+  ];
+  if (allUrls.length === 0) {
+    res.statusCode = 503;
+    res.setHeader('Retry-After', '600');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/plain');
+    res.write('Venues sitemap temporarily unavailable');
+    res.end();
+    return { props: {} };
+  }
+
+  const sitemap = generateSitemapXml(allUrls);
 
   res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
   sendSitemapXmlResponse(req, res, sitemap);
 
   return { props: {} };

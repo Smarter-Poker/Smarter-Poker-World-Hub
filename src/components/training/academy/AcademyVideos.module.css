@@ -1,0 +1,111 @@
+.library {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 16px;
+  padding: clamp(14px, 2.6vw, 30px);
+  color: var(--sd-text, #f2f7fd);
+  scroll-margin-top: 110px;
+}
+
+.heading, .counter, .filters, .category, .controls, .watched, .lessonLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading, .filters, .category, .controls { flex-wrap: wrap; }
+.heading { justify-content: space-between; gap: 10px; }
+.heading h2, .heading p, .subtitle, .disclosure p { margin: 0; }
+.heading h2 { font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.2; }
+.heading p { margin-top: 4px; }
+.heading p, .subtitle { color: #bdd0e1; }
+.counter, .meta, .watched { color: var(--sd-ice, #98dafa); font-size: .82rem; }
+.counter { white-space: nowrap; }
+.filters button { min-height: 44px; font: inherit; font-weight: 650; }
+.category { font-weight: 650; }
+.category select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 10px;
+  color: #f2f7fd;
+  background: #102438;
+  border: 1px solid #506f85;
+}
+
+.list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+}
+
+.item, .description, .player, .openGuide { min-width: 0; }
+.card {
+  border: 1px solid #375165;
+  background: linear-gradient(120deg, #10273a, #091723);
+}
+.card:focus-within { border-color: #86d6ff; }
+.guideButton {
+  width: 100%;
+  min-height: 68px;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border: 0;
+  padding: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.guideButton:hover, .guideButton[aria-expanded="true"] { background: #15354b; }
+.guideButton:focus-visible, .lessonLink:focus-visible { outline: 2px solid #86d6ff; outline-offset: -2px; }
+.thumbnail { display: block; width: 48px; height: auto; aspect-ratio: 660 / 864; object-fit: contain; background: #08111c; }
+.description { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.description strong { font-size: 1rem; line-height: 1.32; }
+.play { color: #a7deff; }
+.openGuide { display: grid; gap: 12px; padding: 12px; border-top: 1px solid #375165; }
+.player { composes: legacyText from './AcademyMobileType.module.css'; display: grid; gap: 10px; }
+.screen { display: block; width: 100%; max-height: 56svh; aspect-ratio: 660 / 864; background: #08111c; }
+.controls button { min-height: 44px; }
+.disclosure { min-width: 0; }
+.disclosure summary, .lessonLink {
+  min-height: 44px;
+  align-content: center;
+  color: #a7deff;
+  font-weight: 650;
+  cursor: pointer;
+}
+.disclosure p { line-height: 1.55; padding-block: 3px; }
+.lessonLink { justify-self: start; }
+
+@media (max-width: 600px) {
+  .filters { gap: 5px; }
+  .filters button { flex: 1 1 auto; padding-inline: 7px; }
+  .category { display: grid; }
+  .category select { width: 100%; }
+}
+
+@media screen and (max-width: 768px) {
+  .library { padding-inline: clamp(8px, 2.5vw, 18px); }
+  .library .heading h2 { font-size: var(--academy-phone-title); }
+  .guideButton {
+    grid-template-columns: clamp(4.5rem, 23vw, 7.25rem) minmax(0, 1fr) auto;
+    gap: clamp(6px, 2vw, 12px);
+    padding: clamp(6px, 2vw, 12px);
+  }
+  .thumbnail { width: 100%; }
+  .description strong { font-size: var(--academy-phone-body); }
+  .counter, .meta, .watched, .category select { font-size: var(--academy-phone-label); }
+  .screen { height: auto; max-height: 76svh; object-fit: contain; }
+  .controls { flex-wrap: wrap; }
+}

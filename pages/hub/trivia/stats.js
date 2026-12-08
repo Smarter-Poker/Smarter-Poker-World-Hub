@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { getTrainingSpotForCategory } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser } from '../../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
+import TriviaLeakProfileCard from '../../../src/components/trivia/TriviaLeakProfileCard';
+import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
@@ -26,11 +30,19 @@ import {
 import {
     TRIVIA_PERIOD_FILTERS,
     TRIVIA_STATS_MODE_FILTERS,
+    buildCrossModeTelemetry,
+    computeWeeklyAccuracyImprovement,
     filterTriviaScores,
     summarizeModes,
     summarizeTriviaScores,
     triviaModeLabel,
 } from '../../../src/lib/trivia/progressAccount.mjs';
+import { buildStudyMissDrillHref } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
+import {
+    buildNightlyCareerScorecard,
+    buildUnifiedTriviaLedger,
+    formatLedgerSummaryForCopy,
+} from '../../../src/lib/trivia/playerLedgerModel.mjs';
 
 const SCORE_PAGE_SIZE = 1000;
 const SCORE_PAGE_LIMIT = 20;
@@ -74,14 +86,16 @@ async function fetchVerifiedScores(userId) {
     return { rows, partial };
 }
 
-function currentStreakForToday(streak, today) {
+function currentStreakForToday(streak, today, streakShields = 0) {
     const value = Math.max(0, Number(streak?.current_streak) || 0);
     const last = String(streak?.last_play_date || '');
     if (!last || !/^\d{4}-\d{2}-\d{2}$/.test(last)) return value;
     const todayDate = new Date(`${today}T12:00:00.000Z`);
     const lastDate = new Date(`${last}T12:00:00.000Z`);
     const days = Math.round((todayDate.getTime() - lastDate.getTime()) / 86400000);
-    return days > 1 ? 0 : value;
+    if (days <= 1) return value;
+    if (days === 2 && Number(streakShields) >= 1) return value;
+    return 0;
 }
 
 function buildTrend(scores, today, days = 30) {
@@ -114,6 +128,7 @@ function CategoryRow({ row }) {
     const accuracy = total > 0 ? Math.round((correct / total) * 100) : null;
     const label = CATEGORY_META[row?.category]
         || toTitleCase(String(row?.category || 'Unknown').replaceAll('_', ' '));
+    const trainingSpot = getTrainingSpotForCategory(row?.category);
     return (
         <li
             className="tc-row trivia-progress-category"
@@ -121,9 +136,31 @@ function CategoryRow({ row }) {
             aria-label={`${label}: ${correct} Of ${total} Correct${accuracy === null ? '' : `, ${accuracy}% Accuracy`}`}
         >
             <span className="tc-row__label">{label}</span>
-            <span className="tc-row__value">
+            <span className="tc-row__value" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <span className="tc-ink--green">{accuracy === null ? 'Not Available' : `${accuracy}%`}</span>
                 <small>{formatTriviaDisplayNumber(correct)} / {formatTriviaDisplayNumber(total)}</small>
+                {trainingSpot?.href ? (
+                    <Link
+                        href={trainingSpot.href}
+                        prefetch={false}
+                        data-stats-training-link={row?.category}
+                        style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            color: '#86daff',
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            minHeight: 44,
+                            padding: '0 10px',
+                            borderRadius: 6,
+                            border: '1px solid #445e77',
+                            background: '#050607',
+                        }}
+                    >
+                        {`Train: ${trainingSpot.label}`}
+                    </Link>
+                ) : null}
             </span>
         </li>
     );
@@ -143,6 +180,11 @@ export default function TriviaStats() {
     const [dailyPlayDates, setDailyPlayDates] = useState([]);
     const [freezeSavedDates, setFreezeSavedDates] = useState([]);
     const [streakShieldCount, setStreakShieldCount] = useState(0);
+    const [nightlyHistoryItems, setNightlyHistoryItems] = useState([]);
+    const [pvpHistoryItems, setPvpHistoryItems] = useState([]);
+    const [pvpViewerRating, setPvpViewerRating] = useState(null);
+    const [upheldReportCount, setUpheldReportCount] = useState(0);
+    const [ledgerCopiedNote, setLedgerCopiedNote] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [partialReasons, setPartialReasons] = useState([]);
@@ -167,7 +209,8 @@ export default function TriviaStats() {
                 { data: masteryData, error: masteryError },
                 { data: dailyPlaysData, error: dailyPlaysError },
                 { data: freezeData, error: freezeError },
-                { data: shieldItemData },
+                { data: shieldItemData, error: shieldError },
+                { count: upheldReportsTotal, error: upheldReportsError },
             ] = await Promise.all([
                 supabase
                     .from('trivia_streaks')
@@ -199,6 +242,11 @@ export default function TriviaStats() {
                     .eq('user_id', user.id)
                     .eq('item_type', 'streak_shield')
                     .maybeSingle(),
+                supabase
+                    .from('trivia_question_reports')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('user_id', user.id)
+                    .eq('state', 'upheld'),
             ]);
             if (cancelled()) return;
             if (streakError) partial.push('Streak Data Could Not Be Refreshed.');
@@ -207,10 +255,13 @@ export default function TriviaStats() {
             else setCategoryMastery(masteryData || []);
             if (dailyPlaysError) partial.push('Daily Streak Calendar History Could Not Be Refreshed.');
             else setDailyPlayDates((dailyPlaysData || []).map((row) => row?.played_date).filter(Boolean));
-            if (!freezeError) {
-                setFreezeSavedDates((freezeData || []).map((row) => row?.missed_date).filter(Boolean));
+            if (freezeError) partial.push('Streak Freeze History Could Not Be Refreshed.');
+            else setFreezeSavedDates((freezeData || []).map((row) => row?.missed_date).filter(Boolean));
+            if (shieldError) partial.push('Streak Shield Count Could Not Be Refreshed.');
+            else setStreakShieldCount(Math.max(0, Number(shieldItemData?.quantity) || 0));
+            if (!upheldReportsError) {
+                setUpheldReportCount(Math.max(0, Number(upheldReportsTotal) || 0));
             }
-            setStreakShieldCount(Math.max(0, Number(shieldItemData?.quantity) || 0));
             setPartialReasons(partial);
             setLoadedAt(new Date());
         } catch (error) {
@@ -274,6 +325,51 @@ export default function TriviaStats() {
         };
     }, [avatarLoading, avatarUser?.id, loadStats, reloadKey]);
 
+    useEffect(() => {
+        if (!userId) {
+            setNightlyHistoryItems([]);
+            setPvpHistoryItems([]);
+            setPvpViewerRating(null);
+            setUpheldReportCount(0);
+            return undefined;
+        }
+        const controller = new AbortController();
+        const { signal } = controller;
+        (async () => {
+            try {
+                const headers = { Accept: 'application/json' };
+                try {
+                    const token = await getFreshAccessToken();
+                    if (token) headers.Authorization = `Bearer ${token}`;
+                } catch (_tokenErr) {
+                    // Cookie auth fallback handled server-side.
+                }
+                if (signal.aborted) return;
+                const fetchJson = async (url) => {
+                    try {
+                        const res = await fetch(url, { method: 'GET', headers, credentials: 'include', cache: 'no-store', signal });
+                        if (!res.ok) return null;
+                        return await res.json();
+                    } catch (_err) {
+                        return null;
+                    }
+                };
+                const [nightlyRes, pvpRes, ratingRes] = await Promise.all([
+                    fetchJson('/api/trivia/nightly/history?offset=0&limit=50'),
+                    fetchJson('/api/trivia/pvp/history?offset=0&limit=20'),
+                    fetchJson('/api/trivia/pvp/ratings?limit=1'),
+                ]);
+                if (signal.aborted) return;
+                setNightlyHistoryItems(Array.isArray(nightlyRes?.items) ? nightlyRes.items : []);
+                setPvpHistoryItems(Array.isArray(pvpRes?.items) ? pvpRes.items : []);
+                setPvpViewerRating(ratingRes?.viewer || null);
+            } catch (_err) {
+                // Non-blocking competitive ledger read; main stats remain authoritative.
+            }
+        })();
+        return () => controller.abort();
+    }, [reloadKey, userId]);
+
     const today = getTodayCST();
     const validMode = TRIVIA_STATS_MODE_FILTERS.some((option) => option.id === modeFilter) ? modeFilter : 'all';
     const validPeriod = TRIVIA_PERIOD_FILTERS.some((option) => option.id === period) ? period : 'all';
@@ -291,7 +387,7 @@ export default function TriviaStats() {
         [scores, today, validPeriod],
     );
     const recentTrend = useMemo(() => buildTrend(trendScores, today), [trendScores, today]);
-    const currentStreak = currentStreakForToday(streak, today);
+    const currentStreak = currentStreakForToday(streak, today, streakShieldCount);
     const bestStreak = Math.max(0, Number(streak?.best_streak) || 0);
     const mergedDailyPlayedDates = useMemo(() => {
         const scoreDailyDates = scores
@@ -313,6 +409,42 @@ export default function TriviaStats() {
         () => deriveWeakestCategorySpotlight(categoryMastery),
         [categoryMastery],
     );
+    const weeklyImprovement = useMemo(
+        () => computeWeeklyAccuracyImprovement(scores, today),
+        [scores, today],
+    );
+    const crossModeTelemetry = useMemo(
+        () => buildCrossModeTelemetry(modeBreakdown, {
+            currentStreak: streakCalendar.currentStreak,
+            bestStreak: streakCalendar.bestStreak,
+            activeDaysIn30: streakCalendar.activeDaysIn30,
+        }),
+        [modeBreakdown, streakCalendar.activeDaysIn30, streakCalendar.bestStreak, streakCalendar.currentStreak],
+    );
+    const weakestStudyHref = weakestSpot
+        ? buildStudyMissDrillHref(weakestSpot.category, { autoDrill: true })
+        : '/hub/trivia/study';
+    const nightlyCareer = useMemo(
+        () => buildNightlyCareerScorecard(nightlyHistoryItems),
+        [nightlyHistoryItems],
+    );
+    const unifiedLedger = useMemo(
+        () => buildUnifiedTriviaLedger(nightlyHistoryItems, pvpHistoryItems, { limit: 20 }),
+        [nightlyHistoryItems, pvpHistoryItems],
+    );
+    const copyLedgerSummary = useCallback(async () => {
+        const text = formatLedgerSummaryForCopy(unifiedLedger, nightlyCareer);
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setLedgerCopiedNote('Ledger Summary Copied');
+                window.setTimeout(() => setLedgerCopiedNote(''), 2500);
+            }
+        } catch (_err) {
+            setLedgerCopiedNote('Copy Unavailable In This Browser');
+            window.setTimeout(() => setLedgerCopiedNote(''), 2500);
+        }
+    }, [nightlyCareer, unifiedLedger]);
     const signedOut = !isLoading && !userId;
     const noGames = !isLoading && !loadError && userId && summary.gamesPlayed === 0;
     const activeDays = recentTrend.filter((item) => item.games > 0).length;
@@ -332,6 +464,7 @@ export default function TriviaStats() {
                     title="Trivia Stats - Your Performance"
                     description="View Your Verified Poker Trivia Performance, Accuracy, Activity, And Category Mastery."
                     canonical="/hub/trivia/stats"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=PLAYER+STATS&title=My+Poker+Trivia+Stats&subtitle=Category+Mastery+%7C+30-Day+Streak+Calendar+%7C+Diamond+Ledger"
                     noindex
                 />
                 <PageTransition>
@@ -523,6 +656,30 @@ export default function TriviaStats() {
                                             <h2 id="trivia-stats-weakest-spot" className="trivia-progress-heading">
                                                 Weakest Spot Of The Week
                                             </h2>
+                                            {weeklyImprovement ? (
+                                                <div
+                                                    data-weekly-improvement-spotlight="true"
+                                                    style={{
+                                                        marginBottom: 10,
+                                                        padding: '8px 10px',
+                                                        borderRadius: 8,
+                                                        background: '#050607',
+                                                        border: `1px solid ${weeklyImprovement.deltaPct >= 0 ? '#4ade80' : '#86daff'}`,
+                                                        fontSize: '0.86rem',
+                                                        color: '#f2f7ff',
+                                                    }}
+                                                >
+                                                    <strong className={weeklyImprovement.deltaPct >= 0 ? 'tc-ink--green' : 'tc-ink--blue'}>
+                                                        {weeklyImprovement.deltaPct >= 0 ? 'Biggest Improvement This Week: ' : '7-Day Trend: '}
+                                                        {weeklyImprovement.label}
+                                                    </strong>{' '}
+                                                    ({weeklyImprovement.priorPct}% To {weeklyImprovement.recentPct}%,{' '}
+                                                    {weeklyImprovement.deltaPct >= 0 ? `+${weeklyImprovement.deltaPct}%` : `${weeklyImprovement.deltaPct}%`})
+                                                </div>
+                                            ) : null}
+                                            <p className="trivia-progress-summary" style={{ marginTop: 0 }}>
+                                                Based On Your All-Time Verified Category Mastery.
+                                            </p>
                                             {weakestSpot ? (
                                                 <div className="trivia-weakest-spot-body">
                                                     <div className="trivia-weakest-spot-metric">
@@ -544,7 +701,7 @@ export default function TriviaStats() {
                                                 <button
                                                     type="button"
                                                     className="sd-button sd-primary trivia-weakest-spot-cta"
-                                                    onClick={() => router.push('/hub/trivia/study')}
+                                                    onClick={() => router.push(weakestStudyHref)}
                                                 >
                                                     Quiz My Misses
                                                 </button>
@@ -598,6 +755,39 @@ export default function TriviaStats() {
                                                 {modeBreakdown.length > 0 ? (
                                                     <section className="trivia-progress-section trivia-progress-stats-modes" aria-labelledby="trivia-stats-modes">
                                                         <h2 id="trivia-stats-modes" className="trivia-progress-heading">Comparable Mode Desks</h2>
+                                                        {crossModeTelemetry ? (
+                                                            <div
+                                                                className="trivia-cross-mode-telemetry"
+                                                                data-cross-mode-telemetry="true"
+                                                                aria-label="Cross-Mode Accuracy And Streak Telemetry"
+                                                            >
+                                                                <ul className="tc-rows trivia-progress-rows trivia-progress-rows--split" aria-label="Cross-Mode Performance Telemetry">
+                                                                    <StatRow label="Modes Active" value={formatTriviaDisplayNumber(crossModeTelemetry.modesPlayed)} ink="tc-ink--blue" />
+                                                                    <StatRow label="30-Day Consistency" value={`${crossModeTelemetry.consistencyPct}% (${formatTriviaDisplayNumber(crossModeTelemetry.activeDaysIn30)}/30)`} ink="tc-ink--cyan" />
+                                                                    {crossModeTelemetry.strongestMode ? (
+                                                                        <StatRow
+                                                                            label="Strongest Mode"
+                                                                            value={`${crossModeTelemetry.strongestMode.label} (${crossModeTelemetry.strongestMode.accuracy}%)`}
+                                                                            ink="tc-ink--green"
+                                                                        />
+                                                                    ) : null}
+                                                                    {crossModeTelemetry.weakestMode ? (
+                                                                        <StatRow
+                                                                            label="Needs Work Mode"
+                                                                            value={`${crossModeTelemetry.weakestMode.label} (${crossModeTelemetry.weakestMode.accuracy}%)`}
+                                                                            ink="tc-ink--red"
+                                                                        />
+                                                                    ) : null}
+                                                                    {crossModeTelemetry.accuracySpread !== null ? (
+                                                                        <StatRow
+                                                                            label="Accuracy Spread"
+                                                                            value={`${crossModeTelemetry.accuracySpread} Pts`}
+                                                                            ink="tc-ink--blue"
+                                                                        />
+                                                                    ) : null}
+                                                                </ul>
+                                                            </div>
+                                                        ) : null}
                                                         <div className="trivia-progress-table-wrap">
                                                             <table className="trivia-progress-table trivia-progress-table--modes">
                                                                 <caption>Each Row Uses One Game Mode Only</caption>
@@ -624,6 +814,103 @@ export default function TriviaStats() {
                                                         <ul className="tc-rows trivia-progress-rows">{categoryMastery.map((row) => <CategoryRow key={row.category} row={row} />)}</ul>
                                                     </section>
                                                 ) : null}
+
+                                                <section
+                                                    className="trivia-progress-section trivia-player-ledger-panel"
+                                                    data-trivia-player-ledger="true"
+                                                    aria-labelledby="trivia-stats-ledger"
+                                                >
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+                                                        <h2 id="trivia-stats-ledger" className="trivia-progress-heading" style={{ margin: 0 }}>
+                                                            Nightly Career And My Trivia Ledger
+                                                        </h2>
+                                                        {unifiedLedger.length > 0 ? (
+                                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                                                <button
+                                                                    type="button"
+                                                                    className="tc-word trivia-progress-filter__option"
+                                                                    data-copy-trivia-ledger="true"
+                                                                    onClick={() => { void copyLedgerSummary(); }}
+                                                                    style={{ minHeight: 44 }}
+                                                                >
+                                                                    Copy Ledger Summary
+                                                                </button>
+                                                                {ledgerCopiedNote ? (
+                                                                    <span role="status" style={{ fontSize: '0.82rem', color: '#4ade80' }}>
+                                                                        {ledgerCopiedNote}
+                                                                    </span>
+                                                                ) : null}
+                                                            </div>
+                                                        ) : null}
+                                                    </div>
+
+                                                    <div
+                                                        style={{
+                                                            display: 'grid',
+                                                            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                                                            gap: 8,
+                                                            marginBottom: 12,
+                                                        }}
+                                                    >
+                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Nightly Events</div>
+                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#f2f7ff' }}>{formatTriviaDisplayNumber(nightlyCareer.eventsPlayed)}</div>
+                                                        </div>
+                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Titles / ITM</div>
+                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#4ade80' }}>
+                                                                {formatTriviaDisplayNumber(nightlyCareer.titlesWon)} / {nightlyCareer.itmRatePct}%
+                                                            </div>
+                                                        </div>
+                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Nightly Payouts</div>
+                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
+                                                                {formatTriviaDisplayNumber(nightlyCareer.totalPayout)} Diamonds
+                                                            </div>
+                                                        </div>
+                                                        <div style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
+                                                            <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>1v1 PvP Rating</div>
+                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
+                                                                {pvpViewerRating && !pvpViewerRating.unrated
+                                                                    ? `${formatTriviaDisplayNumber(pvpViewerRating.elo)} Elo (${pvpViewerRating.tier || eloTierForRating(pvpViewerRating.elo)})`
+                                                                    : 'Unrated'}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    {unifiedLedger.length === 0 ? (
+                                                        <p className="trivia-progress-summary" style={{ margin: 0 }}>
+                                                            Settled Nightly Tournament And 1v1 PvP Receipts Appear Here Automatically After Each Event.
+                                                        </p>
+                                                    ) : (
+                                                        <ul className="tc-rows trivia-progress-rows" aria-label="Settled Trivia Diamond Ledger">
+                                                            {unifiedLedger.map((entry) => (
+                                                                <li key={entry.id} className="tc-row">
+                                                                    <span className="tc-row__label">
+                                                                        {entry.date ? `${entry.date} | ` : ''}{entry.title} ({entry.outcomeLabel})
+                                                                        {entry.receiptRef ? ` [${entry.receiptRef}]` : ''}
+                                                                    </span>
+                                                                    <span
+                                                                        className={`tc-row__value ${
+                                                                            Number.isInteger(entry.net)
+                                                                                ? (entry.net >= 0 ? 'tc-ink--green' : 'tc-ink--red')
+                                                                                : (entry.payout > 0 ? 'tc-ink--green' : 'tc-ink--muted')
+                                                                        }`}
+                                                                    >
+                                                                        {Number.isInteger(entry.net)
+                                                                            ? `${entry.net > 0 ? '+' : ''}${formatTriviaDisplayNumber(entry.net)} Diamonds`
+                                                                            : `${formatTriviaDisplayNumber(entry.payout)} Diamonds`}
+                                                                    </span>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    )}
+                                                </section>
+
+                                                <TriviaLeakProfileCard
+                                                    categoryMastery={categoryMastery}
+                                                    upheldReportCount={upheldReportCount}
+                                                />
 
                                                 <section className="trivia-progress-section trivia-progress-stats-study" aria-labelledby="trivia-stats-study">
                                                     <h2 id="trivia-stats-study" className="trivia-progress-heading">Missed Questions Study Deck</h2>
@@ -846,6 +1133,13 @@ export default function TriviaStats() {
                     .trivia-weakest-spot-cta {
                         flex: 1 1 160px;
                         min-height: 44px;
+                    }
+                    .trivia-cross-mode-telemetry {
+                        margin-bottom: 14px;
+                        padding: 10px 12px;
+                        border: 1px solid #445e77;
+                        border-radius: 8px;
+                        background: #040d18;
                     }
                 `}</style>
             </>

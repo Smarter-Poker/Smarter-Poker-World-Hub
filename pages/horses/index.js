@@ -14,6 +14,7 @@ import {
   resolveInitialTab, resolveInitialSection, urlMatchesState, nextUrlQuery, urlNeedsNormalising,
 } from '../../src/components/horses/urlState';
 import {
+  CONSOLE_READ, hasPermission,
   permittedTabs, permissionsFromPayload, operatorIdFromPayload, relocationTarget,
   isOperatorDenial, operatorRoleFromPayload, operatorContextChange,
 } from '../../src/components/horses/operatorPermissions';
@@ -161,15 +162,27 @@ export default function HorsesAdmin() {
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
+    const canReadConsole = hasPermission(useStableAdminStore.getState().permissions, CONSOLE_READ);
     Promise.allSettled([
       authFetch('/api/horses/club-arena-admin?section=badges'),
       // content_settings is not readable from a browser: the operator route
       // reads it with the service role.
       authFetch('/api/horses/stable-admin?action=read_settings'),
-    ]).then(([badgeResult, settingsResult]) => {
+      canReadConsole ? authFetch('/api/admin/scraper-health').catch(() => null) : Promise.resolve(null),
+    ]).then(([badgeResult, settingsResult, scraperResult]) => {
       if (cancelled) return;
-      if (badgeResult.status === 'fulfilled') {
-        patchOperatorContext({ navigationBadges: badgeResult.value?.badges || null });
+      const baseBadges = badgeResult.status === 'fulfilled'
+        ? (badgeResult.value?.badges || null)
+        : useStableAdminStore.getState().navigationBadges;
+      const scraperSummary = scraperResult.status === 'fulfilled'
+        ? scraperResult.value?.summary
+        : null;
+      if (badgeResult.status === 'fulfilled' || scraperSummary) {
+        patchOperatorContext({
+          navigationBadges: scraperSummary
+            ? { ...(baseBadges || {}), deadScrapers: Number(scraperSummary.deadCount || 0) }
+            : baseBadges,
+        });
       }
       if (settingsResult.status === 'fulfilled') {
         patchOperatorContext({ socialSettings: settingsResult.value?.settings || null });

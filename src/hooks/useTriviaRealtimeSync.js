@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { computeJitteredPollDelay } from '../lib/trivia/realtimeJitter.mjs';
+
+export { computeJitteredPollDelay };
 
 /**
  * Extracts a positive monotonic sequence number from a Supabase Realtime
@@ -212,6 +215,10 @@ export function useTriviaRealtimeSync({
 
     const connected = status === 'connected';
     const effectivePollMs = connected ? connectedPollMs : fallbackPollMs;
+    const nextPollDelayMs = useCallback(
+        (overrideMs = effectivePollMs) => computeJitteredPollDelay(overrideMs),
+        [effectivePollMs],
+    );
 
     return {
         connected,
@@ -220,6 +227,7 @@ export function useTriviaRealtimeSync({
         lastSeq: lastSeqRef.current,
         reconnectCount,
         effectivePollMs,
+        nextPollDelayMs,
         triggerSync,
     };
 }

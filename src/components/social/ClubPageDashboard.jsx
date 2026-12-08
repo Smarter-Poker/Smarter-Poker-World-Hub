@@ -250,10 +250,13 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
   // Live Games state
   const [liveGames, setLiveGames] = useState([]);
   const [loadingGames, setLoadingGames] = useState(false);
-  // Timer tick for live countdown clocks
+  // Timer tick for live countdown clocks (paused while hidden)
   const [timerTick, setTimerTick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setTimerTick((p) => p + 1), 1000);
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setTimerTick((p) => p + 1);
+    }, 1000);
     return () => clearInterval(t);
   }, []);
   const [pendingFollowers, setPendingFollowers] = useState([]);
@@ -506,13 +509,55 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
           console.warn('Pending fetch error:', e);
         }
       };
+      let dirtyWhileHidden = false;
+      let hiddenAt = 0;
       fetchGames();
       fetchPending();
       const interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyWhileHidden = true;
+          return;
+        }
         fetchGames();
         fetchPending();
       }, 15000);
-      return () => clearInterval(interval);
+      const onVisibilityChange = () => {
+        if (typeof document === 'undefined') return;
+        if (document.visibilityState === 'hidden') {
+          if (!hiddenAt) hiddenAt = Date.now();
+          return;
+        }
+        const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+        hiddenAt = 0;
+        if (dirtyWhileHidden || wasAway) {
+          dirtyWhileHidden = false;
+          fetchGames();
+          fetchPending();
+        }
+      };
+      const onPageShow = (e) => {
+        if (e?.persisted) {
+          dirtyWhileHidden = false;
+          hiddenAt = 0;
+          fetchGames();
+          fetchPending();
+        }
+      };
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener('pageshow', onPageShow);
+      }
+      return () => {
+        clearInterval(interval);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisibilityChange);
+        }
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pageshow', onPageShow);
+        }
+      };
     }
   }, [activeTab, page.id]);
 

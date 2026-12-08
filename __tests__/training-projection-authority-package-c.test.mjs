@@ -201,7 +201,7 @@ test('Training readers exclude legacy rows and fail closed on every database res
     const { handler, calls } = loadReadApi(relativePath, {
       training_sessions: { data: null, error: { message: 'database unavailable' } },
       training_answers: { data: [], error: null },
-      training_spaced_repetition: { data: [], error: null, count: 0 },
+      training_tool_records: { data: [], error: null },
     });
     const response = createResponse();
     await handler({
@@ -228,7 +228,7 @@ test('secondary analytics and practice query failures cannot become empty-histor
       results: {
         training_sessions: { data: [], error: null },
         training_answers: { data: [], error: null },
-        training_spaced_repetition: { data: null, error: { message: 'schedule unavailable' }, count: null },
+        training_tool_records: { data: null, error: { message: 'schedule unavailable' } },
       },
     },
   ];
@@ -421,7 +421,7 @@ test('Smart Practice excludes practice attempts and never invents unmeasured EV 
   const { handler, calls } = loadReadApi('pages/api/training/smart-practice.js', {
     training_sessions: { data: sessions, error: null },
     training_answers: { data: answers, error: null },
-    training_spaced_repetition: { data: null, error: null, count: 0 },
+    training_tool_records: { data: [], error: null },
   });
   const response = createResponse();
   await handler({

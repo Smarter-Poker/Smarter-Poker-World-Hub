@@ -1,0 +1,128 @@
+import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { readSignupReferralBinding, clearSignupReferralBinding } from '../../../src/lib/signupReferralBinding';
+import { signupReferralMetadata, referralDestination } from '../../../src/lib/signupReferralAccount.mjs';
+import { bindArenaInvite } from '../../../src/lib/growth/growthServer.mjs';
+import { isSafeRelativePath, claimInvite } from '../../../src/lib/clubInvite';
+import { isNewSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
+
+import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
+
+const PROFILE_COLUMNS = 'city,state,country,birth_year,username';
+
+// The RPCs return business outcomes inside a successful HTTP response.
+async function applySocialReferral(db, accountId, token, referral) {
+    if (referral.kind === 'arena') {
+        const { ok, result } = await bindArenaInvite(db, { userId: accountId, code: referral.code, accessToken: token });
+        if (ok && result?.ok) return null;
+        if (ok && result?.reason === 'already_referred') {
+            const { data, error } = await db.from('arena_invites').select('code').eq('referee_id', accountId).maybeSingle();
+            if (!error && data?.code) return data.code === referral.code ? null : 'An Earlier Arena Referral Is Already On Your Account.';
+        }
+        if (ok && ['self_referral', 'unknown_code', 'invalid_code'].includes(result?.reason)) return 'This Arena Invite Could Not Be Applied To Your Account.';
+        throw new Error('Arena Invite Could Not Be Saved');
+    }
+    if (referral.kind === 'club') {
+        const claimed = await claimInvite(token, referral);
+        if (claimed?.first_wins) return 'An Earlier Invite To This Club Is Already On Your Account.';
+        if (claimed?.status === 'blocked' || ['self_referral', 'invalid_code', 'expired', 'club_unavailable'].includes(claimed?.code)) {
+            return 'This Club Invite Could Not Be Applied To Your Account.';
+        }
+        if (!claimed?.success) throw new Error('Club Invite Could Not Be Claimed');
+    }
+    const { data, error } = await db.rpc('fn_settle_signup_referral', { p_referee: accountId });
+    if (error) throw new Error('Referral Could Not Be Recorded');
+    if (data?.reason === 'self_referral') return 'You Cannot Apply Your Own Referral Code.';
+    if (data?.reason === 'award_refused' && data.referrer_id) return 'Your Referral Was Recorded. The Full Referral Reward Has Not Been Granted.';
+    if (!data?.ok || data.reason === 'no_referral') throw new Error('Referral Could Not Be Confirmed');
+    return null;
+}
+
+
+/** Complete the caller's month-precision profile. Pending enrollment is server-owned. */
+export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    try {
+        const db = getSupabaseAdmin();
+        const { user: caller, error: authError, status } = await getServerUserWithFallback(req, db);
+        if (status === 503) return res.status(503).json({ error: 'Your Session Could Not Be Checked. Please Try Again.' });
+        if (authError || !caller || caller.id !== req.body?.accountId) {
+            return res.status(401).json({ error: 'Please Sign In To Finish Your Profile' });
+        }
+        const { data, error: lookupError } = await db.auth.admin.getUserById(caller.id);
+        if (lookupError || !data?.user) throw new Error('Account Read Failed');
+        const account = data.user;
+        const membership = account.app_metadata || {};
+        if (!['google', 'facebook'].includes(membership.provider)) {
+            return res.status(403).json({ error: 'This Signup Step Is For A New Social Account' });
+        }
+        if (membership.signup_profile_details_completed === true) {
+            return res.status(200).json({ success: true, completed: true, referralNotice: membership.signup_referral_notice || null });
+        }
+        if (membership.signup_profile_details_pending !== true && !isNewSocialSignup(account)) {
+            return res.status(403).json({ error: 'Use Edit Profile To Change An Existing Account' });
+        }
+        const previouslyBound = membership.signup_referral || null;
+        const cookie = readSignupReferralBinding(req);
+        const referral = previouslyBound || cookie;
+        if (req.body.referralExpected && String(req.body.referralExpected).toUpperCase() !== String(referral?.code || '').toUpperCase()) {
+            return res.status(409).json({ error: 'Your Referral Could Not Be Confirmed. Please Check Your Original Signup Link.' });
+        }
+        const rawNext = membership.signup_profile_next || req.body.next;
+        const safeNext = isSafeRelativePath(rawNext) && !/^\/auth(?:\/|\?|$)/.test(rawNext) ? rawNext : '/hub';
+        const next = referralDestination(safeNext, referral);
+        if (req.body.action === 'begin') {
+            if (membership.signup_profile_details_pending !== true || (referral && !previouslyBound)) {
+                const { error } = await db.auth.admin.updateUserById(caller.id, {
+                    ...(referral ? { user_metadata: signupReferralMetadata(referral) } : {}),
+                    app_metadata: { signup_profile_details_pending: true, signup_profile_next: next, ...(referral ? { signup_referral: referral } : {}) },
+                });
+                if (error) throw new Error('Signup Could Not Be Resumed');
+            }
+            if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
+            return res.status(200).json({ success: true, referral, next });
+        }
+        const { error, profile, metadata } = socialProfileValues(req.body);
+        if (error) return res.status(400).json({ error });
+        const aliasConflict = () => res.status(409).json({ code: 'alias_taken', error: 'Poker Alias Not Available. Choose Another.' });
+        if (!await signupAliasAvailable(db, req.body.pokerAlias, caller.id)) return aliasConflict();
+        // The signup trigger creates the profile with a null birth_year. Elect the first
+        // submitted year/location in the existing row. A concurrent request may only finish
+        // that same profile. The uncollected day is never part of either write.
+        const { data: saved, error: profileError } = await db.from('profiles').update(profile)
+            .eq('id', caller.id).is('birth_year', null).select('id').maybeSingle();
+        if (profileError?.code === '23505' && /username/i.test(profileError.message || '')) return aliasConflict();
+        if (profileError) throw new Error('Profile Save Failed');
+        if (!saved) {
+            const { data: prior, error: priorError } = await db.from('profiles').select(PROFILE_COLUMNS).eq('id', caller.id).maybeSingle();
+            if (priorError || !prior) throw new Error('Profile Read Failed');
+            if (Object.keys(profile).some(key => profile[key] !== prior[key])) {
+                return res.status(409).json({ error: 'Review The Details Already Saved For Your Account And Confirm Again.', prior });
+            }
+        }
+        // Bind before settlement. A failed grant or claim leaves the exact account-bound
+        // referral pending. Existing settlement RPCs own eligibility and idempotency.
+        let referralNotice = null;
+        if (referral) {
+            const { error: bindError } = await db.auth.admin.updateUserById(caller.id, {
+                user_metadata: signupReferralMetadata(referral), app_metadata: { signup_referral: referral },
+            });
+            if (bindError) throw new Error('Referral Could Not Be Saved');
+            const token = (req.headers.authorization || '').replace(/^Bearer /i, '');
+            referralNotice = await applySocialReferral(db, caller.id, token, referral);
+        }
+        const { error: metadataError } = await db.auth.admin.updateUserById(caller.id, {
+            user_metadata: metadata,
+            app_metadata: { signup_profile_details_completed: true, signup_profile_details_pending: false,
+                signup_profile_next: null, ...(referralNotice ? { signup_referral_notice: referralNotice } : {}), signup_terms_confirmed_at: new Date().toISOString() },
+        });
+        if (metadataError) throw new Error('Signup Details Save Failed');
+        if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
+        return res.status(200).json({ success: true, next, referralNotice });
+    } catch {
+        return res.status(503).json({ error: 'Your Profile Could Not Be Saved. Please Try Again.' });
+    }
+}

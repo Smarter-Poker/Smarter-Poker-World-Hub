@@ -132,9 +132,11 @@ JOB_TIMEOUTS = {
     '/api/cron/revalidate-poker-clips': 120,
     '/api/news/digest':                300,
     '/api/news/digest?days=7':         300,
+    '/api/retention/weekly-hand-breakdown': 300,
     '/api/news/magazine-vault':        300,
+    '/api/cron/image-health-sweep':    300,   # 240s internal budget over news and magazine pictures and links
     '/api/news/magazine':              300,
-    '/api/news/magazine?action=monthly_publish': 300,
+    '/api/news/magazine?action=monthly_draft':   300,   # drafts only; an issue goes public only after the quality gate and an admin
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -540,7 +542,7 @@ ALL_CRONS = [
     # blocks net-new files there, so this uses the /api/news/digest pattern of
     # a CRON_SECRET bearer on a normal route.
     ('/api/club-arena/union-invoice?action=send', dict(day_of_week='mon', hour=13, minute=0)),
-    # Owner welcomes are due ten minutes after the first native welcome.
+    # Owner welcomes are due ten minutes after active club admission.
     # The minute cadence dispatches due records without an extra five-minute wait.
     # Scheduled messages (2026-08-21). messenger_scheduled had been write-only
     # since it shipped: the UI queues a message and lists it, and nothing
@@ -693,6 +695,8 @@ ALL_CRONS = [
     # had inserted nothing for months. The one question generator is
     # pages/api/cron/generate-trivia.js on Vercel, whose output goes through
     # verification before it can be served. Do not re-add the workers job.
+    # Recorded in Club Arena ca_retired_cron_jobs (migration 20261202003459) so
+    # v_openclaw_job_staleness / OpenClawJobsHaveGoneSilent stays clear.
     # Pool health watchdog — reports counts vs 1500 target, raises alerts
     # if any category drops below 60-day floor (1,200) or any difficulty
     # bucket below 60% of target.
@@ -785,6 +789,11 @@ ALL_CRONS = [
     # ('/api/cron/venue-tournaments',               dict(hour=4, minute=0)),
     ('/api/cron/refresh-venue-json',              dict(hour=5, minute=0)),   # cache refresh
     ('/api/cron/news-scraper',                    dict(hour='*/2', minute=0)),
+    # Nightly 2:20 AM Chicago: copies news pictures to our storage, swaps any
+    # definitely broken picture (news or magazine) for a placeholder or the
+    # magazine plate, and hides stories whose page is gone. Workers-only
+    # (smarter-poker-workers src/routes/image-health-sweep.ts).
+    ('/api/cron/image-health-sweep',              dict(hour=8, minute=20)),
     ('/api/cron/cardplayer-scraper',              dict(hour='*/2', minute=5)),
     # RETIRED 2026-10-15: /api/cron/pokernews-videos (workers /cron/pokernews-videos).
     # It answered HTTP 500 every 3 hours from 2026-09-30: no PokerNews
@@ -1033,9 +1042,19 @@ ALL_CRONS = [
     # on the manual button harmless; workflow_dispatch is kept for that.)
     ('/api/news/digest?days=7',                   dict(day_of_week='tue', hour=14, minute=0)),
 
+    # Weekly Hand Breakdown retention mail (2026-12-03).
+    # Tuesday 10:00 America/Chicago is 16:00 UTC under CST. The route is not a
+    # vercel.json cron and not a file in pages/api/cron/: CHECK 6 caps both.
+    # Open Claw is the scheduler section 11 requires. The 17:00 UTC fire
+    # finishes anyone the 16:00 pass did not reach. weekly_hand_sends makes
+    # that second fire a no-op for anyone already sent that ISO week. The
+    # handler returns 200 and sends nothing until a Resend key is set.
+    ('/api/retention/weekly-hand-breakdown',      dict(day_of_week='tue', hour=16, minute=0)),
+    ('/api/retention/weekly-hand-breakdown',      dict(day_of_week='tue', hour=17, minute=0)),
+
     # ══ Monthly Smarter.Poker Magazine — continuous vault harvester & 1st-of-month publisher ══
     ('/api/news/magazine-vault',                  dict(hour='*/6', minute=45)),
-    ('/api/news/magazine?action=monthly_publish', dict(day=1, hour=15, minute=0)),
+    ('/api/news/magazine?action=monthly_draft',   dict(day=1, hour=15, minute=0)),
 
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash
@@ -1837,6 +1856,7 @@ WORKERS_PREFERRED = {
     '/api/cron/ledger-reconcile':              '/cron/ledger-reconcile',
     '/api/cron/memory-matrix-daily-challenge': '/cron/memory-matrix-daily-challenge',
     '/api/cron/news-scraper':                  '/cron/news-scraper',
+    '/api/cron/image-health-sweep':            '/cron/image-health-sweep',
     '/api/cron/poker-news':                    '/cron/poker-news',
     '/api/cron/scrape-charity-schedules':      '/cron/scrape-charity-schedules',
     '/api/cron/training-daily-challenge':      '/cron/training-daily-challenge',
@@ -2001,6 +2021,79 @@ CRITICAL_RUNBOOKS = {
 _critical_state = {}
 
 
+_COMMANDER_CHECK_SIGNATURES = (
+    # Order matters: more specific endpoints/phrases before broader substrings.
+    (('staff-session/verify', 'staff_session/verify'), 'commander_auth_verify'),
+    (('staff-session/renew', 'staff_session/renew'), 'commander_session_renew'),
+    (('check-subscription', 'check_subscription'), 'commander_session_issue'),
+    (('sso-exchange', 'sso_exchange', 'commander-sso', 'commander_sso'), 'commander_sso_exchange'),
+    (('pin-verify', 'pin_verify'), 'commander_pin_verify'),
+    (('cross-venue', 'cross_venue', 'tenant'), 'commander_tenant_isolation'),
+    (('heartbeat',), 'commander_room_heartbeat'),
+    (('system-info', 'system_info'), 'commander_system_info'),
+    (('/api/health', 'signing secret', 'service-role', 'service_role'), 'commander_health'),
+)
+
+
+def _extract_commander_failure_signature(detail_lower: str) -> str:
+    """
+    Extract a stable Commander login-bridge-probe failure signature from a full
+    or 120-char-truncated JSON response body before falling back to `http_500`.
+    Returns '' when no Commander signature matches.
+    """
+    parsed = None
+    brace = detail_lower.find('{')
+    if brace != -1:
+        try:
+            obj = json.loads(detail_lower[brace:])
+            if isinstance(obj, dict):
+                parsed = obj
+        except Exception:
+            parsed = None
+
+    # 1. Explicit canonical `failure_code` (singular) or `failure_codes[0]` (plural)
+    #    token (full JSON or 120-char-truncated snippet).
+    code = ''
+    if parsed is not None:
+        raw_code = parsed.get('failure_code')
+        if not isinstance(raw_code, str) and isinstance(parsed.get('failure_codes'), list) and parsed['failure_codes']:
+            raw_code = parsed['failure_codes'][0]
+        if isinstance(raw_code, str) and re.fullmatch(r'[a-z0-9][a-z0-9_-]{1,63}', raw_code.strip()):
+            code = raw_code.strip().replace('-', '_')
+    if not code:
+        m_code = re.search(r'"failure_code"\s*:\s*"([a-z0-9][a-z0-9_-]{1,63})"', detail_lower)
+        if not m_code:
+            m_code = re.search(r'"failure_codes"\s*:\s*\[\s*"([a-z0-9][a-z0-9_-]{1,63})"', detail_lower)
+        if m_code:
+            code = m_code.group(1).replace('-', '_')
+    if code:
+        return code
+
+    # 2. Extract the `failed_checks`-first array text (handles both complete JSON
+    #    and `HTTP 500 {"ok":false,"failed":1,"failed_checks":[...` truncated at 120 chars).
+    fc_text = ''
+    if parsed is not None and isinstance(parsed.get('failed_checks'), list):
+        fc_text = ' '.join(str(item) for item in parsed['failed_checks'] if item is not None)
+    else:
+        m_fc = re.search(r'"failed_checks"\s*:\s*\[(.*?)(?:\]\s*[,}]|$)', detail_lower, re.DOTALL)
+        if m_fc:
+            fc_text = m_fc.group(1)
+
+    if not fc_text:
+        return ''
+
+    for needles, signature in _COMMANDER_CHECK_SIGNATURES:
+        if any(needle in fc_text for needle in needles):
+            return signature
+
+    if 'settings' in fc_text:
+        if any(w in fc_text for w in ('write', 'round-trip', 'round_trip', 'roundtrip', 'put', 'patch', 'save', 'persist', 'mutate')):
+            return 'commander_settings_write'
+        return 'commander_settings_db'
+
+    return ''
+
+
 def _failure_signature(detail: str) -> str:
     """
     A short, stable name for WHAT went wrong, from the response body.
@@ -2020,6 +2113,9 @@ def _failure_signature(detail: str) -> str:
             return name
     if 'pick-table' in d or 'pick_table' in d:
         return 'pick_table'
+    commander_sig = _extract_commander_failure_signature(d)
+    if commander_sig:
+        return commander_sig
     if 'timed out' in d or 'timeout' in d:
         return 'timeout'
     # WORD-BOUNDED, because these bodies are full of numbers that merely CONTAIN

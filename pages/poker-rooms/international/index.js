@@ -16,6 +16,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
+import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import {
   INTERNATIONAL_POKER_GUIDES,
   INTERNATIONAL_REGIONS,
@@ -44,26 +45,25 @@ const DIRECTORY_FAQS = [
   },
 ];
 
+function filterInternationalGuides(selectedRegion, searchQuery) {
+  const q = searchQuery.trim().toLowerCase();
+  return INTERNATIONAL_POKER_GUIDES.filter((g) => {
+    const matchesReg = selectedRegion === 'All' || g.region === selectedRegion;
+    if (!matchesReg) return false;
+    if (!q) return true;
+    const searchable = `${g.slug} ${g.city} ${g.country} ${g.currency} ${g.flagshipSeries} ${g.summary}`.toLowerCase();
+    return searchable.includes(q);
+  });
+}
+
 export default function InternationalPokerGuidesIndexPage() {
   const [selectedRegion, setSelectedRegion] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredGuides = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return INTERNATIONAL_POKER_GUIDES.filter((g) => {
-      const matchesReg = selectedRegion === 'All' || g.region === selectedRegion;
-      if (!matchesReg) return false;
-      if (!q) return true;
-      return (
-        g.slug.toLowerCase().includes(q) ||
-        g.city.toLowerCase().includes(q) ||
-        g.country.toLowerCase().includes(q) ||
-        g.currency.toLowerCase().includes(q) ||
-        g.flagshipSeries.toLowerCase().includes(q) ||
-        g.summary.toLowerCase().includes(q)
-      );
-    });
-  }, [selectedRegion, searchQuery]);
+  const filteredGuides = useMemo(
+    () => filterInternationalGuides(selectedRegion, searchQuery),
+    [selectedRegion, searchQuery],
+  );
 
   const jsonLd = [
     {
@@ -121,6 +121,7 @@ export default function InternationalPokerGuidesIndexPage() {
         title="International Poker Room City Guides"
         description="Explore 10 Premier International Live Poker Destination Guides: London, Barcelona, Rozvadov, Monte Carlo, Prague, Manila, Macau, Melbourne, Montreal, And Nassau."
         canonical={INTERNATIONAL_BASE_PATH}
+        ogImage="/api/og/tool-card?tool=poker-rooms&title=International%20Live%20Poker%20Guides&statLabel=Global%20Hubs&statValue=10%20World%20Capitals"
         jsonLd={jsonLd}
       />
 
@@ -166,8 +167,16 @@ export default function InternationalPokerGuidesIndexPage() {
             <Link href="/learn/poker-as-a-business" style={styles.crossBtnOutline}>
               International Tax Treaties &amp; W-8BEN Guide
             </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Browse Live Poker Near Me
+            </Link>
+            <Link href="/hub/poker-series" style={styles.crossBtnOutline}>
+              Global &amp; US Poker Series
+            </Link>
           </div>
         </header>
+
+        <HubPageSummary page="poker-rooms-international" path={INTERNATIONAL_BASE_PATH} />
 
         {/* Global Comparison Table */}
         <section aria-label="Global Poker Destinations Comparison Matrix" style={styles.sectionPlate}>
@@ -300,6 +309,7 @@ export default function InternationalPokerGuidesIndexPage() {
           title="International & Global Live Poker Destination Guides"
           canonicalUrl={INTERNATIONAL_URL}
           canonicalPath={INTERNATIONAL_BASE_PATH}
+          markdownUrl="/poker-rooms/international.md"
         />
       </main>
     </div>
@@ -452,7 +462,10 @@ const styles = {
     background: '#050811',
     color: '#f8fafc',
     fontSize: 13.5,
-    minWidth: 260,
+    minWidth: 0,
+    width: 'min(280px, 100%)',
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   },
   cardGrid: {
     display: 'grid',

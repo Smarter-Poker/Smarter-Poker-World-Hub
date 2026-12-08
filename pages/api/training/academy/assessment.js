@@ -1,0 +1,209 @@
+/**
+ * GET /api/training/academy/assessment
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Delivers blind assessment questions for:
+ *   - type=placement&targetId=placement
+ *   - type=course_quiz&targetId=course-1-1..course-5-4
+ *   - type=phase_exam&targetId=phase-1..phase-5
+ *   - type=capstone&targetId=capstone
+ *   - type=warmup&targetId=mistake-vault (Adaptive Spaced-Repetition Warm-Up)
+ *
+ * BLIND GRADING CONTRACT:
+ *   Every returned question passes through sanitizeQuestionForClient() which
+ *   strips `correctOptionId` and `explanation` so the browser can never inspect
+ *   or forge grading answers.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
+import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { withTiming } from '../../../../src/utils/trainingApiUtils';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import {
+  ACADEMY_PROVENANCE,
+  CAPSTONE_EXAM,
+  getCourseById,
+  getPhaseById,
+} from '../../../../src/content/academy/curriculum';
+import {
+  getAssessmentQuestions,
+  getQuestionsByIds,
+} from '../../../../src/content/academy/questionBank.server';
+import {
+  passThresholdFor,
+  sanitizeQuestionForClient,
+} from '../../../../src/lib/academy/academyEngine.server';
+
+import { loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    _supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+  }
+  return _supabase;
+}
+
+const ALLOWED_TYPES = new Set([
+  'placement',
+  'course_quiz',
+  'course_testout',
+  'phase_exam',
+  'capstone',
+  'warmup',
+]);
+
+export function createAcademyAssessmentHandler(deps = {}) {
+  return async function handler(req, res) {
+  try {
+    withTiming(res);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
+
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
+      return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+
+    if (!(deps.rateLimitFn || applyRateLimit)(req, res, LIMITS.read)) return;
+
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    if (!token) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+
+    const supabase = deps.supabase || getSupabase();
+    const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, supabase);
+    if (authError || !user?.id) {
+      return res.status(401).json({ success: false, error: 'Invalid token' });
+    }
+
+    const type = String(req.query.type || '').trim();
+    const rawTargetId = String(req.query.targetId || '').trim();
+    const targetId = type === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
+
+    if (!ALLOWED_TYPES.has(type)) {
+      return res.status(400).json({ success: false, error: 'Invalid assessment type' });
+    }
+    if ((type === 'course_quiz' || type === 'course_testout' || type === 'phase_exam') && !targetId) {
+      return res.status(400).json({ success: false, error: 'targetId is required for this assessment type' });
+    }
+
+    let previousHref = null, nextHref = null, passedBefore = false, recoverPass = false;
+    if (!['placement', 'warmup'].includes(type)) {
+      const { order, scores } = await loadReaderOrder(supabase, user.id);
+      if (type === 'course_testout' || !order.canTakeAssessment(targetId)) {
+        const blocked = outOfOrder(order.next);
+        return res.status(blocked.status).json(blocked.data);
+      }
+      const previous = order.previousUnit(targetId);
+      if (previous) previousHref = previous.href + (previous.kind === 'lesson' ? '&step=last' : '?step=last');
+      passedBefore = order.next.id !== targetId;
+      recoverPass = scores[targetId]?.pendingFinalization === true;
+      if (passedBefore) nextHref = order.nextAfter(targetId).href;
+    }
+    // Check enrollment for unlock gates (placement and warmup are always eligible)
+    const { data: enrollment, error: enrollErr } = await supabase
+      .from('academy_enrollments')
+      .select('highest_unlocked_phase')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (enrollErr) throw enrollErr;
+
+    const highestUnlockedPhase = enrollment?.highest_unlocked_phase || 1;
+
+    if (type === 'warmup') {
+      const { data: dueRows, error: dueErr } = await supabase
+        .from('academy_review_queue')
+        .select('question_id')
+        .eq('user_id', user.id)
+        .is('mastered_at', null)
+        .lte('next_review_at', new Date().toISOString())
+        .order('next_review_at', { ascending: true })
+        .limit(5);
+
+      if (dueErr) throw dueErr;
+      const ids = (dueRows || []).map((r) => r.question_id);
+      const rawQuestions = getQuestionsByIds(ids);
+      const deliveredWarmup = rawQuestions;
+      return res.status(200).json({
+        success: true,
+        authority: ACADEMY_PROVENANCE.authority,
+        assessmentType: 'warmup', previousHref, nextHref, passedBefore,
+        targetId: 'mistake-vault',
+        title: '2-Minute Mistake Vault Warm-Up',
+        passThreshold: passThresholdFor('warmup'),
+        totalQuestions: deliveredWarmup.length,
+        shuffled: false,
+        questions: deliveredWarmup.map(sanitizeQuestionForClient).filter(Boolean),
+      });
+    }
+
+    let title = 'Academy Assessment';
+    if (type === 'placement') {
+      title = '60-Second Diagnostic Placement Check';
+    } else if (type === 'course_quiz') {
+      const course = getCourseById(targetId);
+      if (!course) return res.status(404).json({ success: false, error: 'Course not found' });
+      const phase = getPhaseById(course.phaseId);
+      if (phase && phase.number > highestUnlockedPhase) {
+        return res.status(403).json({
+          success: false,
+          code: 'ACADEMY_PHASE_LOCKED',
+          error: `Unlock Phase ${phase.number} first to take this quiz.`,
+        });
+      }
+      title = `Course ${course.number} Quiz: ${course.title}`;
+    } else if (type === 'phase_exam') {
+      const phase = getPhaseById(targetId);
+      if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
+      if (phase.number > highestUnlockedPhase) {
+        return res.status(403).json({
+          success: false,
+          code: 'ACADEMY_PHASE_LOCKED',
+          error: `Pass Chapter ${phase.number - 1} Quiz first to unlock Phase ${phase.number} Exam.`,
+        });
+      }
+      title = phase.examTitle;
+    } else if (type === 'capstone') {
+      if (highestUnlockedPhase < 5) {
+        return res.status(403).json({
+          success: false,
+          code: 'ACADEMY_PHASE_LOCKED',
+          error: 'Unlock Phase 5 first to attempt the Day 30 Graduation Capstone.',
+        });
+      }
+      title = CAPSTONE_EXAM.title;
+    }
+
+    const rawQuestions = getAssessmentQuestions(type, targetId || type);
+    if (!rawQuestions || rawQuestions.length === 0) {
+      return res.status(404).json({ success: false, error: 'Assessment questions not found' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      authority: ACADEMY_PROVENANCE.authority,
+      assessmentType: type, previousHref, nextHref, passedBefore, recoverPass,
+      targetId: targetId || type,
+      title,
+      passThreshold: passThresholdFor(type),
+      totalQuestions: rawQuestions.length,
+      shuffled: false,
+      questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+    });
+  } catch (error) {
+    try {
+      reportApiError(error, req);
+    } catch (_) {}
+    console.warn('[AcademyAssessment] Error:', error?.message || error);
+    return res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+  };
+}
+
+export default createAcademyAssessmentHandler();

@@ -18,6 +18,7 @@ import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
 import SmarterMiniGtoDrill from '../../../src/components/seo/SmarterMiniGtoDrill';
 import { fitMetaDescription } from '../../../src/lib/seo/titleFit.js';
@@ -269,6 +270,7 @@ export default function LearnCategoryPillarPage({ category, intro, lessons, othe
             secondaryHref={feature.toolHref}
           />
 
+          <AcademyContextualBridge topic="category" />
           <SmarterAccountUnlockGate
             variant={category === 'Preflop' ? 'solver-matrix' : 'study-deck'}
             context={`learn-category-${categoryAnchor(category)}`}

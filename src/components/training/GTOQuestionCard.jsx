@@ -233,9 +233,11 @@ export default function GTOQuestionCard({
     totalQuestions = 25,
     onAnswer,
     showFeedback = false,
+    answerSaveState = 'ready',
     feedbackResult = null, // 'correct' | 'wrong'
     explanation = '',
     onNextHand = null,
+    isFocused = true,
 }) {
     const [hoveredId, setHoveredId] = useState(null);
     const [pendingId, setPendingId] = useState(null);
@@ -310,17 +312,27 @@ export default function GTOQuestionCard({
     }, [showFeedback, feedbackResult]);
 
     const handleSelect = (optionId) => {
-        if (showFeedback) return; // Disable during feedback
+        if (showFeedback || answerSaveState !== 'ready') return; // Disable during feedback or pending save
         playCardSound('click');
         setPendingId(optionId);
         onAnswer?.(optionId);
     };
+
+    // Claim unified keyboard ownership while mounted so GodModeArena never double-submits unshuffled options
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        window.__spUnifiedKeyboard = (window.__spUnifiedKeyboard || 0) + 1;
+        return () => {
+            window.__spUnifiedKeyboard = Math.max(0, (window.__spUnifiedKeyboard || 1) - 1);
+        };
+    }, []);
 
     // Keyboard shortcuts for non-table multiple-choice cards (1-4 / A-D to answer,
     // R for Practice Again, Enter/ArrowRight for Next Question).
     useEffect(() => {
         if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
         const onKeyDown = (e) => {
+            if (e.metaKey || e.ctrlKey || e.altKey || isFocused === false) return;
             if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return;
             const key = e.key;
             if (!showFeedback) {
@@ -356,7 +368,7 @@ export default function GTOQuestionCard({
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [showFeedback, shuffledOptions, onNextHand, question]);
+    }, [showFeedback, shuffledOptions, onNextHand, question, isFocused, answerSaveState]);
 
     const getButtonStyle = (option, index) => {
         let style = { ...styles.answerButton };
@@ -424,6 +436,7 @@ export default function GTOQuestionCard({
                             key={option.id}
                             type="button"
                             data-training-answer-option="true"
+                            data-training-option-id={option.id}
                             aria-pressed={selectedId === option.id}
                             style={getButtonStyle(option, index)}
                             onClick={() => handleSelect(option.id)}

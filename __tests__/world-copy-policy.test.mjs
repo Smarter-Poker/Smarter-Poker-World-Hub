@@ -5,6 +5,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   containsBannedWorldBar,
+  isStandaloneAcademyPage,
+  normalizeAcademyCopy,
   normalizeWorldCopy,
   WORLD_COPY_SCOPE_CLASS,
 } from '../src/lib/world-copy-policy.mjs';
@@ -23,6 +25,14 @@ test('World copy normalization Title Cases visible words without damaging acrony
   );
   assert.equal(normalizeWorldCopy('high-stakes cash / tournament play'), 'High-Stakes Cash / Tournament Play');
   assert.equal(normalizeWorldCopy('37.5% equity'), '37.5% Equity');
+});
+
+test('Academy authored words include accented letters and starts inside quotes or questions', () => {
+  assert.equal(
+    normalizeAcademyCopy('read “ten of hearts.” ¿qué es? ¡último! ótimas para él'),
+    'Read “Ten Of Hearts.” ¿Qué Es? ¡Último! Ótimas Para Él'
+  );
+  assert.equal(normalizeAcademyCopy('a card’s rank and AKs or 87s'), 'A Card’s Rank And AKs Or 87s');
 });
 
 test('World copy normalization prints addresses, emails and handles exactly as written', () => {
@@ -54,6 +64,15 @@ test('World copy normalization removes every banned long separator bar', () => {
   }
 });
 
+test('public Academy aliases receive the Training copy policy without claiming a world footer', () => {
+  for (const path of ['/hub/poker-academy', '/hub/poker-academy/lingo', '/embed/poker-academy-spot', '/compare/free-poker-academy-vs-paid-poker-courses']) {
+    assert.equal(isStandaloneAcademyPage(path), true, path);
+  }
+  for (const path of ['/hub/poker-academy-other', '/embed/other', '/compare/other']) {
+    assert.equal(isStandaloneAcademyPage(path), false, path);
+  }
+});
+
 test('all 203 owned physical routes receive the shared copy boundary', () => {
   assert.equal(inventory.worldCount, 14);
   assert.equal(inventory.routeCount, 203);
@@ -61,7 +80,7 @@ test('all 203 owned physical routes receive the shared copy boundary', () => {
     appSource,
     /routeWorldFooterConfig = isClubArenaRoute \? null : resolveWorldFooter\(resolvedPath\)/
   );
-  assert.match(appSource, /worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| null/);
+  assert.match(appSource, /worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| \(isStandaloneAcademyPage\(resolvedPath\) \? 'training' : null\)/);
   assert.match(
     appSource,
     /bottomNavConfig = suppressWorldFooterOnMarketplaceStore[\s\S]*?\? null/

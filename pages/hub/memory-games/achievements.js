@@ -21,6 +21,7 @@ const ACHIEVEMENT_CATALOG = [
   { key: 'diamond_1000', name: 'Diamond Run', description: 'Earn 1,000 diamonds from training.', code: '1K', category: 'economy' },
   { key: 'games_100', name: 'Range Veteran', description: 'Complete 100 verified training sessions.', code: 'C', category: 'games' },
   { key: 'grok_25', name: 'Solver Channel', description: 'Complete 25 deterministic solver scenarios.', code: 'AI', category: 'ai' },
+  { key: 'daily_challenge', name: 'Daily Assignment', description: 'Complete a verified daily training assignment.', code: 'DC', category: 'challenges' },
 ];
 
 export default function MemoryGamesAchievements() {
@@ -66,7 +67,7 @@ export default function MemoryGamesAchievements() {
         </section>
         {error && <div className="preflop-subpage-error" role="alert"><span>{error}</span><button type="button" onClick={fetchAchievements}><RefreshCw size={15} aria-hidden /> Retry</button></div>}
         <PreflopTabRail items={CATEGORIES} selected={selectedCategory} onSelect={setSelectedCategory} ariaLabel="Achievement category" />
-        {loading ? <div className="preflop-subpage-loading">Synchronizing Award Vault…</div> : <section className="preflop-award-grid" aria-label="Achievements">
+        {loading ? <div className="preflop-subpage-loading">Synchronizing Award Vault…</div> : filtered.length === 0 ? <div className="preflop-subpage-empty" role="status"><Award size={28} aria-hidden /><h2>No Distinctions In This Category Yet</h2><p>Select All To View Every Available Range Distinction.</p></div> : <section className="preflop-award-grid" aria-label="Achievements">
           {filtered.map((item, index) => <article key={item.key || `${item.name}-${index}`} data-unlocked={item.unlocked || undefined}>
             <div className="preflop-award-code"><span>{item.code || String(index + 1).padStart(2, '0')}</span>{item.unlocked ? <Check size={15} aria-label="Unlocked" /> : <LockKeyhole size={14} aria-label="Locked" />}</div>
             <Award size={19} aria-hidden /><small>{(item.category || 'achievement').replace(/\b\w/g, (c) => c.toUpperCase())}</small><h2>{item.name}</h2><p>{item.description}</p>

@@ -10,6 +10,7 @@ import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../src/lib/poker-near-me/sitemap
 import { GLOSSARY_TERMS, glossaryTermPath } from '../src/content/glossary/terms';
 import { isTriviaPvpReleased } from '../src/lib/trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../src/lib/trivia/tournamentReleaseControl.mjs';
+import { listPublicQuizTopics } from '../src/lib/trivia/publicQuizTopics.mjs';
 import {
   canonicalSeriesRouteId,
   isServableSeriesParentEvidence,
@@ -44,6 +45,7 @@ import { HUD_STATS, HUD_STATS_AS_OF, hudStatPath } from '../src/content/learn/hu
 import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../src/content/authors';
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../src/content/guides/corridors';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../src/content/guides/byGame';
+import { ALL_COURSES } from '../src/content/academy/curriculum';
 
 const SITE_URL = 'https://smarter.poker';
 const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -176,6 +178,7 @@ const staticPages = [
   { path: '/authors', priority: '0.8', changefreq: 'monthly', lastmod: AUTHORS_AS_OF },
   ...EDITORIAL_AUTHORS.map((a) => ({ path: authorPath(a.slug), priority: '0.75', changefreq: 'monthly', lastmod: AUTHORS_AS_OF })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/search', priority: '0.8', changefreq: 'weekly' },
   { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
   { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
@@ -191,15 +194,26 @@ const staticPages = [
   { path: '/hub', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/poker-near-me/lobby', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/poker-near-me/in', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/poker-near-me/compare', priority: '0.8', changefreq: 'weekly' },
   ...POKER_DISCOVERY_SITEMAP_ROUTES,
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/poker-academy/lingo', priority: '0.88', changefreq: 'weekly' },
+  { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
+  ...ALL_COURSES.map((course) => ({
+    path: `/hub/training/academy/${course.phaseId}/${course.id}`,
+    priority: '0.8',
+    changefreq: 'monthly',
+  })),
   { path: '/hub/news', priority: '0.9', changefreq: 'hourly' },
+  { path: '/hub/news/archive', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/wire', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/magazine', priority: '0.85', changefreq: 'monthly' },
   { path: '/hub/magazine/poker-rooms', priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/magazine/table-tent', priority: '0.75', changefreq: 'monthly' },
   { path: '/hub/video-library', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/video-library/archive', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/video-library/channels', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/video-library/players', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/diamond-store', priority: '0.8', changefreq: 'weekly' },
@@ -350,6 +364,12 @@ const staticPages = [
   // either feature puts it back in the sitemap with no second edit here
   // and no chance of the two disagreeing (AEO phase 3, 2026-09-18).
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
+  { path: '/hub/trivia/quiz', priority: '0.8', changefreq: 'weekly' },
+  ...listPublicQuizTopics().map((topic) => ({
+    path: `/hub/trivia/quiz/${topic.slug}`,
+    priority: '0.75',
+    changefreq: 'monthly',
+  })),
 
   // A ROUTE THAT ONLY REDIRECTS IS NOT A PAGE (AEO phase 3, 2026-09-17).
   // /hub/training/analyzer is getServerSideProps returning a 307 to the
@@ -857,8 +877,10 @@ export async function getServerSideProps({ req, res }) {
   ]);
 
   res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
-  sendSitemapXmlResponse(req, res, sitemap);
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800');
+  sendSitemapXmlResponse(req, res, sitemap, {
+    cacheControl: 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800',
+  });
 
   return { props: {} };
 }

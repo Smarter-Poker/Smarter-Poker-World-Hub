@@ -89,9 +89,12 @@ async function canPublishForPage(req, userId, pageType, pageId) {
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
+    res.setHeader('Cache-Control', 'private, no-store');
 try {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
+    } else if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
     }
 
     // ── HARDENED Auth: local HMAC verify first, GoTrue network fallback if JWT secret missing ──

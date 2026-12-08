@@ -1321,7 +1321,7 @@ export default function ShoppingCart() {
           art="store-cart"
           eyebrow="Marketplace Checkout"
           title="Your Cart"
-          description="Review Your Stack, Confirm The Delivery Details, And Settle Every Eligible Merchandise Order With Card Or Diamonds."
+          description="Review Your Stack, Confirm The Delivery Details, And Settle Your Order With Secure Card Checkout."
         >
           {checkoutRecovery && (
             <div role="alert">

@@ -20,6 +20,7 @@ import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import ProgressStrip from '../../../src/components/poker/ProgressStrip';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
+import { exportFlashcardsToAnkiTsv } from '../../../src/lib/training/wave13Engines.mjs';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
@@ -497,7 +498,8 @@ export default function FlashcardsPage() {
   const [activeVariant, setActiveVariant] = useState('nlh');
   const [heroPosition, setHeroPosition] = useState('BTN');
   const [activeStreet, setActiveStreet] = useState('flop');
-  const [mistakeCards, setMistakeCards] = useState(DEFAULT_MISTAKE_QUEUE);
+  const [mistakeCards, setMistakeCards] = useState([]);
+  const [showingSampleMistakes, setShowingSampleMistakes] = useState(false);
 
   useEffect(() => {
     try {
@@ -563,6 +565,7 @@ export default function FlashcardsPage() {
           }));
         if (parsedMistakes.length > 0) {
           setMistakeCards(parsedMistakes);
+          setShowingSampleMistakes(false);
         }
       })
       .catch(() => {});
@@ -655,6 +658,34 @@ export default function FlashcardsPage() {
 
   const masteredPct = CARDS.length > 0 ? (stats.mastered / CARDS.length) * 100 : 0;
   const visibleMistakes = mistakeCards.filter((card) => (catFilter === 'PLO8' || activeVariant === 'plo8' ? (card.variant === 'plo8' || String(card.questionId || '').startsWith('plo8')) : true));
+  const [ankiExportNotice, setAnkiExportNotice] = useState('');
+
+  const handleExportAnkiDeck = () => {
+    const filteredConceptCards = CARDS.filter((c) => catFilter === 'all' || c.cat === catFilter).map((c) => ({
+      front: `[${c.cat}] ${c.q}`,
+      back: c.a,
+      tags: ['smarter-poker', 'gto-flashcards', String(c.cat || '').toLowerCase()],
+    }));
+    const mistakeExportCards = visibleMistakes.map((m) => ({
+      front: m.prompt,
+      back: `Optimal Action: ${String(m.correctAction || '').toUpperCase()} | EV Loss: ${Number(m.evLossBb || 0).toFixed(2)} BB${m.explanation ? ` | ${m.explanation}` : ''}`,
+      tags: ['smarter-poker', 'sm2-mistake', String(m.gameId || 'cash-002').toLowerCase()],
+    }));
+    const combined = [...filteredConceptCards, ...mistakeExportCards];
+    const tsv = exportFlashcardsToAnkiTsv(combined);
+    if (typeof window !== 'undefined') {
+      const blob = new Blob([tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `smarter-poker-anki-deck-${catFilter.toLowerCase()}.tsv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+    setAnkiExportNotice(`Exported ${combined.length} ${combined.length === 1 ? 'Card' : 'Cards'} To Anki TSV.`);
+  };
   const statusFor = (cardId) => {
     const s = sm2Data[cardId];
     if (!s) return 'New';
@@ -694,20 +725,37 @@ export default function FlashcardsPage() {
             </div>
           </section>
 
-          {/* Category Filter */}
-          <div className={st.chips} role="group" aria-label="Card Category">
-            {['all', 'Preflop', 'Postflop', 'Math', 'Theory', 'PLO8'].map((c) => (
-              <motion.button
-                key={c}
+          {/* Category Filter & Anki Deck Export */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div className={st.chips} role="group" aria-label="Card Category">
+              {['all', 'Preflop', 'Postflop', 'Math', 'Theory', 'PLO8'].map((c) => (
+                <motion.button
+                  key={c}
+                  type="button"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setCatFilter(c)}
+                  className="sd-button"
+                  aria-pressed={catFilter === c}
+                >
+                  {c === 'all' ? 'All' : c}
+                </motion.button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
                 type="button"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setCatFilter(c)}
                 className="sd-button"
-                aria-pressed={catFilter === c}
+                data-export-anki-deck="true"
+                onClick={handleExportAnkiDeck}
               >
-                {c === 'all' ? 'All' : c}
-              </motion.button>
-            ))}
+                Export Anki Deck (TSV)
+              </button>
+              {ankiExportNotice && (
+                <span role="status" className={st.small} style={{ color: '#34d399' }}>
+                  {ankiExportNotice}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Progress (TRAIN-WIRE-PROGRESS-STRIP-2: shared ProgressStrip) */}
@@ -815,12 +863,49 @@ export default function FlashcardsPage() {
                   My Live Session Mistake Flashcards (SM-2 Queue)
                 </h2>
                 <p className={st.small}>
-                  Auto-Enqueued Hands With 0.50+ BB EV Loss From Live Training Sessions
+                  {showingSampleMistakes
+                    ? 'Preview Mode: Viewing Sample Study Cards (Not Personal Session Mistakes)'
+                    : 'Auto-Enqueued Hands With 0.50+ BB EV Loss From Live Training Sessions'}
                 </p>
               </div>
-              <span className={st.tag}>{mistakeCards.length} Queued Cards</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className={st.tag}>
+                  {showingSampleMistakes ? `Preview Deck (${mistakeCards.length})` : `${mistakeCards.length} Queued Cards`}
+                </span>
+                {showingSampleMistakes && (
+                  <button
+                    type="button"
+                    className="sd-button"
+                    onClick={() => {
+                      setMistakeCards([]);
+                      setShowingSampleMistakes(false);
+                    }}
+                  >
+                    Clear Sample Preview
+                  </button>
+                )}
+              </div>
             </div>
 
+            {visibleMistakes.length === 0 ? (
+              <TrainerEmptyState
+                variant="no-data"
+                title="No Personal Mistake Cards Yet"
+                message="Complete Live Training Sessions To Auto-Queue Your Personal High EV-Loss Spots For SM-2 Spaced Repetition."
+                cta={{
+                  label: 'Start Training Session',
+                  onClick: () => router.push('/hub/training/arena/cash-002'),
+                }}
+                secondary={{
+                  label: 'Load Sample Study Deck (Preview Only)',
+                  onClick: () => {
+                    setMistakeCards(DEFAULT_MISTAKE_QUEUE);
+                    setShowingSampleMistakes(true);
+                  },
+                }}
+                compact
+              />
+            ) : (
             <div className={st.list}>
               {visibleMistakes.map((card) => {
                 const cardVariant = card.variant || activeVariant;
@@ -860,6 +945,7 @@ export default function FlashcardsPage() {
                 );
               })}
             </div>
+            )}
           </section>
 
           {/* 4-Variant Horse Brain Spot Preview & 1-Click Club Arena Launcher */}

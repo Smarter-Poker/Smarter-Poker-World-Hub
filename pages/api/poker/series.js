@@ -11,7 +11,13 @@ import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import { buildVenueIndex, cleanScrapedCity } from '../../../src/lib/poker-near-me/cityFromScrape';
 import { currentOrUpcomingSeriesFilter } from '../../../src/lib/poker-near-me/seriesWindow.mjs';
 import { latestSeriesDataTimestamp } from '../../../src/lib/poker-near-me/seriesDirectory.mjs';
-import { parseSeriesVenueId, seriesBelongsToVenue } from '../../../src/lib/poker-near-me/seriesVenueMatch.mjs';
+import {
+  normalizeForMatch,
+  normalizeVenueName,
+  parseSeriesVenueId,
+  resolveVenueName,
+  seriesBelongsToVenue,
+} from '../../../src/lib/poker-near-me/seriesVenueMatch.mjs';
 import wsopEvents from '../../../data/wsop-2026-events.json';
 import wptEvents from '../../../data/wpt-2026-events.json';
 import wsopCEvents from '../../../data/wsopc-2026-events.json';
@@ -115,17 +121,19 @@ function venueIndex() {
 
 function decodeSeriesPayload(series) {
   if (!series || typeof series !== 'object') return series;
-  const name = decodeScrapedTournamentText(series.name);
-  const seriesName = decodeScrapedTournamentText(series.series_name);
-  if (!name && !seriesName) return null;
+  const decodedName = decodeScrapedTournamentText(series.name);
+  const decodedSeriesName = decodeScrapedTournamentText(series.series_name);
+  const canonicalTitle = decodedSeriesName || decodedName;
+  if (!canonicalTitle) return null;
+  const decodeNullable = (val) => (val == null ? null : (decodeScrapedTournamentText(val) || null));
   return {
     ...series,
     city: cleanScrapedCity(decodeScrapedTournamentText(series.city), venueIndex()),
-    name,
-    series_name: seriesName,
-    short_name: decodeScrapedTournamentText(series.short_name),
-    venue: decodeScrapedTournamentText(series.venue),
-    venue_name: decodeScrapedTournamentText(series.venue_name),
+    name: decodedName || canonicalTitle,
+    series_name: decodedSeriesName || canonicalTitle,
+    short_name: decodeNullable(series.short_name),
+    venue: decodeNullable(series.venue),
+    venue_name: decodeNullable(series.venue_name),
     events: Array.isArray(series.events)
       ? series.events.map(decodeSeriesEventPayload).filter(Boolean)
       : series.events,
@@ -188,20 +196,56 @@ const TOUR_EVENT_DATA = {
   VENETIAN: venetianEvents,
 };
 
-// Build venue name → ID lookup for cross-linking
+// Build venue name → ID and ID → venue lookups for cross-linking
 const venuesList = Array.isArray(allVenuesData) ? allVenuesData : allVenuesData.venues || [];
 const venueNameLookup = {};
+const venueNormLookup = new Map();
+const venueCoreLookup = new Map();
+const venueCoreCounts = new Map();
+const venueByIdLookup = new Map();
 venuesList.forEach(v => {
-  if (v.name && v.id) venueNameLookup[v.name.toLowerCase()] = v.id;
+  if (v.id != null) venueByIdLookup.set(String(v.id), v);
+  if (v.name && v.id) {
+    venueNameLookup[v.name.toLowerCase()] = v.id;
+    for (const nm of [normalizeForMatch(v.name), normalizeForMatch(resolveVenueName(v.name))]) {
+      if (nm && !venueNormLookup.has(nm)) venueNormLookup.set(nm, v.id);
+    }
+    const core = normalizeVenueName(v.name);
+    if (core) venueCoreCounts.set(core, (venueCoreCounts.get(core) || 0) + 1);
+  }
+});
+venuesList.forEach(v => {
+  if (!v.name || !v.id) return;
+  const core = normalizeVenueName(v.name);
+  if (core && venueCoreCounts.get(core) === 1 && !venueCoreLookup.has(core)) {
+    venueCoreLookup.set(core, v.id);
+  }
 });
 
-function findVenueId(venueName) {
+function lookupVenueById(venueId) {
+  if (venueId == null || venueId === '') return null;
+  return venueByIdLookup.get(String(venueId)) || null;
+}
+
+function findVenueId(venueName, stateHint = null) {
   if (!venueName) return null;
-  const lower = venueName.toLowerCase();
-  if (venueNameLookup[lower]) return venueNameLookup[lower];
-  for (const [name, id] of Object.entries(venueNameLookup || {})) {
-    if (lower.indexOf(name) !== -1 || name.indexOf(lower) !== -1) return id;
-  }
+  const raw = String(venueName).trim();
+  if (!raw || raw.length < 4 || raw.toLowerCase() === 'unknown') return null;
+  const wantState = stateHint ? String(stateHint).trim().toUpperCase() : null;
+  const stateMatches = (id) => {
+    if (!wantState) return true;
+    const lv = lookupVenueById(id);
+    if (!lv?.state) return true;
+    return String(lv.state).trim().toUpperCase() === wantState;
+  };
+  const lower = raw.toLowerCase();
+  if (venueNameLookup[lower] && stateMatches(venueNameLookup[lower])) return venueNameLookup[lower];
+  const norm = normalizeForMatch(raw);
+  if (norm && venueNormLookup.has(norm) && stateMatches(venueNormLookup.get(norm))) return venueNormLookup.get(norm);
+  const aliasNorm = normalizeForMatch(resolveVenueName(raw));
+  if (aliasNorm && venueNormLookup.has(aliasNorm) && stateMatches(venueNormLookup.get(aliasNorm))) return venueNormLookup.get(aliasNorm);
+  const core = normalizeVenueName(raw);
+  if (core && core.length >= 4 && venueCoreLookup.has(core) && stateMatches(venueCoreLookup.get(core))) return venueCoreLookup.get(core);
   return null;
 }
 
@@ -308,6 +352,7 @@ async function handler(req, res) {
         end_date,
         limit = 70,
         include_events,
+        include_unscheduled,
         venue_id,
       } = req.query;
 
@@ -323,6 +368,7 @@ async function handler(req, res) {
       end_date = safeString(end_date);
       limit = safeString(limit);
       include_events = safeString(include_events);
+      include_unscheduled = safeString(include_unscheduled);
       // ?venue_id= scopes the list to one room (the venue page's Related
       // Series). A malformed id is refused rather than silently ignored,
       // which would answer with the national list.
@@ -339,14 +385,16 @@ async function handler(req, res) {
 
       // [API-S1 FIX] Was Math.min(..., 300) — meaning the list endpoint max was 300 even with
       // 999+ series in DB. Raised to 999 to match the actual query range below.
-      const parsedLimit = Math.min(parseInt(limit, 10) || 70, 999);
+      const parsedLimit = Math.max(1, Math.min(parseInt(limit, 10) || 70, 999));
 
       // --- Single series by ID ---
       // CRITICAL: Must search BOTH tables since list endpoint merges tournament_series
       // AND poker_series. Cards link to real DB IDs from either table.
       if (id) {
-        const numericId = parseInt(id, 10);
+        const idStr = String(id).trim();
+        const numericId = /^\d+$/.test(idStr) ? parseInt(idStr, 10) : NaN;
         if (isNaN(numericId) || numericId < 1) {
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(400).json({ success: false, error: 'Invalid id parameter' });
         }
 
@@ -391,22 +439,43 @@ async function handler(req, res) {
               }
               return res.status(404).json({ success: false, error: 'Series not found' });
             }
-            singleSeries = { ...ts, source_table: 'tournament_series' };
+            singleSeries = {
+              ...ts,
+              name: ts.name || ts.series_name || '',
+              series_name: ts.series_name || ts.name || '',
+              source_table: 'tournament_series',
+            };
 
             // The two historical parent tables overlap. Reconcile metadata only
             // from a newer poker_series observation of the exact same source;
             // the helper preserves this tournament_series route id.
             if (ts.series_uid) {
-              const { data: psTwin, error: psTwinError } = await getSupabase()
+              const { data: psTwinRows, error: psTwinError } = await getSupabase()
                 .from('poker_series')
                 .select('*')
                 .eq('series_uid', ts.series_uid)
                 .or('is_suppressed.is.null,is_suppressed.eq.false')
                 .in('data_quality', SERVABLE_SERIES_QUALITIES)
-                .maybeSingle();
+                .limit(1);
               if (psTwinError) throw psTwinError;
+              const psTwin = Array.isArray(psTwinRows) ? psTwinRows[0] : psTwinRows;
               if (psTwin && isServableSeriesParentEvidence(psTwin)) {
                 singleSeries = reconcileTournamentSeriesEvidence(singleSeries, psTwin);
+              }
+            }
+            if (singleSeries.venue_id == null) {
+              const candidateName = (singleSeries.venue_name && String(singleSeries.venue_name).toLowerCase() !== 'unknown')
+                ? singleSeries.venue_name
+                : singleSeries.venue;
+              const matchedId = findVenueId(candidateName, singleSeries.state);
+              if (matchedId != null) singleSeries.venue_id = matchedId;
+            }
+            if (singleSeries.venue_id != null) {
+              const lv = lookupVenueById(singleSeries.venue_id);
+              if (lv?.slug) singleSeries.venue_slug = lv.slug;
+              if ((!singleSeries.venue_name || String(singleSeries.venue_name).toLowerCase() === 'unknown') && lv?.name) {
+                singleSeries.venue_name = lv.name;
+                singleSeries.venue = lv.name;
               }
             }
           }
@@ -434,27 +503,41 @@ async function handler(req, res) {
               // Normalize poker_series fields to match tournament_series shape.
               // Echo back the id exactly as the caller sent it so the detail
               // page's follow/activity/results keys stay stable.
+              const resolvedSingleVenueId = ps.venue_id ?? findVenueId(ps.venue_name, ps.state);
+              const linkedSingleVenue = lookupVenueById(resolvedSingleVenueId);
+              const rawPsVenue = ps.venue_name && String(ps.venue_name).trim();
+              const resolvedSingleVenueName = (rawPsVenue && rawPsVenue.toLowerCase() !== 'unknown')
+                ? rawPsVenue
+                : (linkedSingleVenue?.name || rawPsVenue || '');
               singleSeries = {
                 id: numericId,
                 source_table: 'poker_series',
                 source_id: ps.id,
                 name: ps.series_name || ps.name,
+                series_name: ps.series_name || ps.name,
                 short_name: ps.tour,
                 series_uid: ps.series_uid,
                 tour: ps.tour,
                 tour_code: ps.tour,
-                venue: ps.venue_name,
-                venue_id: findVenueId(ps.venue_name),
-                city: ps.city,
-                state: ps.state,
+                venue: resolvedSingleVenueName,
+                venue_name: resolvedSingleVenueName,
+                venue_id: resolvedSingleVenueId,
+                venue_slug: linkedSingleVenue?.slug || null,
+                city: ps.city || linkedSingleVenue?.city || null,
+                state: ps.state || linkedSingleVenue?.state || null,
                 start_date: ps.start_date,
                 end_date: ps.end_date,
                 total_events: ps.event_count,
+                event_count: ps.event_count,
+                total_guaranteed: ps.total_guaranteed,
                 main_event_buyin: ps.main_event_buyin,
-                main_event_guaranteed: ps.total_guaranteed,
+                main_event_guaranteed: ps.main_event_guaranteed || ps.total_guaranteed,
                 series_type: ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional',
                 source_url: ps.source_url,
                 logo_url: ps.logo_url,
+                last_scraped: ps.last_scraped || null,
+                scrape_timestamp: ps.scrape_timestamp || null,
+                updated_at: ps.updated_at || null,
               };
             }
           }
@@ -536,7 +619,8 @@ async function handler(req, res) {
           return res.status(404).json({ success: false, error: 'Series not found' });
         }
         if (detailDegraded) res.setHeader('Cache-Control', 'private, no-store');
-        return res.status(200).json({
+        res.setHeader('Vary', 'Accept-Encoding');
+        const singleBody = {
           success: true,
           data: singleSeries,
           total: 1,
@@ -546,7 +630,24 @@ async function handler(req, res) {
             source: singleSeries.source_table || 'static_bundle',
             warnings: detailWarnings,
           },
-        });
+        };
+        if (!detailDegraded) {
+          const rawStr = JSON.stringify({ data: singleSeries, total: 1 });
+          let h1 = 0x811c9dc5;
+          let h2 = 5381;
+          for (let i = 0; i < rawStr.length; i += 1) {
+            const c = rawStr.charCodeAt(i);
+            h1 = Math.imul(h1 ^ c, 0x01000193);
+            h2 = ((h2 << 5) + h2) ^ c;
+          }
+          const etag = `W/"s1-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+          res.setHeader('ETag', etag);
+          const inm = String(req.headers?.['if-none-match'] || '').trim();
+          if (inm && inm === etag && typeof res.end === 'function') {
+            return res.status(304).end();
+          }
+        }
+        return res.status(200).json(singleBody);
       }
 
       // --- List series with filters ---
@@ -698,6 +799,11 @@ async function handler(req, res) {
           // New series — add it. The id is namespaced (see
           // POKER_SERIES_ROUTE_ID_OFFSET) so /api/poker/series?id=<this> cannot
           // resolve to an unrelated tournament_series row with the same int4 pk.
+          const resolvedVenueId = ps.venue_id ?? findVenueId(ps.venue_name, ps.state);
+          const linkedVenue = lookupVenueById(resolvedVenueId);
+          const resolvedVenueName = (ps.venue_name && String(ps.venue_name).trim())
+            ? ps.venue_name
+            : (linkedVenue?.name || ps.venue_name || '');
           const newEntry = {
             id: toPokerSeriesRouteId(ps.id),
             source_table: 'poker_series',
@@ -707,10 +813,12 @@ async function handler(req, res) {
             short_name: ps.tour,
             series_uid: uid,
             tour: ps.tour,
-            venue: ps.venue_name,
-            venue_name: ps.venue_name,
-            city: ps.city,
-            state: ps.state,
+            venue: resolvedVenueName,
+            venue_name: resolvedVenueName,
+            venue_id: resolvedVenueId,
+            venue_slug: linkedVenue?.slug || null,
+            city: ps.city || linkedVenue?.city || null,
+            state: ps.state || linkedVenue?.state || null,
             start_date: ps.start_date,
             end_date: ps.end_date,
             total_events: ps.event_count,
@@ -733,9 +841,36 @@ async function handler(req, res) {
           if (uid && !uidMap.has(uid)) uidMap.set(uid, newEntry);
         }
 
-        const merged = [...mergedMap.values()].sort((a, b) =>
-          (a.start_date || '').localeCompare(b.start_date || '')
-        );
+        // Hydrate series_name, venue_id, and venue_slug across all merged rows
+        // (including legacy tournament_series rows that stored only `name`).
+        for (const entry of mergedMap.values()) {
+          if (!entry.series_name && entry.name) entry.series_name = entry.name;
+          if (!entry.name && entry.series_name) entry.name = entry.series_name;
+          if (entry.venue_id == null) {
+            const candidateName = (entry.venue_name && String(entry.venue_name).toLowerCase() !== 'unknown')
+              ? entry.venue_name
+              : entry.venue;
+            const matchedId = findVenueId(candidateName, entry.state);
+            if (matchedId != null) entry.venue_id = matchedId;
+          }
+          if (!entry.venue_slug && entry.venue_id != null) {
+            const lv = lookupVenueById(entry.venue_id);
+            if (lv?.slug) entry.venue_slug = lv.slug;
+            if ((!entry.venue_name || String(entry.venue_name).toLowerCase() === 'unknown') && lv?.name) {
+              entry.venue_name = lv.name;
+              entry.venue = lv.name;
+            }
+          }
+        }
+
+        // Sort dated series chronologically first; push undated rows to the end.
+        // Omit undated zero-event stubs from the default feed unless requested.
+        const includeUnscheduled = include_unscheduled === 'true';
+        const merged = [...mergedMap.values()]
+          .filter((s) => includeUnscheduled || Boolean(s.start_date || s.end_date || Number(s.event_count || s.total_events) > 0))
+          .sort((a, b) =>
+            (a.start_date || '9999-99-99').localeCompare(b.start_date || '9999-99-99')
+          );
 
         // A complete zero-row read is authoritative. Bundled files are build
         // snapshots without current provenance and cannot revive parents that
@@ -743,11 +878,12 @@ async function handler(req, res) {
         seriesData = merged;
       } catch (dbErr) {
         degraded = true;
+        seriesData = [];
         sourceWarnings.push('database_query_failed');
         console.warn('[App] Handled exception:', dbErr?.message || dbErr);
       }
 
-      let decodedSeriesData = seriesData.map(decodeSeriesPayload).filter(Boolean);
+      let decodedSeriesData = (Array.isArray(seriesData) ? seriesData : []).map(decodeSeriesPayload).filter(Boolean);
       if (venueFilterId) {
         const { data: venueRow, error: venueError } = await getSupabase()
           .from('poker_venues')
@@ -766,8 +902,20 @@ async function handler(req, res) {
           ? decodedSeriesData.filter((series) => seriesBelongsToVenue(series, venueRow))
           : [];
       }
+      const compactMode = String(Array.isArray(req.query?.compact) ? req.query.compact[0] : (req.query?.compact || '')) === '1';
+      const stateFilter = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
+      const minGtdRaw = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
+      if (stateFilter && /^[A-Z]{2}$/.test(stateFilter)) {
+        decodedSeriesData = decodedSeriesData.filter((s) => String(s.state || '').trim().toUpperCase() === stateFilter);
+      }
+      if (Number.isFinite(minGtdRaw) && minGtdRaw > 0) {
+        decodedSeriesData = decodedSeriesData.filter((s) => {
+          const g = Number(s.main_event_guaranteed || s.total_guaranteed || 0);
+          return Number.isFinite(g) && g >= minGtdRaw;
+        });
+      }
       const total = decodedSeriesData.length;
-      const limited = decodedSeriesData.slice(0, parsedLimit);
+      let limited = decodedSeriesData.slice(0, parsedLimit);
       if (seriesSource === 'database') {
         // Parent-maintained totals are not proof of currently servable child
         // rows. Keep them unknown until the complete bounded child scan below
@@ -848,10 +996,38 @@ async function handler(req, res) {
         'Cache-Control',
         degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
       );
-      return res.status(200).json({
+      res.setHeader('Vary', 'Accept-Encoding');
+      if (compactMode) {
+        limited = limited.map((s) => ({
+          id: s.id,
+          series_uid: s.series_uid ?? null,
+          name: s.name,
+          series_name: s.series_name ?? s.name,
+          tour: s.tour ?? null,
+          tour_code: s.tour_code ?? s.short_name ?? null,
+          venue: s.venue ?? s.venue_name ?? null,
+          venue_name: s.venue_name ?? s.venue ?? null,
+          venue_id: s.venue_id ?? null,
+          venue_slug: s.venue_slug ?? null,
+          city: s.city ?? null,
+          state: s.state ?? null,
+          start_date: s.start_date ?? null,
+          end_date: s.end_date ?? null,
+          events_count: s.events_count ?? s.event_count ?? s.total_events ?? 0,
+          main_event_buyin: s.main_event_buyin ?? null,
+          main_event_guaranteed: s.main_event_guaranteed ?? null,
+          total_guaranteed: s.total_guaranteed ?? null,
+          series_type: s.series_type ?? null,
+          logo_url: s.logo_url ?? null,
+          source_url: s.source_url ?? null,
+          is_featured: Boolean(s.is_featured),
+          last_scraped: s.last_scraped ?? null,
+        }));
+      }
+      const listPayload = {
         success: true,
         data: limited,
-        total,
+        total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? limited.length : total,
         meta: {
           generatedAt: new Date().toISOString(),
           lastUpdated: sourceLastUpdated,
@@ -859,7 +1035,24 @@ async function handler(req, res) {
           source: seriesSource,
           warnings: sourceWarnings,
         },
-      });
+      };
+      if (!degraded) {
+        const rawStr = JSON.stringify({ data: limited, total: listPayload.total });
+        let h1 = 0x811c9dc5;
+        let h2 = 5381;
+        for (let i = 0; i < rawStr.length; i += 1) {
+          const c = rawStr.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = ((h2 << 5) + h2) ^ c;
+        }
+        const etag = `W/"sl-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+        res.setHeader('ETag', etag);
+        const inm = String(req.headers?.['if-none-match'] || '').trim();
+        if (inm && inm === etag && typeof res.end === 'function') {
+          return res.status(304).end();
+        }
+      }
+      return res.status(200).json(listPayload);
     } catch (error) {
       console.warn('Series API error:', error);
       res.setHeader('Cache-Control', 'private, no-store');

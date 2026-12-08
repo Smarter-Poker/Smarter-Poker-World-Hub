@@ -20,6 +20,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Count PLO Wrap Outs & Nut Equity Instantly',
     subcopy:
       'Verify 13-Out To 20-Out Omaha Wraps, Nut Flush Draws, And Multiway Equity Without Guesswork.',
+    academyHref: '/hub/training/academy/phase-4/course-4-2',
+    academyLabel: 'Course 4.2: Continuation Betting & Multiway Draws',
   },
   {
     key: 'pot-odds',
@@ -29,6 +31,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Calculate Exact Pot Odds & Break-Even Equity',
     subcopy:
       'Turn Pot Odds Math Into Profitable Calls With Live Outs Calculations And 107 Free GTO Training Games.',
+    academyHref: '/hub/training/academy/phase-3/course-3-2',
+    academyLabel: 'Course 3.2: Pot Odds, Outs & The Rule Of 4 And 2',
   },
   {
     key: 'icm',
@@ -38,6 +42,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Solve Bubble Pressure & Final Table ICM Equity',
     subcopy:
       'Simulate Real Tournament Payout Jumps, Bubble Factors, And Shove Ranges Before Your Next Deep Run.',
+    academyHref: '/hub/training/academy/phase-5/course-5-2',
+    academyLabel: 'Course 5.2: Tournament Push/Fold & Bubble ICM',
   },
   {
     key: 'showdown',
@@ -47,6 +53,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Resolve Split Pots, Kickers & Showdown Hands',
     subcopy:
       'Settle Showdown Hand Rankings, Kicker Tie-Breakers, And Split Pot Disputes In Seconds At The Table.',
+    academyHref: '/hub/training/academy/phase-1/course-1-2',
+    academyLabel: 'Course 1.2: Best Five Cards, Kickers & Split Pots',
   },
   {
     key: 'live-table-priority',
@@ -57,6 +65,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     subcopy:
       'Check Exact All-In Runout Probabilities And Multiway Equities Directly From Your Live Table Session.',
     unlockSuffix: 'live-rules',
+    academyHref: '/hub/training/academy/phase-2/course-2-2',
+    academyLabel: 'Course 2.2: Live Casino Etiquette & TDA Floor Rules',
   },
   {
     key: 'preflop',
@@ -66,6 +76,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Drill 13x13 Preflop Ranges By Position & Stack',
     subcopy:
       'Inspect Full 169-Hand Opening, 3-Bet, And Defense Charts Across 15BB To 100BB Stack Depths Free.',
+    academyHref: '/hub/training/academy/phase-3/course-3-1',
+    academyLabel: 'Course 3.1: Starting Hand Strength & The 169 Matrix',
   },
   {
     key: 'board-texture',
@@ -75,6 +87,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Analyze Wet & Dry Flop Textures & C-Bet Frequencies',
     subcopy:
       'Compare Range Advantage, Nut Advantage, And Optimal Continuation Betting Across Every Flop Texture.',
+    academyHref: '/hub/training/academy/phase-4/course-4-1',
+    academyLabel: 'Course 4.1: Hand Buckets & Board Texture Reading',
   },
   {
     key: 'bankroll',
@@ -84,6 +98,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Track Bankroll Variance, Winrate & Live Sessions',
     subcopy:
       'Log Cash And Tournament Sessions, Monitor Downswings, And Protect Your Bankroll In A Free Cloud Account.',
+    academyHref: '/hub/training/academy/phase-5/course-5-3',
+    academyLabel: 'Course 5.3: Bankroll Discipline & Tilt-Proof Mindset',
   },
   {
     key: 'live-rules',
@@ -93,6 +109,8 @@ const BRIDGE_FAMILIES = Object.freeze([
     headline: 'Run Live Table Equity & All-In Odds Instantly',
     subcopy:
       'Check Exact All-In Runout Probabilities And Multiway Equities Directly From Your Live Table Session.',
+    academyHref: '/hub/training/academy/phase-2/course-2-2',
+    academyLabel: 'Course 2.2: Live Casino Etiquette & TDA Floor Rules',
   },
 ]);
 
@@ -103,6 +121,8 @@ const FALLBACK_BRIDGE = Object.freeze({
   headline: 'Diagnose Your Biggest GTO Leaks In 60 Seconds',
   subcopy:
     'Spot Preflop, Postflop, And River EV Leaks In Under A Minute, Then Train Every Weakness Across 107 GTO Games.',
+  academyHref: '/hub/poker-academy',
+  academyLabel: 'Zero-To-Hero Free Poker Academy',
 });
 
 export const CONCEPT_TOOL_BRIDGE_TARGETS = Object.freeze([
@@ -161,6 +181,8 @@ export function resolveConceptToolBridge({
   return {
     toolHref: matched.toolHref,
     toolLabel: matched.toolLabel,
+    academyHref: matched.academyHref || '/hub/poker-academy',
+    academyLabel: matched.academyLabel || 'Zero-To-Hero Free Poker Academy',
     eyebrow,
     headline: matched.headline,
     subcopy: matched.subcopy,
