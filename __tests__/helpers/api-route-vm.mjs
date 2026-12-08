@@ -55,6 +55,8 @@ export function response() {
         setHeader(name, value) { this.headers[name] = value; },
         status(code) { this.statusCode = code; return this; },
         json(value) { this.body = JSON.parse(JSON.stringify(value)); this.headersSent = true; return this; },
+        send(value) { this.body = value; this.headersSent = true; return this; },
+        redirect(code, location) { this.statusCode = code; this.redirectedTo = location; this.headersSent = true; return this; },
     };
 }
 
@@ -136,6 +138,12 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
                 async getUserById(id) {
                     if (failures['auth.admin']) return { data: null, error: { message: failures['auth.admin'] } };
                     return authUsers[id] ? { data: { user: authUsers[id] }, error: null } : { data: null, error: { message: 'not found' } };
+                },
+                async updateUserById(id, patch) {
+                    calls.writes.push({ table: 'auth.users', op: 'update', id, patch });
+                    if (failures['auth.admin.update']) return { data: null, error: { message: failures['auth.admin.update'] } };
+                    if (authUsers[id]) Object.assign(authUsers[id], patch);
+                    return { data: { user: authUsers[id] }, error: null };
                 },
             },
             async getUser() { const u = Object.values(authUsers)[0]; return u ? { data: { user: u }, error: null } : { data: null, error: { message: 'invalid' } }; },

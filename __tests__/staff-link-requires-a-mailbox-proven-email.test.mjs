@@ -122,3 +122,57 @@ test('the Reddit start route stamps the account as email-unproven in app metadat
     assert.equal(payload.app_metadata.email_ownership, 'unproven');
     assert.equal(payload.app_metadata.signup_route, 'reddit_start');
 });
+
+test('the unverified flag is generic: a caller with an invited address and one with none get byte-identical bodies', async () => {
+    const invited = world({ emailVerified: false });
+    const nobody = world({ emailVerified: false });
+    nobody.tables.commander_staff = [];
+    const a = await call(invited, { method: 'GET', body: undefined });
+    const b = await call(nobody, { method: 'GET', body: undefined });
+    assert.equal(a.body.data.email_verification_required, true);
+    assert.equal(JSON.stringify(a.body), JSON.stringify(b.body));
+    assert.equal(a.statusCode, b.statusCode);
+    // A proven address is not asked to verify, with or without a match.
+    const proven = await call(world({ emailVerified: true }), { method: 'GET', body: undefined });
+    assert.notEqual(proven.body.data.email_verification_required, true);
+});
+
+async function openVerifyLink(db, { tokenValid = true } = {}) {
+    const context = createRouteContext({ process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'unit-test' } } });
+    const route = await loadModule('pages/api/email/verify.js', {
+        supabaseServerClient: { createClient: () => db },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+        apiErrorHandler: { reportApiError() {} },
+        emailVerifyToken: {
+            verifyEmailVerifyToken: () => (tokenValid ? { valid: true, userId: USER, emailHash: `fp:${EMAIL}` } : { valid: false }),
+            emailFingerprint: email => `fp:${email}`,
+        },
+    }, context);
+    const res = response();
+    await route.namespace.default({ method: 'GET', headers: {}, query: { t: 'signed-token' } }, res);
+    return res;
+}
+
+test('opening the mailed link proves the address: email_verified is set and the unproven marker is cleared', async () => {
+    const db = world({ emailVerified: false });
+    db.tables.profiles[0].email_verified = false;
+    const before = await call(db);
+    assert.equal(before.statusCode, 403);
+    const res = await openVerifyLink(db);
+    assert.equal(res.statusCode, 302);
+    assert.equal(db.tables.profiles[0].email_verified, true);
+    const marked = db.calls.writes.find(w => w.table === 'auth.users');
+    assert.equal(marked.patch.app_metadata.email_ownership, 'proven');
+    // And the staff link is now offered and works, as before.
+    const after = await call(db);
+    assert.equal(after.statusCode, 200);
+    assert.equal(staffRow(db).linked_user_id, USER);
+});
+
+test('a bad link proves nothing: no flag, no marker change', async () => {
+    const db = world({ emailVerified: false });
+    const res = await openVerifyLink(db, { tokenValid: false });
+    assert.equal(res.statusCode, 302);
+    assert.equal(db.tables.profiles[0].email_verified, false);
+    assert.equal(db.calls.writes.filter(w => w.table === 'auth.users').length, 0);
+});
