@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
-import { downloadReaderPack, verifyReaderFiles } from '../src/lib/academy/offlineReaderPack.mjs';
+import { currentReaderWorker, downloadReaderPack, verifyReaderFiles } from '../src/lib/academy/offlineReaderPack.mjs';
 import { academyReaderOfflineFallback } from '../src/lib/academy/offlineWorker.js';
 
 const phase = 'phase-1';
@@ -16,6 +16,23 @@ function mockGlobal(t, key, value) {
   Object.defineProperty(globalThis, key, { configurable: true, value });
   t.after(() => { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; });
 }
+
+test('a new install can take longer than the handshake and a silent active worker still times out', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let activate;
+  const ready = new Promise(resolve => { activate = resolve; });
+  mockGlobal(t, 'navigator', { serviceWorker: { ready } });
+  const pending = currentReaderWorker();
+  t.mock.timers.tick(60_000);
+  activate({ active: { postMessage: (_, ports) => ports[0].postMessage({ version: 2 }) } });
+  assert.equal(await pending, true);
+
+  navigator.serviceWorker.controller = { postMessage() {} };
+  const silent = currentReaderWorker();
+  await Promise.resolve();
+  t.mock.timers.tick(5_001);
+  assert.equal(await silent, false);
+});
 
 test('a missing lesson, stale build, or login HTML cannot yield an offline receipt', async t => {
   await assert.rejects(downloadReaderPack(phase, {}), /Content Is Incomplete/);
@@ -48,7 +65,15 @@ test('eviction invalidates a chapter receipt and unfinished downloads cannot ser
   assert.equal(await get(route), undefined);
   paths.set(ready, Response.json({ savedAt: 1000 }));
   assert.equal(await verifyReaderFiles(receipt), true);
-  assert.equal(await (await get(route)).text(), '<html/>');
+  const nextData = { props: { pageProps: { initialCourseId: 'course-1-1' } }, query: {} };
+  paths.set(route, new Response('<script id="__NEXT_DATA__">' + JSON.stringify(nextData) + '</script>'));
+  const cachedProps = async url => JSON.parse((await (await get(url)).text()).match(/>(.*)</)[1]);
+  assert.equal((await cachedProps(route)).props.pageProps.offlineReaderDocument, true);
+  assert.deepEqual((await cachedProps(route + '?lesson=lesson-1-1-1&step=2')).query,
+    { lesson: 'lesson-1-1-1', step: '2' });
+  assert.deepEqual((await cachedProps(route + '?lesson=lesson-5-4-5&step=999')).query, {});
+  const originalData = JSON.parse((await (await cache.match(route)).text()).match(/>(.*)</)[1]);
+  assert.equal(originalData.props.pageProps.offlineReaderDocument, undefined);
   assert.equal(await get('/api/training/academy/rewards'), undefined);
   assert.equal(await get('/api/training/academy/assessment?type=course_quiz'), undefined);
   assert.equal(await get('/hub/training/academy/exam/phase-1'), undefined);

@@ -90,6 +90,21 @@ test('every authored lesson and graded question leads to a fresh practice exampl
   for (const q of ALL_ACADEMY_QUESTIONS) assert.ok(getTransferExample(q.reviewLessonId), q.id);
 });
 
+test('both kicker transfer examples deal a possible shared board and award the pot at the claimed kicker', () => {
+  const example = getTransferExample('lesson-1-2-4');
+  const suits = { '♣': 'c', '♦': 'd', '♥': 'h', '♠': 's' };
+  for (const description of [example.prompt, example.retryExample]) {
+    const cards = [...description.matchAll(/(10|[2-9JQKA])([♣♦♥♠])/gu)]
+      .map(([, rank, suit]) => (rank === '10' ? 'T' : rank) + suits[suit]);
+    assert.equal(cards.length, 9, description);
+    const ruling = resolveShowdown(cards.slice(5, 7), cards.slice(7), cards.slice(0, 5));
+    assert.equal(ruling.winner, 'A', description);
+    assert.equal(ruling.playerA.categoryName, 'One Pair');
+    assert.equal(ruling.playerB.categoryName, 'One Pair');
+  }
+  assert.equal(example.options[example.answerIndex], 'You win');
+});
+
 test('all authored card visuals deal legal, unique cards within the same hand', () => {
   for (const [id, lesson] of Object.entries(ALL_LESSON_CONTENT)) {
     for (const { cards } of lesson.sections) {

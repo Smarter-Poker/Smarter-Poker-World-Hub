@@ -1,5 +1,4 @@
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
-import { getTransferExample } from '../../../content/academy/transferExamples.js';
 
 // Table situations without an illustrated board use the actual decision or
 // sequence from the authored worked example.
@@ -95,7 +94,7 @@ export function buildLessonReaderPages(lesson) {
     ...sections.flatMap(pagesForSection),
     ...(lesson.workedExample ? [{ kind: 'teaching', title: 'At the Table', copy: lesson.workedExample }] : []),
   ];
-  const practice = getTransferExample(lesson.id);
+  const practice = lesson.transferExample;
   if (practice) pages.push({
     kind: 'practice', title: practice.prompt, question: practice,
     ...(lesson.id === 'lesson-1-1-1' ? { cards: ['Qs', 'Qd'] } : {}),

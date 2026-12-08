@@ -27,7 +27,7 @@ import AcademyFirstHand from './AcademyFirstHand';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
 import reader from './LessonReader.module.css';
-import { orderedPracticeOptions } from '../../../content/academy/transferExamples.js';
+import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
 import useReaderTextFit from './useReaderTextFit';
 import useLessonReaderProgress from './useLessonReaderProgress';

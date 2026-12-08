@@ -2266,10 +2266,14 @@ test.describe('Installed Academy reader', () => {
       .toEqual(['1', '2']);
     await page.close();
     await context.setOffline(true);
+    // A device connected to Wi-Fi can lose the server while the browser still
+    // reports an active connection. The cached document must select study mode.
+    await context.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }));
     const reader = await context.newPage();
     const bookmark = BASE + home + '?lesson=lesson-1-1-1';
     expect((await reader.goto(bookmark))?.status()).toBe(200);
     await expect(reader.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
+    await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
     await reader.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(reader.getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
     await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>

@@ -8,7 +8,7 @@ export function validPackLessons(phaseId, lessons) {
   if (!/^phase-[1-5]$/.test(phaseId) || !lessons || Object.keys(lessons).length !== 20) return false;
   for (let course = 1; course <= 4; course++) for (let number = 1; number <= 5; number++) {
     const id = 'lesson-' + phaseId.at(-1) + '-' + course + '-' + number;
-    if (lessons[id]?.id !== id || !lessons[id]?.sections?.length || !lessons[id].quickCheck) return false;
+    if (lessons[id]?.id !== id || !lessons[id]?.sections?.length || !lessons[id].quickCheck || !lessons[id].transferExample?.retryExample) return false;
   }
   return true;
 }
@@ -39,11 +39,17 @@ export async function currentReaderWorker() {
       channel.port1.close();
       resolve(value);
     };
-    const timer = setTimeout(() => finish(false), 5000);
+    // A first visit installs the whole site's worker. Start its short response
+    // deadline only after it activates and can receive a message.
+    let timer = setTimeout(() => finish(false), 5 * 60 * 1000);
     channel.port1.onmessage = event => finish(event.data?.version === 2);
     navigator.serviceWorker.ready.then(registration => {
+      if (finished) return;
       const worker = navigator.serviceWorker.controller || registration.active;
-      if (!finished && worker) worker.postMessage({ type: 'SP_ACADEMY_OFFLINE_READER' }, [channel.port2]);
+      if (!worker) return finish(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(false), 5000);
+      worker.postMessage({ type: 'SP_ACADEMY_OFFLINE_READER' }, [channel.port2]);
     }).catch(() => finish(false));
   });
 }

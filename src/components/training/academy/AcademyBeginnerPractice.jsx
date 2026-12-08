@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import AcademyLessonCard from './AcademyLessonCard';
 import Chip from '../Chip';
-import { orderedPracticeOptions } from '../../../content/academy/transferExamples';
+import { orderedPracticeOptions } from './practiceOrder.mjs';
 
 const PRACTICE = Object.freeze({
   'lesson-1-1-1': {

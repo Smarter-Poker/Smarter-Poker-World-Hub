@@ -41,16 +41,21 @@ async function academyReaderOfflineFallback({ request }) {
     const record = await marker.json();
     if (!newest || record.savedAt > savedAt) { newest = response; savedAt = record.savedAt; }
   }
-  if (newest && isDocument && chapterBookmark && lesson &&
-      ['1', '2', '3', '4', '5'].some(n => lesson === 'lesson-' + chapterBookmark[1] + '-' + chapterBookmark[2] + '-' + n)) {
+  if (newest && isDocument && chapterBookmark) {
     // Next hydrates its Pages Router query from the saved public server
     // document. Preserve a cold bookmark without storing or copying account data.
     const html = (await newest.text()).replace(/(<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>)([\s\S]*?)(<\/script>)/,
       (source, opening, json, closing) => {
         const nextData = JSON.parse(json);
-        if (!nextData.query) nextData.query = {};
-        nextData.query.lesson = lesson;
-        if (step === 'last' || /^[1-9]\d{0,2}$/.test(step)) nextData.query.step = step;
+        if (!nextData.props?.pageProps) return source;
+        // The worker has actually lost its network. A live Wi-Fi connection
+        // alone does not mean the browser can reach the progress service.
+        nextData.props.pageProps.offlineReaderDocument = true;
+        if (['1', '2', '3', '4', '5'].some(n => lesson === 'lesson-' + chapterBookmark[1] + '-' + chapterBookmark[2] + '-' + n)) {
+          if (!nextData.query) nextData.query = {};
+          nextData.query.lesson = lesson;
+          if (step === 'last' || /^[1-9]\d{0,2}$/.test(step)) nextData.query.step = step;
+        }
         const safeJson = JSON.stringify(nextData).replace(/[<>&\u2028\u2029]/g, char =>
           '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
         return opening + safeJson + closing;

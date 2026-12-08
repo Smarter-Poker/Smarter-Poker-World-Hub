@@ -145,6 +145,7 @@ export default function AcademyCoursePlayerPage({
   initialPhaseId = '',
   initialCourseId = '',
   ssrLessons = {},
+  offlineReaderDocument = false,
   courseVideoSchema = null,
   courseSeoTitle = '',
   courseSeoDescription = '',
@@ -185,17 +186,17 @@ export default function AcademyCoursePlayerPage({
   const [offlinePack, setOfflinePack] = useState(null);
   const [verifiedPhase, setVerifiedPhase] = useState(null);
   const [checkedPhase, setCheckedPhase] = useState(null);
-  const [disconnected, setDisconnected] = useState(false);
+  const [disconnected, setDisconnected] = useState(offlineReaderDocument);
   useEffect(() => {
     const update = () => setDisconnected(navigator.onLine === false);
-    update();
+    setDisconnected(offlineReaderDocument || navigator.onLine === false);
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
     return () => {
       window.removeEventListener('online', update);
       window.removeEventListener('offline', update);
     };
-  }, []);
+  }, [offlineReaderDocument]);
   const [scrollFraction, setScrollFraction] = useState(0);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');

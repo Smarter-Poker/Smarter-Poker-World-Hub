@@ -69,7 +69,9 @@ const CAP_FULL_POT_REQ = pct(requiredEquity(1, 1)); // 33.3%
 const CAP_THIRD_BLUFF_BE = pct(bluffBreakEven(1, 3)); // 25%
 const CAP_FLUSH_FLOP_TO_RIVER = pct(hitByRiver(9)); // 35%
 
-export const PHASE_5_LESSONS = Object.freeze({
+import { withTransferExamples } from '../transferExamples.js';
+
+export const PHASE_5_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
   // COURSE 5.1: EXPLOITING LOW-STAKES POOLS & PLAYER PROFILING
   // ═════════════════════════════════════════════════════════════════════════

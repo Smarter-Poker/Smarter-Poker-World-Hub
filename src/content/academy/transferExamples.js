@@ -57,11 +57,11 @@ const examples = {
     retryExample: "The board runs 9♠ 9♥ 9♦ 9♣ A♣. With 6♦ 3♥, the four nines and ace on the table are already your best five. Both hole cards stay out.",
   },
   'lesson-1-2-4': {
-    prompt: "Both players have a pair of tens. Their other cards are A-8-3 and A-7-6. Which wins?",
-    options: ["A-8-3", "They tie"],
+    prompt: "The board is 10♣ 10♦ A♠ 5♥ 2♣. You hold 8♣ 4♣ and your opponent has 7♥ 6♥. Who wins the showdown?",
+    options: ["You win", "You split the pot"],
     answerIndex: 0,
-    explanation: "The aces match, so compare the next kicker. Eight beats seven.",
-    retryExample: "Compare 7-7-K-Q-5 against 7-7-K-J-10. The pair and first kicker match. The queen beats the jack at the next comparison.",
+    explanation: "Both hands use the tens and ace. Your eight beats the opponent’s seven at the next kicker.",
+    retryExample: "On 7♠ 7♦ K♥ 5♣ 2♠, Q♦ 3♣ beats J♠ 10♥. Both hands start with the sevens and king, then the queen beats the jack.",
   },
   'lesson-1-2-5': {
     prompt: "You hold A-2 on 3-4-5-9-K in mixed suits. An opponent holds 6-7. Who has the higher straight?",
@@ -281,11 +281,11 @@ const examples = {
     retryExample: "The screen offers “Call 14” while your stack is 60. Read the displayed call amount and check the action before tapping.",
   },
   'lesson-3-1-1': {
-    prompt: "You hold A♣ Q♦. Is the shorthand AQs or AQo?",
+    prompt: "On a starting-hand chart, which cell represents A♥ Q♣?",
     options: ["AQo", "AQs"],
     answerIndex: 0,
-    explanation: "Clubs and diamonds are different suits, so write AQo.",
-    retryExample: "K♥ J♥ is KJs. K♥ J♣ is KJo. Name the ranks first, then check whether their suits match.",
+    explanation: "Ace and queen identify the ranks. Their different suits place this hand in the AQo cell.",
+    retryExample: "Find JTs for J♣ 10♣. Change the ten to 10♦ and move to JTo, across the diagonal. The ranks stay the same.",
   },
   'lesson-3-1-2': {
     prompt: "Which starting cards already make a pair, J♦ J♣ or A♠ K♠?",
@@ -316,11 +316,11 @@ const examples = {
     retryExample: "A player posts the small blind of 1 and folds to a raise to 8. The 1 stays in the pot. There is no obligation to add 7.",
   },
   'lesson-3-2-1': {
-    prompt: "You raise with seven-six and everyone folds. Must you first make a pair to win?",
-    options: ["Yes", "No"],
+    prompt: "Blinds are 1 and 2. Everyone folds to you on the button. Which action makes the big blind pay more to see the flop?",
+    options: ["Call 2", "Raise to 6"],
     answerIndex: 1,
-    explanation: "Once you are the last player with live cards, your hand rank does not matter.",
-    retryExample: "You bet the turn with 9-high. Your last opponent folds. The pot is yours immediately, even without a pair or showdown.",
+    explanation: "An opening raise changes the price. If both blinds fold, you win the chips already in the middle.",
+    retryExample: "At blinds of 2 and 4, the cutoff opens to 10. The button and small blind fold. The big blind now faces 6 more to call and can also fold or re-raise.",
   },
   'lesson-3-2-2': {
     prompt: "You are first to act at a nine-player table. How many other players still have a decision?",
@@ -330,11 +330,11 @@ const examples = {
     retryExample: "At a six-player table you open from the earliest seat. Subtract your own seat from six: five other players have decisions.",
   },
   'lesson-3-2-3': {
-    prompt: "Two seats are yet to act instead of six. Is it certain neither holds a better hand?",
-    options: ["Yes", "No"],
+    prompt: "Your opening chart adds 7♥ 6♥ in middle position after folding it in early position. What helps explain the change?",
+    options: ["The cards can now make a higher flush", "Fewer opponents can raise behind you"],
     answerIndex: 1,
-    explanation: "Fewer opponents means fewer chances for a better hand, not a guarantee.",
-    retryExample: "Only one player remains behind your raise with pocket tens. That last player can still hold jacks, queens, kings or aces.",
+    explanation: "Moving closer to the button reduces the number of players left to act. The ranks and suits keep the same value.",
+    retryExample: "At a nine-player table, pocket fours face eight players behind when you act first. The same pair faces only the button and blinds when everyone folds to you in the cutoff.",
   },
   'lesson-3-2-4': {
     prompt: "The button folds before the flop. Only the cutoff and big blind remain. Who acts last after the flop?",
@@ -351,11 +351,11 @@ const examples = {
     retryExample: "With a big blind of 5, an open to 20 is 4 BB. Divide the total wager by one big blind.",
   },
   'lesson-3-3-1': {
-    prompt: "K-9 faces K-Q on K-8-2 in three suits. Who leads now?",
-    options: ["K-Q", "They tie"],
+    prompt: "You would consider opening K♦ J♣ on the button. A tight player raises from early position before you. What should you reassess?",
+    options: ["How K-J fares against hands that player raises", "Whether the button still acts last after the flop"],
     answerIndex: 0,
-    explanation: "Both have top pair. The queen kicker outranks the nine.",
-    retryExample: "Q-J and Q-8 see Q-7-4 with three suits. Both hands pair the queen. The jack kicker puts Q-J ahead for now.",
+    explanation: "Their opening range can contain A-K and K-Q. Hitting a king can still leave K-J behind.",
+    retryExample: "You would open A-9 when the action folds to you. Facing a selective opener, list stronger aces they might raise before deciding whether to call.",
   },
   'lesson-3-3-2': {
     prompt: "Blinds are 1 and 2. A player raises to 5, another raises to 15. What is the raise to 15 called?",
@@ -442,11 +442,11 @@ const examples = {
     retryExample: "On K♣ 8♣ 3♣, a player holding only A♣ has four clubs between hand and board. A fifth club is still needed for a flush.",
   },
   'lesson-4-1-4': {
-    prompt: "You have 5-6 on a 4-7-8 flop. What is your made hand?",
-    options: ["Open-ended draw", "Eight-high straight"],
+    prompt: "On 4♦ 7♣ 8♥, a raiser’s range contains only A-A and K-K. The caller’s range contains 6-5 suited and 9-9. Which range can hold a straight?",
+    options: ["The raiser’s", "The caller’s"],
     answerIndex: 1,
-    explanation: "You already have 4-5-6-7-8.",
-    retryExample: "Holding 8-9 on 5-6-7 gives five consecutive ranks, 5 through 9. Unlike an open-ended draw, the straight is already complete.",
+    explanation: "Six-five makes an eight-high straight. The raiser’s pairs stay one pair on this flop. The caller need not actually hold six-five.",
+    retryExample: "On 7♠ 8♦ 9♣, a range containing J-10 suited can have the jack-high straight. A range containing only queens, kings and aces as pocket pairs cannot.",
   },
   'lesson-4-1-5': {
     prompt: "The preflop raiser bets an ace-high flop. Does that prove they have an ace?",
@@ -456,11 +456,11 @@ const examples = {
     retryExample: "A raiser with 9-8 can still bet K-7-2. That bet is evidence about a range, and the bettor need not hold a king.",
   },
   'lesson-4-2-1': {
-    prompt: "You raised before the flop and were called. On the flop your opponent bets first. Can you check?",
-    options: ["Yes", "No"],
+    prompt: "You open A♣ Q♦ and the big blind calls. On 9♥ 8♥ 7♣ they check. Which detail supports checking behind?",
+    options: ["The opening raiser must always bet again", "Many connected hands they called with hit this flop"],
     answerIndex: 1,
-    explanation: "Once a bet is outstanding, checking is unavailable.",
-    retryExample: "You raised the button before the flop. The big blind leads for 5 on the flop. You must fold, call or raise because a wager is outstanding.",
+    explanation: "You have ace-high. Pairs, draws and straights can continue against a bet here, and checking lets you see the turn.",
+    retryExample: "You opened K♦ Q♣ and missed 8♠ 7♠ 6♥. Against a caller who plays many suited connectors, consider how often a bet would get called or raised before choosing to fire.",
   },
   'lesson-4-2-2': {
     prompt: "The pot is 48 chips. What is a quarter-pot bet?",
@@ -477,11 +477,11 @@ const examples = {
     retryExample: "The pot starts at 40. Facing a bet of 10 costs 10 to contest a final pot of 60. Facing 30 costs 30 to contest 100. The larger bet charges a draw more.",
   },
   'lesson-4-2-4': {
-    prompt: "The small blind checks and you check behind on the flop. Which street comes next?",
-    options: ["Turn", "River"],
+    prompt: "You raised before the flop, hold 8♣ 8♠ on Q♦ 7♥ 2♣, and the only opponent checks. Which action sees the turn at the current pot size?",
+    options: ["Check behind", "Bet half the pot"],
     answerIndex: 0,
-    explanation: "With all live players checked through, the flop betting round ends.",
-    retryExample: "Both players check the turn. The betting round ends and the dealer can deal the river.",
+    explanation: "Acting last lets you close the round with a check. Your pair can still win at showdown.",
+    retryExample: "On K♣ 6♥ 2♦, you check back pocket nines. If the big blind checks the turn as well, you can reconsider a bet with the new card in view.",
   },
   'lesson-4-2-5': {
     prompt: "You bluff into two players. One folds and one calls. Did the bluff win immediately?",
@@ -512,11 +512,11 @@ const examples = {
     retryExample: "A rival will call 8 with third pair but fold it to 30. A bet of 8 can collect value against that hand while the larger bet cannot.",
   },
   'lesson-4-3-4': {
-    prompt: "You act last on the river and check back. Is there another betting round?",
-    options: ["Yes", "No"],
+    prompt: "You hold A♦ 9♣ on K♠ 9♥ 4♦ 2♣. One opponent checks to you on the turn. To see the river without enlarging the pot, which action fits?",
+    options: ["Bet two-thirds of the pot", "Check behind"],
     answerIndex: 1,
-    explanation: "The river is the final betting street. Showdown follows.",
-    retryExample: "You check the turn in position. There is still a river card and a final betting round. Once both players check that river, the action goes to showdown.",
+    explanation: "Your pair of nines can win at showdown. Acting last, you can keep the pot at its current size and reassess on the river.",
+    retryExample: "You hold 8♣ 8♦ on J♠ 6♥ 3♣ 2♦. When your only opponent checks the turn, checking back keeps their weaker pairs in and avoids facing a turn check-raise.",
   },
   'lesson-4-3-5': {
     prompt: "A player who usually calls raises the river. What does their raise tell you for certain?",
@@ -540,11 +540,11 @@ const examples = {
     retryExample: "You hold K♣ on A♣ 8♣ 4♣. No opponent can hold that same K♣. Other two-club hands can still make flushes.",
   },
   'lesson-4-4-3': {
-    prompt: "Which player is more likely to fold a weak pair to a bluff, one who often folds it or one who usually calls?",
-    options: ["The frequent caller", "The frequent folder"],
+    prompt: "You missed your river draw. At this bet size, Ana has repeatedly folded weak pairs and Bo has called with them. Against whom is the bluff more promising?",
+    options: ["Bo", "Ana"],
     answerIndex: 1,
-    explanation: "A bluff earns immediate chips only when the opponent folds.",
-    retryExample: "One rival folded bottom pair to several river bets. Another called those bets with bottom pair. The first player's observed folds make that bluff more plausible.",
+    explanation: "Those observed folds give a bluff a better chance against Ana. Consider the board and price too.",
+    retryExample: "Two rivals faced similar river bets. One called with third pair twice, while the other showed second pair as they folded several times. The second has shown a willingness to fold a hand that beats your missed draw.",
   },
   'lesson-4-4-4': {
     prompt: "You hold two diamonds. The turn brings the third shared diamond. How many diamonds can you use now?",
@@ -610,18 +610,18 @@ const examples = {
     retryExample: "A stack of 1,800 at blinds 25/50 contains 36 big blinds: divide 1,800 by 50.",
   },
   'lesson-5-2-3': {
-    prompt: "You have 10 BB and commit 4 BB. How much remains for later streets?",
-    options: ["10 BB", "6 BB"],
+    prompt: "You start with 8 big blinds and consider opening to 3. What should you decide before raising?",
+    options: ["Which cards will appear on the flop", "How to respond if someone moves all-in"],
     answerIndex: 1,
-    explanation: "Subtract the 4 already in the pot from the original 10.",
-    retryExample: "Starting with 14 BB, you invest 5 BB before the flop. Subtract the committed amount to find the 9 BB still behind.",
+    explanation: "The raise would commit three of your eight blinds and leave five. Plan for an opponent’s re-raise before putting those chips in.",
+    retryExample: "At 12 BB, a raise to 4 BB leaves 8 BB. Compare that line with folding or moving all-in, taking account of your hand and the stacks behind.",
   },
   'lesson-5-2-4': {
-    prompt: "Seven players remain and six places pay. One different player is eliminated. Are you now in a paying place?",
-    options: ["Yes", "No"],
+    prompt: "Four players remain and three places pay. A big stack shoves into your medium stack while another player has one blind left. What makes a close call different from a cash-game call?",
+    options: ["Busting before the short stack can cost a payout", "Every tournament chip gains the same cash value"],
     answerIndex: 0,
-    explanation: "Six players remain for six paid places, assuming ordinary payouts without ties.",
-    retryExample: "Four players remain and three places pay. An opponent is eliminated ahead of you. Three players now remain for the three paid positions.",
+    explanation: "The payout jump gives survival value. Compare stack sizes and the prizes as well as the pot odds.",
+    retryExample: "Six players remain for five prizes. Doubling a medium stack adds chips, while losing it now earns no prize. A one-blind opponent makes that tradeoff especially important.",
   },
   'lesson-5-2-5': {
     prompt: "Three players remain seated. How often do you post the big blind as the button moves normally?",
@@ -673,11 +673,11 @@ const examples = {
     retryExample: "The river changes Q-8-5-2 to Q-8-5-2-8. A player with Q-8 can now have a full house, so reconsider a previously strong one-pair hand.",
   },
   'lesson-5-4-2': {
-    prompt: "Which note lets you reconstruct a river call?",
-    options: ["Board, pot, bet and hands shown", "Just “I lost”"],
+    prompt: "Which note preserves the cards, action and price needed to review a river call?",
+    options: ["Board, positions, cards, pot and bet size", "Only the size of the pot you lost"],
     answerIndex: 0,
-    explanation: "The cards and price let you replay the decision later.",
-    retryExample: "A useful note says “River pot 40, button bet 10, big blind called 10 holding one pair.” You can reconstruct the price and each player's action.",
+    explanation: "Record what you knew when facing the bet. Add shown cards afterward so the result does not replace the decision.",
+    retryExample: "The river board is K♣ 9♥ 6♦ 3♣ 2♠. You have K♦ Q♠ in the big blind. You check a pot of 40, the button bets 10, and you call 10. The final pot is 60.",
   },
   'lesson-5-4-3': {
     prompt: "You flop a set on 10♥ 9♥ 4♣. Can a raise get value while also charging a draw?",
@@ -706,18 +706,10 @@ export function getTransferExample(lessonId) {
   return Object.hasOwn(examples, lessonId) ? examples[lessonId] : null;
 }
 
-// Presentation order is stable across devices and resumes. Persisted reader
-// receipts always refer to the original authored index, independent of display.
-export function orderedPracticeOptions(lessonId, question) {
-  const options = (question?.options || []).map((label, id) => ({ id, label }));
-  let hash = 2166136261;
-  for (const char of lessonId) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  for (let i = options.length - 1; i > 0; i--) {
-    hash ^= hash >>> 16;
-    hash = Math.imul(hash, 0x85ebca6b);
-    hash ^= hash >>> 13;
-    const j = (hash >>> 0) % (i + 1);
-    [options[i], options[j]] = [options[j], options[i]];
-  }
-  return options;
+// Keep practice in the same phase payload as the rest of each lesson. The
+// server sends only the current course's five examples to the reader.
+export function withTransferExamples(lessons) {
+  return Object.freeze(Object.fromEntries(Object.entries(lessons).map(([id, lesson]) => [
+    id, { ...lesson, transferExample: getTransferExample(id) },
+  ])));
 }

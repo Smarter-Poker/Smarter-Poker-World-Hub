@@ -59,7 +59,9 @@ const COMBO_FLOP_EQ = pct(hitByRiver(15)); // 54.1%
 const AA_COMBOS = combosWithDead('AA'); // 6
 const SET_COMBOS_ON_BOARD = combosWithDead('KK', ['Ks']); // 3
 
-export const PHASE_4_LESSONS = Object.freeze({
+import { withTransferExamples } from '../transferExamples.js';
+
+export const PHASE_4_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
   // COURSE 4.1: HAND BUCKETS & BOARD TEXTURE READING
   // ═════════════════════════════════════════════════════════════════════════

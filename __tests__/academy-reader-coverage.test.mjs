@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { ACADEMY_LINGO, rankLingoResults } from '../src/content/academy/lingo.js';
 import { BILINGUAL_LINGO_MAP, getBilingualLingo } from '../src/content/academy/lingoBilingual.js';
-import { getTransferExample, orderedPracticeOptions } from '../src/content/academy/transferExamples.js';
+import { getTransferExample } from '../src/content/academy/transferExamples.js';
+import { orderedPracticeOptions } from '../src/components/training/academy/practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from '../src/components/training/academy/lessonReaderPages.mjs';
 import { resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
 
@@ -111,6 +112,10 @@ test('all three players activate authored Spanish cue times and every clip has v
     const spokenLines = subtitleFile.trim().split(/\r?\n\s*\r?\n/).slice(1).map(block =>
       block.split(/\r?\n/).slice(1).join(' ').trim());
     assert.deepEqual(spokenLines, transcripts[name.replace('.es.vtt', '')].transcriptEs, name);
+    const text = spokenLines.join(' ');
+    assert.equal((text.match(/¿/g) || []).length, (text.match(/\?/g) || []).length, name);
+    assert.doesNotMatch(text, /\b(?:boton|pequena|posicion|accion|despues|ensenanza|proximos|treboles)\b/i, name);
+    assert.doesNotMatch(text, /Smarter\.Póker|Póker Near Me/i, name);
     const spanish = marks(readFileSync(new URL(name, dir),'utf8'));
     const english = marks(readFileSync(new URL(name.replace('.es.vtt','.vtt'), dir),'utf8'));
     assert.ok(spanish.length, name);

@@ -231,16 +231,18 @@ jobs:
 
       - name: Run Poker Academy Live Chromium E2E Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
-        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts --project=academy-chromium --workers=2
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts --project=academy-chromium --workers=2 --output=test-results/academy-chromium
         env:
           CI: true
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-chromium
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Run Poker Academy Mobile Safari / WebKit Smoke Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
-        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy-mobile-webkit.spec.ts --project=academy-mobile-webkit --workers=2
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy-mobile-webkit.spec.ts --project=academy-mobile-webkit --workers=2 --output=test-results/academy-mobile-webkit
         env:
           CI: true
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-mobile-webkit
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Stop server and surface log

@@ -10,7 +10,9 @@
 
 import { FIRST_HAND } from '../firstHand.js';
 
-export const PHASE_1_LESSONS = Object.freeze({
+import { withTransferExamples } from '../transferExamples.js';
+
+export const PHASE_1_LESSONS = withTransferExamples({
   // ─── COURSE 1.1: THE DECK, CHIPS & OBJECTIVE ──────────────────────────────
   'lesson-1-1-1': {
     id: 'lesson-1-1-1',

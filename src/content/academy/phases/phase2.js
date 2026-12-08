@@ -8,7 +8,9 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-export const PHASE_2_LESSONS = Object.freeze({
+import { withTransferExamples } from '../transferExamples.js';
+
+export const PHASE_2_LESSONS = withTransferExamples({
   // ─── COURSE 2.1: COMPLETE POKER LINGO & TABLE VOCABULARY ────────────────
   'lesson-2-1-1': {
     id: 'lesson-2-1-1',

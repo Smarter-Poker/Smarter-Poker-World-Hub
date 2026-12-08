@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
-import { getTransferExample, orderedPracticeOptions } from '../../../content/academy/transferExamples';
+import { getTransferExample } from '../../../content/academy/transferExamples';
+import { orderedPracticeOptions } from './practiceOrder.mjs';
 import styles from './AcademyTransferCheck.module.css';
 
 export default function AcademyTransferCheck({ lessonId }) {
