@@ -30,6 +30,7 @@ export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = 
     { label: `Pass Each Course Quiz (${courseCount} Courses)`, diamonds: `${ACADEMY_BONUS_REWARDS.courseComplete.diamonds} Each` },
     ...ACADEMY_PHASES.map(phase => ({ label: `Pass The Phase ${phase.number} Exam`, diamonds: `${phase.rewardDiamonds}` })),
     { label: 'Perfect Score On Any Phase Exam Or The Capstone', diamonds: `${ACADEMY_BONUS_REWARDS.perfectExam.diamonds} Each` },
+    { label: 'Pass A Felt Lab Champion Run', diamonds: `${ACADEMY_BONUS_REWARDS.feltLabChampion.diamonds}` },
     { label: 'Graduate By Passing The Day 30 Capstone', diamonds: `${CAPSTONE_EXAM.rewardDiamonds}` },
   ];
 
