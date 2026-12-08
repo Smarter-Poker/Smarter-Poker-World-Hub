@@ -445,6 +445,8 @@ test('the contract checks reject each kind of broken translation (validator self
 
 test('every Spanish content file in the tree honours the translators contract', async () => {
   const files = fs.existsSync(ES_DIR) ? fs.readdirSync(ES_DIR) : [];
+  // All five phases are translated: 5 lesson files, 5 question files, 2 practice files.
+  assert.ok(files.filter((f) => /\.phase[1-5]\.es\.mjs$/.test(f)).length >= 12, `expected the 12 Spanish volumes, found ${files.length} files`);
   let checked = 0;
   for (const file of files) {
     const match = /^(lessons|questions|practice)\.phase([1-5])\.es\.mjs$/.exec(file);

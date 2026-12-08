@@ -55,7 +55,7 @@ export default function Course2OverviewPage() {
   return (
     <>
       <SEOHead
-        title="Course 2: From First Session To Winning Player | Poker Academy"
+        title="Poker Academy Course 2: Play To Win"
         description="Days 31 To 60 Of The Smarter.Poker Poker Academy: Bankroll, Hand Reading, Tournaments, Pot-Limit Omaha Basics And A Study Routine, For Course 1 Graduates."
         canonical="/hub/training/academy/course-2"
       />

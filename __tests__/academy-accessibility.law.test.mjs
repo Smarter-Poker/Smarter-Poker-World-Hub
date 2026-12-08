@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   cardAccessibleName,
@@ -24,7 +25,7 @@ import {
   handDiagramAccessibleName,
 } from '../src/components/training/academy/cardAccessibleName.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = rel => readFileSync(join(ROOT, rel), 'utf8');
 const A = 'src/components/training/academy/';
 

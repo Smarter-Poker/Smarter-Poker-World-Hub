@@ -133,6 +133,7 @@ export function createPhasePracticeSessionHandler(deps = {}) {
           .from('academy_review_queue')
           .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at')
           .eq('user_id', user.id)
+          // in-list: bounded one question per missed lesson of a single phase (a phase has 20 lessons)
           .in('question_id', candidateIds);
         if (readError) throw readError;
         const plan = planPracticeVaultWrites({ userId: user.id, grading, existingRows, now });
