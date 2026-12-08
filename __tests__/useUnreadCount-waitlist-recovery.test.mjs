@@ -19,7 +19,7 @@ function createMemoryStorage() {
     };
 }
 
-function createSupabaseMock({ rows = [], error = null } = {}) {
+function createSupabaseMock({ rows = [], error = null, applyFilters = false } = {}) {
     const queries = [];
     const realtimeHandlers = [];
     let currentRows = rows;
@@ -33,6 +33,31 @@ function createSupabaseMock({ rows = [], error = null } = {}) {
         subscribe() {
             return channelObj;
         },
+    };
+
+    const evaluateRows = (q) => {
+        if (!applyFilters || !Array.isArray(currentRows)) return currentRows;
+        let result = currentRows.filter((row) => {
+            for (const f of q.filters) {
+                const [op, col, a, b] = f;
+                if (op === 'eq' && row[col] !== a) return false;
+                if (op === 'not' && a === 'is' && row[col] === b) return false;
+                if (op === 'gte' && !(String(row[col] || '') >= String(a))) return false;
+            }
+            return true;
+        });
+        if (q.orderBy) {
+            const { col, opts } = q.orderBy;
+            const asc = opts?.ascending !== false;
+            result = [...result].sort((x, y) => {
+                const cmp = String(x[col] || '').localeCompare(String(y[col] || ''));
+                return asc ? cmp : -cmp;
+            });
+        }
+        if (typeof q.limitVal === 'number') {
+            result = result.slice(0, q.limitVal);
+        }
+        return result;
     };
 
     const client = {
@@ -51,12 +76,13 @@ function createSupabaseMock({ rows = [], error = null } = {}) {
             const builder = {
                 select(cols) { q.selectCols = cols; return builder; },
                 eq(col, val) { q.filters.push(['eq', col, val]); return builder; },
+                not(col, op, val) { q.filters.push(['not', col, op, val]); return builder; },
                 or(expr) { q.filters.push(['or', expr]); return builder; },
                 gte(col, val) { q.filters.push(['gte', col, val]); return builder; },
                 order(col, opts) { q.orderBy = { col, opts }; return builder; },
                 limit(n) {
                     q.limitVal = n;
-                    return Promise.resolve({ data: currentRows, error: currentError });
+                    return Promise.resolve({ data: evaluateRows(q), error: currentError });
                 },
             };
             return builder;
@@ -135,7 +161,7 @@ test('tryNavigateToWaitlistOffer navigates outside /hub/club-arena and deduplica
     assert.equal(mod.tryNavigateToWaitlistOffer(offer, { windowObj, storage, seenRef: { current: new Map() }, now: 1_010_000 }), false);
     assert.equal(navigated.length, 1);
 
-    // Same table_id within the 35s offer window (even with a different/missing id) must not double-redirect.
+    // Same table_id within the 60s offer window (even with a different/missing id) must not double-redirect.
     assert.equal(
         mod.tryNavigateToWaitlistOffer(
             { id: 'notif-2', type: 'waitlist_seat_open', metadata: { table_id: 'table/42' }, read: false },
@@ -145,7 +171,7 @@ test('tryNavigateToWaitlistOffer navigates outside /hub/club-arena and deduplica
     );
     assert.equal(navigated.length, 1);
 
-    // After the 35s offer window expires, a brand-new offer id for the same table is allowed.
+    // After the 60s offer window expires, a brand-new offer id for the same table is allowed.
     assert.equal(
         mod.tryNavigateToWaitlistOffer(
             { id: 'notif-3', type: 'waitlist_seat_open', metadata: { table_id: 'table/42' }, read: false },
@@ -192,7 +218,7 @@ test('tryNavigateToWaitlistOffer ignores /hub/club-arena paths and already-read 
     assert.deepEqual(navigated, []);
 });
 
-test('recoverPendingWaitlistOffer queries unread 35s window with limit(1), respects throttle, hidden tabs, and /hub/club-arena exclusion', async () => {
+test('recoverPendingWaitlistOffer queries unread 60s window with limit(1), respects throttle, hidden tabs, and /hub/club-arena exclusion', async () => {
     const sb = createSupabaseMock({
         rows: [
             {
@@ -274,7 +300,9 @@ test('recoverPendingWaitlistOffer queries unread 35s window with limit(1), respe
     assert.deepEqual(sb.queries[0].orderBy, { col: 'created_at', opts: { ascending: false } });
     assert.ok(sb.queries[0].filters.some(([op, col, val]) => op === 'eq' && col === 'user_id' && val === 'user-1'));
     assert.ok(sb.queries[0].filters.some(([op, col, val]) => op === 'eq' && col === 'type' && val === 'waitlist_seat_open'));
-    assert.ok(sb.queries[0].filters.some(([op, col, val]) => op === 'gte' && col === 'created_at' && val === new Date(2_000_000 - 35_000).toISOString()));
+    assert.ok(sb.queries[0].filters.some(([op, col, cmp, val]) => op === 'not' && col === 'read' && cmp === 'is' && val === true));
+    assert.ok(sb.queries[0].filters.some(([op, col, cmp, val]) => op === 'not' && col === 'is_read' && cmp === 'is' && val === true));
+    assert.ok(sb.queries[0].filters.some(([op, col, val]) => op === 'gte' && col === 'created_at' && val === new Date(2_000_000 - 60_000).toISOString()));
     assert.deepEqual(navigated, ['/hub/club-arena/table/tbl-99?buyin=1']);
 
     // Second call within 5s throttle window does not query again.
@@ -445,6 +473,154 @@ test('UnreadProvider mounts recovery, handles Realtime + visibilitychange + focu
     } finally {
         globalThis.window = prevWindow;
         globalThis.document = prevDocument;
+    }
+});
+
+test('hardening: 60s seat-hold window recovers 45s-old offers, ignores 65s-old offers, and excludes is_read=true rows', async () => {
+    const now = 5_000_000;
+    const sb = createSupabaseMock({ applyFilters: true });
+    const mod = loadHookModule({ supabase: sb.client });
+    assert.equal(mod.WAITLIST_OFFER_WINDOW_MS, 60_000);
+
+    const visibleDoc = { visibilityState: 'visible' };
+    const identityRef = { current: 'user-mobile' };
+
+    // 1) Offer created 45s ago (inside the 60s hold, previously missed by 35s) IS recovered and auto-navigates.
+    {
+        const storage = createMemoryStorage();
+        const navigated = [];
+        const windowObj = { location: { pathname: '/hub/feed', assign: (u) => navigated.push(u) }, sessionStorage: storage };
+        sb.setResult([
+            {
+                id: 'offer-45s',
+                user_id: 'user-mobile',
+                type: 'waitlist_seat_open',
+                data: { table_id: 'tbl-45s' },
+                metadata: null,
+                created_at: new Date(now - 45_000).toISOString(),
+                read: false,
+                is_read: false,
+            },
+        ]);
+        const recovered = await mod.recoverPendingWaitlistOffer({
+            supabaseClient: sb.client,
+            userId: 'user-mobile',
+            identityRef,
+            seenRef: { current: new Map() },
+            lastCheckRef: { current: 0 },
+            windowObj,
+            documentObj: visibleDoc,
+            storage,
+            now,
+        });
+        assert.equal(recovered, true);
+        assert.deepEqual(navigated, ['/hub/club-arena/table/tbl-45s?buyin=1']);
+    }
+
+    // 2) Offer created 65s ago (outside the 60s hold) is NOT recovered.
+    {
+        const storage = createMemoryStorage();
+        const navigated = [];
+        const windowObj = { location: { pathname: '/hub/feed', assign: (u) => navigated.push(u) }, sessionStorage: storage };
+        sb.setResult([
+            {
+                id: 'offer-65s',
+                user_id: 'user-mobile',
+                type: 'waitlist_seat_open',
+                data: { table_id: 'tbl-65s' },
+                metadata: null,
+                created_at: new Date(now - 65_000).toISOString(),
+                read: false,
+                is_read: false,
+            },
+        ]);
+        const recovered = await mod.recoverPendingWaitlistOffer({
+            supabaseClient: sb.client,
+            userId: 'user-mobile',
+            identityRef,
+            seenRef: { current: new Map() },
+            lastCheckRef: { current: 0 },
+            windowObj,
+            documentObj: visibleDoc,
+            storage,
+            now,
+        });
+        assert.equal(recovered, false);
+        assert.deepEqual(navigated, []);
+    }
+
+    // 3) Row with is_read: true (even when read is false/null) is excluded from recovery by the query filter.
+    {
+        const storage = createMemoryStorage();
+        const navigated = [];
+        const windowObj = { location: { pathname: '/hub/feed', assign: (u) => navigated.push(u) }, sessionStorage: storage };
+        sb.setResult([
+            {
+                id: 'offer-is-read',
+                user_id: 'user-mobile',
+                type: 'waitlist_seat_open',
+                data: { table_id: 'tbl-is-read' },
+                metadata: null,
+                created_at: new Date(now - 10_000).toISOString(),
+                read: false,
+                is_read: true,
+            },
+        ]);
+        const recovered = await mod.recoverPendingWaitlistOffer({
+            supabaseClient: sb.client,
+            userId: 'user-mobile',
+            identityRef,
+            seenRef: { current: new Map() },
+            lastCheckRef: { current: 0 },
+            windowObj,
+            documentObj: visibleDoc,
+            storage,
+            now,
+        });
+        assert.equal(recovered, false);
+        assert.deepEqual(navigated, []);
+    }
+
+    // 4) Newer is_read: true row does not mask an older unread 45s-old offer because the DB query excludes is_read=true before limit(1).
+    {
+        const storage = createMemoryStorage();
+        const navigated = [];
+        const windowObj = { location: { pathname: '/hub/feed', assign: (u) => navigated.push(u) }, sessionStorage: storage };
+        sb.setResult([
+            {
+                id: 'offer-newer-read',
+                user_id: 'user-mobile',
+                type: 'waitlist_seat_open',
+                data: { table_id: 'tbl-newer-read' },
+                metadata: null,
+                created_at: new Date(now - 5_000).toISOString(),
+                read: null,
+                is_read: true,
+            },
+            {
+                id: 'offer-older-unread',
+                user_id: 'user-mobile',
+                type: 'waitlist_seat_open',
+                data: { table_id: 'tbl-older-unread' },
+                metadata: null,
+                created_at: new Date(now - 45_000).toISOString(),
+                read: null,
+                is_read: null,
+            },
+        ]);
+        const recovered = await mod.recoverPendingWaitlistOffer({
+            supabaseClient: sb.client,
+            userId: 'user-mobile',
+            identityRef,
+            seenRef: { current: new Map() },
+            lastCheckRef: { current: 0 },
+            windowObj,
+            documentObj: visibleDoc,
+            storage,
+            now,
+        });
+        assert.equal(recovered, true);
+        assert.deepEqual(navigated, ['/hub/club-arena/table/tbl-older-unread?buyin=1']);
     }
 });
 

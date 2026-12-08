@@ -92794,7 +92794,7 @@
       "functions": [
         {
           "name": "extractWaitlistOfferTableId",
-          "line": 35,
+          "line": 38,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -92802,7 +92802,7 @@
         },
         {
           "name": "readHandledOffers",
-          "line": 45,
+          "line": 48,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -92810,7 +92810,7 @@
         },
         {
           "name": "writeHandledOffers",
-          "line": 64,
+          "line": 67,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -92818,7 +92818,7 @@
         },
         {
           "name": "tryNavigateToWaitlistOffer",
-          "line": 73,
+          "line": 76,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -92826,7 +92826,7 @@
         },
         {
           "name": "recoverPendingWaitlistOffer",
-          "line": 122,
+          "line": 125,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -92834,7 +92834,7 @@
         },
         {
           "name": "UnreadProvider",
-          "line": 185,
+          "line": 189,
           "references": 7,
           "exported": true,
           "defaultExport": false,
@@ -92842,7 +92842,7 @@
         },
         {
           "name": "useUnreadCount",
-          "line": 470,
+          "line": 474,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -92850,7 +92850,7 @@
         },
         {
           "name": "refreshCounts",
-          "line": 227,
+          "line": 231,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -92858,7 +92858,7 @@
         },
         {
           "name": "refreshUnread",
-          "line": 245,
+          "line": 249,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -92866,7 +92866,7 @@
         },
         {
           "name": "refreshNotifications",
-          "line": 246,
+          "line": 250,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -92874,7 +92874,7 @@
         },
         {
           "name": "checkPendingWaitlistOffer",
-          "line": 259,
+          "line": 263,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -92882,7 +92882,7 @@
         },
         {
           "name": "scheduleNotifRefresh",
-          "line": 275,
+          "line": 279,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -92890,7 +92890,7 @@
         },
         {
           "name": "isHidden",
-          "line": 384,
+          "line": 388,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92898,7 +92898,7 @@
         },
         {
           "name": "tick",
-          "line": 387,
+          "line": 391,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -92906,14 +92906,6 @@
         },
         {
           "name": "onInput",
-          "line": 395,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "onActivity",
           "line": 399,
           "references": 3,
           "exported": false,
@@ -92921,8 +92913,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "onActivity",
+          "line": 403,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "onVisibility",
-          "line": 404,
+          "line": 408,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92930,7 +92930,7 @@
         },
         {
           "name": "onWindowFocus",
-          "line": 412,
+          "line": 416,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92938,7 +92938,7 @@
         },
         {
           "name": "setAndBroadcastUnreadCount",
-          "line": 443,
+          "line": 447,
           "references": 2,
           "exported": false,
           "defaultExport": false,
