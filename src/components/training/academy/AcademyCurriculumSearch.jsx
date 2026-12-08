@@ -22,7 +22,7 @@ import {
   ALL_COURSES,
   ALL_LESSONS,
 } from '../../../content/academy/curriculum';
-import { ACADEMY_LINGO } from '../../../content/academy/lingo';
+import { ACADEMY_LINGO, rankLingoResults } from '../../../content/academy/lingo';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const QUICK_CHIPS = Object.freeze([
@@ -68,10 +68,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
       return hay.includes(normalized);
     });
 
-    const matchedLingo = ACADEMY_LINGO.filter((t) => {
-      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug} ${(t.aliases || []).join(' ')}`.toLowerCase();
-      return hay.includes(normalized);
-    });
+    const matchedLingo = rankLingoResults(ACADEMY_LINGO, normalized);
 
     return {
       lessons: matchedLessons.slice(0, GROUP_CAP),

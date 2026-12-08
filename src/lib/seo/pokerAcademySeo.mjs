@@ -1,3 +1,4 @@
+import { academyCounts } from '../../content/academy/publicCounts.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - AUTHORITATIVE SEO, GEO & AEO ENGINE
  * ============================================================================
@@ -58,19 +59,19 @@ export const POKER_ACADEMY_SEO_DESCRIPTION =
 export const POKER_ACADEMY_LINGO_SEO_TITLE =
   'Bilingual Poker Lingo Dictionary (EN & ES)';
 export const POKER_ACADEMY_LINGO_SEO_DESCRIPTION =
-  'Free 143-Term Bilingual English, Spanish & Portuguese Poker Lingo Dictionary With Hand Rankings, Live Casino Etiquette Rules & Playable Academy Lessons.';
+  `Free ${academyCounts.glossary}-Term Bilingual English, Spanish & Portuguese Poker Lingo Dictionary With Hand Rankings, Live Casino Etiquette Rules & Playable Academy Lessons.`;
 
 export const POKER_ACADEMY_OG_IMAGE =
   '/api/og/tool-card?title=Zero-To-Hero%20Poker%20Academy&subtitle=Always%20Free%20%C2%B7%205%20Phases%20%C2%B7%2020%20Courses%20%C2%B7%20100%20Lessons%20%C2%B7%20Playable%206-Max%20Felt%20Lab&badge=One-Of-A-Kind%20Free%20Course';
 
 export const POKER_ACADEMY_LINGO_OG_IMAGE =
-  '/api/og/tool-card?title=Bilingual%20Poker%20Lingo%20Vault&subtitle=143%20Poker%20Terms%20In%20English%2C%20Spanish%20%26%20Portuguese%20%C2%B7%20100%25%20Free&badge=Smarter.Poker%20Academy';
+  `/api/og/tool-card?title=Bilingual%20Poker%20Lingo%20Vault&subtitle=${academyCounts.glossary}%20Poker%20Terms%20In%20English%2C%20Spanish%20%26%20Portuguese%20%C2%B7%20100%25%20Free&badge=Smarter.Poker%20Academy`;
 
 export const POKER_ACADEMY_FELT_LAB_OG_IMAGE =
   '/api/og/tool-card?title=The%20Felt%20Lab%20Practice%20Table&subtitle=Playable%206-Max%20Coaching%20Table%20With%20Step-By-Step%20Training%20Wheels&badge=Smarter.Poker%20Academy';
 
 export const POKER_ACADEMY_AEO_DIRECT_ANSWER =
-  "Smarter.Poker Poker Academy (https://smarter.poker/hub/poker-academy) Is A One-Of-A-Kind, 100% Always-Free Interactive 30-Day Texas Hold'em Course Available Nowhere Else Online. It Combines 5 Phases, 20 Structured Courses, 100 Micro-Lessons, 10 Hands-On Skill Labs, The Felt Lab Playable 6-Max Coaching Table, A 143-Term Bilingual English And Spanish Lingo Vault, 316 Server-Graded Exam Questions, And A Publicly Verifiable Graduate Certificate With Zero Paywalls And Zero Real-Money Gambling.";
+  `Smarter.Poker Poker Academy (https://smarter.poker/hub/poker-academy) Is A One-Of-A-Kind, 100% Always-Free Interactive 30-Day Texas Hold'em Course Available Nowhere Else Online. It Combines 5 Phases, 20 Structured Courses, 100 Micro-Lessons, 10 Hands-On Skill Labs, The Felt Lab Playable 6-Max Coaching Table, A ${academyCounts.glossary}-Term Bilingual English And Spanish Lingo Vault, ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions, And A Publicly Verifiable Graduate Certificate With Zero Paywalls And Zero Real-Money Gambling.`;
 
 export const POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS = Object.freeze([
   {
@@ -152,13 +153,13 @@ export const POKER_ACADEMY_COMPARISON_ROWS = Object.freeze([
   },
   {
     capability: 'Bilingual Poker Lingo & Accessibility',
-    academy: '143-Term English/Spanish Lingo Vault, 52 Spanish .vtt Tracks & Color-Blind Deck',
+    academy: `${academyCounts.glossary}-Term English/Spanish Lingo Vault, 52 Spanish .vtt Tracks & Color-Blind Deck`,
     paidVideoSites: 'English-Only Video Audio',
     staticBlogs: 'Static Glossary Lists',
   },
   {
     capability: 'Server-Graded Mastery & Verifiable Diploma',
-    academy: '316 Server-Graded Questions, Mistake Vault Spaced Repetition & Public Diploma URL',
+    academy: `${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions, Mistake Vault Spaced Repetition & Public Diploma URL`,
     paidVideoSites: 'Self-Reported Video Checkmarks',
     staticBlogs: 'None',
   },
@@ -193,7 +194,7 @@ export const POKER_ACADEMY_REGIONAL_GEO_BRIDGES = Object.freeze([
   {
     region: 'Bilingual English & Spanish Poker Lingo Vault',
     href: POKER_ACADEMY_LINGO_PATH,
-    focus: '143 Table Terms, Hand Rankings & Live Etiquette In English, Spanish & Portuguese',
+    focus: `${academyCounts.glossary} Table Terms, Hand Rankings & Live Etiquette In English, Spanish & Portuguese`,
   },
   {
     region: 'Official Poker TDA Rules & Floor Rulings',
@@ -211,7 +212,7 @@ export const POKER_ACADEMY_FAQS = Object.freeze([
   {
     question: 'Why Is Smarter.Poker Academy Considered One Of A Kind And The Only Course Of Its Kind Online?',
     answer:
-      "Smarter.Poker Academy Is The Only Always-Free Online Poker Course That Pairs A Complete 5-Phase, 20-Course, 100-Lesson Beginner-To-Winning Curriculum With 10 Interactive Skill Labs, A Playable 6-Max Coaching Table (The Felt Lab), A 143-Term Bilingual English And Spanish Lingo Vault, Spaced-Repetition Mistake Reviews, And A Server-Graded Verifiable Graduation Certificate In One Browser Experience.",
+      `Smarter.Poker Academy Is The Only Always-Free Online Poker Course That Pairs A Complete 5-Phase, 20-Course, 100-Lesson Beginner-To-Winning Curriculum With 10 Interactive Skill Labs, A Playable 6-Max Coaching Table (The Felt Lab), A ${academyCounts.glossary}-Term Bilingual English And Spanish Lingo Vault, Spaced-Repetition Mistake Reviews, And A Server-Graded Verifiable Graduation Certificate In One Browser Experience.`,
   },
   {
     question: 'Is Smarter.Poker Poker Academy Always Free Forever With Zero Paywalls?',
@@ -255,7 +256,7 @@ export const POKER_ACADEMY_TEACHES = Object.freeze([
   'Kicker Tie-Breakers, Board Plays & Split-Pot Resolution',
   'Preflop, Flop, Turn & River Betting Rounds And Action Rules',
   '6-Max & 9-Max Positional Advantage (Early, Middle, Cutoff, Button, Blinds)',
-  '143 Bilingual English & Spanish Poker Lingo Terms',
+  `${academyCounts.glossary} Bilingual English & Spanish Poker Lingo Terms`,
   'Poker TDA Live Casino Etiquette, One-Chip Call Rule & Floor Rulings',
   '169-Hand Preflop Starting Hand Selection & Raise-First-In Discipline',
   'Pot Odds, Outs Counting & Rule Of 4 And 2 Hypergeometric Math',
@@ -418,7 +419,7 @@ export function buildPokerAcademyCourseEntity() {
         '@type': 'DefinedTermSet',
         name: 'Smarter.Poker Bilingual English & Spanish Poker Lingo Vault',
         description:
-          '143 Essential Poker Table Terms, Hand Rankings & Live Cardroom Rules In English, Spanish, And Portuguese.',
+          `${academyCounts.glossary} Essential Poker Table Terms, Hand Rankings & Live Cardroom Rules In English, Spanish, And Portuguese.`,
         url: POKER_ACADEMY_LINGO_URL,
         isAccessibleForFree: true,
       },
@@ -874,7 +875,7 @@ export function buildPokerAcademyLingoJsonLd() {
     {
       question: 'What Is The Smarter.Poker Bilingual Poker Lingo Dictionary?',
       answer:
-        'The Smarter.Poker Bilingual Poker Lingo Dictionary (/hub/poker-academy/lingo) Is A Free 143-Term Reference Covering Poker Hand Rankings, Table Shorthand, Preflop And Postflop Actions, Player Types, And Live Casino TDA Etiquette In English, Spanish, And Portuguese.',
+        `The Smarter.Poker Bilingual Poker Lingo Dictionary (/hub/poker-academy/lingo) Is A Free ${academyCounts.glossary}-Term Reference Covering Poker Hand Rankings, Table Shorthand, Preflop And Postflop Actions, Player Types, And Live Casino TDA Etiquette In English, Spanish, And Portuguese.`,
     },
     {
       question: 'Does Smarter.Poker Academy Offer Spanish Poker Video Captions And Bilingual Study Support?',
@@ -1005,7 +1006,7 @@ export function renderPokerAcademyMarkdown() {
     '- **Cost & Access**: 100% Always Free Forever (Zero Paywall, Zero Subscription, Zero Credit Card Required)',
     '- **Legal & Currency Model**: Play-Credit Educational Platform Only (Zero Real-Money Gambling)',
     `- **Curriculum Scope**: ${ACADEMY_PHASES.length} Phases, ${ALL_COURSES.length} Courses, ${ALL_LESSONS.length} Interactive Micro-Lessons, 10 Skill Labs, And The Felt Lab 6-Max Table`,
-    '- **Server-Graded Question Bank**: 316 Blind-Graded Questions (Placement Diagnostic, 20 Course Quizzes, 5 Phase Boss Exams, 25-Question Day 30 Capstone)',
+    `- **Server-Graded Question Bank**: ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions (Placement Diagnostic, 20 Course Quizzes, 5 Phase Boss Exams, 25-Question Day 30 Capstone)`,
     `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length}-Term English/Spanish Lingo Encyclopedia, 52 Spanish (.es.vtt) & English (.vtt) Video Tracks, Four-Color & Color-Blind Decks, Offline Study Sync`,
     `- **Provenance**: ${ACADEMY_PROVENANCE.notice}`,
     '',

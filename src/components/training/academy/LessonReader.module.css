@@ -1,4 +1,5 @@
 .reader {
+  --reader-fit-extra: 0px;
   display: grid;
   width: min(100%, 760px);
   min-width: 0;
@@ -185,16 +186,11 @@
   .turns button svg { display: none; }
 }
 
-/* A single short idea can be read at a much larger scale than a worked hand. */
+/* Grow text into spare rendered space after measuring real lines and controls. */
 @media screen {
-  .reader[data-academy-reader] .screen[data-reader-brief] h1 {
-    margin-block-start: auto;
-    font-size: clamp(2rem, min(11.75vw, 6.4svh), 3.9rem) !important;
+  .reader[data-academy-reader] .screen[data-reader-screen="teaching"]:not(:has(figure, dl)) :is(.copy, .bullet) {
+    font-size: calc(var(--reader-copy) + var(--reader-fit-extra));
   }
-  .reader .screen[data-reader-brief] :is(.copy, .bullet) {
-    font-size: calc(var(--lesson-body-size, 1rem) + clamp(.9rem, min(9.6vw, calc(9svh - 2rem)), 3.45rem));
-    line-height: var(--lesson-line-height, 1.48);
-  }
-  .reader .screen[data-reader-brief] .bullet { padding-inline-start: .85em; }
-  .reader .screen[data-reader-brief] > :last-child { margin-block-end: auto; }
 }
+
+.retryExample { display: block; margin-top: .6em; }

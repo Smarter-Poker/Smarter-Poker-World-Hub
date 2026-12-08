@@ -1220,13 +1220,28 @@ export function getLingoBySlug(slug) {
   return ACADEMY_LINGO.find((item) => item.slug === key) || null;
 }
 
-export function matchesLingoTerm(item, needle) {
-  return item.term.toLowerCase().includes(needle) ||
-    Boolean(item.aliases?.some(alias => alias.toLowerCase().includes(needle)));
+// Match names and aliases before searching definitions. Keep catalog order for ties.
+export function rankLingoResults(items, query, translations = {}) {
+  const normalize = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  const needle = normalize(query);
+  if (!needle) return items;
+  const ranked = [];
+  for (const item of items) {
+    const languages = Object.values(translations[item.slug] || {});
+    const names = [item.term, item.slug, ...(item.aliases || []), ...languages.map(entry => entry.label)].map(normalize);
+    const descriptions = [item.shortDef, item.category, item.example, ...languages.map(entry => entry.shortDef)];
+    let rank;
+    if (names.includes(needle)) rank = 0;
+    else if (names.some(name => name.startsWith(needle))) rank = 1;
+    else if (names.some(name => name.includes(needle))) rank = 2;
+    else if (descriptions.some(value => normalize(value).includes(needle))) rank = 3;
+    else continue;
+    ranked.push({ rank, item });
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).map(entry => entry.item);
 }
 
 export function getLingoByTerm(term) {
-  if (!term) return null;
-  const needle = String(term).trim().toLowerCase();
-  return ACADEMY_LINGO.find(item => matchesLingoTerm(item, needle)) || null;
+  if (!String(term || '').trim()) return null;
+  return rankLingoResults(ACADEMY_LINGO, term)[0] || null;
 }

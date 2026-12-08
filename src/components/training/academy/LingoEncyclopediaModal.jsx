@@ -25,9 +25,10 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { ACADEMY_LINGO, LINGO_CATEGORIES, matchesLingoTerm } from '../../../content/academy/lingo';
+import { ACADEMY_LINGO, LINGO_CATEGORIES, rankLingoResults } from '../../../content/academy/lingo';
 import {
   ACADEMY_LANG_META,
+  BILINGUAL_LINGO_MAP,
   SUPPORTED_ACADEMY_LANGS,
   getBilingualLingo,
 } from '../../../content/academy/lingoBilingual';
@@ -235,21 +236,9 @@ export default function LingoEncyclopediaModal({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ACADEMY_LINGO.filter((item) => {
-      if (category !== 'All' && item.category !== category) return false;
-      if (!q) return true;
-      const baseMatch =
-        matchesLingoTerm(item, q) ||
-        item.shortDef.toLowerCase().includes(q) ||
-        (item.example || '').toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q);
-      if (baseMatch || lingoLang === 'en') return baseMatch;
-      const loc = getBilingualLingo(item.slug, lingoLang);
-      return Boolean(
-        loc?.isTranslated &&
-          (loc.label.toLowerCase().includes(q) || loc.shortDef.toLowerCase().includes(q))
-      );
-    });
+    const categoryTerms = category === 'All' ? ACADEMY_LINGO
+      : ACADEMY_LINGO.filter(item => item.category === category);
+    return rankLingoResults(categoryTerms, q, lingoLang === 'en' ? {} : BILINGUAL_LINGO_MAP);
   }, [category, query, lingoLang]);
 
   useEffect(() => {

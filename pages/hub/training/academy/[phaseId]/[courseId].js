@@ -40,6 +40,7 @@ import {
   flushOfflineCompletionQueue,
   loadAcademyProgressCache,
   loadOfflinePhasePack,
+  verifiedOfflinePhasePack,
   queueOfflineLessonCompletion,
   saveAcademyProgressCache,
 } from '../../../../../src/lib/academy/offlineCache';
@@ -144,6 +145,7 @@ export default function AcademyCoursePlayerPage({
   initialPhaseId = '',
   initialCourseId = '',
   ssrLessons = {},
+  offlineReaderDocument = false,
   courseVideoSchema = null,
   courseSeoTitle = '',
   courseSeoDescription = '',
@@ -182,6 +184,19 @@ export default function AcademyCoursePlayerPage({
   );
   const [clientLessonMap, setClientLessonMap] = useState(() => ssrLessons || {});
   const [offlinePack, setOfflinePack] = useState(null);
+  const [verifiedPhase, setVerifiedPhase] = useState(null);
+  const [checkedPhase, setCheckedPhase] = useState(null);
+  const [disconnected, setDisconnected] = useState(offlineReaderDocument);
+  useEffect(() => {
+    const update = () => setDisconnected(navigator.onLine === false);
+    setDisconnected(offlineReaderDocument || navigator.onLine === false);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, [offlineReaderDocument]);
   const [scrollFraction, setScrollFraction] = useState(0);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -320,11 +335,21 @@ export default function AcademyCoursePlayerPage({
       setOfflinePack(null);
       return;
     }
+    let active = true;
+    setVerifiedPhase(null);
+    setCheckedPhase(null);
+    void verifiedOfflinePhasePack(phase.id).then(result => {
+      if (active) {
+        setVerifiedPhase(result?.phaseId || null);
+        setCheckedPhase(phase.id);
+      }
+    });
     const pack = loadOfflinePhasePack(phase.id);
     setOfflinePack(pack);
     if (pack?.lessons && typeof pack.lessons === 'object') {
       setClientLessonMap((prev) => ({ ...pack.lessons, ...prev }));
     }
+    return () => { active = false; };
   }, [phase?.id]);
 
   useEffect(() => {
@@ -490,10 +515,11 @@ export default function AcademyCoursePlayerPage({
   const orderLocked = activeTab === 'lesson' && !orderedCourse.canReadLesson(activeLessonMeta?.id);
   // An older offline snapshot cannot decide whether a signed-in learner's deep link is earned.
   const cachedPage = progress?.readerPages?.[activeLessonMeta?.id] || 1;
-  const needsFreshReceipt = !progress || orderLocked || (!progress.completedLessonIds?.includes(activeLessonMeta?.id) &&
+  const offlineStudy = disconnected && verifiedPhase === phase?.id && !requiresLogin && !orderLocked;
+  const needsFreshReceipt = !progress || orderLocked || (!offlineStudy && !progress.completedLessonIds?.includes(activeLessonMeta?.id) &&
     (readerPage === 'last' || readerPage > cachedPage));
   const cannotRestorePage = Boolean(authUser?.id && progressFailed && (courseTransferPending || needsFreshReceipt));
-  const readerAccountPending = !identityReady || Boolean(authUser?.id &&
+  const readerAccountPending = !identityReady || (disconnected && checkedPhase !== phase?.id) || Boolean(authUser?.id &&
     (settledReader !== authUser.id || !progress || cannotRestorePage));
   useEffect(() => {
     if (!router.isReady || !activeLessonMeta || phase?.id !== course?.phaseId) return;
@@ -916,7 +942,7 @@ export default function AcademyCoursePlayerPage({
                 <summary>Course Resources</summary>
                 <div className={lessonStyles.resourceLinks}>
                   <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
-                  {offlinePack && <span data-offline-ready="true">Offline Ready</span>}
+                  {verifiedPhase && verifiedPhase === phase?.id && <span data-offline-ready="true">Offline Ready</span>}
                   {shieldActivated && <span role="status">Streak Shield Activated</span>}
                   <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
@@ -956,7 +982,7 @@ export default function AcademyCoursePlayerPage({
                 href={`/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}`} includeLab />
             </details>
             {labClearedInProgress && <span>Practice Completed</span>}
-            {offlinePack && <span data-offline-ready="true">Offline Ready</span>}
+            {verifiedPhase && verifiedPhase === phase?.id && <span data-offline-ready="true">Offline Ready</span>}
             <div role="progressbar" aria-label="Lesson And Lab Reading Progress"
               aria-valuenow={readingHairlinePct} aria-valuemin={0} aria-valuemax={100}
               className={lessonStyles.readingProgress}><div style={{ width: `${readingHairlinePct}%` }} /></div>
@@ -1221,7 +1247,7 @@ export default function AcademyCoursePlayerPage({
                 ) : (
                   <>
                     <LessonCanvas
-                      readerPage={readerPage} onReaderPageChange={changeReaderPage} onReaderPageVisible={rememberVisiblePage}
+                      readerPage={readerPage} offlineStudy={offlineStudy} onReaderPageChange={changeReaderPage} onReaderPageVisible={offlineStudy ? undefined : rememberVisiblePage}
                       onGuestReaderProofInvalid={resetGuestPreview} readerToolsHost={readerToolsHost} lessonNumber={academyPage} totalLessons={ALL_LESSONS.length}
                       readerUserId={authUser?.id || null} readerAccountPending={readerAccountPending}
                       readerCompleted={completedSet.has(activeLessonMeta.id)}

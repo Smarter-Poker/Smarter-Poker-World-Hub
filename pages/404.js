@@ -1,3 +1,4 @@
+import { academyCounts } from '../src/content/academy/publicCounts.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -18,7 +19,7 @@ const RECOVERY_ROUTES = [
     },
     {
         title: 'Bilingual Poker Lingo Dictionary',
-        subtitle: '143 Poker Terms & Hand Rankings In English, Spanish & Portuguese',
+        subtitle: `${academyCounts.glossary} Poker Terms & Hand Rankings In English, Spanish & Portuguese`,
         href: '/hub/poker-academy/lingo',
         badge: 'EN · ES · PT',
     },

@@ -51,7 +51,7 @@ import {
   cachePhaseVideos,
   flushOfflineCompletionQueue,
   getCachedPhaseVideosCount,
-  listOfflineCachedPhases,
+  listVerifiedOfflinePhases,
   loadAcademyProgressCache,
   saveAcademyProgressCache,
   savePhasePackOffline,
@@ -711,7 +711,7 @@ function AcademyForReader({
     } catch {
       // Ignore storage read restrictions
     }
-    setCachedPhases(listOfflineCachedPhases());
+    void listVerifiedOfflinePhases().then(setCachedPhases);
     const g = loadGuestProgress();
     if (hasGuestProgress(g)) setGuestProgress(g);
     setLastVisited(loadLastVisitedForReader(getAuthUser()?.id));
@@ -738,12 +738,13 @@ function AcademyForReader({
 
   const handleSavePhaseOffline = useCallback(async (phaseId, phaseNumber) => {
     if (!phaseId || savingOfflinePhaseId) return;
+    setSyncNotice('');
     setSavingOfflinePhaseId(phaseId);
     try {
       const lessonsMap = await loadPhaseLessons(phaseId);
-      const saved = savePhasePackOffline(phaseId, lessonsMap);
+      const saved = await savePhasePackOffline(phaseId, lessonsMap);
       if (saved) {
-        setCachedPhases(listOfflineCachedPhases());
+        void listVerifiedOfflinePhases().then(setCachedPhases);
         const phaseVideoSlug = PHASE_KICKOFF_VIDEO_SLUGS[phaseNumber];
         let cachedVideos = 0;
         if (phaseVideoSlug) {
@@ -755,8 +756,8 @@ function AcademyForReader({
           `Saved Phase ${phaseNumber} Offline (${countLabel(saved.lessonCount, 'Lesson')}${cachedVideos > 0 ? ' And Kickoff Video' : ''} Ready For Commute / Flight Mode).`
         );
       }
-    } catch {
-      setSyncNotice('Could Not Save Phase Pack Offline Right Now. Please Retry While Connected.');
+    } catch (error) {
+      setSyncNotice((error?.message || 'The Chapter Download Was Interrupted') + '. Reconnect And Retry To Finish Missing Files.');
     } finally {
       setSavingOfflinePhaseId(null);
     }
@@ -2596,7 +2597,7 @@ function AcademyForReader({
           isOpen={studyDataOpen}
           onClose={() => setStudyDataOpen(false)}
           progress={progress}
-          onPacksChanged={() => setCachedPhases(listOfflineCachedPhases())}
+          onPacksChanged={() => { void listVerifiedOfflinePhases().then(setCachedPhases); }}
         />
       )}
       {lingoOpen && (

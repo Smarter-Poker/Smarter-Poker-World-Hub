@@ -1,3 +1,4 @@
+import { academyCounts } from '../../../content/academy/publicCounts.mjs';
 /**
  * AcademySeoGeoAeoSection.jsx
  * ============================================================================
@@ -63,9 +64,9 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           </Link>
           , The{' '}
           <Link href="/hub/poker-academy/lingo" style={{ color: '#38BDF8', fontWeight: 700 }}>
-            143-Term Bilingual English And Spanish Poker Lingo Dictionary
+            {academyCounts.glossary}-Term Bilingual English And Spanish Poker Lingo Dictionary
           </Link>
-          , 316 Server-Graded Exam Questions, And A Verifiable Graduate Diploma With Zero Paywalls
+          , {academyCounts.official} Official Questions And {academyCounts.diagnostic} Optional Diagnostic Questions, And A Verifiable Graduate Diploma With Zero Paywalls
           And Zero Real-Money Gambling.
         </p>
       </div>

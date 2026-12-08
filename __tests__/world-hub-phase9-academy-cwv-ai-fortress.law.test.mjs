@@ -49,12 +49,13 @@ test('Phase 9: /compare/free-poker-academy-vs-paid-poker-courses.md is handled w
 test('Phase 9: Bilingual Lingo Hub uses CSS module, dynamic pokerAcademySeo import, Portuguese search, hreflang=pt & audio pronunciation', () => {
   const lingoPage = readRepoFile('pages/hub/poker-academy/lingo.js');
   const lingoCss = readRepoFile('src/components/training/academy/LingoHub.module.css');
-  assert.ok(lingoCss.includes('.card') && lingoCss.includes('.speakBtn'));
+  assert.ok(lingoCss.includes('.grid > article') && lingoCss.includes('.speakBtn'));
   assert.ok(lingoPage.includes('LingoHub.module.css'));
   assert.ok(lingoPage.includes("await import('../../../src/lib/seo/pokerAcademySeo.mjs')"));
   assert.ok(!lingoPage.includes("from '../../../src/lib/seo/pokerAcademySeo.mjs'"));
   assert.ok(lingoPage.includes('hrefLang="pt"'));
-  assert.ok(lingoPage.includes('bi?.pt?.label'));
+  assert.ok(lingoPage.includes('rankLingoResults(categoryTerms, q, BILINGUAL_LINGO_MAP)'));
+  assert.ok(lingoPage.includes('bi.pt.label'));
   assert.ok(lingoPage.includes('speechSynthesis'));
   assert.ok(lingoPage.includes('Hear EN') && lingoPage.includes('Hear ES'));
 });

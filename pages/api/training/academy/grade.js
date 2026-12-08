@@ -28,6 +28,7 @@ import {
   getPhaseById,
 } from '../../../../src/content/academy/curriculum.js';
 import {
+  ACADEMY_QUESTION_BANK_VERSION,
   getAssessmentQuestions,
   getQuestionsByIds,
 } from '../../../../src/content/academy/questionBank.server.js';
@@ -35,6 +36,10 @@ import {
   computeUpdatedStreak,
   generateCertificateCode,
   gradeAssessment,
+  restoreRecordedAssessment,
+  officialSubmissionReceiptId,
+  matchesRecordedSelections,
+  sanitizeQuestionForClient,
   milestoneForPassedAssessment,
   nextLeitnerState,
   placementRecommendation,
@@ -121,7 +126,7 @@ export function createAcademyGradeHandler(deps = {}) {
       const saved = await supabase.from('academy_assessment_attempts')
         .select('id, graded_at, submitted_answers, question_ids, score_pct, total_count, correct_count')
         .eq('user_id', user.id).eq('assessment_type', assessmentType).eq('target_id', targetId)
-        .eq('passed', true).order('graded_at', { ascending: true }).limit(1).maybeSingle();
+        .eq('passed', true).order('graded_at', { ascending: true }).order('correct_count', { ascending: false }).limit(1).maybeSingle();
       if (saved.error) throw saved.error;
       if (!saved.data) return res.status(409).json({ success: false, error: 'There is no recorded pass to restore.' });
       recordedPass = saved.data;
@@ -194,19 +199,31 @@ export function createAcademyGradeHandler(deps = {}) {
       return res.status(404).json({ success: false, error: 'No authoritative questions found for assessment' });
     }
 
-    const graded = gradeAssessment({
-      assessmentType,
-      targetId,
-      questions,
-      submittedAnswers,
-    });
-
+    const protectedType = !['placement', 'warmup'].includes(assessmentType);
+    const bankVersion = ACADEMY_QUESTION_BANK_VERSION;
+    const entries = Array.isArray(submittedAnswers) ? submittedAnswers : [];
+    const offered = new Map(questions.map(q => [q.id, q.versionId]));
+    const signedQuestions = questions.length > 0 && questions.every(q => entries.some(answer =>
+      answer?.questionId === q.id && answer.versionId === q.versionId && q.versionId));
+    if (!recordedPass && protectedType && ((body.bankVersion != null && body.bankVersion !== bankVersion) ||
+      (body.bankVersion !== bankVersion && !signedQuestions) ||
+      entries.some(answer => answer?.versionId && offered.get(answer.questionId) !== answer.versionId))) {
+      return res.status(409).json({ success: false, code: 'ACADEMY_ASSESSMENT_VERSION_CHANGED',
+        error: 'Reopen the updated questions before submitting.' });
+    }
+    if (!recordedPass && body.submissionId != null && (typeof body.submissionId !== 'string' ||
+        !/^[a-zA-Z0-9_-]{1,100}$/.test(body.submissionId))) {
+      return res.status(400).json({ success: false, error: 'Invalid submission identifier.' });
+    }
+    const graded = recordedPass ? restoreRecordedAssessment({ assessmentType, targetId, questions, receipt: recordedPass }) :
+      gradeAssessment({ assessmentType, targetId, questions, submittedAnswers });
     if (recordedPass) {
-      // Preserve the original adjudication even if a question is later retired.
-      graded.passed = true;
-      graded.scorePct = recordedPass.score_pct;
+      if (graded.results.length !== recordedPass.total_count || graded.correctCount !== recordedPass.correct_count) {
+        graded.results = [];
+        graded.conceptBreakdown = [];
+      }
       graded.correctCount = recordedPass.correct_count;
-      graded.totalCount = recordedPass.total_count;
+      graded.scorePct = recordedPass.score_pct;
       if (!unfinishedAward) {
         const progress = await (deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot)(supabase, user.id);
         return res.status(200).json({ success: true, authority: ACADEMY_PROVENANCE.authority,
@@ -225,29 +242,41 @@ export function createAcademyGradeHandler(deps = {}) {
     const nowIso = now.toISOString();
 
     // 1. Persist immutable assessment attempt
-    const { data: attemptRow, error: attemptErr } = recordedPass ? { data: recordedPass } : await supabase
-      .from('academy_assessment_attempts')
-      .insert({
-        user_id: user.id,
-        assessment_type: assessmentType,
-        target_id: targetId,
-        question_ids: questions.map((q) => q.id),
-        submitted_answers: graded.results.map((r) => ({
-          questionId: r.questionId,
-          selectedOptionId: r.selectedOptionId,
-          isCorrect: r.isCorrect,
-        })),
-        correct_count: graded.correctCount,
-        total_count: graded.totalCount,
-        score_pct: graded.scorePct,
-        passed: graded.passed,
-        graded_at: nowIso,
-      })
-      .select('id')
-      .maybeSingle();
-    if (attemptErr) throw attemptErr;
+    let attemptRow = recordedPass;
+    let replayed = Boolean(recordedPass);
+    if (!attemptRow) {
+      const savedAnswers = graded.results.map((result, index) => ({
+        questionId: result.questionId, selectedOptionId: result.selectedOptionId, isCorrect: result.isCorrect,
+        bankVersion, versionId: result.versionId, prompt: result.prompt, visual: result.visual,
+        offeredOptions: sanitizeQuestionForClient(questions[index], user.id).options,
+        correctOptionId: result.correctOptionId, explanation: result.explanation,
+        conceptTag: result.conceptTag, reviewLessonId: result.reviewLessonId,
+      }));
+      const receiptId = protectedType && body.submissionId
+        ? officialSubmissionReceiptId(user.id, assessmentType, targetId, bankVersion, body.submissionId) : null;
+      const table = supabase.from('academy_assessment_attempts');
+      const payload = { ...(receiptId ? { id: receiptId } : {}),
+        user_id: user.id, assessment_type: assessmentType, target_id: targetId,
+        question_ids: questions.map(q => q.id), submitted_answers: savedAnswers,
+        correct_count: graded.correctCount, total_count: graded.totalCount,
+        score_pct: graded.scorePct, passed: graded.passed, graded_at: nowIso };
+      const inserted = await table.insert(payload).select('id, graded_at').maybeSingle();
+      if (!inserted.error) attemptRow = inserted.data;
+      else {
+        if (!receiptId || inserted.error.code !== '23505') throw inserted.error;
+        const prior = await supabase.from('academy_assessment_attempts').select('id, graded_at, submitted_answers')
+          .eq('id', receiptId).eq('user_id', user.id).eq('assessment_type', assessmentType).eq('target_id', targetId).maybeSingle();
+        if (prior.error) throw prior.error;
+        const original = prior.data?.submitted_answers;
+        if (!matchesRecordedSelections(original, savedAnswers)) {
+          return res.status(409).json({ success: false, code: 'ACADEMY_SUBMISSION_CONFLICT', error: 'This submission already has a different recorded answer set.' });
+        }
+        attemptRow = prior.data;
+        replayed = true;
+      }
+    }
     if (!attemptRow?.id) throw new Error('Missing saved assessment attempt receipt');
-    const gradedAt = recordedPass?.graded_at || nowIso;
+    const gradedAt = attemptRow.graded_at || nowIso;
 
     // 2. Update Adaptive Spaced-Repetition Mistake Vault (academy_review_queue)
     const { data: existingQueueRows, error: existingQueueErr } = await supabase
@@ -262,7 +291,7 @@ export function createAcademyGradeHandler(deps = {}) {
 
     for (const r of graded.results) {
       const existing = queueMap.get(r.questionId);
-      if (recordedPass && existing?.updated_at && Date.parse(existing.updated_at) >= Date.parse(gradedAt)) continue;
+      if (replayed && existing?.updated_at && Date.parse(existing.updated_at) >= Date.parse(gradedAt)) continue;
       if (assessmentType === 'warmup') {
         if (r.isCorrect) {
           const isDue = Boolean(
@@ -307,13 +336,13 @@ export function createAcademyGradeHandler(deps = {}) {
       lastActivityDate: enrollment.last_activity_date,
     });
 
-    const enrollPatch = recordedPass ? { updated_at: nowIso } : {
+    const enrollPatch = replayed ? { updated_at: nowIso } : {
       streak_days: streakUpdate.streakDays,
       best_streak_days: streakUpdate.bestStreakDays,
       last_activity_date: streakUpdate.lastActivityDate,
       updated_at: nowIso,
     };
-    if (!recordedPass && streakUpdate.shieldConsumed) {
+    if (!replayed && streakUpdate.shieldConsumed) {
       enrollPatch.streak_shields = streakUpdate.streakShields;
     }
 

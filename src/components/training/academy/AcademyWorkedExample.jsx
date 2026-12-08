@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import AcademyCopy from './AcademyCopy';
 import clips from '../../../content/academy/lessonVideos.json';
 import {
-  buildSpanishVttBlobUrl,
   getClipAssetUrl,
   getWatchedVideoSlugs,
   loadSpanishCaptionEntry,
@@ -18,7 +17,6 @@ function LessonVideo({ clip }) {
   const [speed, setSpeed] = useState(1);
   const [captionLang, setCaptionLang] = useState('en');
   const [esEntry, setEsEntry] = useState(null);
-  const [esVttUrl, setEsVttUrl] = useState(null);
   const [isWatched, setIsWatched] = useState(() => getWatchedVideoSlugs().has(clip.slug));
 
   const mp4Url = getClipAssetUrl(clip.slug, 'mp4');
@@ -49,20 +47,6 @@ function LessonVideo({ clip }) {
   }, [clip.slug]);
 
   useEffect(() => {
-    if (captionLang !== 'es' || !esEntry?.transcriptEs) {
-      setEsVttUrl(null);
-      return undefined;
-    }
-    const blobUrl = buildSpanishVttBlobUrl(esEntry.transcriptEs, clip.seconds);
-    setEsVttUrl(blobUrl);
-    return () => {
-      if (blobUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-        URL.revokeObjectURL(blobUrl);
-      }
-    };
-  }, [captionLang, clip.seconds, esEntry]);
-
-  useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleMediaPlay = (event) => {
       const source = event?.detail?.source;
@@ -90,7 +74,7 @@ function LessonVideo({ clip }) {
       : clip.transcript;
 
   const staticEsVttUrl = getClipAssetUrl(clip.slug, 'es.vtt');
-  const activeTrackSrc = captionLang === 'es' ? (esVttUrl || staticEsVttUrl) : enVttUrl;
+  const activeTrackSrc = captionLang === 'es' ? staticEsVttUrl : enVttUrl;
   const activeTrackLang = captionLang === 'es' ? 'es' : 'en';
   const activeTrackLabel = captionLang === 'es' ? 'Español' : 'English';
 
@@ -153,6 +137,7 @@ function LessonVideo({ clip }) {
         <source src={mp4Url} type="video/mp4" onError={() => setFailed(true)} />
         <track
           key={activeTrackLang}
+          onLoad={event => { event.currentTarget.track.mode = 'showing'; }}
           kind="captions"
           src={activeTrackSrc}
           srcLang={activeTrackLang}

@@ -1,3 +1,4 @@
+import { academyCounts } from '../../src/content/academy/publicCounts.mjs';
 /**
  * Category-Defining Comparison Guide:
  * /compare/free-poker-academy-vs-paid-poker-courses
@@ -39,7 +40,7 @@ const COMPARE_ACADEMY_FAQS = [
   {
     question: 'What Makes Smarter.Poker Zero-To-Hero Academy Different From Paid Video Poker Courses?',
     answer:
-      'Paid Video Coaching Libraries Primarily Stream Passive Lectures Behind Recurring Monthly Paywalls. Smarter.Poker Academy Is 100% Free Forever And Pairs 20 Structured Courses And 100 Micro-Lessons With 10 Interactive Skill Labs, The Felt Lab Playable 6-Max Coaching Table, A 143-Term Bilingual English And Spanish Lingo Dictionary, 316 Server-Graded Exam Questions, And A Publicly Verifiable Graduate Certificate.',
+      `Paid Video Coaching Libraries Primarily Stream Passive Lectures Behind Recurring Monthly Paywalls. Smarter.Poker Academy Is 100% Free Forever And Pairs 20 Structured Courses And 100 Micro-Lessons With 10 Interactive Skill Labs, The Felt Lab Playable 6-Max Coaching Table, A ${academyCounts.glossary}-Term Bilingual English And Spanish Lingo Dictionary, ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions, And A Publicly Verifiable Graduate Certificate.`,
   },
   {
     question: 'Does Smarter.Poker Academy Require A Credit Card Or Free Trial Cancellation?',
@@ -153,7 +154,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             </Link>
             , And The{' '}
             <Link href={POKER_ACADEMY_LINGO_PATH} style={{ color: '#38BDF8', fontWeight: 800 }}>
-              143-Term Bilingual English &amp; Spanish Lingo Dictionary
+              {academyCounts.glossary}-Term Bilingual English &amp; Spanish Lingo Dictionary
             </Link>
             .
           </p>

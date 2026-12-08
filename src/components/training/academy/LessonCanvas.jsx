@@ -27,7 +27,9 @@ import AcademyFirstHand from './AcademyFirstHand';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
 import reader from './LessonReader.module.css';
-import { buildLessonReaderPages } from './lessonReaderPages.mjs';
+import { orderedPracticeOptions } from './practiceOrder.mjs';
+import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
+import useReaderTextFit from './useReaderTextFit';
 import useLessonReaderProgress from './useLessonReaderProgress';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
 import {
@@ -372,6 +374,7 @@ export default function LessonCanvas({
   readerAccountPending = false,
   readerMaxPage = 1,
   readerCompleted = false,
+  offlineStudy = false,
   onReaderPageEarned,
   onReaderPageVisible,
   onGuestReaderProofInvalid,
@@ -393,7 +396,7 @@ export default function LessonCanvas({
   const [localPage, setLocalPage] = useState(1);
   const progress = useLessonReaderProgress({
     lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
-    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
   });
   const { pageNumber } = progress;
   const visibleLessonId = lesson?.id;
@@ -424,6 +427,7 @@ export default function LessonCanvas({
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSavedNotice, setNoteSavedNotice] = useState(false);
   const [readingComfort, setReadingComfort] = useState(false);
+  const fitScreen = useReaderTextFit(page, prefs.fontSize, readingComfort);
   const speechSeqRef = useRef(0);
   const activeLessonIdRef = useRef(String(lesson?.id || ''));
   const hadSavedNoteRef = useRef(false);
@@ -744,21 +748,8 @@ export default function LessonCanvas({
   }
 
   function buildLessonSpeechText() {
-    if (!progress.completed) {
-      const parts = [page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
-      if (page.diagram === 'card-anatomy') parts.push('Rank: ace. Suit: hearts.');
-      if (page.situation) parts.push(...page.situation.flat());
-      if (page.tableHighlight) parts.push(page.tableHighlight.label, page.tableHighlight.note);
-      if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result);
-      if (page.question) parts.push(...page.question.options);
-      return parts.filter(Boolean).join('. ');
-    }
-    const parts = [lesson.headline, lesson.summary, lesson.workedExample].filter(Boolean);
-    for (const sec of lesson.sections || []) {
-      if (sec.heading) parts.push(sec.heading);
-      if (Array.isArray(sec.paragraphs)) parts.push(...sec.paragraphs);
-      if (Array.isArray(sec.bullets)) parts.push(...sec.bullets);
-    }
+    if (!progress.completed) return readerPageNarration(page);
+    const parts = pages.filter(topic => topic.kind === 'teaching').map(readerPageNarration);
     if (lesson.mythBuster) {
       parts.push(`Myth Buster. Myth: ${lesson.mythBuster.myth}. Truth: ${lesson.mythBuster.truth}.`);
     }
@@ -932,19 +923,18 @@ export default function LessonCanvas({
   const isCheck = page.kind === 'check';
   const choice = isCheck ? selectedQuickIdx : practiceChoice;
   const answer = page.question?.answerIndex;
+  const visibleOptions = isCheck ? page.question.options.map((label, id) => ({ label, id }))
+    : orderedPracticeOptions(lesson.id, page.question);
   const feedback = page.question?.feedback || page.question?.explanation;
   const isLast = pageNumber === pages.length;
   const deckPrefs = { fourColorDeck, colorBlindDeck };
   const hasIllustration = Boolean(page.diagram || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
-  const briefTeachingPage = page.kind === 'teaching' && !hasIllustration &&
-    page.title.length + (page.copy?.length || 0) +
-      (page.blocks || []).reduce((length, block) => length + block.text.length, 0) <= 150;
   const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
 
   const alreadyPassed = pageNumber < progress.frontier || progress.completed;
   const needsAnswer = page.question && choice !== answer && !alreadyPassed;
   const nextDisabled = !progress.ready || progress.sending || completionAction?.saving ||
-    Boolean(needsAnswer) || (isLast && !completionAction && !hasNextLesson);
+    Boolean(needsAnswer) || (isLast && offlineStudy) || (isLast && !completionAction && !hasNextLesson);
   async function goNext() {
     if (nextDisabled || completing.current) return;
     if (!isLast) {
@@ -969,10 +959,10 @@ export default function LessonCanvas({
     <article className={reader.reader} data-academy-reader="" data-reading-comfort={readingComfort || undefined}
       style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) / 16 + 'rem',
         '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
-      <section className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
-        data-reader-brief={briefTeachingPage || undefined} aria-labelledby="academy-topic">
-        {lessonNumber && <p className={reader.number}>Lesson {lessonNumber} Of {totalLessons}</p>}
-        <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.title, 'topic-title')}</h1>
+      <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
+        aria-labelledby="academy-topic">
+        {lessonNumber && <p className={reader.number}>Lesson {lessonNumber} Of {totalLessons} · Page {pageNumber} Of {pages.length}</p>}
+        <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
         {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
         {page.blocks?.map((block, index) => block.type === 'bullet'
           ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
@@ -980,15 +970,19 @@ export default function LessonCanvas({
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
-          {page.question.options.map((option, index) => <button key={index} type="button" data-training-raw-control="true"
-            aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
+          {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
+            data-option-id={index} aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
             onClick={() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)}>
             {renderText(option, 'option-' + index)}
           </button>)}
         </div>}
         {page.question && choice !== null && <p role="status" className={reader.feedback}>
           <strong>{choice === answer ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>{renderText(feedback, 'feedback')}
+          {choice !== answer && !isCheck && <span className={reader.retryExample}><strong>Another Example. </strong>
+            {renderText(page.question.retryExample, 'retry-example')}
+          </span>}
         </p>}
+        {offlineStudy && <p className={reader.number}>Offline Study · Reconnect To Verify Your Progress And Complete This Lesson.</p>}
         {progress.error && <p role="status" className={reader.feedback}>{progress.error}</p>}
         {isLast && completionAction?.status && <p role="status" className={reader.feedback}>{completionAction.status}</p>}
       </section>

@@ -1,4 +1,4 @@
-import { getTransferExample } from '../../../content/academy/transferExamples.js';
+import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
 
 // Table situations without an illustrated board use the actual decision or
 // sequence from the authored worked example.
@@ -74,22 +74,27 @@ function pagesForSection(section) {
     if (!topics[index]) topics.push({ kind: 'teaching', title: section.heading, blocks: [] });
     Object.assign(topics[index], visual);
   }
+  if (topics.length > 1) {
+    for (const [index, topic] of topics.entries()) {
+      const opening = topic.blocks[0]?.text.match(/^([^:]{3,65}):\s/)?.[1];
+      topic.topicHeading = opening || `${section.heading} · ${index + 1} Of ${topics.length}`;
+    }
+  }
   return topics;
 }
 
 export function buildLessonReaderPages(lesson) {
   if (!lesson) return [];
   const sections = lesson.sections || [];
-  const firstVisual = sections.flatMap(illustrations)[0];
   const pages = lesson.id === 'lesson-1-1-1' ? firstCardPages(lesson) : [
     {
       kind: 'teaching', title: lesson.headline, copy: lesson.summary,
-      ...firstVisual, situation: tableSituations[lesson.id],
+      ...(introIllustration(lesson.id) || { situation: tableSituations[lesson.id] }),
     },
     ...sections.flatMap(pagesForSection),
     ...(lesson.workedExample ? [{ kind: 'teaching', title: 'At the Table', copy: lesson.workedExample }] : []),
   ];
-  const practice = getTransferExample(lesson.id);
+  const practice = lesson.transferExample;
   if (practice) pages.push({
     kind: 'practice', title: practice.prompt, question: practice,
     ...(lesson.id === 'lesson-1-1-1' ? { cards: ['Qs', 'Qd'] } : {}),
@@ -104,4 +109,36 @@ export function resolveLessonReaderPage(raw, count) {
   if (raw === 'last') return Math.max(1, count);
   const number = typeof raw === 'number' ? raw : /^\d+$/.test(raw || '') ? Number(raw) : 1;
   return Number.isSafeInteger(number) ? Math.max(1, Math.min(count, number)) : 1;
+}
+
+const seatNames = { BTN: 'button', SB: 'small blind', BB: 'big blind', CO: 'cutoff', UTG: 'under the gun',
+  'UTG+1': 'one seat after under the gun', 'UTG+2': 'two seats after under the gun', LJ: 'lojack', HJ: 'hijack', MP: 'middle position' };
+const rankNames = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
+const suitNames = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+function sayCard(code) {
+  const rank = code.slice(0, -1);
+  return (rankNames[rank] || rank) + ' of ' + suitNames[code.slice(-1)];
+}
+
+export function readerPageNarration(page) {
+  const parts = [page.topicHeading || page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
+  if (page.diagram === 'card-anatomy') parts.push('Rank: ace. Suit: hearts.');
+  const groups = Array.isArray(page.cards) ? [['Cards shown', page.cards]]
+    : [['Your cards', page.cards?.hero], ['Shared cards', page.cards?.board], ['Opponent’s cards', page.cards?.villain]];
+  for (const [label, cards] of groups) {
+    if (cards?.length) parts.push(label + ': ' + cards.map(sayCard).join(', '));
+  }
+  if (page.cards?.caption) parts.push(page.cards.caption);
+  for (const chip of page.chips || []) {
+    parts.push([chip.label, chip.count == null ? 'denomination ' + chip.denomination : chip.count + ' chips worth ' + chip.denomination + ' each'].filter(Boolean).join(', '));
+  }
+  if (page.situation) parts.push(...page.situation.flat());
+  if (page.tableHighlight) {
+    const { label, active, seats, note } = page.tableHighlight;
+    const highlighted = (active || seats || []).map(seat => seatNames[seat] || seat);
+    parts.push(label, highlighted.length ? 'Highlighted seats: ' + highlighted.join(' and ') : '', note);
+  }
+  if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result, page.mathBox.ruleOf4And2);
+  if (page.question) parts.push(...page.question.options);
+  return parts.filter(Boolean).join('. ');
 }

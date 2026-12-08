@@ -81,7 +81,7 @@ async function advanceLessonToCheck(page: Page) {
   const practice = screen(page, 'practice');
   const lessonId = new URL(page.url()).searchParams.get('lesson')!;
   const item = getTransferExample(lessonId);
-  await practice.locator('button[aria-pressed]').nth(item.answerIndex).click();
+  await practice.locator(`button[data-option-id="${item.answerIndex}"]`).click();
   await nextPage(page).click();
   await expect(screen(page, 'check')).toBeVisible();
 }
@@ -917,14 +917,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByText(/3-Min Weakest-Spot Warmup Diagnostic/i)).toBeVisible();
     await expect(page.getByText(/Preflop & Math/i).first()).toBeVisible();
 
-    // 1-Click Save Phase 1 Offline
+    // This project deliberately blocks service workers. Never claim the pack is usable.
     await nav.getByRole('link', { name: 'Chapters', exact: true }).click();
     await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
-    await expect(page.getByRole('button', { name: /Offline Ready \(20 Lessons\)/i })).toBeVisible({ timeout: 20000 });
-    const cachedPackSaved = await page.evaluate(() =>
-      Boolean(window.localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))
-    );
-    expect(cachedPackSaved).toBe(true);
+    await expect(page.getByText(/Offline Reader Is Not Available On This Device Yet/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: /Offline Ready/i })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))).toBeNull();
 
     await nav.getByRole('link', { name: 'My Study', exact: true }).click();
     await page.getByText('Review & Warm Up', { exact: true }).click();
@@ -1033,7 +1031,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       } });
     });
 
-    // Pre-seed cached Phase 1 offline pack so Offline Ready badge is immediately active
+    // A legacy localStorage fragment has no service-worker receipt or complete chapter.
     await page.addInitScript(() => {
       window.localStorage.setItem(
         'sp_academy_phase_pack_v1:phase-1',
@@ -1061,7 +1059,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.waitForLoadState('load');
 
     const resources = await openMenuSection(page, 'Course Resources');
-    await expect(resources.getByText('Offline Ready', { exact: true })).toBeVisible();
+    await expect(resources.getByText('Offline Ready', { exact: true })).toHaveCount(0);
     await resources.getByRole('button', { name: 'Close Course Menu' }).click();
 
     const settings = await openMenuSection(page, 'Reading & Audio Settings');
@@ -2206,7 +2204,7 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   await installMockAuthAndAcademyRoutes(page, MOCK_UID, capstone, { [capstone]: 11 });
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, base + '/phase-1/course-1-4?lesson=lesson-1-4-1&step=8');
-  const brief = lessonReader(page).locator('[data-reader-brief]');
+  const brief = lessonReader(page).locator('[data-reader-screen="teaching"]');
   const takeaway = brief.getByRole('listitem');
   await expect(takeaway).toHaveText(/small blind.*big blind/i);
   expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(44);
@@ -2231,4 +2229,72 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   }
   await answers.nth(getLessonContent(capstone).quickCheck.answerIndex).click();
   await expect(nextPage(page)).toBeEnabled();
+});
+
+test.describe('Installed Academy reader', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('an interrupted chapter resumes, opens a cold offline bookmark and detects eviction', async ({ page, context }) => {
+    test.setTimeout(180000);
+    await page.goto(BASE + '/hub/poker-academy');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.getByRole('link', { name: 'Chapters', exact: true }).click();
+    await page.evaluate(() => {
+      const original = window.fetch.bind(window);
+      let interrupt = true;
+      window.fetch = (input, init) => {
+        if (typeof input === 'string' && init?.credentials === 'omit') {
+          sessionStorage.setItem('download:' + input, String(Number(sessionStorage.getItem('download:' + input)) + 1));
+          if (interrupt && input === '/cards/hearts_a.png') {
+            interrupt = false;
+            return Promise.resolve(new Response('', { status: 503 }));
+          }
+        }
+        return original(input, init);
+      };
+    });
+    const home = '/hub/training/academy/phase-1/course-1-1';
+    await page.getByRole('button', { name: 'Save Phase 1 Offline' }).click();
+    await expect(page.getByText(/Retry To Finish Missing Files/)).toBeVisible({ timeout: 75000 });
+    expect(await page.evaluate(() => localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))).toBeNull();
+    await page.getByRole('button', { name: 'Save Phase 1 Offline' }).click();
+    await expect(page.getByRole('button', { name: 'Offline Ready (20 Lessons)' })).toBeVisible({ timeout: 75000 });
+    expect(await page.evaluate(route => [sessionStorage.getItem('download:' + route), sessionStorage.getItem('download:/cards/hearts_a.png')], home))
+      .toEqual(['1', '2']);
+    await page.close();
+    await context.setOffline(true);
+    // A device connected to Wi-Fi can lose the server while the browser still
+    // reports an active connection. The cached document must select study mode.
+    await context.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }));
+    const reader = await context.newPage();
+    const bookmark = BASE + home + '?lesson=lesson-1-1-1';
+    expect((await reader.goto(bookmark))?.status()).toBe(200);
+    await expect(reader.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
+    await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
+    await reader.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(reader.getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
+    await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>
+      cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(4);
+    expect(await reader.evaluate(async () => {
+      const stylesheet = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')?.href;
+      const art = await fetch('/images/smarterdesign/chrome-readout.webp', { referrer: stylesheet, cache: 'reload' });
+      return art.ok && art.headers.get('content-type')?.startsWith('image/') && (await art.blob()).size > 0;
+    })).toBe(true);
+    await reader.close();
+    const resumed = await context.newPage();
+    expect((await resumed.goto(bookmark + '&step=2'))?.status()).toBe(200);
+    await expect(resumed.getByRole('heading', { name: 'The Four Suits' })).toBeVisible();
+    expect(await resumed.evaluate(() => fetch('/api/training/academy/assessment').then(() => true, () => false))).toBe(false);
+    await context.setOffline(false);
+    await resumed.evaluate(async () => {
+      const pack = JSON.parse(localStorage.getItem('sp_academy_phase_pack_v1:phase-1') || '{}');
+      await (await caches.open(pack.cacheName)).delete('/cards/hearts_a.png');
+    });
+    await resumed.goto(BASE + '/hub/poker-academy');
+    await resumed.getByRole('link', { name: 'Chapters', exact: true }).click();
+    await expect(resumed.getByRole('button', { name: 'Save Phase 1 Offline' })).toBeVisible();
+  });
 });

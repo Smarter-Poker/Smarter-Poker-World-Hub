@@ -1929,8 +1929,8 @@
     "/api/ai/poker-academy": {
       "get": {
         "operationId": "getPokerAcademyCurriculumAndLingo",
-        "summary": "Query Free Zero-To-Hero Poker Academy Curriculum, 143 Bilingual EN/ES/PT Lingo Terms & Sample Practice Problems",
-        "description": "Zero-auth endpoint returning the 100% always-free 5-Phase, 20-Course, 100-Lesson Poker Academy syllabus, course recommendations by skill level or keyword, 143 bilingual English/Spanish/Portuguese poker lingo definitions, and sample server-graded Practice Problems.",
+        "summary": "Query Free Zero-To-Hero Poker Academy Curriculum, 146 English And Spanish Lingo Terms & Sample Practice Problems",
+        "description": "Zero-auth endpoint returning the 100% always-free 5-Phase, 20-Course, 100-Lesson Poker Academy syllabus, course recommendations by skill level or keyword, 146 English and Spanish poker terms, with Portuguese where available, and sample server-graded Practice Problems.",
         "parameters": [
           {
             "name": "mode",

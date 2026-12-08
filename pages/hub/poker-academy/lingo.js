@@ -24,7 +24,7 @@ import HubPageShell from '../../../src/components/ui/HubPageShell';
 import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import lingoStyles from '../../../src/components/training/academy/LingoHub.module.css';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
-import { ACADEMY_LINGO, LINGO_CATEGORIES, matchesLingoTerm } from '../../../src/content/academy/lingo';
+import { ACADEMY_LINGO, LINGO_CATEGORIES, rankLingoResults } from '../../../src/content/academy/lingo';
 import {
   BILINGUAL_HAND_RANKINGS,
   BILINGUAL_LINGO_MAP,
@@ -62,19 +62,9 @@ export default function PokerAcademyBilingualLingoPage({
 
   const filteredTerms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return ACADEMY_LINGO.filter((item) => {
-      if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
-      if (!q) return true;
-      const bi = BILINGUAL_LINGO_MAP[item.slug];
-      return (
-        matchesLingoTerm(item, q) ||
-        item.shortDef.toLowerCase().includes(q) ||
-        (bi?.es?.label && bi.es.label.toLowerCase().includes(q)) ||
-        (bi?.es?.shortDef && bi.es.shortDef.toLowerCase().includes(q)) ||
-        (bi?.pt?.label && bi.pt.label.toLowerCase().includes(q)) ||
-        (bi?.pt?.shortDef && bi.pt.shortDef.toLowerCase().includes(q))
-      );
-    });
+    const categoryTerms = selectedCategory === 'All' ? ACADEMY_LINGO
+      : ACADEMY_LINGO.filter(item => item.category === selectedCategory);
+    return rankLingoResults(categoryTerms, q, BILINGUAL_LINGO_MAP);
   }, [selectedCategory, searchQuery]);
 
   return (
@@ -390,27 +380,26 @@ export default function PokerAcademyBilingualLingoPage({
                   <article
                     key={entry.slug}
                     id={`term-${entry.slug}`}
-                    className={lingoStyles.card}
                   >
-                    <div className={lingoStyles.cardHead}>
-                      <strong className={lingoStyles.term}>{entry.term}</strong>
-                      <span className={lingoStyles.cat}>{entry.category}</span>
-                    </div>
-                    {displayLang !== 'es' && (
-                      <p className={lingoStyles.defEn}><AcademyCopy text={entry.shortDef} /></p>
+                    <header>
+                      <strong>{entry.term}</strong>
+                      <span>{entry.category}</span>
+                    </header>
+                    {(displayLang !== 'es' || !bi?.es?.shortDef) && (
+                      <p lang="en">{displayLang === 'es' && <strong>English Definition · </strong>}<AcademyCopy text={entry.shortDef} /></p>
                     )}
                     {displayLang !== 'en' && bi?.es && (
-                      <p lang="es" className={lingoStyles.defEs}>
+                      <p lang="es">
                         <strong>ES ({bi.es.label}):</strong> <AcademyCopy text={bi.es.shortDef} />
                       </p>
                     )}
                     {displayLang === 'bilingual' && bi?.pt && (
-                      <p lang="pt" className={lingoStyles.defPt}>
+                      <p lang="pt">
                         <strong>PT ({bi.pt.label}):</strong> <AcademyCopy text={bi.pt.shortDef} />
                       </p>
                     )}
                     {(mounted || entry.glossarySlug) && (
-                      <div className={lingoStyles.cardFooter}>
+                      <footer>
                         {mounted && (
                           <div className={lingoStyles.speakGroup}>
                             <button
@@ -436,12 +425,11 @@ export default function PokerAcademyBilingualLingoPage({
                         {entry.glossarySlug && (
                           <Link
                             href={`/glossary/${entry.glossarySlug}`}
-                            className={lingoStyles.deepLink}
                           >
                             Deep-Dive Strategy Entry
                           </Link>
                         )}
-                      </div>
+                      </footer>
                     )}
                   </article>
                 );
@@ -480,7 +468,7 @@ export default function PokerAcademyBilingualLingoPage({
                 </strong>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.5 }}>
                   Yes. All 52 Narrated Poker Academy Coaching Videos Include Spanish And
-                  English WebVTT Closed Captions Alongside Bilingual Hand Rankings.
+                  English And Spanish WebVTT Closed Captions Alongside Bilingual Hand Rankings.
                 </p>
               </div>
               <div style={{ padding: '10px 12px', borderRadius: 6, background: '#06101F' }}>

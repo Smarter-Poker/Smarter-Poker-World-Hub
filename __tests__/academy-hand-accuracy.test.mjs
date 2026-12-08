@@ -6,6 +6,7 @@ import babelTraverse from '@babel/traverse';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { ALL_ACADEMY_QUESTIONS } from '../src/content/academy/questionBank.server.js';
 import { getLingoByTerm } from '../src/content/academy/lingo.js';
+import { introIllustration } from '../src/content/academy/readerIntroIllustrations.mjs';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { CURATED_HANDS } from '../src/components/training/academy/labs/feltLabHands.js';
 import { evaluateBestHand, evaluateFiveCards, resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
@@ -44,6 +45,15 @@ function checkDeal(id, ...groups) {
   assert.equal(new Set(cards).size, cards.length, id + ' deals the same physical card twice');
 }
 
+test('the opening deal and starting-hand chart use the cards taught on the next pages', () => {
+  const deal = ALL_LESSON_CONTENT['lesson-1-1-2'].sections[0].cards;
+  const opening = introIllustration('lesson-1-1-2').cards;
+  assert.deepEqual(opening.hero, deal.hero);
+  assert.deepEqual(opening.board, deal.board.slice(0, 3));
+  const chart = ALL_LESSON_CONTENT['lesson-3-1-1'].sections[0].cards;
+  assert.deepEqual(introIllustration('lesson-3-1-1').cards.hero, chart.slice(0, 2));
+});
+
 test('suited and offsuit keep their lowercase hand suffix in lessons, transfers and glossary searches', () => {
   const shorthand = ALL_LESSON_CONTENT['lesson-2-1-1'];
   const chart = ALL_LESSON_CONTENT['lesson-3-1-1'];
@@ -78,6 +88,21 @@ test('every authored lesson and graded question leads to a fresh practice exampl
     prompts.add(example.prompt);
   }
   for (const q of ALL_ACADEMY_QUESTIONS) assert.ok(getTransferExample(q.reviewLessonId), q.id);
+});
+
+test('both kicker transfer examples deal a possible shared board and award the pot at the claimed kicker', () => {
+  const example = getTransferExample('lesson-1-2-4');
+  const suits = { '♣': 'c', '♦': 'd', '♥': 'h', '♠': 's' };
+  for (const description of [example.prompt, example.retryExample]) {
+    const cards = [...description.matchAll(/(10|[2-9JQKA])([♣♦♥♠])/gu)]
+      .map(([, rank, suit]) => (rank === '10' ? 'T' : rank) + suits[suit]);
+    assert.equal(cards.length, 9, description);
+    const ruling = resolveShowdown(cards.slice(5, 7), cards.slice(7), cards.slice(0, 5));
+    assert.equal(ruling.winner, 'A', description);
+    assert.equal(ruling.playerA.categoryName, 'One Pair');
+    assert.equal(ruling.playerB.categoryName, 'One Pair');
+  }
+  assert.equal(example.options[example.answerIndex], 'You win');
 });
 
 test('all authored card visuals deal legal, unique cards within the same hand', () => {

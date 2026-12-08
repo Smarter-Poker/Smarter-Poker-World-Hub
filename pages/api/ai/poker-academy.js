@@ -1,3 +1,4 @@
+import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
 /**
  * /api/ai/poker-academy
  * ============================================================================
@@ -151,7 +152,9 @@ export default function handler(req, res) {
       coachingVideos: 52,
       spanishCaptionTracks: 52,
       bilingualLingoTerms: ACADEMY_LINGO.length,
-      serverGradedQuestions: 316,
+      serverGradedQuestions: academyCounts.official + academyCounts.diagnostic,
+      officialQuestions: academyCounts.official,
+      optionalDiagnosticQuestions: academyCounts.diagnostic,
     },
     goalTracks: GOAL_TRACKS.map((t) => ({
       id: t.id,

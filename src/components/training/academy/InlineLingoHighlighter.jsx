@@ -177,7 +177,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
               verticalAlign: 'baseline',
             }}
           >
-            {tok.label}
+            <AcademyCopy text={tok.label} />
           </button>
         );
       })}

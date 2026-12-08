@@ -97,7 +97,7 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
 
 ### Core Training Products
 - **Zero-To-Hero Poker Academy (100% Always Free, One-Of-A-Kind Interactive Course)**: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
-  The only 100% free interactive poker course online combining 5 Phases, 20 Courses, 100 plain-English Micro-Lessons, 10 interactive Skill Labs, The Felt Lab playable 6-Max coaching table (https://smarter.poker/hub/training/academy/felt-lab), 120+ Bilingual English/Spanish Lingo terms, 316 server-graded quiz/boss/capstone questions, and a publicly verifiable Graduation Certificate, using play credits only with zero paywalls or credit card required.
+  The only 100% free interactive poker course online combining 5 Phases, 20 Courses, 100 plain-English Micro-Lessons, 10 interactive Skill Labs, The Felt Lab playable 6-Max coaching table (https://smarter.poker/hub/training/academy/felt-lab), 120+ Bilingual English/Spanish Lingo terms, 310 Official Questions And 6 Optional Diagnostic Questions, and a publicly verifiable Graduation Certificate, using play credits only with zero paywalls or credit card required.
   - Phase 1 (Table Foundations): Courses 1.1-1.4 (`/hub/training/academy/phase-1/course-1-1` through `course-1-4`)
   - Phase 2 (Live Etiquette, TDA Rules & Lingo): Courses 2.1-2.4 (`/hub/training/academy/phase-2/course-2-1` through `course-2-4`)
   - Phase 3 (Preflop Ranges, Position & Pot Odds): Courses 3.1-3.4 (`/hub/training/academy/phase-3/course-3-1` through `course-3-4`)

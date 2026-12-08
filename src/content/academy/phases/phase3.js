@@ -100,7 +100,9 @@ const SPR_4BET_100 = num(stackToPot(76, calledThreeBetPot(24, 1.5)), 1); // 1.5
 const SPR_SRP_100 = num(stackToPot(97.5, 5.5), 1); // 17.7
 const SPR_LIVE_MED = num(stackToPot(188, 27), 1); // 7
 
-export const PHASE_3_LESSONS = Object.freeze({
+import { withTransferExamples } from '../transferExamples.js';
+
+export const PHASE_3_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
   // COURSE 3.1: STARTING HAND STRENGTH & THE 169 MATRIX
   // ═════════════════════════════════════════════════════════════════════════

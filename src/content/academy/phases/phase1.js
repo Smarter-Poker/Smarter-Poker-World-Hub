@@ -10,7 +10,9 @@
 
 import { FIRST_HAND } from '../firstHand.js';
 
-export const PHASE_1_LESSONS = Object.freeze({
+import { withTransferExamples } from '../transferExamples.js';
+
+export const PHASE_1_LESSONS = withTransferExamples({
   // ─── COURSE 1.1: THE DECK, CHIPS & OBJECTIVE ──────────────────────────────
   'lesson-1-1-1': {
     id: 'lesson-1-1-1',
@@ -504,15 +506,21 @@ export const PHASE_1_LESSONS = Object.freeze({
           'Pair of queens + ace beats pair of queens + king.',
         ],
         cards: {
+          hero: ['As', '8d'],
+          board: ['Qs', 'Qh', '7c', '4d', '2s'],
+          villain: ['Kd', 'Jc'],
+          caption: 'Both players have one pair of queens. Your ace beats their king as the first kicker.',
+        },
+      },
+      {
+        heading: 'When Both Hands Are the Same',
+        paragraphs: ['Compare all five ranks. If they match exactly, the players split the pot.'],
+        cards: {
           hero: ['As', 'Kd'],
           board: ['Qs', 'Qh', '9c', '9d', '2s'],
           villain: ['Ah', 'Jc'],
           caption: 'Both players use the board pairs and an ace kicker, so they split the pot.',
         },
-      },
-      {
-        heading: 'When Both Hands Are the Same',
-        paragraphs: ['Compare all five cards. If they match exactly, the players split the pot.'],
       },
     ],
     keyTakeaways: [
@@ -710,7 +718,12 @@ export const PHASE_1_LESSONS = Object.freeze({
         bullets: [
           '3 Burn Cards per full hand: 1 before the Flop, 1 before the Turn, 1 before the River.',
           'In live games, never ask to see the burn cards or undealt cards ("rabbit hunting").',
-          'A betting round ends only when every active player has either folded or matched the exact same total bet for that street.',
+        ],
+      },
+      {
+        heading: 'When Does The Betting Round End?',
+        paragraphs: [
+          'Everyone still able to bet must have had a turn and checked or matched the current price. A player who calls all-in for less stays in the hand. That player can win only the pot their chips covered.',
         ],
       },
     ],
