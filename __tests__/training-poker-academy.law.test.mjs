@@ -687,8 +687,10 @@ test('Phase 4-5 Server Authority: shuffling, rapid course test-out, leak radar, 
     assert.deepEqual(new Set(q.options.map((o) => o.id)), new Set(orig.options.map((o) => o.id)));
   }
 
-  // 2. Rapid Course Test-Out selects 5 unique questions and grades at 80% pass threshold
-  assert.equal(passThresholdFor('course_testout'), 80);
+  // 2. Rapid Course Test-Out selects 5 unique questions. A test-out skips the
+  // course's lessons, so since 2026-12-09 it asks for 90%, above the quiz's 80%.
+  assert.equal(passThresholdFor('course_testout'), 90);
+  assert.equal(passThresholdFor('course_quiz'), 80);
   const testoutQs = selectCourseTestoutQuestions(c11, 'testout-seed');
   assert.equal(testoutQs.length, 5);
   assert.equal(new Set(testoutQs.map((q) => q.id)).size, 5);
@@ -702,7 +704,12 @@ test('Phase 4-5 Server Authority: shuffling, rapid course test-out, leak radar, 
     })),
   });
   assert.equal(testoutGrade.scorePct, 80);
-  assert.equal(testoutGrade.passed, true);
+  assert.equal(testoutGrade.passed, false, '80% passes a course quiz but not a test-out');
+  const nineOfTen = gradeAssessment({ assessmentType: 'course_testout', targetId: 'course-1-1', questions: c11,
+    submittedAnswers: c11.map((q, idx) => ({ questionId: q.id,
+      selectedOptionId: idx < 9 ? q.correctOptionId : q.options.find((o) => o.id !== q.correctOptionId).id })) });
+  assert.equal(nineOfTen.scorePct, 90);
+  assert.equal(nineOfTen.passed, true);
 
   // 3. Beginner Leak Radar ranks top 3 weakest concepts with valid remedial links
   const leaks = computeBeginnerLeakRadar({
@@ -1426,7 +1433,10 @@ test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding
   const milestoneSql = read('supabase/migrations/20261207222720_academy_atomic_milestone_shield.sql');
   assert.match(milestoneSql, /ON CONFLICT \(user_id, milestone_key\) DO NOTHING/);
   assert.match(gradeSrc, /23505/, 'grade.js must retry certificate_code unique collisions (23505)');
-  assert.match(gradeSrc, /assessmentType === 'course_testout' \|\| !order.canTakeAssessment/, 'course test-outs cannot create unearned lesson credit');
+  // Since 2026-12-09 a test-out is graded for the course being read (once per
+  // course); its eligibility is decided on the server before any grading.
+  assert.match(gradeSrc, /testOutEligibility\(supabase, user\.id/, 'course test-outs are gated on the server before grading');
+  assert.match(gradeSrc, /creditTestedOutLessons\(supabase, user\.id, targetId/, 'only a graded test-out pass writes lesson credit');
 
   const progressSrc = read('pages/api/training/academy/progress.js');
   assert.match(progressSrc, /neq\(['"]assessment_type['"],\s*['"]warmup['"]\)/, 'progress.js must fetch non-warmup attempts separately so warmups never evict exams');

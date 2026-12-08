@@ -1446,7 +1446,10 @@ test('official assessments require preceding lessons and quizzes on fetch and su
   }
   const bank = questionBankMod.getAssessmentQuestions('course_quiz', course.id);
   const answers = bank.map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
-  for (const [type, target] of [['course_quiz', course.id], ['course_testout', course.id], ['phase_exam', 'phase-1'], ['capstone', 'capstone']]) {
+  // A test-out is offered only for the course being read (course 1-1 here), so
+  // a later course's test-out is refused like any out-of-order assessment.
+  const laterCourse = curriculumMod.ACADEMY_PHASES[0].courses[1];
+  for (const [type, target] of [['course_quiz', course.id], ['course_testout', laterCourse.id], ['phase_exam', 'phase-1'], ['capstone', 'capstone']]) {
     assert.equal((await exam(type, target)).statusCode, 409);
     assert.equal((await exam(type, target, answers)).statusCode, 409);
   }

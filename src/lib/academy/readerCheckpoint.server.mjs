@@ -40,8 +40,8 @@ export function verifyTopic({ lessonId, page, answerIndex, complete }, furthest)
 
 // Only genuine curriculum assessments count toward the course sequence.
 export function isCurriculumAttempt(row) {
-  // A previously passed test-out awarded the course quiz as well as its lessons.
-  // New test-out requests are rejected by both assessment entry points.
+  // A passed course test-out counts as passing that course quiz, and credits
+  // the course's lessons (see testedOutLessonIds).
   return (['course_quiz', 'course_testout'].includes(row.assessment_type) && /^course-[1-5]-[1-4]$/.test(row.target_id)) ||
     (row.assessment_type === 'phase_exam' && /^phase-[1-5]$/.test(row.target_id)) ||
     (row.assessment_type === 'capstone' && row.target_id === 'capstone');
@@ -50,12 +50,87 @@ export function isCurriculumAttempt(row) {
 export function recordBestAttempt(scores, row) {
   const previous = scores[row.target_id];
   const passed = Boolean(row.passed);
+  // A passed test-out stays visible even when a later quiz scores higher.
+  const testedOut = Boolean(previous?.testedOut) || (passed && row.assessment_type === 'course_testout');
   if (previous && (previous.passed && !passed || previous.passed === passed &&
-      (previous.scorePct > row.score_pct || previous.scorePct === row.score_pct && previous.gradedAt >= row.graded_at))) return;
+      (previous.scorePct > row.score_pct || previous.scorePct === row.score_pct && previous.gradedAt >= row.graded_at))) {
+    if (testedOut) previous.testedOut = true;
+    return;
+  }
   scores[row.target_id] = {
     assessmentType: row.assessment_type, targetId: row.target_id, scorePct: row.score_pct,
     correctCount: row.correct_count, totalCount: row.total_count, passed, gradedAt: row.graded_at,
+    ...(testedOut ? { testedOut: true } : {}),
   };
+}
+
+// Lessons credited by a passed, server-graded course test-out. The graded
+// attempt is the authority; the lesson rows written beside it mirror it.
+export function testedOutLessonIds(scores) {
+  const ids = [];
+  for (const phase of ACADEMY_PHASES) {
+    for (const course of phase.courses) {
+      if (scores?.[course.id]?.passed && scores[course.id].testedOut) ids.push(...course.lessons.map(lesson => lesson.id));
+    }
+  }
+  return ids;
+}
+
+// Who may take a course test-out right now. Only the course the learner is
+// reading, inside an unlocked phase, and only once: a failed test-out leaves
+// the learner on the lessons and the course quiz. A replay of an attempt that
+// is already recorded is always allowed, so a lost response can be retried.
+export async function testOutEligibility(db, uid, { order, courseId, highestUnlockedPhase, receiptId = null }) {
+  const course = ACADEMY_PHASES.flatMap(phase => phase.courses).find(item => item.id === courseId);
+  if (!course) return checkpointError(404, 'ACADEMY_TESTOUT_UNKNOWN', 'Course not found');
+  const { data: earlier, error } = await db.from('academy_assessment_attempts').select('id, passed')
+    .eq('user_id', uid).eq('assessment_type', 'course_testout').eq('target_id', courseId).limit(50);
+  if (error) throw error;
+  if (receiptId && (earlier || []).some(row => row.id === receiptId)) return null;
+  const status = order.testOutStatus(courseId);
+  if (status === 'passed') {
+    return checkpointError(409, 'ACADEMY_TESTOUT_UNAVAILABLE', 'This course is already complete.', { nextHref: order.next.href });
+  }
+  if (status !== 'eligible') return outOfOrder(order.next);
+  const phase = ACADEMY_PHASES.find(item => item.id === course.phaseId);
+  if (phase && phase.number > (Number(highestUnlockedPhase) || 1)) {
+    return checkpointError(403, 'ACADEMY_PHASE_LOCKED', 'Phase is locked');
+  }
+  if ((earlier || []).some(row => !row.passed)) {
+    return checkpointError(409, 'ACADEMY_TESTOUT_USED', 'You already used the test-out for this course. Keep reading, then take the course quiz.',
+      { nextHref: order.next.href });
+  }
+  return null;
+}
+
+// Mark every lesson of a tested-out course completed, written by the grading
+// service in the same request. Existing completed rows keep their history.
+export async function creditTestedOutLessons(db, uid, courseId, completedAt) {
+  const course = ACADEMY_PHASES.flatMap(phase => phase.courses).find(item => item.id === courseId);
+  if (!course) return [];
+  const { data: existing, error } = await db.from('academy_lesson_progress').select('lesson_id, status')
+    .eq('user_id', uid).eq('course_id', courseId);
+  if (error) throw error;
+  const byLesson = new Map((existing || []).map(row => [row.lesson_id, row.status]));
+  const nowIso = new Date().toISOString();
+  const finalPage = id => Math.max(1, readerTopics(id).length);
+  const missing = course.lessons.filter(lesson => !byLesson.has(lesson.id)).map(lesson => ({
+    user_id: uid, lesson_id: lesson.id, phase_id: course.phaseId, course_id: course.id, status: 'completed',
+    reader_page: finalPage(lesson.id), lab_completed: false, completed_at: completedAt, updated_at: nowIso,
+  }));
+  if (missing.length) {
+    const { error: insertError } = await db.from('academy_lesson_progress')
+      .upsert(missing, { onConflict: 'user_id,lesson_id', ignoreDuplicates: true });
+    if (insertError) throw insertError;
+  }
+  for (const lesson of course.lessons) {
+    if (byLesson.get(lesson.id) !== 'in_progress') continue;
+    const { error: finishError } = await db.from('academy_lesson_progress')
+      .update({ status: 'completed', completed_at: completedAt, updated_at: nowIso, reader_page: finalPage(lesson.id) })
+      .eq('user_id', uid).eq('lesson_id', lesson.id).eq('status', 'in_progress');
+    if (finishError) throw finishError;
+  }
+  return course.lessons.map(lesson => lesson.id);
 }
 
 export async function loadCurriculumScores(db, uid, { passedOnly = true, assessmentResults } = {}) {
@@ -122,7 +197,8 @@ export async function loadReaderOrder(db, uid) {
     markUnfinishedAwards(passed, enrollment.data, milestones.data || []);
   }
   const rows = lessons.data || [];
-  const completed = rows.filter(row => row.status === 'completed').map(row => row.lesson_id);
+  const completed = rows.filter(row => row.status === 'completed').map(row => row.lesson_id)
+    .concat(testedOutLessonIds(passed));
   return { rows, scores: passed, order: academyCourseOrder(completed, passed) };
 }
 

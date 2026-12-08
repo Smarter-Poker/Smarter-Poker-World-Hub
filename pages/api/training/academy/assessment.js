@@ -4,6 +4,8 @@
  * Delivers blind assessment questions for:
  *   - type=placement&targetId=placement
  *   - type=course_quiz&targetId=course-1-1..course-5-4
+ *   - type=course_testout&targetId=course-1-1..course-5-4 (same course quiz
+ *     questions, 90% bar; once per course, for the course being read)
  *   - type=phase_exam&targetId=phase-1..phase-5
  *   - type=capstone&targetId=capstone
  *   - type=warmup&targetId=mistake-vault (Adaptive Spaced-Repetition Warm-Up)
@@ -36,7 +38,7 @@ import {
   sanitizeQuestionForClient,
 } from '../../../../src/lib/academy/academyEngine.server';
 
-import { loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import { loadReaderOrder, outOfOrder, testOutEligibility } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -95,9 +97,19 @@ export function createAcademyAssessmentHandler(deps = {}) {
     }
 
     let previousHref = null, nextHref = null, passedBefore = false, recoverPass = false;
-    if (!['placement', 'warmup'].includes(type)) {
+    if (type === 'course_testout') {
+      const { order } = await loadReaderOrder(supabase, user.id);
+      const { data: enrolled, error: enrolledErr } = await supabase.from('academy_enrollments')
+        .select('highest_unlocked_phase').eq('user_id', user.id).maybeSingle();
+      if (enrolledErr) throw enrolledErr;
+      const blocked = await testOutEligibility(supabase, user.id, {
+        order, courseId: targetId, highestUnlockedPhase: enrolled?.highest_unlocked_phase || 1 });
+      if (blocked) return res.status(blocked.status).json(blocked.data);
+      // Leaving the test-out returns to the lesson the learner was reading.
+      previousHref = order.next.href;
+    } else if (!['placement', 'warmup'].includes(type)) {
       const { order, scores } = await loadReaderOrder(supabase, user.id);
-      if (type === 'course_testout' || !order.canTakeAssessment(targetId)) {
+      if (!order.canTakeAssessment(targetId)) {
         const blocked = outOfOrder(order.next);
         return res.status(blocked.status).json(blocked.data);
       }
@@ -148,7 +160,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
     let title = 'Academy Assessment';
     if (type === 'placement') {
       title = '60-Second Diagnostic Placement Check';
-    } else if (type === 'course_quiz') {
+    } else if (type === 'course_quiz' || type === 'course_testout') {
       const course = getCourseById(targetId);
       if (!course) return res.status(404).json({ success: false, error: 'Course not found' });
       const phase = getPhaseById(course.phaseId);
@@ -159,7 +171,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
           error: `Unlock Phase ${phase.number} first to take this quiz.`,
         });
       }
-      title = `Course ${course.number} Quiz: ${course.title}`;
+      title = type === 'course_testout' ? `Course ${course.number} Test-Out: ${course.title}`
+        : `Course ${course.number} Quiz: ${course.title}`;
     } else if (type === 'phase_exam') {
       const phase = getPhaseById(targetId);
       if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
