@@ -12,9 +12,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRouteContext, loadModule, response, fakeSupabase } from './helpers/api-route-vm.mjs';
 
-const ROOT = process.env.API_ROUTE_VM_ROOT ? resolve(process.env.API_ROUTE_VM_ROOT) + '/' : new URL('../', import.meta.url).pathname;
+const ROOT = process.env.API_ROUTE_VM_ROOT ? resolve(process.env.API_ROUTE_VM_ROOT) + '/' : fileURLToPath(new URL('../', import.meta.url));
 const requireFromRoot = createRequire(ROOT);
 const gate = requireFromRoot('./src/lib/emailVerifiedGate.js');
 

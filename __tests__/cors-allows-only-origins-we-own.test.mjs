@@ -9,8 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.env.API_ROUTE_VM_ROOT ? resolve(process.env.API_ROUTE_VM_ROOT) + '/' : new URL('../', import.meta.url).pathname;
+const ROOT = process.env.API_ROUTE_VM_ROOT ? resolve(process.env.API_ROUTE_VM_ROOT) + '/' : fileURLToPath(new URL('../', import.meta.url));
 const { applyCors, corsHeaders } = createRequire(ROOT)('./src/lib/cors.js');
 
 const PROD = { NODE_ENV: 'production', VERCEL_URL: 'hub-vanguard-abc123-smarter-software.vercel.app', VERCEL_BRANCH_URL: 'hub-vanguard-git-fix-smarter-software.vercel.app' };

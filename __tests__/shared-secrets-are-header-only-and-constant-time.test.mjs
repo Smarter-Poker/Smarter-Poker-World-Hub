@@ -12,9 +12,10 @@ import assert from 'node:assert/strict';
 import nodeCrypto from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 
-const ROOT = process.env.API_ROUTE_VM_ROOT ? resolve(process.env.API_ROUTE_VM_ROOT) + '/' : new URL('../', import.meta.url).pathname;
+const ROOT = process.env.API_ROUTE_VM_ROOT ? resolve(process.env.API_ROUTE_VM_ROOT) + '/' : fileURLToPath(new URL('../', import.meta.url));
 const SECRET = 'unit-test-shared-secret-0123456789';
 const realAlerts = await import('../src/lib/operationalAlerts.mjs');
 
