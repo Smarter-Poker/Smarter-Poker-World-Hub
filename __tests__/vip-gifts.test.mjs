@@ -22,7 +22,7 @@ async function harness({user={id:sender,email_confirmed_at:'confirmed'},rpcResul
  const stripe={checkout:{sessions:{create:async(params,options)=>{calls.creates.push({params,options});return checkout},retrieve:async()=>checkout,list:async()=>({data:[]})}},
  refunds:{create:async(params,options)=>{calls.refunds.push({params,options});return {status:'succeeded'}}}};
  const context=vm.createContext({console:{error(){}},process:{env:{SUPABASE_SERVICE_ROLE_KEY:'fixture',NEXT_PUBLIC_SUPABASE_URL:'https://fixture.invalid'}},Date,Buffer,URL,
- require(name){if(name.endsWith('emailVerifiedGate'))return{requireEmailVerified:()=>({ok:true})};return{inspectStripeRuntime:()=>({ready:runtime}),isProductionRuntime:()=>true}}});
+ require(name){if(name.endsWith('emailVerifiedGate'))return{requireEmailVerifiedFor:async()=>({ok:true})};return{inspectStripeRuntime:()=>({ready:runtime}),isProductionRuntime:()=>true}}});
  const deps={'../../../src/lib/store/vipGiftStripe':{settleVipGift},stripe:{default:function Stripe(){return stripe}},'../../../src/lib/supabaseServerClient':{createClient:()=>db},
  '../../../src/lib/serverAuth':{getServerUserWithFallback:async()=>({user})},'../../../src/lib/apiRateLimit':{applyRateLimit:()=>true,LIMITS:{write:{}}},
  '../../../src/data/diamondStoreData':{VIP_MEMBERSHIP:catalog},'../../../src/lib/store/privateCommerceResponse':{setPrivateCommerceResponse:r=>r.setHeader('Cache-Control','private, no-store')},

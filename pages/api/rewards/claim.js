@@ -344,8 +344,13 @@ export default async function handler(req, res) {
                 });
             }
 
-            const emailVerified =
-                Boolean(authUser.email_confirmed_at) || profile?.email_verified === true;
+            // Auth's confirmed flag proves the mailbox only when the account
+            // is not marked unproven: /api/reddit/start-signup confirms
+            // without mailing (2026-12-08, F2.1). The mailed link
+            // (/api/email/verify) sets profiles.email_verified either way.
+            const confirmedByMail = Boolean(authUser.email_confirmed_at)
+                && authUser.app_metadata?.email_ownership !== 'unproven';
+            const emailVerified = confirmedByMail || profile?.email_verified === true;
             if (!emailVerified) {
                 return respond(res, 200, {
                     success: false,
