@@ -27,7 +27,10 @@ const UNREAD_INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 // Waitlist offer recovery: closes the mobile lock-screen / tab-resume gap when
 // a `waitlist_seat_open` notification arrived while the Realtime socket was
 // suspended. Checked on authenticated mount, visibility resume, and focus.
-export const WAITLIST_OFFER_WINDOW_MS = 35_000;
+// Matches Club Arena's 60-second seat hold (`fn_offer_open_seat` uses
+// `p_offer_ttl DEFAULT '00:01:00'`) so mobile players unlocking 36-59s after
+// an offer still recover their live hold.
+export const WAITLIST_OFFER_WINDOW_MS = 60_000;
 export const WAITLIST_OFFER_CHECK_THROTTLE_MS = 5_000;
 export const WAITLIST_OFFER_DEDUP_STORAGE_KEY = 'sp:waitlist-offer-navigated';
 const WAITLIST_OFFER_ID_TTL_MS = 5 * 60 * 1000;
@@ -150,7 +153,8 @@ export async function recoverPendingWaitlistOffer({
             .select('id, type, data, metadata, created_at, read, is_read')
             .eq('user_id', userId)
             .eq('type', 'waitlist_seat_open')
-            .or('read.eq.false,read.is.null')
+            .not('read', 'is', true)
+            .not('is_read', 'is', true)
             .gte('created_at', cutoffIso)
             .order('created_at', { ascending: false })
             .limit(1);
