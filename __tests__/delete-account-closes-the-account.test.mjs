@@ -30,8 +30,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import * as realRecentSignIn from '../src/lib/recentSignIn.mjs';
 
-const ROOT = new URL('../', import.meta.url);
+// API_ROUTE_VM_ROOT runs these cases against another copy of the route (for
+// example origin/main), to show a restricted case failing before a fix.
+const ROOT = process.env.API_ROUTE_VM_ROOT
+  ? new URL(`file://${process.env.API_ROUTE_VM_ROOT.replace(/\/?$/, '/')}`)
+  : new URL('../', import.meta.url);
 const ROUTE = 'pages/api/auth/delete-account.js';
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const REQUEST = '33333333-3333-4333-8333-333333333333';
@@ -108,6 +113,16 @@ const REASONS = [
 
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+// [2026-12-08, F2.13] A Supabase-shaped access token whose session `amr`
+// says when the person last signed in. The default is a sign-in a minute ago.
+function sessionToken({ sub = ACTOR, signedInSecondsAgo = 60, amr } = {}) {
+  const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub, aud: 'authenticated', role: 'authenticated', iat: now, exp: now + 3600,
+    amr: amr ?? [{ method: 'password', timestamp: now - signedInSecondsAgo }] };
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}.signature-checked-by-serverAuth`;
+}
+
 async function invoke(options = {}) {
   const calls = { rpc: [], provider: [], tables: [], logs: [], unexpected: [], storage: [], reports: [], sequence: [] };
   const store = options.store ?? storageOf(THEIR_PICTURES, MUST_STAY);
@@ -120,6 +135,11 @@ async function invoke(options = {}) {
   const supabase = {
     auth: {
       admin: {
+        async getUserById(id) {
+          calls.sequence.push('auth.getUserById');
+          if (options.authRecordThrows) throw new Error('auth record unreadable');
+          return { data: { user: { id, email: options.accountEmail ?? 'closer@example.com' } }, error: null };
+        },
         async deleteUser(...args) {
           calls.provider.push(args);
           calls.sequence.push('auth.deleteUser');
@@ -156,7 +176,11 @@ async function invoke(options = {}) {
             eq(column, id) {
               assert.equal(column, 'user_id');
               assert.equal(id, ACTOR);
-              return { maybeSingle: async () => ({ data: options.mfaEnabled ? { enabled: true } : null }) };
+              return {
+                maybeSingle: async () => (options.factorError
+                  ? { data: null, error: { message: 'factor read refused' } }
+                  : { data: options.mfaEnabled ? { enabled: true } : null, error: null }),
+              };
             },
           };
         },
@@ -194,6 +218,16 @@ async function invoke(options = {}) {
         calls.reports.push(error.message);
       },
     },
+    'recentSignIn.mjs': realRecentSignIn,
+    'transactionalEmail.mjs': {
+      isDeliverableAddress: (value) => typeof value === 'string' && value.includes('@'),
+      sendTransactionalEmail: async (message) => {
+        calls.sequence.push('notice.email');
+        (calls.emails ??= []).push(plain(message));
+        if (options.noticeThrows) throw new Error('mail provider down');
+        return { ok: true };
+      },
+    },
   };
   const log = (level) => (...args) => calls.logs.push([level, ...args]);
   const context = vm.createContext({
@@ -218,7 +252,7 @@ async function invoke(options = {}) {
   await module.evaluate();
   const req = {
     method: options.method ?? 'DELETE',
-    headers: options.noAuthorization ? {} : { authorization: 'Bearer local-test-token' },
+    headers: options.noAuthorization ? {} : { authorization: `Bearer ${options.token ?? sessionToken()}` },
     body: { confirm: true },
   };
   const res = {
@@ -418,4 +452,58 @@ test('the Personal Assistant purge runs after the database closes the account an
   assert.ok(first('rpc.fn_close_account') < first('rpc.purge_personal_assistant_data'));
   assert.ok(first('rpc.purge_personal_assistant_data') < first('storage'));
   assert.ok(first('rpc.purge_personal_assistant_data') < first('auth.deleteUser'));
+});
+
+// ── [2026-12-08, review finding F2.13] Fresh proof before an irreversible close ──
+
+test('legitimate: a recent sign-in without a second factor closes the account and the address is told', async () => {
+  const { calls, res } = await invoke();
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(calls.provider, [[ACTOR, true]]);
+  assert.equal(calls.emails.length, 1);
+  assert.equal(calls.emails[0].to, 'closer@example.com');
+  assert.match(calls.emails[0].subject, /Account Was Closed/);
+  assert.ok(calls.sequence.indexOf('auth.getUserById') < calls.sequence.indexOf('auth.deleteUser'),
+    'the address is read before the soft delete obfuscates it');
+  assert.ok(calls.sequence.indexOf('notice.email') > calls.sequence.indexOf('auth.deleteUser'), 'told only after it closed');
+});
+
+test('restricted: a session signed in hours ago cannot close the account without signing in again', async () => {
+  const { calls, res } = await invoke({ token: sessionToken({ signedInSecondsAgo: 6 * 3600 }) });
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.requiresReauth, true);
+  assert.equal(calls.rpc.length, 0);
+  assert.equal(calls.provider.length, 0);
+});
+
+for (const [name, token] of [
+  ['a token with no sign-in record', sessionToken({ amr: [] })],
+  ['a token that is not a JWT', 'local-test-token'],
+  ['a token for another account', sessionToken({ sub: OTHER })],
+]) {
+  test(`restricted: ${name} is never read as a recent sign-in`, async () => {
+    const { calls, res } = await invoke({ token });
+    assert.equal(res.statusCode, 403);
+    assert.equal(calls.rpc.length, 0);
+    assert.equal(calls.provider.length, 0);
+  });
+}
+
+test('restricted: an unreadable factor record is "could not tell", not "no factor"', async () => {
+  const { calls, res } = await invoke({ factorError: true });
+  assert.equal(res.statusCode, 503);
+  assert.equal(calls.rpc.length, 0);
+  assert.equal(calls.provider.length, 0);
+});
+
+test('a notice that cannot be sent never undoes or blocks the closure', async () => {
+  const { calls, res } = await invoke({ noticeThrows: true });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(calls.provider, [[ACTOR, true]]);
+});
+
+test('an unreadable notice address costs only the notice', async () => {
+  const { calls, res } = await invoke({ authRecordThrows: true });
+  assert.equal(res.statusCode, 200);
+  assert.equal((calls.emails ?? []).length, 0);
 });

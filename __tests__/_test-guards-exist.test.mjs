@@ -1373,6 +1373,8 @@ import './sms-code-limits-survive-code-replacement.test.mjs';
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 // 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
 import './store-gates-need-a-mailbox-proven-email.test.mjs';
+// 2026-12-08 (W3H): a password change mails the account's own address.
+import './password-change-tells-the-account-address.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
