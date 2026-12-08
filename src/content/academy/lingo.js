@@ -1220,11 +1220,6 @@ export function getLingoBySlug(slug) {
   return ACADEMY_LINGO.find((item) => item.slug === key) || null;
 }
 
-export function matchesLingoTerm(item, needle) {
-  return item.term.toLowerCase().includes(needle) ||
-    Boolean(item.aliases?.some(alias => alias.toLowerCase().includes(needle)));
-}
-
 // Match names and aliases before searching definitions. Keep catalog order for ties.
 export function rankLingoResults(items, query, translations = {}) {
   const normalize = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();

@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 82,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 639,
-    "componentFiles": 164,
+    "dependencyFiles": 642,
+    "componentFiles": 165,
     "hookFiles": 17,
     "ctas": 1246,
     "dialogs": 47,
     "persistenceFiles": 143,
     "realtimeFiles": 8,
-    "tests": 287,
+    "tests": 288,
     "markerCandidates": 499,
-    "possibleUnwiredFunctions": 857,
+    "possibleUnwiredFunctions": 860,
     "routeStateCells": 816,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5077,6 +5077,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
         "src/content/academy/videoSchema.js",
         "src/contexts/ActiveIdentityContext.jsx",
         "src/contexts/AvatarContext.jsx",
@@ -5274,7 +5275,6 @@
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/offlineCache.js",
-            "src/lib/academy/videoProgress.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -6079,6 +6079,7 @@
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/useLessonReaderProgress.js",
+        "src/components/training/academy/useReaderTextFit.js",
         "src/components/ui/ApprovedHeaderSurface.jsx",
         "src/components/ui/GeevesMenuWidget.jsx",
         "src/components/ui/HamburgerMenu.jsx",
@@ -6102,6 +6103,8 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/content/academy/videoSchema.js",
         "src/contexts/ActiveIdentityContext.jsx",
@@ -6233,7 +6236,6 @@
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/offlineCache.js",
-            "src/lib/academy/videoProgress.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -7012,7 +7014,6 @@
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/offlineCache.js",
-            "src/lib/academy/videoProgress.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -7283,6 +7284,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
         "src/contexts/ActiveIdentityContext.jsx",
         "src/contexts/AvatarContext.jsx",
         "src/contexts/PushContext.jsx",
@@ -7410,7 +7412,6 @@
             "src/contexts/AvatarContext.jsx",
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
-            "src/lib/academy/videoProgress.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -67594,7 +67595,7 @@
         {
           "element": "button",
           "name": "Clear Search Query",
-          "line": 166,
+          "line": 163,
           "handler": "() => setQuery('')",
           "destination": null,
           "type": "button",
@@ -67604,7 +67605,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 198,
+          "line": 195,
           "handler": "() => setQuery(active ? '' : chip)",
           "destination": null,
           "type": "button",
@@ -67614,7 +67615,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 407,
+          "line": 404,
           "handler": "() => onOpenLingoTerm?.(item)",
           "destination": null,
           "type": "button",
@@ -67673,7 +67674,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 148,
+          "line": 145,
           "excerpt": "placeholder=\"Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -68293,7 +68294,7 @@
         {
           "element": "button",
           "name": "( s)",
-          "line": 127,
+          "line": 111,
           "handler": "() => setIsOpen((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -68303,7 +68304,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 258,
+          "line": 243,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -68343,7 +68344,7 @@
       "functions": [
         {
           "name": "AcademyInlineVideoButton",
-          "line": 19,
+          "line": 18,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -68351,7 +68352,7 @@
         },
         {
           "name": "handleWatched",
-          "line": 53,
+          "line": 51,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68359,7 +68360,7 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 76,
+          "line": 60,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68367,7 +68368,7 @@
         },
         {
           "name": "applySpeed",
-          "line": 110,
+          "line": 94,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -69832,7 +69833,8 @@
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "imports": [
         "src/components/training/academy/AcademyCopy.jsx",
-        "src/content/academy/curriculum.js"
+        "src/content/academy/curriculum.js",
+        "src/content/academy/publicCounts.mjs"
       ],
       "links": [
         "/hub/training/academy/",
@@ -69844,7 +69846,7 @@
         {
           "element": "link",
           "name": "The Felt Lab Playable 6-Max Coaching Table",
-          "line": 61,
+          "line": 62,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -69853,8 +69855,8 @@
         },
         {
           "element": "link",
-          "name": "143-Term Bilingual English And Spanish Poker Lingo Dictionary",
-          "line": 65,
+          "name": "-Term Bilingual English And Spanish Poker Lingo Dictionary",
+          "line": 66,
           "handler": null,
           "destination": "/hub/poker-academy/lingo",
           "type": null,
@@ -69864,7 +69866,7 @@
         {
           "element": "link",
           "name": "Course :",
-          "line": 102,
+          "line": 103,
           "handler": null,
           "destination": "`/hub/training/academy/${phase.id}/${course.id}`",
           "type": null,
@@ -69874,7 +69876,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 229,
+          "line": 230,
           "handler": null,
           "destination": "item.href",
           "type": null,
@@ -69914,7 +69916,7 @@
       "functions": [
         {
           "name": "AcademySeoGeoAeoSection",
-          "line": 19,
+          "line": 20,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -70364,7 +70366,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 170,
+          "line": 155,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -70374,7 +70376,7 @@
         {
           "element": "button",
           "name": "( )",
-          "line": 235,
+          "line": 220,
           "handler": "() => { setCollectionId(item.id); setOpenSlug(''); }",
           "destination": null,
           "type": "button",
@@ -70384,7 +70386,7 @@
         {
           "element": "button",
           "name": "`${isOpen ? 'Hide Video Player' : 'Watch Club Arena Guide'}: ${clip.title}`",
-          "line": 260,
+          "line": 245,
           "handler": "() => setOpenSlug(isOpen ? '' : clip.slug)",
           "destination": null,
           "type": "button",
@@ -70394,7 +70396,7 @@
         {
           "element": "link",
           "name": "Open Lesson ·",
-          "line": 280,
+          "line": 265,
           "handler": null,
           "destination": "`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`",
           "type": null,
@@ -70434,7 +70436,7 @@
       "functions": [
         {
           "name": "AcademyClipPlayer",
-          "line": 32,
+          "line": 31,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70442,7 +70444,7 @@
         },
         {
           "name": "AcademyVideoLibrarySection",
-          "line": 196,
+          "line": 181,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -70450,7 +70452,7 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 73,
+          "line": 57,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -70458,7 +70460,7 @@
         },
         {
           "name": "applySpeed",
-          "line": 85,
+          "line": 69,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70466,7 +70468,7 @@
         },
         {
           "name": "readWatched",
-          "line": 203,
+          "line": 188,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -70542,7 +70544,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 188,
+          "line": 173,
           "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
           "destination": null,
           "type": "button",
@@ -70582,7 +70584,7 @@
       "functions": [
         {
           "name": "LessonVideo",
-          "line": 15,
+          "line": 14,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -70590,7 +70592,7 @@
         },
         {
           "name": "AcademyWorkedExample",
-          "line": 220,
+          "line": 205,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -70598,7 +70600,7 @@
         },
         {
           "name": "handleWatched",
-          "line": 44,
+          "line": 42,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -70606,7 +70608,7 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 67,
+          "line": 51,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -70614,7 +70616,7 @@
         },
         {
           "name": "applyPlaybackSpeed",
-          "line": 79,
+          "line": 63,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73191,7 +73193,9 @@
         "src/components/training/academy/labs/feltLabSpotLessons.js",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/useLessonReaderProgress.js",
+        "src/components/training/academy/useReaderTextFit.js",
         "src/content/academy/lingo.js",
+        "src/content/academy/transferExamples.js",
         "src/hooks/useHaptics.js",
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/studyNotesSync.js",
@@ -73208,7 +73212,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 983,
+          "line": 972,
           "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
           "destination": null,
           "type": "button",
@@ -73218,7 +73222,7 @@
         {
           "element": "button",
           "name": "Previous",
-          "line": 996,
+          "line": 988,
           "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
           "destination": null,
           "type": "button",
@@ -73228,7 +73232,7 @@
         {
           "element": "button",
           "name": "Next",
-          "line": 1000,
+          "line": 992,
           "handler": "goNext",
           "destination": null,
           "type": "button",
@@ -73238,7 +73242,7 @@
         {
           "element": "button",
           "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-          "line": 1015,
+          "line": 1007,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -73248,7 +73252,7 @@
         {
           "element": "button",
           "name": "opt.ariaLabel",
-          "line": 1057,
+          "line": 1049,
           "handler": "() => handleSelectFontSize(opt.id)",
           "destination": null,
           "type": "button",
@@ -73258,7 +73262,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1082,
+          "line": 1074,
           "handler": "handleToggleReadingComfort",
           "destination": null,
           "type": "button",
@@ -73268,7 +73272,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1107,
+          "line": 1099,
           "handler": "handleToggleSpeech",
           "destination": null,
           "type": "button",
@@ -73278,7 +73282,7 @@
         {
           "element": "button",
           "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-          "line": 1129,
+          "line": 1121,
           "handler": "handleToggleAudioPlaylist",
           "destination": null,
           "type": "button",
@@ -73288,7 +73292,7 @@
         {
           "element": "button",
           "name": "`Set narration playback speed to ${opt.label}`",
-          "line": 1164,
+          "line": 1156,
           "handler": "() => handleSelectSpeechRate(opt.rate)",
           "destination": null,
           "type": "button",
@@ -73298,7 +73302,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1231,
+          "line": 1223,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,\n            path: 'first-table' } }",
           "type": null,
@@ -73308,7 +73312,7 @@
         {
           "element": "link",
           "name": "Practice This Spot At The Table",
-          "line": 1238,
+          "line": 1230,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
           "type": null,
@@ -73318,7 +73322,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1405,
+          "line": 1397,
           "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
           "destination": null,
           "type": "button",
@@ -73328,7 +73332,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1442,
+          "line": 1434,
           "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
           "destination": null,
           "type": "button",
@@ -73338,7 +73342,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1483,
+          "line": 1475,
           "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
           "destination": null,
           "type": "button",
@@ -73348,7 +73352,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1524,
+          "line": 1516,
           "handler": "() => setActiveLingo(isSelected ? null : item)",
           "destination": null,
           "type": "button",
@@ -73358,7 +73362,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1632,
+          "line": 1624,
           "handler": "handleSaveLessonNote",
           "destination": null,
           "type": "button",
@@ -73368,7 +73372,7 @@
         {
           "element": "button",
           "name": "Delete Note",
-          "line": 1656,
+          "line": 1648,
           "handler": "handleDeleteLessonNote",
           "destination": null,
           "type": "button",
@@ -73408,7 +73412,7 @@
       "functions": [
         {
           "name": "renderTextWithCardPills",
-          "line": 144,
+          "line": 146,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -73416,7 +73420,7 @@
         },
         {
           "name": "readBookmarksSafe",
-          "line": 224,
+          "line": 226,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -73424,7 +73428,7 @@
         },
         {
           "name": "writeBookmarksSafe",
-          "line": 236,
+          "line": 238,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73432,7 +73436,7 @@
         },
         {
           "name": "readLessonNotesSafe",
-          "line": 244,
+          "line": 246,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -73440,7 +73444,7 @@
         },
         {
           "name": "writeLessonNotesSafe",
-          "line": 256,
+          "line": 258,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73448,7 +73452,7 @@
         },
         {
           "name": "ReaderCards",
-          "line": 264,
+          "line": 266,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73456,7 +73460,7 @@
         },
         {
           "name": "ReaderIllustration",
-          "line": 275,
+          "line": 277,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73464,7 +73468,7 @@
         },
         {
           "name": "buildTableHighlightProps",
-          "line": 329,
+          "line": 331,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73472,7 +73476,7 @@
         },
         {
           "name": "LessonCanvas",
-          "line": 363,
+          "line": 365,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -73480,7 +73484,7 @@
         },
         {
           "name": "handleToggleFourColorDeck",
-          "line": 679,
+          "line": 682,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73488,7 +73492,7 @@
         },
         {
           "name": "handleSelectFontSize",
-          "line": 688,
+          "line": 691,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73496,7 +73500,7 @@
         },
         {
           "name": "handleToggleReadingComfort",
-          "line": 697,
+          "line": 700,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73504,7 +73508,7 @@
         },
         {
           "name": "isBookmarked",
-          "line": 709,
+          "line": 712,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -73512,7 +73516,7 @@
         },
         {
           "name": "handleToggleBookmark",
-          "line": 714,
+          "line": 717,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -73520,7 +73524,7 @@
         },
         {
           "name": "buildLessonSpeechText",
-          "line": 746,
+          "line": 749,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73528,7 +73532,7 @@
         },
         {
           "name": "stopSpeech",
-          "line": 770,
+          "line": 760,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73536,7 +73540,7 @@
         },
         {
           "name": "startSpeechWithRate",
-          "line": 780,
+          "line": 770,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -73544,7 +73548,7 @@
         },
         {
           "name": "handleToggleSpeech",
-          "line": 824,
+          "line": 814,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73552,7 +73556,7 @@
         },
         {
           "name": "handleToggleAudioPlaylist",
-          "line": 833,
+          "line": 823,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73560,7 +73564,7 @@
         },
         {
           "name": "handleSelectSpeechRate",
-          "line": 850,
+          "line": 840,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73568,7 +73572,7 @@
         },
         {
           "name": "handleSaveLessonNote",
-          "line": 859,
+          "line": 849,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73576,7 +73580,7 @@
         },
         {
           "name": "handleDeleteLessonNote",
-          "line": 886,
+          "line": 876,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73584,7 +73588,7 @@
         },
         {
           "name": "handleSelectQuick",
-          "line": 906,
+          "line": 896,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73592,7 +73596,7 @@
         },
         {
           "name": "turnPage",
-          "line": 927,
+          "line": 917,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73600,7 +73604,7 @@
         },
         {
           "name": "goNext",
-          "line": 948,
+          "line": 937,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73608,7 +73612,7 @@
         },
         {
           "name": "syncBookmarks",
-          "line": 504,
+          "line": 507,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -73616,7 +73620,7 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 578,
+          "line": 581,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73624,7 +73628,7 @@
         },
         {
           "name": "handleNativePlay",
-          "line": 583,
+          "line": 586,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73632,8 +73636,8 @@
         },
         {
           "name": "renderText",
-          "line": 942,
-          "references": 9,
+          "line": 931,
+          "references": 10,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -73645,7 +73649,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 1614,
+          "line": 1606,
           "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -73673,7 +73677,7 @@
         {
           "element": "button",
           "name": "Close Poker Dictionary",
-          "line": 450,
+          "line": 439,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -73683,7 +73687,7 @@
         {
           "element": "button",
           "name": "meta?.label || code.toUpperCase()",
-          "line": 518,
+          "line": 507,
           "handler": "() => handleSelectLingoLang(code)",
           "destination": null,
           "type": "button",
@@ -73693,7 +73697,7 @@
         {
           "element": "button",
           "name": "Browse Terms",
-          "line": 555,
+          "line": 544,
           "handler": "() => setMode('browse')",
           "destination": null,
           "type": "button",
@@ -73703,7 +73707,7 @@
         {
           "element": "button",
           "name": "Flashcard Drill",
-          "line": 578,
+          "line": 567,
           "handler": "() => {\n                  setMode('flashcards');\n                  setFlipped(false);\n                }",
           "destination": null,
           "type": "button",
@@ -73713,7 +73717,7 @@
         {
           "element": "button",
           "name": "Close Poker Glossary",
-          "line": 605,
+          "line": 594,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -73723,7 +73727,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 663,
+          "line": 652,
           "handler": "() => {\n                  setCategory(cat);\n                  setFlipped(false);\n                }",
           "destination": null,
           "type": "button",
@@ -73733,7 +73737,7 @@
         {
           "element": "button",
           "name": "Shuffle Deck",
-          "line": 708,
+          "line": 697,
           "handler": "handleShuffleDeck",
           "destination": null,
           "type": "button",
@@ -73743,7 +73747,7 @@
         {
           "element": "button",
           "name": "Reset Mastery",
-          "line": 730,
+          "line": 719,
           "handler": "handleResetMastery",
           "destination": null,
           "type": "button",
@@ -73753,7 +73757,7 @@
         {
           "element": "button",
           "name": "Shuffle Deck & Practice Again",
-          "line": 807,
+          "line": 796,
           "handler": "handleShuffleDeck",
           "destination": null,
           "type": "button",
@@ -73763,7 +73767,7 @@
         {
           "element": "button",
           "name": "Reset Mastery",
-          "line": 828,
+          "line": 817,
           "handler": "handleResetMastery",
           "destination": null,
           "type": "button",
@@ -73773,7 +73777,7 @@
         {
           "element": "button",
           "name": "`Pronounce ${activeCard.term}`",
-          "line": 853,
+          "line": 842,
           "handler": "() => handleSpeakTerm(activeCard)",
           "destination": null,
           "type": "button",
@@ -73783,7 +73787,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 997,
+          "line": 986,
           "handler": "() => {\n                        safeTap();\n                        setFlipped((f) => !f);\n                      }",
           "destination": null,
           "type": "button",
@@ -73793,7 +73797,7 @@
         {
           "element": "button",
           "name": "Review Again (Re-Queue +3)",
-          "line": 1022,
+          "line": 1011,
           "handler": "handleReviewAgain",
           "destination": null,
           "type": "button",
@@ -73803,7 +73807,7 @@
         {
           "element": "button",
           "name": "Got It!",
-          "line": 1045,
+          "line": 1034,
           "handler": "handleGotIt",
           "destination": null,
           "type": "button",
@@ -73813,7 +73817,7 @@
         {
           "element": "button",
           "name": "`Pronounce ${entry.term}`",
-          "line": 1146,
+          "line": 1135,
           "handler": "() => handleSpeakTerm(entry)",
           "destination": null,
           "type": "button",
@@ -73823,7 +73827,7 @@
         {
           "element": "link",
           "name": "Full Glossary Entry",
-          "line": 1195,
+          "line": 1184,
           "handler": null,
           "destination": "`/glossary/${entry.glossarySlug}`",
           "type": null,
@@ -73863,7 +73867,7 @@
       "functions": [
         {
           "name": "getWhyItMatters",
-          "line": 68,
+          "line": 69,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73871,7 +73875,7 @@
         },
         {
           "name": "loadMasteredSlugs",
-          "line": 77,
+          "line": 78,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73879,7 +73883,7 @@
         },
         {
           "name": "saveMasteredSlugs",
-          "line": 89,
+          "line": 90,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73887,7 +73891,7 @@
         },
         {
           "name": "shuffleArray",
-          "line": 97,
+          "line": 98,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73895,7 +73899,7 @@
         },
         {
           "name": "LingoEncyclopediaModal",
-          "line": 108,
+          "line": 109,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -73903,7 +73907,7 @@
         },
         {
           "name": "handleSelectLingoLang",
-          "line": 134,
+          "line": 135,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73911,7 +73915,7 @@
         },
         {
           "name": "onKey",
-          "line": 297,
+          "line": 286,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73919,7 +73923,7 @@
         },
         {
           "name": "handleSpeakTerm",
-          "line": 344,
+          "line": 333,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73927,7 +73931,7 @@
         },
         {
           "name": "handleGotIt",
-          "line": 379,
+          "line": 368,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73935,7 +73939,7 @@
         },
         {
           "name": "handleReviewAgain",
-          "line": 398,
+          "line": 387,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73943,7 +73947,7 @@
         },
         {
           "name": "handleShuffleDeck",
-          "line": 411,
+          "line": 400,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73951,7 +73955,7 @@
         },
         {
           "name": "handleResetMastery",
-          "line": 420,
+          "line": 409,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73962,7 +73966,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 285,
+          "line": 274,
           "excerpt": "// Non-blocking cloud sync fallback",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -73971,7 +73975,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 639,
+          "line": 628,
           "excerpt": "placeholder=\"Search A Term, Such As Flop Or Call\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -79545,6 +79549,7 @@
     {
       "file": "src/components/training/academy/lessonReaderPages.mjs",
       "imports": [
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js"
       ],
       "links": [],
@@ -79583,7 +79588,7 @@
       "functions": [
         {
           "name": "firstCardPages",
-          "line": 30,
+          "line": 31,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79591,15 +79596,15 @@
         },
         {
           "name": "illustrations",
-          "line": 49,
-          "references": 3,
+          "line": 50,
+          "references": 2,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "pagesForSection",
-          "line": 55,
+          "line": 56,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79607,7 +79612,7 @@
         },
         {
           "name": "buildLessonReaderPages",
-          "line": 80,
+          "line": 87,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -79615,7 +79620,23 @@
         },
         {
           "name": "resolveLessonReaderPage",
-          "line": 103,
+          "line": 109,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "sayCard",
+          "line": 117,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "readerPageNarration",
+          "line": 122,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -79624,7 +79645,8 @@
       ],
       "possibleUnwiredFunctions": [
         "buildLessonReaderPages",
-        "resolveLessonReaderPage"
+        "resolveLessonReaderPage",
+        "readerPageNarration"
       ],
       "markers": []
     },
@@ -79698,6 +79720,81 @@
       ],
       "possibleUnwiredFunctions": [
         "useLessonReaderProgress"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/components/training/academy/useReaderTextFit.js",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "useReaderTextFit",
+          "line": 5,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "fit",
+          "line": 17,
+          "references": 6,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "schedule",
+          "line": 39,
+          "references": 6,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "occupied",
+          "line": 26,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "useReaderTextFit"
       ],
       "markers": []
     },
@@ -86912,8 +87009,8 @@
           "namedFunctionExpression": false
         },
         {
-          "name": "matchesLingoTerm",
-          "line": 1223,
+          "name": "rankLingoResults",
+          "line": 1224,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -86921,9 +87018,17 @@
         },
         {
           "name": "getLingoByTerm",
-          "line": 1228,
+          "line": 1244,
           "references": 1,
           "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "normalize",
+          "line": 1225,
+          "references": 5,
+          "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         }
@@ -86975,7 +87080,7 @@
       "functions": [
         {
           "name": "getBilingualLingo",
-          "line": 450,
+          "line": 520,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87264,6 +87369,46 @@
       "markers": []
     },
     {
+      "file": "src/content/academy/publicCounts.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
       "file": "src/content/academy/questionBank.server.js",
       "imports": [
         "src/lib/learn/pokerMath.js"
@@ -87335,6 +87480,57 @@
       "markers": []
     },
     {
+      "file": "src/content/academy/readerIntroIllustrations.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "introIllustration",
+          "line": 86,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "introIllustration"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/content/academy/transferExamples.js",
       "imports": [],
       "links": [],
@@ -87378,10 +87574,19 @@
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
+        },
+        {
+          "name": "orderedPracticeOptions",
+          "line": 611,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
         }
       ],
       "possibleUnwiredFunctions": [
-        "getTransferExample"
+        "getTransferExample",
+        "orderedPracticeOptions"
       ],
       "markers": []
     },
@@ -96191,7 +96396,7 @@
       },
       "states": {
         "loading": false,
-        "empty": true,
+        "empty": false,
         "error": false,
         "retry": false,
         "offline": false,
@@ -96255,50 +96460,10 @@
           "namedFunctionExpression": false
         },
         {
-          "name": "formatVttTimestamp",
-          "line": 113,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "buildSpanishVttContent",
-          "line": 124,
-          "references": 2,
-          "exported": true,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "buildSpanishVttBlobUrl",
-          "line": 145,
-          "references": 1,
-          "exported": true,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
           "name": "loadSpanishCaptionEntry",
-          "line": 160,
+          "line": 115,
           "references": 1,
           "exported": true,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "pad2",
-          "line": 119,
-          "references": 4,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "pad3",
-          "line": 120,
-          "references": 2,
-          "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         }
@@ -96306,7 +96471,6 @@
       "possibleUnwiredFunctions": [
         "getClipAssetUrl",
         "markVideoWatched",
-        "buildSpanishVttBlobUrl",
         "loadSpanishCaptionEntry"
       ],
       "markers": []
@@ -106357,7 +106521,8 @@
         "src/content/academy/curriculum.js",
         "src/content/academy/lessonsIndex.js",
         "src/content/academy/lingo.js",
-        "src/content/academy/lingoBilingual.js"
+        "src/content/academy/lingoBilingual.js",
+        "src/content/academy/publicCounts.mjs"
       ],
       "links": [
         "/hub/training/academy/",
@@ -106400,7 +106565,7 @@
       "functions": [
         {
           "name": "buildPokerAcademyCredentialEntity",
-          "line": 268,
+          "line": 269,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -106408,7 +106573,7 @@
         },
         {
           "name": "buildPokerAcademyPracticeQuizEntity",
-          "line": 287,
+          "line": 288,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -106416,7 +106581,7 @@
         },
         {
           "name": "buildPokerAcademyCourseEntity",
-          "line": 322,
+          "line": 323,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -106424,7 +106589,7 @@
         },
         {
           "name": "buildPokerAcademyJsonLd",
-          "line": 429,
+          "line": 430,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106432,7 +106597,7 @@
         },
         {
           "name": "buildAcademyCourseSeoTitle",
-          "line": 549,
+          "line": 550,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -106440,7 +106605,7 @@
         },
         {
           "name": "buildPokerAcademyCourseSeoBundle",
-          "line": 565,
+          "line": 566,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106448,7 +106613,7 @@
         },
         {
           "name": "buildFeltLabJsonLd",
-          "line": 759,
+          "line": 760,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106456,7 +106621,7 @@
         },
         {
           "name": "buildPokerAcademyLingoJsonLd",
-          "line": 872,
+          "line": 873,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106464,7 +106629,7 @@
         },
         {
           "name": "renderPokerAcademyLingoMarkdown",
-          "line": 956,
+          "line": 957,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106472,7 +106637,7 @@
         },
         {
           "name": "renderPokerAcademyMarkdown",
-          "line": 991,
+          "line": 992,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106480,7 +106645,7 @@
         },
         {
           "name": "renderPokerAcademyFeltLabMarkdown",
-          "line": 1062,
+          "line": 1063,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -106488,7 +106653,7 @@
         },
         {
           "name": "renderPokerAcademyCourseMarkdown",
-          "line": 1081,
+          "line": 1082,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -128828,6 +128993,10 @@
       "to": "src/content/academy/curriculum.js"
     },
     {
+      "from": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
+      "to": "src/content/academy/publicCounts.mjs"
+    },
+    {
       "from": "src/components/training/academy/AcademyShellHeader.jsx",
       "to": "src/components/bankroll/BankrollHelp.jsx"
     },
@@ -129613,11 +129782,19 @@
     },
     {
       "from": "src/components/training/academy/LessonCanvas.jsx",
+      "to": "src/components/training/academy/useReaderTextFit.js"
+    },
+    {
+      "from": "src/components/training/academy/LessonCanvas.jsx",
       "to": "src/components/training/Chip.tsx"
     },
     {
       "from": "src/components/training/academy/LessonCanvas.jsx",
       "to": "src/content/academy/lingo.js"
+    },
+    {
+      "from": "src/components/training/academy/LessonCanvas.jsx",
+      "to": "src/content/academy/transferExamples.js"
     },
     {
       "from": "src/components/training/academy/LessonCanvas.jsx",
@@ -129642,6 +129819,10 @@
     {
       "from": "src/components/training/academy/LessonCanvas.jsx",
       "to": "src/utils/trainingSounds.js"
+    },
+    {
+      "from": "src/components/training/academy/lessonReaderPages.mjs",
+      "to": "src/content/academy/readerIntroIllustrations.mjs"
     },
     {
       "from": "src/components/training/academy/lessonReaderPages.mjs",
@@ -131272,6 +131453,10 @@
       "to": "src/content/academy/lingoBilingual.js"
     },
     {
+      "from": "src/lib/seo/pokerAcademySeo.mjs",
+      "to": "src/content/academy/publicCounts.mjs"
+    },
+    {
       "from": "src/lib/seo/productOgImage.js",
       "to": "src/lib/venueCount.mjs"
     },
@@ -131906,6 +132091,7 @@
     "src/components/training/academy/labs/reportAcademyLabRun.js",
     "src/components/training/academy/lessonReaderPages.mjs",
     "src/components/training/academy/useLessonReaderProgress.js",
+    "src/components/training/academy/useReaderTextFit.js",
     "src/components/training/arena/PostSessionReviewScreen.jsx",
     "src/components/training/console/TrainingConsoleStates.jsx",
     "src/components/training/games/ArenaCounterfactualWhyPanel.jsx",
@@ -131971,6 +132157,7 @@
     "__tests__/academy-deck-and-handoff.test.mjs",
     "__tests__/academy-felt-lab-practice-packs.test.mjs",
     "__tests__/academy-hand-accuracy.test.mjs",
+    "__tests__/academy-reader-coverage.test.mjs",
     "__tests__/academy-retention-reminders.test.mjs",
     "__tests__/academy-spot-report.test.mjs",
     "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -141259,11 +141446,11 @@
       "effectRef": "src/components/training/academy/AcademyCurriculumSearch.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyCurriculumSearch.jsx:166:2",
+      "id": "src/components/training/academy/AcademyCurriculumSearch.jsx:163:2",
       "file": "src/components/training/academy/AcademyCurriculumSearch.jsx",
       "element": "button",
       "name": "Clear Search Query",
-      "line": 166,
+      "line": 163,
       "handler": "() => setQuery('')",
       "destination": null,
       "type": "button",
@@ -141272,11 +141459,11 @@
       "effectRef": "src/components/training/academy/AcademyCurriculumSearch.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyCurriculumSearch.jsx:198:3",
+      "id": "src/components/training/academy/AcademyCurriculumSearch.jsx:195:3",
       "file": "src/components/training/academy/AcademyCurriculumSearch.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 198,
+      "line": 195,
       "handler": "() => setQuery(active ? '' : chip)",
       "destination": null,
       "type": "button",
@@ -141285,11 +141472,11 @@
       "effectRef": "src/components/training/academy/AcademyCurriculumSearch.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyCurriculumSearch.jsx:407:4",
+      "id": "src/components/training/academy/AcademyCurriculumSearch.jsx:404:4",
       "file": "src/components/training/academy/AcademyCurriculumSearch.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 407,
+      "line": 404,
       "handler": "() => onOpenLingoTerm?.(item)",
       "destination": null,
       "type": "button",
@@ -141506,11 +141693,11 @@
       "effectRef": "src/components/training/academy/AcademyHeroInstantHook.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:127:1",
+      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:111:1",
       "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
       "element": "button",
       "name": "( s)",
-      "line": 127,
+      "line": 111,
       "handler": "() => setIsOpen((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -141519,11 +141706,11 @@
       "effectRef": "src/components/training/academy/AcademyInlineVideoButton.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:258:2",
+      "id": "src/components/training/academy/AcademyInlineVideoButton.jsx:243:2",
       "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 258,
+      "line": 243,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -142299,11 +142486,11 @@
       "effectRef": "src/components/training/academy/AcademyReaderHeader.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:61:1",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:62:1",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "The Felt Lab Playable 6-Max Coaching Table",
-      "line": 61,
+      "line": 62,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -142312,11 +142499,11 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:65:2",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:66:2",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
-      "name": "143-Term Bilingual English And Spanish Poker Lingo Dictionary",
-      "line": 65,
+      "name": "-Term Bilingual English And Spanish Poker Lingo Dictionary",
+      "line": 66,
       "handler": null,
       "destination": "/hub/poker-academy/lingo",
       "type": null,
@@ -142325,11 +142512,11 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:102:3",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:103:3",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "Course :",
-      "line": 102,
+      "line": 103,
       "handler": null,
       "destination": "`/hub/training/academy/${phase.id}/${course.id}`",
       "type": null,
@@ -142338,11 +142525,11 @@
       "effectRef": "src/components/training/academy/AcademySeoGeoAeoSection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:229:4",
+      "id": "src/components/training/academy/AcademySeoGeoAeoSection.jsx:230:4",
       "file": "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 229,
+      "line": 230,
       "handler": null,
       "destination": "item.href",
       "type": null,
@@ -142494,11 +142681,11 @@
       "effectRef": "src/components/training/academy/AcademyTransferCheck.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:170:1",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:155:1",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 170,
+      "line": 155,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -142507,11 +142694,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:235:2",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:220:2",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "( )",
-      "line": 235,
+      "line": 220,
       "handler": "() => { setCollectionId(item.id); setOpenSlug(''); }",
       "destination": null,
       "type": "button",
@@ -142520,11 +142707,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:260:3",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:245:3",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "button",
       "name": "`${isOpen ? 'Hide Video Player' : 'Watch Club Arena Guide'}: ${clip.title}`",
-      "line": 260,
+      "line": 245,
       "handler": "() => setOpenSlug(isOpen ? '' : clip.slug)",
       "destination": null,
       "type": "button",
@@ -142533,11 +142720,11 @@
       "effectRef": "src/components/training/academy/AcademyVideoLibrarySection.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:280:4",
+      "id": "src/components/training/academy/AcademyVideoLibrarySection.jsx:265:4",
       "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
       "element": "link",
       "name": "Open Lesson ·",
-      "line": 280,
+      "line": 265,
       "handler": null,
       "destination": "`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`",
       "type": null,
@@ -142559,11 +142746,11 @@
       "effectRef": "src/components/training/academy/AcademyWidgetErrorBoundary.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyWorkedExample.jsx:188:1",
+      "id": "src/components/training/academy/AcademyWorkedExample.jsx:173:1",
       "file": "src/components/training/academy/AcademyWorkedExample.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 188,
+      "line": 173,
       "handler": "() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))",
       "destination": null,
       "type": "button",
@@ -144028,11 +144215,11 @@
       "effectRef": "src/components/training/academy/JarvisBeginnerTutor.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:983:1",
+      "id": "src/components/training/academy/LessonCanvas.jsx:972:1",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 983,
+      "line": 972,
       "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
       "destination": null,
       "type": "button",
@@ -144041,11 +144228,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:996:2",
+      "id": "src/components/training/academy/LessonCanvas.jsx:988:2",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Previous",
-      "line": 996,
+      "line": 988,
       "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
       "destination": null,
       "type": "button",
@@ -144054,11 +144241,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1000:3",
+      "id": "src/components/training/academy/LessonCanvas.jsx:992:3",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Next",
-      "line": 1000,
+      "line": 992,
       "handler": "goNext",
       "destination": null,
       "type": "button",
@@ -144067,11 +144254,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1015:4",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1007:4",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-      "line": 1015,
+      "line": 1007,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -144080,11 +144267,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1057:5",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1049:5",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "opt.ariaLabel",
-      "line": 1057,
+      "line": 1049,
       "handler": "() => handleSelectFontSize(opt.id)",
       "destination": null,
       "type": "button",
@@ -144093,11 +144280,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1082:6",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1074:6",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1082,
+      "line": 1074,
       "handler": "handleToggleReadingComfort",
       "destination": null,
       "type": "button",
@@ -144106,11 +144293,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1107:7",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1099:7",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1107,
+      "line": 1099,
       "handler": "handleToggleSpeech",
       "destination": null,
       "type": "button",
@@ -144119,11 +144306,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1129:8",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1121:8",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-      "line": 1129,
+      "line": 1121,
       "handler": "handleToggleAudioPlaylist",
       "destination": null,
       "type": "button",
@@ -144132,11 +144319,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1164:9",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1156:9",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "`Set narration playback speed to ${opt.label}`",
-      "line": 1164,
+      "line": 1156,
       "handler": "() => handleSelectSpeechRate(opt.rate)",
       "destination": null,
       "type": "button",
@@ -144145,11 +144332,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1231:10",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1223:10",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1231,
+      "line": 1223,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,\n            path: 'first-table' } }",
       "type": null,
@@ -144158,11 +144345,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1238:11",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1230:11",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "Practice This Spot At The Table",
-      "line": 1238,
+      "line": 1230,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
       "type": null,
@@ -144171,11 +144358,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1405:12",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1397:12",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1405,
+      "line": 1397,
       "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
       "destination": null,
       "type": "button",
@@ -144184,11 +144371,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1442:13",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1434:13",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1442,
+      "line": 1434,
       "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
       "destination": null,
       "type": "button",
@@ -144197,11 +144384,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1483:14",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1475:14",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1483,
+      "line": 1475,
       "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
       "destination": null,
       "type": "button",
@@ -144210,11 +144397,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1524:15",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1516:15",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1524,
+      "line": 1516,
       "handler": "() => setActiveLingo(isSelected ? null : item)",
       "destination": null,
       "type": "button",
@@ -144223,11 +144410,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1632:16",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1624:16",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1632,
+      "line": 1624,
       "handler": "handleSaveLessonNote",
       "destination": null,
       "type": "button",
@@ -144236,11 +144423,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1656:17",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1648:17",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Delete Note",
-      "line": 1656,
+      "line": 1648,
       "handler": "handleDeleteLessonNote",
       "destination": null,
       "type": "button",
@@ -144249,11 +144436,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:450:1",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:439:1",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Close Poker Dictionary",
-      "line": 450,
+      "line": 439,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -144262,11 +144449,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:518:2",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:507:2",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "meta?.label || code.toUpperCase()",
-      "line": 518,
+      "line": 507,
       "handler": "() => handleSelectLingoLang(code)",
       "destination": null,
       "type": "button",
@@ -144275,11 +144462,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:555:3",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:544:3",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Browse Terms",
-      "line": 555,
+      "line": 544,
       "handler": "() => setMode('browse')",
       "destination": null,
       "type": "button",
@@ -144288,11 +144475,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:578:4",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:567:4",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Flashcard Drill",
-      "line": 578,
+      "line": 567,
       "handler": "() => {\n                  setMode('flashcards');\n                  setFlipped(false);\n                }",
       "destination": null,
       "type": "button",
@@ -144301,11 +144488,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:605:5",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:594:5",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Close Poker Glossary",
-      "line": 605,
+      "line": 594,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -144314,11 +144501,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:663:6",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:652:6",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 663,
+      "line": 652,
       "handler": "() => {\n                  setCategory(cat);\n                  setFlipped(false);\n                }",
       "destination": null,
       "type": "button",
@@ -144327,11 +144514,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:708:7",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:697:7",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Shuffle Deck",
-      "line": 708,
+      "line": 697,
       "handler": "handleShuffleDeck",
       "destination": null,
       "type": "button",
@@ -144340,11 +144527,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:730:8",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:719:8",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Reset Mastery",
-      "line": 730,
+      "line": 719,
       "handler": "handleResetMastery",
       "destination": null,
       "type": "button",
@@ -144353,11 +144540,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:807:9",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:796:9",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Shuffle Deck & Practice Again",
-      "line": 807,
+      "line": 796,
       "handler": "handleShuffleDeck",
       "destination": null,
       "type": "button",
@@ -144366,11 +144553,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:828:10",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:817:10",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Reset Mastery",
-      "line": 828,
+      "line": 817,
       "handler": "handleResetMastery",
       "destination": null,
       "type": "button",
@@ -144379,11 +144566,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:853:11",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:842:11",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "`Pronounce ${activeCard.term}`",
-      "line": 853,
+      "line": 842,
       "handler": "() => handleSpeakTerm(activeCard)",
       "destination": null,
       "type": "button",
@@ -144392,11 +144579,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:997:12",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:986:12",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 997,
+      "line": 986,
       "handler": "() => {\n                        safeTap();\n                        setFlipped((f) => !f);\n                      }",
       "destination": null,
       "type": "button",
@@ -144405,11 +144592,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1022:13",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1011:13",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Review Again (Re-Queue +3)",
-      "line": 1022,
+      "line": 1011,
       "handler": "handleReviewAgain",
       "destination": null,
       "type": "button",
@@ -144418,11 +144605,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1045:14",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1034:14",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "Got It!",
-      "line": 1045,
+      "line": 1034,
       "handler": "handleGotIt",
       "destination": null,
       "type": "button",
@@ -144431,11 +144618,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1146:15",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1135:15",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "button",
       "name": "`Pronounce ${entry.term}`",
-      "line": 1146,
+      "line": 1135,
       "handler": "() => handleSpeakTerm(entry)",
       "destination": null,
       "type": "button",
@@ -144444,11 +144631,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1195:16",
+      "id": "src/components/training/academy/LingoEncyclopediaModal.jsx:1184:16",
       "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
       "element": "link",
       "name": "Full Glossary Entry",
-      "line": 1195,
+      "line": 1184,
       "handler": null,
       "destination": "`/glossary/${entry.glossarySlug}`",
       "type": null,
@@ -150399,6 +150586,7 @@
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
         "src/content/academy/questionBank.server.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/academyEngine.server.js",
         "src/lib/academy/courseOrder.mjs",
@@ -150566,6 +150754,7 @@
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
         "src/content/academy/questionBank.server.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/academyEngine.server.js",
         "src/lib/academy/courseLabResult.mjs",
@@ -150670,6 +150859,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/academyEngine.server.js",
         "src/lib/academy/courseLabResult.mjs",
@@ -150775,6 +150965,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/academyEngine.server.js",
         "src/lib/academy/courseLabResult.mjs",
@@ -150864,6 +151055,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/academyEngine.server.js",
         "src/lib/academy/courseLabResult.mjs",
@@ -156281,6 +156473,7 @@
         "src/components/training/academy/labs/reportAcademyLabRun.js",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/useLessonReaderProgress.js",
+        "src/components/training/academy/useReaderTextFit.js",
         "src/components/ui/ApprovedHeaderSurface.jsx",
         "src/components/ui/GeevesMenuWidget.jsx",
         "src/components/ui/HamburgerMenu.jsx",
@@ -156304,6 +156497,8 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/content/academy/videoSchema.js",
         "src/contexts/ActiveIdentityContext.jsx",
@@ -157792,6 +157987,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
         "src/contexts/ActiveIdentityContext.jsx",
         "src/contexts/AvatarContext.jsx",
         "src/contexts/PushContext.jsx",
@@ -158376,6 +158572,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
         "src/content/academy/videoSchema.js",
         "src/contexts/ActiveIdentityContext.jsx",
         "src/contexts/AvatarContext.jsx",
@@ -178952,6 +179149,7 @@
         "src/components/training/academy/AcademyCopy.jsx",
         "src/components/training/academy/AcademySeoGeoAeoSection.jsx",
         "src/content/academy/curriculum.js",
+        "src/content/academy/publicCounts.mjs",
         "src/lib/world-copy-policy.mjs"
       ],
       "apiReferences": [],
@@ -179815,10 +180013,12 @@
         "src/components/training/academy/labs/feltLabSpotLessons.js",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/useLessonReaderProgress.js",
+        "src/components/training/academy/useReaderTextFit.js",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lingo.js",
         "src/content/academy/lingoBilingual.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/hooks/useHaptics.js",
         "src/lib/academy/academyPrefs.js",
@@ -181862,12 +182062,14 @@
       "file": "src/components/training/academy/lessonReaderPages.mjs",
       "reachableFiles": [
         "src/components/training/academy/lessonReaderPages.mjs",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js"
       ],
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -181877,6 +182079,7 @@
       "reachableFiles": [
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/useLessonReaderProgress.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/guestReaderReceipts.mjs",
         "src/lib/authUtils.js",
@@ -181924,6 +182127,16 @@
           }
         }
       ],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/components/training/academy/useReaderTextFit.js",
+      "reachableFiles": [
+        "src/components/training/academy/useReaderTextFit.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
       "realtime": [],
       "tests": []
     },
@@ -184067,6 +184280,7 @@
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -184082,6 +184296,7 @@
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
@@ -184098,6 +184313,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -184177,6 +184393,16 @@
       "tests": []
     },
     {
+      "file": "src/content/academy/publicCounts.mjs",
+      "reachableFiles": [
+        "src/content/academy/publicCounts.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/content/academy/questionBank.server.js",
       "reachableFiles": [
         "src/content/academy/questionBank.server.js",
@@ -184192,6 +184418,16 @@
       ]
     },
     {
+      "file": "src/content/academy/readerIntroIllustrations.mjs",
+      "reachableFiles": [
+        "src/content/academy/readerIntroIllustrations.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/content/academy/transferExamples.js",
       "reachableFiles": [
         "src/content/academy/transferExamples.js"
@@ -184201,6 +184437,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -186452,6 +186689,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/readerIntroIllustrations.mjs",
         "src/content/academy/transferExamples.js",
         "src/lib/academy/courseOrder.mjs",
         "src/lib/academy/readerCheckpoint.server.mjs",
@@ -186520,6 +186758,7 @@
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -188457,6 +188696,7 @@
         "src/content/academy/phases/phase3.js",
         "src/content/academy/phases/phase4.js",
         "src/content/academy/phases/phase5.js",
+        "src/content/academy/publicCounts.mjs",
         "src/lib/learn/pokerMath.js",
         "src/lib/seo/pokerAcademySeo.mjs"
       ],
@@ -192844,7 +193084,7 @@
       {
         "file": "src/components/training/academy/AcademyCurriculumSearch.jsx",
         "kind": "PLACEHOLDER",
-        "line": 148,
+        "line": 145,
         "excerpt": "placeholder=\"Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -192956,7 +193196,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1614,
+        "line": 1606,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -192965,7 +193205,7 @@
       {
         "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
         "kind": "FALLBACK",
-        "line": 285,
+        "line": 274,
         "excerpt": "// Non-blocking cloud sync fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -192975,7 +193215,7 @@
       {
         "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 639,
+        "line": 628,
         "excerpt": "placeholder=\"Search A Term, Such As Flop Or Call\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -199681,7 +199921,7 @@
       {
         "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
         "name": "AcademyInlineVideoButton",
-        "line": 19,
+        "line": 18,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -199745,7 +199985,7 @@
       {
         "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
         "name": "AcademyVideoLibrarySection",
-        "line": 196,
+        "line": 181,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -199760,7 +200000,7 @@
       {
         "file": "src/components/training/academy/AcademyWorkedExample.jsx",
         "name": "AcademyWorkedExample",
-        "line": 220,
+        "line": 205,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -199790,7 +200030,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "name": "LessonCanvas",
-        "line": 363,
+        "line": 365,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -200185,7 +200425,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "buildLessonReaderPages",
-        "line": 80,
+        "line": 87,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -200194,6 +200434,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
           "e2e/training-poker-academy.spec.ts",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
@@ -200203,7 +200444,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "resolveLessonReaderPage",
-        "line": 103,
+        "line": 109,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -200216,9 +200457,40 @@
         ]
       },
       {
+        "file": "src/components/training/academy/lessonReaderPages.mjs",
+        "name": "readerPageNarration",
+        "line": 122,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
+          "src/components/training/academy/LessonCanvas.jsx"
+        ]
+      },
+      {
         "file": "src/components/training/academy/useLessonReaderProgress.js",
         "name": "useLessonReaderProgress",
         "line": 9,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/academy/LessonCanvas.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/useReaderTextFit.js",
+        "name": "useReaderTextFit",
+        "line": 5,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -201370,7 +201642,7 @@
       {
         "file": "src/content/academy/lingo.js",
         "name": "getLingoByTerm",
-        "line": 1228,
+        "line": 1244,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -201386,7 +201658,7 @@
       {
         "file": "src/content/academy/lingoBilingual.js",
         "name": "getBilingualLingo",
-        "line": 450,
+        "line": 520,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -201395,6 +201667,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
           "src/components/training/academy/LingoEncyclopediaModal.jsx"
         ]
       },
@@ -201467,6 +201740,21 @@
         ]
       },
       {
+        "file": "src/content/academy/readerIntroIllustrations.mjs",
+        "name": "introIllustration",
+        "line": 86,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/academy/lessonReaderPages.mjs"
+        ]
+      },
+      {
         "file": "src/content/academy/transferExamples.js",
         "name": "getTransferExample",
         "line": 605,
@@ -201479,11 +201767,29 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-hand-accuracy.test.mjs",
+          "__tests__/academy-reader-coverage.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/AcademyTransferCheck.jsx",
           "src/components/training/academy/lessonReaderPages.mjs"
+        ]
+      },
+      {
+        "file": "src/content/academy/transferExamples.js",
+        "name": "orderedPracticeOptions",
+        "line": 611,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
+          "src/components/training/academy/AcademyTransferCheck.jsx",
+          "src/components/training/academy/LessonCanvas.jsx"
         ]
       },
       {
@@ -203349,6 +203655,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/academy-hand-accuracy.test.mjs",
+          "__tests__/academy-reader-coverage.test.mjs",
           "src/components/training/academy/CheatSheetDrawer.jsx",
           "src/components/training/academy/CheatSheetEquityTab.jsx",
           "src/components/training/academy/labs/feltLabHands.js",
@@ -203542,25 +203849,8 @@
       },
       {
         "file": "src/lib/academy/videoProgress.js",
-        "name": "buildSpanishVttBlobUrl",
-        "line": 145,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "src/components/training/academy/AcademyInlineVideoButton.jsx",
-          "src/components/training/academy/AcademyVideoLibrarySection.jsx",
-          "src/components/training/academy/AcademyWorkedExample.jsx"
-        ]
-      },
-      {
-        "file": "src/lib/academy/videoProgress.js",
         "name": "loadSpanishCaptionEntry",
-        "line": 160,
+        "line": 115,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205265,7 +205555,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyJsonLd",
-        "line": 429,
+        "line": 430,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205281,7 +205571,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyCourseSeoBundle",
-        "line": 565,
+        "line": 566,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205297,7 +205587,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildFeltLabJsonLd",
-        "line": 759,
+        "line": 760,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205313,7 +205603,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyLingoJsonLd",
-        "line": 872,
+        "line": 873,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205329,7 +205619,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyLingoMarkdown",
-        "line": 956,
+        "line": 957,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205345,7 +205635,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 991,
+        "line": 992,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205360,7 +205650,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 1062,
+        "line": 1063,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -205375,7 +205665,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 1081,
+        "line": 1082,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -211993,7 +212283,7 @@
       {
         "file": "src/components/training/academy/AcademyCurriculumSearch.jsx",
         "kind": "PLACEHOLDER",
-        "line": 148,
+        "line": 145,
         "excerpt": "placeholder=\"Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -212105,7 +212395,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1614,
+        "line": 1606,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -212114,7 +212404,7 @@
       {
         "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
         "kind": "FALLBACK",
-        "line": 285,
+        "line": 274,
         "excerpt": "// Non-blocking cloud sync fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -212124,7 +212414,7 @@
       {
         "file": "src/components/training/academy/LingoEncyclopediaModal.jsx",
         "kind": "PLACEHOLDER",
-        "line": 639,
+        "line": 628,
         "excerpt": "placeholder=\"Search A Term, Such As Flop Or Call\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -218830,7 +219120,7 @@
       {
         "file": "src/components/training/academy/AcademyInlineVideoButton.jsx",
         "name": "AcademyInlineVideoButton",
-        "line": 19,
+        "line": 18,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -218894,7 +219184,7 @@
       {
         "file": "src/components/training/academy/AcademyVideoLibrarySection.jsx",
         "name": "AcademyVideoLibrarySection",
-        "line": 196,
+        "line": 181,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -218909,7 +219199,7 @@
       {
         "file": "src/components/training/academy/AcademyWorkedExample.jsx",
         "name": "AcademyWorkedExample",
-        "line": 220,
+        "line": 205,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -218939,7 +219229,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "name": "LessonCanvas",
-        "line": 363,
+        "line": 365,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -219334,7 +219624,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "buildLessonReaderPages",
-        "line": 80,
+        "line": 87,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -219343,6 +219633,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
           "e2e/training-poker-academy.spec.ts",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
@@ -219352,7 +219643,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "resolveLessonReaderPage",
-        "line": 103,
+        "line": 109,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -219365,9 +219656,40 @@
         ]
       },
       {
+        "file": "src/components/training/academy/lessonReaderPages.mjs",
+        "name": "readerPageNarration",
+        "line": 122,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
+          "src/components/training/academy/LessonCanvas.jsx"
+        ]
+      },
+      {
         "file": "src/components/training/academy/useLessonReaderProgress.js",
         "name": "useLessonReaderProgress",
         "line": 9,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/academy/LessonCanvas.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/useReaderTextFit.js",
+        "name": "useReaderTextFit",
+        "line": 5,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -220519,7 +220841,7 @@
       {
         "file": "src/content/academy/lingo.js",
         "name": "getLingoByTerm",
-        "line": 1228,
+        "line": 1244,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -220535,7 +220857,7 @@
       {
         "file": "src/content/academy/lingoBilingual.js",
         "name": "getBilingualLingo",
-        "line": 450,
+        "line": 520,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -220544,6 +220866,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
           "src/components/training/academy/LingoEncyclopediaModal.jsx"
         ]
       },
@@ -220616,6 +220939,21 @@
         ]
       },
       {
+        "file": "src/content/academy/readerIntroIllustrations.mjs",
+        "name": "introIllustration",
+        "line": 86,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/academy/lessonReaderPages.mjs"
+        ]
+      },
+      {
         "file": "src/content/academy/transferExamples.js",
         "name": "getTransferExample",
         "line": 605,
@@ -220628,11 +220966,29 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-hand-accuracy.test.mjs",
+          "__tests__/academy-reader-coverage.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/AcademyTransferCheck.jsx",
           "src/components/training/academy/lessonReaderPages.mjs"
+        ]
+      },
+      {
+        "file": "src/content/academy/transferExamples.js",
+        "name": "orderedPracticeOptions",
+        "line": 611,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-reader-coverage.test.mjs",
+          "src/components/training/academy/AcademyTransferCheck.jsx",
+          "src/components/training/academy/LessonCanvas.jsx"
         ]
       },
       {
@@ -222498,6 +222854,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/academy-hand-accuracy.test.mjs",
+          "__tests__/academy-reader-coverage.test.mjs",
           "src/components/training/academy/CheatSheetDrawer.jsx",
           "src/components/training/academy/CheatSheetEquityTab.jsx",
           "src/components/training/academy/labs/feltLabHands.js",
@@ -222691,25 +223048,8 @@
       },
       {
         "file": "src/lib/academy/videoProgress.js",
-        "name": "buildSpanishVttBlobUrl",
-        "line": 145,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "src/components/training/academy/AcademyInlineVideoButton.jsx",
-          "src/components/training/academy/AcademyVideoLibrarySection.jsx",
-          "src/components/training/academy/AcademyWorkedExample.jsx"
-        ]
-      },
-      {
-        "file": "src/lib/academy/videoProgress.js",
         "name": "loadSpanishCaptionEntry",
-        "line": 160,
+        "line": 115,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224414,7 +224754,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyJsonLd",
-        "line": 429,
+        "line": 430,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224430,7 +224770,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyCourseSeoBundle",
-        "line": 565,
+        "line": 566,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224446,7 +224786,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildFeltLabJsonLd",
-        "line": 759,
+        "line": 760,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224462,7 +224802,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "buildPokerAcademyLingoJsonLd",
-        "line": 872,
+        "line": 873,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224478,7 +224818,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyLingoMarkdown",
-        "line": 956,
+        "line": 957,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224494,7 +224834,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyMarkdown",
-        "line": 991,
+        "line": 992,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224509,7 +224849,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyFeltLabMarkdown",
-        "line": 1062,
+        "line": 1063,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224524,7 +224864,7 @@
       {
         "file": "src/lib/seo/pokerAcademySeo.mjs",
         "name": "renderPokerAcademyCourseMarkdown",
-        "line": 1081,
+        "line": 1082,
         "references": 1,
         "exported": true,
         "defaultExport": false,
