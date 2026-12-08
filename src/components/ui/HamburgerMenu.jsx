@@ -22,6 +22,7 @@ import { X, Search, ChevronRight, ChevronDown, Star, Clock, WifiOff, Pencil, Men
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser, clearAuth } from '../../lib/authUtils';
+import { clearAccountCaches } from '../../lib/accountState.mjs';
 import { T } from '../sandbox/paTokens';
 import { homeGamePageUrl } from '../../lib/home-games/urls';
 import { getWorldMenuStyleVariables, resolveWorldMenu } from '../../config/worldMenuNavigation';
@@ -402,11 +403,27 @@ function HamburgerMenuContent({
     } finally {
       // Runs whether or not the server round-trip worked. Order matters:
       // clearAuth(true) first so the backup is gone before anything can read it.
+      // It also puts this account's own state away (the assistant thread,
+      // recent Diamond recipients, the request cache and the rest of
+      // src/lib/accountState.mjs), so the next person on a shared device is
+      // not shown it.
       try { clearAuth(true); } catch (_) {}
       ['sp-social-user', 'sp-vip-status', 'smarter-poker-auth', 'sp-cached-header-user',
         'sp-cached-settings-profile', 'sp-notif-count'].forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
       });
+      // Cache Storage, IndexedDB and realtime channels are cleared before the
+      // page is replaced, with a short ceiling so a slow browser cannot hold
+      // the sign-out.
+      try {
+        const { supabase } = await import('../../lib/supabase');
+        await Promise.race([
+          clearAccountCaches({ supabase }),
+          new Promise((resolve) => setTimeout(resolve, 1500)),
+        ]);
+      } catch (_) {
+        /* never block sign-out on a cleanup helper */
+      }
       // `/` is the public landing page (pages/index.js — no auth guard), so this
       // is a real destination, not a bounce. window.top throws a SecurityError
       // inside a cross-origin iframe.

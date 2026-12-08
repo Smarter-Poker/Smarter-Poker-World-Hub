@@ -15,6 +15,7 @@
 
 import { useState, useEffect } from 'react';
 import { resolveAnonKey, anonKeyWarning } from './supabaseKeys';
+import { accountOwner, clearAccountCaches, clearAccountStorage, sessionUserId } from './accountState.mjs';
 import {
     boundedTrainingFetch,
     isBoundedTrainingApiUrl,
@@ -233,6 +234,9 @@ export function hasSessionBackup(): boolean {
  */
 export function clearAuth(force = false) {
     if (typeof window === 'undefined') return;
+    // Whose state this is, read before the session below is removed.
+    let accountOwnerBefore = null;
+    try { accountOwnerBefore = accountOwner() || sessionUserId(); } catch (_) { accountOwnerBefore = null; }
 
     try {
         // Create backup BEFORE clearing (unless force=true sovereign logout)
@@ -251,6 +255,12 @@ export function clearAuth(force = false) {
         sbKeys.forEach(k => localStorage.removeItem(k));
     } catch (e) {
         console.warn('[authUtils] Error clearing auth:', e);
+    }
+    // A user-initiated sign-out also puts the account's own state away, so
+    // the next person on this device is not shown it (src/lib/accountState.mjs).
+    if (force && accountOwnerBefore) {
+        try { clearAccountStorage({ ownerId: accountOwnerBefore }); } catch (_) { /* never block sign-out */ }
+        try { void clearAccountCaches({}); } catch (_) { /* never block sign-out */ }
     }
 }
 
