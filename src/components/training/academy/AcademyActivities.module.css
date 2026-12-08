@@ -1,4 +1,5 @@
 .page {
+  composes: readable from './AcademyMobileType.module.css';
   display: grid;
   gap: clamp(12px, 2vw, 20px);
   min-width: 0;
@@ -7,6 +8,7 @@
   overflow-wrap: anywhere;
 }
 
+.resultPage { composes: legacyText from './AcademyMobileType.module.css'; }
 .page > *, .page :global(.sd-panel) { min-width: 0; }
 
 .page :is(h2, h3) { font-family: var(--sd-type); }
@@ -29,6 +31,7 @@
 .levels small { color: var(--sd-ice); }
 .answered { position: absolute; inset: auto 4px 4px auto; color: var(--sd-ice); }
 
+.verificationQr { display: block; }
 .destination { position: relative; }
 .destination a::after { content: ''; position: absolute; inset: 0; }
 .destination:focus-within { outline: 2px solid var(--sd-ice); outline-offset: 2px; }
@@ -37,3 +40,13 @@
 .review[open] > * + * { margin-block-start: 12px; }
 
 .examAnswer[aria-pressed='true'] { border-color: #7cdeff; background: #164367; box-shadow: inset 0 0 0 1px #63ccff; }
+
+@media screen and (max-width: 768px) {
+  .page { padding-inline: clamp(4px, 1.6vw, 12px); }
+  .verificationQr { width: min(57vw, 15rem); height: auto; max-width: 100%; }
+  .page .status p, .review > summary, .guided > summary { font-size: var(--academy-phone-body); }
+  .guided > summary span, .levels small { font-size: var(--academy-phone-label); }
+  .examAnswer { font-size: var(--academy-phone-body); }
+  .page :global(.sd-button) { white-space: normal; overflow-wrap: break-word; }
+  .page :global(.sd-panel) :is(p, label) { line-height: 1.48; }
+}

@@ -1,3 +1,4 @@
+.landing { composes: readable from './AcademyMobileType.module.css'; }
 .landing.landing {
   gap: clamp(10px, 1.7vw, 20px);
 }
@@ -147,22 +148,46 @@
 .landing .overview ol.chapters li button[type='button']:focus-visible {
   border-color: #a1e5ff !important;
 }
-@media (max-width: 600px) {
-  .resume h2 { font-size: clamp(1.7rem, 7.4vw, 1.9rem) !important; }
-  .overview h2 { font-size: clamp(1.35rem, 6.2vw, 1.6rem) !important; }
-  .sample h2 { font-size: clamp(1.4rem, 6.5vw, 1.7rem) !important; }
-  .sampleAction a { font-family: var(--font-inter, Inter), system-ui, sans-serif; }
-}
-
 /* Keep the Academy's approved wide display type above the Training theme. */
 .landing .resume h2, .landing .overview h2, .landing .sample h2 {
   --sd-type: var(--font-inter, Inter), system-ui, sans-serif;
   font-family: var(--sd-type);
 }
-@media (max-width: 600px) {
-  .chapters button { padding-inline: clamp(7px, 2vw, 12px); gap: 5px; }
-  .chapters strong { font-size: clamp(.94rem, 4.6vw, 1.08rem); }
-  .chapters span { font-size: clamp(.76rem, 3.45vw, .86rem); }
+@media screen and (max-width: 768px) {
+  /* The global dock already reserves its full height below the Academy. */
+  .landing.landing {
+    padding-inline: clamp(4px, 1.6vw, 12px);
+    padding-bottom: clamp(12px, 3vw, 20px);
+  }
+  .resume, .overview, .sample, .practice, .directory, .tabLinks {
+    padding: clamp(10px, 3vw, 20px);
+  }
+  .landing .resume h2 { font-size: clamp(2rem, 8.7vw, 2.8rem) !important; }
+  .landing :is(.overview, .sample, .practice, .directory) h2 { font-size: var(--academy-phone-title) !important; }
+  .landing :is(.kicker, .chapterLabel, .location, .hint, .courseLessons small) {
+    font-size: var(--academy-phone-label);
+  }
+  .landing .start.start {
+    min-height: 52px;
+    font-size: clamp(1.2rem, 5.5vw, 1.5rem);
+    white-space: normal;
+    text-align: center;
+  }
+  .landing :is(.jump button, .jump input, .sampleAction a, .tabLinks a, .courseLessons summary) {
+    font-size: var(--academy-phone-body);
+  }
+  .chapters button {
+    min-height: 58px;
+    padding: 7px clamp(6px, 2vw, 12px);
+  }
+  .chapters strong { font-size: var(--academy-phone-body); line-height: 1.2; }
+  .chapters span { font-size: var(--academy-phone-label); }
+  .directory :is(small, summary) { font-size: var(--academy-phone-label); }
+  .studyProgress :is(label, strong), .courseLessons li :is(a, [aria-disabled='true']) { font-size: var(--academy-phone-body); }
+  .landing .sample { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .sampleCards { width: clamp(8rem, 46vw, 13.5rem); }
+  .sampleAction { width: 100%; }
+  .sampleAction a { white-space: normal; }
 }
 
 .courseLessons [aria-disabled='true'] { color: var(--sd-silver); }

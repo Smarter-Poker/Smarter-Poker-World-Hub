@@ -96,3 +96,20 @@ main:has(> .banner.banner) {
 @media print {
   .banner.banner, .menu, .contextTitle { display: none; }
 }
+
+@media screen and (max-width: 768px) {
+  .banner .copy { max-width: 63%; }
+  .banner .seal { width: clamp(2.7rem, 13vw, 4rem); }
+  :global(#main) > .banner .brand { font-size: clamp(2.1rem, 10.5vw, 3rem) !important; }
+  .banner .counts { font-size: clamp(1rem, 4.35vw, 1.2rem); line-height: 1.25; }
+  /* Keep whole tab labels readable when the system font is enlarged. */
+  .menu { display: flex; flex-wrap: wrap; }
+  .menu a {
+    flex: 1 0 auto;
+    min-height: 48px;
+    font-size: clamp(1rem, 4.3vw, 1.25rem);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .contextTitle { font-size: clamp(1.8rem, 7.4vw, 2.4rem); }
+}

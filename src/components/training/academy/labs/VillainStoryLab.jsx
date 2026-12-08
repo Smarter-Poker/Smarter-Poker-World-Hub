@@ -804,7 +804,7 @@ export default function VillainStoryLab({
               <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}>
                 Does Villain Story Make Sense? 3-Street Range-Narrowing Lab
               </h3>
-              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#94A3B8' }}>
+              <p style={{ margin: '2px 0 0', fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
                 Connect Preflop, Flop, Turn, And River To Catch Busted Draws, Respect Value Stories, And Punish Capped Ranges.
               </p>
             </div>
@@ -820,7 +820,7 @@ export default function VillainStoryLab({
                 borderRadius: 6,
                 background: '#111A2E',
                 border: '1px solid #283654',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 color: '#CBD5E1',
               }}
@@ -837,7 +837,7 @@ export default function VillainStoryLab({
                 borderRadius: 6,
                 background: '#111A2E',
                 border: '1px solid #283654',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 color: '#CBD5E1',
               }}
@@ -876,7 +876,7 @@ export default function VillainStoryLab({
                 borderRadius: 8,
                 background: 'rgba(0, 212, 255, 0.1)',
                 border: '1px solid rgba(0, 212, 255, 0.35)',
-                fontSize: 13,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 color: '#E0F2FE',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -891,7 +891,7 @@ export default function VillainStoryLab({
               </span>
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   padding: '3px 8px',
                   borderRadius: 4,
@@ -927,7 +927,7 @@ export default function VillainStoryLab({
               >
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 10px',
                     borderRadius: 6,
@@ -982,7 +982,7 @@ export default function VillainStoryLab({
                             : '1px solid rgba(148, 163, 184, 0.28)',
                           background: isCurrent ? 'rgba(0, 212, 255, 0.22)' : 'rgba(6, 16, 31, 0.84)',
                           color: isCurrent ? '#FFFFFF' : '#CBD5E1',
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail, 1rem)',
                           fontWeight: 800,
                           cursor: 'pointer',
                         }}
@@ -1025,7 +1025,7 @@ export default function VillainStoryLab({
                   borderRadius: 8,
                   background: 'rgba(6, 16, 31, 0.88)',
                   border: '1px solid rgba(0, 212, 255, 0.32)',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   color: '#F8FAFC',
                   lineHeight: 1.5,
                   display: 'flex',
@@ -1050,7 +1050,7 @@ export default function VillainStoryLab({
                       border: '1px solid #00D4FF',
                       background: 'linear-gradient(135deg, #00D4FF 0%, #0284C7 100%)',
                       color: '#04131C',
-                      fontSize: 13,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       fontWeight: 800,
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -1088,11 +1088,11 @@ export default function VillainStoryLab({
               >
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                   <Layers size={15} color="#00D4FF" aria-hidden="true" />
-                  <strong style={{ fontSize: 13.5, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Live Villain Range Funnel ({spot.villainPos})
                   </strong>
                 </div>
-                <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', fontWeight: 700 }}>
                   Tap Any Street Row To Replay Board &amp; Narrowing
                 </span>
               </div>
@@ -1132,10 +1132,10 @@ export default function VillainStoryLab({
                           gap: 6,
                         }}
                       >
-                        <strong style={{ fontSize: 12.5, color: isActive ? '#FFFFFF' : '#E2E8F0' }}>
+                        <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: isActive ? '#FFFFFF' : '#E2E8F0' }}>
                           {st.funnelLabel}
                         </strong>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
+                        <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#38BDF8' }}>
                           Pot: {st.potText}
                         </span>
                       </div>
@@ -1175,7 +1175,7 @@ export default function VillainStoryLab({
                               background: '#040D18',
                               border: '1px solid rgba(148, 163, 184, 0.22)',
                               color: '#CBD5E1',
-                              fontSize: 12,
+                              fontSize: 'var(--academy-detail, 1rem)',
                               fontWeight: 600,
                             }}
                           >
@@ -1200,11 +1200,11 @@ export default function VillainStoryLab({
                   gap: 8,
                 }}
               >
-                <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
+                <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC' }}>
                   Final River Verdict: Does Villain 3-Street Story Hold Up?
                 </div>
                 {activeStreetIdx < 3 && choiceId === null && (
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>
+                  <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#38BDF8' }}>
                     Step {activeStreetIdx + 1} Of 4 · Reveal All Streets To Lock Your River Read
                   </span>
                 )}
@@ -1221,7 +1221,7 @@ export default function VillainStoryLab({
                     border: '1px solid rgba(0, 212, 255, 0.55)',
                     background: 'rgba(0, 212, 255, 0.14)',
                     color: '#00D4FF',
-                    fontSize: 14,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -1276,11 +1276,11 @@ export default function VillainStoryLab({
                       }}
                     >
                       <div style={{ display: 'grid', gap: 2 }}>
-                        <span style={{ fontSize: 14, fontWeight: 800 }}>
-                          <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 8 }}>[{idx + 1}]</span>
+                        <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800 }}>
+                          <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                           {opt.label}
                         </span>
-                        <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 500 }}>
+                        <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', fontWeight: 500 }}>
                           {opt.shortHint}
                         </span>
                       </div>
@@ -1305,7 +1305,7 @@ export default function VillainStoryLab({
                     background: '#06101F',
                     border: '1px solid rgba(148, 163, 184, 0.28)',
                     color: '#94A3B8',
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                   }}
                 >
@@ -1342,7 +1342,7 @@ export default function VillainStoryLab({
                   )}
                   <strong
                     style={{
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       color: choiceId === spot.correctId ? '#86EFAC' : '#FCA5A5',
                     }}
                   >
@@ -1352,7 +1352,7 @@ export default function VillainStoryLab({
                   </strong>
                 </div>
 
-                <div style={{ fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.55 }}>
+                <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#E2E8F0', lineHeight: 1.55 }}>
                   <InlineLingoHighlighter text={spot.explanation} maxHighlights={4} />
                 </div>
 
@@ -1362,7 +1362,7 @@ export default function VillainStoryLab({
                     borderRadius: 6,
                     background: '#06101F',
                     border: '1px solid rgba(0, 212, 255, 0.3)',
-                    fontSize: 12.5,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     color: '#BAE6FD',
                     display: 'flex',
                     alignItems: 'center',
@@ -1387,7 +1387,7 @@ export default function VillainStoryLab({
                       border: 'none',
                       background: '#00D4FF',
                       color: '#06101F',
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       fontWeight: 900,
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -1425,7 +1425,7 @@ export default function VillainStoryLab({
             <h4 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}>
               3-Street Hand-Reading Lab Complete!
             </h4>
-            <p style={{ margin: 0, fontSize: 14, color: '#CBD5E1', lineHeight: 1.55 }}>
+            <p style={{ margin: 0, fontSize: 'var(--academy-copy, 1.125rem)', color: '#CBD5E1', lineHeight: 1.55 }}>
               You Scored <strong style={{ color: '#4ADE80' }}>{score} / {VILLAIN_STORY_SPOTS.length} ({accuracyPct}%)</strong> With A Best Streak Of <strong style={{ color: '#00D4FF' }}>{bestStreak}</strong>.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
@@ -1439,7 +1439,7 @@ export default function VillainStoryLab({
                   border: '1px solid rgba(0, 212, 255, 0.45)',
                   background: 'rgba(0, 212, 255, 0.16)',
                   color: '#E0F2FE',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -1458,7 +1458,7 @@ export default function VillainStoryLab({
                   borderRadius: 6,
                   background: '#4ADE80',
                   color: '#06101F',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 900,
                   textDecoration: 'none',
                   display: 'inline-flex',

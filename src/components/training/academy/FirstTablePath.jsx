@@ -41,7 +41,7 @@ export default function FirstTablePath({ confirmedLessons, signedIn, courseOrder
         </summary>
         <div className={styles.firstTableDetails}>
           <h2 id="first-table-heading">Five Skills For Your First Table</h2>
-          <p data-preserve-case="true">{finished
+          <p>{finished
             ? 'You completed all five lessons. Try a hand in free play, or revisit a skill below.'
             : 'Each skill opens for review when you complete its lesson in the course.'}</p>
           <ol>

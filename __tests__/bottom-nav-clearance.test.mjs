@@ -255,7 +255,7 @@ test('the app shell resolves a world footer, one spacer, and the Club Arena boun
   assert.equal((app.match(/<BottomNavSpacer\b/g) || []).length, 1);
   assert.match(app, /resolveWorldFooter\(resolvedPath\)/);
   assert.match(app, /const routeWorldFooterConfig = isClubArenaRoute \? null : resolveWorldFooter\(resolvedPath\)/);
-  assert.match(app, /const worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| null/);
+  assert.match(app, /const worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| \(isStandaloneAcademyPage\(resolvedPath\) \? 'training' : null\)/);
   assert.match(app, /const bottomNavConfig = suppressWorldFooterOnMarketplaceStore[\s\S]*?routeWorldFooterConfig \|\| \(bottomNavRouteConfig \? getFallbackFooter\(\) : null\)/);
   assert.match(app, /config=\{bottomNavConfig\}/);
   assert.match(resolver, /path === '\/hub\/club-arena'/);

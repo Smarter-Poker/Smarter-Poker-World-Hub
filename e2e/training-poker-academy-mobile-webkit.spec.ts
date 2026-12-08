@@ -53,6 +53,7 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
   test('2. Course Player renders with zero overflow & zero page errors on iPhone WebKit', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -64,11 +65,37 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
 
     const reader = page.locator('article[data-academy-reader]');
     const pager = reader.getByRole('navigation', { name: 'Lesson pages' });
-    await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
+    const title = reader.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText('Meet The Cards', { useInnerText: true });
+    const copy = reader.locator('h1 + p');
+    const bodySize = () => copy.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(await bodySize()).toBeGreaterThanOrEqual(22);
+    expect(await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(36);
+    const ace = reader.getByRole('img', { name: /^ace of hearts$/i });
+    expect((await ace.boundingBox())?.width).toBeGreaterThanOrEqual(170);
+    const next = pager.getByRole('button', { name: 'Next', exact: true });
+    const nextBounds = await next.boundingBox();
+    expect(nextBounds?.height).toBeGreaterThanOrEqual(48);
+    expect(nextBounds && nextBounds.y + nextBounds.height).toBeGreaterThanOrEqual(844 * .9);
+    await expect(next).toBeInViewport();
     await expect(pager.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
     await pager.getByRole('button', { name: 'Next' }).tap();
-    await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/the four suits/i);
+    await expect(title).toHaveText(/the four suits/i);
+    const suits = reader.getByRole('img', { name: /^ace of/i });
+    await expect(suits).toHaveCount(4);
+    for (const suit of await suits.all()) {
+      const bounds = await suit.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(90);
+      expect(bounds && bounds.height / bounds.width).toBeCloseTo(1.4, 1);
+    }
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    const regularSize = await bodySize();
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    expect(await bodySize()).toBeGreaterThan(regularSize);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+    await pager.getByRole('button', { name: 'Previous' }).scrollIntoViewIfNeeded();
     await pager.getByRole('button', { name: 'Previous' }).tap();
     await expect(reader.getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
     await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();

@@ -161,14 +161,14 @@ export const PHASE_3_LESSONS = Object.freeze({
       'When glancing at any preflop range chart, look at the bottom-most pocket pair, the lowest suited Ace, and the cutoff offsuit Broadway first - those three anchor points let you reconstruct the entire range from memory.',
     lingoSlugs: ['combo', 'range', 'vpip'],
     quickCheck: {
-      prompt: 'What does the s in AKs tell you?',
+      prompt: 'What does the last letter in AKs tell you?',
       options: [
         'The ace and king form a pair.',
         'The two cards have different suits.',
         'The ace and king share a suit.',
       ],
       answerIndex: 2,
-      feedback: 'The s means suited. An ace and king of different suits appear in the AKo square.',
+      feedback: 'AKs means the ace and king share a suit. An ace and king of different suits appear in the AKo square.',
     },
   },
 

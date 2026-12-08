@@ -185,7 +185,7 @@ import { WorldThemeProvider } from '../src/components/WorldThemeProvider';
 import { ProactiveHelp } from '../src/world/components/Geeves/ProactiveHelp';
 import { useJarvis } from '../src/world/components/Jarvis/useJarvis';
 import { ToastProvider } from '../src/components/club-arena/ToastProvider';
-import { WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
+import { isStandaloneAcademyPage, WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
 import { installLastRouteRecorder } from '../src/lib/resumeRoute';
 import {
   advanceScrollLockGeneration,
@@ -1074,7 +1074,7 @@ export default function App({ Component, pageProps }) {
   // independent from footer rendering so Title Case and banned-long-bar
   // normalization remain active on those routes.
   const routeWorldFooterConfig = isClubArenaRoute ? null : resolveWorldFooter(resolvedPath);
-  const worldCopyWorldId = routeWorldFooterConfig?.id || null;
+  const worldCopyWorldId = routeWorldFooterConfig?.id || (isStandaloneAcademyPage(resolvedPath) ? 'training' : null);
   const bottomNavConfig = suppressWorldFooterOnMarketplaceStore
     ? null
     : routeWorldFooterConfig || (bottomNavRouteConfig ? getFallbackFooter() : null);

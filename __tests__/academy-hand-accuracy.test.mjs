@@ -5,6 +5,7 @@ import { parse } from '@babel/parser';
 import babelTraverse from '@babel/traverse';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { ALL_ACADEMY_QUESTIONS } from '../src/content/academy/questionBank.server.js';
+import { getLingoByTerm } from '../src/content/academy/lingo.js';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { CURATED_HANDS } from '../src/components/training/academy/labs/feltLabHands.js';
 import { evaluateBestHand, evaluateFiveCards, resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
@@ -42,6 +43,29 @@ function checkDeal(id, ...groups) {
   assert.ok(cards.every(c => /^[2-9TJQKA][cdhs]$/.test(c)), id + ' has an invalid card');
   assert.equal(new Set(cards).size, cards.length, id + ' deals the same physical card twice');
 }
+
+test('suited and offsuit keep their lowercase hand suffix in lessons, transfers and glossary searches', () => {
+  const shorthand = ALL_LESSON_CONTENT['lesson-2-1-1'];
+  const chart = ALL_LESSON_CONTENT['lesson-3-1-1'];
+  for (const [text, hands] of [
+    [shorthand.summary, ['AKs', 'AKo']],
+    [shorthand.quickCheck.prompt, ['KQs']],
+    [shorthand.quickCheck.feedback, ['KQs', 'KQo']],
+    [chart.quickCheck.prompt, ['AKs']],
+    [chart.quickCheck.feedback, ['AKs', 'AKo']],
+    [getTransferExample(shorthand.id).explanation, ['JTo', 'JTs']],
+    [getTransferExample(chart.id).explanation, ['AQo']],
+  ]) {
+    for (const hand of hands) assert.ok(text.includes(hand), hand);
+    assert.doesNotMatch(text, /(?:^|\s)[so](?=[\s.,!?]|$)/u);
+  }
+  assert.equal(getLingoByTerm('Suited (s)').term, 'Suited (AKs)');
+  assert.equal(getLingoByTerm('Offsuit (o)').term, 'Offsuit (AKo)');
+  for (const lang of ['', '.es']) {
+    const cue = readFileSync(new URL('../public/academy/clips/table-talk-decoded' + lang + '.vtt', import.meta.url), 'utf8');
+    assert.match(cue, /“s”[\s\S]+“o”/u);
+  }
+});
 
 test('every authored lesson and graded question leads to a fresh practice example for its review lesson', () => {
   const prompts = new Set();

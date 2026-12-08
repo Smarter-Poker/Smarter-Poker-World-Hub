@@ -14,6 +14,11 @@ test('Felt Lab keeps table play primary and guided practice discoverable on a ph
   const primaryAction = page.locator('.sp-fl-action-btn').first();
   await expect(primaryAction).toBeVisible();
   await expect(primaryAction).toBeEnabled();
+  const decisionCopy = page.locator('.sp-fl-decisions p').first();
+  expect(await decisionCopy.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18);
+  const dealtCard = page.locator('[data-arena-table] [aria-label^="Hero Card "] [data-arena-card]').first();
+  await expect(dealtCard).toBeVisible();
+  await expect.poll(async () => (await dealtCard.boundingBox())?.width || 0).toBeGreaterThanOrEqual(53);
 
   const guided = page.locator('details.guided-practice-option');
   await expect(guided.getByText('Want a guided hand?', { exact: false })).toBeVisible();

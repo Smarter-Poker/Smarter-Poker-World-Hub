@@ -10,6 +10,7 @@
  * ===========================================================================
  */
 
+import AcademyCopy from './AcademyCopy';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -669,7 +670,7 @@ export function InlineTableTalkTranslator() {
               {activeEntry.category}
             </span>
           </div>
-          <div style={{ fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.6 }}>{activeEntry.shortDef}</div>
+          <div style={{ fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.6 }}><AcademyCopy text={activeEntry.shortDef} /></div>
           {activeEntry.example && (
             <div style={{ fontSize: 13, color: '#94A3B8', lineHeight: 1.55 }}>
               <strong style={{ color: '#CBD5E1' }}>Table Example:</strong> {activeEntry.example}

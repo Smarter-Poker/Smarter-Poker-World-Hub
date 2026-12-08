@@ -18,6 +18,7 @@
 .home { color: #e6f4fc; font-size: 1rem; font-weight: 750; }
 .toggle { color: #a8d6ef; background: transparent; border: 0; font: inherit; cursor: pointer; }
 .dialog {
+  composes: readable legacyText from './AcademyMobileType.module.css';
   box-sizing: border-box;
   width: min(93vw, 520px);
   max-height: 85dvh;
@@ -37,3 +38,9 @@
 .tools { display: grid; gap: 14px; padding: 12px; min-width: 0; }
 .tools > * { min-width: 0; }
 .tools nav, .tools details, .tools section { max-width: 100%; }
+
+@media (max-width: 768px) {
+  .bar { flex-wrap: wrap; }
+  .bar :is(.home, .toggle[aria-haspopup][aria-controls]) { font-size: clamp(1.04rem, 4.5vw, 1.3rem); min-height: 3rem; gap: 4px; padding-inline: 4px; }
+  .home svg, .toggle svg { flex: none; width: 1.1em; height: 1.1em; }
+}

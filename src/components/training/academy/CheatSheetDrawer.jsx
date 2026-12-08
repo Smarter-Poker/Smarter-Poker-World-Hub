@@ -17,6 +17,7 @@
  * ===========================================================================
  */
 
+import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
 import styles from './AcademyCourse.module.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -694,7 +695,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
 
   const drawerNode = (
     <div
-      className="sp-cheat-sheet-backdrop"
+      className={`sp-cheat-sheet-backdrop ${WORLD_COPY_SCOPE_CLASS}`}
       role="presentation"
       style={{
         position: 'fixed',
@@ -938,7 +939,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   {lessonNotes.slice(0, 8).map((note) => (
                     <div key={`ps-note-${note.id}`} style={{ borderBottom: '1px dotted #CBD5E1', paddingBottom: 4 }}>
                       <strong>{note.headline || 'Academy Lesson'}</strong>
-                      <div>{note.text}</div>
+                      <div data-user-content="true">{note.text}</div>
                     </div>
                   ))}
                 </div>
@@ -1882,7 +1883,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                               <span>Delete</span>
                             </button>
                           </div>
-                          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{note.text}</div>
+                          <div data-user-content="true" style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{note.text}</div>
                         </div>
                       ))}
                     </div>

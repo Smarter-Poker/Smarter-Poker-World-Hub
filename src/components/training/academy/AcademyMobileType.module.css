@@ -1,0 +1,33 @@
+/* Scope the phone type scale to Academy pages and their portaled dialogs. */
+@media screen and (max-width: 768px) {
+  .readable {
+    --academy-phone-body: clamp(1.125rem, 5vw, 1.375rem);
+    --academy-phone-label: clamp(1rem, 4.3vw, 1.125rem);
+    --academy-phone-title: clamp(1.65rem, 7.2vw, 2.25rem);
+    font-size: var(--academy-phone-body);
+    line-height: 1.45;
+  }
+  .readable :where(p, li) { line-height: 1.48; }
+  .readable :where(small) { font-size: var(--academy-phone-label); }
+  /* Only the older study panels, certificate and quiz summaries use these
+     inline pixel sizes. Match their exact values in SSR and browser markup;
+     keep game diagrams, card faces and their numeric annotations untouched. */
+  .legacyText :is(p, div, span, strong, label, button, a, li, th, td, input, select, textarea):is(
+    [style*='font-size:12px'], [style*='font-size: 12px'],
+    [style*='font-size:12.5px'], [style*='font-size: 12.5px'],
+    [style*='font-size:13px'], [style*='font-size: 13px'],
+    [style*='font-size:13.5px'], [style*='font-size: 13.5px'],
+    [style*='font-size:14px'], [style*='font-size: 14px'],
+    [style*='font-size:14.5px'], [style*='font-size: 14.5px'],
+    [style*='font-size:15px'], [style*='font-size: 15px'],
+    [style*='font-size:15.5px'], [style*='font-size: 15.5px']
+  ):not([role='img'], [data-arena-card], [data-deck-style], :where(svg, [role='img'], [data-arena-table], [data-arena-card], [data-deck-style]) *) {
+    font-size: var(--academy-phone-body) !important;
+  }
+  .legacyText :is(h2, h3)[style*='font-size'] {
+    font-size: var(--academy-phone-title) !important;
+    line-height: 1.18;
+  }
+  .readable :is(p, h2, h3, label, summary, button) { overflow-wrap: break-word; }
+  .readable :is(button, a):has(> svg) > svg { flex-shrink: 0; }
+}

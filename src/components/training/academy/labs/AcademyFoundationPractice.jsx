@@ -58,7 +58,7 @@ export default function AcademyFoundationPractice() {
           <p className="eyebrow">{id === 'fold' && replay && answer === 'fold' ? 'Possible River After A Fold' :
             ({0: 'Before The Flop', 3: 'Flop', 4: 'Turn', 5: 'River'})[board.length]} · {pot} Chips {result && id === 'fold' && answer === 'fold' ? 'Awarded' : 'In The Pot'}</p>
           {!result ? <>
-            <p data-preserve-case="true">{compare ? 'Whose five cards win this pot?' : drill.prompt}</p>
+            <p>{compare ? 'Whose five cards win this pot?' : drill.prompt}</p>
             <div className="choices" aria-label="Practice decisions">
               {isShowdown && !compare ? <Link scroll={false} className="sd-button sd-primary" href={href(id, 'compare')}>Turn Over The Hands</Link> :
                 options.map(([key, label]) => <Link scroll={false} key={key} className="sd-button" href={href(id, 'reveal', key)}>{label}</Link>)}
@@ -66,13 +66,13 @@ export default function AcademyFoundationPractice() {
           </> : <>
             <div role="status">
               <h3>{correct ? id === 'fold' ? 'Good Fold' : 'That’s Right' : 'Review Your Choice'}</h3>
-              <p data-preserve-case="true">{!correct && drill.alternative ? drill.alternative : drill.reason}</p>
-              {id === 'fold' && <p data-preserve-case="true">{answer === 'fold' ? 'The unmatched 60 goes back to your opponent. They collect the original 20.' :
+              <p>{!correct && drill.alternative ? drill.alternative : drill.reason}</p>
+              {id === 'fold' && <p>{answer === 'fold' ? 'The unmatched 60 goes back to your opponent. They collect the original 20.' :
                 'After your call, 20 + 60 + 60 makes a pot of 140.'}</p>}
-              {replay && id === 'fold' && <p data-preserve-case="true">{answer === 'fold' ?
+              {replay && id === 'fold' && <p>{answer === 'fold' ?
                 'In a real hand the river stays undealt after a fold. This example river would have made your flush. You could not know that when you chose.' :
                 'This river gives you a flush. Their aces lose. Winning this time does not improve the price you were offered.'}</p>}
-              {winningCards && <p data-preserve-case="true"><strong>Winning Five</strong><br />{winningCards.map(cardName).join(', ')}.</p>}
+              {winningCards && <p><strong>Winning Five</strong><br />{winningCards.map(cardName).join(', ')}.</p>}
             </div>
             <div className="choices">
               {id === 'fold' && !replay && <Link href={href(id, 'replay', answer)} scroll={false} className="sd-button sd-primary">
@@ -82,7 +82,7 @@ export default function AcademyFoundationPractice() {
             </div>
           </>}
           <details><summary>Help With This Hand</summary>
-            <p data-preserve-case="true">{isShowdown ? 'Each player may use any five of their seven cards. Compare the strongest five for each player. An exact tie shares the pot.' :
+            <p>{isShowdown ? 'Each player may use any five of their seven cards. Compare the strongest five for each player. An exact tie shares the pot.' :
               id === 'check' ? 'Check adds 0 chips. A raise to 4 adds 2 to your posted 2. The smallest full raise here is 2 more than the previous bet of 2.' :
               id === 'fold' ? 'Fold adds 0 chips and ends your hand. Call adds 60 to the 80 already in the middle. The opponent is all-in, so there is nobody left to raise.' :
               'An uncalled bet has no matching chips from another player. Return that bet before awarding the pot.'}</p>
@@ -93,10 +93,10 @@ export default function AcademyFoundationPractice() {
       </div>
       <style jsx>{`
         .foundation {display:grid;gap:12px;background:#0a1729;color:#f1f5f9;}
-        h2,h3,p {margin:0;} .eyebrow {color:#b8dfff;font-size:13px;font-weight:700;}
+        h2,h3,p {margin:0;} .eyebrow {color:#b8dfff;font-size:1rem;font-weight:700;}
         .heading,.choices {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
         .heading {justify-content:space-between;} .layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
-        .decision,.decision [role=status],nav {display:grid;gap:12px;} .decision p {line-height:1.55;}
+        .decision,.decision [role=status],nav {display:grid;gap:12px;} .decision p {font-size:var(--academy-copy, 1.125rem);line-height:1.55;}
         summary,.foundation :global(a) {min-height:44px;align-content:center;} summary {cursor:pointer;color:#c4e6ff;font-weight:700;}
         .foundation :global(.sd-button) {white-space:normal;text-align:center;} nav :global(a) {color:#c4e6ff;}
         @media(max-width:768px){.layout {grid-template-columns:minmax(0,1fr);} }

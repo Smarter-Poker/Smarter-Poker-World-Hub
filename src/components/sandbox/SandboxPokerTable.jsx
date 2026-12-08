@@ -464,6 +464,7 @@ export default function SandboxPokerTable({
     onSelectBetPreset = null,
     stakesDisplay = 'bb',
     simpleMode = false,
+    largeTeachingCards = false,
     onTapPot = null,
     onTapHeroStack = null,
     onAddVillainSeat = null,
@@ -542,9 +543,12 @@ export default function SandboxPokerTable({
         ? clamp(65 * u, 56, 78)
         : clamp(isHero ? 96 * u : 90 * u, 82, 114));
     const heroAvatarSize = Math.round(clamp(62 * u, 48, 76));
-    const boardW = Math.round(clamp(38 * u, 30, 44));
+    // The Academy deals a read-only example. Use the extra felt for larger card faces.
+    const boardW = Math.round(largeTeachingCards ? clamp(45 * u, 34, 55) : clamp(38 * u, 30, 44));
     const boardH = Math.round(boardW * 1.4);
-    const heroW = Math.round(clamp(50 * u * heroCardScale, 32, 62));
+    const heroW = Math.round(largeTeachingCards
+        ? clamp(59 * u * heroCardScale, 36, 72)
+        : clamp(50 * u * heroCardScale, 32, 62));
     const heroH = Math.round(heroW * 1.4);
 
     const villainList = villains || [];
@@ -1081,7 +1085,7 @@ export default function SandboxPokerTable({
                         padding: '3px 12px', borderRadius: 8,
                         background: 'rgba(6, 12, 22, 0.78)',
                         border: '1px solid rgba(174, 192, 208, 0.28)',
-                        fontSize: 12, fontWeight: 800, color: '#DCE5EF',
+                        fontSize: 'var(--table-seat-label, 12px)', fontWeight: 800, color: '#DCE5EF',
                         textTransform: 'uppercase', letterSpacing: '0.08em',
                         whiteSpace: 'nowrap',
                     }}>
@@ -1108,7 +1112,7 @@ export default function SandboxPokerTable({
                                 padding: '2px 10px', borderRadius: 8,
                                 background: 'rgba(6, 20, 36, 0.88)',
                                 border: '1px solid rgba(86, 216, 255, 0.45)',
-                                fontSize: 12, fontWeight: 800, color: '#86DAFF',
+                                fontSize: 'var(--table-seat-label, 12px)', fontWeight: 800, color: '#86DAFF',
                                 fontVariantNumeric: 'tabular-nums',
                                 whiteSpace: 'nowrap',
                                 boxShadow: '0 2px 8px rgba(0,0,0,0.55)',
@@ -1128,7 +1132,7 @@ export default function SandboxPokerTable({
                     )}
                     {hasEquity && equityLabel && !showPotOddsPill && (
                         <div style={{
-                            fontSize: 12, fontWeight: 600, color: 'rgba(214, 228, 240, 0.85)',
+                            fontSize: 'var(--table-seat-label, 12px)', fontWeight: 600, color: 'rgba(214, 228, 240, 0.85)',
                             textShadow: '0 1px 4px rgba(0,0,0,0.9)',
                             whiteSpace: 'nowrap',
                         }}>
@@ -1158,7 +1162,7 @@ export default function SandboxPokerTable({
                             color: resolvedDealerButton.color,
                             border: '2px solid rgba(10, 22, 36, 0.92)',
                             boxShadow: '0 4px 10px rgba(0, 0, 0, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.65)',
-                            fontSize: 12,
+                            fontSize: 'var(--table-seat-label, 12px)',
                             fontWeight: 900,
                             lineHeight: 1,
                             pointerEvents: 'none',
@@ -1207,7 +1211,7 @@ export default function SandboxPokerTable({
                                     background: 'rgba(8, 14, 26, 0.88)',
                                     border: '1px solid rgba(134, 218, 255, 0.48)',
                                     color: '#FFFFFF',
-                                    fontSize: 12,
+                                    fontSize: 'var(--table-seat-label, 12px)',
                                     fontWeight: 800,
                                     fontVariantNumeric: 'tabular-nums',
                                     boxShadow: '0 2px 8px rgba(0,0,0,0.6)',
@@ -1229,7 +1233,7 @@ export default function SandboxPokerTable({
                             position: 'absolute', left: `${slot.x}%`, top: `${slot.y}%`,
                             transform: 'translate(-50%, -50%)', padding: '4px 7px',
                             border: '1px solid #687b8e', borderRadius: 8,
-                            background: '#101e2c', color: '#c5d4e3', fontSize: 12,
+                            background: '#101e2c', color: '#c5d4e3', fontSize: 'var(--table-seat-label, 12px)',
                         }}>Open Seat</span>
                     );
                     const avSize = seat.isHero ? heroAvatarSize : villainAvatarSize;
@@ -1290,8 +1294,8 @@ export default function SandboxPokerTable({
                                     hasShowdownCards ? (
                                         <VillainShowdownFan
                                             cards={seatShowdownCards}
-                                            w={Math.round(clamp(25 * u, 21, 30))}
-                                            h={Math.round(clamp(35 * u, 29, 42))}
+                                            w={Math.round(largeTeachingCards ? clamp(30 * u, 24, 36) : clamp(25 * u, 21, 30))}
+                                            h={Math.round(largeTeachingCards ? clamp(42 * u, 34, 50) : clamp(35 * u, 29, 42))}
                                             side={slot.x > 50 ? 'left' : 'right'}
                                             deckStyle={deckStyle}
                                         />
@@ -1361,7 +1365,7 @@ export default function SandboxPokerTable({
                                     textAlign: 'center',
                                 }}>
                                     <div style={{
-                                        fontSize: 12, fontWeight: 700, lineHeight: 1.2,
+                                        fontSize: 'var(--table-seat-label, 12px)', fontWeight: 700, lineHeight: 1.2,
                                         color: isTurn ? '#4DE0A5' : seat.isHero ? '#86DAFF' : '#F3F4F6',
                                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                     }}>
@@ -1382,7 +1386,7 @@ export default function SandboxPokerTable({
                                                 borderRadius: 6,
                                                 padding: '1px 6px',
                                                 marginTop: 2,
-                                                fontSize: 13,
+                                                fontSize: 'var(--table-stack-label, 13px)',
                                                 fontWeight: 800,
                                                 lineHeight: 1.2,
                                                 color: '#4DE0A5',
@@ -1395,7 +1399,7 @@ export default function SandboxPokerTable({
                                         </button>
                                     ) : (
                                         <div style={{
-                                            fontSize: 13, fontWeight: 800, lineHeight: 1.2, marginTop: 1,
+                                            fontSize: 'var(--table-stack-label, 13px)', fontWeight: 800, lineHeight: 1.2, marginTop: 1,
                                             color: seat.isHero ? '#4DE0A5' : '#FFFFFF',
                                             fontVariantNumeric: 'tabular-nums',
                                         }}>
@@ -1404,7 +1408,7 @@ export default function SandboxPokerTable({
                                     ))}
                                     {!diagramOnly && !seat.isHero && seat.archetype && (
                                         <div style={{
-                                            fontSize: 12, fontWeight: 600, lineHeight: 1.15, marginTop: 1,
+                                            fontSize: 'var(--table-seat-label, 12px)', fontWeight: 600, lineHeight: 1.15, marginTop: 1,
                                             color: '#9EB4C8',
                                             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                         }}>

@@ -1,4 +1,6 @@
 /** Optional study diagnostic with one server-graded question per screen. */
+import AcademyCopy from './AcademyCopy';
+import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
 import { AcademySpotHelp } from './AcademySpotReport';
 import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -323,6 +325,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
 
   const modalNode = (
     <div
+      className={WORLD_COPY_SCOPE_CLASS}
       role="presentation"
       style={{
         position: 'fixed',
@@ -576,8 +579,8 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                           </span>
                         </div>
                         {item.explanation && (
-                          <p data-preserve-case="true" style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
-                            {item.explanation}
+                          <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                            <AcademyCopy text={item.explanation} />
                           </p>
                         )}
                         {!item.isCorrect && reviewHref && (

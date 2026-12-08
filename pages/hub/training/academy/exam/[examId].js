@@ -607,7 +607,7 @@ export default function AcademyExamPage() {
       />
 
       <HubPageShell className="training" maxWidth={760} header={null}>
-        <main id="main" data-training-authority={ACADEMY_PROVENANCE.authority} className={`smarterdesign ${styles.page}`}>
+        <main id="main" data-training-authority={ACADEMY_PROVENANCE.authority} className={`smarterdesign ${styles.page} ${styles.resultPage}`}>
           <AcademyReaderHeader>
             <p>Choose One Answer Before Moving To The Next Question. Previous Lets You Change An Earlier Answer.</p>
             {activeQuestion && !gradedPayload && !lockedNext && <button type="button" className="sd-button"

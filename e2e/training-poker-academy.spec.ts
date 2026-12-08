@@ -614,7 +614,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       };
     }, html);
     expect(initial).toEqual({
-      topics: ['teaching'], heading: 'Meet the Cards', pages: ['Previous', 'Next'],
+      topics: ['teaching'], heading: 'Meet The Cards', pages: ['Previous', 'Next'],
       openMenu: false, references: ['academy-reader-menu'],
     });
     await page.clock.install();
@@ -622,13 +622,13 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     const reader = lessonReader(page);
     const title = reader.getByRole('heading', { level: 1 });
     const nav = lessonPages(page);
-    await expect(title).toHaveText('Meet The Cards', { ignoreCase: true });
+    await expect(title).toHaveText('Meet The Cards');
     await expect(reader.locator('[data-reader-screen]')).toHaveCount(1);
     await expect(reader.getByRole('navigation')).toHaveCount(1);
     await expect(nav.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(previousPage(page)).toBeDisabled();
     await expect(nextPage(page)).toBeInViewport();
-    await expect(screen(page, 'teaching')).toContainText(/rank and a suit/i);
+    await expect(screen(page, 'teaching')).toContainText('Rank And A Suit');
     await expect(screen(page, 'teaching').getByRole('img', { name: 'ace of hearts' })).toBeInViewport();
     await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
     await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toBeHidden();
@@ -651,7 +651,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await page.reload();
     await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
     await previousPage(page).click();
-    await expect(title).toHaveText('Meet The Cards', { ignoreCase: true });
+    await expect(title).toHaveText('Meet The Cards');
     await expect(previousPage(page)).toBeDisabled();
     await nextPage(page).click();
     await nextPage(page).click();
@@ -717,24 +717,24 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await nextPage(page).click();
     const transfer = screen(page, 'practice');
     await expect(transfer).toContainText(/queen of spades faces a queen of diamonds/i);
-    await transfer.getByRole('button', { name: 'The spade', exact: true }).click();
+    await transfer.getByRole('button', { name: 'The Spade', exact: true }).click();
     await expect(transfer.getByRole('status')).toBeVisible();
     await transfer.getByRole('button', { name: 'Neither', exact: true }).click();
     await expect(transfer.getByRole('status')).toContainText(/both are queens/i);
     const menu = await openMenuSection(page, 'Practice Tools');
     const practice = menu.getByRole('region', { name: 'Practice: Read One Card At A Time' });
     await expect(practice).toBeVisible();
-    await practice.getByRole('button', { name: 'Its suit', exact: true }).click();
+    await practice.getByRole('button', { name: 'Its Suit', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/look at the letter and the shape separately/i);
     await expect(practice.getByRole('button', { name: 'Next Example' })).toHaveCount(0);
-    await practice.getByRole('button', { name: 'Its rank', exact: true }).click();
+    await practice.getByRole('button', { name: 'Its Rank', exact: true }).click();
     await expect(practice.getByRole('status')).toContainText(/A is the rank/i);
     await practice.getByRole('button', { name: 'Next Example' }).click();
     await expect(practice).toContainText('Example 2 Of 3');
     await practice.getByRole('button', { name: 'Hearts', exact: true }).click();
     await practice.getByRole('button', { name: 'Next Example' }).click();
     await expect(practice).toContainText('Example 3 Of 3');
-    await practice.getByRole('button', { name: 'They have the same rank', exact: true }).click();
+    await practice.getByRole('button', { name: 'They Have The Same Rank', exact: true }).click();
     await expect(practice).toContainText('Practice Complete');
     expect(pageErrors).toEqual([]);
   });
@@ -971,6 +971,11 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const glossary = page.getByRole('dialog', { name: 'Poker Glossary' });
     await glossary.getByRole('searchbox').fill('flop');
     await expect(glossary.getByText('Flop', { exact: true }).first()).toBeVisible();
+    for (const [term, notation] of [['suited', '"s" Like AKs'], ['offsuit', '"o" Like AKo']]) {
+      await glossary.getByRole('searchbox').fill(term);
+      await expect(glossary.locator('p').filter({ hasText: /written with a lowercase/i }).first())
+        .toContainText(notation, { useInnerText: true });
+    }
     await glossary.getByRole('button', { name: 'Close Poker Glossary' }).click();
     await expect(glossaryTrigger).toBeFocused();
     // Cheat Sheet Tools & Lookup (Preflop Lookup + Exact Equity Calculator)
@@ -1081,7 +1086,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(hand.getByText(/your pair of queens beats king-high/i)).toBeVisible();
     await interactive.getByRole('button', { name: 'Close Course Menu' }).click();
     const full = await openMenuSection(page, 'Full Lesson Text');
-    const term = full.getByRole('button', { name: 'showdown', exact: true }).first();
+    const term = full.getByRole('button', { name: 'Showdown', exact: true }).first();
     await term.click();
     const definition = full.getByRole('region', { name: 'Poker lingo definition for Showdown' });
     await expect(definition).toBeVisible();
@@ -1094,7 +1099,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await advanceLessonToPractice(page);
     const transfer = screen(page, 'practice');
     await transfer.getByRole('button', { name: 'No', exact: true }).click();
-    await expect(transfer.getByRole('status')).toContainText('One opponent still has cards');
+    await expect(transfer.getByRole('status')).toContainText('One Opponent Still Has Cards');
     const practiceMenu = await openMenuSection(page, 'Practice Tools');
     const practice = practiceMenu.getByRole('region', { name: 'Practice: Follow One Hand To Its End' });
     await practice.getByRole('button', { name: /You Collect It Now/i }).click();
@@ -2175,3 +2180,55 @@ for (const entry of ['reader', 'home'] as const) {
     expect(claims).toBe(failedClaims + 1);
   });
 }
+
+test('phone dictionary keeps every translation and pronunciation control readable without horizontal scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await gotoReady(page, BASE + '/hub/poker-academy/lingo');
+  const term = page.locator('article[id^="term-"]').first();
+  const definition = term.locator('p').first();
+  await expect(definition).toBeVisible();
+  expect(await definition.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18);
+  expect((await term.getByRole('button').first().boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const row = page.locator('table tbody tr').first();
+  await expect(row.getByRole('cell')).toHaveCount(5);
+  for (const cell of await row.getByRole('cell').all()) {
+    const box = await cell.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(321);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
+
+test('short teaching pages scale into spare phone space and dense capstone pages scroll to every answer', async ({ page }) => {
+  const capstone = 'lesson-5-4-3';
+  const base = BASE + '/hub/training/academy';
+  await installMockAuthAndAcademyRoutes(page, MOCK_UID, capstone, { [capstone]: 11 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoReady(page, base + '/phase-1/course-1-4?lesson=lesson-1-4-1&step=8');
+  const brief = lessonReader(page).locator('[data-reader-brief]');
+  const takeaway = brief.getByRole('listitem');
+  await expect(takeaway).toHaveText(/small blind.*big blind/i);
+  expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(44);
+  expect(await brief.evaluate(el => el.getBoundingClientRect().bottom -
+    el.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThan(140);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const lateLesson = base + '/phase-5/course-5-4?lesson=' + capstone;
+  await gotoReady(page, lateLesson + '&step=3');
+  const formula = lessonReader(page).getByText(/12 of 46 unseen cards/i);
+  await expect(formula).toBeVisible();
+  await formula.scrollIntoViewIfNeeded();
+  await expect(formula).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+
+  await gotoReady(page, lateLesson + '&step=11');
+  const answers = screen(page, 'check').getByRole('button');
+  await expect(answers).toHaveCount(3);
+  for (const answer of await answers.all()) {
+    await answer.scrollIntoViewIfNeeded();
+    await expect(answer).toBeInViewport();
+  }
+  await answers.nth(getLessonContent(capstone).quickCheck.answerIndex).click();
+  await expect(nextPage(page)).toBeEnabled();
+});

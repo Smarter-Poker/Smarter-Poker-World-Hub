@@ -101,15 +101,100 @@
   .situation { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .situation > div + div { padding: 0 0 0 13px; border: 0; border-left: 1px solid #36576b; }
 }
-@media (max-width: 600px) {
-  .screen { padding: clamp(13px, 4.2vw, 18px); gap: clamp(10px, 2.8vw, 14px); }
-  .screen h1 { font-size: clamp(1.51rem, 6.5vw, 1.95rem); }
-  .anatomy, .board, .chips, .table { padding: 10px; }
-  .turns { padding-top: 7px; }
-}
 .screen .bullet { margin: 0; padding-inline-start: 1.2em; color: #d6e6f0; font-family: Inter, system-ui, sans-serif; font-weight: 450; font-size: var(--lesson-body-size, 16px); line-height: var(--lesson-line-height, 1.48); }
 .bullet li::marker { color: #77cfff; }
 
 .reader[data-reading-comfort] .screen { background: #030b12; }
 .reader[data-reading-comfort] :is(.copy, .bullet, .feedback, .number, figcaption, dd) { color: #fff; }
 .reader[data-reading-comfort] .answers button { font-size: var(--lesson-body-size); line-height: var(--lesson-line-height); }
+
+/* Grow the current topic into the available viewport. Longer topics still flow
+   through the document, with Previous and Next available while scrolling. */
+@media screen {
+  .reader {
+    --reader-copy: calc(var(--lesson-body-size, 1rem) + clamp(.28rem, min(2.15vw, 1.4svh), .7rem));
+    --reader-label: clamp(1rem, min(4.3vw, 2.7svh), 1.25rem);
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    min-block-size: calc(100svh - 4.9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .reader .screen {
+    display: flex; flex-direction: column;
+    padding: clamp(.75rem, 3.7vw, 1.55rem);
+    gap: clamp(.65rem, 1.8svh, 1.15rem);
+  }
+  /* The Training shell sets its mobile h1 with !important. The reader owns its topic heading. */
+  .reader[data-academy-reader] .screen[data-reader-screen] h1 { font-size: clamp(1.95rem, min(10vw, 5.8svh), 3.4rem) !important; line-height: 1.08; }
+  .reader .screen :is(.copy, .bullet, .detail, .feedback) { font-size: var(--reader-copy); }
+  .reader .screen .number { font-size: var(--reader-label); }
+  .reader .screen :is(.anatomy, .board, .chips, .table, .situation, .calculation) {
+    flex: 1 0 auto; align-content: center; padding: clamp(.65rem, 3vw, 1rem);
+  }
+  .anatomy { gap: clamp(.7rem, 3vw, 1.5rem); }
+  .anatomy [role="img"] { width: min(49%, 16rem, 28svh); }
+  .screen [role="img"][data-suit] { min-width: 0; container-type: inline-size; }
+  .screen [role="img"][data-suit] [data-arena-card] { width: 100% !important; height: auto !important; aspect-ratio: 5 / 7; }
+  /* The image-loading fallback and accessible deck must grow with the card art. */
+  .screen [data-suit] > span[aria-hidden="true"],
+  .screen [data-deck-style="colorblind"] > span:first-child { font-size: clamp(1rem, 26cqi, 3.5rem) !important; }
+  .screen [data-deck-style="colorblind"] > span > span { font-size: clamp(.85rem, 17cqi, 2.2rem) !important; }
+  .anatomy dd, .situation dd, .calculation { font-size: var(--reader-copy); }
+  .screen :is(.anatomy dt, .situation dt, .cardGroup > strong, .chips > div > span, figcaption),
+  .card > span:last-child:not([role="img"]) { font-size: var(--reader-label); line-height: 1.35; }
+  .board, .table, .calculation, .situation { gap: .85rem; }
+  .screen .cardGroup { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: .4rem; }
+  .screen .cardGroup .cards { justify-content: center; gap: clamp(.25rem, 1.5vw, .6rem); }
+  .card { flex: 1 1 2.7rem; min-width: 0; max-width: clamp(5rem, min(36vw, 22svh), 11rem); }
+  .card [role="img"] { width: 100%; }
+  .cardGroup:has(strong) .card { max-width: clamp(4rem, min(19vw, 13svh), 6rem); }
+  .chips { align-items: center; row-gap: 1rem; }
+  .chips > div { flex: 1 1 5rem; }
+  .chips > div > div { width: clamp(3.5rem, 17vw, 5.5rem) !important; height: auto !important; aspect-ratio: 1; }
+  .chips > div > div > span { font-size: var(--reader-label) !important; }
+  .seats { width: min(100%, 25rem); height: auto; aspect-ratio: 1.8; }
+  .seat { min-width: 2rem; font-size: clamp(.95rem, 3.8vw, 1.2rem); }
+  .screen:not(:has(figure, dl)) {
+    --reader-copy: calc(var(--lesson-body-size, 1rem) + clamp(.45rem, min(3.3vw, 2svh), 1.05rem));
+  }
+  .screen:not(:has(figure, dl)) .answers {
+    flex: 1 0 auto; grid-auto-rows: minmax(min-content, 1fr);
+  }
+  .answers { gap: .55rem; }
+  .reader[data-academy-reader] .answers button[data-training-raw-control] { font-size: var(--reader-copy); min-height: 3rem; }
+  .turns { container-type: inline-size; grid-template-columns: repeat(2, minmax(min-content, 1fr)); gap: .55rem; padding: .45rem 0 max(.45rem, env(safe-area-inset-bottom, 0px)); }
+  .reader[data-academy-reader] .turns button[data-training-raw-control] { min-height: 3.1rem; font-size: clamp(1.12rem, 5vw, 1.45rem); padding-inline: clamp(2px, 1.4vw, 12px); overflow-wrap: normal; }
+  .turns svg { flex: none; width: 1.2em; height: 1.2em; }
+}
+@media (max-width: 768px) and (min-height: 700px) and (orientation: portrait) {
+  .anatomy { flex-direction: column; justify-content: center; }
+  .anatomy [role="img"] { width: clamp(8rem, min(53vw, 25svh), 14.5rem); }
+  .anatomy dl { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.5rem; }
+  .cardGroup:only-child .cards:has(> :nth-child(4):last-child):has(.card > span + span) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center;
+    row-gap: .75rem;
+  }
+  .cardGroup:only-child .cards:has(> :nth-child(4):last-child) .card {
+    width: 100%; max-width: clamp(5rem, min(28vw, 14svh), 8.5rem);
+  }
+  .screen:not(:has(figure, dl, .answers)) :is(.copy, .bullet) {
+    font-size: calc(var(--reader-copy) + .2rem);
+  }
+}
+
+/* Under text magnification the labels take priority over decorative arrows. */
+@container (max-width: 17rem) {
+  .turns button svg { display: none; }
+}
+
+/* A single short idea can be read at a much larger scale than a worked hand. */
+@media screen {
+  .reader[data-academy-reader] .screen[data-reader-brief] h1 {
+    margin-block-start: auto;
+    font-size: clamp(2rem, min(11.75vw, 6.4svh), 3.9rem) !important;
+  }
+  .reader .screen[data-reader-brief] :is(.copy, .bullet) {
+    font-size: calc(var(--lesson-body-size, 1rem) + clamp(.9rem, min(9.6vw, calc(9svh - 2rem)), 3.45rem));
+    line-height: var(--lesson-line-height, 1.48);
+  }
+  .reader .screen[data-reader-brief] .bullet { padding-inline-start: .85em; }
+  .reader .screen[data-reader-brief] > :last-child { margin-block-end: auto; }
+}

@@ -910,7 +910,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 }
                 .fr-subtitle {
                     margin: 2px 0 0;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .fr-stat-pill {
@@ -921,7 +921,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #CBD5E1;
                 }
@@ -943,7 +943,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-progress-meta {
                     display: flex;
                     justify-content: space-between;
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     color: #94A3B8;
                     margin-bottom: 6px;
                 }
@@ -969,7 +969,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
                 .fr-incident-card {
@@ -996,13 +996,13 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     background: rgba(59, 130, 246, 0.16);
                     border: 1px solid rgba(59, 130, 246, 0.45);
                     color: #93C5FD;
-                    font-size: 0.74rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 800;
                     text-transform: uppercase;
                     letter-spacing: 0.05em;
                 }
                 .fr-venue-badge {
-                    font-size: 0.76rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                     color: #94A3B8;
                 }
@@ -1014,7 +1014,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 }
                 .fr-case-body {
                     margin: 0;
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     line-height: 1.55;
                     color: #CBD5E1;
                 }
@@ -1031,7 +1031,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #F1F5F9;
-                    font-size: 0.88rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 600;
                     text-align: left;
                     cursor: pointer;
@@ -1073,7 +1073,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     border-radius: 8px;
                     background: rgba(0, 212, 255, 0.08);
                     border: 1px solid rgba(0, 212, 255, 0.28);
-                    font-size: 0.83rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: #E2E8F0;
                     line-height: 1.45;
                 }
@@ -1084,7 +1084,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
                     color: #07101D;
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
@@ -1264,7 +1264,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         <Clock size={16} color={timerSec <= 10 ? '#F87171' : '#00D4FF'} />
                         <span
                             style={{
-                                fontSize: 13,
+                                fontSize: 'var(--academy-copy, 1.125rem)',
                                 fontWeight: 800,
                                 color: timerSec <= 10 ? '#F87171' : '#F8FAFC',
                             }}
@@ -1285,7 +1285,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                 border: '1px solid #283654',
                                 background: '#111A2E',
                                 color: '#CBD5E1',
-                                fontSize: 12,
+                                fontSize: 'var(--academy-detail, 1rem)',
                                 fontWeight: 700,
                                 cursor: verbalDone ? 'default' : 'pointer',
                                 opacity: verbalDone ? 0.55 : 1,
@@ -1314,7 +1314,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                 border: '1px solid #283654',
                                 background: '#111A2E',
                                 color: '#CBD5E1',
-                                fontSize: 12,
+                                fontSize: 'var(--academy-detail, 1rem)',
                                 fontWeight: 700,
                                 cursor: 'pointer',
                                 display: 'inline-flex',
@@ -1444,7 +1444,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                             {isRevealed && idx === activeChoice && idx !== ruling.answerIndex && (
                                 <XCircle size={18} style={{ flexShrink: 0 }} />
                             )}
-                            <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                            <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, flexShrink: 0 }}>
                                 [{idx + 1}]
                             </span>
                             <span>{opt}</span>
@@ -1463,7 +1463,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         background: '#06101F',
                         border: '1px solid rgba(148, 163, 184, 0.28)',
                         color: '#94A3B8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                     }}
                 >
@@ -1506,7 +1506,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         </span>
                         <span
                             style={{
-                                fontSize: 12,
+                                fontSize: 'var(--academy-detail, 1rem)',
                                 fontWeight: 700,
                                 color: '#38BDF8',
                                 background: 'rgba(56, 189, 248, 0.12)',

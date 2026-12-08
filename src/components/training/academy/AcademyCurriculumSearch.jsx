@@ -7,6 +7,7 @@
  * ===========================================================================
  */
 
+import AcademyCopy from './AcademyCopy';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -68,7 +69,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
     });
 
     const matchedLingo = ACADEMY_LINGO.filter((t) => {
-      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug}`.toLowerCase();
+      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug} ${(t.aliases || []).join(' ')}`.toLowerCase();
       return hay.includes(normalized);
     });
 
@@ -435,8 +436,8 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
                             {item.category}
                           </span>
                         </div>
-                        <p data-preserve-case="true" style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
-                          {item.shortDef}
+                        <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                          <AcademyCopy text={item.shortDef} />
                         </p>
                         {typeof onOpenLingoTerm === 'function' && (
                           <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>

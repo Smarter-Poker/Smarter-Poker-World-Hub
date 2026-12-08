@@ -1429,7 +1429,7 @@ function AcademyForReader({
             <div className={styles.phaseBody} id="academy-chapter">
               <div>
                 <h3 id="academy-chapter-heading" tabIndex={-1}>{PHASE_NAMES[selectedPhase.number - 1]}</h3>
-                <p data-preserve-case="true">{selectedPhase.number > highestUnlockedPhase
+                <p>{selectedPhase.number > highestUnlockedPhase
                   ? 'Preview this chapter now. Pass the previous chapter’s quiz to unlock all its activities.'
                   : PHASE_OUTCOMES[selectedPhase.number - 1]}</p>
                 {PHASE_KICKOFF_VIDEO_SLUGS[selectedPhase.number] && (
@@ -2271,7 +2271,7 @@ function AcademyForReader({
                   {trackError}
                 </div>
               )}
-              <p data-preserve-case="true" style={{ margin: 0, fontSize: 13, color: '#94A3B8', lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', lineHeight: 1.5 }}>
                 {selectedTrack.description}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AcademyCopy from './AcademyCopy';
 import bonusVideos from '../../../content/academy/academyBonusVideos.json';
 import lessonVideos from '../../../content/academy/lessonVideos.json';
 import {
@@ -280,8 +281,8 @@ export default function AcademyInlineVideoButton({
               {captionLang === 'es' ? 'Read The Transcript (Español)' : 'Read The Transcript'}
             </summary>
             {activeTranscript.map((line, idx) => (
-              <p key={`${clip.slug}-${captionLang}-${idx}`} style={{ fontSize: 13, lineHeight: 1.5 }} data-preserve-case="true">
-                {line}
+              <p key={`${clip.slug}-${captionLang}-${idx}`} style={{ fontSize: 13, lineHeight: 1.5 }}>
+                <AcademyCopy text={line} />
               </p>
             ))}
           </details>

@@ -668,7 +668,7 @@ export default function JarvisBeginnerTutor({
                         )}
                       </div>
 
-                      <div>{renderFormattedText(m.text)}</div>
+                      <div data-user-content={isJarvis ? undefined : true}>{renderFormattedText(m.text)}</div>
 
                       {isJarvis && (
                         <div

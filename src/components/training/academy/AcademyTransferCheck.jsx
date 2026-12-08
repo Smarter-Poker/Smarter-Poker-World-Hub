@@ -10,7 +10,7 @@ export default function AcademyTransferCheck({ lessonId }) {
   return (
     <details className={styles.practice}>
       <summary>Try Another Example</summary>
-      <div data-preserve-case="true">
+      <div>
         <p id={promptId}>{example.prompt}</p>
         <div className={styles.choices} role="group" aria-labelledby={promptId}>
           {example.options.map((option, index) => (

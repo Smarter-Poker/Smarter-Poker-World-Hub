@@ -1,3 +1,4 @@
+import referenceStyles from '../AcademyReference.module.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -2000,11 +2001,14 @@ export default function FeltLabPracticeTable({
   };
 
   return (
-    <div className="sp-fl-root" data-felt-pack={packId || 'guided'} data-academy-hand={`${isPackMode ? `Pack ${packId}` : `Level ${tier}`} · ${isPackMode ? 'Practice Pack' : isOrbitMode ? 'Orbit' : isEndlessTier ? 'Endless' : 'Curated'} · Hand ${hand.id} (#${handIdx + 1}) · ${matchFinished ? 'Scorecard' : street}\nYour cards: ${formatCardListText(hand.hero)} · Shared cards: ${formatCardListText(visibleBoard) || 'none'} · Pot: ${pot} · Stack: ${heroStack} · Facing: ${streetCfg?.facingBet || 0}`}>
+    <div className={`sp-fl-root ${referenceStyles.reference}`} data-felt-pack={packId || 'guided'} data-academy-hand={`${isPackMode ? `Pack ${packId}` : `Level ${tier}`} · ${isPackMode ? 'Practice Pack' : isOrbitMode ? 'Orbit' : isEndlessTier ? 'Endless' : 'Curated'} · Hand ${hand.id} (#${handIdx + 1}) · ${matchFinished ? 'Scorecard' : street}\nYour cards: ${formatCardListText(hand.hero)} · Shared cards: ${formatCardListText(visibleBoard) || 'none'} · Pot: ${pot} · Stack: ${heroStack} · Facing: ${streetCfg?.facingBet || 0}`}>
       <style
         dangerouslySetInnerHTML={{
           __html: `
         .sp-fl-root {
+          --table-seat-label: clamp(.875rem, 3.9vw, 1.0625rem);
+          --table-stack-label: clamp(.9375rem, 4.2vw, 1.125rem);
+          font-size: var(--academy-copy);
           width: 100%;
           max-width: 1020px;
           margin: 0 auto;
@@ -2019,7 +2023,7 @@ export default function FeltLabPracticeTable({
         .sp-fl-decisions { min-width:0; align-self:center; display:grid; gap:12px; }
         .sp-fl-decisions h2 { margin:0; color:white; font-size:clamp(24px,3vw,34px); }
         .sp-fl-decisions p, .sp-fl-decisions [role=status] { text-transform:none; }
-        .sp-fl-decisions p { color:#d8e6f2; line-height:1.55; margin:6px 0; }
+        .sp-fl-decisions p { font-size: var(--academy-copy); color:#d8e6f2; line-height:1.55; margin:6px 0; }
         .sp-fl-decisions .sp-fl-step { color:#9cdbff; font-weight:750; }
         @media (max-width:768px) {
           .sp-fl-decision-layout { grid-template-columns:minmax(0, 1fr); }
@@ -2080,7 +2084,7 @@ export default function FeltLabPracticeTable({
           align-items: center;
           justify-content: center;
           gap: 2px;
-          font-size: 12px;
+          font-size: var(--academy-detail);
           font-weight: 700;
         }
         .sp-fl-dealer-puck {
@@ -2090,7 +2094,7 @@ export default function FeltLabPracticeTable({
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          font-size: 12px;
+          font-size: var(--academy-detail);
           font-weight: 900;
           border: 1px solid rgba(15, 23, 42, 0.55);
           box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -2113,7 +2117,7 @@ export default function FeltLabPracticeTable({
         }
         @media (max-width: 600px) {
           .sp-fl-actions-row { gap: 4px; }
-          .sp-fl-actions-row .sp-fl-action-btn { min-width: 0; padding: 8px 3px; font-size: 14px; }
+          .sp-fl-actions-row .sp-fl-action-btn { min-width: 0; padding: 8px 3px; font-size: var(--academy-detail); }
           .sp-fl-action-btn span { max-width: 100%; overflow-wrap: anywhere; }
         }
         .sp-fl-street-grid {
@@ -2128,7 +2132,7 @@ export default function FeltLabPracticeTable({
         }
         .sp-fl-action-btn {
           min-height: 54px;
-          font-size: 16px;
+          font-size: var(--academy-copy);
           font-weight: 800;
           padding: 10px;
           cursor: pointer;
@@ -2150,7 +2154,7 @@ export default function FeltLabPracticeTable({
           background: linear-gradient(135deg, #00D4FF, #0284C7);
           color: #04131c;
           font-weight: 800;
-          font-size: 14px;
+          font-size: var(--academy-detail);
           padding: 10px 18px;
           cursor: pointer;
           display: inline-flex;
@@ -2181,7 +2185,7 @@ export default function FeltLabPracticeTable({
           border: 1px solid rgba(148, 163, 184, 0.3);
           background: #0B1220;
           color: #CBD5E1;
-          font-size: 12px;
+          font-size: var(--academy-detail);
           font-weight: 700;
           cursor: pointer;
           display: inline-flex;
@@ -2203,7 +2207,7 @@ export default function FeltLabPracticeTable({
           border: 1px solid rgba(148, 163, 184, 0.3);
           background: #0B1220;
           color: #CBD5E1;
-          font-size: 13px;
+          font-size: var(--academy-detail);
           font-weight: 800;
           cursor: pointer;
           white-space: nowrap;
@@ -2220,7 +2224,7 @@ export default function FeltLabPracticeTable({
           border-radius: 8px;
           background: #06101F;
           border: 1px solid rgba(56, 189, 248, 0.32);
-          font-size: 13px;
+          font-size: var(--academy-detail);
           line-height: 1.5;
           color: #E2E8F0;
         }
@@ -2237,7 +2241,7 @@ export default function FeltLabPracticeTable({
           background: rgba(0, 212, 255, 0.14);
           border: 1px solid rgba(0, 212, 255, 0.42);
           color: #BAE6FD;
-          font-size: 12px;
+          font-size: var(--academy-detail);
           font-weight: 800;
         }
         .sp-fl-scout-grid {
@@ -2340,7 +2344,7 @@ export default function FeltLabPracticeTable({
               <Target size={18} color="#00D4FF" aria-hidden="true" />
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -2350,7 +2354,7 @@ export default function FeltLabPracticeTable({
                 The Felt Lab · 1:1 Club Arena {isPackMode ? activePack.tableLabel : '6-Max Table'}
               </span>
             </div>
-            <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#f8fafc' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 800, color: '#f8fafc' }}>
               {activeTierMeta.name}: {activeTierMeta.title}
             </h3>
           </div>
@@ -2367,7 +2371,7 @@ export default function FeltLabPracticeTable({
                 border: '1px solid rgba(0, 212, 255, 0.45)',
                 background: 'rgba(0, 212, 255, 0.14)',
                 color: '#BAE6FD',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail)',
                 fontWeight: 800,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -2396,7 +2400,7 @@ export default function FeltLabPracticeTable({
                   ? 'rgba(15, 23, 42, 0.7)'
                   : 'rgba(0, 212, 255, 0.14)',
                 color: prefs.soundMuted ? '#94A3B8' : '#BAE6FD',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail)',
                 fontWeight: 700,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -2428,7 +2432,7 @@ export default function FeltLabPracticeTable({
                   ? 'rgba(0, 212, 255, 0.2)'
                   : 'rgba(15, 23, 42, 0.7)',
                 color: themePickerOpen ? '#F8FAFC' : '#BAE6FD',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail)',
                 fontWeight: 800,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -2470,7 +2474,7 @@ export default function FeltLabPracticeTable({
                     ? 'rgba(74, 222, 128, 0.14)'
                     : 'rgba(15, 23, 42, 0.7)',
                 color: activeDeckStyle !== '2color' ? '#86EFAC' : '#CBD5E1',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail)',
                 fontWeight: 700,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -2508,7 +2512,7 @@ export default function FeltLabPracticeTable({
                     ? 'rgba(56, 189, 248, 0.16)'
                     : 'rgba(15, 23, 42, 0.7)',
                   color: trainingWheelsHelperOn ? '#BAE6FD' : '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -2534,7 +2538,7 @@ export default function FeltLabPracticeTable({
                   background: 'rgba(15, 23, 42, 0.5)',
                   border: '1px solid rgba(148, 163, 184, 0.24)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                   fontWeight: 700,
                   opacity: 0.8,
                   display: 'inline-flex',
@@ -2563,7 +2567,7 @@ export default function FeltLabPracticeTable({
 
             <span
               style={{
-                fontSize: 12,
+                fontSize: 'var(--academy-detail)',
                 fontWeight: 700,
                 padding: '5px 10px',
                 borderRadius: 6,
@@ -2628,7 +2632,7 @@ export default function FeltLabPracticeTable({
                   {isTier6 && <InfinityIcon size={13} aria-hidden="true" />}
                   <span>{isTier6 ? 'Endless Arena' : pt.name}</span>
                 </span>
-                <span style={{ fontSize: 12, color: active ? '#e2e8f0' : '#94a3b8' }}>
+                <span style={{ fontSize: 'var(--academy-detail)', color: active ? '#e2e8f0' : '#94a3b8' }}>
                   {isTier6
                     ? 'Tier 6 Infinite'
                     : pt.tier === 5
@@ -2655,7 +2659,7 @@ export default function FeltLabPracticeTable({
               <RefreshCw size={13} aria-hidden="true" />
               <span>Orbit Mode</span>
             </span>
-            <span style={{ fontSize: 12, color: isOrbitMode ? '#e2e8f0' : '#94a3b8' }}>
+            <span style={{ fontSize: 'var(--academy-detail)', color: isOrbitMode ? '#e2e8f0' : '#94a3b8' }}>
               6-Hand Rotation
             </span>
           </button>
@@ -2675,7 +2679,7 @@ export default function FeltLabPracticeTable({
               background: 'rgba(0, 212, 255, 0.1)',
               border: '1px solid rgba(0, 212, 255, 0.45)',
               marginBottom: 14,
-              fontSize: 12,
+              fontSize: 'var(--academy-detail)',
             }}
           >
             <div
@@ -2698,7 +2702,7 @@ export default function FeltLabPracticeTable({
                 <span
                   role="status"
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail)',
                     fontWeight: 800,
                     padding: '3px 8px',
                     borderRadius: 6,
@@ -2720,7 +2724,7 @@ export default function FeltLabPracticeTable({
                   <span
                     key={seatCode}
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 800,
                       padding: '3px 8px',
                       borderRadius: 4,
@@ -2769,7 +2773,7 @@ export default function FeltLabPracticeTable({
                   : 'var(--sp-border, #1e293b)'
               }`,
               marginBottom: 14,
-              fontSize: 12,
+              fontSize: 'var(--academy-detail)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#e2e8f0' }}>
@@ -2807,7 +2811,7 @@ export default function FeltLabPracticeTable({
                         ? 'rgba(15, 23, 42, 0.5)'
                         : 'rgba(74, 222, 128, 0.16)',
                     color: endlessHandsCompleted === 0 ? '#64748B' : '#86EFAC',
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail)',
                     fontWeight: 800,
                     cursor: endlessHandsCompleted === 0 || endlessSaving ? 'default' : 'pointer',
                     display: 'inline-flex',
@@ -2840,7 +2844,7 @@ export default function FeltLabPracticeTable({
                       background: '#0B1220',
                       border: '1px solid rgba(148, 163, 184, 0.28)',
                       color: '#94A3B8',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 700,
                     }}
                   >
@@ -2886,7 +2890,7 @@ export default function FeltLabPracticeTable({
                     <>
                       <div
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 900,
                           color: s.isHero ? '#00D4FF' : s.isVillain ? villain.accent : '#94A3B8',
                           display: 'inline-flex',
@@ -2901,7 +2905,7 @@ export default function FeltLabPracticeTable({
                       </div>
                       <div
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           color: s.isOpen ? '#94A3B8' : '#E2E8F0',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
@@ -2940,7 +2944,7 @@ export default function FeltLabPracticeTable({
                 <Eye size={15} color="#00D4FF" aria-hidden="true" />
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail)',
                     fontWeight: 800,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
@@ -2980,7 +2984,7 @@ export default function FeltLabPracticeTable({
                       {isCurrentVillain && (
                         <span
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 800,
                             padding: '1px 6px',
                             borderRadius: 4,
@@ -3021,7 +3025,7 @@ export default function FeltLabPracticeTable({
                   borderRadius: 6,
                   background: 'rgba(0, 212, 255, 0.12)',
                   border: '1px solid rgba(0, 212, 255, 0.45)',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                   color: '#BAE6FD',
                 }}
               >
@@ -3047,7 +3051,7 @@ export default function FeltLabPracticeTable({
                       border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#06101F',
                       color: '#BAE6FD',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
@@ -3075,7 +3079,7 @@ export default function FeltLabPracticeTable({
                   borderRadius: 8,
                   background: 'rgba(56, 189, 248, 0.08)',
                   border: '1px solid rgba(56, 189, 248, 0.4)',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#BAE6FD' }}>
@@ -3095,6 +3099,7 @@ export default function FeltLabPracticeTable({
             <SandboxPokerTable
               readOnly
               simpleMode
+              largeTeachingCards
               variant={hand.variant === 'plo' ? 'plo' : 'nlh'}
               stakesDisplay={stackUnit}
               tableSkinId={arenaTheme?.tableId || null}
@@ -3141,7 +3146,7 @@ export default function FeltLabPracticeTable({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 10,
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -3198,7 +3203,7 @@ export default function FeltLabPracticeTable({
                   gap: 10,
                 }}
               >
-                <div style={{ fontSize: 12, color: '#BFDBFE', fontWeight: 700 }}>
+                <div style={{ fontSize: 'var(--academy-detail)', color: '#BFDBFE', fontWeight: 700 }}>
                   Phase 4 Intent Prompt - If You Bet Or Raise, Why Are You Betting?
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -3212,7 +3217,7 @@ export default function FeltLabPracticeTable({
                       border: `1px solid ${betIntent === 'value' ? '#4ADE80' : '#1e293b'}`,
                       background: betIntent === 'value' ? 'rgba(74, 222, 128, 0.18)' : '#080d16',
                       color: betIntent === 'value' ? '#4ADE80' : '#94a3b8',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 800,
                       cursor: 'pointer',
                     }}
@@ -3229,7 +3234,7 @@ export default function FeltLabPracticeTable({
                       border: `1px solid ${betIntent === 'bluff' ? '#60A5FA' : '#1e293b'}`,
                       background: betIntent === 'bluff' ? 'rgba(59, 130, 246, 0.18)' : '#080d16',
                       color: betIntent === 'bluff' ? '#60A5FA' : '#94a3b8',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 800,
                       cursor: 'pointer',
                     }}
@@ -3265,7 +3270,7 @@ export default function FeltLabPracticeTable({
                     {showPhase1Wheels && (
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 600,
                           color: '#F8FAFC',
                           textTransform: 'none',
@@ -3289,7 +3294,7 @@ export default function FeltLabPracticeTable({
                       {showPhase1Wheels && (
                         <span
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 600,
                             color: '#F8FAFC',
                             textTransform: 'none',
@@ -3312,7 +3317,7 @@ export default function FeltLabPracticeTable({
                       {showPhase1Wheels && (
                         <span
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 600,
                             color: '#F8FAFC',
                             textTransform: 'none',
@@ -3338,7 +3343,7 @@ export default function FeltLabPracticeTable({
                       {showPhase1Wheels && (
                         <span
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 600,
                             color: '#F8FAFC',
                             textTransform: 'none',
@@ -3362,7 +3367,7 @@ export default function FeltLabPracticeTable({
                       {showPhase1Wheels && (
                         <span
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 600,
                             color: '#F8FAFC',
                             textTransform: 'none',
@@ -3400,7 +3405,7 @@ export default function FeltLabPracticeTable({
                     marginBottom: 10,
                   }}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8' }}>
+                  <span style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#94A3B8' }}>
                     Quick Sizing Presets:
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -3423,7 +3428,7 @@ export default function FeltLabPracticeTable({
                               ? 'rgba(74, 222, 128, 0.18)'
                               : 'rgba(15, 23, 42, 0.85)',
                             color: selected ? '#86EFAC' : '#CBD5E1',
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -3454,7 +3459,7 @@ export default function FeltLabPracticeTable({
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: 8,
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       lineHeight: 1.5,
                       color: '#e2e8f0',
                     }}
@@ -3494,7 +3499,7 @@ export default function FeltLabPracticeTable({
                   borderRadius: 8,
                   background: 'rgba(6, 16, 31, 0.92)',
                   border: '1px solid rgba(56, 189, 248, 0.45)',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                 }}
               >
                 <summary>How Much Does A Call Cost?</summary>
@@ -3623,7 +3628,7 @@ export default function FeltLabPracticeTable({
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                     <strong
                       style={{
-                        fontSize: 16,
+                        fontSize: 'var(--academy-subheading)',
                         color: handOutcome.winner === 'hero' ? '#4ADE80' : '#60A5FA',
                       }}
                     >
@@ -3638,7 +3643,7 @@ export default function FeltLabPracticeTable({
                     {isPracticeReplay && (
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 800,
                           padding: '3px 8px',
                           borderRadius: 6,
@@ -3651,7 +3656,7 @@ export default function FeltLabPracticeTable({
                       </span>
                     )}
                   </div>
-                  <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                  <span style={{ fontSize: 'var(--academy-detail)', color: '#94a3b8' }}>
                     {foldedOnStreet ? 'Your Hand' : 'Your Best Five'}: <strong style={{ color: '#f8fafc' }}>{handOutcome.heroLabel}</strong>
                     {!handOutcome.reason.includes('folded') && (
                       <>
@@ -3672,7 +3677,7 @@ export default function FeltLabPracticeTable({
                   </span>
                 </div>
                 {handOutcome.ploCardsUsed && !foldedOnStreet && (
-                  <p data-felt-plo-cards="true" style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
+                  <p data-felt-plo-cards="true" style={{ margin: 0, fontSize: 'var(--academy-copy)', lineHeight: 1.5, color: '#E2E8F0' }}>
                     {handOutcome.ploCardsUsed}
                   </p>
                 )}
@@ -3705,7 +3710,7 @@ export default function FeltLabPracticeTable({
                     >
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 800,
                           textTransform: 'uppercase',
                           letterSpacing: '0.05em',
@@ -3716,7 +3721,7 @@ export default function FeltLabPracticeTable({
                       </span>
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 800,
                           color: currentHandMistakes.length === 0 ? '#4ADE80' : '#38BDF8',
                         }}
@@ -3746,7 +3751,7 @@ export default function FeltLabPracticeTable({
                                 ? 'rgba(74, 222, 128, 0.28)'
                                 : 'rgba(248, 113, 113, 0.38)'
                             }`,
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             lineHeight: 1.45,
                             color: '#E2E8F0',
                           }}
@@ -3788,7 +3793,7 @@ export default function FeltLabPracticeTable({
                       borderRadius: 8,
                       background: 'rgba(0, 212, 255, 0.1)',
                       border: '1px solid rgba(0, 212, 255, 0.4)',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       lineHeight: 1.5,
                       color: '#bae6fd',
                     }}
@@ -3839,7 +3844,7 @@ export default function FeltLabPracticeTable({
                                 ? 'rgba(0, 212, 255, 0.16)'
                                 : 'rgba(56, 189, 248, 0.1)',
                             color: currentHandMistakes.length > 0 ? '#00D4FF' : '#BAE6FD',
-                            fontSize: 13,
+                            fontSize: 'var(--academy-copy)',
                             fontWeight: 800,
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -3876,7 +3881,7 @@ export default function FeltLabPracticeTable({
                             ? 'rgba(74, 222, 128, 0.14)'
                             : 'rgba(56, 189, 248, 0.1)',
                           color: copiedHandLog ? '#86EFAC' : '#BAE6FD',
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 700,
                           cursor: 'pointer',
                           display: 'inline-flex',
@@ -3898,7 +3903,7 @@ export default function FeltLabPracticeTable({
                           border: '1px solid rgba(0, 212, 255, 0.5)',
                           background: 'rgba(0, 212, 255, 0.14)',
                           color: '#E0F2FE',
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 800,
                           cursor: 'pointer',
                           display: 'inline-flex',
@@ -3925,7 +3930,7 @@ export default function FeltLabPracticeTable({
                             ? 'rgba(74, 222, 128, 0.16)'
                             : 'rgba(0, 212, 255, 0.12)',
                           color: savedToNotes ? '#86EFAC' : '#00D4FF',
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 700,
                           cursor: savedToNotes ? 'default' : 'pointer',
                           display: 'inline-flex',
@@ -3947,7 +3952,7 @@ export default function FeltLabPracticeTable({
                             border: '1px solid rgba(74, 222, 128, 0.45)',
                             background: 'rgba(74, 222, 128, 0.12)',
                             color: '#86EFAC',
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 700,
                             textDecoration: 'none',
                             display: 'inline-flex',
@@ -3969,7 +3974,7 @@ export default function FeltLabPracticeTable({
                           border: '1px solid rgba(148,163,184,0.28)',
                           background: 'rgba(255,255,255,0.04)',
                           color: '#E2E8F0',
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 700,
                           textDecoration: 'none',
                           display: 'inline-flex',
@@ -4029,7 +4034,7 @@ export default function FeltLabPracticeTable({
                                 ? 'rgba(0, 212, 255, 0.2)'
                                 : 'rgba(56, 189, 248, 0.1)',
                               color: '#BAE6FD',
-                              fontSize: 13,
+                              fontSize: 'var(--academy-copy)',
                               fontWeight: 800,
                               cursor: 'pointer',
                               display: 'inline-flex',
@@ -4057,7 +4062,7 @@ export default function FeltLabPracticeTable({
                               ? 'rgba(0, 212, 255, 0.22)'
                               : 'rgba(0, 212, 255, 0.12)',
                             color: '#00D4FF',
-                            fontSize: 13,
+                            fontSize: 'var(--academy-copy)',
                             fontWeight: 800,
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -4165,7 +4170,7 @@ export default function FeltLabPracticeTable({
                   <div>
                     <div
                       style={{
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail)',
                         fontWeight: 800,
                         textTransform: 'uppercase',
                         letterSpacing: '0.06em',
@@ -4174,14 +4179,14 @@ export default function FeltLabPracticeTable({
                     >
                       Tier 5 Graduation Mastery Verified
                     </div>
-                    <div style={{ fontSize: 17, fontWeight: 900, color: '#F8FAFC' }}>
+                    <div style={{ fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#F8FAFC' }}>
                       Felt Lab Champion Badge Unlocked
                     </div>
                   </div>
                 </div>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail)',
                     fontWeight: 800,
                     padding: '6px 10px',
                     borderRadius: 6,
@@ -4213,7 +4218,7 @@ export default function FeltLabPracticeTable({
                   )}
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 800,
                       color: isOrbitMode ? '#00D4FF' : '#38BDF8',
                       textTransform: 'uppercase',
@@ -4226,7 +4231,7 @@ export default function FeltLabPracticeTable({
                       : 'Jarvis Post-Match Coaching Scorecard'}
                   </span>
                 </div>
-                <h4 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: '#f8fafc' }}>
+                <h4 style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#f8fafc' }}>
                   Decision Quality: {scorecardStats.pctScore}% ({scorecardStats.correct} /{' '}
                   {scorecardStats.total} +EV Choices)
                 </h4>
@@ -4241,17 +4246,17 @@ export default function FeltLabPracticeTable({
                   textAlign: 'right',
                 }}
               >
-                <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 'var(--academy-detail)', color: '#94a3b8', textTransform: 'uppercase' }}>
                   {isPackMode ? 'Hands Played' : isOrbitMode ? 'Orbit Net Result (Chips / BB)' : 'Final Play Credits'}
                 </div>
                 {isPackMode ? (
-                  <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80' }}>
+                  <div style={{ fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#4ADE80' }}>
                     {countLabel(matchLength, 'Hand')}
                   </div>
                 ) : isOrbitMode ? (
                   <div
                     style={{
-                      fontSize: 18,
+                      fontSize: 'var(--academy-subheading)',
                       fontWeight: 900,
                       color: orbitScorecard.netDollars >= 0 ? '#4ADE80' : '#F87171',
                     }}
@@ -4263,7 +4268,7 @@ export default function FeltLabPracticeTable({
                 ) : (
                   <div
                     style={{
-                      fontSize: 18,
+                      fontSize: 'var(--academy-subheading)',
                       fontWeight: 900,
                       color: heroStack >= STARTING_STACK ? '#4ADE80' : '#60A5FA',
                     }}
@@ -4301,7 +4306,7 @@ export default function FeltLabPracticeTable({
                 >
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail)',
                       fontWeight: 800,
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
@@ -4310,7 +4315,7 @@ export default function FeltLabPracticeTable({
                   >
                     6-Seat Rotation Breakdown (BTN To SB)
                   </span>
-                  <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>
+                  <span style={{ fontSize: 'var(--academy-detail)', color: '#CBD5E1', fontWeight: 700 }}>
                     Ending Carryover Stack: {heroStack} Chips
                     {orbitAutoRebuyCount > 0
                       ? ` · Auto-Topped Up ${orbitAutoRebuyCount}x`
@@ -4332,7 +4337,7 @@ export default function FeltLabPracticeTable({
                       >
                         <div
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 800,
                             color: '#86EFAC',
                             textTransform: 'uppercase',
@@ -4340,7 +4345,7 @@ export default function FeltLabPracticeTable({
                         >
                           Best Seat
                         </div>
-                        <div style={{ fontSize: 15, fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>
+                        <div style={{ fontSize: 'var(--academy-copy)', fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>
                           {orbitScorecard.bestSeat.heroPos} · {orbitScorecard.bestSeat.accuracyPct}%
                           Accuracy ({orbitScorecard.bestSeat.netDelta >= 0 ? '+' : '-'}
                           {Math.abs(orbitScorecard.bestSeat.netDelta)} Chips)
@@ -4359,7 +4364,7 @@ export default function FeltLabPracticeTable({
                       >
                         <div
                           style={{
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail)',
                             fontWeight: 800,
                             color: '#FCA5A5',
                             textTransform: 'uppercase',
@@ -4367,7 +4372,7 @@ export default function FeltLabPracticeTable({
                         >
                           Needs Focus Seat
                         </div>
-                        <div style={{ fontSize: 15, fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>
+                        <div style={{ fontSize: 'var(--academy-copy)', fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>
                           {orbitScorecard.worstSeat.heroPos} · {orbitScorecard.worstSeat.accuracyPct}%
                           Accuracy ({orbitScorecard.worstSeat.netDelta >= 0 ? '+' : '-'}
                           {Math.abs(orbitScorecard.worstSeat.netDelta)} Chips)
@@ -4398,19 +4403,19 @@ export default function FeltLabPracticeTable({
                           gap: 4,
                         }}
                       >
-                        <span style={{ fontSize: 12, fontWeight: 900, color: '#00D4FF' }}>
+                        <span style={{ fontSize: 'var(--academy-detail)', fontWeight: 900, color: '#00D4FF' }}>
                           #{idx + 1} {seatCode}
                         </span>
                         <span
                           style={{
-                            fontSize: 14,
+                            fontSize: 'var(--academy-copy)',
                             fontWeight: 900,
                             color: delta >= 0 ? '#4ADE80' : '#F87171',
                           }}
                         >
                           {delta >= 0 ? '+' : '-'}{Math.abs(delta)} Chips
                         </span>
-                        <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>
+                        <span style={{ fontSize: 'var(--academy-detail)', color: '#CBD5E1', fontWeight: 700 }}>
                           {acc}% +EV
                         </span>
                       </div>
@@ -4443,7 +4448,7 @@ export default function FeltLabPracticeTable({
               >
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail)',
                     fontWeight: 800,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
@@ -4452,7 +4457,7 @@ export default function FeltLabPracticeTable({
                 >
                   Street-By-Street Accuracy Breakdown
                 </span>
-                <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                <span style={{ fontSize: 'var(--academy-detail)', color: '#94A3B8' }}>
                   Spot Which Street Needs Practice
                 </span>
               </div>
@@ -4489,7 +4494,7 @@ export default function FeltLabPracticeTable({
                     >
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 'var(--academy-detail)',
                           fontWeight: 800,
                           color: '#CBD5E1',
                           textTransform: 'uppercase',
@@ -4498,7 +4503,7 @@ export default function FeltLabPracticeTable({
                       >
                         {st.label}
                       </span>
-                      <span style={{ fontSize: 15, fontWeight: 900, color: accent }}>
+                      <span style={{ fontSize: 'var(--academy-copy)', fontWeight: 900, color: accent }}>
                         {st.total > 0 ? `${st.correct}/${st.total} (${st.pct}%)` : '0/0 (-)'}
                       </span>
                       <div
@@ -4533,7 +4538,7 @@ export default function FeltLabPracticeTable({
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: 10,
-                fontSize: 13,
+                fontSize: 'var(--academy-copy)',
                 lineHeight: 1.55,
                 color: '#dcfce7',
               }}
@@ -4571,7 +4576,7 @@ export default function FeltLabPracticeTable({
                     display: 'flex',
                     alignItems: 'flex-start',
                     gap: 10,
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail)',
                   }}
                 >
                   {item.isCorrect ? (
@@ -4618,10 +4623,10 @@ export default function FeltLabPracticeTable({
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Users size={18} color="#4ADE80" aria-hidden="true" />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>
+                  <div style={{ fontSize: 'var(--academy-copy)', fontWeight: 800, color: '#F8FAFC' }}>
                     Ready For Real Opponents? Play Free Play-Credit Tables In Club Arena
                   </div>
-                  <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+                  <div style={{ fontSize: 'var(--academy-detail)', color: '#CBD5E1', marginTop: 2 }}>
                     Take Your Felt Lab Habits To Live 6-Max And Heads-Up Social Tables Using Free
                     Play Credits.
                   </div>
@@ -4636,7 +4641,7 @@ export default function FeltLabPracticeTable({
                   background: '#4ADE80',
                   color: '#06101F',
                   fontWeight: 800,
-                  fontSize: 13,
+                  fontSize: 'var(--academy-copy)',
                   textDecoration: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -4670,7 +4675,7 @@ export default function FeltLabPracticeTable({
                       background: 'rgba(56, 189, 248, 0.14)',
                       color: '#38BDF8',
                       fontWeight: 800,
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy)',
                       padding: '10px 16px',
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -4702,7 +4707,7 @@ export default function FeltLabPracticeTable({
                       background: 'rgba(56, 189, 248, 0.14)',
                       color: '#38BDF8',
                       fontWeight: 800,
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy)',
                       padding: '10px 16px',
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -4735,7 +4740,7 @@ export default function FeltLabPracticeTable({
                         background: 'rgba(56, 189, 248, 0.14)',
                         color: '#38BDF8',
                         fontWeight: 800,
-                        fontSize: 14,
+                        fontSize: 'var(--academy-copy)',
                         padding: '10px 16px',
                         cursor: 'pointer',
                         display: 'inline-flex',

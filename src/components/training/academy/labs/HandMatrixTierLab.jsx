@@ -1295,11 +1295,12 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
         }
         @media (max-width: 600px) {
           .sp-hm-grid[data-zoom="pan"] {
-            min-width: 494px;
+            min-width: 610px;
           }
           .sp-hm-grid[data-zoom="pan"] .sp-hm-cell {
-            min-width: 38px;
-            min-height: 38px;
+            min-width: 44px;
+            min-height: 44px;
+            font-size: 1rem;
           }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -1411,7 +1412,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               <Grid3X3 size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -1453,7 +1454,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   background: 'rgba(74, 222, 128, 0.14)',
                   border: '1px solid rgba(74, 222, 128, 0.45)',
                   color: '#4ADE80',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -1522,7 +1523,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 justifyContent: 'space-between',
                 gap: 10,
                 marginBottom: 10,
-                fontSize: 13,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 flexWrap: 'wrap',
               }}
             >
@@ -1570,7 +1571,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 10px',
                     borderRadius: 6,
@@ -1583,7 +1584,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 </span>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 10px',
                     borderRadius: 6,
@@ -1596,7 +1597,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 </span>
               </div>
 
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#E2E8F0' }}>
+              <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#E2E8F0' }}>
                 {facingSpot.context}
               </div>
 
@@ -1655,14 +1656,14 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     style={{ borderColor, background: bg }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>
-                        <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 6 }}>[{idx + 1}]</span>
+                      <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: opt.color }}>
+                        <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 6 }}>[{idx + 1}]</span>
                         {opt.label}
                       </span>
                       {facingChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
                       {facingChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
-                    <span style={{ fontSize: 12, color: '#94A3B8' }}>{opt.sub}</span>
+                    <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>{opt.sub}</span>
                   </button>
                 );
               })}
@@ -1678,7 +1679,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -1710,12 +1711,12 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
-                  <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                  <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {facingChoice === facingSpot.correct ? 'Exact Response · ' : 'Better Preflop Counter · '}
                     {facingSpot.headline}
                   </span>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {facingSpot.explanation}
                 </p>
                 <button type="button" className="sp-hm-primary-btn" onClick={handleFacingNext}>
@@ -1748,7 +1749,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
               Facing-Raise Response Drill Complete
             </div>
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
               Tighten Up Against Early Opens, Use A 3-Bet-Or-Fold Strategy In The Small Blind, And Leverage Position On The Button To 3-Bet Polarized Bluffs And Smooth-Call Playable Hands.
             </p>
             <button type="button" className="sp-hm-primary-btn" onClick={handleFacingRestart}>
@@ -1777,10 +1778,10 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                       color: active ? '#f8fafc' : undefined,
                     }}
                   >
-                    <span style={{ fontSize: 14, fontWeight: 800, color: active ? seat.accent : '#e2e8f0' }}>
+                    <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: active ? seat.accent : '#e2e8f0' }}>
                       {seat.label} ({seat.targetLabel})
                     </span>
-                    <span style={{ fontSize: 12, color: '#94a3b8' }}>{seat.subtitle}</span>
+                    <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8' }}>{seat.subtitle}</span>
                   </button>
                 );
               })}
@@ -1801,7 +1802,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 marginBottom: 14,
               }}
             >
-              <div style={{ flex: '1 1 280px', fontSize: 13, lineHeight: 1.45, color: '#CBD5E1' }}>
+              <div style={{ flex: '1 1 280px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.45, color: '#CBD5E1' }}>
                 <strong style={{ color: activeSeat.accent }}>{activeSeat.label} Opening Strategy: </strong>
                 {activeSeat.summary}
               </div>
@@ -1818,15 +1819,15 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Range</div>
+                  <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', textTransform: 'uppercase' }}>Range</div>
                   <div style={{ fontSize: 16, fontWeight: 800, color: activeSeat.accent }}>
                     {seatComboStats.percentage}%
                   </div>
                 </div>
                 <div style={{ width: 1, height: 24, background: '#283654' }} />
                 <div>
-                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Combos</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
+                  <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', textTransform: 'uppercase' }}>Combos</div>
+                  <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#F8FAFC' }}>
                     {seatComboStats.combos} / {TOTAL_COMBOS}
                   </div>
                 </div>
@@ -1848,7 +1849,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     marginBottom: 8,
                   }}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8' }}>Zoom View:</span>
+                  <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#94A3B8' }}>Zoom View:</span>
                   <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }}>
                     {[
                       { id: 'pan', label: 'Full 13x13 Pan' },
@@ -1868,7 +1869,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                             border: activeZoom ? '1px solid #00D4FF' : '1px solid #283654',
                             background: activeZoom ? 'rgba(0, 212, 255, 0.16)' : '#0f172a',
                             color: activeZoom ? '#00D4FF' : '#CBD5E1',
-                            fontSize: 12,
+                            fontSize: 'var(--academy-detail, 1rem)',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1935,7 +1936,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     flexWrap: 'wrap',
                     gap: 10,
                     marginTop: 10,
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     color: '#94a3b8',
                   }}
                 >
@@ -1961,7 +1962,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
                       Selected Starting Hand
                     </div>
                     <div style={{ fontSize: 28, fontWeight: 900, color: '#f8fafc', lineHeight: 1.1 }}>
@@ -1972,7 +1973,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     style={{
                       padding: '6px 12px',
                       borderRadius: 6,
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 800,
                       background: inspectedDetails.isOpen
                         ? 'rgba(74, 222, 128, 0.16)'
@@ -1991,7 +1992,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                       padding: '4px 10px',
                       borderRadius: 8,
@@ -2004,7 +2005,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   </span>
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                       padding: '4px 10px',
                       borderRadius: 8,
@@ -2023,7 +2024,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     borderRadius: 8,
                     background: 'rgba(6, 16, 31, 0.65)',
                     border: '1px solid var(--sp-border, #283654)',
-                    fontSize: 13,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     lineHeight: 1.5,
                     color: '#E2E8F0',
                   }}
@@ -2035,7 +2036,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   {inspectedDetails.openReason}
                 </div>
 
-                <div style={{ fontSize: 13, lineHeight: 1.5, color: '#CBD5E1' }}>
+                <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#CBD5E1' }}>
                   <strong style={{ color: '#F8FAFC' }}>Playability: </strong>
                   {inspectedDetails.playability}
                 </div>
@@ -2046,7 +2047,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     borderRadius: 8,
                     background: 'rgba(59, 130, 246, 0.08)',
                     border: '1px solid rgba(59, 130, 246, 0.32)',
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     lineHeight: 1.5,
                     color: '#BAE6FD',
                   }}
@@ -2083,7 +2084,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 justifyContent: 'space-between',
                 gap: 10,
                 marginBottom: 10,
-                fontSize: 13,
+                fontSize: 'var(--academy-copy, 1.125rem)',
               }}
             >
               <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
@@ -2128,7 +2129,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 gap: 14,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#E2E8F0', letterSpacing: '0.04em' }}>
+              <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#E2E8F0', letterSpacing: '0.04em' }}>
                 {currentQuestion.context}
               </div>
 
@@ -2188,14 +2189,14 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     style={{ borderColor, background: bg }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>
-                        <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 6 }}>[{idx + 1}]</span>
+                      <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: opt.color }}>
+                        <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 6 }}>[{idx + 1}]</span>
                         {opt.label}
                       </span>
                       {selectedAnswer !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
                       {selectedAnswer !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
-                    <span style={{ fontSize: 12, color: '#94a3b8' }}>{opt.sub}</span>
+                    <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8' }}>{opt.sub}</span>
                   </button>
                 );
               })}
@@ -2211,7 +2212,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -2243,13 +2244,13 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
-                  <span style={{ fontWeight: 800, fontSize: 15, color: '#f8fafc' }}>
+                  <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                     {selectedAnswer === currentQuestion.correct ? 'Spot On · ' : 'Watch That Domination · '}
                     {currentQuestion.headline}
                   </span>
                 </div>
 
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
                   {currentQuestion.explanation}
                 </p>
 
@@ -2262,14 +2263,14 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     marginBottom: 14,
                   }}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#60A5FA', textTransform: 'uppercase' }}>
                     Reverse Implied Odds Watchlist:
                   </span>
                   {currentQuestion.dominatedBy.map((dom) => (
                     <span
                       key={dom}
                       style={{
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                         padding: '3px 8px',
                         borderRadius: 6,
@@ -2323,7 +2324,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 : 'Score 70% or Higher to Complete Lab 6'}
             </div>
 
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
               {finalScorePct >= 70
                 ? 'You can now separate high-equity opens, late-position steals, and dominated offsuit traps before risking a single chip postflop.'
                 : 'Review the 13×13 seat ranges in Explore mode, focus on why offsuit weak Kings/Queens/Aces suffer Reverse Implied Odds, and run the 10-hand drill again.'}
@@ -2344,7 +2345,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   background: 'transparent',
                   color: '#E2E8F0',
                   fontWeight: 700,
-                  fontSize: 14,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   padding: '10px 16px',
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -2400,7 +2401,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   border: '1px solid #283654',
                   background: '#111A2E',
                   color: '#CBD5E1',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                   padding: '6px 12px',
                   cursor: 'pointer',
@@ -2431,7 +2432,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
             >
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   color: '#38BDF8',
                   textTransform: 'uppercase',
@@ -2467,7 +2468,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               >
                 {snapSpot.code} From {snapSpot.seatCfg.label}
               </div>
-              <div style={{ fontSize: 13, color: '#94A3B8' }}>
+              <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
                 Pick The Clean Beginner Preflop Decision Against Standard 6-Max Ranges:
               </div>
             </div>
@@ -2499,14 +2500,14 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     style={{ borderColor, background: bg }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>
-                        <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 6 }}>[{idx + 1}]</span>
+                      <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: opt.color }}>
+                        <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 6 }}>[{idx + 1}]</span>
                         {opt.label}
                       </span>
                       {snapChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
                       {snapChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
-                    <span style={{ fontSize: 12, color: '#94A3B8' }}>{opt.sub}</span>
+                    <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>{opt.sub}</span>
                   </button>
                 );
               })}
@@ -2522,7 +2523,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -2554,26 +2555,26 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
-                  <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                  <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {snapChoice === snapSpot.correct ? 'Clean Read - ' : 'Range Check - '}
                     {snapSpot.headline}
                   </span>
                 </div>
 
-                <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 8px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {snapChoice === 'limp_trap'
                     ? `Never open-limp first in! Limping sacrifices fold equity and invites multiway pots out of position. ${snapSpot.details.openReason}`
                     : snapSpot.details.openReason}
                 </p>
 
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#94A3B8' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#94A3B8' }}>
                   {snapSpot.details.dominanceNote}
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 14 }}>
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                       padding: '3px 8px',
                       borderRadius: 6,
@@ -2586,7 +2587,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   </span>
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                       padding: '3px 8px',
                       borderRadius: 6,
@@ -2599,7 +2600,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   </span>
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                       padding: '3px 8px',
                       borderRadius: 6,

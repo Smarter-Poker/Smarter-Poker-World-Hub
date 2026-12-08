@@ -1191,7 +1191,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <Calculator size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -1210,7 +1210,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               style={{
                 padding: '6px 12px',
                 borderRadius: 6,
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 background: completionFired
                   ? 'rgba(74, 222, 128, 0.14)'
@@ -1294,7 +1294,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1307,7 +1307,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </span>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1321,7 +1321,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1333,7 +1333,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </span>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1364,7 +1364,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 10px',
                     borderRadius: 6,
@@ -1377,7 +1377,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </span>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 10px',
                     borderRadius: 6,
@@ -1414,10 +1414,10 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 padding: 16,
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC', marginBottom: 6 }}>
+              <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC', marginBottom: 6 }}>
                 {icmSpot.title}
               </div>
-              <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+              <p style={{ margin: '0 0 14px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                 {icmSpot.context}
               </p>
 
@@ -1483,7 +1483,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     background: '#06101F',
                     border: '1px solid rgba(148, 163, 184, 0.28)',
                     color: '#94A3B8',
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                   }}
                 >
@@ -1514,12 +1514,12 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     ) : (
                       <AlertTriangle size={18} color="#F87171" />
                     )}
-                    <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                    <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                       {icmChoice === icmSpot.correct ? 'Optimal ICM Verdict: ' : 'ICM Tournament EV Verdict: '}
                       {icmSpot.correct === 'push' ? 'Push All-In' : 'Fold'}
                     </span>
                   </div>
-                  <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#E2E8F0' }}>
+                  <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#E2E8F0' }}>
                     {icmSpot.explanation}
                   </p>
                   <button
@@ -1558,7 +1558,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
               Short-Stack Push/Fold &amp; ICM Bubble Drill Complete
             </div>
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
               Remember The Golden ICM Law: Chips Lost Hurt Your Tournament EV Far More Than Chips Won Help It. Shove Aggressively When You Cover Short Stacks And Tighten Up Whenever Micro-Stacks Are About To Bust.
             </p>
             <button
@@ -1590,7 +1590,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1601,7 +1601,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 >
                   {procMath.isFlop ? 'Flop · 2 Cards To Come (Rule Of 4)' : 'Turn · 1 Card To Come (Rule Of 2)'}
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#E2E8F0' }}>
+                <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#E2E8F0' }}>
                   Hand #{procHandNum}: {procScenario.drawType}
                 </span>
               </div>
@@ -1609,7 +1609,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1626,7 +1626,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </span>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1654,7 +1654,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     border: '1px solid #1e293b',
                     background: 'var(--sp-surface-2, #0f172a)',
                     color: '#CBD5E1',
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -1681,7 +1681,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     color: '#00D4FF',
                     textTransform: 'uppercase',
@@ -1707,7 +1707,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     color: '#CBD5E1',
                     textTransform: 'uppercase',
@@ -1740,10 +1740,10 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 padding: 16,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+              <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                 Instant Pot Odds Decision · {countLabel(procScenario.cleanOuts, 'Clean Out')}
               </div>
-              <div style={{ fontSize: 14, color: '#E2E8F0', marginBottom: 12 }}>{procScenario.situation} {DRAW_ASSUMPTIONS}</div>
+              <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#E2E8F0', marginBottom: 12 }}>{procScenario.situation} {DRAW_ASSUMPTIONS}</div>
 
               <div
                 style={{
@@ -1754,21 +1754,21 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 }}
               >
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
-                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Pot Before Bet</div>
+                  <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', textTransform: 'uppercase' }}>Pot Before Bet</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#F8FAFC' }}>{procScenario.pot} Chips</div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
-                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Facing Bet</div>
+                  <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', textTransform: 'uppercase' }}>Facing Bet</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#60A5FA' }}>{procScenario.bet} Chips</div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
-                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Clean Outs</div>
+                  <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', textTransform: 'uppercase' }}>Clean Outs</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#00D4FF' }}>
                     {countLabel(procScenario.cleanOuts, 'Out')}
                   </div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
-                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Pot Odds Ratio</div>
+                  <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', textTransform: 'uppercase' }}>Pot Odds Ratio</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8' }}>
                     {procMath.ratio.toFixed(1)} : 1
                   </div>
@@ -1837,7 +1837,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     background: '#06101F',
                     border: '1px solid rgba(148, 163, 184, 0.28)',
                     color: '#94A3B8',
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 700,
                   }}
                 >
@@ -1868,7 +1868,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     ) : (
                       <AlertTriangle size={18} color="#F87171" />
                     )}
-                    <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                    <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                       {procAction === procMath.correctAction ? 'Exact Math Verified - ' : 'Check The Price - '}
                       {procMath.correctAction === 'call' ? '+EV Call' : '-EV Fold'}
                     </span>
@@ -1883,24 +1883,24 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     }}
                   >
                     <div style={{ padding: 8, borderRadius: 6, background: 'rgba(6, 16, 31, 0.65)' }}>
-                      <div style={{ fontSize: 12, color: '#94A3B8' }}>Required Equity</div>
+                      <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>Required Equity</div>
                       <div style={{ fontSize: 16, fontWeight: 800, color: '#38BDF8' }}>{pct(procMath.reqEq)}</div>
                     </div>
                     <div style={{ padding: 8, borderRadius: 6, background: 'rgba(6, 16, 31, 0.65)' }}>
-                      <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                      <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
                         Exact Equity ({procMath.isFlop ? 'By River' : 'On River'})
                       </div>
                       <div style={{ fontSize: 16, fontWeight: 800, color: '#00D4FF' }}>{pct(procMath.exactEq)}</div>
                     </div>
                     <div style={{ padding: 8, borderRadius: 6, background: 'rgba(6, 16, 31, 0.65)' }}>
-                      <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                      <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
                         {procMath.isFlop ? 'Rule Of 4 Shortcut' : 'Rule Of 2 Shortcut'}
                       </div>
                       <div style={{ fontSize: 16, fontWeight: 800, color: '#CBD5E1' }}>{pct(procMath.approxEq)}</div>
                     </div>
                   </div>
 
-                  <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
+                  <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#E2E8F0' }}>
                     {procScenario.outsNote} Calling {procScenario.bet} Chips Into A {procScenario.pot}-Chip Pot requires{' '}
                     <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> Equity, While Your Draw delivers{' '}
                     <strong style={{ color: '#00D4FF' }}>{pct(procMath.exactEq)}</strong> ({procMath.exactEq >= procMath.reqEq ? 'profitable +EV call' : 'fold because the call loses value'}).
@@ -1933,7 +1933,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 9px',
                     borderRadius: 6,
@@ -1944,7 +1944,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 >
                   {math.isFlop ? 'Flop · 2 Cards to Come (×4)' : 'Turn · 1 Card to Come (×2)'}
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#e2e8f0' }}>
+                <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#e2e8f0' }}>
                   Hand {index + 1}/{SCENARIOS.length}: {scenario.title}
                 </span>
               </div>
@@ -1954,7 +1954,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   <span
                     key={s}
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 800,
                       padding: '3px 8px',
                       borderRadius: 6,
@@ -1986,7 +1986,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     color: '#00D4FF',
                     textTransform: 'uppercase',
@@ -2012,7 +2012,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     color: '#cbd5e1',
                     textTransform: 'uppercase',
@@ -2046,10 +2046,10 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   padding: 16,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+                <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                   Step 1 Of 3 · Count Your Clean Outs
                 </div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc', marginBottom: 12 }}>
+                <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#f8fafc', marginBottom: 12 }}>
                   How Many CLEAN Outs Improve Your Hand To The Likely Winner?
                 </div>
 
@@ -2079,7 +2079,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                         onClick={() => handleOutsPick(opt)}
                         style={{ borderColor, background: bg }}
                       >
-                        <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800 }}>[{idx + 1}]</span>
+                        <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800 }}>[{idx + 1}]</span>
                         <span>{opt} Outs</span>
                         {outsPicked !== null && isCorrect && <CheckCircle2 size={16} color="#4ADE80" />}
                         {outsPicked !== null && isPicked && !isCorrect && <XCircle size={16} color="#F87171" />}
@@ -2098,7 +2098,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       background: '#06101F',
                       border: '1px solid rgba(148, 163, 184, 0.28)',
                       color: '#94A3B8',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                     }}
                   >
@@ -2123,12 +2123,12 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       }`,
                     }}
                   >
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
+                    <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
                       {outsPicked === scenario.cleanOuts
                         ? `Correct - ${scenario.cleanOuts} clean outs!`
                         : `Actually ${scenario.cleanOuts} clean outs.`}
                     </div>
-                    <div style={{ fontSize: 13, lineHeight: 1.5, color: '#cbd5e1', marginBottom: 12 }}>
+                    <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#cbd5e1', marginBottom: 12 }}>
                       {scenario.outsExplanation}
                     </div>
                     <button type="button" className="sp-po-primary-btn" onClick={() => setStep(2)}>
@@ -2150,10 +2150,10 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   padding: 16,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+                <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                   Step 2 Of 3 · Mental Shortcut Vs Exact Probability
                 </div>
-                <div style={{ fontSize: 14, color: '#cbd5e1', marginBottom: 14 }}>
+                <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#cbd5e1', marginBottom: 14 }}>
                   Computed Live For <strong style={{ color: '#f8fafc' }}>{scenario.cleanOuts} Clean Outs</strong> On the{' '}
                   <strong style={{ color: '#f8fafc' }}>{math.isFlop ? 'Flop' : 'Turn'}</strong>:
                 </div>
@@ -2167,13 +2167,13 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       border: '1px solid rgba(56, 189, 248, 0.35)',
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
                       {math.isFlop ? 'Rule of 4 (Table Shortcut)' : 'Rule of 2 (Table Shortcut)'}
                     </div>
                     <div style={{ fontSize: 28, fontWeight: 900, color: '#38BDF8', margin: '4px 0' }}>
                       {pct(math.approxEq)}
                     </div>
-                    <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#cbd5e1' }}>
                       {scenario.cleanOuts} Outs × {math.isFlop ? '4' : '2'} = {scenario.cleanOuts * (math.isFlop ? 4 : 2)}%
                     </div>
                   </div>
@@ -2186,13 +2186,13 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       border: '1px solid rgba(0, 212, 255, 0.4)',
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                       Exact Probability ({math.isFlop ? 'By River' : 'On River'})
                     </div>
                     <div style={{ fontSize: 28, fontWeight: 900, color: '#00D4FF', margin: '4px 0' }}>
                       {pct(math.exactEq)}
                     </div>
-                    <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#cbd5e1' }}>
                       {math.isFlop
                         ? `Next card (turn) alone: ${pct(math.nextCardEq)} (${scenario.cleanOuts}/47)`
                         : `Single river card: ${scenario.cleanOuts}/46 unseen cards`}
@@ -2217,10 +2217,10 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   padding: 16,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+                <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                   Step 3 Of 3 · Pot Odds Decision (+EV Vs -EV)
                 </div>
-                <div style={{ fontSize: 14, color: '#e2e8f0', marginBottom: 12 }}>{scenario.situation} {DRAW_ASSUMPTIONS}</div>
+                <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#e2e8f0', marginBottom: 12 }}>{scenario.situation} {DRAW_ASSUMPTIONS}</div>
 
                 {/* Pot / Bet / Equity Summary Strip */}
                 <div
@@ -2232,19 +2232,19 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   }}
                 >
                   <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #1e293b' }}>
-                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Pot Before Bet</div>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8', textTransform: 'uppercase' }}>Pot Before Bet</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>{scenario.pot} Chips</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #1e293b' }}>
-                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Cost To Call</div>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8', textTransform: 'uppercase' }}>Cost To Call</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#60A5FA' }}>{scenario.bet} Chips</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #1e293b' }}>
-                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Break-Even Needed</div>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8', textTransform: 'uppercase' }}>Break-Even Needed</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8' }}>{pct(math.reqEq)}</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #1e293b' }}>
-                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Your Draw Equity</div>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8', textTransform: 'uppercase' }}>Your Draw Equity</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#00D4FF' }}>{pct(math.exactEq)}</div>
                   </div>
                 </div>
@@ -2309,7 +2309,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       background: '#06101F',
                       border: '1px solid rgba(148, 163, 184, 0.28)',
                       color: '#94A3B8',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 700,
                     }}
                   >
@@ -2340,18 +2340,18 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       ) : (
                         <AlertTriangle size={18} color="#F87171" />
                       )}
-                      <span style={{ fontWeight: 800, fontSize: 15, color: '#f8fafc' }}>
+                      <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                         {actionPicked === math.correctAction ? 'Exact Math Approved · ' : 'Check the Price · '}
                         {math.correctAction === 'call' ? 'Profitable Call (+EV)' : 'Fold (Call Loses Value)'}
                       </span>
                     </div>
 
-                    <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
+                    <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#cbd5e1', marginBottom: 6 }}>
                       Price Of Call: {scenario.bet} / ({scenario.pot + scenario.bet} + {scenario.bet}) Chips ={' '}
                       <strong style={{ color: '#38BDF8' }}>{pct(math.callPrice)}</strong> ({math.ratio.toFixed(1)} : 1 Pot Odds) vs{' '}
                       <strong style={{ color: '#00D4FF' }}>{pct(math.exactEq)}</strong> Draw Equity.
                     </div>
-                    <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#e2e8f0' }}>
+                    <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#e2e8f0' }}>
                       {scenario.decisionTip}
                     </p>
 
@@ -2388,7 +2388,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
             <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
               All 10 Pot Odds Scenarios Completed
             </div>
-            <p style={{ margin: 0, maxWidth: 500, fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+            <p style={{ margin: 0, maxWidth: 500, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
               Whenever Your Clean Draw Equity Beats The Break-Even Pot Odds Price, Calling Prints Money In The Long Run.
               Experiment With Any Bet Size In The Sandbox Tab Or Replay The 10-Hand Gauntlet.
             </p>
@@ -2422,7 +2422,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   borderColor: sbStreet === 'flop' ? '#00D4FF' : 'var(--sp-border, #1e293b)',
                   background: sbStreet === 'flop' ? 'rgba(0, 212, 255, 0.14)' : 'var(--sp-surface-2, #0f172a)',
                   color: sbStreet === 'flop' ? '#00D4FF' : '#94a3b8',
-                  fontSize: 13,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                 }}
               >
                 Flop (2 Cards To Come · Rule Of 4)
@@ -2435,7 +2435,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   borderColor: sbStreet === 'turn' ? '#38BDF8' : 'var(--sp-border, #1e293b)',
                   background: sbStreet === 'turn' ? 'rgba(56, 189, 248, 0.14)' : 'var(--sp-surface-2, #0f172a)',
                   color: sbStreet === 'turn' ? '#38BDF8' : '#94a3b8',
-                  fontSize: 13,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                 }}
               >
                 Turn (1 Card To Come · Rule Of 2)
@@ -2455,7 +2455,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               }}
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 'var(--academy-copy, 1.125rem)' }}>
                   <label htmlFor="sp-po-pot" style={{ fontWeight: 700, color: '#cbd5e1' }}>
                     {"Pot Size (Before Villain's Bet)"}
                   </label>
@@ -2474,7 +2474,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 'var(--academy-copy, 1.125rem)' }}>
                   <label htmlFor="sp-po-bet" style={{ fontWeight: 700, color: '#cbd5e1' }}>
                     Villain Bet Size ({Math.round((sbBet / sbPot) * 100)}% Pot)
                   </label>
@@ -2493,7 +2493,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 'var(--academy-copy, 1.125rem)' }}>
                   <label htmlFor="sp-po-outs" style={{ fontWeight: 700, color: '#cbd5e1' }}>
                     Your Clean Outs
                   </label>
@@ -2528,7 +2528,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                         border: `1px solid ${sbOuts === preset.v ? '#00D4FF' : '#1e293b'}`,
                         background: sbOuts === preset.v ? 'rgba(0, 212, 255, 0.16)' : '#080d16',
                         color: sbOuts === preset.v ? '#00D4FF' : '#94a3b8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
@@ -2577,7 +2577,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '4px 10px',
                     borderRadius: 6,
@@ -2593,7 +2593,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               {/* Dual Bar Comparison */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--academy-detail, 1rem)', marginBottom: 3 }}>
                     <span style={{ color: '#cbd5e1', fontWeight: 700 }}>Break-Even Equity Required</span>
                     <strong style={{ color: '#38BDF8' }}>{pct(sandboxMath.reqEq)}</strong>
                   </div>
@@ -2610,7 +2610,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--academy-detail, 1rem)', marginBottom: 3 }}>
                     <span style={{ color: '#cbd5e1', fontWeight: 700 }}>Your Exact Draw Equity</span>
                     <strong style={{ color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171' }}>
                       {pct(sandboxMath.exactEq)}
@@ -2635,30 +2635,30 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
                   gap: 8,
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                 }}
               >
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Pot Odds Ratio</div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: '#f8fafc' }}>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                     {sandboxMath.ratio.toFixed(2)} : 1
                   </div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Price Of Call</div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: '#38BDF8' }}>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#38BDF8' }}>
                     {pct(sandboxMath.callPrice)}
                   </div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>{sandboxMath.isFlop ? 'Rule of 4' : 'Rule of 2'}</div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: '#00D4FF' }}>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#00D4FF' }}>
                     {pct(sandboxMath.approxEq)}
                   </div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Next Card Only</div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: '#cbd5e1' }}>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#cbd5e1' }}>
                     {pct(sandboxMath.nextCardEq)}
                   </div>
                 </div>

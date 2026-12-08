@@ -52,7 +52,8 @@ export const ACADEMY_LINGO = Object.freeze([
   },
   {
     slug: 'suited',
-    term: 'Suited (s)',
+    term: 'Suited (AKs)',
+    aliases: ['Suited (s)'],
     category: 'Hand Notation',
     shortDef: 'Two hole cards that share the exact same suit (spades, hearts, diamonds, or clubs), written with a lowercase "s" like AKs or 87s.',
     example: '"I picked up QJs on the button" means Queen-Jack of the same suit, such as Q♠ J♠.',
@@ -60,7 +61,8 @@ export const ACADEMY_LINGO = Object.freeze([
   },
   {
     slug: 'offsuit',
-    term: 'Offsuit (o)',
+    term: 'Offsuit (AKo)',
+    aliases: ['Offsuit (o)'],
     category: 'Hand Notation',
     shortDef: 'Two hole cards of different suits, written with a lowercase "o" like AKo or KQo.',
     example: '"QJo looks pretty, but offsuit hands miss flushes far more often than QJs."',
@@ -1218,14 +1220,13 @@ export function getLingoBySlug(slug) {
   return ACADEMY_LINGO.find((item) => item.slug === key) || null;
 }
 
+export function matchesLingoTerm(item, needle) {
+  return item.term.toLowerCase().includes(needle) ||
+    Boolean(item.aliases?.some(alias => alias.toLowerCase().includes(needle)));
+}
+
 export function getLingoByTerm(term) {
   if (!term) return null;
   const needle = String(term).trim().toLowerCase();
-  return (
-    ACADEMY_LINGO.find(
-      (item) =>
-        item.term.toLowerCase() === needle ||
-        item.term.toLowerCase().includes(needle)
-    ) || null
-  );
+  return ACADEMY_LINGO.find(item => matchesLingoTerm(item, needle)) || null;
 }

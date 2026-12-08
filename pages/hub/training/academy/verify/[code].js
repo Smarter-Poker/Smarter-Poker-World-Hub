@@ -260,14 +260,14 @@ export default function VerifyAcademyCertificatePage({
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
         <main
           id="main"
-          className={`smarterdesign ${styles.page}`}
+          className={`smarterdesign ${styles.page} ${styles.resultPage}`}
         >
           <AcademyShellHeader activeTab="study" pageTitle="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
           {loading && (
             <div role="status" className={`sd-panel ${styles.status}`}>
               <Loader2 size={24} aria-hidden="true" />
-              <p>Verifying Certificate {code}...</p>
+              <p>Verifying Certificate <span data-preserve-case="true">{code}</span>...</p>
             </div>
           )}
 
@@ -302,7 +302,7 @@ export default function VerifyAcademyCertificatePage({
                     <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Your Certificate Is Verified</strong>
                     <span style={{ fontSize: 12, color: '#94A3B8' }}>Save It Or Choose Another Way To Share.</span>
                   </div>
-                  <span style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>{code}</span>
+                  <span data-preserve-case="true" style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>{code}</span>
                 </div>
 
                 <a
@@ -442,7 +442,7 @@ export default function VerifyAcademyCertificatePage({
                   <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
                     Anyone Can Verify This Diploma Instantly By Scanning The QR Code Or Visiting The Canonical Verification Link Below.
                   </p>
-                  <a href={canonicalVerifyUrl}
+                  <a data-preserve-case="true" href={canonicalVerifyUrl}
                     style={{
                       fontSize: 12,
                       color: '#BAE6FD',
@@ -472,7 +472,7 @@ export default function VerifyAcademyCertificatePage({
                     <img
                       src={`/api/seo/qr?path=${encodeURIComponent(new URL(canonicalVerifyUrl).pathname)}&label=Verify%20Academy%20Certificate`}
                       alt={`Scan To Verify Certificate ${code}`}
-                      width={160} height={160} style={{ display: 'block' }}
+                      width={160} height={160} className={styles.verificationQr}
                     />
                   </div>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>

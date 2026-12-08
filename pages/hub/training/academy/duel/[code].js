@@ -237,7 +237,7 @@ export default function AcademyDuelChallengePage({
               <p style={S.recoveryCopy}>
                 {notFoundReason || 'This Signed Duel Link Could Not Be Verified.'}
               </p>
-              {duelCode && <small>Challenge Code · {duelCode}</small>}
+              {duelCode && <small>Challenge Code · <span data-preserve-case="true">{duelCode}</span></small>}
               <div style={S.actionsRow}>
                 <Link href="/hub/poker-academy?challenge=showdown" className="sd-button sd-primary" style={S.primaryBtnLink}>
                   <Swords size={16} aria-hidden="true" />
@@ -273,7 +273,7 @@ export default function AcademyDuelChallengePage({
 
                 <div style={S.heroContent}>
                   <h2 style={S.heroTitle}>
-                    {`Beat ${duel.creatorName}'s ${duel.score}/${duel.total} Score`}
+                    Beat <span data-user-content="true">{duel.creatorName + '’s'}</span> {duel.score}/{duel.total} Score
                   </h2>
                   <p style={S.heroDesc}>
                     Play The Exact Same Deterministic {countLabel(duel.total, 'Hand')} Seeded Under{' '}
@@ -285,7 +285,7 @@ export default function AcademyDuelChallengePage({
                 <div style={S.metricsGrid}>
                   <div className="sd-metric" style={S.metricTile}>
                     <div style={S.metricLabel}>Creator</div>
-                    <div style={S.metricValueCyan}>{duel.creatorName}</div>
+                    <div data-user-content="true" style={S.metricValueCyan}>{duel.creatorName}</div>
                     {duel.createdAt && (
                       <div style={S.metricSub}>Issued {formatShortDate(duel.createdAt)}</div>
                     )}
@@ -303,8 +303,8 @@ export default function AcademyDuelChallengePage({
 
                   <div className="sd-metric" style={S.metricTile}>
                     <div style={S.metricLabel}>Deterministic Seed</div>
-                    <div style={S.metricValueMono}>{duel.seed}</div>
-                    <div style={S.metricSub}>Code {duel.duelCode}</div>
+                    <div data-preserve-case="true" style={S.metricValueMono}>{duel.seed}</div>
+                    <div style={S.metricSub}>Code <span data-preserve-case="true">{duel.duelCode}</span></div>
                   </div>
                 </div>
 
@@ -325,9 +325,10 @@ export default function AcademyDuelChallengePage({
                       <span style={S.lbLabel}>Best Challenger Score</span>
                       <span style={S.lbValueGreen}>
                         {duel.bestChallengerScore !== null
-                          ? `${duel.bestChallengerScore}/${duel.total}${
-                              duel.bestChallengerName ? ` (${duel.bestChallengerName})` : ''
-                            }`
+                          ? <>
+                              {duel.bestChallengerScore}/{duel.total}
+                              {duel.bestChallengerName && <span data-user-content="true"> ({duel.bestChallengerName})</span>}
+                            </>
                           : 'Be The First Challenger'}
                       </span>
                     </div>

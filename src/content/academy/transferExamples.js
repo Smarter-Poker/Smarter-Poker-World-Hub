@@ -124,7 +124,7 @@ const examples = {
     prompt: "What does JTo tell you about the jack and ten?",
     options: ["Different suits", "Same suit"],
     answerIndex: 0,
-    explanation: "The o stands for offsuit. The s stands for suited.",
+    explanation: "JTo means the jack and ten have different suits. JTs means they share a suit.",
   },
   'lesson-2-1-2': {
     prompt: "With blinds 1 and 3, a player puts in 3 before the flop without facing a raise. Did they raise?",
@@ -244,7 +244,7 @@ const examples = {
     prompt: "You hold A♣ Q♦. Is the shorthand AQs or AQo?",
     options: ["AQo", "AQs"],
     answerIndex: 0,
-    explanation: "Clubs and diamonds are different suits, so use o.",
+    explanation: "Clubs and diamonds are different suits, so write AQo.",
   },
   'lesson-3-1-2': {
     prompt: "Which starting cards already make a pair, J♦ J♣ or A♠ K♠?",

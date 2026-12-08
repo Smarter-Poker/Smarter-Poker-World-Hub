@@ -36,7 +36,7 @@
 .courseRow:hover strong { text-decoration:underline; }
 .toolRow { justify-content:flex-start; gap:8px; }
 .toolRow :is(a,button) { min-height:44px; display:inline-flex; justify-content:center; align-items:center; gap:6px; }
-.disclosure { min-width:0; }
+.disclosure { composes: legacyText from './AcademyMobileType.module.css'; min-width:0; }
 .disclosure > summary { font-size:clamp(1rem,2vw,1.17rem); font-weight:750; cursor:pointer; padding:10px 4px; min-height:44px; box-sizing:border-box; color:var(--sd-text,#f2f7ff); }
 .disclosure > summary::marker { color:var(--sd-ice,#86daff); }
 .disclosure > div { display:grid; gap:16px; min-width:0; margin-top:8px; }
@@ -56,6 +56,8 @@
 .wager { display:flex; align-items:center; gap:clamp(12px,4vw,30px); color:var(--sd-ice,#86daff); }
 .wager span { display:grid; gap:2px; }
 .wager strong { font-size:1.25rem; color:var(--sd-text,#f2f7ff); }
+.dialog { composes: readable legacyText from './AcademyMobileType.module.css'; }
+.tutor { composes: readable legacyText from './AcademyMobileType.module.css'; }
 .backdropDismiss { display:none; }
 @media screen {
   .backdropDismiss { display:block; position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; }
@@ -94,3 +96,24 @@
 .firstTable li a:hover { text-decoration:underline; }
 .firstTable li > [aria-disabled="true"] { color:var(--sd-silver,#bdd0e2); }
 .firstTable li > :is(a, span) > span { display:grid; flex-shrink:0; place-items:center; width:24px; height:24px; border:1px solid #57768f; border-radius:50%; color:var(--sd-ice,#86daff); font-size:.86rem; }
+
+@media screen and (max-width: 768px) {
+  .home .deal { padding: clamp(8px, 2.3vw, 16px); }
+  .deal h3, .home .phaseBody h3 { font-size: clamp(1.4rem, 6.1vw, 1.85rem); }
+  .home :is(.eyebrow, .dealTitle span, .cardsGroup > span, .courseRow small, .phaseList small) {
+    font-size: var(--academy-phone-label);
+  }
+  .cardsGroup { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .cards { gap: clamp(3px, 1.15vw, 8px); }
+  .cards > :is(img, i, span) {
+    width: min(calc((100% - 4 * clamp(3px, 1.15vw, 8px)) / 5), 5rem);
+  }
+  .cards:not([role='group']) > :is(img, span) { width: min(33%, 7rem); }
+  /* The accessible deck draws its face and suit letter inside nested spans. */
+  .cards > span { container-type: inline-size; }
+  .cards > span > [data-palette] { width: 100%; }
+  .cards [data-deck-style='colorblind'] { width: 100% !important; height: auto !important; aspect-ratio: 5 / 7; }
+  .cards [data-deck-style='colorblind'] > span:first-child { font-size: clamp(1.1rem, 39cqw, 2.75rem) !important; }
+  .cards [data-deck-style='colorblind'] > span:last-child > span { font-size: clamp(.9rem, 25cqw, 1.6rem) !important; }
+  .home :is(.courseRow, .phaseList button, .toolRow button, .toolRow a), .deal p, .deal button, .home .disclosure > summary { font-size: var(--academy-phone-body); }
+}

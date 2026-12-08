@@ -1,3 +1,4 @@
+import AcademyCopy from './AcademyCopy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -142,7 +143,7 @@ const FONT_SIZE_OPTIONS = [
 
 function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBlindDeck = false) {
   if (typeof text !== 'string' || !text) return text;
-  if (!/[♠♥♦♣]/.test(text)) return text;
+  if (!/[♠♥♦♣]/.test(text)) return <AcademyCopy text={text} />;
 
   const nodes = [];
   let lastIndex = 0;
@@ -154,7 +155,7 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
     if (match.index > lastIndex) {
       nodes.push(
         <React.Fragment key={`${keyPrefix}-t-${partIdx}`}>
-          {text.slice(lastIndex, match.index)}
+          <AcademyCopy text={text.slice(lastIndex, match.index)} />
         </React.Fragment>
       );
       partIdx += 1;
@@ -200,11 +201,11 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
     match = INLINE_CARD_REGEX.exec(text);
   }
 
-  if (nodes.length === 0) return text;
+  if (nodes.length === 0) return <AcademyCopy text={text} />;
   if (lastIndex < text.length) {
     nodes.push(
       <React.Fragment key={`${keyPrefix}-t-end`}>
-        {text.slice(lastIndex)}
+        <AcademyCopy text={text.slice(lastIndex)} />
       </React.Fragment>
     );
   }
@@ -935,6 +936,9 @@ export default function LessonCanvas({
   const isLast = pageNumber === pages.length;
   const deckPrefs = { fourColorDeck, colorBlindDeck };
   const hasIllustration = Boolean(page.diagram || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
+  const briefTeachingPage = page.kind === 'teaching' && !hasIllustration &&
+    page.title.length + (page.copy?.length || 0) +
+      (page.blocks || []).reduce((length, block) => length + block.text.length, 0) <= 150;
   const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
 
   const alreadyPassed = pageNumber < progress.frontier || progress.completed;
@@ -962,10 +966,11 @@ export default function LessonCanvas({
   }
 
   return (
-    <article className={reader.reader} data-academy-reader="" data-preserve-case="true" data-reading-comfort={readingComfort || undefined}
-      style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) + 'px',
+    <article className={reader.reader} data-academy-reader="" data-reading-comfort={readingComfort || undefined}
+      style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) / 16 + 'rem',
         '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
-      <section className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber} aria-labelledby="academy-topic">
+      <section className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
+        data-reader-brief={briefTeachingPage || undefined} aria-labelledby="academy-topic">
         {lessonNumber && <p className={reader.number}>Lesson {lessonNumber} Of {totalLessons}</p>}
         <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.title, 'topic-title')}</h1>
         {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
@@ -998,7 +1003,7 @@ export default function LessonCanvas({
           Next <ArrowRight size={18} aria-hidden="true" />
         </button>
       </nav>
-      {readerToolsHost && createPortal(<div className={reader.tools} data-preserve-case="true">
+      {readerToolsHost && createPortal(<div className={reader.tools}>
         <details className={styles.disclosure}>
           <summary>Reading &amp; Audio Settings</summary>
           <div
@@ -1196,14 +1201,14 @@ export default function LessonCanvas({
             <section key={idx} className={styles.content}>
               <h3>{section.heading}</h3>
               {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
-                <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                <p key={paragraphIndex} style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
                   <InlineLingoHighlighter text={paragraph} maxHighlights={3}
                     renderText={(value) => renderTextWithCardPills(value, fourColorDeck, `full-p-${idx}-${paragraphIndex}`, colorBlindDeck)} />
                 </p>
               ))}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
-            <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
               {section.bullets.map((b, bIdx) => (
                 <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`, colorBlindDeck)}</li>
               ))}
@@ -1498,7 +1503,7 @@ export default function LessonCanvas({
               <span>{takeawaySaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
             </button>
           </div>
-          <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
             {lesson.keyTakeaways.map((k, idx) => (
               <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`, colorBlindDeck)}</li>
             ))}
@@ -1541,7 +1546,7 @@ export default function LessonCanvas({
           {activeLingo && (
             <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight }}>
               <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
-              <span style={{ color: primaryTextColor }}>{activeLingo.shortDef}</span>
+              <span style={{ color: primaryTextColor }}><AcademyCopy text={activeLingo.shortDef} /></span>
               {activeLingo.example && (
                 <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
                   <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`, colorBlindDeck)}

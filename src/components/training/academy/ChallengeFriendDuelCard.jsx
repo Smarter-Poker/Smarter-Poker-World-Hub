@@ -914,8 +914,8 @@ export default function ChallengeFriendDuelCard({
     if (cmp > 0) {
       return {
         outcome: 'Victory',
-        headline: `Victory! You Beat ${inboundChallenge.name} (${score}/${total} vs ${challengerScore}/${challengerTotal})${pctSuffix}`,
-        detail: `You outscored ${inboundChallenge.name} on the exact same seed (${seed}). Send a counter-challenge back!`,
+        headline: <>Victory! You Beat <span data-user-content="true">{inboundChallenge.name}</span> ({score}/{total} Vs {challengerScore}/{challengerTotal}){pctSuffix}</>,
+        detail: <>You Outscored <span data-user-content="true">{inboundChallenge.name}</span> On The Exact Same Seed (<span data-preserve-case="true">{seed}</span>). Send A Counter-Challenge Back!</>,
         border: 'rgba(74, 222, 128, 0.55)',
         bg: 'rgba(74, 222, 128, 0.14)',
         color: '#86EFAC',
@@ -924,8 +924,8 @@ export default function ChallengeFriendDuelCard({
     if (cmp === 0) {
       return {
         outcome: 'Tie',
-        headline: `Tie Game! Matched ${inboundChallenge.name} At ${score}/${total}${pctSuffix}`,
-        detail: `Dead heat on seed ${seed}. Deal a fresh ${total}-hand seed to settle the rematch!`,
+        headline: <>Tie Game! Matched <span data-user-content="true">{inboundChallenge.name}</span> At {score}/{total}{pctSuffix}</>,
+        detail: <>Dead Heat On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Hand Seed To Settle The Rematch!</>,
         border: 'rgba(0, 212, 255, 0.5)',
         bg: 'rgba(0, 212, 255, 0.14)',
         color: '#BAE6FD',
@@ -933,8 +933,8 @@ export default function ChallengeFriendDuelCard({
     }
     return {
       outcome: 'Rematch',
-      headline: `Rematch Needed! ${inboundChallenge.name} Leads ${challengerScore}/${challengerTotal} To Your ${score}/${total}${pctSuffix}`,
-      detail: `${inboundChallenge.name} took this round on seed ${seed}. Deal a fresh ${total}-hand seed and challenge them to a rematch!`,
+      headline: <>Rematch Needed! <span data-user-content="true">{inboundChallenge.name}</span> Leads {challengerScore}/{challengerTotal} To Your {score}/{total}{pctSuffix}</>,
+      detail: <><span data-user-content="true">{inboundChallenge.name}</span> Took This Round On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Hand Seed And Challenge Them To A Rematch!</>,
       border: 'rgba(248, 113, 113, 0.45)',
       bg: 'rgba(248, 113, 113, 0.14)',
       color: '#FCA5A5',
@@ -986,7 +986,7 @@ export default function ChallengeFriendDuelCard({
             }}
           >
             <Swords size={14} aria-hidden="true" />
-            <span>Zero-Login 5-Hand Friend Duel · Seed: {seed}</span>
+            <span>Zero-Login 5-Hand Friend Duel · Seed: <span data-preserve-case="true">{seed}</span></span>
           </div>
           <h2 id="friend-duel-h" style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}>
             {mode === 'showdown' ? 'Showdown Judge 5-Hand Duel' : 'TDA Floor Ruling 5-Spot Duel'}
@@ -1121,7 +1121,7 @@ export default function ChallengeFriendDuelCard({
             <div style={{ display: 'grid', gap: 4 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 900, color: '#F8FAFC' }}>
-                  You Were Challenged By {inboundChallenge.name}! Beat Their {inboundChallenge.score}/{inboundChallenge.total} Score
+                  You Were Challenged By <span data-user-content="true">{inboundChallenge.name}</span>! Beat Their {inboundChallenge.score}/{inboundChallenge.total} Score
                 </span>
                 {inboundChallenge.isServerReceipt && (
                   <span
@@ -1146,14 +1146,14 @@ export default function ChallengeFriendDuelCard({
                 )}
               </div>
               <div style={{ fontSize: 12, color: '#BAE6FD' }}>
-                Locked To Exact Seed {inboundChallenge.seed} ({mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'}) - Same 5 Questions In The Same Order.
+                Locked To Exact Seed <span data-preserve-case="true">{inboundChallenge.seed}</span> ({mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'}) - Same 5 Questions In The Same Order.
                 {inboundChallenge.bestChallengerScore !== null &&
                   inboundChallenge.bestChallengerScore !== undefined && (
                     <span>
                       {' '}
                       Best Challenger: {inboundChallenge.bestChallengerScore}/{inboundChallenge.total}
                       {inboundChallenge.bestChallengerName
-                        ? ` (${inboundChallenge.bestChallengerName})`
+                        ? <span data-user-content="true"> ({inboundChallenge.bestChallengerName})</span>
                         : ''}
                     </span>
                   )}
@@ -1243,7 +1243,7 @@ export default function ChallengeFriendDuelCard({
             <Trophy size={24} color="#4ADE80" aria-hidden="true" />
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-                {total}-Hand Duel Complete · Seed {seed}
+                {total}-Hand Duel Complete · Seed <span data-preserve-case="true">{seed}</span>
               </div>
               <h3 style={{ margin: '2px 0 0', fontSize: 21, fontWeight: 900, color: '#F8FAFC' }}>
                 You Scored {score}/{total} ({Math.round((score / total) * 100)}%) - {countLabel(score, 'Correct Call')}
@@ -1358,7 +1358,7 @@ export default function ChallengeFriendDuelCard({
                 }}
               >
                 <ShieldCheck size={13} aria-hidden="true" />
-                <span>Verified Receipt · {mintedReceipt.duelCode}</span>
+                <span>Verified Receipt · <span data-preserve-case="true">{mintedReceipt.duelCode}</span></span>
               </span>
             )}
           </div>

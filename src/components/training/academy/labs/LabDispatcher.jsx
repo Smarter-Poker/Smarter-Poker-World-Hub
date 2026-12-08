@@ -1,4 +1,5 @@
 import React from 'react';
+import referenceStyles from '../AcademyReference.module.css';
 import dynamic from 'next/dynamic';
 import { FlaskConical, Loader2 } from 'lucide-react';
 
@@ -29,7 +30,7 @@ function LabLoadingFallback() {
       }}
     >
       <Loader2 size={20} color="#00D4FF" aria-hidden="true" />
-      <span style={{ fontSize: 14, fontWeight: 700 }}>Loading Interactive Lab...</span>
+      <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700 }}>Loading Interactive Lab...</span>
     </div>
   );
 }
@@ -85,7 +86,7 @@ export default function LabDispatcher({
   if (labId === 'felt-lab') {
     const FeltLabComponent = LAB_COMPONENTS['felt-lab'];
     return (
-      <div data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
+      <div className={referenceStyles.reference} data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
         {demoSlug && (
           <AcademyInlineVideoButton slug={demoSlug} label="Watch Club Arena Demo" />
         )}
@@ -123,10 +124,10 @@ export default function LabDispatcher({
       >
         <FlaskConical size={22} color="#00D4FF" style={{ flexShrink: 0 }} aria-hidden="true" />
         <div>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC', marginBottom: 2 }}>
+          <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC', marginBottom: 2 }}>
             Interactive Lab Unavailable
           </div>
-          <div style={{ fontSize: 13, color: '#94A3B8' }}>
+          <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
             No Interactive Lab Is Registered For Identifier{' '}
             <code style={{ color: '#00D4FF' }}>{String(labId || 'unknown')}</code>.
           </div>
@@ -136,7 +137,7 @@ export default function LabDispatcher({
   }
 
   return (
-    <div data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
+    <div className={referenceStyles.reference} data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
       {demoSlug && (
         <AcademyInlineVideoButton slug={demoSlug} label="Watch Club Arena Demo" />
       )}
