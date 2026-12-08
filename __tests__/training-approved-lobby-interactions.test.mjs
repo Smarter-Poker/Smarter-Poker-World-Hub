@@ -151,6 +151,20 @@ test('search, clear, favorites and mode controls preserve the real filter contra
   assert.deepEqual(patch, { group: 'LABS', category: 'ALL', favoritesOnly: false });
 });
 
+test('the All Games tab exposes one complete paginated catalog without shelf navigation', (t) => {
+  const tree = render(t, Results, resultsProps(DEFAULT_LOBBY_FILTERS, { allowShelves: false }));
+  assert.equal(tree.root.findByProps({ 'data-lobby-layout': 'grid' }).type, 'div');
+  const visible = [];
+  while (true) {
+    visible.push(...cards(tree).map(card => card.props['data-game-id']));
+    const next = button(tree, 'Next');
+    if (next.props.disabled) break;
+    act(() => next.props.onClick());
+  }
+  assert.equal(visible.length, TRAINING_LIBRARY.length);
+  assert.deepEqual(new Set(visible), new Set(TRAINING_LIBRARY.map(game => game.id)));
+});
+
 test('default shelves expose all 107 canonical games exactly once and keep card actions distinct', (t) => {
   let started, configured, favorited;
   const tree = render(t, Results, resultsProps(DEFAULT_LOBBY_FILTERS, {
