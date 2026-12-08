@@ -58,12 +58,23 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 DO $preflight$
+DECLARE
+    v_finalize_md5 text;
+    v_tick_md5 text;
 BEGIN
     IF to_regprocedure('public.trivia_tournament_population_finalize(uuid,bigint)') IS NULL
        OR to_regprocedure('public.trivia_tournament_scheduler_tick(uuid,bigint,boolean,integer)') IS NULL
        OR to_regprocedure('public.trivia_tournament_population_join_due(uuid,bigint,integer,boolean)') IS NULL
        OR to_regprocedure('public.trivia_tournament_start(uuid,bigint,boolean)') IS NULL THEN
         RAISE EXCEPTION 'pre-flight failed: required trivia tournament functions are missing';
+    END IF;
+    v_finalize_md5 := md5(pg_get_functiondef('public.trivia_tournament_population_finalize(uuid,bigint)'::regprocedure));
+    v_tick_md5 := md5(pg_get_functiondef('public.trivia_tournament_scheduler_tick(uuid,bigint,boolean,integer)'::regprocedure));
+    IF v_finalize_md5 IS DISTINCT FROM '63dc6026c37855324f5c140268ed0783' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_tournament_population_finalize installed body drifted (got %)', v_finalize_md5;
+    END IF;
+    IF v_tick_md5 IS DISTINCT FROM 'dba06d23f71386b7c1adcc5d49271cb5' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_tournament_scheduler_tick installed body drifted (got %)', v_tick_md5;
     END IF;
 END
 $preflight$;

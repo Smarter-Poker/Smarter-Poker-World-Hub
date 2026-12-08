@@ -1246,7 +1246,7 @@
     },
     {
       "path": "supabase/migrations/20261208044000_trivia_nightly_start_batches_final_horse_fill.sql",
-      "sha256": "1890567dfbe5c65d2316a7fd023d47b2e53a2d162571527fb9ccdca057ce65ae",
+      "sha256": "b442bc0d39ad04ccaab08ead07bea5df32d3457b7cb36d1a8be548aea13bd56c",
       "installedVersion": "20261208044722",
       "installedName": "trivia_nightly_start_batches_final_horse_fill"
     }
