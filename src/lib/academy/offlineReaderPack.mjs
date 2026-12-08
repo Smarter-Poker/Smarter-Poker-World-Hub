@@ -32,6 +32,7 @@ export async function currentReaderWorker() {
   return new Promise(resolve => {
     const channel = new MessageChannel();
     let finished = false;
+    let contactedWorker = false;
     const finish = value => {
       if (finished) return;
       finished = true;
@@ -39,14 +40,27 @@ export async function currentReaderWorker() {
       channel.port1.close();
       resolve(value);
     };
-    // A first visit installs the whole site's worker. Start its short response
-    // deadline only after it activates and can receive a message.
-    let timer = setTimeout(() => finish(false), 5 * 60 * 1000);
+    // Blocked workers never resolve ready. Give the app time to register the
+    // root worker, then extend the wait only for a real installation.
+    let timer = setTimeout(async () => {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration('/');
+        if (finished || contactedWorker) return;
+        if (!registration?.installing && !registration?.waiting && !registration?.active) {
+          finish(false);
+          return;
+        }
+        timer = setTimeout(() => finish(false), 5 * 60 * 1000);
+      } catch {
+        if (!contactedWorker) finish(false);
+      }
+    }, 5000);
     channel.port1.onmessage = event => finish(event.data?.version === 2);
     navigator.serviceWorker.ready.then(registration => {
       if (finished) return;
       const worker = navigator.serviceWorker.controller || registration.active;
       if (!worker) return finish(false);
+      contactedWorker = true;
       clearTimeout(timer);
       timer = setTimeout(() => finish(false), 5000);
       worker.postMessage({ type: 'SP_ACADEMY_OFFLINE_READER' }, [channel.port2]);

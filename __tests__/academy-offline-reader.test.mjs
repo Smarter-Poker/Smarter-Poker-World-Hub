@@ -21,9 +21,16 @@ test('a new install can take longer than the handshake and a silent active worke
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let activate;
   const ready = new Promise(resolve => { activate = resolve; });
-  mockGlobal(t, 'navigator', { serviceWorker: { ready } });
+  mockGlobal(t, 'navigator', { serviceWorker: {
+    ready, getRegistration: async scope => {
+      assert.equal(scope, '/');
+      return { installing: { state: 'installing' } };
+    },
+  } });
   const pending = currentReaderWorker();
-  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(5_000);
+  await Promise.resolve();
+  t.mock.timers.tick(55_000);
   activate({ active: { postMessage: (_, ports) => ports[0].postMessage({ version: 2 }) } });
   assert.equal(await pending, true);
 
@@ -32,6 +39,16 @@ test('a new install can take longer than the handshake and a silent active worke
   await Promise.resolve();
   t.mock.timers.tick(5_001);
   assert.equal(await silent, false);
+});
+
+test('a device that cannot register a root worker reports offline study unavailable promptly', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  mockGlobal(t, 'navigator', { serviceWorker: {
+    ready: new Promise(() => {}), getRegistration: async () => undefined,
+  } });
+  const pending = currentReaderWorker();
+  t.mock.timers.tick(5_001);
+  assert.equal(await pending, false);
 });
 
 test('a missing lesson, stale build, or login HTML cannot yield an offline receipt', async t => {

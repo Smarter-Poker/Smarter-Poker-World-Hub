@@ -95725,7 +95725,7 @@
         },
         {
           "name": "publicAsset",
-          "line": 57,
+          "line": 71,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -95733,7 +95733,7 @@
         },
         {
           "name": "fetchPublic",
-          "line": 66,
+          "line": 80,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -95741,7 +95741,7 @@
         },
         {
           "name": "parallel",
-          "line": 74,
+          "line": 88,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -95749,7 +95749,7 @@
         },
         {
           "name": "mimeFor",
-          "line": 84,
+          "line": 98,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -95757,7 +95757,7 @@
         },
         {
           "name": "downloadReaderPack",
-          "line": 91,
+          "line": 105,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -95765,7 +95765,7 @@
         },
         {
           "name": "verifyReaderFiles",
-          "line": 154,
+          "line": 168,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -95773,8 +95773,8 @@
         },
         {
           "name": "finish",
-          "line": 35,
-          "references": 6,
+          "line": 36,
+          "references": 8,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -204723,7 +204723,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "downloadReaderPack",
-        "line": 91,
+        "line": 105,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204738,7 +204738,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "verifyReaderFiles",
-        "line": 154,
+        "line": 168,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224109,7 +224109,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "downloadReaderPack",
-        "line": 91,
+        "line": 105,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224124,7 +224124,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "verifyReaderFiles",
-        "line": 154,
+        "line": 168,
         "references": 1,
         "exported": true,
         "defaultExport": false,
