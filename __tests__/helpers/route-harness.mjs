@@ -46,7 +46,7 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
     process: { env: {} },
     URL, URLSearchParams, Buffer, AbortController, AbortSignal, TextDecoder, TextEncoder,
-    setTimeout, clearTimeout, Promise, Date, Math, JSON,
+    setTimeout, clearTimeout, Promise, Date, Math, JSON, structuredClone,
     require(specifier) {
       const name = baseName(specifier);
       if (requires[name]) return requires[name];
@@ -130,10 +130,11 @@ export function fakeDb(tables = {}, { rpc = {}, errors = {} } = {}) {
         let found = rows.filter(match);
         if (q.limitN != null) found = found.slice(0, q.limitN);
         reads.push({ table, count: found.length });
+        found = found.map((r) => structuredClone(r)); // a route never holds a live row
         return { data: q.single ? (found[0] ?? null) : found, error: null, count: found.length };
       }
       if (q.op === 'insert' || q.op === 'upsert') {
-        const list = (Array.isArray(q.payload) ? q.payload : [q.payload]).map((r) => ({ ...r }));
+        const list = (Array.isArray(q.payload) ? q.payload : [q.payload]).map((r) => structuredClone(r));
         rows.push(...list);
         writes.push({ table, op: q.op, payload: q.payload });
         return { data: q.single ? list[0] : list, error: null };
@@ -142,7 +143,8 @@ export function fakeDb(tables = {}, { rpc = {}, errors = {} } = {}) {
         const hit = rows.filter(match);
         for (const row of hit) Object.assign(row, q.payload);
         writes.push({ table, op: 'update', payload: q.payload, matched: hit.length });
-        return { data: q.single ? (hit[0] ?? null) : hit, error: null };
+        const copies = hit.map((r) => structuredClone(r));
+        return { data: q.single ? (copies[0] ?? null) : copies, error: null };
       }
       if (q.op === 'delete') {
         const hit = rows.filter(match);
