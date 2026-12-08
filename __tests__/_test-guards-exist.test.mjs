@@ -1363,6 +1363,7 @@ import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
 import './zap-gate.test.mjs';
 import './admin-second-factor.test.mjs';
 import './admin-routes-verify-the-second-factor.law.test.mjs';
+import './internal-routes-need-a-real-credential.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
