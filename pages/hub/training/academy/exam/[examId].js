@@ -61,6 +61,7 @@ import AcademyWidgetErrorBoundary from '../../../../../src/components/training/a
 import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../src/lib/academy/rewardReceipts.mjs';
+import { phaseExamPracticeCta } from '../../../../../src/lib/academy/graduationHandoff.mjs';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
 import { academyScrollBehavior } from '../../../../../src/components/training/academy/reducedMotion.mjs';
@@ -827,6 +828,17 @@ export default function AcademyExamPage() {
                   )}
 
                   {gradedPayload.graded.passed && !nextStepLink && <Link className="sd-button sd-primary" href="/hub/poker-academy">Return To Poker Academy</Link>}
+
+                  {(() => {
+                    // Phases 1 to 4 end at the practice table: 20 hands with play credits, then a review.
+                    const practiceCta = phaseExamPracticeCta({ assessmentType: resolved?.type, targetId: resolved?.targetId, passed: gradedPayload.graded.passed });
+                    return practiceCta && (
+                      <Link className="sd-button" href={practiceCta.href} data-phase-practice-cta={resolved.targetId}
+                        style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5, display: 'inline-flex', alignItems: 'center' }}>
+                        {practiceCta.label}
+                      </Link>
+                    );
+                  })()}
 
                   {testOutMissed && <Link className="sd-button sd-primary" href={backToLessons || '/hub/poker-academy'}>
                     Back To My Lessons

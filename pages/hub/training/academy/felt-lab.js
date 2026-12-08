@@ -32,6 +32,7 @@ import {
   ARENA_BACKDROP_COLOR,
 } from '../../../../src/lib/clubArenaTheme';
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
+import { phaseTableHandoff } from '../../../../src/lib/academy/graduationHandoff.mjs';
 
 const FoundationPractice = dynamic(() => import('../../../../src/components/training/academy/labs/AcademyFoundationPractice'));
 
@@ -55,6 +56,10 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
   // validates both and keeps Guided Hands for anything it does not recognize.
   const packId = typeof router.query.pack === 'string' ? router.query.pack : null;
   const spotId = typeof router.query.spot === 'string' ? router.query.spot : null;
+  // ?session=phase-<1-4> opens the end-of-phase 20-hand practice session offered
+  // after a passed phase exam. Phase 5 ends with the Club Arena graduation hand-off.
+  const sessionHandoff = typeof router.query.session === 'string' ? phaseTableHandoff(router.query.session) : null;
+  const sessionId = sessionHandoff?.kind === 'practice' ? `phase-${sessionHandoff.phase}` : null;
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const [clearedTiers, setClearedTiers] = useState([]);
@@ -122,6 +127,12 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
             {guided ? <FoundationPractice /> : <>
               <div className={styles.practiceEntries}>
                 {freePractice && <p><strong>Free Practice</strong> · Play At Your Own Pace With Practice Chips.</p>}
+                {sessionId && (
+                  <p data-phase-practice-intro={sessionId}>
+                    <strong>{`Phase ${sessionHandoff.phase} Practice Session`}</strong>
+                    {' · '}Play 20 Practice Hands With Play Credits Against Practice Opponents. No Real Money. A Review Of Every Decision Follows The Last Hand.
+                  </p>
+                )}
                 <details className={`guided-practice-option sd-panel ${styles.guided}`}>
                   <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
                   <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
@@ -136,7 +147,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                 </>}
               </div>
               {router.isReady ? (
-                <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} onComplete={loadMastery} />
+                <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} initialSession={sessionId} onComplete={loadMastery} />
               ) : (
                 <div role="status" className={`sd-panel ${styles.status}`}>
                   Loading Practice Table…
