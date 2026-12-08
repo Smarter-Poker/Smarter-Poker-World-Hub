@@ -116,6 +116,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { useRouter } from 'next/router';
+import { getHubSectionBackFallback } from ${JSON.stringify(join(root, 'src/orbs/manifest/hubCardSections.js'))};
 import WorldHub from ${JSON.stringify(join(root, 'src/world/WorldHub.tsx'))};
 import WorldHubVisitTracker from ${JSON.stringify(join(root, 'src/world/WorldHubVisitTracker.jsx'))};
 import ApprovedHeaderSurface from ${JSON.stringify(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'))};
@@ -130,7 +131,7 @@ function App() {
     return () => observer.disconnect();
   }, []);
   return <><WorldHubVisitTracker /><header ref={header} data-layout-test-header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 }}>
-    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onHub={() => router.push('/hub')} />
+    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
   </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
 window.__hubProjectedCards = () => {
@@ -346,10 +347,12 @@ try {
     if ((viewport.width === 390 || viewport.width === 1440) && !bannerVisible) {
       activeCase = casePrefix + '-world-directories';
       const inventories = {
-        media: ['social-media', 'news', 'video-library'],
-        training: ['training', 'poker-academy', 'trivia', 'personal-assistant', 'poker-tools', 'preflop-charts', 'bankroll-manager', 'toke-tracker', 'poker-near-me', 'marketplace', 'club-commander'],
+        media: ['social-media', 'news', 'video-library', 'trivia', 'marketplace'],
+        training: ['training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy', 'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me'],
       };
       const stage = page.locator('[data-hub-carousel-stage]');
+      const homeStageTop = (await stage.boundingBox()).y;
+      const header = page.locator('[data-layout-test-header]');
       const openCard = async (id, imageName = id) => {
         let point;
         if (renderer === 'webgl') {
@@ -369,14 +372,43 @@ try {
         await page.waitForURL(url => url.pathname === '/hub' && url.searchParams.get('section') === section);
         const group = page.locator('[data-hub-section="' + section + '"]');
         await group.waitFor();
+        const sectionTitle = section === 'media' ? 'Social Media, News & Videos' : 'Training Games, Tools & More';
+        assert.equal(await group.getAttribute('aria-label'), sectionTitle, 'the carousel keeps its accessible section name');
+        assert.equal(await page.getByRole('navigation', { name: 'World Hub section', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('link', { name: /World Hub/i }).count(), 0);
+        assert.equal(await page.getByRole('heading', { name: sectionTitle, exact: true }).count(), 0);
+        assert.ok(Math.abs((await group.boundingBox()).y - homeStageTop) <= 1, 'the removed section header leaves no gap above the carousel');
         if (renderer === 'fallback') {
           assert.deepEqual(await group.locator('[data-hub-card]').evaluateAll(cards => cards.map(card => card.dataset.hubCard)), ids);
         } else {
           const expectedLabels = section === 'media'
-            ? ['Social Media', 'News', 'Video Library']
-            : ['Training', 'Poker Academy', 'Trivia', 'Personal Assistant', 'Odds Calculator', 'Preflop Charts', 'Bankroll Manager', 'Toke Tracker', 'Poker Near Me', 'Marketplace', 'Club Commander'];
+            ? ['Social Media', 'News', 'Video Library', 'Trivia', 'Marketplace']
+            : ['Training', 'Personal Assistant', 'Odds Calculator', 'Bankroll Manager', 'Poker Academy', 'Preflop Charts', 'Toke Tracker', 'Club Commander', 'Poker Near Me'];
           const options = group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button');
           assert.deepEqual(await options.allTextContents(), expectedLabels);
+        }
+        if (section === 'training') {
+          activeCase = casePrefix + '-training-neighbors';
+          const renderedWindow = async center => {
+            const cards = await page.waitForFunction(({ renderer, center }) => {
+              const cards = renderer === 'webgl'
+                ? window.__hubProjectedCards().map(card => ({ ...card, id: card.src.split('/').pop().replace('.webp', '') }))
+                : [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => {
+                  const { left, right, top, bottom } = node.getBoundingClientRect();
+                  return { id: node.dataset.hubCard, left, right, top, bottom, cx: (left + right) / 2 };
+                }).sort((a, b) => a.cx - b.cx);
+              return cards.length === 5 && cards[2].id === center && Math.abs(cards[2].cx - innerWidth / 2) < 3 ? cards : false;
+            }, { renderer, center });
+            return cards.jsonValue();
+          };
+          const opening = await renderedWindow('training');
+          assert.deepEqual(opening.map(card => card.id), ['club-commander', 'poker-near-me', 'training', 'personal-assistant', 'poker-tools']);
+          // Click the visible part of the first right neighbor outside the center card.
+          const assistant = opening[3];
+          const x = (Math.max(opening[2].right, assistant.left) + Math.min(viewport.width, assistant.right)) / 2;
+          await page.mouse.click(x, (assistant.top + assistant.bottom) / 2);
+          const afterMove = await renderedWindow('personal-assistant');
+          assert.deepEqual(afterMove.map(card => card.id), ['poker-near-me', 'training', 'personal-assistant', 'poker-tools', 'bankroll-manager']);
         }
         assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
         activeCase = casePrefix + '-reload-' + section;
@@ -388,7 +420,7 @@ try {
         await page.goBack();
         await group.waitFor();
         assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
-        await page.goBack();
+        await header.getByRole('button', { name: 'Go Back', exact: true }).click();
         await page.locator('[data-hub-section="home"]').waitFor();
         await page.evaluate(() => localStorage.removeItem('hub-vanguard-recent-worlds:v1:guest'));
         await page.reload();
@@ -403,12 +435,22 @@ try {
         await page.keyboard.press('Enter');
         await page.locator('[data-hub-section="training"]').waitFor();
       }
-      activeCase = casePrefix + '-direct-section-return-link';
-      await page.goto(origin + '/hub?section=media');
-      await page.locator('[data-hub-section="media"]').waitFor();
-      await page.getByRole('navigation', { name: 'World Hub section' }).getByRole('link', { name: /world hub/i }).click();
-      await page.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
-      await page.locator('[data-hub-section="home"]').waitFor();
+      for (const section of Object.keys(inventories)) {
+        activeCase = casePrefix + '-direct-' + section + '-global-hub';
+        await page.goto(origin + '/hub?section=' + section);
+        await page.locator('[data-hub-section="' + section + '"]').waitFor();
+        await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+        await page.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
+        await page.locator('[data-hub-section="home"]').waitFor();
+        activeCase = casePrefix + '-new-tab-' + section + '-global-back';
+        const freshPage = await context.newPage();
+        await freshPage.goto(origin + '/hub?section=' + section);
+        await freshPage.locator('[data-hub-section="' + section + '"]').waitFor();
+        await freshPage.getByRole('button', { name: 'Go Back', exact: true }).click();
+        await freshPage.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
+        await freshPage.locator('[data-hub-section="home"]').waitFor();
+        await freshPage.close();
+      }
       activeCase = casePrefix + '-direct-arena';
       await openCard('club-arena', 'poker-arena');
       await page.waitForURL(url => url.pathname === '/hub/club-arena');
@@ -416,7 +458,7 @@ try {
       await page.locator('[data-hub-section="home"]').waitFor();
       assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults);
       assert.deepEqual(errors, []);
-      results.push({ case: casePrefix + '-world-directories', scenario: 'single-tap portals, original destinations and recent visits, directory reload, browser back, direct Arena', status: 'passed' });
+      results.push({ case: casePrefix + '-world-directories', scenario: 'single-tap portals, five media and nine training destinations, section layout, global Back and Hub controls, recent visits, reload and direct Arena', status: 'passed' });
     }
     if (renderer === 'fallback' && viewport.width === 390 && !bannerVisible) {
       await recent.locator('[data-world-id="news"]').click();

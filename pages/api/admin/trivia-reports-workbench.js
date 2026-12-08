@@ -7,6 +7,7 @@
  * authoritative RPCs `trivia_question_report_queue_v1` and
  * `trivia_triage_question_report_v1`.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
@@ -29,7 +30,7 @@ function serviceClient() {
     return cachedClient;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET, POST');
 
@@ -114,3 +115,5 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+export default withAdminSecondFactor(handler);

@@ -34,6 +34,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -149,7 +150,7 @@ async function pageAll(buildQuery, maxRows) {
     return { rows, truncated, error: null };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
     res.setHeader('Cache-Control', 'no-store');
 
@@ -398,3 +399,5 @@ export default async function handler(req, res) {
         }
     }
 }
+
+export default withAdminSecondFactor(handler);

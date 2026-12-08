@@ -10,6 +10,7 @@
  * Auth: Bearer <access_token> of a platform admin
  * Response: { ok, request_id, summary, auth_deleted }
  */
+import { withAdminSecondFactor } from '../../../../src/lib/adminSecondFactor.js';
 import { createClient } from "../../../../src/lib/supabaseServerClient";
 import { requireRecentMfa } from "../../../../src/lib/mfaGate";
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
@@ -37,7 +38,7 @@ function getSupabase() {
     return _supabase;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     if (req.method !== "POST") {
         res.setHeader("Allow", "POST");
         return res
@@ -237,3 +238,5 @@ export default async function handler(req, res) {
         }
     }
 }
+
+export default withAdminSecondFactor(handler);

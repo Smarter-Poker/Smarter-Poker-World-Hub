@@ -8,7 +8,6 @@
 
 import { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
-import Link from 'next/link';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
 import * as THREE from 'three';
@@ -277,9 +276,9 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     const router = useRouter();
     const section = getHubSection(router.query?.section);
     const viewKey = section ?? 'home';
-    const sectionHeading = useRef<HTMLHeadingElement>(null);
+    const carouselStage = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        sectionHeading.current?.focus({ preventScroll: true });
+        if (section) carouselStage.current?.focus({ preventScroll: true });
     }, [section]);
 
     // Mobile detection
@@ -708,13 +707,15 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 3D SPATIAL LAYER — Camera for massive main card
                 z-index: 5 puts cards ABOVE background but BELOW HUD (z-index: 10)
                 ═══════════════════════════════════════════════════════════════ */}
-                {section && (
-                    <nav className={styles.sectionHeader} aria-label="World Hub section">
-                        <Link href="/hub" shallow scroll={false} className={styles.sectionBack}>‹ World Hub</Link>
-                        <h1 ref={sectionHeading} tabIndex={-1}>{HUB_SECTION_PORTALS[section].label}</h1>
-                    </nav>
-                )}
-                <div className={section ? `${styles.carouselStage} ${styles.sectionStage}` : styles.carouselStage} data-hub-carousel-stage data-hub-section={viewKey}>
+                <div
+                    ref={carouselStage}
+                    className={styles.carouselStage}
+                    role="region"
+                    aria-label={section ? HUB_SECTION_PORTALS[section].label : 'World Hub'}
+                    tabIndex={-1}
+                    data-hub-carousel-stage
+                    data-hub-section={viewKey}
+                >
                 {viewOrbs.length === 0 ? (
                     <div className={styles.emptySection}>
                         <p>All Cards In This Section Are Hidden.</p>

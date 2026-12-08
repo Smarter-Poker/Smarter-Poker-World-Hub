@@ -22,7 +22,7 @@ import { getOwnerOnlyHiddenCardIds, HUB_CARD_OWNER_USER_IDS } from '../src/confi
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const { pinPokerArenaFirst, orderWorldHubCards, POKER_ARENA_ORB_ID } = await import('../src/orbs/manifest/hubCardOrder.js');
-const { getHubSection, getHubViewCards } = await import('../src/orbs/manifest/hubCardSections.js');
+const { getHubSection, getHubSectionBackFallback, getHubViewCards } = await import('../src/orbs/manifest/hubCardSections.js');
 
 const registryModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(read('src/orbs/manifest/registry.ts'), {
@@ -119,11 +119,14 @@ test('the two swipe decks expose the approved destination order and retain their
   const originals = [...POKER_IQ_ORBS, TOKE_TRACKER_ORB, COMMANDER_ORB];
   const media = getHubViewCards(originals, 'media');
   const training = getHubViewCards(originals, 'training');
-  assert.deepEqual(ids(media), ['social-media', 'news', 'video-library']);
+  assert.deepEqual(ids(media), ['social-media', 'news', 'video-library', 'trivia', 'marketplace']);
   assert.deepEqual(ids(training), [
-    'training', 'poker-academy', 'trivia', 'personal-assistant', 'poker-tools', 'preflop-charts',
-    'bankroll-manager', 'toke-tracker', 'poker-near-me', 'marketplace', 'club-commander',
+    'training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy',
+    'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me',
   ]);
+  const extraTool = card('additional-tool');
+  const expandedTraining = getHubViewCards([...originals, extraTool], 'training');
+  assert.deepEqual(expandedTraining, [...training.slice(0, -2), extraTool, ...training.slice(-2)]);
   for (const leaf of [...media, ...training]) {
     assert.equal(leaf, originals.find(orb => orb.id === leaf.id));
   }
@@ -133,6 +136,21 @@ test('the two swipe decks expose the approved destination order and retain their
   for (const other of [undefined, '', 'news', 'constructor', ['media', 'training']]) {
     assert.equal(getHubSection(other), null);
   }
+});
+
+test('the global Back control gives fresh section links a route home and preserves ordinary history', () => {
+  for (const section of ['media', 'training']) {
+    const calls = [];
+    const router = { query: { section }, replace: (...args) => calls.push(args) };
+    assert.equal(getHubSectionBackFallback(router, null), undefined);
+    assert.equal(getHubSectionBackFallback(router, { navigation: { canGoBack: true } }), undefined);
+    assert.equal(getHubSectionBackFallback(router, { history: { state: { options: { shallow: true } } } }), undefined);
+    for (const browser of [{ navigation: { canGoBack: false } }, { history: { state: null } }]) {
+      getHubSectionBackFallback(router, browser)();
+      assert.deepEqual(calls.pop(), ['/hub', undefined, { shallow: true, scroll: false }]);
+    }
+  }
+  assert.equal(getHubSectionBackFallback({ query: {} }, { navigation: { canGoBack: false } }), undefined);
 });
 
 test('entry ordering preserves card objects and other cards while ignoring duplicate or invalid inputs', () => {

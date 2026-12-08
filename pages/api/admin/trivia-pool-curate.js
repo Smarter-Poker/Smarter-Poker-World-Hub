@@ -9,6 +9,7 @@
  *   trivia_pool_batch_curate_v1 (approve, quarantine, set_difficulty_*).
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
@@ -379,7 +380,7 @@ async function fetchQueueItems(client, { queueMode, category, priorityMode, limi
     });
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET, POST');
 
@@ -521,3 +522,5 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+export default withAdminSecondFactor(handler);

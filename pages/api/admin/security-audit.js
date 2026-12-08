@@ -4,6 +4,7 @@
  * GET /api/admin/security-audit
  *   Runs all security checks and returns results
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -24,7 +25,7 @@ function getSupabase() {
 
 
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
       const supabase = getSupabase();
 
@@ -253,3 +254,5 @@ export default async function handler(req, res) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: err.message || 'Internal server error' });
   }
 }
+
+export default withAdminSecondFactor(handler, { adminSession: 'always' });

@@ -139,6 +139,7 @@ test('/api/trivia/study-misses enforces GET, auth, category validation, rate lim
 
     const { module } = loadSurface('pages/api/trivia/study-misses.js', {
         mocks: {
+            '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
             '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
             '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
             '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => authResult },
@@ -283,6 +284,7 @@ test('/api/admin/trivia-pool-curate enforces operator RBAC, batch validation, an
 
     const { module } = loadSurface('pages/api/admin/trivia-pool-curate.js', {
         mocks: {
+            '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
             '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
             '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
             '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => authResult },

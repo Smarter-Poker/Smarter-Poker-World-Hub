@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
@@ -86,7 +87,7 @@ const SOURCE_COLUMNS = [
   'clips_found', 'operator_notes', 'updated_at',
 ].join(',');
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!applyRateLimit(req, res, LIMITS.read)) return;
   res.setHeader('Cache-Control', 'no-store');
   const connection = clients();
@@ -160,3 +161,5 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: error?.message || 'Source registry request failed' });
   }
 }
+
+export default withAdminSecondFactor(handler);

@@ -18,6 +18,7 @@
  * ===========================================================================
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import crypto from 'crypto';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
@@ -400,4 +401,4 @@ export function createAcademyAnalyticsHandler(deps = {}) {
   };
 }
 
-export default createAcademyAnalyticsHandler();
+export default withAdminSecondFactor(createAcademyAnalyticsHandler());

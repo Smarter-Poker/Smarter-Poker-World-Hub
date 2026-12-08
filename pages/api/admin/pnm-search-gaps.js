@@ -8,6 +8,7 @@
  * pnm_search_gaps is service-role only, so nothing here is readable with the
  * anon key. Rows hold a query, filters and a coarse city/state, never a user.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -37,7 +38,7 @@ async function authorize(req, res, url, anonKey, srKey) {
   return true;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -68,3 +69,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ success: false, error: 'Report unavailable' });
   }
 }
+
+export default withAdminSecondFactor(handler);

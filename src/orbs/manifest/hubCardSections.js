@@ -16,15 +16,25 @@ export const HUB_SECTION_PORTALS = {
     },
 };
 
-const MEDIA_CARDS = ['social-media', 'news', 'video-library'];
+const MEDIA_CARDS = ['social-media', 'news', 'video-library', 'trivia', 'marketplace'];
 const TRAINING_CARDS = [
-    'training', 'poker-academy', 'trivia', 'personal-assistant', 'poker-tools',
-    'preflop-charts', 'bankroll-manager', 'toke-tracker', 'poker-near-me',
-    'marketplace', 'club-commander',
+    'training', 'personal-assistant', 'poker-tools', 'bankroll-manager',
+    'poker-academy', 'preflop-charts', 'toke-tracker',
 ];
+// The carousel wraps from index zero to the last card when moving left.
+const TRAINING_LEFT_CARDS = ['club-commander', 'poker-near-me'];
+const ASSIGNED_IDS = new Set(['club-arena', ...MEDIA_CARDS, ...TRAINING_CARDS, ...TRAINING_LEFT_CARDS]);
 
 export function getHubSection(value) {
     return value === 'media' || value === 'training' ? value : null;
+}
+
+export function getHubSectionBackFallback(router, browser = typeof window === 'undefined' ? null : window) {
+    if (!browser || !getHubSection(router.query?.section)) return undefined;
+    // Opening a side card adds a shallow Next.js history entry. Older browsers
+    // without the Navigation API can still use the normal Back button for it.
+    if (browser.navigation?.canGoBack ?? browser.history.state?.options?.shallow) return undefined;
+    return () => router.replace('/hub', undefined, { shallow: true, scroll: false });
 }
 
 export function getPortalSection(orbId) {
@@ -38,14 +48,10 @@ export function getHubViewCards(visibleCards, section) {
     if (!getHubSection(section)) {
         return [byId.get('club-arena'), HUB_SECTION_PORTALS.training, HUB_SECTION_PORTALS.media].filter(Boolean);
     }
-    const ordered = section === 'media' ? MEDIA_CARDS : TRAINING_CARDS;
-    const cards = ordered.map(id => byId.get(id)).filter(Boolean);
+    let ordered = MEDIA_CARDS;
     if (section === 'training') {
-        // An additional registered tool remains discoverable under “More”.
-        const assigned = new Set(['club-arena', ...MEDIA_CARDS, ...TRAINING_CARDS]);
-        for (const card of byId.values()) {
-            if (!assigned.has(card.id)) cards.push(card);
-        }
+        const extraTools = Array.from(byId.keys()).filter(id => !ASSIGNED_IDS.has(id));
+        ordered = [...TRAINING_CARDS, ...extraTools, ...TRAINING_LEFT_CARDS];
     }
-    return cards;
+    return ordered.map(id => byId.get(id)).filter(Boolean);
 }

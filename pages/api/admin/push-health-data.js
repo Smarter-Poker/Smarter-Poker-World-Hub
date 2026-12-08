@@ -1,4 +1,5 @@
 /** Exact, receipt-based push diagnostics for the verified administrator. */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { isPushConfigured, vapidConfig } from '../../../src/lib/push/web-push';
@@ -11,7 +12,7 @@ function getSupabase() {
     return _supabase;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
         return res.status(405).json({ error: 'Method Not Allowed' });
@@ -41,3 +42,5 @@ export default async function handler(req, res) {
         return res.status(503).json({ error: 'Push Health Is Unavailable. Please Try Again.' });
     }
 }
+
+export default withAdminSecondFactor(handler);
