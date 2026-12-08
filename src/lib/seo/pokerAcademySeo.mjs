@@ -757,6 +757,24 @@ export function buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons = {},
 }
 
 export function buildFeltLabJsonLd() {
+  const feltLabFaqs = [
+    {
+      question: 'What Is The Felt Lab Inside Smarter.Poker Academy?',
+      answer:
+        'The Felt Lab (/hub/training/academy/felt-lab) Is Smarter.Poker Free Playable 6-Max Texas Holdem Practice Table Featuring 4 Named AI Archetypes, 6 Progressive Skill Tiers, Real-Time Coaching Overlays, And 5 Specialized Practice Packs (9-Max, Multiway, PLO, Tournament Bubble, And Live Casino Floor Rules).',
+    },
+    {
+      question: 'Does The Felt Lab Use Real Money Or Require A Paid Subscription?',
+      answer:
+        'No. The Felt Lab Is 100% Always Free Forever And Uses Practice Play Credits Only With Zero Real-Money Gambling, Zero Paywalls, And Zero Subscription Required.',
+    },
+    {
+      question: 'How Do I Earn The Felt Lab Champion Badge?',
+      answer:
+        'Progress Through Tiers 1 Through 5 With Training-Wheels Coaching And Score At Least 80% In The Ten-Hand Graduation Match To Earn The Server-Verified Felt Lab Champion Badge.',
+    },
+  ];
+
   return [
     {
       '@context': 'https://schema.org',
@@ -764,13 +782,21 @@ export function buildFeltLabJsonLd() {
       '@id': `${POKER_ACADEMY_FELT_LAB_URL}#resource`,
       name: 'The Felt Lab Playable 6-Max Poker Practice Table',
       description:
-        "Free Interactive 6-Max Texas Hold'em Practice Table With Progressive Training Wheels Coaching Overlays, Named AI Player Archetypes, And 5 Specialized Practice Packs (9-Max, Multiway, PLO, Bubble, Live Floor Rules).",
+        'Free Interactive 6-Max Texas Holdem Practice Table With Progressive Training Wheels Coaching Overlays, 4 Named AI Player Archetypes, 6 Skill Tiers, And 5 Specialized Practice Packs.',
       url: POKER_ACADEMY_FELT_LAB_URL,
       image: `${SITE_URL}${POKER_ACADEMY_FELT_LAB_OG_IMAGE}`,
       educationalLevel: 'Beginner to Intermediate',
       learningResourceType: 'Interactive Poker Practice Simulator',
       isAccessibleForFree: true,
       inLanguage: 'en-US',
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+        category: 'Free',
+        availability: 'https://schema.org/InStock',
+        url: POKER_ACADEMY_FELT_LAB_URL,
+      },
       isPartOf: {
         '@type': 'Course',
         '@id': `${POKER_ACADEMY_URL}#course`,
@@ -779,9 +805,57 @@ export function buildFeltLabJsonLd() {
       },
       provider: {
         '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
         name: 'Smarter.Poker',
         url: SITE_URL,
       },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      '@id': `${POKER_ACADEMY_FELT_LAB_URL}#webapp`,
+      name: 'Smarter.Poker Felt Lab 6-Max Practice Table',
+      url: POKER_ACADEMY_FELT_LAB_URL,
+      applicationCategory: 'EducationalApplication',
+      operatingSystem: 'Web',
+      isAccessibleForFree: true,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+      },
+      publisher: {
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
+        name: 'Smarter.Poker',
+        url: SITE_URL,
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      '@id': `${POKER_ACADEMY_FELT_LAB_URL}#webpage`,
+      url: POKER_ACADEMY_FELT_LAB_URL,
+      name: 'The Felt Lab: Free 6-Max Practice Table',
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['#felt-lab-aeo-summary', '#felt-lab-faq-section'],
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      '@id': `${POKER_ACADEMY_FELT_LAB_URL}#faq`,
+      mainEntity: feltLabFaqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
     },
     {
       '@context': 'https://schema.org',
