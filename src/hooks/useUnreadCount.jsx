@@ -137,6 +137,20 @@ export function UnreadProvider({ children }) {
                         if (payload.new && payload.new.type === 'new_message') {
                             requestPushNudge('message_received');
                         }
+                        if (
+                            payload.new &&
+                            payload.new.type === 'waitlist_seat_open' &&
+                            typeof window !== 'undefined' &&
+                            !window.location.pathname.startsWith('/hub/club-arena')
+                        ) {
+                            const data = payload.new.data || {};
+                            const tid = data.table_id || data.tableId;
+                            if (tid) {
+                                window.location.assign(
+                                    `/hub/club-arena/table/${encodeURIComponent(String(tid))}?buyin=1`
+                                );
+                            }
+                        }
                         if (payload.new && payload.new.type === 'live_invite') {
                             const data = payload.new.data || {};
                             const content = data.content || '';
