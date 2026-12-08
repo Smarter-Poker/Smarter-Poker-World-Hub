@@ -113,6 +113,7 @@ const InlineDeckAndChipsExplorer = dynamic(
 );
 import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
 import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
+import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
 
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
   ssr: false,
@@ -698,6 +699,9 @@ export default function LessonCanvas({
   if (!lesson || !page) return null;
 
   const lessonId = String(lesson.id || '');
+  // Practice tools follow the lesson topic, not the slot (lessonPracticeTools.mjs).
+  const practiceTools = practiceToolsForLesson(lessonId);
+  const firstTableDrill = firstTableDrillForLesson(lessonId);
   const fourColorDeck = Boolean(prefs.fourColorDeck);
   const colorBlindDeck = Boolean(prefs?.colorBlindDeck);
   const fontScale = getLessonFontScale(prefs.fontSize);
@@ -1247,14 +1251,14 @@ export default function LessonCanvas({
       }}>
         <summary>Practice Tools</summary>
         {practiceToolsOpen && <div aria-label="Lesson activities" className={styles.content}>
-          {lessonId === 'lesson-1-1-2' && <AcademyFirstHand {...deckPrefs} />}
+          {practiceTools.has('first-hand') && <AcademyFirstHand {...deckPrefs} />}
           {(lesson.sections || []).filter(section => section.tableHighlight).map((section, index) =>
             <SvgOvalPokerTable key={index} {...buildTableHighlightProps(section.tableHighlight)} />)}
-      {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-1-5') && (
+      {firstTableAction && firstTableDrill && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
-          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
+          query: { drill: firstTableDrill.drill, lesson: lessonId,
             path: 'first-table' } }}>
-          {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice The Big Blind Option'}
+          {firstTableDrill.label}
         </Link>
       )}
       {lessonHasFeltSpot(lessonId) && (
@@ -1264,16 +1268,16 @@ export default function LessonCanvas({
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {/* Focused beginner practice follows its lesson: Day 1 (course 1.1), the
-          chip, stack and format lessons of course 1.3, and the Phase 3 chart,
+      {/* Focused beginner practice follows its lesson topic: the card, deal and
+          action lessons, the chip, stack and format lessons, and the chart,
           opening, facing-raise and math lessons listed in beginnerPracticeLessons.mjs.
-          Lessons without a sequence render nothing. */}
+          Every other sandbox below is chosen by lessonPracticeTools.mjs. */}
       {lessonHasBeginnerPractice(lessonId) ? (
         <>
           <AcademyWidgetErrorBoundary label="Beginner Practice">
             <AcademyBeginnerPractice lessonId={lessonId} />
           </AcademyWidgetErrorBoundary>
-          {lessonId === 'lesson-1-1-1' && (
+          {practiceTools.has('deck-and-chips') && (
             <details className={styles.disclosure}>
               <summary>Optional: Explore More Cards And Chip Values</summary>
               <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
@@ -1283,118 +1287,118 @@ export default function LessonCanvas({
           )}
         </>
       ) : null}
-      {lessonId.startsWith('lesson-1-2-') && (
+      {practiceTools.has('hand-rankings') && (
         <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
           <InlineHandRankingsExplorer />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-1-3-') && (
+      {practiceTools.has('bet-sizing') && (
         <AcademyWidgetErrorBoundary label="Bet Sizing Simulator">
           <InlineBetSizingSimulator />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && (
+      {practiceTools.has('position-range') && (
         <AcademyWidgetErrorBoundary label="Position Range Heat Strip">
           <InlinePositionRangeHeatStrip />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-1-') && (
+      {practiceTools.has('table-talk') && (
         <AcademyWidgetErrorBoundary label="Table Talk Translator">
           <InlineTableTalkTranslator />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-2-') && (
+      {practiceTools.has('verbal-action') && (
         <AcademyWidgetErrorBoundary label="Verbal Action Simulator">
           <InlineVerbalActionSimulator />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-3-') && (
+      {practiceTools.has('etiquette') && (
         <AcademyWidgetErrorBoundary label="Etiquette Meter">
           <InlineEtiquetteMeter />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-4-') && (
+      {practiceTools.has('first-casino') && (
         <AcademyWidgetErrorBoundary label="First Casino Walkthrough">
           <InlineFirstCasinoWalkthrough />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-3-1-') && (
+      {practiceTools.has('matchup') && (
         <AcademyWidgetErrorBoundary label="Hand Matchup Visualizer">
           <InlineMatchupVisualizer />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-3-3-') && (
+      {practiceTools.has('facing-raise') && (
         <AcademyWidgetErrorBoundary label="Facing Raise Matrix">
           <InlineFacingRaiseMatrix />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-3-4-') && (
+      {practiceTools.has('pot-odds') && (
         <AcademyWidgetErrorBoundary label="Pot Odds Sandbox">
           <InlinePotOddsSandbox />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && (
+      {practiceTools.has('board-texture') && (
         <AcademyWidgetErrorBoundary label="Board Texture Classifier">
           <InlineBoardTextureClassifier />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && (
+      {practiceTools.has('turn-river-tree') && (
         <AcademyWidgetErrorBoundary label="Turn And River Decision Tree">
           <InlineTurnRiverDecisionTree />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-1-') && (
+      {practiceTools.has('exploit') && (
         <AcademyWidgetErrorBoundary label="Player Exploit Sandbox">
           <InlineExploitAndPloWidget variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId === 'lesson-5-2-1' || lessonId === 'lesson-5-2-2') && (
+      {practiceTools.has('cash-vs-tournament-variance') && (
         <AcademyWidgetErrorBoundary label="Cash Vs Tournament Variance Simulator">
           <InlineVarianceSimulator />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId === 'lesson-5-2-3' || lessonId === 'lesson-5-2-4') && (
+      {practiceTools.has('push-fold') && (
         <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Bubble Simulator">
           <InlineMttPushFoldWidget />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-2-5' && (
+      {practiceTools.has('final-table-range') && (
         <AcademyWidgetErrorBoundary label="Short-Handed Final Table Range Strip">
           <InlinePositionRangeHeatStrip />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-3-') && lessonId !== 'lesson-5-3-4' && (
+      {practiceTools.has('variance') && (
         <AcademyWidgetErrorBoundary label="Variance Simulator">
           <InlineVarianceSimulator />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-3-4' && (
+      {practiceTools.has('tilt-reset') && (
         <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
           <InlineTiltResetTimer />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId === 'lesson-5-4-1' || lessonId === 'lesson-5-4-2') && (
+      {practiceTools.has('playbook-tree') && (
         <AcademyWidgetErrorBoundary label="Street-By-Street Hold'Em Playbook Tree">
           <InlineTurnRiverDecisionTree />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-3' && (
+      {practiceTools.has('capstone-pot-odds') && (
         <AcademyWidgetErrorBoundary label="Capstone Pot Odds Sandbox">
           <InlinePotOddsSandbox />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-4' && (
+      {practiceTools.has('capstone-exploit') && (
         <AcademyWidgetErrorBoundary label="Capstone Exploit Matrix">
           <InlineExploitAndPloWidget variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-5' && (
+      {practiceTools.has('first-session-card') && (
         <Link className="sd-button" style={{ minHeight: 44 }} href="/hub/training/academy/first-session-card"
           data-first-session-card-link="">
           Print Your First Session Card
         </Link>
       )}
-      {lessonId === 'lesson-2-4-1' && (
+      {practiceTools.has('plo') && (
         <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
           <InlineExploitAndPloWidget variant="plo" />
         </AcademyWidgetErrorBoundary>

@@ -1,31 +1,32 @@
 import { foundationPages } from '../../../content/academy/cardFoundations.mjs';
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
+import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
 
 // Table situations without an illustrated board use the actual decision or
-// sequence from the authored worked example.
+// sequence from the authored worked example. Keyed by lesson topic.
 const tableSituations = {
-  'lesson-1-3-5': [['Cash game', 'Leave between hands'], ['Tournament', 'Play until you finish or the event ends']],
-  'lesson-1-1-5': [['No bet to you', 'Check for 0'], ['Facing 6 chips', 'Call 6 to match']],
-  'lesson-2-1-3': [['Before the flop', 'You raise'], ['On the flop', 'The caller checks. You bet again.']],
-  'lesson-2-1-5': [['At the table', '“Into the muck”'], ['What it means', 'Into the pile of discarded cards']],
-  'lesson-2-2-2': [['Say it', '“Twelve”'], ['Move it', 'Place the 12-chip bet']],
-  'lesson-2-2-3': [['Ask first', '“How much is the bet?”'], ['Then decide', 'Say “call” to match that amount']],
-  'lesson-2-2-4': [['Player before you', 'Still counting chips'], ['Your turn', 'Act after their decision']],
-  'lesson-2-3-1': [['You folded', 'A seven'], ['Another seven appears', 'Keep your folded card private']],
-  'lesson-2-3-2': [['The bet', '10 chips'], ['Your call', 'Place one visible stack worth 10']],
-  'lesson-2-3-3': [['Action is unclear', 'Leave your cards and chips in place'], ['Next', 'Ask the dealer to confirm the action']],
-  'lesson-2-3-4': [['A player asks', '“How much to call?”'], ['At the table', 'Let the dealer give the price']],
-  'lesson-2-3-5': [['Highlighted seat', 'Your turn'], ['Call 4', 'Match the 4-chip price']],
-  'lesson-2-4-1': [['Before leaving', 'Check the game and waiting list'], ['At the room', 'Follow the check-in instructions']],
-  'lesson-2-4-2': [['The floor', 'Shows you your seat'], ['The dealer', 'Explains when to post your blind']],
-  'lesson-2-4-4': [['The request', '“Run it twice?”'], ['Your response', 'Ask the dealer how the rule works']],
-  'lesson-2-4-5': [['Find', 'Your cards and the button'], ['Read', 'The amount to call']],
-  'lesson-5-1-1': [['Observation 1', 'Joins many pots'], ['Observation 2', 'Rarely raises']],
-  'lesson-5-2-1': [['At 50 / 100 blinds', '2,000 chips = 20 big blinds'], ['At 100 / 200 blinds', '2,000 chips = 10 big blinds']],
-  'lesson-5-3-3': [['Turn decision', 'Call at a good price'], ['River result', 'The draw misses']],
-  'lesson-5-3-4': [['Notice', 'Wanting to win back the last pot'], ['Respond', 'Sit out before the next decision']],
-  'lesson-5-3-5': [['Before play', 'Pick one habit to practice'], ['After play', 'Find one hand where you used it']],
-  'lesson-5-4-1': [['On the flop', 'Position, hand, price'], ['On the turn', 'Update all three before acting']],
+  'choose-a-game-format': [['Cash game', 'Leave between hands'], ['Tournament', 'Play until you finish or the event ends']],
+  'the-five-actions': [['No bet to you', 'Check for 0'], ['Facing 6 chips', 'Call 6 to match']],
+  'name-bets-after-the-flop': [['Before the flop', 'You raise'], ['On the flop', 'The caller checks. You bet again.']],
+  'table-talk': [['At the table', '“Into the muck”'], ['What it means', 'Into the pile of discarded cards']],
+  'bet-in-one-motion': [['Say it', '“Twelve”'], ['Move it', 'Place the 12-chip bet']],
+  'say-what-you-mean': [['Ask first', '“How much is the bet?”'], ['Then decide', 'Say “call” to match that amount']],
+  'protect-your-cards': [['Player before you', 'Still counting chips'], ['Your turn', 'Act after their decision']],
+  'let-each-player-decide': [['You folded', 'A seven'], ['Another seven appears', 'Keep your folded card private']],
+  'move-chips-clearly': [['The bet', '10 chips'], ['Your call', 'Place one visible stack worth 10']],
+  'ask-for-a-ruling': [['Action is unclear', 'Leave your cards and chips in place'], ['Next', 'Ask the dealer to confirm the action']],
+  'keep-the-game-moving': [['A player asks', '“How much to call?”'], ['At the table', 'Let the dealer give the price']],
+  'take-your-seat-online': [['Highlighted seat', 'Your turn'], ['Call 4', 'Match the 4-chip price']],
+  'before-your-first-visit': [['Before leaving', 'Check the game and waiting list'], ['At the room', 'Follow the check-in instructions']],
+  'join-a-live-table': [['The floor', 'Shows you your seat'], ['The dealer', 'Explains when to post your blind']],
+  'optional-rules': [['The request', '“Run it twice?”'], ['Your response', 'Ask the dealer how the rule works']],
+  'rehearse-first-session': [['Find', 'Your cards and the button'], ['Read', 'The amount to call']],
+  'playing-patterns': [['Observation 1', 'Joins many pots'], ['Observation 2', 'Rarely raises']],
+  'cash-games-and-tournaments': [['At 50 / 100 blinds', '2,000 chips = 20 big blinds'], ['At 100 / 200 blinds', '2,000 chips = 10 big blinds']],
+  'review-the-decision': [['Turn decision', 'Call at a good price'], ['River result', 'The draw misses']],
+  'know-when-to-pause': [['Notice', 'Wanting to win back the last pot'], ['Respond', 'Sit out before the next decision']],
+  'prepare-and-reflect': [['Before play', 'Pick one habit to practice'], ['After play', 'Find one hand where you used it']],
+  'hand-checklist': [['On the flop', 'Position, hand, price'], ['On the turn', 'Update all three before acting']],
 };
 
 function illustrations(section) {
@@ -74,13 +75,14 @@ function pagesForSection(section) {
 export function buildLessonReaderPages(lesson) {
   if (!lesson) return [];
   const sections = lesson.sections || [];
-  const pages = lesson.id === 'lesson-1-1-1' ? foundationPages.map(topic => ({
+  const topic = topicForLessonId(lesson.id);
+  const pages = topic === 'meet-the-cards' ? foundationPages.map(topic => ({
     kind: 'teaching', id: topic.id, title: topic.title, copy: topic.body,
     examples: topic.examples, videoId: topic.videoId,
   })) : [
     {
       kind: 'teaching', title: lesson.headline, copy: lesson.summary,
-      ...(introIllustration(lesson.id) || { situation: tableSituations[lesson.id] }),
+      ...(introIllustration(lesson.id) || { situation: topic && Object.hasOwn(tableSituations, topic) ? tableSituations[topic] : undefined }),
     },
     ...sections.flatMap(pagesForSection),
     ...(lesson.workedExample ? [{ kind: 'teaching', title: 'At the Table', copy: lesson.workedExample }] : []),

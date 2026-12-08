@@ -2,30 +2,35 @@
  * Lessons that have a matching hand in the Felt Lab practice packs.
  * Kept apart from the pack data so a lesson page can offer the link
  * without downloading the hands. A test keeps this list equal to the
- * keys of LESSON_SPOT_MAP in feltLabPracticePacks.js.
+ * keys of LESSON_SPOT_MAP in feltLabPracticePacks.js. Both are keyed by
+ * lesson topic (lessonRegistry.mjs), so a spot follows its lesson's slot.
  */
-export const FELT_LAB_SPOT_LESSON_IDS = Object.freeze([
-  'lesson-1-4-1',
-  'lesson-1-4-4',
-  'lesson-2-1-2',
-  'lesson-2-2-1',
-  'lesson-2-2-2',
-  'lesson-2-2-3',
-  'lesson-2-3-1',
-  'lesson-2-3-3',
-  'lesson-2-4-1',
-  'lesson-2-4-3',
-  'lesson-2-4-4',
-  'lesson-3-1-4',
-  'lesson-3-2-1',
-  'lesson-3-4-1',
-  'lesson-3-4-4',
-  'lesson-4-2-5',
-  'lesson-4-4-2',
-  'lesson-5-2-2',
-  'lesson-5-2-3',
-  'lesson-5-2-4',
+import { slotIdsForTopics } from '../../../../content/academy/lessonRegistry.mjs';
+
+export const FELT_LAB_SPOT_TOPICS = Object.freeze([
+  'find-your-seat',
+  'play-from-the-button',
+  'name-the-first-bets',
+  'call-with-one-chip',
+  'bet-in-one-motion',
+  'say-what-you-mean',
+  'let-each-player-decide',
+  'ask-for-a-ruling',
+  'before-your-first-visit',
+  'stack-and-count-chips',
+  'optional-rules',
+  'second-best-pair',
+  'be-first-to-raise',
+  'count-helpful-cards',
+  'beyond-one-result',
+  'several-opponents',
+  'bluff-with-a-draw',
+  'tournament-stack',
+  'short-stack',
+  'money-bubble',
 ]);
+
+export const FELT_LAB_SPOT_LESSON_IDS = Object.freeze(slotIdsForTopics(FELT_LAB_SPOT_TOPICS));
 
 export function lessonHasFeltSpot(lessonId) {
   return FELT_LAB_SPOT_LESSON_IDS.includes(String(lessonId || '').trim().toLowerCase());

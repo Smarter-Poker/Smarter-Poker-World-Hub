@@ -6,8 +6,12 @@
  * when configured and defaulting to /academy/clips on the given origin.
  */
 
-import lessonVideos from './lessonVideos.json' with { type: 'json' };
+import lessonVideoClips from './lessonVideos.json' with { type: 'json' };
+import { withClipLessonIds } from './lessonVideoLessons.mjs';
 import bonusVideos from './academyBonusVideos.json' with { type: 'json' };
+
+// Clips name their lessons by topic; `lessons` carries the resolved slot ids.
+const lessonVideos = withClipLessonIds(lessonVideoClips);
 
 const DEFAULT_ORIGIN = 'https://smarter.poker';
 export const ACADEMY_VIDEO_UPLOAD_DATE = '2026-12-06T00:00:00Z';

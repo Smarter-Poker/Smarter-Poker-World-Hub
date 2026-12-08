@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '@babel/parser';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
+import { bySlotId } from '../src/content/academy/lessonRegistry.mjs';
 import { PHASE_3_LESSONS } from '../src/content/academy/phases/phase3.js';
 import * as pokerMath from '../src/lib/learn/pokerMath.js';
 import {
@@ -54,7 +55,9 @@ function loadPractice() {
   return toValue(decl.init);
 }
 
-const PRACTICE = loadPractice();
+// The component keys sequences by lesson topic; resolve them to the slots
+// the registry teaches them in (an unknown topic throws).
+const PRACTICE = bySlotId(loadPractice());
 const answerOf = (round) => round.options[round.answer];
 
 // Independent percentage formatting: one decimal, trailing .0 dropped unless

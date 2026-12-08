@@ -126,12 +126,12 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                   <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
                   <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
                   <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
-                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }}>
+                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || FOUNDATION_DRILLS.showdown.lesson } : {}) } }}>
                     Start Guided Practice
                   </Link>
                 </details>
                 {router.query.path === 'first-table' && <>
-                  <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')}>Back To My Lesson</Link>
+                  <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || FOUNDATION_DRILLS.showdown.lesson)}>Back To My Lesson</Link>
                   <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
                 </>}
               </div>

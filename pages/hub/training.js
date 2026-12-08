@@ -122,6 +122,7 @@ import { leakService } from '../../src/services/LeakService';
 import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
 import { normalizeLaunchFormat } from '../../src/lib/training/customTrainingLaunchContract.mjs';
 import { scrollLockCount, clearBodyScrollLockIfUnheld } from '../../src/lib/scrollLock';
+import { FIRST_LESSON_HREF } from '../../src/content/academy/lessonRegistry.mjs';
 
 function sanitizeHubReturnTo(value) {
   if (typeof value !== 'string') return null;
@@ -680,7 +681,7 @@ export default function TrainingPage() {
             {/* Beginner Quick-Entry Escape Hatch */}
             <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
               <Link
-                href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
+                href={FIRST_LESSON_HREF}
                 data-beginner-academy-escape-hatch="true"
                 style={{
                   minHeight: 44,

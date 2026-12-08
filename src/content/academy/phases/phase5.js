@@ -2,7 +2,7 @@
  * ZERO-TO-HERO POKER ACADEMY - PHASE 5 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
  * Phase 5: Putting It Together (Days 24 to 30)
- * Courses 5.1 to 5.4 | Lessons lesson-5-1-1 through lesson-5-4-5 (20 lessons)
+ * Courses 5.1 to 5.4 | 20 lessons keyed by topic; lessonRegistry.mjs places each one
  *
  * Course 5.1 reads opponents and tables, 5.2 covers tournaments (stack in big
  * blinds, short stacks, the money bubble, final tables), 5.3 covers budget,
@@ -84,8 +84,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.1: OBSERVE YOUR OPPONENTS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-1-1': {
-    id: 'lesson-5-1-1',
+  'playing-patterns': {
     phaseNumber: 5,
     headline: 'Notice Playing Patterns',
     summary:
@@ -160,8 +159,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-2': {
-    id: 'lesson-5-1-2',
+  'frequent-callers': {
     phaseNumber: 5,
     headline: 'Play Against Frequent Callers',
     summary:
@@ -228,8 +226,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-3': {
-    id: 'lesson-5-1-3',
+  'selective-opponents': {
     phaseNumber: 5,
     headline: 'Play Against Selective Opponents',
     summary:
@@ -291,8 +288,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-4': {
-    id: 'lesson-5-1-4',
+  'frequent-raisers': {
     phaseNumber: 5,
     headline: 'Play Against Frequent Raisers',
     summary:
@@ -352,8 +348,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-5': {
-    id: 'lesson-5-1-5',
+  'comfortable-table': {
     phaseNumber: 5,
     headline: 'Choose a Comfortable Table',
     summary:
@@ -416,8 +411,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.2: PRACTICE TOURNAMENT DECISIONS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-2-1': {
-    id: 'lesson-5-2-1',
+  'cash-games-and-tournaments': {
     phaseNumber: 5,
     headline: 'Cash Games and Tournaments',
     summary:
@@ -473,8 +467,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-2': {
-    id: 'lesson-5-2-2',
+  'tournament-stack': {
     phaseNumber: 5,
     headline: 'Measure a Tournament Stack',
     summary:
@@ -538,8 +531,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-3': {
-    id: 'lesson-5-2-3',
+  'short-stack': {
     phaseNumber: 5,
     headline: 'When a Stack Gets Short',
     summary:
@@ -618,8 +610,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-4': {
-    id: 'lesson-5-2-4',
+  'money-bubble': {
     phaseNumber: 5,
     headline: 'Understand the Money Bubble',
     summary:
@@ -690,8 +681,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-5': {
-    id: 'lesson-5-2-5',
+  'final-table': {
     phaseNumber: 5,
     headline: 'Adjust at a Final Table',
     summary:
@@ -761,8 +751,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.3: MANAGE YOUR BUDGET AND FOCUS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-3-1': {
-    id: 'lesson-5-3-1',
+  'play-budget': {
     phaseNumber: 5,
     headline: 'Set a Play Budget',
     summary:
@@ -828,8 +817,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-2': {
-    id: 'lesson-5-3-2',
+  'ups-and-downs': {
     phaseNumber: 5,
     headline: 'Expect Ups and Downs',
     summary:
@@ -901,8 +889,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-3': {
-    id: 'lesson-5-3-3',
+  'review-the-decision': {
     phaseNumber: 5,
     headline: 'Review the Decision',
     summary:
@@ -962,8 +949,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-4': {
-    id: 'lesson-5-3-4',
+  'know-when-to-pause': {
     phaseNumber: 5,
     headline: 'Know When to Pause',
     summary:
@@ -1035,8 +1021,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-5': {
-    id: 'lesson-5-3-5',
+  'prepare-and-reflect': {
     phaseNumber: 5,
     headline: 'Prepare and Reflect',
     summary:
@@ -1100,8 +1085,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.4: REVIEW HANDS AND PLAY FOR REAL
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-4-1': {
-    id: 'lesson-5-4-1',
+  'hand-checklist': {
     phaseNumber: 5,
     headline: 'Use a Hand Checklist',
     summary:
@@ -1172,8 +1156,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-2': {
-    id: 'lesson-5-4-2',
+  'record-a-hand': {
     phaseNumber: 5,
     headline: 'Record a Hand',
     summary:
@@ -1241,8 +1224,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-3': {
-    id: 'lesson-5-4-3',
+  'five-common-decisions': {
     phaseNumber: 5,
     headline: 'Practice Five Common Decisions',
     summary:
@@ -1315,8 +1297,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-4': {
-    id: 'lesson-5-4-4',
+  'five-new-situations': {
     phaseNumber: 5,
     headline: 'Practice Five New Situations',
     summary:
@@ -1375,8 +1356,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-5': {
-    id: 'lesson-5-4-5',
+  'first-real-session': {
     phaseNumber: 5,
     headline: 'Play Your First Real Session',
     summary:

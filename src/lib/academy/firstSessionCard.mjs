@@ -10,6 +10,7 @@
  */
 
 import { PHASE_5_LESSONS } from '../../content/academy/phases/phase5.js';
+import { lessonIdForTopic } from '../../content/academy/lessonRegistry.mjs';
 import { pct, requiredEquity } from '../learn/pokerMath.js';
 
 export const FIRST_SESSION_CARD_PATH = '/hub/training/academy/first-session-card';
@@ -41,9 +42,9 @@ export function firstSessionPotOdds() {
   return POT_ODDS_BET_SIZES.map(({ label, bet, pot }) => ({ label, need: pct(requiredEquity(bet, pot)) }));
 }
 
-/** The lesson 5-4-1 checklist, section by section, exactly as the lesson teaches it. */
+/** The hand checklist lesson, section by section, exactly as the lesson teaches it. Its text lives in the phase 5 volume wherever the registry places it. */
 export function firstSessionChecklist() {
-  const lesson = PHASE_5_LESSONS['lesson-5-4-1'];
+  const lesson = PHASE_5_LESSONS[lessonIdForTopic('hand-checklist')];
   return (lesson?.sections || [])
     .filter((section) => Array.isArray(section.bullets) && section.bullets.length > 0)
     .map((section) => ({ heading: section.heading, items: [...section.bullets] }));

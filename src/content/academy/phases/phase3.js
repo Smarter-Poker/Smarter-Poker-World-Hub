@@ -2,7 +2,7 @@
  * ZERO-TO-HERO POKER ACADEMY - PHASE 3 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
  * Phase 3: Preflop Strategy & Core Math (Days 11–16)
- * Courses 3.1 – 3.4 | Lessons lesson-3-1-1 through lesson-3-4-5 (20 lessons)
+ * Courses 3.1 – 3.4 | 20 lessons keyed by topic; lessonRegistry.mjs places each one
  *
  * Plain JS, no JSX. Every pot-odds, outs, combo, EV, implied-odds, and SPR
  * figure is computed dynamically via `pokerMath.js` so prose never drifts
@@ -107,8 +107,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
   // COURSE 3.1: STARTING HAND STRENGTH & THE 169 MATRIX
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-3-1-1': {
-    id: 'lesson-3-1-1',
+  'read-a-starting-hand-chart': {
     phaseNumber: 3,
     headline: 'Read a Starting-Hand Chart',
     summary:
@@ -176,8 +175,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-1-2': {
-    id: 'lesson-3-1-2',
+  'compare-starting-hands': {
     phaseNumber: 3,
     headline: 'Compare Starting Hands',
     summary:
@@ -242,8 +240,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-1-3': {
-    id: 'lesson-3-1-3',
+  'connected-cards': {
     phaseNumber: 3,
     headline: 'Look for Connected Cards',
     summary:
@@ -311,8 +308,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-1-4': {
-    id: 'lesson-3-1-4',
+  'second-best-pair': {
     phaseNumber: 3,
     headline: 'When a Pair Is Second Best',
     summary:
@@ -378,8 +374,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-1-5': {
-    id: 'lesson-3-1-5',
+  'fold-and-wait': {
     phaseNumber: 3,
     headline: 'Fold and Wait for a Better Spot',
     summary:
@@ -448,8 +443,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
   // COURSE 3.2: WINNING PREFLOP OPENING (RFI BY SEAT)
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-3-2-1': {
-    id: 'lesson-3-2-1',
+  'be-first-to-raise': {
     phaseNumber: 3,
     headline: 'Be First to Raise',
     summary:
@@ -515,8 +509,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-2-2': {
-    id: 'lesson-3-2-2',
+  'open-early-position': {
     phaseNumber: 3,
     headline: 'Starting From Early Position',
     summary:
@@ -581,8 +574,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-2-3': {
-    id: 'lesson-3-2-3',
+  'open-middle-position': {
     phaseNumber: 3,
     headline: 'Add Hands in Middle Position',
     summary:
@@ -648,8 +640,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-2-4': {
-    id: 'lesson-3-2-4',
+  'open-late-position': {
     phaseNumber: 3,
     headline: 'Open From Late Position',
     summary:
@@ -718,8 +709,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-2-5': {
-    id: 'lesson-3-2-5',
+  'opening-size': {
     phaseNumber: 3,
     headline: 'Choose an Opening Size',
     summary:
@@ -793,8 +783,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
   // COURSE 3.3: FACING RAISES: CALL, 3-BET, FOLD & BB DEFENSE
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-3-3-1': {
-    id: 'lesson-3-3-1',
+  'face-an-opening-raise': {
     phaseNumber: 3,
     headline: 'Face an Opening Raise',
     summary:
@@ -861,8 +850,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-3-2': {
-    id: 'lesson-3-3-2',
+  'understand-a-re-raise': {
     phaseNumber: 3,
     headline: 'Understand a Re-Raise',
     summary:
@@ -928,8 +916,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-3-3': {
-    id: 'lesson-3-3-3',
+  'defend-the-big-blind': {
     phaseNumber: 3,
     headline: 'Defend the Big Blind',
     summary:
@@ -1000,8 +987,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-3-4': {
-    id: 'lesson-3-3-4',
+  'raise-after-raise-and-call': {
     phaseNumber: 3,
     headline: 'Raise After a Raise and a Call',
     summary:
@@ -1067,8 +1053,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-3-5': {
-    id: 'lesson-3-3-5',
+  'think-before-calling': {
     phaseNumber: 3,
     headline: 'Think Before Calling',
     summary:
@@ -1138,8 +1123,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
   // COURSE 3.4: EFFORTLESS POKER MATH: OUTS, RULE OF 4 & 2 & POT ODDS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-3-4-1': {
-    id: 'lesson-3-4-1',
+  'count-helpful-cards': {
     phaseNumber: 3,
     headline: 'Count Helpful Cards',
     summary:
@@ -1208,8 +1192,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-4-2': {
-    id: 'lesson-3-4-2',
+  'estimate-a-draw': {
     phaseNumber: 3,
     headline: 'Estimate a Draw',
     summary:
@@ -1273,8 +1256,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-4-3': {
-    id: 'lesson-3-4-3',
+  'price-of-a-call': {
     phaseNumber: 3,
     headline: 'Work Out the Price of a Call',
     summary:
@@ -1340,8 +1322,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-4-4': {
-    id: 'lesson-3-4-4',
+  'beyond-one-result': {
     phaseNumber: 3,
     headline: 'Look Beyond This One Result',
     summary:
@@ -1407,8 +1388,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-3-4-5': {
-    id: 'lesson-3-4-5',
+  'stacks-and-the-pot': {
     phaseNumber: 3,
     headline: 'Compare Stacks With the Pot',
     summary:

@@ -15,6 +15,7 @@ import {
   getLessonMetaById,
 } from '../../content/academy/curriculum.js';
 import { loadAcademyPrefs, safeGetItem } from './academyPrefs.js';
+import { FIRST_LESSON_HREF, FIRST_LESSON_ID, lessonIdForTopic } from '../../content/academy/lessonRegistry.mjs';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const REFRESH_THRESHOLD_DAYS = 14;
@@ -23,66 +24,67 @@ const LESSON_ID_PATTERN = /^lesson-[1-5]-[1-4]-[1-5]$/;
 const COURSE_BY_ID = new Map(ALL_COURSES.map((c) => [c.id, c]));
 const PHASE_NUMBER_BY_ID = new Map(ACADEMY_PHASES.map((p) => [p.id, p.number]));
 
+// Each lab's review lesson is named by topic (lessonRegistry.mjs).
 const LAB_REMEDIAL_MAP = Object.freeze({
   'showdown-judge': {
     title: 'Showdown Hand-Reading Slips',
     habit: 'You Are Misreading Best Five-Card Combinations Or Kicker Tie-Breakers At Showdown.',
-    lessonId: 'lesson-1-2-4',
+    lessonTopic: 'break-a-tie',
   },
   'table-flow': {
     title: 'Action Order And Street Flow Hesitation',
     habit: 'You Are Losing Track Of Clockwise Preflop Versus Postflop Action Order.',
-    lessonId: 'lesson-1-4-2',
+    lessonTopic: 'whose-turn-is-it',
   },
   'position-radar': {
     title: 'Positional Awareness Leak',
     habit: 'You Are Treating Early Seats Like Late Seats Instead Of Tightening Out Of Position.',
-    lessonId: 'lesson-1-4-3',
+    lessonTopic: 'why-acting-last-helps',
   },
   'chip-stack-speed': {
     title: 'Stack Depth And Big-Blind Sizing Drift',
     habit: 'You Are Counting Raw Chips Instead Of Anchoring Decisions To Effective Big Blinds.',
-    lessonId: 'lesson-1-3-1',
+    lessonTopic: 'count-your-chips',
   },
   'lingo-decoder': {
     title: 'Table Vocabulary Gaps',
     habit: 'Unfamiliar Poker Shorthand Is Slowing Down Your In-Hand Decision Reading.',
-    lessonId: 'lesson-2-1-2',
+    lessonTopic: 'name-the-first-bets',
   },
   'floor-ruling': {
     title: 'Live Casino Rule And Etiquette Risk',
     habit: 'Silent Chip Motions Or Unclear Verbal Declarations Risk Costly Floor Rulings.',
-    lessonId: 'lesson-2-2-1',
+    lessonTopic: 'call-with-one-chip',
   },
   'hand-matrix': {
     title: 'Preflop Range Discipline Leak',
     habit: 'You Are Entering Too Many Marginal Offsuit Hands From Tight Early Positions.',
-    lessonId: 'lesson-3-2-1',
+    lessonTopic: 'be-first-to-raise',
   },
   'pot-odds-outs': {
     title: 'Direct Pot Odds Miscalculation',
     habit: 'You Are Calling Draws Without Comparing Required Pot Odds Against Clean Outs.',
-    lessonId: 'lesson-3-4-2',
+    lessonTopic: 'estimate-a-draw',
   },
   'board-texture': {
     title: 'Board Texture And Sizing Mismatch',
     habit: 'You Are Using One Static Bet Size Across Both Dry Rainbow And Wet Coordinated Boards.',
-    lessonId: 'lesson-4-1-2',
+    lessonTopic: 'read-the-flop',
   },
   'felt-lab': {
     title: 'Multi-Street Felt Lab Decision Leak',
     habit: 'Your Turn And River Decisions Are Drifting Away From Your Flop Plan.',
-    lessonId: 'lesson-4-4-1',
+    lessonTopic: 'read-the-turn-card',
   },
   'plo-variant-trap': {
     title: 'PLO Exactly-Two Card Rule Trap',
     habit: 'You Are Evaluating Omaha Hands Using Holdem Single-Card Flush Or Board-Trips Shortcuts.',
-    lessonId: 'lesson-2-4-1',
+    lessonTopic: 'before-your-first-visit',
   },
   'villain-story': {
     title: 'Opponent Line-Reading Blind Spot',
     habit: 'You Are Focusing Only On Your Two Cards Instead Of Checking Whether Villain Story Fits.',
-    lessonId: 'lesson-5-1-2',
+    lessonTopic: 'frequent-callers',
   },
 });
 
@@ -150,7 +152,7 @@ function buildLessonHref(lessonId) {
   if (meta) {
     return `/hub/training/academy/${meta.phaseId}/${meta.courseId}?lesson=${meta.id}`;
   }
-  return '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1';
+  return FIRST_LESSON_HREF;
 }
 
 function extractPhaseNumberFromTarget(targetId) {
@@ -438,7 +440,7 @@ export function diagnoseBehavioralLeaks(progress) {
       habitDescription: meta
         ? meta.habit
         : `Lab Accuracy Currently Sits At ${Math.round(acc)}%, Showing Repeatable Execution Mistakes Under Drill Conditions.`,
-      reviewHref: buildLessonHref(meta?.lessonId || 'lesson-1-1-1'),
+      reviewHref: buildLessonHref(lessonIdForTopic(meta?.lessonTopic) || FIRST_LESSON_ID),
       source: 'lab',
       evidenceCount: Math.round(acc),
       _weight: weight,

@@ -18,6 +18,7 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
+import { lessonHrefForTopic } from '../../../../src/content/academy/lessonRegistry.mjs';
 
 // A4 is 210 x 297 mm and Letter is 8.5 x 11 in. Size the sheet by the printer's
 // paper and keep margins that fit both, so the same card prints on either.
@@ -67,7 +68,7 @@ export default function FirstSessionCardPage({ card }) {
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ display: 'grid', gap: 14, padding: '12px 12px max(80px, env(safe-area-inset-bottom))' }}>
           <div data-first-session-screen-only="" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-            <Link href="/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-5" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
+            <Link href={lessonHrefForTopic('first-real-session')} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
               Back To Your First Real Session
             </Link>
             <button type="button" className="sd-button sd-primary" style={{ minHeight: 48 }}

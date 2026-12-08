@@ -1,25 +1,44 @@
 // Which lessons show a focused multi-round practice sequence from
-// AcademyBeginnerPractice.jsx. Phase 1 keeps its course-level rule (course 1.1
-// and course 1.3, where a lesson without a sequence renders nothing). Phase 3
-// lists every lesson by id so a sequence never appears on a lesson that does
-// not teach it. __tests__/academy-phase3-practice-sequences.test.mjs keeps this
-// list equal to the Phase 3 sequences that exist.
-export const PHASE3_PRACTICE_LESSON_IDS = Object.freeze([
-  'lesson-3-1-1',
-  'lesson-3-1-2',
-  'lesson-3-2-2',
-  'lesson-3-2-4',
-  'lesson-3-2-5',
-  'lesson-3-3-1',
-  'lesson-3-3-3',
-  'lesson-3-4-1',
-  'lesson-3-4-2',
-  'lesson-3-4-3',
+// AcademyBeginnerPractice.jsx, by lesson topic (lessonRegistry.mjs): the
+// card, deal and action lessons, the chip, stack and format lessons, and the
+// starting-hand chart, opening, facing-raise and math lessons. A sequence
+// follows its topic to whatever slot the registry gives it.
+// __tests__/academy-phase3-practice-sequences.test.mjs and
+// __tests__/academy-lesson-registry.law.test.mjs keep this list equal to the
+// sequences that exist.
+import { lessonSlotForId, slotIdsForTopics, topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
+
+export const BEGINNER_PRACTICE_TOPICS = Object.freeze([
+  'meet-the-cards',
+  'how-a-hand-is-won',
+  'find-button-and-blinds',
+  'follow-the-deal',
+  'the-five-actions',
+  'count-your-chips',
+  'read-a-stack',
+  'choose-a-game-format',
+  'read-a-starting-hand-chart',
+  'compare-starting-hands',
+  'open-early-position',
+  'open-late-position',
+  'opening-size',
+  'face-an-opening-raise',
+  'defend-the-big-blind',
+  'count-helpful-cards',
+  'estimate-a-draw',
+  'price-of-a-call',
 ]);
 
-const PHASE3_SET = new Set(PHASE3_PRACTICE_LESSON_IDS);
+const TOPIC_SET = new Set(BEGINNER_PRACTICE_TOPICS);
+
+export const BEGINNER_PRACTICE_LESSON_IDS = Object.freeze(slotIdsForTopics(BEGINNER_PRACTICE_TOPICS));
+
+// The sequences currently taught in Phase 3 (chart, opening, facing-raise and
+// math lessons), by slot id.
+export const PHASE3_PRACTICE_LESSON_IDS = Object.freeze(
+  BEGINNER_PRACTICE_LESSON_IDS.filter((id) => lessonSlotForId(id).phaseNumber === 3)
+);
 
 export function lessonHasBeginnerPractice(lessonId) {
-  const id = String(lessonId || '');
-  return id.startsWith('lesson-1-1-') || id.startsWith('lesson-1-3-') || PHASE3_SET.has(id);
+  return TOPIC_SET.has(topicForLessonId(String(lessonId || '')));
 }

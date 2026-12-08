@@ -1,7 +1,7 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PHASE 2 LESSONS (LINGO, RULES & ETIQUETTE)
  * ═══════════════════════════════════════════════════════════════════════════
- * All 20 lessons (lesson-2-1-1 through lesson-2-4-5) covering Courses 2.1 to 2.4.
+ * The 20 lessons written for Courses 2.1 to 2.4. Keyed by topic; lessonRegistry.mjs places each one.
  * Plain JS, NO JSX - safe to import from Next.js pages, API routes, and Node.
  *
  * Smarter.Poker is play-credit only with no real-money gambling.
@@ -12,8 +12,7 @@ import { withTransferExamples } from '../transferExamples.js';
 
 export const PHASE_2_LESSONS = withTransferExamples({
   // ─── COURSE 2.1: WORDS YOU’LL HEAR ──────────────────────────────────────
-  'lesson-2-1-1': {
-    id: 'lesson-2-1-1',
+  'read-a-hand-name': {
     phaseNumber: 2,
     headline: 'Read a Hand Name',
     summary:
@@ -83,8 +82,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-1-2': {
-    id: 'lesson-2-1-2',
+  'name-the-first-bets': {
     phaseNumber: 2,
     headline: 'Name the First Bets',
     summary:
@@ -151,8 +149,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-1-3': {
-    id: 'lesson-2-1-3',
+  'name-bets-after-the-flop': {
     phaseNumber: 2,
     headline: 'Name the Bets After the Flop',
     summary:
@@ -211,8 +208,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-1-4': {
-    id: 'lesson-2-1-4',
+  'describe-the-board': {
     phaseNumber: 2,
     headline: 'Describe the Board',
     summary:
@@ -278,8 +274,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-1-5': {
-    id: 'lesson-2-1-5',
+  'table-talk': {
     phaseNumber: 2,
     headline: 'Understand Table Talk',
     summary:
@@ -342,8 +337,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 2.2: TAKING A TURN IN A LIVE GAME ───────────────────────────
-  'lesson-2-2-1': {
-    id: 'lesson-2-2-1',
+  'call-with-one-chip': {
     phaseNumber: 2,
     headline: 'Call With One Chip',
     summary:
@@ -408,8 +402,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-2-2': {
-    id: 'lesson-2-2-2',
+  'bet-in-one-motion': {
     phaseNumber: 2,
     headline: 'Make Your Bet in One Motion',
     summary:
@@ -470,8 +463,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-2-3': {
-    id: 'lesson-2-2-3',
+  'say-what-you-mean': {
     phaseNumber: 2,
     headline: 'Say Exactly What You Mean',
     summary:
@@ -533,8 +525,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-2-4': {
-    id: 'lesson-2-2-4',
+  'protect-your-cards': {
     phaseNumber: 2,
     headline: 'Protect Your Cards',
     summary:
@@ -595,8 +586,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-2-5': {
-    id: 'lesson-2-2-5',
+  'show-for-the-pot': {
     phaseNumber: 2,
     headline: 'Show a Hand for the Pot',
     summary:
@@ -672,8 +662,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 2.3: GOOD TABLE MANNERS ─────────────────────────────────────
-  'lesson-2-3-1': {
-    id: 'lesson-2-3-1',
+  'let-each-player-decide': {
     phaseNumber: 2,
     headline: 'Let Each Player Decide',
     summary:
@@ -734,8 +723,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-3-2': {
-    id: 'lesson-2-3-2',
+  'move-chips-clearly': {
     phaseNumber: 2,
     headline: 'Move Chips and Cards Clearly',
     summary:
@@ -795,8 +783,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-3-3': {
-    id: 'lesson-2-3-3',
+  'ask-for-a-ruling': {
     phaseNumber: 2,
     headline: 'Ask for a Ruling',
     summary:
@@ -858,8 +845,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-3-4': {
-    id: 'lesson-2-3-4',
+  'keep-the-game-moving': {
     phaseNumber: 2,
     headline: 'Keep the Game Moving',
     summary:
@@ -919,8 +905,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-3-5': {
-    id: 'lesson-2-3-5',
+  'take-your-seat-online': {
     phaseNumber: 2,
     headline: 'Take Your Seat Online',
     summary:
@@ -981,8 +966,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 2.4: YOUR FIRST LIVE GAME ───────────────────────────────────
-  'lesson-2-4-1': {
-    id: 'lesson-2-4-1',
+  'before-your-first-visit': {
     phaseNumber: 2,
     headline: 'Before Your First Visit',
     summary:
@@ -1068,8 +1052,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-4-2': {
-    id: 'lesson-2-4-2',
+  'join-a-live-table': {
     phaseNumber: 2,
     headline: 'Join a Live Table',
     summary:
@@ -1139,8 +1122,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-4-3': {
-    id: 'lesson-2-4-3',
+  'stack-and-count-chips': {
     phaseNumber: 2,
     headline: 'Stack and Count Chips',
     summary:
@@ -1217,8 +1199,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-4-4': {
-    id: 'lesson-2-4-4',
+  'optional-rules': {
     phaseNumber: 2,
     headline: 'Ask About Optional Rules',
     summary:
@@ -1277,8 +1258,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-2-4-5': {
-    id: 'lesson-2-4-5',
+  'rehearse-first-session': {
     phaseNumber: 2,
     headline: 'Rehearse Your First Session',
     summary:

@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import AcademyLessonCard from './AcademyLessonCard';
 import Chip from '../Chip';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
+import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
 
+// Practice sequences keyed by lesson topic (lessonRegistry.mjs). The list in
+// beginnerPracticeLessons.mjs names the same topics.
 const PRACTICE = Object.freeze({
-  'lesson-1-1-1': {
+  'meet-the-cards': {
     title: 'Read A Card And Find A Pair',
     rounds: [
       {
@@ -33,7 +36,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-1-2': {
+  'how-a-hand-is-won': {
     title: 'Follow One Hand To Its End',
     rounds: [
       {
@@ -52,7 +55,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-1-3': {
+  'find-button-and-blinds': {
     title: 'Find The Button And Blinds',
     rounds: [
       {
@@ -86,7 +89,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-1-4': {
+  'follow-the-deal': {
     title: 'Follow The Deal',
     rounds: [
       {
@@ -121,7 +124,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-1-5': {
+  'the-five-actions': {
     title: 'Choose A Legal Action',
     rounds: [
       {
@@ -154,7 +157,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-3-1': {
+  'count-your-chips': {
     title: 'Count One Chip Stack',
     rounds: [
       {
@@ -178,7 +181,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-3-5': {
+  'choose-a-game-format': {
     title: 'Choose The Game Type',
     rounds: [
       {
@@ -197,7 +200,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-3-2': {
+  'read-a-stack': {
     title: 'Count A Stack By Its Groups',
     rounds: [
       {
@@ -221,7 +224,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-1-1': {
+  'read-a-starting-hand-chart': {
     title: 'Read The Starting-Hand Chart',
     rounds: [
       {
@@ -270,7 +273,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-1-2': {
+  'compare-starting-hands': {
     title: 'Sort Hands Into Tiers',
     rounds: [
       {
@@ -311,7 +314,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-2-2': {
+  'open-early-position': {
     title: 'Open From The First Seat',
     rounds: [
       {
@@ -353,7 +356,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-2-4': {
+  'open-late-position': {
     title: 'Open From The Cutoff And Button',
     rounds: [
       {
@@ -395,7 +398,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-2-5': {
+  'opening-size': {
     title: 'Pick The Opening Size',
     rounds: [
       {
@@ -443,7 +446,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-3-1': {
+  'face-an-opening-raise': {
     title: 'Face A Raise Before The Flop',
     rounds: [
       {
@@ -485,7 +488,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-3-3': {
+  'defend-the-big-blind': {
     title: 'Defend Your Big Blind',
     rounds: [
       {
@@ -527,7 +530,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-4-1': {
+  'count-helpful-cards': {
     title: 'Count Your Outs',
     rounds: [
       {
@@ -572,7 +575,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-4-2': {
+  'estimate-a-draw': {
     title: 'Use The Rule Of 2 And 4',
     rounds: [
       {
@@ -619,7 +622,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-3-4-3': {
+  'price-of-a-call': {
     title: 'Price A Call',
     rounds: [
       {
@@ -669,7 +672,8 @@ const PRACTICE = Object.freeze({
 });
 
 export default function AcademyBeginnerPractice({ lessonId }) {
-  const lesson = PRACTICE[lessonId];
+  const topic = topicForLessonId(lessonId);
+  const lesson = topic && Object.hasOwn(PRACTICE, topic) ? PRACTICE[topic] : null;
   const [roundIndex, setRoundIndex] = useState(0);
   const [selected, setSelected] = useState(null);
   if (!lesson) return null;

@@ -1,7 +1,7 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PHASE 1 LESSONS (THE ABSOLUTE BASICS)
  * ═══════════════════════════════════════════════════════════════════════════
- * All 20 lessons (lesson-1-1-1 through lesson-1-4-5) covering Courses 1.1 to 1.4.
+ * The 20 lessons written for Courses 1.1 to 1.4. Keyed by topic; lessonRegistry.mjs places each one.
  * Plain JS, NO JSX - safe to import from Next.js pages, API routes, and Node.
  *
  * Smarter.Poker is play-credit only with no real-money gambling.
@@ -15,8 +15,7 @@ import { withTransferExamples } from '../transferExamples.js';
 
 export const PHASE_1_LESSONS = withTransferExamples({
   // ─── COURSE 1.1: CARDS, BLINDS AND YOUR FIRST HAND ────────────────────────
-  'lesson-1-1-1': {
-    id: 'lesson-1-1-1',
+  'meet-the-cards': {
     phaseNumber: 1,
     headline: 'Meet the Cards',
     summary:
@@ -50,8 +49,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-2': {
-    id: 'lesson-1-1-2',
+  'how-a-hand-is-won': {
     phaseNumber: 1,
     headline: 'How a Hand Is Won',
     summary:
@@ -99,8 +97,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-3': {
-    id: 'lesson-1-1-3',
+  'find-button-and-blinds': {
     phaseNumber: 1,
     headline: 'Find the Button and Blinds',
     summary:
@@ -172,8 +169,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-4': {
-    id: 'lesson-1-1-4',
+  'follow-the-deal': {
     phaseNumber: 1,
     headline: 'Follow the Deal',
     summary:
@@ -244,8 +240,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-5': {
-    id: 'lesson-1-1-5',
+  'the-five-actions': {
     phaseNumber: 1,
     headline: 'Check, Bet, Call, Raise or Fold',
     summary:
@@ -315,8 +310,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 1.2: WHICH HAND WINS? ────────────────────────────────────────
-  'lesson-1-2-1': {
-    id: 'lesson-1-2-1',
+  'spot-a-pair': {
     phaseNumber: 1,
     headline: 'Spot a Pair',
     summary:
@@ -389,8 +383,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-2': {
-    id: 'lesson-1-2-2',
+  'stronger-hands': {
     phaseNumber: 1,
     headline: 'Recognize the Stronger Hands',
     summary:
@@ -465,8 +458,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-3': {
-    id: 'lesson-1-2-3',
+  'best-five-cards': {
     phaseNumber: 1,
     headline: 'Pick Your Best Five Cards',
     summary:
@@ -533,8 +525,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-4': {
-    id: 'lesson-1-2-4',
+  'break-a-tie': {
     phaseNumber: 1,
     headline: 'Break a Tie',
     summary:
@@ -596,8 +587,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-5': {
-    id: 'lesson-1-2-5',
+  'where-an-ace-fits': {
     phaseNumber: 1,
     headline: 'Where an Ace Fits',
     summary:
@@ -665,8 +655,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 1.3: CHIPS, RAISES AND ALL-IN ───────────────────────────────
-  'lesson-1-3-1': {
-    id: 'lesson-1-3-1',
+  'count-your-chips': {
     phaseNumber: 1,
     headline: 'Count Your Chips',
     summary:
@@ -721,8 +710,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-2': {
-    id: 'lesson-1-3-2',
+  'read-a-stack': {
     phaseNumber: 1,
     headline: 'Read a Stack at a Glance',
     summary:
@@ -787,8 +775,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-3': {
-    id: 'lesson-1-3-3',
+  'size-a-legal-raise': {
     phaseNumber: 1,
     headline: 'Size a Legal Raise',
     summary:
@@ -855,8 +842,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-4': {
-    id: 'lesson-1-3-4',
+  'what-all-in-means': {
     phaseNumber: 1,
     headline: 'What All-In Means',
     summary:
@@ -933,8 +919,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-5': {
-    id: 'lesson-1-3-5',
+  'choose-a-game-format': {
     phaseNumber: 1,
     headline: 'Choose a Game Format',
     summary:
@@ -986,8 +971,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 1.4: WHERE YOU SIT ──────────────────────────────────────────
-  'lesson-1-4-1': {
-    id: 'lesson-1-4-1',
+  'find-your-seat': {
     phaseNumber: 1,
     headline: 'Find Your Seat',
     summary:
@@ -1061,8 +1045,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-2': {
-    id: 'lesson-1-4-2',
+  'whose-turn-is-it': {
     phaseNumber: 1,
     headline: 'Whose Turn Is It?',
     summary:
@@ -1129,8 +1112,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-3': {
-    id: 'lesson-1-4-3',
+  'why-acting-last-helps': {
     phaseNumber: 1,
     headline: 'See Why Acting Last Helps',
     summary:
@@ -1197,8 +1179,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-4': {
-    id: 'lesson-1-4-4',
+  'play-from-the-button': {
     phaseNumber: 1,
     headline: 'Play From the Button',
     summary:
@@ -1264,8 +1245,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-5': {
-    id: 'lesson-1-4-5',
+  'hands-by-position': {
     phaseNumber: 1,
     headline: 'Choose Hands by Position',
     summary:

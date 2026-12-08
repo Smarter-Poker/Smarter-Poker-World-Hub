@@ -1,0 +1,4284 @@
+{
+  "lesson-1-1-1": {
+    "title": "Meet the Cards",
+    "courseId": "course-1-1",
+    "day": 1,
+    "previewFree": true,
+    "searchTerms": "rank, suit, deck, ten, ace, hole cards, board, flop, turn, river, best five, pair, hand ladder",
+    "headline": "Meet the Cards",
+    "quickCheckPrompt": "You hold A♣ 4♦. The five shared cards are A♥ K♠ K♦ 7♣ 2♠. Which cards make your hand?",
+    "practiceExamplePrompt": "Which two cards make the pair in Q♣ Q♥ 8♠ 4♦ 2♣?",
+    "practiceSequence": {
+      "title": "Read A Card And Find A Pair",
+      "rounds": 3
+    },
+    "lessonPageTools": [
+      "Optional Deck And Chip Reference"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "hand-rankings-ladder"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "id": "read-card",
+      "examples": [
+        {
+          "label": "Q means queen. ♠ means spades.",
+          "cards": [
+            "Qs"
+          ],
+          "highlight": [
+            0
+          ],
+          "note": "Q is the rank. ♠ is the suit. Read these together as “queen of spades.”",
+          "annotations": {
+            "rank": "Q = queen",
+            "suit": "♠ = spades"
+          }
+        }
+      ],
+      "videoId": "read-card"
+    },
+    "reviewedQuestionIds": [
+      "c11-q1",
+      "c11-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-1-2": {
+    "title": "How a Hand Is Won",
+    "courseId": "course-1-1",
+    "day": 1,
+    "previewFree": true,
+    "searchTerms": "showdown, split pot, muck",
+    "headline": "How a Hand Is Won",
+    "quickCheckPrompt": "You bet and both opponents fold. What happens next?",
+    "practiceExamplePrompt": "Three players see the flop. You bet and one opponent folds. Is the pot yours?",
+    "practiceSequence": {
+      "title": "Follow One Hand To Its End",
+      "rounds": 2
+    },
+    "lessonPageTools": [
+      "AcademyFirstHand"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "deal-to-pot"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ah",
+          "Qd"
+        ],
+        "board": [
+          "Qs",
+          "8c",
+          "4h"
+        ],
+        "caption": "A Queen In Your Hand And A Queen On The Flop Make A Pair."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c11-q3",
+      "c11-q4"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-1-3": {
+    "title": "Find the Button and Blinds",
+    "courseId": "course-1-1",
+    "day": 1,
+    "previewFree": false,
+    "searchTerms": "dealer button, small blind, big blind, ante",
+    "headline": "Find the Button and Blinds",
+    "quickCheckPrompt": "The big blind is 2. You already posted it and someone raises to 6. How many more chips would you call?",
+    "practiceExamplePrompt": "You posted a 1-chip small blind and the price is now 8. How many more chips make a call?",
+    "practiceSequence": {
+      "title": "Find The Button And Blinds",
+      "rounds": 4
+    },
+    "lessonPageTools": [],
+    "firstTableDrill": null,
+    "videos": [
+      "deal-to-pot"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Button",
+          "Find The Dealer Marker"
+        ],
+        [
+          "Next Two Seats Clockwise",
+          "Small Blind, Then Big Blind At A Six-Handed Table"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c13-q1",
+      "c13-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": {
+      "label": "Find the dealer button and blinds",
+      "href": "/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-3&path=first-table"
+    },
+    "foundationDrills": []
+  },
+  "lesson-1-1-4": {
+    "title": "Follow the Deal",
+    "courseId": "course-1-1",
+    "day": 1,
+    "previewFree": false,
+    "searchTerms": "flop, turn, river, burn card",
+    "headline": "Follow the Deal",
+    "quickCheckPrompt": "Three shared cards are on the table after the flop. How many come on the turn?",
+    "practiceExamplePrompt": "Four shared cards are face up after the turn. How many appear on the river?",
+    "practiceSequence": {
+      "title": "Follow The Deal",
+      "rounds": 4
+    },
+    "lessonPageTools": [],
+    "firstTableDrill": null,
+    "videos": [
+      "deal-to-pot"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "9h",
+          "8c"
+        ],
+        "board": [
+          "Qd",
+          "6s",
+          "2h",
+          "Tc",
+          "3d"
+        ],
+        "caption": "The First Three Shared Cards Are The Flop. The Fourth Is The Turn. The Fifth Is The River."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c13-q3",
+      "c13-q4",
+      "ex1-q14"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": {
+      "label": "Follow the community cards",
+      "href": "/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-4&path=first-table"
+    },
+    "foundationDrills": []
+  },
+  "lesson-1-1-5": {
+    "title": "Check, Bet, Call, Raise or Fold",
+    "courseId": "course-1-1",
+    "day": 1,
+    "previewFree": false,
+    "searchTerms": "check raise, verbal is binding, string bet, all in",
+    "headline": "Check, Bet, Call, Raise or Fold",
+    "quickCheckPrompt": "Nobody has bet this round. You want to keep your hand without putting chips in. Which action do you take?",
+    "practiceExamplePrompt": "An opponent bets 6. Can you check to stay in without paying?",
+    "practiceSequence": {
+      "title": "Choose A Legal Action",
+      "rounds": 4
+    },
+    "lessonPageTools": [
+      "First Table Felt Lab Link"
+    ],
+    "firstTableDrill": "check",
+    "videos": [
+      "your-turn"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "No bet to you",
+          "Check for 0"
+        ],
+        [
+          "Facing 6 chips",
+          "Call 6 to match"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c13-q5",
+      "c13-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": {
+      "label": "Choose a legal action",
+      "href": "/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-5&path=first-table"
+    },
+    "foundationDrills": [
+      "check",
+      "fold"
+    ]
+  },
+  "lesson-1-2-1": {
+    "title": "Spot a Pair",
+    "courseId": "course-1-2",
+    "day": 2,
+    "previewFree": false,
+    "searchTerms": "high card, one pair, two pair, three of a kind, set, trips, top pair top kicker, kicker",
+    "headline": "Spot a Pair",
+    "quickCheckPrompt": "One player has a pair of twos. The other has ace-high. Who wins?",
+    "practiceExamplePrompt": "Your best hand is a pair of threes. Your opponent has king-high. Who wins?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Hand Rankings Explorer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "hand-rankings-ladder"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "3h",
+          "3c"
+        ],
+        "villain": [
+          "As",
+          "Kd"
+        ],
+        "board": [
+          "Jh",
+          "9d",
+          "7s",
+          "4c",
+          "2h"
+        ],
+        "caption": "One Pair Beats Ace High."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c12-q1"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-2-2": {
+    "title": "Recognize the Stronger Hands",
+    "courseId": "course-1-2",
+    "day": 2,
+    "previewFree": false,
+    "searchTerms": "straight, flush, full house, four of a kind, quads, straight flush, royal flush, the nuts, paired board, monotone board",
+    "headline": "Recognize the Stronger Hands",
+    "quickCheckPrompt": "One player makes a straight. The other makes a flush. Which hand wins?",
+    "practiceExamplePrompt": "At showdown one hand is a full house and the other is a flush. Which wins?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Hand Rankings Explorer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "hand-rankings-ladder"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ah",
+          "8h"
+        ],
+        "villain": [
+          "9c",
+          "7s"
+        ],
+        "board": [
+          "Th",
+          "6h",
+          "5d",
+          "2h",
+          "8s"
+        ],
+        "caption": "Five Hearts Beat The Ten-High Straight."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c12-q2",
+      "c12-q3",
+      "ex1-q3"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-2-3": {
+    "title": "Pick Your Best Five Cards",
+    "courseId": "course-1-2",
+    "day": 2,
+    "previewFree": false,
+    "searchTerms": "split pot, broadway, the nuts, showdown",
+    "headline": "Pick Your Best Five Cards",
+    "quickCheckPrompt": "The five shared cards make an ace-high straight in mixed suits. Your private cards cannot improve it. What may you use?",
+    "practiceExamplePrompt": "The board is A♣ K♦ Q♥ J♠ 10♣. You hold 8♦ 2♥. How many private cards play?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "First Table Felt Lab Link",
+      "Hand Rankings Explorer"
+    ],
+    "firstTableDrill": "showdown",
+    "videos": [
+      "best-five"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "3d",
+          "4s"
+        ],
+        "board": [
+          "Th",
+          "Jd",
+          "Qc",
+          "Ks",
+          "Ah"
+        ],
+        "caption": "The Five Shared Cards Already Make An Ace-High Straight."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c12-q4",
+      "c12-q5",
+      "ex1-q4",
+      "cap-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": {
+      "label": "Identify the winning hand",
+      "href": "/hub/training/academy/phase-1/course-1-2?lesson=lesson-1-2-3&path=first-table"
+    },
+    "foundationDrills": [
+      "showdown"
+    ]
+  },
+  "lesson-1-2-4": {
+    "title": "Break a Tie",
+    "courseId": "course-1-2",
+    "day": 2,
+    "previewFree": false,
+    "searchTerms": "kicker, counterfeited, split pot, odd chip rule",
+    "headline": "Break a Tie",
+    "quickCheckPrompt": "Both players have one pair of queens. One has an ace as their highest side card and the other has a king. Who wins?",
+    "practiceExamplePrompt": "The board is 10♣ 10♦ A♠ 5♥ 2♣. You hold 8♣ 4♣ and your opponent has 7♥ 6♥. Who wins the showdown?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Hand Rankings Explorer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "best-five"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ac",
+          "5h"
+        ],
+        "villain": [
+          "Ks",
+          "Th"
+        ],
+        "board": [
+          "Qc",
+          "Qd",
+          "8c",
+          "6d",
+          "3s"
+        ],
+        "caption": "Compare The Aces And Kings After Matching The Pair Of Queens."
+      }
+    },
+    "reviewedQuestionIds": [
+      "pl-1",
+      "c12-q6",
+      "c12-q7",
+      "c12-q8",
+      "c12-q9",
+      "ex1-q2",
+      "ex1-q5",
+      "ex1-q6",
+      "ex1-q7",
+      "cap-q1"
+    ],
+    "masteryLabs": [
+      "showdown-judge"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": [
+      "split"
+    ]
+  },
+  "lesson-1-2-5": {
+    "title": "Where an Ace Fits",
+    "courseId": "course-1-2",
+    "day": 2,
+    "previewFree": false,
+    "searchTerms": "wheel, broadway, the nuts, split pot",
+    "headline": "Where an Ace Fits",
+    "quickCheckPrompt": "Ace, two, three, four, five. How high is this straight?",
+    "practiceExamplePrompt": "You hold A-2 on 3-4-5-9-K in mixed suits. An opponent holds 6-7. Who has the higher straight?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Hand Rankings Explorer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "hand-rankings-ladder"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ad",
+          "3s"
+        ],
+        "villain": [
+          "6c",
+          "3d"
+        ],
+        "board": [
+          "5h",
+          "4c",
+          "2s",
+          "Kd",
+          "9h"
+        ],
+        "caption": "Five High Versus Six High. The Ace Counts As One In The Lower Straight."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c12-q10",
+      "ex1-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-3-1": {
+    "title": "Count Your Chips",
+    "courseId": "course-1-3",
+    "day": 3,
+    "previewFree": false,
+    "searchTerms": "big blind, small blind, effective stack, buy in",
+    "headline": "Count Your Chips",
+    "quickCheckPrompt": "You have 60 chips. The big blind is 3 chips. How many big blinds do you have?",
+    "practiceExamplePrompt": "The big blind is 4 chips. What is a 48-chip stack worth in big blinds?",
+    "practiceSequence": {
+      "title": "Count One Chip Stack",
+      "rounds": 2
+    },
+    "lessonPageTools": [
+      "Bet Sizing Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "chips-and-side-pots"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Your Stack",
+          "40 Chips"
+        ],
+        [
+          "Big Blind",
+          "2 Chips · Your Stack Is 20 BB"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c11-q5",
+      "c11-q6",
+      "ex1-q1"
+    ],
+    "masteryLabs": [
+      "chip-stack-speed"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-3-2": {
+    "title": "Read a Stack at a Glance",
+    "courseId": "course-1-3",
+    "day": 3,
+    "previewFree": false,
+    "searchTerms": "buy in, effective stack, big chips in front, play credit",
+    "headline": "Read a Stack at a Glance",
+    "quickCheckPrompt": "You have twenty chips worth 5 each and two more worth 25 each. What is the stack worth?",
+    "practiceExamplePrompt": "You have three 25-chip pieces and four 5-chip pieces. How many chips in value?",
+    "practiceSequence": {
+      "title": "Count A Stack By Its Groups",
+      "rounds": 2
+    },
+    "lessonPageTools": [
+      "Bet Sizing Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "poker-formats-and-goals"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Two Stacks Of Twenty",
+          "40 Chips Worth 5 Each"
+        ],
+        [
+          "Two More Chips",
+          "42 × 5 = 210"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c11-q9",
+      "c11-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-3-3": {
+    "title": "Size a Legal Raise",
+    "courseId": "course-1-3",
+    "day": 3,
+    "previewFree": false,
+    "searchTerms": "min raise, 3 bet, all in, big blind",
+    "headline": "Size a Legal Raise",
+    "quickCheckPrompt": "The big blind is 2 and someone raises to 6. What is the smallest full re-raise to?",
+    "practiceExamplePrompt": "The big blind is 4. Someone raises to 12. What is the minimum full re-raise total?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Bet Sizing Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "your-turn"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Blind 2 · Raise To 6",
+          "The Raise Adds 4"
+        ],
+        [
+          "Minimum Full Re-Raise",
+          "6 + 4 = 10"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c13-q9",
+      "c13-q10",
+      "ex1-q9",
+      "cap-q3"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-3-4": {
+    "title": "What All-In Means",
+    "courseId": "course-1-3",
+    "day": 3,
+    "previewFree": false,
+    "searchTerms": "all in, effective stack, side pot, showdown",
+    "headline": "What All-In Means",
+    "quickCheckPrompt": "You put your last 8 chips in. Two opponents put in 20 each. Which chips can you win?",
+    "practiceExamplePrompt": "Three players put in 5, 12 and 12. Which pot can the 5-chip player win?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Bet Sizing Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "chips-and-side-pots"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Three Players Invest",
+          "8, 20 And 20 Chips"
+        ],
+        [
+          "Two Pots",
+          "24 Main · 24 Side"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c13-q7",
+      "c13-q8",
+      "ex1-q10",
+      "ex1-q13",
+      "cap-q5"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": [
+      "uncalled"
+    ]
+  },
+  "lesson-1-3-5": {
+    "title": "Choose a Game Format",
+    "courseId": "course-1-3",
+    "day": 3,
+    "previewFree": false,
+    "searchTerms": "cash game, mtt, sng, play credit",
+    "headline": "Choose a Game Format",
+    "quickCheckPrompt": "You want to leave after your next hand and take your remaining chips with you. Which format fits?",
+    "practiceExamplePrompt": "You enter a tournament with 1,500 chips and leave with 900. Can you cash out those chips?",
+    "practiceSequence": {
+      "title": "Choose The Game Type",
+      "rounds": 2
+    },
+    "lessonPageTools": [
+      "Bet Sizing Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "poker-formats-and-goals"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Cash game",
+          "Leave between hands"
+        ],
+        [
+          "Tournament",
+          "Play until you finish or the event ends"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c11-q7",
+      "c11-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-4-1": {
+    "title": "Find Your Seat",
+    "courseId": "course-1-4",
+    "day": 4,
+    "previewFree": false,
+    "searchTerms": "under the gun, hijack, cutoff, dealer button, six max",
+    "headline": "Find Your Seat",
+    "quickCheckPrompt": "At a six-player table, which seat is immediately before the dealer button in clockwise order?",
+    "practiceExamplePrompt": "Six players are seated. Which seat is immediately clockwise after the cutoff?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "six-max-positions"
+    ],
+    "feltSpot": {
+      "packId": "nine-max",
+      "handId": "nm-1",
+      "note": "See all nine seats and practice folding from the first seat."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "tableHighlight": {
+        "seats": [
+          "CO",
+          "BTN"
+        ],
+        "label": "6-Max Table Positions",
+        "note": "Find The Dealer Button. The Cutoff Is The Seat Immediately Before It In Clockwise Order."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c14-q1",
+      "c14-q2",
+      "ex1-q11"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-4-2": {
+    "title": "Whose Turn Is It?",
+    "courseId": "course-1-4",
+    "day": 4,
+    "previewFree": false,
+    "searchTerms": "dealer button, small blind, under the gun, acting out of turn",
+    "headline": "Whose Turn Is It?",
+    "quickCheckPrompt": "At a six-player table, everyone stays in for the flop. Who acts first on the flop?",
+    "practiceExamplePrompt": "Three players see the flop. The small blind folded earlier. The big blind still has cards. Who acts first?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "your-turn"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before The Flop",
+          "First Seat After The Big Blind, Six-Handed"
+        ],
+        [
+          "After The Flop",
+          "First Active Seat After The Button"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "pl-2",
+      "c14-q3",
+      "c14-q4",
+      "ex1-q12",
+      "cap-q4"
+    ],
+    "masteryLabs": [
+      "table-flow"
+    ],
+    "firstTableSkill": {
+      "label": "Know when it is your turn",
+      "href": "/hub/training/academy/phase-1/course-1-4?lesson=lesson-1-4-2&path=first-table"
+    },
+    "foundationDrills": []
+  },
+  "lesson-1-4-3": {
+    "title": "See Why Acting Last Helps",
+    "courseId": "course-1-4",
+    "day": 4,
+    "previewFree": false,
+    "searchTerms": "in position, out of position, pot control, check back",
+    "headline": "See Why Acting Last Helps",
+    "quickCheckPrompt": "Only two players remain on the flop. Your opponent checks to you. What can you do to see the turn without betting?",
+    "practiceExamplePrompt": "You act last on the turn and your opponent bets. Can you check to see the river?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "six-max-positions"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Opponent Checks",
+          "You Are Last To Act"
+        ],
+        [
+          "You Check Behind",
+          "The Turn Costs No Additional Chips"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c14-q5",
+      "c14-q6"
+    ],
+    "masteryLabs": [
+      "position-radar"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-4-4": {
+    "title": "Play From the Button",
+    "courseId": "course-1-4",
+    "day": 5,
+    "previewFree": false,
+    "searchTerms": "dealer button, small blind, big blind, out of position",
+    "headline": "Play From the Button",
+    "quickCheckPrompt": "The button and the big blind are the only players who see the flop. Who acts last?",
+    "practiceExamplePrompt": "The cutoff and button reach the river. Who acts first?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "six-max-positions"
+    ],
+    "feltSpot": {
+      "packId": "nine-max",
+      "handId": "nm-3",
+      "note": "Play the button when everyone folds to you."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Button Versus Big Blind",
+          "Both Saw The Flop"
+        ],
+        [
+          "Postflop Order",
+          "Big Blind First · Button Last"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c14-q7",
+      "c14-q8",
+      "ex1-q15"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-1-4-5": {
+    "title": "Choose Hands by Position",
+    "courseId": "course-1-4",
+    "day": 5,
+    "previewFree": false,
+    "searchTerms": "range, rfi, under the gun, dealer button",
+    "headline": "Choose Hands by Position",
+    "quickCheckPrompt": "Why can you consider more starting hands on the button after everyone before you folds?",
+    "practiceExamplePrompt": "Everyone folds to the button at a six-player table. How many players can still challenge an opening raise?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "six-max-positions"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Six-Handed, Earliest Seat",
+          "Five Players Behind"
+        ],
+        [
+          "On The Button",
+          "Two Players Behind"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c14-q9",
+      "c14-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-1-1": {
+    "title": "Read a Hand Name",
+    "courseId": "course-2-1",
+    "day": 6,
+    "previewFree": false,
+    "searchTerms": "suited, offsuit, pocket pair, broadway, the nuts, combo",
+    "headline": "Read a Hand Name",
+    "quickCheckPrompt": "What does the last letter in KQs tell you?",
+    "practiceExamplePrompt": "What does JTo tell you about the jack and ten?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Table Talk Translator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "table-talk-decoded"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Kh",
+          "Qh"
+        ],
+        "caption": "KQs Has Two Matching Suits."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c21-q1",
+      "c21-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-1-2": {
+    "title": "Name the First Bets",
+    "courseId": "course-2-1",
+    "day": 6,
+    "previewFree": false,
+    "searchTerms": "limp, rfi, 3 bet, 4 bet, squeeze, isolation raise, straddle",
+    "headline": "Name the First Bets",
+    "quickCheckPrompt": "The big blind is 2. With no raise yet, a player just calls 2 before the flop. What is that called?",
+    "practiceExamplePrompt": "With blinds 1 and 3, a player puts in 3 before the flop without facing a raise. Did they raise?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Table Talk Translator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "table-talk-decoded"
+    ],
+    "feltSpot": {
+      "packId": "multiway",
+      "handId": "mw-1",
+      "note": "See the blinds and a limp, then choose your first bet."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Big Blind Is 2",
+          "First Player Limp-Calls 2"
+        ],
+        [
+          "Next Player Raises",
+          "New Price Is 8"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c21-q3",
+      "c21-q4"
+    ],
+    "masteryLabs": [
+      "lingo-decoder"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-1-3": {
+    "title": "Name the Bets After the Flop",
+    "courseId": "course-2-1",
+    "day": 6,
+    "previewFree": false,
+    "searchTerms": "c bet, check raise, donk bet, float, probe bet, barrel",
+    "headline": "Name the Bets After the Flop",
+    "quickCheckPrompt": "You raised before the flop. Your opponent calls, then checks the flop. You bet. What is that bet called?",
+    "practiceExamplePrompt": "You called before the flop. The raiser checks and you bet. Is yours a continuation bet?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Table Talk Translator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "table-talk-decoded"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before the flop",
+          "You raise"
+        ],
+        [
+          "On the flop",
+          "The caller checks. You bet again."
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c21-q5",
+      "c21-q6",
+      "ex2-q11",
+      "ex2-q12"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-1-4": {
+    "title": "Describe the Board",
+    "courseId": "course-2-1",
+    "day": 6,
+    "previewFree": false,
+    "searchTerms": "rainbow board, two tone board, monotone board, wet board, dry board, brick, cooler, bad beat",
+    "headline": "Describe the Board",
+    "quickCheckPrompt": "The flop is a king of hearts, a seven of clubs, and a two of spades. What does rainbow describe?",
+    "practiceExamplePrompt": "The flop is A♦ 8♦ 3♠. Is it rainbow?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Table Talk Translator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "table-talk-decoded"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "board": [
+          "Kh",
+          "7c",
+          "2s"
+        ],
+        "caption": "Three Different Suits Make A Rainbow Flop."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c21-q7",
+      "c21-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-1-5": {
+    "title": "Understand Table Talk",
+    "courseId": "course-2-1",
+    "day": 6,
+    "previewFree": false,
+    "searchTerms": "nit, tag, lag, calling station, maniac, hero, villain, rake, muck",
+    "headline": "Understand Table Talk",
+    "quickCheckPrompt": "A dealer puts a folded hand into the muck. Where did it go?",
+    "practiceExamplePrompt": "A player folds a king face down. Can anyone use it as a shared card?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Table Talk Translator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "table-talk-decoded"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "At the table",
+          "“Into the muck”"
+        ],
+        [
+          "What it means",
+          "Into the pile of discarded cards"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c21-q9",
+      "c21-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-2-1": {
+    "title": "Call With One Chip",
+    "courseId": "course-2-2",
+    "day": 7,
+    "previewFree": false,
+    "searchTerms": "one chip rule, verbal is binding, big blind, limp",
+    "headline": "Call With One Chip",
+    "quickCheckPrompt": "You face a bet of 5 and silently put out one chip worth 25. Under the usual one-chip rule, what did you do?",
+    "practiceExamplePrompt": "You face 8, say “raise to 20,” then put out one chip worth 25. What amount did you declare?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Verbal Action Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": {
+      "packId": "live-rules",
+      "handId": "lr-1",
+      "note": "Practice announcing a raise first so one large chip is never ruled a call."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Facing 5",
+          "Silently Put Out One 25-Chip Piece"
+        ],
+        [
+          "Usual Live Ruling",
+          "Call 5 · Receive 20 In Change"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "pl-3",
+      "c22-q1",
+      "c22-q2",
+      "ex2-q1",
+      "ex2-q2",
+      "cap-q6"
+    ],
+    "masteryLabs": [
+      "floor-ruling"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-2-2": {
+    "title": "Make Your Bet in One Motion",
+    "courseId": "course-2-2",
+    "day": 7,
+    "previewFree": false,
+    "searchTerms": "string bet, verbal is binding, one chip rule, splashing the pot",
+    "headline": "Make Your Bet in One Motion",
+    "quickCheckPrompt": "You want to raise to a total of 35. How can you make your intention clear before moving chips?",
+    "practiceExamplePrompt": "You intend to raise to 40. What should you say before pushing chips?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Verbal Action Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": {
+      "packId": "live-rules",
+      "handId": "lr-2",
+      "note": "State one clear raise total on the flop instead of reaching back for a second stack."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Say it",
+          "“Twelve”"
+        ],
+        [
+          "Move it",
+          "Place the 12-chip bet"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c22-q3",
+      "c22-q4",
+      "ex2-q3"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-2-3": {
+    "title": "Say Exactly What You Mean",
+    "courseId": "course-2-2",
+    "day": 7,
+    "previewFree": false,
+    "searchTerms": "verbal is binding, angle shoot, min raise, calling floor",
+    "headline": "Say Exactly What You Mean",
+    "quickCheckPrompt": "On your turn, you cannot tell how much someone bet. What should you do before saying “call”?",
+    "practiceExamplePrompt": "A stack of chips hides the bet size. What do you ask the dealer?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Verbal Action Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": {
+      "packId": "live-rules",
+      "handId": "lr-3",
+      "note": "See how a short all-in below the minimum raise affects your legal options."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Ask first",
+          "“How much is the bet?”"
+        ],
+        [
+          "Then decide",
+          "Say “call” to match that amount"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c22-q5",
+      "c22-q6",
+      "ex2-q4",
+      "cap-q7"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-2-4": {
+    "title": "Protect Your Cards",
+    "courseId": "course-2-2",
+    "day": 7,
+    "previewFree": false,
+    "searchTerms": "acting out of turn, protecting your hand, muck, calling floor",
+    "headline": "Protect Your Cards",
+    "quickCheckPrompt": "The player ahead of you is still deciding. What should you do with your cards?",
+    "practiceExamplePrompt": "You want to fold. The player on your right has not acted. When do you release your cards?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Verbal Action Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Player before you",
+          "Still counting chips"
+        ],
+        [
+          "Your turn",
+          "Act after their decision"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c22-q7",
+      "c22-q8",
+      "ex2-q5"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-2-5": {
+    "title": "Show a Hand for the Pot",
+    "courseId": "course-2-2",
+    "day": 7,
+    "previewFree": false,
+    "searchTerms": "showdown, cards speak, show one show all, big chips in front",
+    "headline": "Show a Hand for the Pot",
+    "quickCheckPrompt": "You show both cards at showdown and say “one pair,” but the cards actually make a straight. Which hand counts?",
+    "practiceExamplePrompt": "You table both cards and call your hand a straight. The cards show only one pair. Which counts?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Verbal Action Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "8h",
+          "9c"
+        ],
+        "board": [
+          "5s",
+          "6d",
+          "7c",
+          "8d",
+          "Ks"
+        ],
+        "caption": "Your Five Through Nine Make A Straight. Table Both Cards."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c22-q9",
+      "c22-q10",
+      "ex2-q6",
+      "ex2-q7"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-3-1": {
+    "title": "Let Each Player Decide",
+    "courseId": "course-2-3",
+    "day": 8,
+    "previewFree": false,
+    "searchTerms": "one player to a hand, show one show all, muck, calling floor",
+    "headline": "Let Each Player Decide",
+    "quickCheckPrompt": "You folded a seven. Another seven appears while two players are still betting. What should you do?",
+    "practiceExamplePrompt": "You folded two hearts. Another player wonders aloud how many hearts remain. What do you do?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Etiquette Meter"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "etiquette-and-floor-safety"
+    ],
+    "feltSpot": {
+      "packId": "live-rules",
+      "handId": "lr-4",
+      "note": "Wait for every player ahead to finish acting, then raise from the button."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "You folded",
+          "A seven"
+        ],
+        [
+          "Another seven appears",
+          "Keep your folded card private"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c23-q1",
+      "c23-q2",
+      "ex2-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-3-2": {
+    "title": "Move Chips and Cards Clearly",
+    "courseId": "course-2-3",
+    "day": 8,
+    "previewFree": false,
+    "searchTerms": "slowroll, splashing the pot, rabbit hunting, showdown",
+    "headline": "Move Chips and Cards Clearly",
+    "quickCheckPrompt": "Where should you place chips when calling a bet at a live table?",
+    "practiceExamplePrompt": "The dealer needs to count your call. Where do you leave the chips?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Etiquette Meter"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "The bet",
+          "10 chips"
+        ],
+        [
+          "Your call",
+          "Place one visible stack worth 10"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c23-q3",
+      "c23-q4",
+      "ex2-q9"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-3-3": {
+    "title": "Ask for a Ruling",
+    "courseId": "course-2-3",
+    "day": 8,
+    "previewFree": false,
+    "searchTerms": "angle shoot, calling floor, rake, big chips in front, cards speak",
+    "headline": "Ask for a Ruling",
+    "quickCheckPrompt": "Two players disagree about whether a raise counts. What should you do while the dealer checks?",
+    "practiceExamplePrompt": "You think a dealer missed a bet. What is the best first step?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Etiquette Meter"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "etiquette-and-floor-safety"
+    ],
+    "feltSpot": {
+      "packId": "live-rules",
+      "handId": "lr-5",
+      "note": "Keep your cards protected under a chip and never fold to table talk."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Action is unclear",
+          "Leave your cards and chips in place"
+        ],
+        [
+          "Next",
+          "Ask the dealer to confirm the action"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c23-q5",
+      "c23-q6",
+      "c23-q7",
+      "ex2-q10",
+      "cap-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-3-4": {
+    "title": "Keep the Game Moving",
+    "courseId": "course-2-3",
+    "day": 8,
+    "previewFree": false,
+    "searchTerms": "dont tap the glass, fish, bad beat, tilt",
+    "headline": "Keep the Game Moving",
+    "quickCheckPrompt": "Another player asks how much it costs to call. How can you help the hand run smoothly?",
+    "practiceExamplePrompt": "A beginner asks what “raise to 12” means during a hand. Who should confirm the amount?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Etiquette Meter"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "etiquette-and-floor-safety"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "A player asks",
+          "“How much to call?”"
+        ],
+        [
+          "At the table",
+          "Let the dealer give the price"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c23-q8",
+      "c23-q9",
+      "ex2-q15",
+      "cap-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-3-5": {
+    "title": "Take Your Seat Online",
+    "courseId": "course-2-3",
+    "day": 8,
+    "previewFree": false,
+    "searchTerms": "time bank, play credit, one player to a hand, dont tap the glass",
+    "headline": "Take Your Seat Online",
+    "quickCheckPrompt": "Your online seat is highlighted and the button says “Call 4.” What would tapping it do?",
+    "practiceExamplePrompt": "The screen says “Raise to 18.” Is 18 the new total or the amount added above the bet?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Etiquette Meter"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "etiquette-and-floor-safety"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Highlighted seat",
+          "Your turn"
+        ],
+        [
+          "Call 4",
+          "Match the 4-chip price"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c23-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-4-1": {
+    "title": "Before Your First Visit",
+    "courseId": "course-2-4",
+    "day": 9,
+    "previewFree": false,
+    "searchTerms": "waitlist, must move table, cash game, buy in, rake, pot limit omaha, brush",
+    "headline": "Before Your First Visit",
+    "quickCheckPrompt": "Before travelling to a cardroom, what should you check?",
+    "practiceExamplePrompt": "You see two cardrooms list the same game. What identifies the cost of entering each?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "First Casino Walkthrough",
+      "Pot-Limit Omaha Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": {
+      "packId": "plo",
+      "handId": "plo-1",
+      "note": "Check the game first: in Omaha you use exactly two of your cards."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before leaving",
+          "Check the game and waiting list"
+        ],
+        [
+          "At the room",
+          "Follow the check-in instructions"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c24-q1",
+      "c24-q2"
+    ],
+    "masteryLabs": [
+      "plo-variant-trap"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-4-2": {
+    "title": "Join a Live Table",
+    "courseId": "course-2-4",
+    "day": 9,
+    "previewFree": false,
+    "searchTerms": "buy in, big blind, small blind, dealer button, table stakes, wait for the big blind, big chips in front",
+    "headline": "Join a Live Table",
+    "quickCheckPrompt": "You have just taken an empty seat at a live cash table. What should you ask before entering your first hand?",
+    "practiceExamplePrompt": "You join just after the big blind passed. Who can explain your first-hand posting options?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "First Casino Walkthrough"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "The floor",
+          "Shows you your seat"
+        ],
+        [
+          "The dealer",
+          "Explains when to post your blind"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c24-q3",
+      "c24-q4",
+      "cap-q9"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-4-3": {
+    "title": "Stack and Count Chips",
+    "courseId": "course-2-4",
+    "day": 9,
+    "previewFree": false,
+    "searchTerms": "color up, big chips in front, cash game, table balancing, cash out",
+    "headline": "Stack and Count Chips",
+    "quickCheckPrompt": "You have twenty chips worth 5 each and one chip worth 25. What is your total?",
+    "practiceExamplePrompt": "Five chips worth 10 each and three worth 1 each make what total?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "First Casino Walkthrough"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "etiquette-and-floor-safety"
+    ],
+    "feltSpot": {
+      "packId": "live-rules",
+      "handId": "lr-6",
+      "note": "Track the pot street by street and table both cards face up at showdown."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Twenty Chips Worth 5",
+          "100 Chips In Value"
+        ],
+        [
+          "One Visible 25",
+          "Total Stack Is 125"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c24-q5",
+      "c24-q6",
+      "ex2-q13"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-4-4": {
+    "title": "Ask About Optional Rules",
+    "courseId": "course-2-4",
+    "day": 10,
+    "previewFree": false,
+    "searchTerms": "straddle, chop the blinds, run it twice, bomb pot, bad beat jackpot",
+    "headline": "Ask About Optional Rules",
+    "quickCheckPrompt": "Someone asks to run it twice. You have never heard that expression. What should you do?",
+    "practiceExamplePrompt": "Does “run it twice” normally mean doubling the amount already in the pot?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "First Casino Walkthrough"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "etiquette-and-floor-safety"
+    ],
+    "feltSpot": {
+      "packId": "multiway",
+      "handId": "mw-3",
+      "note": "Play a pot with a straddle, an optional extra blind."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "The request",
+          "“Run it twice?”"
+        ],
+        [
+          "Your response",
+          "Ask the dealer how the rule works"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c24-q7",
+      "c24-q8",
+      "c24-q9",
+      "ex2-q14"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-2-4-5": {
+    "title": "Rehearse Your First Session",
+    "courseId": "course-2-4",
+    "day": 10,
+    "previewFree": false,
+    "searchTerms": "play credit, six max, time bank, waitlist, verbal is binding",
+    "headline": "Rehearse Your First Session",
+    "quickCheckPrompt": "You sit down at a practice table for the first time. What should you identify before tapping an action?",
+    "practiceExamplePrompt": "You see a bright action button. Before touching it, what amount matters?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "First Casino Walkthrough"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "first-live-table"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Find",
+          "Your cards and the button"
+        ],
+        [
+          "Read",
+          "The amount to call"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c24-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-1-1": {
+    "title": "Read a Starting-Hand Chart",
+    "courseId": "course-3-1",
+    "day": 11,
+    "previewFree": false,
+    "searchTerms": "combo, range, vpip",
+    "headline": "Read a Starting-Hand Chart",
+    "quickCheckPrompt": "What does the last letter in AKs tell you?",
+    "practiceExamplePrompt": "On a starting-hand chart, which cell represents A♥ Q♣?",
+    "practiceSequence": {
+      "title": "Read The Starting-Hand Chart",
+      "rounds": 6
+    },
+    "lessonPageTools": [
+      "Hand Matchup Visualizer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "starting-hand-chart-and-dominance"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "As",
+          "Ks"
+        ],
+        "caption": "Look For AKs On The Starting-Hand Chart."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c31-q1",
+      "c31-q2",
+      "ex3-q1",
+      "ex3-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-1-2": {
+    "title": "Compare Starting Hands",
+    "courseId": "course-3-1",
+    "day": 11,
+    "previewFree": false,
+    "searchTerms": "range, rfi, in position",
+    "headline": "Compare Starting Hands",
+    "quickCheckPrompt": "Which hand already has a pair before any shared cards appear?",
+    "practiceExamplePrompt": "Which starting cards already make a pair, J♦ J♣ or A♠ K♠?",
+    "practiceSequence": {
+      "title": "Sort Hands Into Tiers",
+      "rounds": 5
+    },
+    "lessonPageTools": [
+      "Hand Matchup Visualizer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "starting-hand-chart-and-dominance"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ac",
+          "Ah"
+        ],
+        "villain": [
+          "7s",
+          "2h"
+        ],
+        "caption": "Aces Begin With A Pair. Seven-Two Begins Unpaired."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c31-q3",
+      "c31-q4"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-1-3": {
+    "title": "Look for Connected Cards",
+    "courseId": "course-3-1",
+    "day": 11,
+    "previewFree": false,
+    "searchTerms": "equity, backdoor draw, implied odds",
+    "headline": "Look for Connected Cards",
+    "quickCheckPrompt": "You have the eight and seven of hearts. Which flop gives you a straight?",
+    "practiceExamplePrompt": "You hold 6♠ 5♠. Which flop gives a straight, 4♦ 3♣ 2♥ or 9♥ 3♣ 2♦?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Hand Matchup Visualizer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "starting-hand-chart-and-dominance"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "8h",
+          "7h"
+        ],
+        "caption": "These Neighbors Can Make A Straight Or A Flush With Help From The Board."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c31-q5",
+      "c31-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-1-4": {
+    "title": "When a Pair Is Second Best",
+    "courseId": "course-3-1",
+    "day": 11,
+    "previewFree": false,
+    "searchTerms": "reverse implied odds, implied odds, cold call",
+    "headline": "When a Pair Is Second Best",
+    "quickCheckPrompt": "You have ace-five. An opponent has ace-king. The board is ace-nine-three-two-eight, with no flush. Who wins?",
+    "practiceExamplePrompt": "A-Q faces A-8 on A-9-6-3-2, with no flush. Whose kicker plays?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Hand Matchup Visualizer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "starting-hand-chart-and-dominance"
+    ],
+    "feltSpot": {
+      "packId": "nine-max",
+      "handId": "nm-6",
+      "note": "Practice letting go when one pair is second best."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ad",
+          "5s"
+        ],
+        "villain": [
+          "Ah",
+          "Kc"
+        ],
+        "board": [
+          "As",
+          "9c",
+          "3d",
+          "2h",
+          "8s"
+        ],
+        "caption": "The King Kicker Beats The Weaker Ace."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c31-q7",
+      "c31-q8",
+      "ex3-q3"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-1-5": {
+    "title": "Fold and Wait for a Better Spot",
+    "courseId": "course-3-1",
+    "day": 11,
+    "previewFree": false,
+    "searchTerms": "vpip, expected value, range",
+    "headline": "Fold and Wait for a Better Spot",
+    "quickCheckPrompt": "You hold seven-two in different suits and face a raise. What happens to your remaining chips if you fold?",
+    "practiceExamplePrompt": "You fold after posting a 2-chip blind. Do you keep that posted blind?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Hand Matchup Visualizer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "price-a-draw"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "7c",
+          "2d"
+        ],
+        "caption": "Neither A Matching Suit Nor Connected Ranks Help This Hand."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c31-q9",
+      "c31-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-2-1": {
+    "title": "Be First to Raise",
+    "courseId": "course-3-2",
+    "day": 12,
+    "previewFree": false,
+    "searchTerms": "rfi, fold equity, isolation raise, capped range",
+    "headline": "Be First to Raise",
+    "quickCheckPrompt": "Everyone folds to you. You raise with two queens and both blinds fold. Who wins?",
+    "practiceExamplePrompt": "Blinds are 1 and 2. Everyone folds to you on the button. Which action makes the big blind pay more to see the flop?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "open-raising-by-position"
+    ],
+    "feltSpot": {
+      "packId": "nine-max",
+      "handId": "nm-2",
+      "note": "Be the first player to raise with a strong pair."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Qd",
+          "Qc"
+        ],
+        "caption": "The Pot Is Unopened. You Can Be The First Player To Raise."
+      }
+    },
+    "reviewedQuestionIds": [
+      "pl-4",
+      "c32-q1",
+      "c32-q2"
+    ],
+    "masteryLabs": [
+      "hand-matrix"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-2-2": {
+    "title": "Starting From Early Position",
+    "courseId": "course-3-2",
+    "day": 12,
+    "previewFree": false,
+    "searchTerms": "rfi, out of position, range advantage",
+    "headline": "Starting From Early Position",
+    "quickCheckPrompt": "Why be selective in the first seat before the flop?",
+    "practiceExamplePrompt": "You are first to act at a nine-player table. How many other players still have a decision?",
+    "practiceSequence": {
+      "title": "Open From The First Seat",
+      "rounds": 5
+    },
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "open-raising-by-position"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Kc",
+          "8d"
+        ],
+        "caption": "In An Early Seat, Several Players Could Wake Up With A Better King."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c32-q3",
+      "c32-q4"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-2-3": {
+    "title": "Add Hands in Middle Position",
+    "courseId": "course-3-2",
+    "day": 12,
+    "previewFree": false,
+    "searchTerms": "rfi, range, combo",
+    "headline": "Add Hands in Middle Position",
+    "quickCheckPrompt": "You have two nines. What changes when three players are left to act instead of eight?",
+    "practiceExamplePrompt": "Your opening chart adds 7♥ 6♥ in middle position after folding it in early position. What helps explain the change?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "open-raising-by-position"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "9c",
+          "9d"
+        ],
+        "caption": "Consider How Many Players Still Have A Decision Behind You."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c32-q5",
+      "c32-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-2-4": {
+    "title": "Open From Late Position",
+    "courseId": "course-3-2",
+    "day": 12,
+    "previewFree": false,
+    "searchTerms": "dealer button, in position, rfi, fold equity",
+    "headline": "Open From Late Position",
+    "quickCheckPrompt": "You are on the button and the blinds call your raise. Who acts last on the flop?",
+    "practiceExamplePrompt": "The button folds before the flop. Only the cutoff and big blind remain. Who acts last after the flop?",
+    "practiceSequence": {
+      "title": "Open From The Cutoff And Button",
+      "rounds": 5
+    },
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "open-raising-by-position"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ac",
+          "7c"
+        ],
+        "caption": "On The Button You Have Only The Blinds Left To Act."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c32-q7",
+      "c32-q8",
+      "ex3-q4",
+      "cap-q11"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-2-5": {
+    "title": "Choose an Opening Size",
+    "courseId": "course-3-2",
+    "day": 12,
+    "previewFree": false,
+    "searchTerms": "rfi, isolation raise, sizing tell, blinds",
+    "headline": "Choose an Opening Size",
+    "quickCheckPrompt": "The blinds are 1 and 2 chips. A player raises to 6. How many big blinds is that?",
+    "practiceExamplePrompt": "Blinds are 2 and 4. What is a raise to 12 in big blinds?",
+    "practiceSequence": {
+      "title": "Pick The Opening Size",
+      "rounds": 6
+    },
+    "lessonPageTools": [
+      "Position Range Heat Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "open-raising-by-position"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Blinds",
+          "1 / 2"
+        ],
+        [
+          "Open To 6",
+          "Three Big Blinds"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c32-q9",
+      "c32-q10",
+      "ex3-q5"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-3-1": {
+    "title": "Face an Opening Raise",
+    "courseId": "course-3-3",
+    "day": 13,
+    "previewFree": false,
+    "searchTerms": "cold call, rfi, range, reverse implied odds",
+    "headline": "Face an Opening Raise",
+    "quickCheckPrompt": "You have king-jack. Which hand could a raiser hold that would leave you behind on a king-seven-two flop with no flush?",
+    "practiceExamplePrompt": "You would consider opening K♦ J♣ on the button. A tight player raises from early position before you. What should you reassess?",
+    "practiceSequence": {
+      "title": "Face A Raise Before The Flop",
+      "rounds": 5
+    },
+    "lessonPageTools": [
+      "Facing Raise Matrix"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "facing-raises-3bets-and-squeezes"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Kc",
+          "Jd"
+        ],
+        "caption": "A Stronger King In The Opening Range Can Dominate King-Jack."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c33-q1",
+      "c33-q2",
+      "ex3-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-3-2": {
+    "title": "Understand a Re-Raise",
+    "courseId": "course-3-3",
+    "day": 13,
+    "previewFree": false,
+    "searchTerms": "3 bet, blocker, polarized range, linear range",
+    "headline": "Understand a Re-Raise",
+    "quickCheckPrompt": "The big blind is 2. One player raises to 6 and you raise to 18. Which action is the three-bet?",
+    "practiceExamplePrompt": "Blinds are 1 and 2. A player raises to 5, another raises to 15. What is the raise to 15 called?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Facing Raise Matrix"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "facing-raises-3bets-and-squeezes"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Big Blind 2 · Open To 6",
+          "First Raise"
+        ],
+        [
+          "Raise Again To 18",
+          "Three-Bet"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c33-q3",
+      "c33-q4",
+      "ex3-q7"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-3-3": {
+    "title": "Defend the Big Blind",
+    "courseId": "course-3-3",
+    "day": 13,
+    "previewFree": false,
+    "searchTerms": "blinds, pot odds, out of position, under defense",
+    "headline": "Defend the Big Blind",
+    "quickCheckPrompt": "You posted 2 in the big blind and face a raise to 5. How much more must you put in to call?",
+    "practiceExamplePrompt": "You posted a 4-chip big blind. Someone raises to 14. How much more to call?",
+    "practiceSequence": {
+      "title": "Defend Your Big Blind",
+      "rounds": 5
+    },
+    "lessonPageTools": [
+      "Facing Raise Matrix"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "your-turn"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "You Posted 2",
+          "New Price Is 5"
+        ],
+        [
+          "To Call",
+          "Add 3 More"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c33-q5",
+      "c33-q6",
+      "ex3-q9"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-3-4": {
+    "title": "Raise After a Raise and a Call",
+    "courseId": "course-3-3",
+    "day": 13,
+    "previewFree": false,
+    "searchTerms": "squeeze, capped range, 3 bet, fold equity",
+    "headline": "Raise After a Raise and a Call",
+    "quickCheckPrompt": "One player raises to 6, another calls, and you raise to 24. Which players face the new price?",
+    "practiceExamplePrompt": "You raise to 20 after a raiser and a caller. Does the caller get to continue for their original price?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Facing Raise Matrix"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "facing-raises-3bets-and-squeezes"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Open 6 · Call 6",
+          "Two Players Have Already Entered"
+        ],
+        [
+          "You Raise To 24",
+          "Both Players Face A New Price"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c33-q7",
+      "c33-q8",
+      "ex3-q8",
+      "cap-q12"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-3-5": {
+    "title": "Think Before Calling",
+    "courseId": "course-3-3",
+    "day": 13,
+    "previewFree": false,
+    "searchTerms": "cold call, 3 bet, squeeze, out of position",
+    "headline": "Think Before Calling",
+    "quickCheckPrompt": "You call a raise from the small blind. The big blind still has cards. What can they do?",
+    "practiceExamplePrompt": "The small blind calls an open raise. Is action closed if the big blind has not acted?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Facing Raise Matrix"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "facing-raises-3bets-and-squeezes"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Small Blind Calls",
+          "Big Blind Still Has Cards"
+        ],
+        [
+          "Next Decision",
+          "The Big Blind Can Raise"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c33-q9",
+      "c33-q10",
+      "ex3-q18"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-4-1": {
+    "title": "Count Helpful Cards",
+    "courseId": "course-3-4",
+    "day": 14,
+    "previewFree": false,
+    "searchTerms": "outs, equity, wet board",
+    "headline": "Count Helpful Cards",
+    "quickCheckPrompt": "You hold two hearts and see two hearts on the flop. How many hearts are unseen?",
+    "practiceExamplePrompt": "You hold two clubs. Two clubs are on the flop. How many clubs are still unseen?",
+    "practiceSequence": {
+      "title": "Count Your Outs",
+      "rounds": 5
+    },
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Pot Odds Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "price-a-draw"
+    ],
+    "feltSpot": {
+      "packId": "nine-max",
+      "handId": "nm-5",
+      "note": "Count the cards that help you and compare them with the price."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ah",
+          "4h"
+        ],
+        "board": [
+          "Kh",
+          "8h",
+          "2s"
+        ],
+        "caption": "Four Hearts Are Visible. Nine More Remain Unseen."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c34-q1",
+      "c34-q2",
+      "ex3-q10",
+      "ex3-q12"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-4-2": {
+    "title": "Estimate a Draw",
+    "courseId": "course-3-4",
+    "day": 14,
+    "previewFree": false,
+    "searchTerms": "outs, equity, pot odds",
+    "headline": "Estimate a Draw",
+    "quickCheckPrompt": "You have nine outs and one card left to come. What chance does the rule of two estimate?",
+    "practiceExamplePrompt": "With six outs and one card to come, what percentage does the rule of two estimate?",
+    "practiceSequence": {
+      "title": "Use The Rule Of 2 And 4",
+      "rounds": 6
+    },
+    "lessonPageTools": [
+      "Pot Odds Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "price-a-draw"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Nine Outs · One Card To Come",
+          "Multiply By Two"
+        ],
+        [
+          "Quick Estimate",
+          "About 18 Percent"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c34-q3",
+      "c34-q4",
+      "ex3-q11"
+    ],
+    "masteryLabs": [
+      "pot-odds-outs"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-4-3": {
+    "title": "Work Out the Price of a Call",
+    "courseId": "course-3-4",
+    "day": 15,
+    "previewFree": false,
+    "searchTerms": "pot odds, equity, expected value",
+    "headline": "Work Out the Price of a Call",
+    "quickCheckPrompt": "The pot contains 30 chips after a river bet. Calling costs 10. How often must you win to break even, ignoring fees and ties?",
+    "practiceExamplePrompt": "A river call costs 8 and the pot already holds 24 including the bet. What is the break-even win rate?",
+    "practiceSequence": {
+      "title": "Price A Call",
+      "rounds": 6
+    },
+    "lessonPageTools": [
+      "Pot Odds Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "price-a-draw"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "30 Already In The Pot",
+          "Call Costs 10"
+        ],
+        [
+          "Break-Even Share",
+          "10 Out Of 40 = 25 Percent"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "pl-5",
+      "c34-q5",
+      "c34-q6",
+      "ex3-q13",
+      "ex3-q14"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-4-4": {
+    "title": "Look Beyond This One Result",
+    "courseId": "course-3-4",
+    "day": 15,
+    "previewFree": false,
+    "searchTerms": "expected value, implied odds, effective stack, pot odds",
+    "headline": "Look Beyond This One Result",
+    "quickCheckPrompt": "A call loses this time. What tells you whether the decision made sense?",
+    "practiceExamplePrompt": "A call had enough equity at the price, but the river beat you. Was the loss alone proof of a bad call?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Pot Odds Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "price-a-draw"
+    ],
+    "feltSpot": {
+      "packId": "nine-max",
+      "handId": "nm-4",
+      "note": "Call cheaply with a small pair and look for three of a kind."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before Calling",
+          "Compare Price With Winning Chances"
+        ],
+        [
+          "After This Hand",
+          "A Loss Can Follow A Profitable Call"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c34-q7",
+      "c34-q8",
+      "c34-q10",
+      "ex3-q15",
+      "ex3-q16",
+      "cap-q13",
+      "cap-q15"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-3-4-5": {
+    "title": "Compare Stacks With the Pot",
+    "courseId": "course-3-4",
+    "day": 16,
+    "previewFree": false,
+    "searchTerms": "spr, effective stack, 3 bet, implied odds",
+    "headline": "Compare Stacks With the Pot",
+    "quickCheckPrompt": "The pot is 20 chips. You have 100 left and your only opponent has 60. What is the stack-to-pot ratio?",
+    "practiceExamplePrompt": "The pot is 15. The two remaining stacks are 45 and 90. What is the stack-to-pot ratio?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Pot Odds Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "stack-to-pot-ratio-commitment"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Shorter Remaining Stack",
+          "60 Chips"
+        ],
+        [
+          "Pot Of 20",
+          "Stack-To-Pot Ratio Is 3"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c34-q9",
+      "ex3-q17",
+      "cap-q14"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-1-1": {
+    "title": "What Did the Flop Give You?",
+    "courseId": "course-4-1",
+    "day": 17,
+    "previewFree": false,
+    "searchTerms": "top pair top kicker, overpair, outs, board texture",
+    "headline": "What Did the Flop Give You?",
+    "quickCheckPrompt": "You hold ace-queen on a jack-ten-four flop. Which turn rank makes a straight?",
+    "practiceExamplePrompt": "You hold J-9 on Q-10-3. Which turn rank makes a king-high straight?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "flop-textures-and-range-advantage"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ac",
+          "Qd"
+        ],
+        "board": [
+          "Qh",
+          "7c",
+          "2s"
+        ],
+        "caption": "Your Queen Pairs The Highest Card On The Flop."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c41-q1",
+      "c41-q2",
+      "ex4-q1"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-1-2": {
+    "title": "Read the Flop",
+    "courseId": "course-4-1",
+    "day": 17,
+    "previewFree": false,
+    "searchTerms": "board texture, dry board, wet board, rainbow board",
+    "headline": "Read the Flop",
+    "quickCheckPrompt": "Which flop offers both a straight draw and a flush draw to more starting hands?",
+    "practiceExamplePrompt": "Which flop is more connected, 9♥ 8♥ 7♣ or K♠ 7♥ 2♦?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "flop-textures-and-range-advantage"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "board": [
+          "Jh",
+          "Th",
+          "9c"
+        ],
+        "caption": "Connected Ranks And Two Hearts Allow Several Draws."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c41-q3",
+      "c41-q4"
+    ],
+    "masteryLabs": [
+      "board-texture"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-1-3": {
+    "title": "Spot Paired and Single-Suit Boards",
+    "courseId": "course-4-1",
+    "day": 17,
+    "previewFree": false,
+    "searchTerms": "paired board, monotone board, blocker, overpair",
+    "headline": "Spot Paired and Single-Suit Boards",
+    "quickCheckPrompt": "All three flop cards are clubs in Hold’em. What must an opponent hold to have a flush already?",
+    "practiceExamplePrompt": "Three diamonds come on the flop and you hold just one diamond. Do you already have a flush?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "flop-textures-and-range-advantage"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "board": [
+          "Kc",
+          "8c",
+          "3c"
+        ],
+        "caption": "A Player Holding Two Clubs Already Has A Flush."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c41-q5",
+      "c41-q6",
+      "ex4-q17"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-1-4": {
+    "title": "Who Can Have the Strongest Hand?",
+    "courseId": "course-4-1",
+    "day": 17,
+    "previewFree": false,
+    "searchTerms": "range, range advantage, nut advantage, the nuts",
+    "headline": "Who Can Have the Strongest Hand?",
+    "quickCheckPrompt": "The flop is seven-six-four. Which private cards already make a straight?",
+    "practiceExamplePrompt": "On 4♦ 7♣ 8♥, a raiser’s range contains only A-A and K-K. The caller’s range contains 6-5 suited and 9-9. Which range can hold a straight?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "flop-textures-and-range-advantage"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "board": [
+          "6h",
+          "5s",
+          "4c"
+        ],
+        "caption": "A Player Holding Seven-Eight Has A Straight On This Flop."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c41-q7",
+      "c41-q8",
+      "ex4-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-1-5": {
+    "title": "Think in Groups of Hands",
+    "courseId": "course-4-1",
+    "day": 17,
+    "previewFree": false,
+    "searchTerms": "range, combo, villain, showdown",
+    "headline": "Think in Groups of Hands",
+    "quickCheckPrompt": "A player raises before the flop and bets on king-seven-two. What can you reasonably conclude?",
+    "practiceExamplePrompt": "The preflop raiser bets an ace-high flop. Does that prove they have an ace?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "flop-textures-and-range-advantage"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "board": [
+          "Ks",
+          "7c",
+          "2d"
+        ],
+        "caption": "A Bet Here Can Come From Different Kings, Other Pairs, Or Bluffs."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c41-q9",
+      "c41-q10",
+      "ex4-q20"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-2-1": {
+    "title": "Give Your Bet a Purpose",
+    "courseId": "course-4-2",
+    "day": 18,
+    "previewFree": false,
+    "searchTerms": "value bet, bluff, showdown, expected value",
+    "headline": "Give Your Bet a Purpose",
+    "quickCheckPrompt": "You bet because you expect a player with a weaker pair to call. What is that bet called?",
+    "practiceExamplePrompt": "You bet a strong pair and hope a smaller pair calls. Are you betting for value or bluffing?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "value-betting-pot-control-and-raises"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "As",
+          "Qh"
+        ],
+        "board": [
+          "Qc",
+          "7d",
+          "4h"
+        ],
+        "caption": "A Weaker Queen Can Pay Your Strong Pair."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c43-q1",
+      "c43-q2",
+      "ex4-q19"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-2-2": {
+    "title": "Try a Small Flop Bet",
+    "courseId": "course-4-2",
+    "day": 18,
+    "previewFree": false,
+    "searchTerms": "c bet, dry board, range advantage, sizing tell",
+    "headline": "Try a Small Flop Bet",
+    "quickCheckPrompt": "With 30 chips in the pot, how many chips make a one-third-pot bet?",
+    "practiceExamplePrompt": "The pot is 48 chips. What is a quarter-pot bet?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "continuation-betting-and-multiway"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Pot Before Your Bet",
+          "30 Chips"
+        ],
+        [
+          "One-Third Pot",
+          "Bet 10"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "pl-6",
+      "c42-q3",
+      "c42-q4",
+      "ex4-q3",
+      "cap-q16"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-2-3": {
+    "title": "When a Larger Bet Makes Sense",
+    "courseId": "course-4-2",
+    "day": 19,
+    "previewFree": false,
+    "searchTerms": "wet board, pot odds, value bet, semi bluff",
+    "headline": "When a Larger Bet Makes Sense",
+    "quickCheckPrompt": "You hold three of a kind on a flop with two hearts. Why might you make a larger bet?",
+    "practiceExamplePrompt": "You have a strong made hand. Could a bigger bet make an opponent’s flush draw more expensive to continue?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "continuation-betting-and-multiway"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "8c",
+          "8s"
+        ],
+        "board": [
+          "8h",
+          "Kh",
+          "2c"
+        ],
+        "caption": "Your Set Can Get Action From A King Or A Heart Draw."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c42-q5",
+      "c42-q6",
+      "ex4-q4",
+      "ex4-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-2-4": {
+    "title": "Check Behind",
+    "courseId": "course-4-2",
+    "day": 19,
+    "previewFree": false,
+    "searchTerms": "check back, pot control, in position, probe bet",
+    "headline": "Check Behind",
+    "quickCheckPrompt": "You have middle pair and act last. Everyone checks to you on the flop. What happens if you check too?",
+    "practiceExamplePrompt": "You raised before the flop, hold 8♣ 8♠ on Q♦ 7♥ 2♣, and the only opponent checks. Which action sees the turn at the current pot size?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "continuation-betting-and-multiway"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "8s",
+          "9h"
+        ],
+        "board": [
+          "Qc",
+          "8h",
+          "2s"
+        ],
+        "caption": "Middle Pair Can Check Behind The Only Opponent."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c42-q7",
+      "c42-q8",
+      "ex4-q18"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-2-5": {
+    "title": "Play Against Several Opponents",
+    "courseId": "course-4-2",
+    "day": 19,
+    "previewFree": false,
+    "searchTerms": "bluff, fold equity, value bet, c bet",
+    "headline": "Play Against Several Opponents",
+    "quickCheckPrompt": "You miss the flop against three opponents. How many must fold to your bet for you to win immediately?",
+    "practiceExamplePrompt": "You bluff into two players. One folds and one calls. Did the bluff win immediately?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Board Texture Classifier"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "continuation-betting-and-multiway"
+    ],
+    "feltSpot": {
+      "packId": "multiway",
+      "handId": "mw-4",
+      "note": "Play a flop against two opponents."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "As",
+          "Jc"
+        ],
+        "board": [
+          "8d",
+          "7c",
+          "6h"
+        ],
+        "caption": "You Missed Against Three Opponents. Consider Who Might Continue."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c42-q9",
+      "c42-q10",
+      "ex4-q5"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-3-1": {
+    "title": "Decide Whether to Bet Again",
+    "courseId": "course-4-3",
+    "day": 20,
+    "previewFree": false,
+    "searchTerms": "c bet, in position, out of position, fold equity",
+    "headline": "Decide Whether to Bet Again",
+    "quickCheckPrompt": "You raised before the flop and missed. Your only opponent checks to you. Which action is available?",
+    "practiceExamplePrompt": "You open A♣ Q♦ and the big blind calls. On 9♥ 8♥ 7♣ they check. Which detail supports checking behind?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "continuation-betting-and-multiway"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ac",
+          "Qd"
+        ],
+        "board": [
+          "7h",
+          "6c",
+          "4s"
+        ],
+        "caption": "Ace-Queen Missed. Which Hands In The Caller’s Range Connected?"
+      }
+    },
+    "reviewedQuestionIds": [
+      "c42-q1",
+      "c42-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-3-2": {
+    "title": "Build a Pot With a Strong Hand",
+    "courseId": "course-4-3",
+    "day": 20,
+    "previewFree": false,
+    "searchTerms": "slow play, value bet, monster hand, set",
+    "headline": "Build a Pot With a Strong Hand",
+    "quickCheckPrompt": "You flop three of a kind against a player who often calls with one pair. What is one reason to bet now?",
+    "practiceExamplePrompt": "Your opponent checks with draws and weak pairs in their range. Why bet a set now?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "value-betting-pot-control-and-raises"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "5c",
+          "5d"
+        ],
+        "board": [
+          "Kh",
+          "5h",
+          "2s"
+        ],
+        "caption": "Three Fives Can Start Building A Pot Against A King."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c43-q3",
+      "c43-q4",
+      "ex4-q7"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-3-3": {
+    "title": "Find a Small River Value Bet",
+    "courseId": "course-4-3",
+    "day": 21,
+    "previewFree": false,
+    "searchTerms": "thin value bet, value bet, river, calling station",
+    "headline": "Find a Small River Value Bet",
+    "quickCheckPrompt": "You hold top pair on the river. Which observation supports a small value bet?",
+    "practiceExamplePrompt": "A player folds nearly all weaker hands to large bets but calls smaller bets with weak pairs. Which size could earn value from a weaker pair?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "value-betting-pot-control-and-raises"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Qh",
+          "Tc"
+        ],
+        "board": [
+          "Qd",
+          "8h",
+          "6s",
+          "3d",
+          "2c"
+        ],
+        "caption": "Which Worse Hands Might Pay A Small River Bet?"
+      }
+    },
+    "reviewedQuestionIds": [
+      "c43-q5",
+      "c43-q6",
+      "ex4-q9"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-3-4": {
+    "title": "Keep a Medium Hand Manageable",
+    "courseId": "course-4-3",
+    "day": 21,
+    "previewFree": false,
+    "searchTerms": "pot control, in position, thin value bet, spr",
+    "headline": "Keep a Medium Hand Manageable",
+    "quickCheckPrompt": "You have second pair and act last on the turn. Your only opponent checks. How can you see the river without adding chips?",
+    "practiceExamplePrompt": "You hold A♦ 9♣ on K♠ 9♥ 4♦ 2♣. One opponent checks to you on the turn. To see the river without enlarging the pot, which action fits?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "value-betting-pot-control-and-raises"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Jc",
+          "9h"
+        ],
+        "board": [
+          "Ks",
+          "Jh",
+          "6c",
+          "2d"
+        ],
+        "caption": "Second Pair May Prefer To See The River For Free."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c43-q7",
+      "c43-q8",
+      "ex4-q8",
+      "cap-q17"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-3-5": {
+    "title": "Reconsider After a Big Raise",
+    "courseId": "course-4-3",
+    "day": 21,
+    "previewFree": false,
+    "searchTerms": "check raise, exploitative play, villain, spr",
+    "headline": "Reconsider After a Big Raise",
+    "quickCheckPrompt": "You hold one pair. A player who was calling suddenly makes a large turn raise. What changed?",
+    "practiceExamplePrompt": "A player who usually calls raises the river. What does their raise tell you for certain?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "value-betting-pot-control-and-raises"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ac",
+          "Kh"
+        ],
+        "board": [
+          "Kd",
+          "9s",
+          "7d",
+          "8c"
+        ],
+        "caption": "A Large Raise On This Turn Deserves A Fresh Look At One Pair."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c43-q9",
+      "c43-q10",
+      "ex4-q10",
+      "cap-q18"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-4-1": {
+    "title": "Read the Turn Card",
+    "courseId": "course-4-4",
+    "day": 22,
+    "previewFree": false,
+    "searchTerms": "turn, brick, scare card, barrel",
+    "headline": "Read the Turn Card",
+    "quickCheckPrompt": "The flop has two clubs and the turn is another club. What can a player with two clubs now have?",
+    "practiceExamplePrompt": "You hold two diamonds. The turn brings the third shared diamond. How many diamonds can you use now?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "semi-bluffs-blockers-and-river-reads"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "board": [
+          "Ac",
+          "8c",
+          "4d",
+          "Jc"
+        ],
+        "caption": "The Third Club Changes Which Hands Can Already Have A Flush."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c44-q7",
+      "c44-q8",
+      "ex4-q14"
+    ],
+    "masteryLabs": [
+      "felt-lab"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-4-2": {
+    "title": "Bluff With a Draw",
+    "courseId": "course-4-4",
+    "day": 22,
+    "previewFree": false,
+    "searchTerms": "semi bluff, fold equity, outs, equity",
+    "headline": "Bluff With a Draw",
+    "quickCheckPrompt": "You bet with four hearts and one card to come. Besides getting a fold, how might you win?",
+    "practiceExamplePrompt": "You semi-bluff with an open-ended straight draw and get called. Can the next card still help?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "semi-bluffs-blockers-and-river-reads"
+    ],
+    "feltSpot": {
+      "packId": "multiway",
+      "handId": "mw-5",
+      "note": "Play a strong draw in a big pot."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ah",
+          "6h"
+        ],
+        "board": [
+          "Jh",
+          "5h",
+          "3c",
+          "Ks"
+        ],
+        "caption": "Four Hearts Leave A Possible River Flush If Your Bet Gets Called."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c44-q1",
+      "c44-q2",
+      "ex4-q11",
+      "cap-q19"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-4-3": {
+    "title": "Choose a Bluff Candidate",
+    "courseId": "course-4-4",
+    "day": 22,
+    "previewFree": false,
+    "searchTerms": "blocker, bluff, fold equity, range",
+    "headline": "Choose a Bluff Candidate",
+    "quickCheckPrompt": "A third spade lands on the river. You have only the ace of spades and no pair. Which opposing hand can you rule out?",
+    "practiceExamplePrompt": "The board shows three hearts. You hold A♥. Can an opponent hold the ace-high heart flush with A♥ in their hand?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "semi-bluffs-blockers-and-river-reads"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "8c",
+          "7d"
+        ],
+        "board": [
+          "Ks",
+          "6c",
+          "5h",
+          "2d",
+          "Qh"
+        ],
+        "caption": "Neither A Four Nor A Nine Arrived. Which Better Hand Could Fold?"
+      }
+    },
+    "reviewedQuestionIds": [
+      "c44-q3",
+      "c44-q4",
+      "ex4-q12",
+      "cap-q20"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-4-4": {
+    "title": "Choose Who to Bluff",
+    "courseId": "course-4-4",
+    "day": 23,
+    "previewFree": false,
+    "searchTerms": "calling station, capped range, fold equity, nit",
+    "headline": "Choose Who to Bluff",
+    "quickCheckPrompt": "A player often calls river bets with weak pairs. What makes bluffing them harder?",
+    "practiceExamplePrompt": "You missed your river draw. At this bet size, Ana has repeatedly folded weak pairs and Bo has called with them. Against whom is the bluff more promising?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "semi-bluffs-blockers-and-river-reads"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Recent River Decisions",
+          "This Opponent Called With Weak Pairs"
+        ],
+        [
+          "A Bluff Needs Folds",
+          "Which Better Hands Will They Release?"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c44-q5",
+      "c44-q6",
+      "ex4-q13"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-4-4-5": {
+    "title": "Decide on the River",
+    "courseId": "course-4-4",
+    "day": 23,
+    "previewFree": false,
+    "searchTerms": "polarized range, pot odds, river, thin value bet",
+    "headline": "Decide on the River",
+    "quickCheckPrompt": "There are 60 chips in the pot after a river bet. Calling costs 20. Ignoring ties and fees, how often must you win to break even?",
+    "practiceExamplePrompt": "After a river bet the pot holds 45. You must call 15. How often must you win to break even?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Turn And River Decision Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "semi-bluffs-blockers-and-river-reads"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Pot Including Their Bet",
+          "60 Chips · 20 To Call"
+        ],
+        [
+          "Break-Even Share",
+          "20 Out Of 80 = 25 Percent"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c44-q9",
+      "c44-q10",
+      "ex4-q15",
+      "ex4-q16"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-1-1": {
+    "title": "Notice Playing Patterns",
+    "courseId": "course-5-1",
+    "day": 24,
+    "previewFree": false,
+    "searchTerms": "exploitative play, vpip, gto, villain",
+    "headline": "Notice Playing Patterns",
+    "quickCheckPrompt": "A player enters many pots and usually calls rather than raises. Which note records what you actually saw?",
+    "practiceExamplePrompt": "Which note is an observation: “called three river bets with one pair” or “never folds”?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Player Exploit Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "player-archetypes-and-exploits"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Observation 1",
+          "Joins many pots"
+        ],
+        [
+          "Observation 2",
+          "Rarely raises"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c51-q1",
+      "c51-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-1-2": {
+    "title": "Play Against Frequent Callers",
+    "courseId": "course-5-1",
+    "day": 24,
+    "previewFree": false,
+    "searchTerms": "exploitative play, value bet, thin value bet, isolation raise",
+    "headline": "Play Against Frequent Callers",
+    "quickCheckPrompt": "You have top pair. Your opponent has repeatedly called small river bets with lower pairs. What supports a value bet here?",
+    "practiceExamplePrompt": "You bet a strong pair into someone who calls with worse pairs. What do you want them to do?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Player Exploit Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "player-archetypes-and-exploits"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "Ah",
+          "Kd"
+        ],
+        "board": [
+          "Ad",
+          "7h",
+          "2c"
+        ],
+        "caption": "Which Worse Pairs Will This Opponent Call With?"
+      }
+    },
+    "reviewedQuestionIds": [
+      "c51-q3",
+      "c51-q4",
+      "ex5-q2",
+      "cap-q21"
+    ],
+    "masteryLabs": [
+      "villain-story"
+    ],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-1-3": {
+    "title": "Play Against Selective Opponents",
+    "courseId": "course-5-1",
+    "day": 25,
+    "previewFree": false,
+    "searchTerms": "exploitative play, fold equity, 3 bet, implied odds",
+    "headline": "Play Against Selective Opponents",
+    "quickCheckPrompt": "A player has folded many hands and now re-raises. What does that tell you?",
+    "practiceExamplePrompt": "A usually tight player re-raises. Should you assume they hold precisely aces?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Player Exploit Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "player-archetypes-and-exploits"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Observed Pattern",
+          "This Player Folds Often"
+        ],
+        [
+          "New Action",
+          "They Re-Raised · Reassess Their Range"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c51-q5",
+      "c51-q6",
+      "ex5-q1"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-1-4": {
+    "title": "Play Against Frequent Raisers",
+    "courseId": "course-5-1",
+    "day": 25,
+    "previewFree": false,
+    "searchTerms": "exploitative play, trap, variance, in position",
+    "headline": "Play Against Frequent Raisers",
+    "quickCheckPrompt": "A player who often raises makes another bet. What should you include among their possible hands?",
+    "practiceExamplePrompt": "A frequent bettor bets again. Can their range still contain a strong hand?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Player Exploit Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "player-archetypes-and-exploits"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Observed Pattern",
+          "Several Raises In Recent Hands"
+        ],
+        [
+          "Facing Another Bet",
+          "Consider Value Hands And Bluffs"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c51-q7",
+      "c51-q8",
+      "ex5-q3"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-1-5": {
+    "title": "Choose a Comfortable Table",
+    "courseId": "course-5-1",
+    "day": 25,
+    "previewFree": false,
+    "searchTerms": "in position, exploitative play, rake, waitlist",
+    "headline": "Choose a Comfortable Table",
+    "quickCheckPrompt": "Two tables have the same blinds. At one, the action moves too fast for you to follow. Which is better for practicing the rules?",
+    "practiceExamplePrompt": "You are learning how turns work. Which practice table lets you read the action, one with enough time or one rushing you?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Player Exploit Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "player-archetypes-and-exploits"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Same Blinds",
+          "Two Available Tables"
+        ],
+        [
+          "Compare Pace",
+          "Can You Follow Every Action?"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c51-q9",
+      "c51-q10",
+      "ex5-q4"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-2-1": {
+    "title": "Cash Games and Tournaments",
+    "courseId": "course-5-2",
+    "day": 26,
+    "previewFree": false,
+    "searchTerms": "blinds, effective stack, icm, rake",
+    "headline": "Cash Games and Tournaments",
+    "quickCheckPrompt": "Your tournament stack stays at 2,000 chips. The big blind rises from 100 to 200. How many big blinds do you have now?",
+    "practiceExamplePrompt": "With 1,200 chips, blinds increase from 30/60 to 60/120. How many big blinds remain?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Cash Vs Tournament Variance Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "tournament-stacks-and-push-fold"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "At 50 / 100 blinds",
+          "2,000 chips = 20 big blinds"
+        ],
+        [
+          "At 100 / 200 blinds",
+          "2,000 chips = 10 big blinds"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c52-q1",
+      "c52-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-2-2": {
+    "title": "Measure a Tournament Stack",
+    "courseId": "course-5-2",
+    "day": 26,
+    "previewFree": false,
+    "searchTerms": "effective stack, fold equity, blinds, icm",
+    "headline": "Measure a Tournament Stack",
+    "quickCheckPrompt": "You have 3,000 chips and the big blind is 100. How many big blinds is your stack?",
+    "practiceExamplePrompt": "Your stack is 2,400 with a 200-chip big blind. How many big blinds is that?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Cash Vs Tournament Variance Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "tournament-stacks-and-push-fold"
+    ],
+    "feltSpot": {
+      "packId": "bubble",
+      "handId": "bub-1",
+      "note": "Count your stack in big blinds and decide to push or fold."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "3,000 Chips At BB 100",
+          "30 Big Blinds"
+        ],
+        [
+          "Same Stack At BB 200",
+          "15 Big Blinds"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c52-q3",
+      "c52-q4",
+      "ex5-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-2-3": {
+    "title": "When a Stack Gets Short",
+    "courseId": "course-5-2",
+    "day": 27,
+    "previewFree": false,
+    "searchTerms": "fold equity, nash equilibrium, equity, effective stack",
+    "headline": "When a Stack Gets Short",
+    "quickCheckPrompt": "You have eight big blinds and raise to three big blinds. How much is left for a later decision?",
+    "practiceExamplePrompt": "You start with 8 big blinds and consider opening to 3. What should you decide before raising?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Short-Stack Push/Fold And ICM Bubble Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "tournament-stacks-and-push-fold"
+    ],
+    "feltSpot": {
+      "packId": "bubble",
+      "handId": "bub-3",
+      "note": "Play a short stack from the small blind."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Start With Eight Big Blinds",
+          "Raise To Three"
+        ],
+        [
+          "Still Behind",
+          "Five Big Blinds"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c52-q5",
+      "c52-q6",
+      "ex5-q5"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-2-4": {
+    "title": "Understand the Money Bubble",
+    "courseId": "course-5-2",
+    "day": 27,
+    "previewFree": false,
+    "searchTerms": "icm, effective stack, equity, fold equity",
+    "headline": "Understand the Money Bubble",
+    "quickCheckPrompt": "Six players remain and five places pay. What happens if you are the next player eliminated?",
+    "practiceExamplePrompt": "Four players remain and three places pay. A big stack shoves into your medium stack while another player has one blind left. What makes a close call different from a cash-game call?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Felt Spot Felt Lab Link",
+      "Short-Stack Push/Fold And ICM Bubble Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "icm-money-bubble-and-final-tables"
+    ],
+    "feltSpot": {
+      "packId": "bubble",
+      "handId": "bub-2",
+      "note": "Feel the bubble: fold a good hand to stay in for the prizes."
+    },
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Six Players Left",
+          "Five Places Pay"
+        ],
+        [
+          "Before Risking Your Stack",
+          "Compare The Other Stack Sizes"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c52-q7",
+      "c52-q8",
+      "ex5-q7",
+      "cap-q22"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-2-5": {
+    "title": "Adjust at a Final Table",
+    "courseId": "course-5-2",
+    "day": 27,
+    "previewFree": false,
+    "searchTerms": "icm, rfi, dealer button, fold equity",
+    "headline": "Adjust at a Final Table",
+    "quickCheckPrompt": "At a four-player table, how often do you post the big blind if all four stay seated?",
+    "practiceExamplePrompt": "Three players remain seated. How often do you post the big blind as the button moves normally?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Short-Handed Final Table Range Strip"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "icm-money-bubble-and-final-tables"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Nine-Handed Table",
+          "Post Blinds Once Per Nine Hands"
+        ],
+        [
+          "Four-Handed Table",
+          "Post Blinds Once Per Four Hands"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c52-q9",
+      "c52-q10",
+      "ex5-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-3-1": {
+    "title": "Set a Play Budget",
+    "courseId": "course-5-3",
+    "day": 28,
+    "previewFree": false,
+    "searchTerms": "variance, expected value, effective stack, tilt",
+    "headline": "Set a Play Budget",
+    "quickCheckPrompt": "You used the play credits you set aside for this session. What follows your budget?",
+    "practiceExamplePrompt": "You planned a 40-credit session and reach that limit. What follows your plan?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Variance Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "play-budget-variance-and-ev-review"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before The Session",
+          "Set A Play-Credit Limit"
+        ],
+        [
+          "At The Limit",
+          "End The Session"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c53-q1",
+      "c53-q2",
+      "ex5-q9"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-3-2": {
+    "title": "Expect Ups and Downs",
+    "courseId": "course-5-3",
+    "day": 28,
+    "previewFree": false,
+    "searchTerms": "variance, expected value, equity, gto",
+    "headline": "Expect Ups and Downs",
+    "quickCheckPrompt": "Your pair of aces loses to a smaller pair after the chips go in before the flop. What does that result show?",
+    "practiceExamplePrompt": "You got all-in ahead and lost on the river. Can a better starting hand lose a single runout?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Variance Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "play-budget-variance-and-ev-review"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "cards": {
+        "hero": [
+          "As",
+          "Ac"
+        ],
+        "villain": [
+          "8d",
+          "8h"
+        ],
+        "board": [
+          "8s",
+          "Qc",
+          "5d",
+          "3c",
+          "2s"
+        ],
+        "caption": "Aces Were Ahead Before The Flop. A Smaller Pair Still Won This Deal."
+      }
+    },
+    "reviewedQuestionIds": [
+      "c53-q3",
+      "c53-q4",
+      "ex5-q10"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-3-3": {
+    "title": "Review the Decision",
+    "courseId": "course-5-3",
+    "day": 28,
+    "previewFree": false,
+    "searchTerms": "expected value, variance, tilt, pot odds",
+    "headline": "Review the Decision",
+    "quickCheckPrompt": "You call on the turn with a draw, then miss on the river. What should you use to review the call?",
+    "practiceExamplePrompt": "You won after calling too much for a draw. Does winning prove the call was profitable?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Variance Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "play-budget-variance-and-ev-review"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Turn decision",
+          "Call at a good price"
+        ],
+        [
+          "River result",
+          "The draw misses"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c53-q5",
+      "c53-q6",
+      "ex5-q15"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-3-4": {
+    "title": "Know When to Pause",
+    "courseId": "course-5-3",
+    "day": 28,
+    "previewFree": false,
+    "searchTerms": "tilt, variance, expected value",
+    "headline": "Know When to Pause",
+    "quickCheckPrompt": "You want to raise the next hand just to win back the pot you lost. What can help right now?",
+    "practiceExamplePrompt": "You feel rushed and angry after a loss. What creates time for a deliberate decision?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Tilt Reset Timer"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "tilt-reset-and-session-ritual"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Notice",
+          "Wanting to win back the last pot"
+        ],
+        [
+          "Respond",
+          "Sit out before the next decision"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c53-q7",
+      "c53-q8",
+      "ex5-q11",
+      "ex5-q12",
+      "cap-q23"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-3-5": {
+    "title": "Prepare and Reflect",
+    "courseId": "course-5-3",
+    "day": 28,
+    "previewFree": false,
+    "searchTerms": "tilt, gto, exploitative play",
+    "headline": "Prepare and Reflect",
+    "quickCheckPrompt": "Your practice goal was checking the amount to call. What is a useful note after the session?",
+    "practiceExamplePrompt": "Which note helps you practice the next session: “missed the price twice” or “lost 20 chips”?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Variance Simulator"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "tilt-reset-and-session-ritual"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before play",
+          "Pick one habit to practice"
+        ],
+        [
+          "After play",
+          "Find one hand where you used it"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c53-q9",
+      "c53-q10",
+      "ex5-q13"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-4-1": {
+    "title": "Use a Hand Checklist",
+    "courseId": "course-5-4",
+    "day": 29,
+    "previewFree": false,
+    "searchTerms": "rfi, c bet, spr, value bet, exploitative play",
+    "headline": "Use a Hand Checklist",
+    "quickCheckPrompt": "A new turn card appears. Which part of your flop checklist should you revisit?",
+    "practiceExamplePrompt": "The turn pairs the board. Which possibility should you reconsider?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Street-By-Street Hold'Em Playbook Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "four-step-hand-checklist-and-logging"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "On the flop",
+          "Position, hand, price"
+        ],
+        [
+          "On the turn",
+          "Update all three before acting"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c54-q1",
+      "c54-q2"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-4-2": {
+    "title": "Record a Hand",
+    "courseId": "course-5-4",
+    "day": 29,
+    "previewFree": false,
+    "searchTerms": "effective stack, villain, range, gto",
+    "headline": "Record a Hand",
+    "quickCheckPrompt": "Which note would help you replay a decision later?",
+    "practiceExamplePrompt": "Which note preserves the cards, action and price needed to review a river call?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Street-By-Street Hold'Em Playbook Tree"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "four-step-hand-checklist-and-logging"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Who Acted?",
+          "Button Raised · Big Blind Called"
+        ],
+        [
+          "How Much?",
+          "Both Put In 6"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c54-q3",
+      "c54-q4",
+      "ex5-q14",
+      "cap-q24"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-4-3": {
+    "title": "Practice Five Common Decisions",
+    "courseId": "course-5-4",
+    "day": 29,
+    "previewFree": false,
+    "searchTerms": "c bet, pot odds, thin value bet, spr",
+    "headline": "Practice Five Common Decisions",
+    "quickCheckPrompt": "You hold two eights on jack-nine-eight with two spades. Why might you raise a flop bet?",
+    "practiceExamplePrompt": "You flop a set on 10♥ 9♥ 4♣. Can a raise get value while also charging a draw?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Capstone Pot Odds Sandbox"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "ten-graduation-spot-rehearsals"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "First",
+          "Name Your Best Five-Card Hand"
+        ],
+        [
+          "Next",
+          "Read The Price To Continue"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c54-q5",
+      "c54-q6"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-4-4": {
+    "title": "Practice Five New Situations",
+    "courseId": "course-5-4",
+    "day": 30,
+    "previewFree": false,
+    "searchTerms": "exploitative play, icm, fold equity, value bet",
+    "headline": "Practice Five New Situations",
+    "quickCheckPrompt": "You hold ace-king on ten-eight-six against three opponents. What makes a bluff less likely to win immediately?",
+    "practiceExamplePrompt": "You bluff four opponents. Three fold. Have you won the pot yet?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Capstone Exploit Matrix"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "ten-graduation-spot-rehearsals"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "A Frequent Caller Bets",
+          "Compare With Their Earlier Actions"
+        ],
+        [
+          "A Selective Player Raises",
+          "Reassess Their Plausible Hands"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c54-q7",
+      "c54-q8"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  },
+  "lesson-5-4-5": {
+    "title": "Play Your First Real Session",
+    "courseId": "course-5-4",
+    "day": 30,
+    "previewFree": false,
+    "searchTerms": "first real session, session plan, stop-loss, budget, hand review",
+    "headline": "Play Your First Real Session",
+    "quickCheckPrompt": "During your first real session, you reach the stop-loss you set before you sat down, and you feel sure the next hour will win it back. What does your plan say?",
+    "practiceExamplePrompt": "Before your first real-money session, which plan follows the course: “bring only money you can afford to lose and set a stop time” or “bring extra in case you need to win back losses”?",
+    "practiceSequence": null,
+    "lessonPageTools": [
+      "Link /hub/training/academy/first-session-card"
+    ],
+    "firstTableDrill": null,
+    "videos": [
+      "four-step-hand-checklist-and-logging"
+    ],
+    "feltSpot": null,
+    "openingIllustration": {
+      "kind": "teaching",
+      "situation": [
+        [
+          "Before You Sit Down",
+          "Budget · Stop Time · Stop-Loss · One Focus"
+        ],
+        [
+          "At The Table",
+          "Run Your Checklist Every Hand"
+        ]
+      ]
+    },
+    "reviewedQuestionIds": [
+      "c54-q9",
+      "c54-q10",
+      "ex5-q16",
+      "ex5-q17",
+      "cap-q25"
+    ],
+    "masteryLabs": [],
+    "firstTableSkill": null,
+    "foundationDrills": []
+  }
+}

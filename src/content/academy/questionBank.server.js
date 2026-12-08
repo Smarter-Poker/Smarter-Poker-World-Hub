@@ -18,6 +18,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { requireLessonIdForTopic } from './lessonRegistry.mjs';
 import {
   pct,
   num,
@@ -47,7 +48,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
       'At showdown, you hold Ah Kd and your opponent holds As Js on a board of Ac 8d 8s 4c 2h. Who wins the pot?',
     category: 'hand_rankings',
     conceptTag: 'kicker_tiebreaker',
-    reviewLessonId: 'lesson-1-2-4',
+    reviewTopic: 'break-a-tie',
     visual: {
       type: 'showdown',
       heroCards: ['Ah', 'Kd'],
@@ -71,7 +72,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
       'In a 6-max hand, the Dealer Button (BTN) is on Seat 4, Small Blind on Seat 5, and Big Blind on Seat 6. Who acts first on the flop (assuming everyone saw the flop)?',
     category: 'position',
     conceptTag: 'postflop_action_order',
-    reviewLessonId: 'lesson-1-4-2',
+    reviewTopic: 'whose-turn-is-it',
     visual: {
       type: 'position',
       heroPosition: 'BTN',
@@ -93,7 +94,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
       'In a live 1/3 game, a player bets 15 chips. Without saying a word, you toss a single 100-chip across the line. Under standard cardroom rules, what is your binding action?',
     category: 'tda_rules',
     conceptTag: 'one_chip_rule',
-    reviewLessonId: 'lesson-2-2-1',
+    reviewTopic: 'call-with-one-chip',
     visual: {
       type: 'chips',
       pot: 45,
@@ -116,7 +117,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
       'Everyone folds to you on the Button with Kh Qh at 100BB deep. What is the strongest standard play?',
     category: 'preflop',
     conceptTag: 'rfi_over_open_limp',
-    reviewLessonId: 'lesson-3-2-1',
+    reviewTopic: 'be-first-to-raise',
     visual: {
       type: 'hand',
       heroCards: ['Kh', 'Qh'],
@@ -138,7 +139,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
     prompt: `On the turn you hold As 9s on Ks 7s 2d 4c (a flush draw with 9 clean outs). The pot is 60 chips and your opponent bets 30 chips (half-pot). Using pot odds (${pct(requiredEquity(30, 60), 0)} needed) vs. the Rule of 2 (${pct(ruleOfTwo(9), 0)} rough / ${pct(hitOnRiver(9), 1)} exact), do direct pot odds alone justify a call?`,
     category: 'math',
     conceptTag: 'pot_odds_vs_rule_of_two',
-    reviewLessonId: 'lesson-3-4-3',
+    reviewTopic: 'price-of-a-call',
     visual: {
       type: 'math',
       heroCards: ['As', '9s'],
@@ -162,7 +163,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
       'You opened from the Cutoff with Ac Jd and only the Big Blind called. The flop comes Kc 7d 2s (dry rainbow) and BB checks. What is the standard C-bet strategy on this texture?',
     category: 'postflop',
     conceptTag: 'dry_board_small_cbet',
-    reviewLessonId: 'lesson-4-2-2',
+    reviewTopic: 'small-flop-bet',
     visual: {
       type: 'board',
       heroCards: ['Ac', 'Jd'],
@@ -192,7 +193,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Look at your two private cards. What is the name of the card to the left of the jack?',
       category: 'rules',
       conceptTag: 'read_card_rank_and_suit',
-      reviewLessonId: 'lesson-1-1-1',
+      reviewTopic: 'meet-the-cards',
       visual: { type: 'board', heroCards: ['Tc', 'Jd'], board: [], caption: 'Read your two private cards.' },
       options: [
         { id: 'a', label: 'Jack of clubs' },
@@ -208,7 +209,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold 7♦ J♣. Look at the five shared cards. Which cards make up your hand?',
       category: 'hand_rankings',
       conceptTag: 'best_five_of_seven',
-      reviewLessonId: 'lesson-1-1-1',
+      reviewTopic: 'meet-the-cards',
       visual: { type: 'board', heroCards: ['7d', 'Jc'], board: ['Jh', '3c', '7s', 'Ad', '4h'], caption: 'Build your best five cards.' },
       options: [
         { id: 'a', label: 'All seven cards' },
@@ -224,7 +225,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What are the two ways to win a pot in Texas Holdem?',
       category: 'rules',
       conceptTag: 'two_ways_to_win',
-      reviewLessonId: 'lesson-1-1-2',
+      reviewTopic: 'how-a-hand-is-won',
       visual: null,
       options: [
         { id: 'a', label: 'Show a pair or make the dealer fold' },
@@ -241,7 +242,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Everyone folds to your river bet when you hold 7c 6c (High Card) on a board of Ks Td 4h 2s 9c. Do you have to show your cards to claim the pot?',
       category: 'rules',
       conceptTag: 'uncontested_pot_no_show',
-      reviewLessonId: 'lesson-1-1-2',
+      reviewTopic: 'how-a-hand-is-won',
       visual: {
         type: 'board',
         heroCards: ['7c', '6c'],
@@ -263,7 +264,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a modern tournament with a Big Blind Ante (BBA) at 200/400 blinds (400 ante), who posts the ante each hand?',
       category: 'mechanics',
       conceptTag: 'big_blind_ante',
-      reviewLessonId: 'lesson-1-1-3',
+      reviewTopic: 'find-button-and-blinds',
       visual: {
         type: 'chips',
         pot: 1000,
@@ -285,7 +286,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'At a full table with no player moving or leaving, which way does the button move after a hand?',
       category: 'mechanics',
       conceptTag: 'button_moves_clockwise',
-      reviewLessonId: 'lesson-1-1-3',
+      reviewTopic: 'find-button-and-blinds',
       visual: {
         type: 'position',
         heroPosition: 'BTN',
@@ -306,7 +307,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In what exact order and card count are community cards dealt across the four streets of Texas Holdem?',
       category: 'mechanics',
       conceptTag: 'four_streets_card_counts',
-      reviewLessonId: 'lesson-1-1-4',
+      reviewTopic: 'follow-the-deal',
       visual: null,
       options: [
         { id: 'a', label: 'One preflop, then two, one and one' },
@@ -323,7 +324,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why does the dealer place a face-down "burn card" before dealing the flop, turn, and river?',
       category: 'mechanics',
       conceptTag: 'burn_cards_purpose',
-      reviewLessonId: 'lesson-1-1-4',
+      reviewTopic: 'follow-the-deal',
       visual: null,
       options: [
         { id: 'a', label: 'To guard against a marked top card' },
@@ -340,7 +341,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You have enough chips for a full raise after a 25-chip opening flop bet. Which listed action is unavailable?',
       category: 'mechanics',
       conceptTag: 'legal_actions_facing_bet',
-      reviewLessonId: 'lesson-1-1-5',
+      reviewTopic: 'the-five-actions',
       visual: {
         type: 'chips',
         pot: 50,
@@ -362,7 +363,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the difference between a "Bet" and a "Raise"?',
       category: 'mechanics',
       conceptTag: 'bet_vs_raise',
-      reviewLessonId: 'lesson-1-1-5',
+      reviewTopic: 'the-five-actions',
       visual: null,
       options: [
         { id: 'a', label: 'A bet matches a wager and a raise opens the action' },
@@ -383,7 +384,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which of the following four hands ranks HIGHEST in Texas Holdem?',
       category: 'hand_rankings',
       conceptTag: 'foundation_tier_order',
-      reviewLessonId: 'lesson-1-2-1',
+      reviewTopic: 'spot-a-pair',
       visual: null,
       options: [
         { id: 'a', label: 'Two Pair (Aces and Kings)' },
@@ -400,7 +401,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which hand beats a Flush in Texas Holdem?',
       category: 'hand_rankings',
       conceptTag: 'monster_tier_order',
-      reviewLessonId: 'lesson-1-2-2',
+      reviewTopic: 'stronger-hands',
       visual: null,
       options: [
         { id: 'a', label: 'A Full House (even 2-2-2-3-3)' },
@@ -417,7 +418,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'At showdown, Player A holds 6h 6d and Player B holds Ah Ks on a board of Ac Kh 6s Kc 6c. Compare each player’s best five cards. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'full_house_comparison',
-      reviewLessonId: 'lesson-1-2-2',
+      reviewTopic: 'stronger-hands',
       visual: {
         type: 'showdown',
         heroCards: ['6h', '6d'],
@@ -440,7 +441,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'The board runs out 9h 8h 7h 6h 5h (a Straight Flush on the board). You hold Ah 2c and your opponent holds Th Td. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'best_5_card_using_1_or_0_hole_cards',
-      reviewLessonId: 'lesson-1-2-3',
+      reviewTopic: 'best-five-cards',
       visual: {
         type: 'showdown',
         heroCards: ['Ah', '2c'],
@@ -463,7 +464,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Kd Qd and your opponent holds 4s 4c on a board of As Ks Qs Js Ts. What is the result at showdown?',
       category: 'hand_rankings',
       conceptTag: 'playing_the_board_zero_hole_cards',
-      reviewLessonId: 'lesson-1-2-3',
+      reviewTopic: 'best-five-cards',
       visual: {
         type: 'showdown',
         heroCards: ['Kd', 'Qd'],
@@ -486,7 +487,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Qh Jd and your opponent holds Qs 9c on a board of Qd 8s 8h Ac Kd. Who wins the pot?',
       category: 'hand_rankings',
       conceptTag: 'kicker_tie_split_pot',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'showdown',
         heroCards: ['Qh', 'Jd'],
@@ -509,7 +510,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You flopped Two Pair with 5h 4h on 5c 4d 9s. The turn is 9d and the river is Kc. Your opponent shows Ah 2c. What happened to your Two Pair?',
       category: 'hand_rankings',
       conceptTag: 'counterfeited_two_pair',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'showdown',
         heroCards: ['5h', '4h'],
@@ -532,7 +533,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold 6h 5d and your opponent holds Ac 2s on a final board of 6c 9h 9d Kc Ks. The board now shows two pairs higher than your sixes. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'true_counterfeit_loss',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'showdown',
         heroCards: ['6h', '5d'],
@@ -555,7 +556,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a Holdem tournament, two tied players split a 25-chip pot. Who gets the one indivisible chip?',
       category: 'hand_rankings',
       conceptTag: 'odd_chip_rule',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'chips',
         pot: 25,
@@ -576,7 +577,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Ah 2d on a board of 3c 4s 5h Jd 9c, and your opponent holds 6c 7s on the same board. Which straight wins, and can Aces "wrap around" like Q-K-A-2-3?',
       category: 'hand_rankings',
       conceptTag: 'wheel_straight_and_no_wrap',
-      reviewLessonId: 'lesson-1-2-5',
+      reviewTopic: 'where-an-ace-fits',
       visual: {
         type: 'showdown',
         heroCards: ['Ah', '2d'],
@@ -603,7 +604,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a 1/2 game, you have 160 chips in front of you. How many Big Blinds (BB) is your stack?',
       category: 'rules',
       conceptTag: 'thinking_in_big_blinds',
-      reviewLessonId: 'lesson-1-3-1',
+      reviewTopic: 'count-your-chips',
       visual: {
         type: 'chips',
         pot: 3,
@@ -625,7 +626,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why do experienced players measure stacks, bets, and pots in Big Blinds (BB) instead of raw chip counts?',
       category: 'rules',
       conceptTag: 'bb_standardization',
-      reviewLessonId: 'lesson-1-3-1',
+      reviewTopic: 'count-your-chips',
       visual: null,
       options: [
         { id: 'a', label: 'To compare stack depths across different stakes' },
@@ -642,7 +643,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'When glancing at an opponent\'s chip stack before deciding whether to bet, what is the single fastest habit for estimating their stack accurately?',
       category: 'rules',
       conceptTag: 'reading_stacks_quickly',
-      reviewLessonId: 'lesson-1-3-2',
+      reviewTopic: 'read-a-stack',
       visual: null,
       options: [
         { id: 'a', label: 'Count stacks by color and locate the big chips' },
@@ -659,7 +660,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why should a brand-new player rehearse hand mechanics and betting flow in play-credit Club Arena games before risking anything in a live room?',
       category: 'rules',
       conceptTag: 'play_credit_rehearsal',
-      reviewLessonId: 'lesson-1-3-2',
+      reviewTopic: 'read-a-stack',
       visual: null,
       options: [
         { id: 'a', label: 'To learn that every cardroom uses the same bet sizes' },
@@ -676,7 +677,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a 1/2 No-Limit Holdem game, Player A bets 10 on the flop, and Player B raises to 30 (a raise increment of 20). What is the minimum legal re-raise total for Player C?',
       category: 'mechanics',
       conceptTag: 'min_reraise_increment_math',
-      reviewLessonId: 'lesson-1-3-3',
+      reviewTopic: 'size-a-legal-raise',
       visual: {
         type: 'chips',
         pot: 40,
@@ -698,7 +699,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a 2/5 cash game, action checks to you on the flop. What is the minimum legal bet you can make?',
       category: 'mechanics',
       conceptTag: 'minimum_postflop_bet',
-      reviewLessonId: 'lesson-1-3-3',
+      reviewTopic: 'size-a-legal-raise',
       visual: null,
       options: [
         { id: 'a', label: '5 chips' },
@@ -715,7 +716,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Player A has 60 chips, Player B has 200 chips, and Player C has 250 chips. All three go all-in preflop. How are the Main Pot and Side Pot constructed and paid?',
       category: 'mechanics',
       conceptTag: 'side_pot_construction_and_payout',
-      reviewLessonId: 'lesson-1-3-4',
+      reviewTopic: 'what-all-in-means',
       visual: {
         type: 'chips',
         pot: 460,
@@ -736,7 +737,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You have 450 chips and your lone opponent in the hand has 120 chips. What is the "Effective Stack" for this hand?',
       category: 'mechanics',
       conceptTag: 'effective_stack_definition',
-      reviewLessonId: 'lesson-1-3-4',
+      reviewTopic: 'what-all-in-means',
       visual: null,
       options: [
         { id: 'a', label: '330 chips' },
@@ -753,7 +754,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the main difference between a cash game and a tournament?',
       category: 'rules',
       conceptTag: 'cash_vs_tournament_basics',
-      reviewLessonId: 'lesson-1-3-5',
+      reviewTopic: 'choose-a-game-format',
       visual: null,
       options: [
         { id: 'a', label: 'Cash blinds rise on a clock, while tournament blinds stay fixed' },
@@ -770,7 +771,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a tournament, what usually happens to the blinds as the event goes on?',
       category: 'rules',
       conceptTag: 'format',
-      reviewLessonId: 'lesson-1-3-5',
+      reviewTopic: 'choose-a-game-format',
       visual: null,
       options: [
         { id: 'a', label: 'They rise on a schedule' },
@@ -791,7 +792,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'At a standard 6-Max table, what is the exact clockwise order of all six seats starting immediately left of the Big Blind?',
       category: 'position',
       conceptTag: 'six_max_seat_names',
-      reviewLessonId: 'lesson-1-4-1',
+      reviewTopic: 'find-your-seat',
       visual: {
         type: 'position',
         heroPosition: 'UTG',
@@ -812,7 +813,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which seat sits immediately to the right of the Dealer Button?',
       category: 'position',
       conceptTag: 'cutoff_location',
-      reviewLessonId: 'lesson-1-4-1',
+      reviewTopic: 'find-your-seat',
       options: [
         { id: 'a', label: 'Small Blind (SB)' },
         { id: 'b', label: 'Big Blind (BB)' },
@@ -828,7 +829,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Preflop, Under The Gun (UTG) acts first and the Big Blind acts last. Why does that order change once the flop is dealt?',
       category: 'position',
       conceptTag: 'preflop_to_postflop_order_shift',
-      reviewLessonId: 'lesson-1-4-2',
+      reviewTopic: 'whose-turn-is-it',
       visual: null,
       options: [
         { id: 'a', label: 'Preflop starts after the big blind. Postflop starts left of the button' },
@@ -845,7 +846,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'UTG raises preflop and only the Cutoff calls (SB, BB, and BTN fold). Who acts first on the flop, turn, and river?',
       category: 'position',
       conceptTag: 'postflop_ip_vs_oop_matchup',
-      reviewLessonId: 'lesson-1-4-2',
+      reviewTopic: 'whose-turn-is-it',
       visual: {
         type: 'position',
         heroPosition: 'CO',
@@ -866,7 +867,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the biggest advantage of playing "In Position" (acting after your opponent once the flop is dealt)?',
       category: 'position',
       conceptTag: 'in_position_information_edge',
-      reviewLessonId: 'lesson-1-4-3',
+      reviewTopic: 'why-acting-last-helps',
       visual: null,
       options: [
         { id: 'a', label: 'You set the maximum legal size of any raise' },
@@ -883,7 +884,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You are Out of Position (OOP) in the Big Blind facing the Button on the flop. Why is OOP harder to play profitably?',
       category: 'position',
       conceptTag: 'oop_disadvantage',
-      reviewLessonId: 'lesson-1-4-3',
+      reviewTopic: 'why-acting-last-helps',
       visual: null,
       options: [
         { id: 'a', label: 'You decide before seeing what the button does' },
@@ -900,7 +901,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Over many thousands of six-player cash-game hands, which seat usually wins the most, and which seats usually lose chips?',
       category: 'position',
       conceptTag: 'button_prints_blinds_bleed',
-      reviewLessonId: 'lesson-1-4-4',
+      reviewTopic: 'play-from-the-button',
       visual: {
         type: 'position',
         heroPosition: 'BTN',
@@ -921,7 +922,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'If you folded every hand in the Big Blind, you would lose 100 big blinds for every 100 hands there. How do winning players handle the Big Blind?',
       category: 'position',
       conceptTag: 'minimizing_blind_losses',
-      reviewLessonId: 'lesson-1-4-4',
+      reviewTopic: 'play-from-the-button',
       visual: null,
       options: [
         { id: 'a', label: 'Call every raise because the blind is already invested' },
@@ -938,7 +939,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why should you play fewer, stronger hands Under The Gun (UTG) than on the Button (BTN)?',
       category: 'position',
       conceptTag: 'seat_dictates_range_width',
-      reviewLessonId: 'lesson-1-4-5',
+      reviewTopic: 'hands-by-position',
       visual: {
         type: 'position',
         heroPosition: 'UTG',
@@ -959,7 +960,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You are dealt K♣ 9♠ (a king and a nine of different suits). In a standard 6-Max game, how does your seat change the correct preflop decision when action folds to you?',
       category: 'position',
       conceptTag: 'same_hand_different_seat',
-      reviewLessonId: 'lesson-1-4-5',
+      reviewTopic: 'hands-by-position',
       visual: {
         type: 'hand',
         heroCards: ['Kc', '9s'],
@@ -984,7 +985,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In standard poker shorthand, what do the notations "AKs" and "QJo" mean?',
       category: 'lingo',
       conceptTag: 'hand_shorthand_suited_offsuit',
-      reviewLessonId: 'lesson-2-1-1',
+      reviewTopic: 'read-a-hand-name',
       visual: {
         type: 'hand',
         heroCards: ['As', 'Ks'],
@@ -1005,7 +1006,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What does it mean to hold "The Nuts" on a given board?',
       category: 'lingo',
       conceptTag: 'the_nuts_definition',
-      reviewLessonId: 'lesson-2-1-1',
+      reviewTopic: 'read-a-hand-name',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Kh'],
@@ -1026,7 +1027,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Preflop, UTG raises to 3BB, Cutoff calls 3BB, and the Button re-raises to 12BB. What is the Button\'s re-raise called?',
       category: 'lingo',
       conceptTag: 'three_bet_and_squeeze',
-      reviewLessonId: 'lesson-2-1-2',
+      reviewTopic: 'name-the-first-bets',
       visual: {
         type: 'position',
         heroPosition: 'BTN',
@@ -1047,7 +1048,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is a "Live Straddle" in a casino cash game?',
       category: 'lingo',
       conceptTag: 'straddle_definition',
-      reviewLessonId: 'lesson-2-1-2',
+      reviewTopic: 'name-the-first-bets',
       visual: null,
       options: [
         { id: 'a', label: 'An extra ante posted after seeing the hole cards' },
@@ -1064,7 +1065,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You raised preflop from Cutoff and the Big Blind called. Before you can act on the flop, the Big Blind immediately leads out with a bet into you. What is that play called?',
       category: 'lingo',
       conceptTag: 'donk_bet_definition',
-      reviewLessonId: 'lesson-2-1-3',
+      reviewTopic: 'name-bets-after-the-flop',
       visual: null,
       options: [
         { id: 'a', label: 'A donk bet' },
@@ -1081,7 +1082,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What does it mean to "Float" the flop in position?',
       category: 'lingo',
       conceptTag: 'float_definition',
-      reviewLessonId: 'lesson-2-1-3',
+      reviewTopic: 'name-bets-after-the-flop',
       visual: null,
       options: [
         { id: 'a', label: 'Raise now to charge the opponent\'s draws' },
@@ -1098,7 +1099,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A flop comes Ks 7d 2c (three different suits, ranks far apart). How do poker players describe this board?',
       category: 'lingo',
       conceptTag: 'dry_rainbow_texture',
-      reviewLessonId: 'lesson-2-1-4',
+      reviewTopic: 'describe-the-board',
       visual: {
         type: 'board',
         board: ['Ks', '7d', '2c'],
@@ -1119,7 +1120,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the difference between a "Cooler" and a "Bad Beat"?',
       category: 'lingo',
       conceptTag: 'cooler_vs_bad_beat',
-      reviewLessonId: 'lesson-2-1-4',
+      reviewTopic: 'describe-the-board',
       visual: null,
       options: [
         { id: 'a', label: 'A clash of strong hands versus a favorite getting outdrawn' },
@@ -1136,7 +1137,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which player type plays very few hands and usually raises only with strong holdings?',
       category: 'lingo',
       conceptTag: 'nit_archetype_lingo',
-      reviewLessonId: 'lesson-2-1-5',
+      reviewTopic: 'table-talk',
       visual: null,
       options: [
         { id: 'a', label: 'LAG (Loose-Aggressive)' },
@@ -1153,7 +1154,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a live cardroom, what are "Rake" and "The Muck"?',
       category: 'lingo',
       conceptTag: 'rake_and_muck_lingo',
-      reviewLessonId: 'lesson-2-1-5',
+      reviewTopic: 'table-talk',
       visual: null,
       options: [
         { id: 'a', label: 'Rake is the dealer\'s tip. The muck holds undealt cards' },
@@ -1174,7 +1175,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a tournament, the blinds are 1/3. Action folds to you on the button and you silently put out a single 25-chip. What action have you taken?',
       category: 'tda_rules',
       conceptTag: 'one_chip_rule_preflop_limp',
-      reviewLessonId: 'lesson-2-2-1',
+      reviewTopic: 'call-with-one-chip',
       visual: {
         type: 'chips',
         pot: 4,
@@ -1196,7 +1197,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On the flop, action checks to you (there is no bet yet). Without speaking, you toss a single 25-chip into the pot. What is your bet?',
       category: 'tda_rules',
       conceptTag: 'one_chip_rule_unopened_bet',
-      reviewLessonId: 'lesson-2-2-1',
+      reviewTopic: 'call-with-one-chip',
       visual: {
         type: 'chips',
         pot: 30,
@@ -1218,7 +1219,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Facing a 20-chip bet, you say nothing, push 20 chips forward, and then reach back to your stack to grab 40 more chips to make it 60. What will the dealer rule?',
       category: 'tda_rules',
       conceptTag: 'string_bet_one_motion',
-      reviewLessonId: 'lesson-2-2-2',
+      reviewTopic: 'bet-in-one-motion',
       visual: {
         type: 'chips',
         pot: 60,
@@ -1240,7 +1241,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What simple live-poker habit prevents both string bets and one-chip mistakes?',
       category: 'tda_rules',
       conceptTag: 'verbal_first_protection',
-      reviewLessonId: 'lesson-2-2-2',
+      reviewTopic: 'bet-in-one-motion',
       visual: null,
       options: [
         { id: 'a', label: 'State the action and total before moving chips' },
@@ -1257,7 +1258,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Facing the first bet of 30 on the flop with 200 behind, you say “raise” in turn, then try to take it back. What is your obligation?',
       category: 'tda_rules',
       conceptTag: 'verbal_is_binding',
-      reviewLessonId: 'lesson-2-2-3',
+      reviewTopic: 'say-what-you-mean',
       visual: null,
       options: [
         { id: 'a', label: 'Call the 30-chip bet' },
@@ -1274,7 +1275,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why should you avoid saying "I call your 20, and I raise you 40" in a live poker room?',
       category: 'tda_rules',
       conceptTag: 'call_and_raise_verbal_string',
-      reviewLessonId: 'lesson-2-2-3',
+      reviewTopic: 'say-what-you-mean',
       visual: null,
       options: [
         { id: 'a', label: 'Saying “raise” overrides the initial call' },
@@ -1291,7 +1292,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Three players remain. Seat 3 is first to act on the flop. Seat 4 announces “bet 50” out of turn. Seat 3 now checks. Under standard rules, what happens to Seat 4’s wager?',
       category: 'tda_rules',
       conceptTag: 'acting_out_of_turn_binding',
-      reviewLessonId: 'lesson-2-2-4',
+      reviewTopic: 'protect-your-cards',
       visual: null,
       options: [
         { id: 'a', label: 'Seat 4\'s announced wager of 50 stands' },
@@ -1308,7 +1309,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'At showdown, you think you lost and toss your cards face-down into the muck pile, where they mix with folded cards - then realize your opponent misread their hand and you actually had the winner. Can the floor pull your cards back out?',
       category: 'tda_rules',
       conceptTag: 'dead_muck_and_hand_protection',
-      reviewLessonId: 'lesson-2-2-4',
+      reviewTopic: 'protect-your-cards',
       visual: null,
       options: [
         { id: 'a', label: 'Yes. The floor accepts the player\'s remembered cards' },
@@ -1325,7 +1326,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On 9h 6h 2c 4h Jd you show Jc Js for three jacks. Your opponent tables Ah Kh and announces “ace high.” Who wins?',
       category: 'tda_rules',
       conceptTag: 'cards_speak_showdown_order',
-      reviewLessonId: 'lesson-2-2-5',
+      reviewTopic: 'show-for-the-pot',
       visual: {
         type: 'board',
         villainCards: ['Ah', 'Kh'],
@@ -1347,7 +1348,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'After winning an uncontested pot, you flip your cards face-up for your friend sitting next to you while hiding them from the rest of the table. What rule did you just trigger?',
       category: 'tda_rules',
       conceptTag: 'show_one_show_all_and_big_chips',
-      reviewLessonId: 'lesson-2-2-5',
+      reviewTopic: 'show-for-the-pot',
       visual: null,
       options: [
         { id: 'a', label: 'Show one, show all' },
@@ -1368,7 +1369,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You folded Ah 7c preflop. On a flop of As 7s 2d, two other players are in a big pot and you blurt out, "Whoa, I folded Ace-Seven!" Why does this break the rules and table manners?',
       category: 'etiquette',
       conceptTag: 'one_player_to_a_hand',
-      reviewLessonId: 'lesson-2-3-1',
+      reviewTopic: 'let-each-player-decide',
       visual: null,
       options: [
         { id: 'a', label: 'It changes the order in which the dealer awards the pot' },
@@ -1385,7 +1386,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Your friend is facing a tough all-in call on the river and asks you, "Should I call?" What is the right response under "One Player To A Hand"?',
       category: 'etiquette',
       conceptTag: 'no_coaching_mid_hand',
-      reviewLessonId: 'lesson-2-3-1',
+      reviewTopic: 'let-each-player-decide',
       visual: null,
       options: [
         { id: 'a', label: 'Nod toward the pot without speaking' },
@@ -1402,7 +1403,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Your opponent shoves all-in on the river. You hold the nuts (a Royal Flush). You sigh dramatically, pause for 40 seconds pretending you might fold, then smirk and flip over your winner. What is this rude move called?',
       category: 'etiquette',
       conceptTag: 'no_slowrolling',
-      reviewLessonId: 'lesson-2-3-2',
+      reviewTopic: 'move-chips-clearly',
       visual: null,
       options: [
         { id: 'a', label: 'A slowplay' },
@@ -1419,7 +1420,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is "Splashing the Pot" (tossing your chips directly into the center pile so they mix with existing chips) bad etiquette?',
       category: 'etiquette',
       conceptTag: 'no_splashing_or_rabbit_hunting',
-      reviewLessonId: 'lesson-2-3-2',
+      reviewTopic: 'move-chips-clearly',
       visual: null,
       options: [
         { id: 'a', label: 'It commits the smallest possible legal bet' },
@@ -1436,7 +1437,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'At showdown, an opponent says "You\'re good, I missed" without pushing their cards into the muck, hoping you will toss your winning pair face-down into the muck first. What is this tactic, and how do you protect yourself?',
       category: 'etiquette',
       conceptTag: 'angle_shoot_protection',
-      reviewLessonId: 'lesson-2-3-3',
+      reviewTopic: 'ask-for-a-ruling',
       visual: null,
       options: [
         { id: 'a', label: 'A binding concession. Muck your cards immediately' },
@@ -1453,7 +1454,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A dispute arises at a live table over whether an opponent\'s forward chip motion was a binding bet, and the opponent starts arguing loudly. What is the right move?',
       category: 'etiquette',
       conceptTag: 'calling_the_floor_calmly',
-      reviewLessonId: 'lesson-2-3-3',
+      reviewTopic: 'ask-for-a-ruling',
       visual: null,
       options: [
         { id: 'a', label: 'Protect your hand and ask the dealer to call the floor' },
@@ -1470,7 +1471,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A home game takes an uncapped 10% of each pot. How can that rake affect a player’s long-run result?',
       category: 'etiquette',
       conceptTag: 'predatory_home_game_rake',
-      reviewLessonId: 'lesson-2-3-3',
+      reviewTopic: 'ask-for-a-ruling',
       visual: null,
       options: [
         { id: 'a', label: 'A higher fee always increases the players\' expected return' },
@@ -1487,7 +1488,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A recreational player calls your turn bet with bottom pair and hits two pair on the river to beat your Aces. Another player starts berating them for "playing terribly." What does "Don\'t Tap The Glass" teach?',
       category: 'etiquette',
       conceptTag: 'dont_tap_the_glass',
-      reviewLessonId: 'lesson-2-3-4',
+      reviewTopic: 'keep-the-game-moving',
       visual: null,
       options: [
         { id: 'a', label: 'Explain the mistake only after showing your hand' },
@@ -1504,7 +1505,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which table habit keeps pace smooth and respectful in a live cardroom?',
       category: 'etiquette',
       conceptTag: 'pace_phones_and_tipping',
-      reviewLessonId: 'lesson-2-3-4',
+      reviewTopic: 'keep-the-game-moving',
       visual: null,
       options: [
         { id: 'a', label: 'Follow the action and fold promptly in turn' },
@@ -1521,7 +1522,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is proper etiquette in online and Smarter.Poker Club Arena tables?',
       category: 'etiquette',
       conceptTag: 'online_club_arena_etiquette',
-      reviewLessonId: 'lesson-2-3-5',
+      reviewTopic: 'take-your-seat-online',
       visual: null,
       options: [
         { id: 'a', label: 'Offer advice in chat while the action continues' },
@@ -1542,7 +1543,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Before driving to a live poker room for your first session, how can Smarter.Poker\'s Poker Near Me & Commander tools save you time and frustration?',
       category: 'live_room',
       conceptTag: 'checking_waitlists_before_arrival',
-      reviewLessonId: 'lesson-2-4-1',
+      reviewTopic: 'before-your-first-visit',
       visual: null,
       options: [
         { id: 'a', label: 'Reserve the first open seat regardless of the room\'s policy' },
@@ -1559,7 +1560,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In Pot-Limit Omaha you hold As Kc Qd Jd, and the board is 9s 7s 5s 2s 4c. You have one spade and the board has four. Do you have a flush?',
       category: 'rules',
       conceptTag: 'plo_one_card_flush_illegal_trap',
-      reviewLessonId: 'lesson-2-4-1',
+      reviewTopic: 'before-your-first-visit',
       visual: {
         type: 'board',
         heroCards: ['As', 'Kc', 'Qd', 'Jd'],
@@ -1581,7 +1582,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You have a choice to post an extra blind now or wait for your big blind. Which choice avoids paying an additional entry blind?',
       category: 'live_room',
       conceptTag: 'waiting_for_the_big_blind',
-      reviewLessonId: 'lesson-2-4-2',
+      reviewTopic: 'join-a-live-table',
       visual: {
         type: 'position',
         heroPosition: 'CO',
@@ -1602,7 +1603,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'When you sit down at a cash game table with a fresh rack of chips, where should your highest-denomination chips (like 25s or 100s) be placed?',
       category: 'live_room',
       conceptTag: 'big_chips_visible_in_front',
-      reviewLessonId: 'lesson-2-4-2',
+      reviewTopic: 'join-a-live-table',
       visual: null,
       options: [
         { id: 'a', label: 'Behind the smallest chips at the back of the stack' },
@@ -1619,7 +1620,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'How many chips are in one standard column (stack) of poker chips, and how much is one full column of red 5-chips worth?',
       category: 'live_room',
       conceptTag: 'stacking_chips_in_twenties',
-      reviewLessonId: 'lesson-2-4-3',
+      reviewTopic: 'stack-and-count-chips',
       visual: {
         type: 'chips',
         pot: 100,
@@ -1640,7 +1641,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What does "Coloring Up" mean in a live poker game or tournament?',
       category: 'live_room',
       conceptTag: 'coloring_up_chips',
-      reviewLessonId: 'lesson-2-4-3',
+      reviewTopic: 'stack-and-count-chips',
       visual: null,
       options: [
         { id: 'a', label: 'Add chips to the stack between hands at face value' },
@@ -1657,7 +1658,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a live cash game, everyone folds to the Small Blind, who asks the Big Blind: "Chop?" What is the Small Blind offering?',
       category: 'live_room',
       conceptTag: 'chopping_the_blinds',
-      reviewLessonId: 'lesson-2-4-4',
+      reviewTopic: 'optional-rules',
       visual: null,
       options: [
         { id: 'a', label: 'Both check to showdown and divide the pot equally' },
@@ -1674,7 +1675,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Two players are all-in on the flop in a friendly cash game and agree to "Run It Twice." What happens?',
       category: 'live_room',
       conceptTag: 'run_it_twice_and_bomb_pots',
-      reviewLessonId: 'lesson-2-4-4',
+      reviewTopic: 'optional-rules',
       visual: null,
       options: [
         { id: 'a', label: 'Deal the rest of the board twice, half the pot on each' },
@@ -1691,7 +1692,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A table announces a "Double-Board Bomb Pot" where every player antes 5 chips and goes straight to two flops simultaneously. What is a smart beginner strategy?',
       category: 'live_room',
       conceptTag: 'bomb_pot_discipline',
-      reviewLessonId: 'lesson-2-4-4',
+      reviewTopic: 'optional-rules',
       visual: null,
       options: [
         { id: 'a', label: 'Value one good board as if it were the entire pot' },
@@ -1708,7 +1709,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'How does rehearsing in Smarter.Poker Club Arena prepare you specifically for your first live casino or home game?',
       category: 'live_room',
       conceptTag: 'club_arena_rehearsal_bridge',
-      reviewLessonId: 'lesson-2-4-5',
+      reviewTopic: 'rehearse-first-session',
       visual: null,
       options: [
         { id: 'a', label: 'Learn exactly how every room handles a disputed bet' },
@@ -1729,7 +1730,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On a standard 13x13 poker starting-hand matrix (169 distinct hand classes), where are Pocket Pairs, Suited hands, and Offsuit hands located?',
       category: 'preflop',
       conceptTag: 'matrix_layout_169',
-      reviewLessonId: 'lesson-3-1-1',
+      reviewTopic: 'read-a-starting-hand-chart',
       visual: null,
       options: [
         { id: 'a', label: 'Pairs diagonal, suited upper right, offsuit lower left' },
@@ -1746,7 +1747,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `How many exact starting combinations exist for Pocket Aces (AA), Ace-King suited (AKs), and Ace-King offsuit (AKo) respectively?`,
       category: 'preflop',
       conceptTag: 'starting_hand_combo_counts',
-      reviewLessonId: 'lesson-3-1-1',
+      reviewTopic: 'read-a-starting-hand-chart',
       visual: {
         type: 'math',
         caption: 'Exact combinations in a 52-card deck',
@@ -1765,7 +1766,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which set of hands belongs to Tier 1 ("Premium Monsters") in the 5-tier beginner starting-hand hierarchy?',
       category: 'preflop',
       conceptTag: 'five_beginner_hand_tiers',
-      reviewLessonId: 'lesson-3-1-2',
+      reviewTopic: 'compare-starting-hands',
       visual: {
         type: 'hand',
         heroCards: ['As', 'Ah'],
@@ -1786,7 +1787,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which starting hand is the weakest open from early position at a full 100 BB table?',
       category: 'preflop',
       conceptTag: 'tier_five_auto_folds',
-      reviewLessonId: 'lesson-3-1-2',
+      reviewTopic: 'compare-starting-hands',
       visual: {
         type: 'hand',
         heroCards: ['Jc', '4d'],
@@ -1807,7 +1808,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Against one opponent holding a random hand, about how much equity does being suited add to two unpaired cards?',
       category: 'preflop',
       conceptTag: 'suitedness_equity_myth',
-      reviewLessonId: 'lesson-3-1-3',
+      reviewTopic: 'connected-cards',
       visual: {
         type: 'hand',
         heroCards: ['9h', '2h'],
@@ -1828,7 +1829,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why does 8s 7s usually play better than Kc 6d in pots with several players and 100 big blind stacks, even though King-high beats Eight-high preflop?',
       category: 'preflop',
       conceptTag: 'connectivity_and_playability',
-      reviewLessonId: 'lesson-3-1-3',
+      reviewTopic: 'connected-cards',
       visual: {
         type: 'hand',
         heroCards: ['8s', '7s'],
@@ -1849,7 +1850,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is "Domination" in preflop Holdem (for example, holding Ah 5d against an opponent\'s As Kd)?',
       category: 'preflop',
       conceptTag: 'domination_trap',
-      reviewLessonId: 'lesson-3-1-4',
+      reviewTopic: 'second-best-pair',
       visual: {
         type: 'showdown',
         heroCards: ['Ah', '5d'],
@@ -1871,7 +1872,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Facing an Under The Gun (UTG) raise at a 9-max table, you look down at Kd 8c in Middle Position. Why is calling here a costly beginner mistake?',
       category: 'preflop',
       conceptTag: 'reverse_implied_odds_k8o',
-      reviewLessonId: 'lesson-3-1-4',
+      reviewTopic: 'second-best-pair',
       visual: {
         type: 'hand',
         heroCards: ['Kd', '8c'],
@@ -1893,7 +1894,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Roughly what percentage of starting hands do winning tight-aggressive (TAG) players fold preflop across all seats combined?',
       category: 'preflop',
       conceptTag: 'folding_75_percent_preflop',
-      reviewLessonId: 'lesson-3-1-5',
+      reviewTopic: 'fold-and-wait',
       visual: null,
       options: [
         { id: 'a', label: 'Around 50% to 55%' },
@@ -1910,7 +1911,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You have had weak cards for 35 minutes and finally get dealt Qc 6d in Early Position. What should you do?',
       category: 'preflop',
       conceptTag: 'card_dead_discipline',
-      reviewLessonId: 'lesson-3-1-5',
+      reviewTopic: 'fold-and-wait',
       visual: {
         type: 'hand',
         heroCards: ['Qc', '6d'],
@@ -1936,7 +1937,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Action folds to you in Hijack with Td Th. What are three main reasons to Raise First In (RFI) rather than open-limp for 1BB?',
       category: 'preflop',
       conceptTag: 'never_open_limp_three_reasons',
-      reviewLessonId: 'lesson-3-2-1',
+      reviewTopic: 'be-first-to-raise',
       visual: {
         type: 'hand',
         heroCards: ['Td', 'Th'],
@@ -1958,7 +1959,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is open-limping from Early or Middle Position especially harmful against the Big Blind?',
       category: 'preflop',
       conceptTag: 'free_flop_to_big_blind',
-      reviewLessonId: 'lesson-3-2-1',
+      reviewTopic: 'be-first-to-raise',
       visual: null,
       options: [
         { id: 'a', label: 'The big blind must fold all hands below a pair' },
@@ -1975,7 +1976,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Roughly what percentage of starting hands makes up a disciplined Early Position (UTG in 6-Max / UTG-UTG+1 in 9-Max) RFI opening range?',
       category: 'preflop',
       conceptTag: 'utg_tight_core_range',
-      reviewLessonId: 'lesson-3-2-2',
+      reviewTopic: 'open-early-position',
       visual: {
         type: 'position',
         heroPosition: 'UTG',
@@ -1996,7 +1997,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which hand is a clear fold from Under The Gun (UTG) at a full 9-max table?',
       category: 'preflop',
       conceptTag: 'utg_fold_selection',
-      reviewLessonId: 'lesson-3-2-2',
+      reviewTopic: 'open-early-position',
       visual: {
         type: 'hand',
         heroCards: ['Ah', '8c'],
@@ -2018,7 +2019,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'As action folds to you in the Hijack (HJ) with fewer players left behind, which category of hands sensibly enters your opening range compared to UTG?',
       category: 'preflop',
       conceptTag: 'hj_range_expansion',
-      reviewLessonId: 'lesson-3-2-3',
+      reviewTopic: 'open-middle-position',
       visual: {
         type: 'position',
         heroPosition: 'HJ',
@@ -2039,7 +2040,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Folded to you in the Hijack (6-max, 100BB) with Qh Th. What is the standard play?',
       category: 'preflop',
       conceptTag: 'hj_open_qts',
-      reviewLessonId: 'lesson-3-2-3',
+      reviewTopic: 'open-middle-position',
       visual: {
         type: 'hand',
         heroCards: ['Qh', 'Th'],
@@ -2061,7 +2062,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Action folds all the way to you on the Button (BTN) at 100BB. Why can you open about 43%-45% of all hands here?',
       category: 'preflop',
       conceptTag: 'button_wide_rfi_power',
-      reviewLessonId: 'lesson-3-2-4',
+      reviewTopic: 'open-late-position',
       visual: {
         type: 'position',
         heroPosition: 'BTN',
@@ -2082,7 +2083,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Folded to you on the Button (6-Max, 100BB) with 9s 7s. What is the best action?',
       category: 'preflop',
       conceptTag: 'button_open_suited_gapper',
-      reviewLessonId: 'lesson-3-2-4',
+      reviewTopic: 'open-late-position',
       visual: {
         type: 'hand',
         heroCards: ['9s', '7s'],
@@ -2104,7 +2105,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a live 1/3 cash game, two players limp in for 3 chips before action reaches you on the Button with As Jd. Using the live sizing rule (3BB base + 1BB per limper), what is your standard isolation raise size?',
       category: 'preflop',
       conceptTag: 'live_open_sizing_plus_limpers',
-      reviewLessonId: 'lesson-3-2-5',
+      reviewTopic: 'opening-size',
       visual: {
         type: 'chips',
         heroCards: ['As', 'Jd'],
@@ -2128,7 +2129,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Action folds all the way to you in the Small Blind (SB) facing only the Big Blind (BB). What is the simplest strategy for a beginner in a raked cash game?',
       category: 'preflop',
       conceptTag: 'small_blind_raise_or_fold',
-      reviewLessonId: 'lesson-3-2-5',
+      reviewTopic: 'opening-size',
       visual: {
         type: 'position',
         heroPosition: 'SB',
@@ -2153,7 +2154,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is "The Gap Concept" in preflop poker?',
       category: 'preflop',
       conceptTag: 'gap_concept_definition',
-      reviewLessonId: 'lesson-3-3-1',
+      reviewTopic: 'face-an-opening-raise',
       visual: null,
       options: [
         { id: 'a', label: 'Raising first usually requires a stronger hand than calling' },
@@ -2170,7 +2171,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You would happily open-raise Kh Ts if folded to you in the Cutoff. Instead, a tight UTG player opens to 3BB before you. Applying the Gap Concept, what should you do with Kh Ts?',
       category: 'preflop',
       conceptTag: 'gap_concept_in_action',
-      reviewLessonId: 'lesson-3-3-1',
+      reviewTopic: 'face-an-opening-raise',
       visual: {
         type: 'hand',
         heroCards: ['Kh', 'Ts'],
@@ -2192,7 +2193,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Cutoff opens to 2.5BB and you are on the Button with Qh Qs (100BB). Why is 3-betting to about 7.5BB-8BB much better than just calling to hide your strength?',
       category: 'preflop',
       conceptTag: 'three_bet_for_value_qq',
-      reviewLessonId: 'lesson-3-3-2',
+      reviewTopic: 'understand-a-re-raise',
       visual: {
         type: 'hand',
         heroCards: ['Qh', 'Qs'],
@@ -2214,7 +2215,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is As 5s a good candidate for a "light 3-bet" (3-bet bluff) on the Button against a Cutoff open compared to 9h 4d?',
       category: 'preflop',
       conceptTag: 'three_bet_light_with_blockers',
-      reviewLessonId: 'lesson-3-3-2',
+      reviewTopic: 'understand-a-re-raise',
       visual: {
         type: 'hand',
         heroCards: ['As', '5s'],
@@ -2236,7 +2237,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `The Button opens to 2.5BB and SB folds. You are in the Big Blind (already 1BB invested), so you must call 1.5BB to contest a total pot of 5.5BB (2.5 + 0.5 + 1.0 + 1.5). What equity does that price require, and what second advantage do you have?`,
       category: 'preflop',
       conceptTag: 'big_blind_defense_discount_and_closing',
-      reviewLessonId: 'lesson-3-3-3',
+      reviewTopic: 'defend-the-big-blind',
       visual: {
         type: 'math',
         heroPosition: 'BB',
@@ -2258,7 +2259,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a 100 BB cash game with ordinary rake, the button opens to 2.5 BB and the small blind folds. You hold 8d 6d in the big blind. Which standard defense fits?',
       category: 'preflop',
       conceptTag: 'bb_defend_suited_gapper_vs_btn',
-      reviewLessonId: 'lesson-3-3-3',
+      reviewTopic: 'defend-the-big-blind',
       visual: {
         type: 'hand',
         heroCards: ['8d', '6d'],
@@ -2280,7 +2281,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Cutoff opens to 3BB and the Button flat-calls 3BB. You are in the Big Blind with Ac Kc. What is the strongest play, and what sizing works best for an out-of-position Squeeze?',
       category: 'preflop',
       conceptTag: 'squeeze_play_sizing_oop',
-      reviewLessonId: 'lesson-3-3-4',
+      reviewTopic: 'raise-after-raise-and-call',
       visual: {
         type: 'hand',
         heroCards: ['Ac', 'Kc'],
@@ -2304,7 +2305,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is a Squeeze play especially effective when an opener gets flat-called by a player in between?',
       category: 'preflop',
       conceptTag: 'why_squeezing_works',
-      reviewLessonId: 'lesson-3-3-4',
+      reviewTopic: 'raise-after-raise-and-call',
       visual: null,
       options: [
         { id: 'a', label: 'There is dead money and the caller often lacks premium hands' },
@@ -2321,7 +2322,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Cutoff opens to 3BB and you are in the Small Blind with Ks Jd (100BB, raked cash game). Why is "cold-calling" from the Small Blind usually a mistake?',
       category: 'preflop',
       conceptTag: 'small_blind_cold_call_trap',
-      reviewLessonId: 'lesson-3-3-5',
+      reviewTopic: 'think-before-calling',
       visual: {
         type: 'hand',
         heroCards: ['Ks', 'Jd'],
@@ -2343,7 +2344,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'UTG opens to 3BB at a 6-max table. You are in Hijack with Qd Ts (offsuit). Why is cold-calling here a mistake?',
       category: 'preflop',
       conceptTag: 'early_cold_call_trap',
-      reviewLessonId: 'lesson-3-3-5',
+      reviewTopic: 'think-before-calling',
       visual: {
         type: 'hand',
         heroCards: ['Qd', 'Ts'],
@@ -2369,7 +2370,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Jh Th on a flop of 9c 8d 2s (an open-ended straight draw with no flush draw on board). How many clean outs do you have to make a straight?',
       category: 'math',
       conceptTag: 'counting_clean_outs_oesd',
-      reviewLessonId: 'lesson-3-4-1',
+      reviewTopic: 'count-helpful-cards',
       visual: {
         type: 'board',
         heroCards: ['Jh', 'Th'],
@@ -2391,7 +2392,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Jh Td on a flop of 9s 8s 2c (you have an 8-out open-ended straight draw, facing an opponent who likely holds a Spade flush draw or top pair + Spade draw). Why are Qs and 7s considered "dirty outs"?',
       category: 'math',
       conceptTag: 'clean_vs_dirty_outs',
-      reviewLessonId: 'lesson-3-4-1',
+      reviewTopic: 'count-helpful-cards',
       visual: {
         type: 'board',
         heroCards: ['Jh', 'Td'],
@@ -2413,7 +2414,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `On the flop, you hold As Ks on 9s 4s 2d (9 clean flush outs, 2 cards still to come). Using the Rule of 4, what is your quick mental estimate to hit your flush by the river - and how close is it to the exact deck probability?`,
       category: 'math',
       conceptTag: 'rule_of_four_flop_flush',
-      reviewLessonId: 'lesson-3-4-2',
+      reviewTopic: 'estimate-a-draw',
       visual: {
         type: 'math',
         heroCards: ['As', 'Ks'],
@@ -2434,7 +2435,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `On the turn (only 1 card left - the river), you hold 9h 8h on 7c 6d 2s Kc (8 clean OESD outs). What does the Rule of 2 estimate, and what is the exact river hit chance from 46 unseen cards?`,
       category: 'math',
       conceptTag: 'rule_of_two_turn_oesd',
-      reviewLessonId: 'lesson-3-4-2',
+      reviewTopic: 'estimate-a-draw',
       visual: {
         type: 'math',
         heroCards: ['9h', '8h'],
@@ -2455,7 +2456,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `Facing a bet of 1/3 pot, 1/2 pot, 2/3 pot and full pot, what minimum equity do you need to break even on a call?`,
       category: 'math',
       conceptTag: 'four_sizing_cheat_numbers',
-      reviewLessonId: 'lesson-3-4-3',
+      reviewTopic: 'price-of-a-call',
       visual: {
         type: 'math',
         pot: 60,
@@ -2476,7 +2477,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On Kd 8d 4c 2s you have Qd Jd and nine clean flush outs. Facing 30 into 90 with one card to come, how does your draw compare with the direct calling price?',
       category: 'math',
       conceptTag: 'one_third_pot_turn_call',
-      reviewLessonId: 'lesson-3-4-3',
+      reviewTopic: 'price-of-a-call',
       visual: {
         type: 'math',
         heroCards: ['Qd', 'Jd'],
@@ -2499,7 +2500,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `You face a 40-chip river all-in into a 60-chip pot (total pot before your call = 100 chips). You estimate your hand wins 35% of the time. What is the Expected Value (EV) of calling?`,
       category: 'math',
       conceptTag: 'expected_value_call_calculation',
-      reviewLessonId: 'lesson-3-4-4',
+      reviewTopic: 'beyond-one-result',
       visual: {
         type: 'math',
         pot: 60,
@@ -2520,7 +2521,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `On the turn you face a 20-chip bet into a 30-chip pot (50 in the middle before your call). Your draw has 20% equity to hit and win (meaning direct odds need ${pct(priceOfCall(20, 50), 1)}, so you fall short right now). How many extra chips must you win on the river when you hit (Implied Odds) for calling to break even?`,
       category: 'math',
       conceptTag: 'implied_odds_calculation',
-      reviewLessonId: 'lesson-3-4-4',
+      reviewTopic: 'beyond-one-result',
       visual: {
         type: 'math',
         pot: 30,
@@ -2541,7 +2542,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `You hold 5h 5d preflop and face a 3BB open from a tight opponent. Why does the "15-to-1 Set-Mining Rule" say you need deep stacks to call just to flop a set (about 11.8%, or 1 in 8.5)?`,
       category: 'math',
       conceptTag: 'set_mining_implied_odds',
-      reviewLessonId: 'lesson-3-4-4',
+      reviewTopic: 'beyond-one-result',
       visual: {
         type: 'hand',
         heroCards: ['5h', '5d'],
@@ -2562,7 +2563,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `You reach the flop with 180 chips in the effective stack and 60 chips in the pot. What is the Stack-To-Pot Ratio (SPR), and what does it mean for a strong top pair or overpair (like AA or AK on K-8-3)?`,
       category: 'math',
       conceptTag: 'spr_low_commitment',
-      reviewLessonId: 'lesson-3-4-5',
+      reviewTopic: 'stacks-and-the-pot',
       visual: {
         type: 'math',
         pot: 60,
@@ -2586,7 +2587,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Kd Jc on a flop of Kc 8s 3d (dry rainbow). Which of the 4 Postflop Hand Buckets best describes your hand?',
       category: 'postflop',
       conceptTag: 'four_hand_buckets_strong_pair',
-      reviewLessonId: 'lesson-4-1-1',
+      reviewTopic: 'what-the-flop-gave-you',
       visual: {
         type: 'board',
         heroCards: ['Kd', 'Jc'],
@@ -2608,7 +2609,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Th 9d on a flop of Qs Td 4c (Middle Pair with decent kicker). Which Hand Bucket does this fall into, and what is your primary plan?',
       category: 'postflop',
       conceptTag: 'medium_showdown_value_bucket',
-      reviewLessonId: 'lesson-4-1-1',
+      reviewTopic: 'what-the-flop-gave-you',
       visual: {
         type: 'board',
         heroCards: ['Th', '9d'],
@@ -2630,7 +2631,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Compare board A (Kd 7s 2c) with board B (Jh Th 8c). Which feature makes board B wetter?',
       category: 'postflop',
       conceptTag: 'dry_static_vs_wet_dynamic',
-      reviewLessonId: 'lesson-4-1-2',
+      reviewTopic: 'read-the-flop',
       visual: {
         type: 'board',
         board: ['Jh', 'Th', '8c'],
@@ -2650,7 +2651,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold As Ah on a flop of Js Ts 8d against a Big Blind caller. Because this board is very wet, how should you treat your overpair compared to K-7-2 rainbow?',
       category: 'postflop',
       conceptTag: 'overpair_on_wet_board',
-      reviewLessonId: 'lesson-4-1-2',
+      reviewTopic: 'read-the-flop',
       visual: {
         type: 'board',
         heroCards: ['As', 'Ah'],
@@ -2672,7 +2673,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'The flop comes 9s 6s 3s (Monotone - all three cards are Spades). You hold Kh Kd (no Spade). How does a monotone flop change the danger level?',
       category: 'postflop',
       conceptTag: 'monotone_board_danger',
-      reviewLessonId: 'lesson-4-1-3',
+      reviewTopic: 'paired-and-single-suit-boards',
       visual: {
         type: 'board',
         heroCards: ['Kh', 'Kd'],
@@ -2694,7 +2695,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is a paired low flop like 7c 7d 2s very different from an unpaired wet flop like Jc Td 8s?',
       category: 'postflop',
       conceptTag: 'paired_board_texture',
-      reviewLessonId: 'lesson-4-1-3',
+      reviewTopic: 'paired-and-single-suit-boards',
       visual: {
         type: 'board',
         board: ['7c', '7d', '2s'],
@@ -2715,7 +2716,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You opened from UTG and the Big Blind called. The flop comes As Kd 6c. Who holds both the Range Advantage and the Nut Advantage here, and why?',
       category: 'postflop',
       conceptTag: 'range_and_nut_advantage_ak6',
-      reviewLessonId: 'lesson-4-1-4',
+      reviewTopic: 'strongest-possible-hand',
       visual: {
         type: 'board',
         board: ['As', 'Kd', '6c'],
@@ -2737,7 +2738,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Now flip the board: UTG opens, Big Blind calls, and the flop comes 6h 5d 4c. Why does the Big Blind suddenly gain a strong Nut Advantage here?',
       category: 'postflop',
       conceptTag: 'bb_nut_advantage_low_connected',
-      reviewLessonId: 'lesson-4-1-4',
+      reviewTopic: 'strongest-possible-hand',
       visual: {
         type: 'board',
         board: ['6h', '5d', '4c'],
@@ -2759,7 +2760,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Instead of guessing "I think he has exactly Queen-Jack," how do winning players read opponents postflop?',
       category: 'postflop',
       conceptTag: 'thinking_in_ranges_not_one_hand',
-      reviewLessonId: 'lesson-4-1-5',
+      reviewTopic: 'groups-of-hands',
       visual: null,
       options: [
         { id: 'a', label: 'Start with a range and update it after each action' },
@@ -2776,7 +2777,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A tight opponent calls your preflop raise in position, checks back a Ks 9d 4c flop, and checks back a 2h turn. How has their range narrowed by the river?',
       category: 'postflop',
       conceptTag: 'capped_range_deduction',
-      reviewLessonId: 'lesson-4-1-5',
+      reviewTopic: 'groups-of-hands',
       visual: {
         type: 'board',
         board: ['Ks', '9d', '4c', '2h'],
@@ -2801,7 +2802,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which answer describes value betting and bluffing, including making an opponent fold a hand that could still win?',
       category: 'postflop',
       conceptTag: 'two_reasons_to_bet',
-      reviewLessonId: 'lesson-4-2-1',
+      reviewTopic: 'bet-with-a-purpose',
       visual: null,
       options: [
         { id: 'a', label: 'Get called by worse or make opponents surrender equity' },
@@ -2818,7 +2819,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold 8h 8d on a river board of As Kd Qs 6c 2h. Your opponent checks. If you bet here, worse hands fold and better hands (any A, K, Q, 99-JJ) call. What mistake would betting 88 be?',
       category: 'postflop',
       conceptTag: 'avoiding_betting_into_vacuum',
-      reviewLessonId: 'lesson-4-2-1',
+      reviewTopic: 'bet-with-a-purpose',
       visual: {
         type: 'board',
         heroCards: ['8h', '8d'],
@@ -2840,7 +2841,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `You opened on the Button and only the Big Blind called. The flop is As 8c 3d (dry Ace-high rainbow) and BB checks. If you C-bet 1/3 pot (e.g., 10 chips into 30), how often does your bluff need to fold out villain just to break even?`,
       category: 'postflop',
       conceptTag: 'small_cbet_dry_high_board',
-      reviewLessonId: 'lesson-4-2-2',
+      reviewTopic: 'small-flop-bet',
       visual: {
         type: 'math',
         board: ['As', '8c', '3d'],
@@ -2863,7 +2864,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which flop texture is the best fit for a small (25%-33% pot), high-frequency C-bet as the Button preflop raiser vs Big Blind?',
       category: 'postflop',
       conceptTag: 'selecting_dry_high_cbet_board',
-      reviewLessonId: 'lesson-4-2-2',
+      reviewTopic: 'small-flop-bet',
       visual: null,
       options: [
         { id: 'a', label: 'Jh Th 8s' },
@@ -2880,7 +2881,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You opened Cutoff with Ac Qc and BB called. The flop comes Qs Td 9s (very wet, draw-heavy) and BB checks. Why should your C-bet sizing jump from 33% pot up to about 66%-75% pot here?',
       category: 'postflop',
       conceptTag: 'large_selective_cbet_wet_board',
-      reviewLessonId: 'lesson-4-2-3',
+      reviewTopic: 'larger-bet',
       visual: {
         type: 'board',
         heroCards: ['Ac', 'Qc'],
@@ -2903,7 +2904,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On that same wet Qs Td 9s flop (Cutoff vs BB), you instead hold 5h 5c (no Spade, missed completely). What should you do when BB checks?',
       category: 'postflop',
       conceptTag: 'selective_checking_on_wet_board',
-      reviewLessonId: 'lesson-4-2-3',
+      reviewTopic: 'larger-bet',
       visual: {
         type: 'board',
         heroCards: ['5h', '5c'],
@@ -2926,7 +2927,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You opened Button with Jh Jc and BB called. The flop comes Kh 8d 4s and BB checks. Why is checking back the flop often a smart play here?',
       category: 'postflop',
       conceptTag: 'smart_check_back_medium_showdown',
-      reviewLessonId: 'lesson-4-2-4',
+      reviewTopic: 'check-behind',
       visual: {
         type: 'board',
         heroCards: ['Jh', 'Jc'],
@@ -2949,7 +2950,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What happens if you check back only hopeless hands on the flop and C-bet every pair and strong hand?',
       category: 'postflop',
       conceptTag: 'protecting_your_check_range',
-      reviewLessonId: 'lesson-4-2-4',
+      reviewTopic: 'check-behind',
       visual: null,
       options: [
         { id: 'a', label: 'Opponents can pressure a weak checking range' },
@@ -2966,7 +2967,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You raised preflop from Hijack with Ah Jd, and three opponents called (CO, BTN, and BB - 4-way pot). The flop comes 9s 7d 5c and BB checks to you. How should your C-bet frequency change in a 4-way pot?',
       category: 'postflop',
       conceptTag: 'multiway_cbet_discipline',
-      reviewLessonId: 'lesson-4-2-5',
+      reviewTopic: 'several-opponents',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Jd'],
@@ -2989,7 +2990,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is "going for thin bluff C-bets" so much less profitable against 3 opponents than against 1 opponent?',
       category: 'postflop',
       conceptTag: 'multiway_fold_equity_collapse',
-      reviewLessonId: 'lesson-4-2-5',
+      reviewTopic: 'several-opponents',
       visual: null,
       options: [
         { id: 'a', label: 'With independent 50% folds, all three fold about 37.5%' },
@@ -3009,7 +3010,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What can give the preflop raiser a reason to continuation-bet after a caller checks?',
       category: 'postflop',
       conceptTag: 'preflop_aggressor_initiative',
-      reviewLessonId: 'lesson-4-3-1',
+      reviewTopic: 'bet-again',
       visual: null,
       options: [
         { id: 'a', label: 'A preflop raise legally guarantees the first postflop action' },
@@ -3026,7 +3027,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Before clicking "Bet" for a flop C-bet, what two quick questions should you always check first?',
       category: 'postflop',
       conceptTag: 'cbet_decision_filter',
-      reviewLessonId: 'lesson-4-3-1',
+      reviewTopic: 'bet-again',
       visual: null,
       options: [
         { id: 'a', label: 'Which range fits the board, and how many opponents remain?' },
@@ -3043,7 +3044,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You flop Bottom Set (5s 5c) on a board of Kd Td 5h in a 100BB pot that was raised once before the flop. Why is "slow-playing" by checking back the flop usually a costly mistake in low-stakes games?',
       category: 'postflop',
       conceptTag: 'fast_play_monsters_three_streets',
-      reviewLessonId: 'lesson-4-3-2',
+      reviewTopic: 'build-a-pot',
       visual: {
         type: 'board',
         heroCards: ['5s', '5c'],
@@ -3064,7 +3065,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'When does slow-playing a very strong flopped hand (like top set or quads) make sense?',
       category: 'postflop',
       conceptTag: 'when_slowplay_is_justified',
-      reviewLessonId: 'lesson-4-3-2',
+      reviewTopic: 'build-a-pot',
       visual: {
         type: 'board',
         heroCards: ['Ks', 'Kd'],
@@ -3086,7 +3087,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On the river, you hold As Jh on Ac 9d 6s 3c 2d (Top Pair Good Kicker). Your opponent check-called flop and turn, and checks the river. Why is betting about one-third to one-half of the pot for "Thin Value" a good play here?',
       category: 'postflop',
       conceptTag: 'thin_value_river_profit',
-      reviewLessonId: 'lesson-4-3-3',
+      reviewTopic: 'small-river-value-bet',
       visual: {
         type: 'board',
         heroCards: ['As', 'Jh'],
@@ -3108,7 +3109,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the main sizing rule for a "Thin Value Bet" on the river?',
       category: 'postflop',
       conceptTag: 'thin_value_sizing_rule',
-      reviewLessonId: 'lesson-4-3-3',
+      reviewTopic: 'small-river-value-bet',
       visual: null,
       options: [
         { id: 'a', label: 'Pick a size that folds every weaker one-pair hand' },
@@ -3125,7 +3126,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You open Button with Ad 9d and BB calls. Flop is As 8c 5h (you have Top Pair Weak Kicker). You bet flop, BB calls, and the turn is 2s. BB checks. How does "Pot Control" work here?',
       category: 'postflop',
       conceptTag: 'pot_control_medium_strength',
-      reviewLessonId: 'lesson-4-3-4',
+      reviewTopic: 'medium-hand-control',
       visual: {
         type: 'board',
         heroCards: ['Ad', '9d'],
@@ -3148,7 +3149,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is acting last (in position) so useful for Pot Control?',
       category: 'postflop',
       conceptTag: 'position_enables_pot_control',
-      reviewLessonId: 'lesson-4-3-4',
+      reviewTopic: 'medium-hand-control',
       visual: null,
       options: [
         { id: 'a', label: 'Acting last gives a free showdown after a river bet' },
@@ -3165,7 +3166,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What does the "Baluga Theorem" (popularized by coach Andrew Seidman) teach about facing a raise on the turn in low-stakes games?',
       category: 'postflop',
       conceptTag: 'baluga_theorem_turn_raise',
-      reviewLessonId: 'lesson-4-3-5',
+      reviewTopic: 'big-raise-reconsider',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Kh'],
@@ -3189,7 +3190,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On a dry river of Qh 8d 4s 2c 7h, you hold As Qs (Top Pair Top Kicker) and bet half-pot for value. A tight, passive opponent who called flop and turn suddenly check-raises you 3.5x all-in. What is the winning play?',
       category: 'postflop',
       conceptTag: 'winning_fold_river_raise',
-      reviewLessonId: 'lesson-4-3-5',
+      reviewTopic: 'big-raise-reconsider',
       visual: {
         type: 'board',
         heroCards: ['As', 'Qs'],
@@ -3215,7 +3216,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You C-bet the flop on 9d 6c 3s with Ah Jh (two overcards) and BB calls. Compare two possible turn cards: Card A = Kc (a high card that fits the preflop raiser) vs Card B = 2d (a brick that changes little). Which turn card is better for a second bet as a bluff?',
       category: 'postflop',
       conceptTag: 'turn_scare_cards_vs_bricks',
-      reviewLessonId: 'lesson-4-4-1',
+      reviewTopic: 'read-the-turn-card',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Jh'],
@@ -3237,7 +3238,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You C-bet a flop of Kh 8h 4c with Qd Jd (missed completely) and BB check-called. The turn is the 2s (a complete brick). Why is giving up (checking back) usually smarter than betting again with nothing?',
       category: 'postflop',
       conceptTag: 'giving_up_on_bricks',
-      reviewLessonId: 'lesson-4-4-1',
+      reviewTopic: 'read-the-turn-card',
       visual: {
         type: 'board',
         heroCards: ['Qd', 'Jd'],
@@ -3259,7 +3260,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why is a "Semi-Bluff" (betting or raising with a strong draw like a flush draw or open-ended straight draw) so useful for beginners?',
       category: 'postflop',
       conceptTag: 'semi_bluff_two_ways_to_win',
-      reviewLessonId: 'lesson-4-4-2',
+      reviewTopic: 'bluff-with-a-draw',
       visual: {
         type: 'board',
         heroCards: ['Jh', 'Th'],
@@ -3281,7 +3282,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `You hold As 8s on a flop of Qs 7s 3d (9 clean flush outs = ${pct(hitByRiver(9), 1)} by the river, plus overcard Ace). Villain bets and you decide to check-raise as a semi-bluff. What makes this a good semi-bluff?`,
       category: 'postflop',
       conceptTag: 'nut_flush_draw_semi_bluff',
-      reviewLessonId: 'lesson-4-4-2',
+      reviewTopic: 'bluff-with-a-draw',
       visual: {
         type: 'board',
         heroCards: ['As', '8s'],
@@ -3303,7 +3304,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On a river of Ks 9s 4d 2s 7c (three Spades on board), you missed your hand and are choosing which hand to bluff with. Why is As 5h (holding the Ace of Spades) a much better bluff candidate than Ah 5d?',
       category: 'postflop',
       conceptTag: 'bluff_candidates_blockers_and_story',
-      reviewLessonId: 'lesson-4-4-3',
+      reviewTopic: 'bluff-candidate',
       visual: {
         type: 'board',
         heroCards: ['As', '5h'],
@@ -3325,7 +3326,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What does it mean for a bluff to "tell a credible story"?',
       category: 'postflop',
       conceptTag: 'credible_bluff_story',
-      reviewLessonId: 'lesson-4-4-3',
+      reviewTopic: 'bluff-candidate',
       visual: null,
       options: [
         { id: 'a', label: 'The bet uses the same size on every street' },
@@ -3342,7 +3343,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Who is the worst opponent to bluff on the river, and who is the best target?',
       category: 'postflop',
       conceptTag: 'good_vs_bad_bluff_targets',
-      reviewLessonId: 'lesson-4-4-4',
+      reviewTopic: 'who-to-bluff',
       visual: null,
       options: [
         { id: 'a', label: 'Worst: frequent folder. Best: calling station' },
@@ -3359,7 +3360,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A tight opponent calls your Cutoff open from the Button, calls your flop C-bet on 9c 6d 3s, and checks back when you check the 2h turn. The river is the Kd (an overcard). Why is the opponent\'s range a good bluff target?',
       category: 'postflop',
       conceptTag: 'attacking_capped_ranges',
-      reviewLessonId: 'lesson-4-4-4',
+      reviewTopic: 'who-to-bluff',
       visual: {
         type: 'board',
         board: ['9c', '6d', '3s', '2h', 'Kd'],
@@ -3380,7 +3381,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'On the river (no more cards to come), what does a "Polarized" river betting range look like?',
       category: 'postflop',
       conceptTag: 'river_polarized_range',
-      reviewLessonId: 'lesson-4-4-5',
+      reviewTopic: 'decide-on-the-river',
       visual: null,
       options: [
         { id: 'a', label: 'Medium pairs bet while the best hands and bluffs check' },
@@ -3397,7 +3398,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'An opponent bets 100 into 100 on the river. Your hand beats only their bluffs. What share of their river bets must be bluffs for your call to break even?',
       category: 'postflop',
       conceptTag: 'river_bluff_catching_and_mdf',
-      reviewLessonId: 'lesson-4-4-5',
+      reviewTopic: 'decide-on-the-river',
       visual: {
         type: 'math',
         pot: 100,
@@ -3422,7 +3423,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In the simple two-by-two grid of player types (Tight vs Loose, Passive vs Aggressive), what are the four main player types?',
       category: 'exploits',
       conceptTag: 'four_player_archetypes_matrix',
-      reviewLessonId: 'lesson-5-1-1',
+      reviewTopic: 'playing-patterns',
       visual: null,
       options: [
         { id: 'a', label: 'Tight-passive, loose-passive, early position, late position' },
@@ -3439,7 +3440,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You sit at a new table and notice Seat 2 limps 60% of hands, calls flop and turn bets with bottom pair, and almost never raises unless they show up with a flush or full house. How do you classify Seat 2?',
       category: 'exploits',
       conceptTag: 'identifying_calling_station',
-      reviewLessonId: 'lesson-5-1-1',
+      reviewTopic: 'playing-patterns',
       visual: null,
       options: [
         { id: 'a', label: 'Loose-passive calling station' },
@@ -3456,7 +3457,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the best plan against a Loose-Passive Calling Station?',
       category: 'exploits',
       conceptTag: 'crushing_calling_stations',
-      reviewLessonId: 'lesson-5-1-2',
+      reviewTopic: 'frequent-callers',
       visual: null,
       options: [
         { id: 'a', label: 'Bluff more, value-bet less and call each river raise' },
@@ -3473,7 +3474,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You hold Kd Qd on a board of Ks 9d 4c 2h 7s against a Calling Station who called flop and turn. On the river they check. What is the best play?',
       category: 'exploits',
       conceptTag: 'value_bet_thin_vs_station',
-      reviewLessonId: 'lesson-5-1-2',
+      reviewTopic: 'frequent-callers',
       visual: {
         type: 'board',
         heroCards: ['Kd', 'Qd'],
@@ -3495,7 +3496,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'How do you adjust against a Tight-Passive "Nit" (someone who folds almost every hand preflop and rarely risks chips without a very strong hand)?',
       category: 'exploits',
       conceptTag: 'crushing_nits',
-      reviewLessonId: 'lesson-5-1-3',
+      reviewTopic: 'selective-opponents',
       visual: null,
       options: [
         { id: 'a', label: 'Steal more and give strong aggression more credit' },
@@ -3512,7 +3513,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A very tight Nit who hasn\'t 3-bet in two hours suddenly makes a big 4-bet against you preflop from UTG. You hold Qh Qs at 150BB deep. What adjustment should you consider?',
       category: 'exploits',
       conceptTag: 'folding_to_nit_aggression',
-      reviewLessonId: 'lesson-5-1-3',
+      reviewTopic: 'selective-opponents',
       visual: {
         type: 'hand',
         heroCards: ['Qh', 'Qs'],
@@ -3533,7 +3534,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A wild Maniac (hyper-aggressive player) is raising 65% of hands preflop and making big bluffs on every flop, turn, and river. What is the winning counter-strategy?',
       category: 'exploits',
       conceptTag: 'beating_maniacs',
-      reviewLessonId: 'lesson-5-1-4',
+      reviewTopic: 'frequent-raisers',
       visual: null,
       options: [
         { id: 'a', label: 'Bluff more often to compete with their aggression' },
@@ -3550,7 +3551,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Against a player who often bets flop, turn and river with missed draws, you hold Ah Qd on Qs 8c 4d 2s 6c. Why can calling their river shove be more attractive than calling the same size from a tight-passive opponent?',
       category: 'exploits',
       conceptTag: 'calling_down_lighter_vs_maniac',
-      reviewLessonId: 'lesson-5-1-4',
+      reviewTopic: 'frequent-raisers',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Qd'],
@@ -3572,7 +3573,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'When choosing your seat at a table (Seat Selection), where is the best place to sit relative to a wild, aggressive Maniac or loose splashy player?',
       category: 'exploits',
       conceptTag: 'seat_selection_left_of_aggro',
-      reviewLessonId: 'lesson-5-1-5',
+      reviewTopic: 'comfortable-table',
       visual: {
         type: 'position',
         heroPosition: 'BTN',
@@ -3593,7 +3594,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You sit at a table filled with 7 tight, disciplined regulars and zero recreational players - while the next table over has four loose, laughing players limping every pot. What does "Table Selection" tell you?',
       category: 'exploits',
       conceptTag: 'table_selection_winrate_driver',
-      reviewLessonId: 'lesson-5-1-5',
+      reviewTopic: 'comfortable-table',
       visual: null,
       options: [
         { id: 'a', label: 'Stay because tight tables always offer the largest pots' },
@@ -3613,7 +3614,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'How does survival in a tournament with no rebuys differ from a cash game where you can buy more chips?',
       category: 'tournaments',
       conceptTag: 'cash_vs_mtt_survival_and_antes',
-      reviewLessonId: 'lesson-5-2-1',
+      reviewTopic: 'cash-games-and-tournaments',
       visual: null,
       options: [
         { id: 'a', label: 'Tournament chips always cash out at their printed value' },
@@ -3630,7 +3631,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why does a Big Blind Ante in a tournament encourage slightly wider opening and big blind calling than a cash game without antes?',
       category: 'tournaments',
       conceptTag: 'ante_dead_money_mtt',
-      reviewLessonId: 'lesson-5-2-1',
+      reviewTopic: 'cash-games-and-tournaments',
       visual: null,
       options: [
         { id: 'a', label: 'The ante counts toward the big blind\'s call' },
@@ -3647,7 +3648,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In a tournament, what are the four stack sizes, and how does your strategy shift from Deep (60BB+) down to Short (10-25BB)?',
       category: 'tournaments',
       conceptTag: 'mtt_stack_gears',
-      reviewLessonId: 'lesson-5-2-2',
+      reviewTopic: 'tournament-stack',
       visual: null,
       options: [
         { id: 'a', label: 'Deep, medium, short, danger: emphasize small pairs and set-mining as stacks shrink' },
@@ -3664,7 +3665,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `At 50/100 blinds with a 100 Big Blind Ante (cost of one round of the table = 250 chips), you have 1,500 chips (15BB). What is your M, and which of the four stack sizes are you in?`,
       category: 'tournaments',
       conceptTag: 'harrington_m_ratio_zone',
-      reviewLessonId: 'lesson-5-2-2',
+      reviewTopic: 'tournament-stack',
       visual: {
         type: 'math',
         caption: `Stack = 1,500 | One round costs (50+100+100) = 250 -> M = ${num(mRatio(1500, 50, 100, 100), 1)}`,
@@ -3683,7 +3684,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You have 11BB left in a tournament with a Big Blind Ante, and action folds to you on the Button with Kh 9d. Why is moving all-in (open-shoving) much better than raising to 2.5BB and folding to a 3-bet?',
       category: 'tournaments',
       conceptTag: 'push_fold_under_15bb',
-      reviewLessonId: 'lesson-5-2-3',
+      reviewTopic: 'short-stack',
       visual: {
         type: 'hand',
         heroCards: ['Kh', '9d'],
@@ -3705,7 +3706,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'When you have 12BB in a tournament, why is it much better to be the first player to shove all-in than to call someone else\'s 12BB all-in with a marginal hand like K9o?',
       category: 'tournaments',
       conceptTag: 'fold_equity_push_vs_call',
-      reviewLessonId: 'lesson-5-2-3',
+      reviewTopic: 'short-stack',
       visual: null,
       options: [
         { id: 'a', label: 'The first shover always has better showdown equity' },
@@ -3722,7 +3723,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is ICM (Independent Chip Model), and what is its main lesson on a tournament Money Bubble?',
       category: 'tournaments',
       conceptTag: 'icm_chips_lost_hurt_more',
-      reviewLessonId: 'lesson-5-2-4',
+      reviewTopic: 'money-bubble',
       visual: null,
       options: [
         { id: 'a', label: 'It estimates prize value, so lost chips hurt more than won chips help' },
@@ -3739,7 +3740,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Four players have 40, 25, 25 and 10 chips, with 50/30/20 payouts. Ignore blinds and antes. One 25-stack puts the other 25-stack all-in. Under standard ICM, what approximate win probability does the caller need?',
       category: 'tournaments',
       conceptTag: 'icm_bubble_call_threshold_math',
-      reviewLessonId: 'lesson-5-2-4',
+      reviewTopic: 'money-bubble',
       visual: {
         type: 'math',
         caption: `4-left bubble [40, 25, 25, 10], payouts [50, 30, 20]: chips alone = 50% vs ICM = ${pct(icmCallThreshold([40, 25, 25, 10], [50, 30, 20], 1, 2).icm, 1)}`,
@@ -3758,7 +3759,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'At a 6-player Final Table with steep pay jumps, you are the Chip Leader (65BB) and three nervous medium stacks (18BB-25BB) are trying to outlast a 4BB short stack. How should you use ICM as the Big Stack?',
       category: 'tournaments',
       conceptTag: 'big_stack_icm_pressure',
-      reviewLessonId: 'lesson-5-2-5',
+      reviewTopic: 'final-table',
       visual: null,
       options: [
         { id: 'a', label: 'Challenge the short stack on every hand to protect the medium stacks' },
@@ -3775,7 +3776,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'As a Final Table shrinks from 9 players down to 4 players (short-handed play), how must your preflop ranges adjust?',
       category: 'tournaments',
       conceptTag: 'short_handed_final_table_expansion',
-      reviewLessonId: 'lesson-5-2-5',
+      reviewTopic: 'final-table',
       visual: null,
       options: [
         { id: 'a', label: 'Open more hands as there are fewer players behind' },
@@ -3796,7 +3797,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Why are common bankroll guidelines larger for multi-table tournaments (50-100+ buy-ins) than for cash games (20-30+ buy-ins)?',
       category: 'mindset',
       conceptTag: 'bankroll_conventions_cash_vs_mtt',
-      reviewLessonId: 'lesson-5-3-1',
+      reviewTopic: 'play-budget',
       visual: null,
       options: [
         { id: 'a', label: 'Cash games never produce a losing session for a winning player' },
@@ -3813,7 +3814,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is the main rule that keeps a poker bankroll separate from everyday living money?',
       category: 'mindset',
       conceptTag: 'separate_bankroll_and_move_down',
-      reviewLessonId: 'lesson-5-3-1',
+      reviewTopic: 'play-budget',
       visual: null,
       options: [
         { id: 'a', label: 'Replenish losses from funds reserved for upcoming bills' },
@@ -3829,7 +3830,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Before the flop, how often do pocket aces lose to pocket kings, approximately?',
       category: 'mindset',
       conceptTag: 'variance_winners_lose_short_term',
-      reviewLessonId: 'lesson-5-3-2',
+      reviewTopic: 'ups-and-downs',
       visual: {
         type: 'showdown',
         heroCards: ['As', 'Ah'],
@@ -3851,7 +3852,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'A player wins 3 sessions in a row (600 total hands) and declares themselves unbeatable; another loses 4 sessions in a row (800 hands) and thinks they forgot how to play. What are both players missing?',
       category: 'mindset',
       conceptTag: 'sample_size_reality',
-      reviewLessonId: 'lesson-5-3-2',
+      reviewTopic: 'ups-and-downs',
       visual: null,
       options: [
         { id: 'a', label: 'Winning three sessions proves a positive long-run rate' },
@@ -3868,7 +3869,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is "Results-Oriented Thinking," and why does it slow a beginner\'s improvement?',
       category: 'mindset',
       conceptTag: 'process_over_results',
-      reviewLessonId: 'lesson-5-3-3',
+      reviewTopic: 'review-the-decision',
       visual: null,
       options: [
         { id: 'a', label: 'Evaluating a choice against the range known at the time' },
@@ -3885,7 +3886,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You make a clearly bad river call with Bottom Pair against a tight Nit\'s all-in of twice the pot, and they show a rare bluff, so you win the pot. How should a player who grades decisions, not results, grade that hand?',
       category: 'mindset',
       conceptTag: 'grading_lucky_bad_plays',
-      reviewLessonId: 'lesson-5-3-3',
+      reviewTopic: 'review-the-decision',
       visual: null,
       options: [
         { id: 'a', label: 'Record the poor call despite the favorable result' },
@@ -3902,7 +3903,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You just won three huge pots in a row and feel invincible, so you start opening 73o from UTG and firing reckless bluffs "because you\'re playing with house chips." Which of the four kinds of tilt is this?',
       category: 'mindset',
       conceptTag: 'four_types_of_tilt_winner_tilt',
-      reviewLessonId: 'lesson-5-3-4',
+      reviewTopic: 'know-when-to-pause',
       visual: null,
       options: [
         { id: 'a', label: 'Loss-chasing tilt' },
@@ -3919,7 +3920,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What is a "Stop-Loss" rule, and why do winning players set one before sitting down to play?',
       category: 'mindset',
       conceptTag: 'stop_loss_rule_discipline',
-      reviewLessonId: 'lesson-5-3-4',
+      reviewTopic: 'know-when-to-pause',
       visual: null,
       options: [
         { id: 'a', label: 'A target that ends the session only after losses are recovered' },
@@ -3936,7 +3937,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'What belongs in a five-minute warm-up before you play your first hand?',
       category: 'mindset',
       conceptTag: 'five_minute_pro_warmup',
-      reviewLessonId: 'lesson-5-3-5',
+      reviewTopic: 'prepare-and-reflect',
       visual: null,
       options: [
         { id: 'a', label: 'Check your state, set a focus and agree on your limits' },
@@ -3953,7 +3954,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'During a long session, you realize you are rushing decisions, feeling irritated, and calling with weaker hands than usual. What is the best move you can make right now?',
       category: 'mindset',
       conceptTag: 'focus_check_and_quit_early',
-      reviewLessonId: 'lesson-5-3-5',
+      reviewTopic: 'prepare-and-reflect',
       visual: null,
       options: [
         { id: 'a', label: 'Increase stakes to make each decision feel important' },
@@ -3974,7 +3975,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which list best matches the hand checklist from Lesson 5.4.1 that you run on every hand?',
       category: 'mindset',
       conceptTag: 'one_page_abc_checklist',
-      reviewLessonId: 'lesson-5-4-1',
+      reviewTopic: 'hand-checklist',
       visual: null,
       options: [
         { id: 'a', label: 'Buy-in, dealer, last winner, current session profit' },
@@ -3991,7 +3992,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'When you apply the hand checklist at a typical low-stakes table, where do most of your long-term results come from?',
       category: 'mindset',
       conceptTag: 'abc_primary_profit_engine',
-      reviewLessonId: 'lesson-5-4-1',
+      reviewTopic: 'hand-checklist',
       visual: null,
       options: [
         { id: 'a', label: 'Avoid dominated hands, value-bet callers and respect big raises' },
@@ -4008,7 +4009,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You just finished an interesting live hand and want to record it quickly for review later without slowing down the table. What belongs in a 15-second hand note?',
       category: 'mindset',
       conceptTag: 'fifteen_second_hand_logging_format',
-      reviewLessonId: 'lesson-5-4-2',
+      reviewTopic: 'record-a-hand',
       visual: null,
       options: [
         { id: 'a', label: 'Stakes, original buy-in, room, dealer, final pot and payout' },
@@ -4025,7 +4026,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Which hands should you log first for review after a session?',
       category: 'mindset',
       conceptTag: 'which_hands_to_log',
-      reviewLessonId: 'lesson-5-4-2',
+      reviewTopic: 'record-a-hand',
       visual: null,
       options: [
         { id: 'a', label: 'Only the largest winning pot from each session' },
@@ -4042,7 +4043,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `Practice hand: You open BTN (100BB) with Ks Qs and BB (a loose Calling Station) calls. Flop is Kd 8c 3s (pot = 18). You bet 6 (1/3 pot), BB calls. Turn is 5d (pot = 30), BB checks. You bet 20 (2/3 pot), BB calls. River is 2h (pot = 70), BB checks. What is the best river play?`,
       category: 'postflop',
       conceptTag: 'capstone_hand_three_street_value',
-      reviewLessonId: 'lesson-5-4-3',
+      reviewTopic: 'five-common-decisions',
       visual: {
         type: 'board',
         heroCards: ['Ks', 'Qs'],
@@ -4066,7 +4067,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: `Practice hand: On the turn you hold Jh Th on 9h 4h 2c Ad (9 clean flush outs, ${pct(hitOnRiver(9), 1)} exact river chance). Pot is 80 and a tight opponent bets 80 (full pot -> ${pct(requiredEquity(80, 80), 1)} equity needed) with only 25 chips left behind (almost no implied odds). What is the disciplined play?`,
       category: 'math',
       conceptTag: 'capstone_hand_pot_odds_fold',
-      reviewLessonId: 'lesson-5-4-3',
+      reviewTopic: 'five-common-decisions',
       visual: {
         type: 'math',
         heroCards: ['Jh', 'Th'],
@@ -4089,7 +4090,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'In the course’s push-or-fold exercise, you have 14 BB first in from the cutoff with As 7d, a big blind ante and no payout pressure. Which first-in play fits that model?',
       category: 'tournaments',
       conceptTag: 'capstone_hand_mtt_shove',
-      reviewLessonId: 'lesson-5-4-4',
+      reviewTopic: 'five-new-situations',
       visual: {
         type: 'hand',
         heroCards: ['As', '7d'],
@@ -4111,7 +4112,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'Practice hand: You hold As Ad on a flop of Tc 8c 4d. A very tight, passive opponent check-calls your flop bet, and when the turn brings the 6c (completing both the club flush and a 9-7 straight), they suddenly check-raise you 3.5x all-in. What is the winning play?',
       category: 'postflop',
       conceptTag: 'capstone_hand_tough_laydown',
-      reviewLessonId: 'lesson-5-4-4',
+      reviewTopic: 'five-new-situations',
       visual: {
         type: 'board',
         heroCards: ['As', 'Ad'],
@@ -4133,7 +4134,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'You are planning your first real-money cash game. Which plan follows the graduation lesson?',
       category: 'mindset',
       conceptTag: 'graduation_pre_session_plan',
-      reviewLessonId: 'lesson-5-4-5',
+      reviewTopic: 'first-real-session',
       visual: null,
       options: [
         { id: 'a', label: 'Bring extra money so you can win back any early losses' },
@@ -4150,7 +4151,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       prompt: 'After your first real session you are down one buy-in, but you followed your plan and stopped at your limit. What is the best review?',
       category: 'mindset',
       conceptTag: 'graduation_post_session_review',
-      reviewLessonId: 'lesson-5-4-5',
+      reviewTopic: 'first-real-session',
       visual: null,
       options: [
         { id: 'a', label: 'Decide the plan failed because the session lost money' },
@@ -4175,7 +4176,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a 2/5 game, you buy in for 500 chips and win a 150-chip pot. How many Big Blinds (BB) is your new stack of 650 chips?',
       category: 'rules',
       conceptTag: 'stack_to_bb_conversion',
-      reviewLessonId: 'lesson-1-3-1',
+      reviewTopic: 'count-your-chips',
       visual: {
         type: 'chips',
         pot: 150,
@@ -4197,7 +4198,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Both players have an ace and a queen. The board is K♦ J♠ 10♦ 4♠ 2♣. What is their result at showdown?',
       category: 'hand_rankings',
       conceptTag: 'shared_best_five',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'showdown',
         heroCards: ['As', 'Qc'],
@@ -4219,7 +4220,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Player A holds 9d 9c and Player B holds Kh Qd on a board of Ks Kc 9h 4d 4s. Compare their two Full Houses carefully. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'full_house_trips_rank_decides',
-      reviewLessonId: 'lesson-1-2-2',
+      reviewTopic: 'stronger-hands',
       visual: {
         type: 'showdown',
         heroCards: ['9d', '9c'],
@@ -4242,7 +4243,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Player A holds 7h 6h and Player B holds Ah 2c on a board of Jh 9h 5h 3h Kd (four Hearts on the board). Who wins?',
       category: 'hand_rankings',
       conceptTag: 'one_card_flush_beats_two_card_flush',
-      reviewLessonId: 'lesson-1-2-3',
+      reviewTopic: 'best-five-cards',
       visual: {
         type: 'showdown',
         heroCards: ['7h', '6h'],
@@ -4265,7 +4266,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Player A holds Ac 7d and Player B holds As 4c on a board of Ah Kh Qs Js 9d. Who wins this showdown?',
       category: 'hand_rankings',
       conceptTag: 'board_kickers_force_split',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'showdown',
         heroCards: ['Ac', '7d'],
@@ -4288,7 +4289,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Player A holds 8s 7d and Player B holds Jc 3s on a board of 8d 7c Ts Th Ks. The board paired tens on the turn. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'partial_counterfeit_survival',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'showdown',
         heroCards: ['8s', '7d'],
@@ -4311,7 +4312,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a Holdem tournament, three players tie for 100 chips. The tied players occupy seat 2 (button), seat 4 (big blind) and seat 6 (cutoff). Which player receives the odd chip?',
       category: 'hand_rankings',
       conceptTag: 'three_way_odd_chip_rule',
-      reviewLessonId: 'lesson-1-2-4',
+      reviewTopic: 'break-a-tie',
       visual: {
         type: 'chips',
         pot: 100,
@@ -4332,7 +4333,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Which of these five-card combinations is not a legal Straight in Texas Holdem?',
       category: 'hand_rankings',
       conceptTag: 'illegal_wraparound_straight',
-      reviewLessonId: 'lesson-1-2-5',
+      reviewTopic: 'where-an-ace-fits',
       visual: null,
       options: [
         { id: 'a', label: 'A-2-3-4-5' },
@@ -4349,7 +4350,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a 1/2 game, Player A bets 12 on the turn, and Player B raises to 38 (a raise increment of 26). Player C wants to make a legal minimum re-raise. What exact total must Player C put in?',
       category: 'mechanics',
       conceptTag: 'turn_min_reraise_math',
-      reviewLessonId: 'lesson-1-3-3',
+      reviewTopic: 'size-a-legal-raise',
       visual: {
         type: 'chips',
         pot: 50,
@@ -4371,7 +4372,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Player A is all-in for 40 chips, Player B is all-in for 110 chips, and Player C calls 110 chips. At showdown, Player A has the best hand, Player C has the second-best hand, and Player B has the worst hand. Who wins the Main Pot (120) and the Side Pot (140)?',
       category: 'mechanics',
       conceptTag: 'side_pot_winner_assignment',
-      reviewLessonId: 'lesson-1-3-4',
+      reviewTopic: 'what-all-in-means',
       visual: {
         type: 'chips',
         pot: 260,
@@ -4392,7 +4393,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a 9-Max (full ring) hand, who acts first preflop, and who acts last preflop (with no extra blinds posted)?',
       category: 'position',
       conceptTag: 'preflop_first_and_last_actors',
-      reviewLessonId: 'lesson-1-4-1',
+      reviewTopic: 'find-your-seat',
       visual: {
         type: 'position',
         heroPosition: 'UTG',
@@ -4413,7 +4414,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Preflop, Small Blind raises and Big Blind calls (everyone else folded). Who acts first on the flop, turn, and river?',
       category: 'position',
       conceptTag: 'blind_vs_blind_postflop_order',
-      reviewLessonId: 'lesson-1-4-2',
+      reviewTopic: 'whose-turn-is-it',
       visual: {
         type: 'position',
         heroPosition: 'BB',
@@ -4434,7 +4435,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'After the preflop betting is complete, the two players left in the hand have 250 chips and 75 chips left behind. What is their effective stack on the flop?',
       category: 'mechanics',
       conceptTag: 'effective_stack_postflop',
-      reviewLessonId: 'lesson-1-3-4',
+      reviewTopic: 'what-all-in-means',
       visual: null,
       options: [
         { id: 'a', label: '75 chips' },
@@ -4451,7 +4452,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'How many total cards are burned by the dealer across a full Texas Holdem hand that reaches the river (assuming no misdeals)?',
       category: 'mechanics',
       conceptTag: 'total_burn_cards_in_hand',
-      reviewLessonId: 'lesson-1-1-4',
+      reviewTopic: 'follow-the-deal',
       visual: null,
       options: [
         { id: 'a', label: 'Two burn cards' },
@@ -4468,7 +4469,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Why is acting In Position (IP) worth so much over many hands?',
       category: 'position',
       conceptTag: 'ip_compound_advantage',
-      reviewLessonId: 'lesson-1-4-4',
+      reviewTopic: 'play-from-the-button',
       visual: null,
       options: [
         { id: 'a', label: 'You pay less to call a bet when last to act' },
@@ -4489,7 +4490,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a tournament with blinds of 2/5, UTG raises to 20. With no prior chips out you silently put out two 25-chips in one motion. What is your action?',
       category: 'tda_rules',
       conceptTag: 'multiple_chips_raise_rule',
-      reviewLessonId: 'lesson-2-2-1',
+      reviewTopic: 'call-with-one-chip',
       visual: {
         type: 'chips',
         pot: 27,
@@ -4510,7 +4511,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'On the river, an opponent bets 60. You silently toss a single 500-chip across the betting line, then two seconds later say, "Actually, I meant raise to 200!" What is the Floor ruling?',
       category: 'tda_rules',
       conceptTag: 'late_verbal_after_one_chip',
-      reviewLessonId: 'lesson-2-2-1',
+      reviewTopic: 'call-with-one-chip',
       visual: {
         type: 'chips',
         pot: 180,
@@ -4532,7 +4533,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Action is on you facing a 15-chip flop bet. You say "I raise to 45" clearly, then make two separate trips to your chip stack to push out 45 chips. Did you commit a String Bet?',
       category: 'tda_rules',
       conceptTag: 'verbal_declaration_prevents_string_bet',
-      reviewLessonId: 'lesson-2-2-2',
+      reviewTopic: 'bet-in-one-motion',
       visual: null,
       options: [
         { id: 'a', label: 'Yes. Each trip back to the stack is a new wager' },
@@ -4549,7 +4550,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You take a seat in an unfamiliar cardroom with a printed betting line. How should you determine whether chips moved forward are a binding bet?',
       category: 'tda_rules',
       conceptTag: 'forward_motion_betting_line',
-      reviewLessonId: 'lesson-2-2-3',
+      reviewTopic: 'say-what-you-mean',
       visual: null,
       options: [
         { id: 'a', label: 'Assume every room binds only chips released over the line' },
@@ -4566,7 +4567,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Three players remain and action is on Seat 5. Seat 6 announces "All-in!" out of turn. Seat 5 then decides to bet 40 chips, which changes the action. Under standard rules, what happens to Seat 6\'s out-of-turn all-in?',
       category: 'tda_rules',
       conceptTag: 'out_of_turn_action_changed',
-      reviewLessonId: 'lesson-2-2-4',
+      reviewTopic: 'protect-your-cards',
       visual: null,
       options: [
         { id: 'a', label: 'Seat 6\'s all-in stands regardless of Seat 5\'s bet' },
@@ -4583,7 +4584,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'At showdown on a checked-down river (nobody bet the river), three players remain: Small Blind, Hijack, and Button. Who is required to show their cards first?',
       category: 'tda_rules',
       conceptTag: 'checked_river_showdown_order',
-      reviewLessonId: 'lesson-2-2-5',
+      reviewTopic: 'show-for-the-pot',
       visual: {
         type: 'position',
         heroPosition: 'SB',
@@ -4604,7 +4605,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'When you are all-in and called in a live tournament (no betting left on the remaining streets), what must both players do with their hole cards?',
       category: 'tda_rules',
       conceptTag: 'tournament_allin_cards_up',
-      reviewLessonId: 'lesson-2-2-5',
+      reviewTopic: 'show-for-the-pot',
       visual: null,
       options: [
         { id: 'a', label: 'Table every live hand before the remaining runout' },
@@ -4621,7 +4622,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'During a tense three-way pot, you already folded preflop, and your neighbor leans over and silently shows you their live pocket Aces mid-hand. What should you do?',
       category: 'etiquette',
       conceptTag: 'protecting_one_player_to_a_hand',
-      reviewLessonId: 'lesson-2-3-1',
+      reviewTopic: 'let-each-player-decide',
       visual: null,
       options: [
         { id: 'a', label: 'Tell the others the neighbor probably has a strong hand' },
@@ -4638,7 +4639,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'After folding on the turn when your opponent bets big, you ask the dealer to flip over the next card off the deck "just to see if my flush would have hit." What is this called, and why should you skip it?',
       category: 'etiquette',
       conceptTag: 'avoiding_rabbit_hunting',
-      reviewLessonId: 'lesson-2-3-2',
+      reviewTopic: 'move-chips-clearly',
       visual: null,
       options: [
         { id: 'a', label: 'Running it twice, which changes the original result' },
@@ -4655,7 +4656,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'A player across the table repeatedly hides two green 25-chips behind their stack of 1-chips, then suddenly pulls them out when shoving all-in against you. What is this, and how should you handle it?',
       category: 'etiquette',
       conceptTag: 'hidden_big_chips_angle_shoot',
-      reviewLessonId: 'lesson-2-3-3',
+      reviewTopic: 'ask-for-a-ruling',
       visual: null,
       options: [
         { id: 'a', label: 'Ask the dealer to keep high-denomination chips visible' },
@@ -4672,7 +4673,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'What is a "Probe Bet" in poker lingo?',
       category: 'lingo',
       conceptTag: 'probe_bet_definition',
-      reviewLessonId: 'lesson-2-1-3',
+      reviewTopic: 'name-bets-after-the-flop',
       visual: null,
       options: [
         { id: 'a', label: 'A flop bet made by the original preflop raiser' },
@@ -4689,7 +4690,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In poker vocabulary, what does "Barrel" (e.g., "firing a second barrel" or "triple-barreling") mean?',
       category: 'lingo',
       conceptTag: 'barreling_definition',
-      reviewLessonId: 'lesson-2-1-3',
+      reviewTopic: 'name-bets-after-the-flop',
       visual: null,
       options: [
         { id: 'a', label: 'Raising twice within the same betting round' },
@@ -4706,7 +4707,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'At a live table, you look down at a mixed pile of chips in the middle: six green 25-chips, twelve red 5-chips, and ten white 1-chips. What is the exact pot total?',
       category: 'live_room',
       conceptTag: 'counting_mixed_live_pots',
-      reviewLessonId: 'lesson-2-4-3',
+      reviewTopic: 'stack-and-count-chips',
       visual: {
         type: 'chips',
         pot: 220,
@@ -4727,7 +4728,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a live cash game where players normally chop the blinds when it is folded to the small blind, you refuse to chop when you look down at pocket aces, then ask to chop the next time with 7-2 offsuit. Which policy should you follow instead?',
       category: 'live_room',
       conceptTag: 'chop_consistency_etiquette',
-      reviewLessonId: 'lesson-2-4-4',
+      reviewTopic: 'optional-rules',
       visual: null,
       options: [
         { id: 'a', label: 'Offer to chop only when both hands are below average' },
@@ -4744,7 +4745,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'A recreational player just made a wild call with bottom pair and beat your set of Kings with a lucky card, and is celebrating. What is the best reaction at the table?',
       category: 'etiquette',
       conceptTag: 'gracious_table_presence',
-      reviewLessonId: 'lesson-2-3-4',
+      reviewTopic: 'keep-the-game-moving',
       visual: null,
       options: [
         { id: 'a', label: 'Explain why calling was bad once the winner stacks the pot' },
@@ -4765,7 +4766,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'How many distinct starting hand classes appear on the 13x13 poker hand grid, and how many total exact 2-card combinations exist in a 52-card deck?',
       category: 'preflop',
       conceptTag: '169_classes_1326_combos',
-      reviewLessonId: 'lesson-3-1-1',
+      reviewTopic: 'read-a-starting-hand-chart',
       visual: {
         type: 'math',
         caption: '13x13 Starting Hand Matrix vs 52-choose-2 exact combinations',
@@ -4785,7 +4786,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `You hold As Kd on a flop of Ah 9c 4s. How many exact combinations of Pocket Aces (AA) and Pocket Nines (99) remain possible for your opponent?`,
       category: 'math',
       conceptTag: 'blocker_combo_counting',
-      reviewLessonId: 'lesson-3-1-1',
+      reviewTopic: 'read-a-starting-hand-chart',
       visual: {
         type: 'math',
         heroCards: ['As', 'Kd'],
@@ -4806,7 +4807,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Which of these four hands suffers most from Reverse Implied Odds (winning small pots when ahead, losing big pots when dominated)?',
       category: 'preflop',
       conceptTag: 'reverse_implied_odds_hand_selection',
-      reviewLessonId: 'lesson-3-1-4',
+      reviewTopic: 'second-best-pair',
       visual: null,
       options: [
         { id: 'a', label: 'As Ks' },
@@ -4823,7 +4824,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a 6-max cash game (100BB), action folds to you in the Cutoff (CO) with 6s 6d. What is the strongest standard play?',
       category: 'preflop',
       conceptTag: 'cutoff_open_medium_pair',
-      reviewLessonId: 'lesson-3-2-4',
+      reviewTopic: 'open-late-position',
       visual: {
         type: 'hand',
         heroCards: ['6s', '6d'],
@@ -4845,7 +4846,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a 1/2 cash game three players limp before you on the button with Ah Qc. Using exactly 3 BB plus 1 BB per limper, what is your total raise?',
       category: 'preflop',
       conceptTag: 'live_isolation_sizing_three_limpers',
-      reviewLessonId: 'lesson-3-2-5',
+      reviewTopic: 'opening-size',
       visual: {
         type: 'chips',
         heroCards: ['Ah', 'Qc'],
@@ -4869,7 +4870,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'UTG opens to 3BB at a 6-max table (100BB). You are in the Cutoff with As Js. Why can AJs continue here (call, or sometimes 3-bet) while AJo (offsuit) is much closer to a fold?',
       category: 'preflop',
       conceptTag: 'suited_vs_offsuit_facing_utg_open',
-      reviewLessonId: 'lesson-3-3-1',
+      reviewTopic: 'face-an-opening-raise',
       visual: {
         type: 'hand',
         heroCards: ['As', 'Js'],
@@ -4891,7 +4892,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Cutoff opens to 2.5BB, and you are on the Button with Ks Kd (100BB). What is the standard In-Position 3-bet sizing?',
       category: 'preflop',
       conceptTag: 'ip_three_bet_sizing',
-      reviewLessonId: 'lesson-3-3-2',
+      reviewTopic: 'understand-a-re-raise',
       visual: {
         type: 'hand',
         heroCards: ['Ks', 'Kd'],
@@ -4915,7 +4916,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'UTG opens to 3BB and Hijack calls 3BB. You are on the Button with Qh Qs (100BB). What should you do?',
       category: 'preflop',
       conceptTag: 'value_squeeze_with_qq_btn',
-      reviewLessonId: 'lesson-3-3-4',
+      reviewTopic: 'raise-after-raise-and-call',
       visual: {
         type: 'hand',
         heroCards: ['Qh', 'Qs'],
@@ -4937,7 +4938,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Button opens to 2.5BB and SB folds. You are in the Big Blind with 7c 5c (100BB). Why is calling here much better than calling from the Small Blind?',
       category: 'preflop',
       conceptTag: 'bb_vs_sb_defense_gap',
-      reviewLessonId: 'lesson-3-3-3',
+      reviewTopic: 'defend-the-big-blind',
       visual: {
         type: 'hand',
         heroCards: ['7c', '5c'],
@@ -4959,7 +4960,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You hold Ks Qd on a flop of Jh Td 4c (Open-Ended Straight Draw - any Ace or any 9 makes a straight, plus two overcards if clean). Counting only your straight outs, how many outs make a straight?',
       category: 'math',
       conceptTag: 'oesd_straight_out_count',
-      reviewLessonId: 'lesson-3-4-1',
+      reviewTopic: 'count-helpful-cards',
       visual: {
         type: 'board',
         heroCards: ['Ks', 'Qd'],
@@ -4980,7 +4981,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `You flop a big combo draw: Qh Jh on Th 9h 2c (9 heart flush outs + 6 non-heart straight outs: Kc, Kd, Ks, 8c, 8d, 8s = 15 clean outs). Why does the Rule of 4 (15 x 4 = ${pct(ruleOfFour(15), 0)}) slightly overestimate your true flop-to-river hit chance (${pct(hitByRiver(15), 1)})?`,
       category: 'math',
       conceptTag: 'combo_draw_15_outs_exact_vs_rule4',
-      reviewLessonId: 'lesson-3-4-2',
+      reviewTopic: 'estimate-a-draw',
       visual: {
         type: 'math',
         heroCards: ['Qh', 'Jh'],
@@ -5001,7 +5002,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `On the flop, you hold Ac Jd on Ks Qs 4c (a Gutshot straight draw needing only a Ten, and the Ts is a dirty out if your opponent has a spade flush draw). With 3 clean non-spade Tens left, what is your exact chance of hitting a clean Ten on the next card (the turn)?`,
       category: 'math',
       conceptTag: 'dirty_out_gutshot_turn_prob',
-      reviewLessonId: 'lesson-3-4-1',
+      reviewTopic: 'count-helpful-cards',
       visual: {
         type: 'math',
         heroCards: ['Ac', 'Jd'],
@@ -5022,7 +5023,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `The pot is 75 chips and your opponent bets 50 chips (2/3 pot). What exact minimum equity do you need for a call to break even?`,
       category: 'math',
       conceptTag: 'two_thirds_pot_odds_exact',
-      reviewLessonId: 'lesson-3-4-3',
+      reviewTopic: 'price-of-a-call',
       visual: {
         type: 'math',
         pot: 75,
@@ -5043,7 +5044,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `On the river, the pot is 100 chips and your opponent bets 1.5 times the pot (150 chips). What exact equity must your hand have to break even on a call?`,
       category: 'math',
       conceptTag: 'overbet_pot_odds_math',
-      reviewLessonId: 'lesson-3-4-3',
+      reviewTopic: 'price-of-a-call',
       visual: {
         type: 'math',
         pot: 100,
@@ -5064,7 +5065,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `You face a 50-chip river bet into a 100-chip pot (total 150 in the middle before you call). Suppose you estimate your hand wins 30% of the time. What is the Expected Value (EV) of calling?`,
       category: 'math',
       conceptTag: 'river_call_ev_positive',
-      reviewLessonId: 'lesson-3-4-4',
+      reviewTopic: 'beyond-one-result',
       visual: {
         type: 'math',
         pot: 100,
@@ -5085,7 +5086,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `On the turn you hold 8h 7h on 6c 5d 2s Kc (you have an open-ended straight draw, 8 clean outs -> about ${pct(hitOnRiver(8), 1)} exact on river). The pot is 40 and villain bets 40 (so 80 is in the middle before your call). Roughly how many extra river chips (Implied Odds) must you win when you hit to break even?`,
       category: 'math',
       conceptTag: 'implied_odds_turn_oesd',
-      reviewLessonId: 'lesson-3-4-4',
+      reviewTopic: 'beyond-one-result',
       visual: {
         type: 'math',
         heroCards: ['8h', '7h'],
@@ -5108,7 +5109,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: `You reach the flop 100BB deep in a pot raised once before the flop: flop pot is 7BB, effective stack behind is 97BB (SPR = ${num(stackToPot(97, 7), 1)}). How should high SPR (about 14) affect how loosely you commit 100BB with Top Pair Good Kicker?`,
       category: 'math',
       conceptTag: 'high_spr_one_pair_caution',
-      reviewLessonId: 'lesson-3-4-5',
+      reviewTopic: 'stacks-and-the-pot',
       visual: {
         type: 'math',
         pot: 7,
@@ -5128,7 +5129,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Why should you generally avoid flat-calling a 3BB Cutoff open from the Small Blind with ATo or KJo in a raked 100BB cash game?',
       category: 'preflop',
       conceptTag: 'sb_3bet_or_fold_discipline',
-      reviewLessonId: 'lesson-3-3-5',
+      reviewTopic: 'think-before-calling',
       visual: {
         type: 'position',
         heroPosition: 'SB',
@@ -5153,7 +5154,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You open Hijack with Ac Ts and BB calls. The flop is Ah Th 4d (Top Two Pair on a two-tone board). Which Hand Bucket are you in, and what is your primary objective?',
       category: 'postflop',
       conceptTag: 'bucket_one_top_two_pair',
-      reviewLessonId: 'lesson-4-1-1',
+      reviewTopic: 'what-the-flop-gave-you',
       visual: {
         type: 'board',
         heroCards: ['Ac', 'Ts'],
@@ -5176,7 +5177,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Which flop texture gives the Big Blind caller (vs a tight UTG raiser) the strongest Nut Advantage?',
       category: 'postflop',
       conceptTag: 'nut_advantage_comparison_boards',
-      reviewLessonId: 'lesson-4-1-4',
+      reviewTopic: 'strongest-possible-hand',
       visual: null,
       options: [
         { id: 'a', label: 'As Kc Qd' },
@@ -5193,7 +5194,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You open Button with Kc Jc and BB calls. The flop is Kd 6s 2h (dry rainbow) and BB checks. What C-bet sizing and frequency works best for your overall Button range here?',
       category: 'postflop',
       conceptTag: 'btn_vs_bb_dry_k_high_cbet',
-      reviewLessonId: 'lesson-4-2-2',
+      reviewTopic: 'small-flop-bet',
       visual: {
         type: 'board',
         heroCards: ['Kc', 'Jc'],
@@ -5216,7 +5217,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You open Cutoff with As Kd and BB calls. The flop is 9s 8s 7d (very wet, connected, two of one suit) and BB checks. Why should you check back AK here instead of making an automatic C-bet?',
       category: 'postflop',
       conceptTag: 'checking_ak_on_low_wet_board',
-      reviewLessonId: 'lesson-4-2-3',
+      reviewTopic: 'larger-bet',
       visual: {
         type: 'board',
         heroCards: ['As', 'Kd'],
@@ -5239,7 +5240,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You open Hijack with Ah Kd and three opponents call (Cutoff, Button, Big Blind - 4-way pot). The flop comes Ts 8h 6c. BB checks to you. What is the strongest play?',
       category: 'postflop',
       conceptTag: 'four_way_cbet_restraint',
-      reviewLessonId: 'lesson-4-2-5',
+      reviewTopic: 'several-opponents',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Kd'],
@@ -5262,7 +5263,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You open Button with Ad Qc and BB calls. Flop is Qs 9s 4d (wet two-tone). BB checks. What C-bet sizing best matches Top Pair Top Kicker on a wet board?',
       category: 'postflop',
       conceptTag: 'wet_board_tptk_larger_sizing',
-      reviewLessonId: 'lesson-4-2-3',
+      reviewTopic: 'larger-bet',
       visual: {
         type: 'board',
         heroCards: ['Ad', 'Qc'],
@@ -5285,7 +5286,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You flop Middle Set (8h 8c) on a flop of Jd 8d 4s in a 100BB pot raised once before the flop, against an opponent who loves calling. Why is fast-playing (betting or raising now) better than slow-playing?',
       category: 'postflop',
       conceptTag: 'fast_play_set_wet_board',
-      reviewLessonId: 'lesson-4-3-2',
+      reviewTopic: 'build-a-pot',
       visual: {
         type: 'board',
         heroCards: ['8h', '8c'],
@@ -5307,7 +5308,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You open Ah Th from the cutoff. On As 7d 3c the big blind calls your bet, then checks the 9s turn. You check back. On a 2d river they check again and will call a medium bet with weaker pairs. What do you do?',
       category: 'postflop',
       conceptTag: 'pot_control_turn_then_value_river',
-      reviewLessonId: 'lesson-4-3-4',
+      reviewTopic: 'medium-hand-control',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Th'],
@@ -5330,7 +5331,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'On a final river board of Ks Td 6c 3h 2s (no flush possible, and only 5-4 makes a straight), you hold Kh Jd (Top Pair Good Kicker). A standard opponent check-called flop and turn, then checks the river. Why is betting about half the pot better than checking back?',
       category: 'postflop',
       conceptTag: 'thin_river_value_kj_safe_runout',
-      reviewLessonId: 'lesson-4-3-3',
+      reviewTopic: 'small-river-value-bet',
       visual: {
         type: 'board',
         heroCards: ['Kh', 'Jd'],
@@ -5352,7 +5353,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You hold As Kd on a board of Kh 8c 4s 5d (Top Pair Top Kicker). You bet flop, a tight-passive opponent calls, you bet the 5d turn, and they suddenly check-raise you 3x. Applying the Baluga Theorem, what is the disciplined play?',
       category: 'postflop',
       conceptTag: 'baluga_theorem_exam_application',
-      reviewLessonId: 'lesson-4-3-5',
+      reviewTopic: 'big-raise-reconsider',
       visual: {
         type: 'board',
         heroCards: ['As', 'Kd'],
@@ -5374,7 +5375,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'On a flop of Td 7d 3c, you hold Ad 5d (Nut Flush Draw + Ace overcard) and face a small 1/3-pot flop C-bet from an aggressive opponent. Why is check-raising as a Semi-Bluff so strong here?',
       category: 'postflop',
       conceptTag: 'semi_bluff_check_raise_nfd',
-      reviewLessonId: 'lesson-4-4-2',
+      reviewTopic: 'bluff-with-a-draw',
       visual: {
         type: 'board',
         heroCards: ['Ad', '5d'],
@@ -5396,7 +5397,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You reach the river on Jc 9c 5d 2c 7s (three Clubs on board) with a missed hand and want to decide whether to bluff-shove. Between Ac 8h and As 8h, which hand is the much better river bluff?',
       category: 'postflop',
       conceptTag: 'ace_of_flush_suit_river_bluff',
-      reviewLessonId: 'lesson-4-4-3',
+      reviewTopic: 'bluff-candidate',
       visual: {
         type: 'board',
         heroCards: ['Ac', '8h'],
@@ -5418,7 +5419,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You missed your flush draw on the river, and your opponent is a known Calling Station who has called three big bets earlier today with third pair. Should you bluff the river because "you can\'t win by checking"?',
       category: 'postflop',
       conceptTag: 'never_bluff_stations_even_with_air',
-      reviewLessonId: 'lesson-4-4-4',
+      reviewTopic: 'who-to-bluff',
       visual: null,
       options: [
         { id: 'a', label: 'Give up against a player who seldom folds' },
@@ -5435,7 +5436,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You raised preflop, then bet 8s 5d 2c with Ah Qd and the big blind called. Compare a Kh turn with a 2h turn. Which is the more plausible card to barrel as a bluff against low pairs?',
       category: 'postflop',
       conceptTag: 'scare_card_vs_brick_turn_plan',
-      reviewLessonId: 'lesson-4-4-1',
+      reviewTopic: 'read-the-turn-card',
       visual: {
         type: 'board',
         heroCards: ['Ah', 'Qd'],
@@ -5457,7 +5458,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'On the river, the pot is 80 chips and you bluff 60 chips (three-quarters of the pot). How often must your opponent fold for the bluff to break even?',
       category: 'math',
       conceptTag: 'river_bluff_break_even_alpha',
-      reviewLessonId: 'lesson-4-4-5',
+      reviewTopic: 'decide-on-the-river',
       visual: {
         type: 'math',
         pot: 80,
@@ -5478,7 +5479,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'When you hold a "Bluff-Catcher" on the river (a one-pair hand that loses to all of the opponent\'s value bets and beats only their bluffs), which opponent trait should guide your call-or-fold decision most?',
       category: 'postflop',
       conceptTag: 'disciplined_river_bluff_catching',
-      reviewLessonId: 'lesson-4-4-5',
+      reviewTopic: 'decide-on-the-river',
       visual: null,
       options: [
         { id: 'a', label: 'How often this line contains a bluff relative to your price' },
@@ -5495,7 +5496,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You hold Kd Qd on a flop of Kc 9c 4c (monotone club flop, no club in your hand). Why should you prefer a smaller C-bet (about 25%-33% pot) or a check-back rather than betting 75% of the pot here?',
       category: 'postflop',
       conceptTag: 'monotone_flop_sizing_adjustment',
-      reviewLessonId: 'lesson-4-1-3',
+      reviewTopic: 'paired-and-single-suit-boards',
       visual: {
         type: 'board',
         heroCards: ['Kd', 'Qd'],
@@ -5517,7 +5518,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'After you check back 9h 9s on Qc 7d 2s, the big blind bets half pot on the 4h turn. This opponent often probes with lower pairs and missed overcards. Which response fits?',
       category: 'postflop',
       conceptTag: 'defending_protected_check_back_range',
-      reviewLessonId: 'lesson-4-2-4',
+      reviewTopic: 'check-behind',
       visual: {
         type: 'board',
         heroCards: ['9h', '9s'],
@@ -5540,7 +5541,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You hold Js Jd on As Kh 9c 5d 2s. Your opponent checks and will fold weaker hands and call with an ace or king. What should you do?',
       category: 'postflop',
       conceptTag: 'checking_back_medium_river_value',
-      reviewLessonId: 'lesson-4-2-1',
+      reviewTopic: 'bet-with-a-purpose',
       visual: {
         type: 'board',
         heroCards: ['Js', 'Jd'],
@@ -5562,7 +5563,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'What is the main advantage of making a "Street-By-Street Plan" before you put chips in on the flop?',
       category: 'postflop',
       conceptTag: 'street_by_street_planning',
-      reviewLessonId: 'lesson-4-1-5',
+      reviewTopic: 'groups-of-hands',
       visual: null,
       options: [
         { id: 'a', label: 'It fixes your bet size no matter which card falls' },
@@ -5583,7 +5584,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You spot a player who enters only about 11% of pots preflop and almost never raises postflop without two pair or better, yet folds constantly to late-position steals and flop C-bets. Which player type is this, and how should you adjust?',
       category: 'exploits',
       conceptTag: 'nit_profile_and_exploit',
-      reviewLessonId: 'lesson-5-1-3',
+      reviewTopic: 'selective-opponents',
       visual: null,
       options: [
         { id: 'a', label: 'A station: bluff frequently and avoid thin value' },
@@ -5600,7 +5601,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You are playing against a Loose-Passive Calling Station who calls down with any pair. You hold As Qs on Kc 9d 6s 2h 4c (a missed hand, Ace-high). Your opponent checks the river. What is the right adjustment?',
       category: 'exploits',
       conceptTag: 'check_back_ace_high_vs_station',
-      reviewLessonId: 'lesson-5-1-2',
+      reviewTopic: 'frequent-callers',
       visual: {
         type: 'board',
         heroCards: ['As', 'Qs'],
@@ -5622,7 +5623,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'A wild Maniac raises every button and fires 75% pot on almost every flop and turn. You defend BB with Ks Qd and flop Top Pair Good Kicker on Kh 7d 3c. What line wins the most chips from a Maniac?',
       category: 'exploits',
       conceptTag: 'trap_check_call_vs_maniac',
-      reviewLessonId: 'lesson-5-1-4',
+      reviewTopic: 'frequent-raisers',
       visual: {
         type: 'board',
         heroCards: ['Ks', 'Qd'],
@@ -5645,7 +5646,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You sit down at a 9-max live table and notice the seat immediately to your left is a tough aggressive LAG who 3-bets constantly, while the seat to your right is a quiet Nit. If a seat opens directly to the left of the LAG, why should you request a seat change?',
       category: 'exploits',
       conceptTag: 'seat_change_position_on_aggro',
-      reviewLessonId: 'lesson-5-1-5',
+      reviewTopic: 'comfortable-table',
       visual: null,
       options: [
         { id: 'a', label: 'The aggressive player will always post your small blind' },
@@ -5662,7 +5663,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a six-handed tournament push-or-fold exercise, you are first in from the hijack with 9 BB and As 5d. There is a big blind ante and no payout pressure. Which play fits?',
       category: 'tournaments',
       conceptTag: 'danger_zone_sub_10bb_shove',
-      reviewLessonId: 'lesson-5-2-3',
+      reviewTopic: 'short-stack',
       visual: {
         type: 'hand',
         heroCards: ['As', '5d'],
@@ -5684,7 +5685,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a tournament with about 22BB effective, why is a re-steal (moving all-in for 20-25BB over a loose 2.2BB late-position open) so effective?',
       category: 'tournaments',
       conceptTag: 'mtt_resteal_shove_leverage',
-      reviewLessonId: 'lesson-5-2-2',
+      reviewTopic: 'tournament-stack',
       visual: null,
       options: [
         { id: 'a', label: 'The opener must call because their first raise is in the pot' },
@@ -5701,7 +5702,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Four stacks are 45, 25, 22 and 8, with payouts of 50/30/20. Ignore blinds and antes. The 45-stack shoves on the 22-stack while the others fold. What win probability makes calling break even for the 22-stack under standard ICM?',
       category: 'tournaments',
       conceptTag: 'icm_facing_chipleader_shove_bubble',
-      reviewLessonId: 'lesson-5-2-4',
+      reviewTopic: 'money-bubble',
       visual: {
         type: 'math',
         caption: `Stacks [45, 25, 22, 8], Payouts [50, 30, 20]: You (22) vs Chip Leader (45) -> ICM Call Equity = ${pct(icmCallThreshold([45, 25, 22, 8], [50, 30, 20], 2, 0).icm, 1)}`,
@@ -5720,7 +5721,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'At a Final Table with 5 players left and huge pay jumps, a 5BB short stack is sitting in the Big Blind next hand. You hold a 24BB middle stack in the Cutoff with 8h 8c and the 60BB Chip Leader opens UTG. What does ICM suggest here?',
       category: 'tournaments',
       conceptTag: 'final_table_pay_jump_discipline',
-      reviewLessonId: 'lesson-5-2-5',
+      reviewTopic: 'final-table',
       visual: {
         type: 'hand',
         heroCards: ['8h', '8c'],
@@ -5742,7 +5743,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Your cash-game budget is set for 25 buy-ins at 1/2 (200 per buy-in = 5,000). After a run of bad luck, it drops to 3,600 (18 buy-ins at 1/2). What does good bankroll management call for?',
       category: 'mindset',
       conceptTag: 'moving_down_stakes_discipline',
-      reviewLessonId: 'lesson-5-3-1',
+      reviewTopic: 'play-budget',
       visual: null,
       options: [
         { id: 'a', label: 'Increase the buy-in to recover the missing seven buy-ins' },
@@ -5759,7 +5760,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Over a single 1,000-hand week, a strong winning player (one who truly wins about 6 big blinds per 100 hands) loses 4 buy-ins. Should they throw out their whole strategy and switch to limping every hand?',
       category: 'mindset',
       conceptTag: 'variance_vs_strategy_overhaul',
-      reviewLessonId: 'lesson-5-3-2',
+      reviewTopic: 'ups-and-downs',
       visual: null,
       options: [
         { id: 'a', label: 'Replace the strategy because four buy-ins proves a negative edge' },
@@ -5776,7 +5777,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You realize you made a careless preflop call that cost you half a buy-in, and now you feel furious at yourself, which tempts you to play loose on the next round to "fix your mistake." Which of the four kinds of tilt just hit you?',
       category: 'mindset',
       conceptTag: 'mistake_tilt_recognition',
-      reviewLessonId: 'lesson-5-3-4',
+      reviewTopic: 'know-when-to-pause',
       visual: null,
       options: [
         { id: 'a', label: 'Winner\'s tilt' },
@@ -5793,7 +5794,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'What is "Entitlement Tilt"?',
       category: 'mindset',
       conceptTag: 'entitlement_tilt_definition',
-      reviewLessonId: 'lesson-5-3-4',
+      reviewTopic: 'know-when-to-pause',
       visual: null,
       options: [
         { id: 'a', label: 'Playing too loose because the session is already profitable' },
@@ -5810,7 +5811,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'You do a five-minute review after playing. Which habit helps your poker improve fastest over 30 days?',
       category: 'mindset',
       conceptTag: 'post_session_review_loop',
-      reviewLessonId: 'lesson-5-3-5',
+      reviewTopic: 'prepare-and-reflect',
       visual: null,
       options: [
         { id: 'a', label: 'Review only losing hands and track the largest loss' },
@@ -5826,7 +5827,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In a 15-second hand note, why must you include the effective stack and both players\' seats?',
       category: 'mindset',
       conceptTag: 'hand_logging_essential_context',
-      reviewLessonId: 'lesson-5-4-2',
+      reviewTopic: 'record-a-hand',
       visual: null,
       options: [
         { id: 'a', label: 'Seat and depth change ranges, sizing and commitment' },
@@ -5843,7 +5844,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'When grading a finished hand using "Process Over Results," which outcome deserves the highest decision grade?',
       category: 'mindset',
       conceptTag: 'process_grade_over_outcome',
-      reviewLessonId: 'lesson-5-3-3',
+      reviewTopic: 'review-the-decision',
       visual: null,
       options: [
         { id: 'a', label: 'Win a pot after calling with insufficient equity' },
@@ -5860,7 +5861,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'Your poker budget for real-money cash games is 1,000, money you can afford to lose. Using the course’s buy-in guidelines, which game fits your first session?',
       category: 'mindset',
       conceptTag: 'graduation_stakes_from_budget',
-      reviewLessonId: 'lesson-5-4-5',
+      reviewTopic: 'first-real-session',
       visual: null,
       options: [
         { id: 'a', label: 'A game with a 50 buy-in, about 20 buy-ins of budget' },
@@ -5877,7 +5878,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       prompt: 'In your first real session, your focus is folding weak hands from early seats. You are first to act at a full table with Kc 9d. Which play fits your routine?',
       category: 'preflop',
       conceptTag: 'graduation_at_table_routine',
-      reviewLessonId: 'lesson-5-4-5',
+      reviewTopic: 'first-real-session',
       visual: {
         type: 'hand',
         heroCards: ['Kc', '9d'],
@@ -5906,7 +5907,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Showdown check: Player A holds Jc Td and Player B holds As 3c on a board of Qs Qh 9d 9c 2h. Who wins the pot?',
     category: 'hand_rankings',
     conceptTag: 'capstone_double_paired_kicker',
-    reviewLessonId: 'lesson-1-2-4',
+    reviewTopic: 'break-a-tie',
     visual: {
       type: 'showdown',
       heroCards: ['Jc', 'Td'],
@@ -5929,7 +5930,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'At showdown, Player A holds 4h 3h and Player B holds Ac 5d on a board of 2c 3s 4d 5h 6s (a 6-high Straight on the board). Who wins?',
     category: 'hand_rankings',
     conceptTag: 'capstone_board_straight_split',
-    reviewLessonId: 'lesson-1-2-3',
+    reviewTopic: 'best-five-cards',
     visual: {
       type: 'showdown',
       heroCards: ['4h', '3h'],
@@ -5952,7 +5953,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'In a 1/3 No-Limit Holdem game, Player A bets 15 on the flop and Player B raises to 55 (a raise increment of 40). What is the minimum legal re-raise total for Player C?',
     category: 'mechanics',
     conceptTag: 'capstone_min_reraise_rule',
-    reviewLessonId: 'lesson-1-3-3',
+    reviewTopic: 'size-a-legal-raise',
     visual: {
       type: 'chips',
       pot: 70,
@@ -5974,7 +5975,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'In a 6-max hand, Hijack opens, Cutoff calls, Button folds, Small Blind folds, and Big Blind calls. Who acts first on the flop, and who acts last (In Position)?',
     category: 'position',
     conceptTag: 'capstone_three_way_postflop_order',
-    reviewLessonId: 'lesson-1-4-2',
+    reviewTopic: 'whose-turn-is-it',
     visual: {
       type: 'position',
       heroPosition: 'CO',
@@ -5995,7 +5996,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Player A has 50 chips, Player B has 150 chips, and Player C has 300 chips. All three go all-in preflop. If Player A wins the showdown with Aces, Player B has Kings, and Player C has Queens, how many total chips does Player B win?',
     category: 'mechanics',
     conceptTag: 'capstone_side_pot_payout_math',
-    reviewLessonId: 'lesson-1-3-4',
+    reviewTopic: 'what-all-in-means',
     visual: {
       type: 'chips',
       pot: 350,
@@ -6018,7 +6019,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'In a tournament, you face 20 on the turn and silently put out a single 100-chip with no prior chips committed on this street. What is the ruling?',
     category: 'tda_rules',
     conceptTag: 'capstone_one_chip_call_ruling',
-    reviewLessonId: 'lesson-2-2-1',
+    reviewTopic: 'call-with-one-chip',
     visual: {
       type: 'chips',
       pot: 80,
@@ -6040,7 +6041,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Facing a 35-chip river bet, you announce "I call your 35... and raise 100!" Under standard live poker rules, what happens?',
     category: 'tda_rules',
     conceptTag: 'capstone_verbal_string_bet',
-    reviewLessonId: 'lesson-2-2-3',
+    reviewTopic: 'say-what-you-mean',
     visual: null,
     options: [
       { id: 'a', label: 'Raise to 100 total' },
@@ -6057,7 +6058,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'You call an opponent\'s river bet. They frown and say "You win, I only have Jack-high," keeping their cards face-down in their hand without pushing them into the muck. What must you do?',
     category: 'etiquette',
     conceptTag: 'capstone_showdown_angle_protection',
-    reviewLessonId: 'lesson-2-3-3',
+    reviewTopic: 'ask-for-a-ruling',
     visual: null,
     options: [
       { id: 'a', label: 'Muck at once because the spoken concession is binding' },
@@ -6074,7 +6075,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'At a cash game you sit two seats to the left of the Big Blind. Which choice avoids posting an extra blind before your regular turn?',
     category: 'live_room',
     conceptTag: 'capstone_wait_for_bb',
-    reviewLessonId: 'lesson-2-4-2',
+    reviewTopic: 'join-a-live-table',
     visual: null,
     options: [
       { id: 'a', label: 'Wait the two hands for your regularly scheduled big blind' },
@@ -6091,7 +6092,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Which combination of three habits makes you a respected, welcome regular at every live and Club Arena table?',
     category: 'etiquette',
     conceptTag: 'capstone_gold_standard_etiquette',
-    reviewLessonId: 'lesson-2-3-4',
+    reviewTopic: 'keep-the-game-moving',
     visual: null,
     options: [
       { id: 'a', label: 'Fold early, hide big chips and offer advice during play' },
@@ -6110,7 +6111,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'In a 6-max cash game (100BB), action folds to you on the Button with Ks 8s. What is the standard play, and how does it compare to holding Ks 8s Under The Gun (UTG) at a 9-max table?',
     category: 'preflop',
     conceptTag: 'capstone_positional_range_discipline',
-    reviewLessonId: 'lesson-3-2-4',
+    reviewTopic: 'open-late-position',
     visual: {
       type: 'hand',
       heroCards: ['Ks', '8s'],
@@ -6132,7 +6133,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'UTG opens to 3BB and Hijack flat-calls 3BB (100BB cash game). You are on the Button with Ah Kh. What is your strongest play?',
     category: 'preflop',
     conceptTag: 'capstone_btn_squeeze_aks',
-    reviewLessonId: 'lesson-3-3-4',
+    reviewTopic: 'raise-after-raise-and-call',
     visual: {
       type: 'hand',
       heroCards: ['Ah', 'Kh'],
@@ -6154,7 +6155,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: `On the turn (1 card left to come), you hold Ah 9h on Kh 7h 3d 2c (9 clean flush outs -> ${pct(hitOnRiver(9), 1)} exact river chance, about ${pct(ruleOfTwo(9), 0)} Rule of 2). The pot is 100 chips and your opponent bets 50 chips (half-pot -> ${pct(requiredEquity(50, 100), 0)} direct pot odds needed). If villain has 200 chips behind and loves paying off flushes, how do Pot Odds and Implied Odds combine here?`,
     category: 'math',
     conceptTag: 'capstone_pot_odds_plus_implied_odds',
-    reviewLessonId: 'lesson-3-4-4',
+    reviewTopic: 'beyond-one-result',
     visual: {
       type: 'math',
       heroCards: ['Ah', '9h'],
@@ -6177,7 +6178,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: `In a 3-bet pot, you reach the flop with 140 chips effective behind and a 40-chip pot (SPR = ${num(stackToPot(140, 40), 1)}). You hold Qh Qs on Td 6c 2h (Overpair on a dry flop). What does this low SPR tell you about commitment?`,
     category: 'math',
     conceptTag: 'capstone_low_spr_overpair_commit',
-    reviewLessonId: 'lesson-3-4-5',
+    reviewTopic: 'stacks-and-the-pot',
     visual: {
       type: 'math',
       heroCards: ['Qh', 'Qs'],
@@ -6199,7 +6200,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: `Facing a 2/3-pot river bet (60 into 90, total pot before call = 150), your bluff-catcher beats villain's bluffs and you estimate villain is bluffing 32% of the time. What is the EV of calling?`,
     category: 'math',
     conceptTag: 'capstone_river_ev_math',
-    reviewLessonId: 'lesson-3-4-4',
+    reviewTopic: 'beyond-one-result',
     visual: {
       type: 'math',
       pot: 90,
@@ -6222,7 +6223,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'You open CO with As Qd and BB calls. Flop is Ah 8d 3c (dry rainbow, where the CO has both the Range and the Nut Advantage) and BB checks. Compare a 33% pot C-bet vs a 100% pot C-bet for your CO range:',
     category: 'postflop',
     conceptTag: 'capstone_dry_ace_high_cbet_sizing',
-    reviewLessonId: 'lesson-4-2-2',
+    reviewTopic: 'small-flop-bet',
     visual: {
       type: 'board',
       heroCards: ['As', 'Qd'],
@@ -6245,7 +6246,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'You open BTN with Kh Th and BB calls. Flop is Ks 7c 4s (fairly dry, two spades). You bet flop, BB calls. Turn is 2d (brick), BB checks. With Top Pair Medium Kicker (KT), what is a good Pot Control plan for two bets of value?',
     category: 'postflop',
     conceptTag: 'capstone_two_street_pot_control',
-    reviewLessonId: 'lesson-4-3-4',
+    reviewTopic: 'medium-hand-control',
     visual: {
       type: 'board',
       heroCards: ['Kh', 'Th'],
@@ -6268,7 +6269,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'You hold Kd Qd on a flop of Qs 9s 4d. You bet flop and a tight-passive opponent calls. Turn is the 9h (board pairs Nines: Qs 9s 4d 9h). You bet half-pot and the tight-passive player suddenly check-raises you 3.5x. What is the winning play?',
     category: 'postflop',
     conceptTag: 'capstone_baluga_winning_fold',
-    reviewLessonId: 'lesson-4-3-5',
+    reviewTopic: 'big-raise-reconsider',
     visual: {
       type: 'board',
       heroCards: ['Kd', 'Qd'],
@@ -6290,7 +6291,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'On Js 8s 3d you hold Ts 9s and face a bet of two-thirds pot. What can raising as a semi-bluff achieve that calling alone cannot?',
     category: 'postflop',
     conceptTag: 'capstone_combo_draw_semi_bluff',
-    reviewLessonId: 'lesson-4-4-2',
+    reviewTopic: 'bluff-with-a-draw',
     visual: {
       type: 'board',
       heroCards: ['Ts', '9s'],
@@ -6311,7 +6312,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'You reach the river on Qd Td 6c 2d 8s (three Diamonds on board) with a missed hand after betting the flop and turn. Which hand is your best candidate for a river bluff, and against which opponent?',
     category: 'postflop',
     conceptTag: 'capstone_river_blocker_bluff_selection',
-    reviewLessonId: 'lesson-4-4-3',
+    reviewTopic: 'bluff-candidate',
     visual: {
       type: 'board',
       heroCards: ['Ad', 'Jc'],
@@ -6335,7 +6336,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Match each low-stakes player type to the main adjustment against it:',
     category: 'exploits',
     conceptTag: 'capstone_archetype_exploit_mastery',
-    reviewLessonId: 'lesson-5-1-2',
+    reviewTopic: 'frequent-callers',
     visual: null,
     options: [
       { id: 'a', label: 'Value-bet stations, steal from nits, bluff-catch maniacs' },
@@ -6351,7 +6352,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'In a tournament with 12BB (big blind ante in play) and no payout pressure, action folds to you on the Button with Qs 9s. What is the best play, and how would it change if you were a 25BB medium stack facing the Chip Leader\'s shove on a 4-left Money Bubble while a 3BB short stack is still in?',
     category: 'tournaments',
     conceptTag: 'capstone_push_fold_vs_icm_bubble',
-    reviewLessonId: 'lesson-5-2-4',
+    reviewTopic: 'money-bubble',
     visual: {
       type: 'hand',
       heroCards: ['Qs', '9s'],
@@ -6373,7 +6374,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'During a session, your Pocket Aces lose to Pocket Jacks all-in preflop, and 10 minutes later your Nut Flush loses to a Full House made on the turn and river. You feel your pulse rising and catch yourself eyeing a weak hand (K7o UTG) to "win your chips back." What should you do?',
     category: 'mindset',
     conceptTag: 'capstone_tilt_proof_protocol',
-    reviewLessonId: 'lesson-5-3-4',
+    reviewTopic: 'know-when-to-pause',
     visual: null,
     options: [
       { id: 'a', label: 'Limp K7o to recover the loss in a smaller pot' },
@@ -6390,7 +6391,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Which set of details makes a quick hand log suitable for reconstructing a difficult river decision?',
     category: 'mindset',
     conceptTag: 'capstone_fifteen_second_hand_log',
-    reviewLessonId: 'lesson-5-4-2',
+    reviewTopic: 'record-a-hand',
     visual: null,
     options: [
       { id: 'a', label: 'Stakes/stacks, seats, cards, full board, bet sizes and read' },
@@ -6407,7 +6408,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     prompt: 'Final Graduation Check: Which set of habits best describes a well-run first real session?',
     category: 'mindset',
     conceptTag: 'capstone_graduation_session_habits',
-    reviewLessonId: 'lesson-5-4-5',
+    reviewTopic: 'first-real-session',
     visual: null,
     options: [
       { id: 'a', label: 'Set budget and limits, run the checklist, review decisions' },
@@ -6435,6 +6436,10 @@ export const ALL_ACADEMY_QUESTIONS = Object.freeze([
 export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-09-v3';
 
 for (const question of ALL_ACADEMY_QUESTIONS) {
+  // Questions name the lesson they review by topic; the slot id comes from
+  // lessonRegistry.mjs, so a reorder moves the review link with its lesson.
+  // reviewLessonId is derived and is not part of the version digest below.
+  if (question.reviewTopic) question.reviewLessonId = requireLessonIdForTopic(question.reviewTopic);
   // This public digest deliberately excludes the key and solution. A client cannot
   // determine a four-choice key by trying four hashes against the published ID.
   const content = [ACADEMY_QUESTION_BANK_VERSION, question.id, question.prompt, question.options];

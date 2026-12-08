@@ -2,10 +2,10 @@
   {
     "slug": "deal-to-pot",
     "title": "One Hand From Deal To Pot",
-    "lessons": [
-      "lesson-1-1-2",
-      "lesson-1-1-3",
-      "lesson-1-1-4"
+    "topics": [
+      "how-a-hand-is-won",
+      "find-button-and-blinds",
+      "follow-the-deal"
     ],
     "seconds": 51,
     "transcript": [
@@ -26,11 +26,11 @@
   {
     "slug": "your-turn",
     "title": "Your Turn And Your Price",
-    "lessons": [
-      "lesson-1-1-5",
-      "lesson-1-3-3",
-      "lesson-1-4-2",
-      "lesson-3-3-3"
+    "topics": [
+      "the-five-actions",
+      "size-a-legal-raise",
+      "whose-turn-is-it",
+      "defend-the-big-blind"
     ],
     "seconds": 39,
     "transcript": [
@@ -49,9 +49,9 @@
   {
     "slug": "best-five",
     "title": "Which Five Cards Win?",
-    "lessons": [
-      "lesson-1-2-3",
-      "lesson-1-2-4"
+    "topics": [
+      "best-five-cards",
+      "break-a-tie"
     ],
     "seconds": 50,
     "transcript": [
@@ -70,9 +70,9 @@
   {
     "slug": "poker-formats-and-goals",
     "title": "Cash Tables, Tournaments, And Good Decisions",
-    "lessons": [
-      "lesson-1-3-5",
-      "lesson-1-3-2"
+    "topics": [
+      "choose-a-game-format",
+      "read-a-stack"
     ],
     "seconds": 30,
     "transcript": [
@@ -87,9 +87,9 @@
   {
     "slug": "chips-and-side-pots",
     "title": "Count Chips And Build A Side Pot",
-    "lessons": [
-      "lesson-1-3-1",
-      "lesson-1-3-4"
+    "topics": [
+      "count-your-chips",
+      "what-all-in-means"
     ],
     "seconds": 26,
     "transcript": [
@@ -105,11 +105,11 @@
   {
     "slug": "hand-rankings-ladder",
     "title": "The Ten Poker Hands And Counterfeit Boards",
-    "lessons": [
-      "lesson-1-1-1",
-      "lesson-1-2-1",
-      "lesson-1-2-2",
-      "lesson-1-2-5"
+    "topics": [
+      "meet-the-cards",
+      "spot-a-pair",
+      "stronger-hands",
+      "where-an-ace-fits"
     ],
     "seconds": 27,
     "transcript": [
@@ -124,11 +124,11 @@
   {
     "slug": "six-max-positions",
     "title": "Six Seats And The Power Of Acting Last",
-    "lessons": [
-      "lesson-1-4-1",
-      "lesson-1-4-3",
-      "lesson-1-4-4",
-      "lesson-1-4-5"
+    "topics": [
+      "find-your-seat",
+      "why-acting-last-helps",
+      "play-from-the-button",
+      "hands-by-position"
     ],
     "seconds": 28,
     "transcript": [
@@ -143,12 +143,12 @@
   {
     "slug": "table-talk-decoded",
     "title": "Plain-English Table Talk From Deal To River",
-    "lessons": [
-      "lesson-2-1-1",
-      "lesson-2-1-2",
-      "lesson-2-1-3",
-      "lesson-2-1-4",
-      "lesson-2-1-5"
+    "topics": [
+      "read-a-hand-name",
+      "name-the-first-bets",
+      "name-bets-after-the-flop",
+      "describe-the-board",
+      "table-talk"
     ],
     "seconds": 27,
     "transcript": [
@@ -163,16 +163,16 @@
   {
     "slug": "first-live-table",
     "title": "Your First Live Table",
-    "lessons": [
-      "lesson-2-2-1",
-      "lesson-2-2-2",
-      "lesson-2-2-3",
-      "lesson-2-2-4",
-      "lesson-2-2-5",
-      "lesson-2-3-2",
-      "lesson-2-4-1",
-      "lesson-2-4-2",
-      "lesson-2-4-5"
+    "topics": [
+      "call-with-one-chip",
+      "bet-in-one-motion",
+      "say-what-you-mean",
+      "protect-your-cards",
+      "show-for-the-pot",
+      "move-chips-clearly",
+      "before-your-first-visit",
+      "join-a-live-table",
+      "rehearse-first-session"
     ],
     "seconds": 28,
     "transcript": [
@@ -187,13 +187,13 @@
   {
     "slug": "etiquette-and-floor-safety",
     "title": "Clean Etiquette, Straddles, And Calling The Floor",
-    "lessons": [
-      "lesson-2-3-1",
-      "lesson-2-3-3",
-      "lesson-2-3-4",
-      "lesson-2-3-5",
-      "lesson-2-4-3",
-      "lesson-2-4-4"
+    "topics": [
+      "let-each-player-decide",
+      "ask-for-a-ruling",
+      "keep-the-game-moving",
+      "take-your-seat-online",
+      "stack-and-count-chips",
+      "optional-rules"
     ],
     "seconds": 27,
     "transcript": [
@@ -208,12 +208,12 @@
   {
     "slug": "price-a-draw",
     "title": "Price A Draw On The Turn",
-    "lessons": [
-      "lesson-3-1-5",
-      "lesson-3-4-1",
-      "lesson-3-4-2",
-      "lesson-3-4-3",
-      "lesson-3-4-4"
+    "topics": [
+      "fold-and-wait",
+      "count-helpful-cards",
+      "estimate-a-draw",
+      "price-of-a-call",
+      "beyond-one-result"
     ],
     "seconds": 28,
     "transcript": [
@@ -229,11 +229,11 @@
   {
     "slug": "starting-hand-chart-and-dominance",
     "title": "Reading The 13x13 Chart & Avoiding Dominated Traps",
-    "lessons": [
-      "lesson-3-1-1",
-      "lesson-3-1-2",
-      "lesson-3-1-3",
-      "lesson-3-1-4"
+    "topics": [
+      "read-a-starting-hand-chart",
+      "compare-starting-hands",
+      "connected-cards",
+      "second-best-pair"
     ],
     "seconds": 26,
     "transcript": [
@@ -248,12 +248,12 @@
   {
     "slug": "open-raising-by-position",
     "title": "First In: Expanding Ranges From UTG To Button",
-    "lessons": [
-      "lesson-3-2-1",
-      "lesson-3-2-2",
-      "lesson-3-2-3",
-      "lesson-3-2-4",
-      "lesson-3-2-5"
+    "topics": [
+      "be-first-to-raise",
+      "open-early-position",
+      "open-middle-position",
+      "open-late-position",
+      "opening-size"
     ],
     "seconds": 29,
     "transcript": [
@@ -268,11 +268,11 @@
   {
     "slug": "facing-raises-3bets-and-squeezes",
     "title": "Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze",
-    "lessons": [
-      "lesson-3-3-1",
-      "lesson-3-3-2",
-      "lesson-3-3-4",
-      "lesson-3-3-5"
+    "topics": [
+      "face-an-opening-raise",
+      "understand-a-re-raise",
+      "raise-after-raise-and-call",
+      "think-before-calling"
     ],
     "seconds": 27,
     "transcript": [
@@ -289,8 +289,8 @@
   {
     "slug": "stack-to-pot-ratio-commitment",
     "title": "Stack-To-Pot Ratio (SPR): When One Pair Is Committed",
-    "lessons": [
-      "lesson-3-4-5"
+    "topics": [
+      "stacks-and-the-pot"
     ],
     "seconds": 22,
     "transcript": [
@@ -305,12 +305,12 @@
   {
     "slug": "flop-textures-and-range-advantage",
     "title": "Dry Vs Wet Flops, Range Advantage & Hand Buckets",
-    "lessons": [
-      "lesson-4-1-1",
-      "lesson-4-1-2",
-      "lesson-4-1-3",
-      "lesson-4-1-4",
-      "lesson-4-1-5"
+    "topics": [
+      "what-the-flop-gave-you",
+      "read-the-flop",
+      "paired-and-single-suit-boards",
+      "strongest-possible-hand",
+      "groups-of-hands"
     ],
     "seconds": 31,
     "transcript": [
@@ -326,12 +326,12 @@
   {
     "slug": "continuation-betting-and-multiway",
     "title": "Continuation Betting: Small Range Bets, Big Polar Bets & Multiway",
-    "lessons": [
-      "lesson-4-3-1",
-      "lesson-4-2-2",
-      "lesson-4-2-3",
-      "lesson-4-2-4",
-      "lesson-4-2-5"
+    "topics": [
+      "bet-again",
+      "small-flop-bet",
+      "larger-bet",
+      "check-behind",
+      "several-opponents"
     ],
     "seconds": 27,
     "transcript": [
@@ -346,12 +346,12 @@
   {
     "slug": "value-betting-pot-control-and-raises",
     "title": "Every Bet Needs A Job: Value, Pot Control & Facing Raises",
-    "lessons": [
-      "lesson-4-2-1",
-      "lesson-4-3-2",
-      "lesson-4-3-3",
-      "lesson-4-3-4",
-      "lesson-4-3-5"
+    "topics": [
+      "bet-with-a-purpose",
+      "build-a-pot",
+      "small-river-value-bet",
+      "medium-hand-control",
+      "big-raise-reconsider"
     ],
     "seconds": 30,
     "transcript": [
@@ -366,12 +366,12 @@
   {
     "slug": "semi-bluffs-blockers-and-river-reads",
     "title": "Semi-Bluffs, Blockers, Turn Shifts & River Verdicts",
-    "lessons": [
-      "lesson-4-4-2",
-      "lesson-4-4-3",
-      "lesson-4-4-4",
-      "lesson-4-4-1",
-      "lesson-4-4-5"
+    "topics": [
+      "bluff-with-a-draw",
+      "bluff-candidate",
+      "who-to-bluff",
+      "read-the-turn-card",
+      "decide-on-the-river"
     ],
     "seconds": 26,
     "transcript": [
@@ -386,12 +386,12 @@
   {
     "slug": "player-archetypes-and-exploits",
     "title": "Spotting Player Types & Adjusting Cleanly",
-    "lessons": [
-      "lesson-5-1-1",
-      "lesson-5-1-2",
-      "lesson-5-1-3",
-      "lesson-5-1-4",
-      "lesson-5-1-5"
+    "topics": [
+      "playing-patterns",
+      "frequent-callers",
+      "selective-opponents",
+      "frequent-raisers",
+      "comfortable-table"
     ],
     "seconds": 29,
     "transcript": [
@@ -407,10 +407,10 @@
   {
     "slug": "tournament-stacks-and-push-fold",
     "title": "Tournament Stacks In Big Blinds & Sub-15 BB Push/Fold",
-    "lessons": [
-      "lesson-5-2-1",
-      "lesson-5-2-2",
-      "lesson-5-2-3"
+    "topics": [
+      "cash-games-and-tournaments",
+      "tournament-stack",
+      "short-stack"
     ],
     "seconds": 21,
     "transcript": [
@@ -424,9 +424,9 @@
   {
     "slug": "icm-money-bubble-and-final-tables",
     "title": "ICM Survival: Crushing The Money Bubble & Final Tables",
-    "lessons": [
-      "lesson-5-2-4",
-      "lesson-5-2-5"
+    "topics": [
+      "money-bubble",
+      "final-table"
     ],
     "seconds": 21,
     "transcript": [
@@ -440,10 +440,10 @@
   {
     "slug": "play-budget-variance-and-ev-review",
     "title": "Play-Stack Discipline, Variance Curves & Decision-First Review",
-    "lessons": [
-      "lesson-5-3-1",
-      "lesson-5-3-2",
-      "lesson-5-3-3"
+    "topics": [
+      "play-budget",
+      "ups-and-downs",
+      "review-the-decision"
     ],
     "seconds": 18,
     "transcript": [
@@ -457,9 +457,9 @@
   {
     "slug": "tilt-reset-and-session-ritual",
     "title": "Spotting Tilt Early, Pause Controls & Responsible Play",
-    "lessons": [
-      "lesson-5-3-4",
-      "lesson-5-3-5"
+    "topics": [
+      "know-when-to-pause",
+      "prepare-and-reflect"
     ],
     "seconds": 27,
     "transcript": [
@@ -473,10 +473,10 @@
   {
     "slug": "four-step-hand-checklist-and-logging",
     "title": "The 4-Step Decision Checklist & 15-Second Hand Logging",
-    "lessons": [
-      "lesson-5-4-1",
-      "lesson-5-4-2",
-      "lesson-5-4-5"
+    "topics": [
+      "hand-checklist",
+      "record-a-hand",
+      "first-real-session"
     ],
     "seconds": 23,
     "transcript": [
@@ -490,9 +490,9 @@
   {
     "slug": "ten-graduation-spot-rehearsals",
     "title": "Final Rehearsal: Five Common Spots & Five Tough Variations",
-    "lessons": [
-      "lesson-5-4-3",
-      "lesson-5-4-4"
+    "topics": [
+      "five-common-decisions",
+      "five-new-situations"
     ],
     "seconds": 23,
     "transcript": [

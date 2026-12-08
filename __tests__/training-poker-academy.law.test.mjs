@@ -41,6 +41,8 @@ import {
 } from '../src/content/academy/curriculum.js';
 import { ALL_LESSON_CONTENT, getLessonContent } from '../src/content/academy/lessonsIndex.js';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
+import { withClipLessonIds } from '../src/content/academy/lessonVideoLessons.mjs';
+import { PRACTICE_TOOLS_BY_TOPIC, practiceToolsForLesson } from '../src/components/training/academy/lessonPracticeTools.mjs';
 import { ACADEMY_LINGO, LINGO_CATEGORIES, getLingoBySlug, getLingoByTerm } from '../src/content/academy/lingo.js';
 import {
   ALL_ACADEMY_QUESTIONS,
@@ -314,8 +316,9 @@ test('the reader opens directly on teaching and keeps lesson-specific practice a
   assert.match(canvas, /practiceToolsOpen &&[\s\S]*?<AcademyBeginnerPractice/);
   assert.match(canvas, /<AcademyWorkedExample\b/);
   assert.doesNotMatch(canvas, /<summary>Optional: Read The Full Lesson|aria-label="Lesson Steps"/);
-  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-3-1', 'lesson-1-3-5', 'lesson-1-3-2']) {
-    assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
+  // Sequences are keyed by lesson topic (lessonRegistry.mjs).
+  for (const topic of ['meet-the-cards', 'how-a-hand-is-won', 'count-your-chips', 'choose-a-game-format', 'read-a-stack']) {
+    assert.ok(practice.includes(`'${topic}': {`), `${topic} needs its own focused practice sequence`);
   }
   assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
   assert.match(practice, /Practice Complete/);
@@ -1069,8 +1072,16 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
     assert.match(finalWidgets, new RegExp(`export function ${name}`), `missing ${name} export`);
     assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
   }
-  for (const prefix of ['lesson-1-1-', 'lesson-2-1-', 'lesson-2-3-', 'lesson-3-3-']) {
-    assert.match(canvas, new RegExp(prefix), `LessonCanvas must wire sandbox for ${prefix}`);
+  // Sandboxes are chosen per lesson topic (lessonPracticeTools.mjs), so the
+  // wiring is checked on the canvas condition and on the course that teaches it.
+  for (const [courseId, tool, name] of [
+    ['course-1-1', 'deck-and-chips', 'InlineDeckAndChipsExplorer'],
+    ['course-2-1', 'table-talk', 'InlineTableTalkTranslator'],
+    ['course-2-3', 'etiquette', 'InlineEtiquetteMeter'],
+    ['course-3-3', 'facing-raise', 'InlineFacingRaiseMatrix'],
+  ]) {
+    assert.match(canvas, new RegExp(`practiceTools\\.has\\('${tool}'\\) && \\([\\s\\S]*?<${name}`), `LessonCanvas must wire ${name}`);
+    assert.ok(ALL_LESSONS.some((l) => l.courseId === courseId && practiceToolsForLesson(l.id).has(tool)), `LessonCanvas must wire sandbox for ${courseId}`);
   }
   assert.match(canvas, /hydrateAcademyStudyNotes/);
   assert.match(canvas, /persistAcademyStudyNotes/);
@@ -1506,8 +1517,10 @@ test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, Lesson
 
   // 3. LessonCanvas course/lesson alignment, speech sequence guard & note deletion sync
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
-  assert.match(canvas, /lesson-5-3-4[\s\S]*InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to lesson-5-3-4 (Tilt & Stop-Losses)');
-  assert.match(canvas, /lesson-2-4-1[\s\S]*variant="plo"/, 'PLO sandbox must be scoped to lesson-2-4-1, where Omaha is taught');
+  assert.match(canvas, /practiceTools\.has\('tilt-reset'\) && \([\s\S]*?InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to the tilt-reset tool');
+  assert.deepEqual(Object.keys(PRACTICE_TOOLS_BY_TOPIC).filter((t) => PRACTICE_TOOLS_BY_TOPIC[t].includes('tilt-reset')), ['know-when-to-pause'], 'InlineTiltResetTimer must be wired to the pause lesson (Tilt & Stop-Losses)');
+  assert.match(canvas, /practiceTools\.has\('plo'\) && \([\s\S]*?variant="plo"/, 'PLO sandbox must be wired to the plo tool');
+  assert.deepEqual(Object.keys(PRACTICE_TOOLS_BY_TOPIC).filter((t) => PRACTICE_TOOLS_BY_TOPIC[t].includes('plo')), ['before-your-first-visit'], 'PLO sandbox must be scoped to the first-visit lesson, where Omaha is taught');
   assert.doesNotMatch(canvas, /href=["']\/hub\/club-arena/, 'lessons keep table practice inside the course');
   assert.match(canvas, /speechSeqRef/, 'LessonCanvas must guard Web Speech speed toggle with speechSeqRef');
 
@@ -1909,7 +1922,8 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
 });
 
 test('all 52 Club Arena Academy clips (26 worked-example clips covering 100/100 lessons + 26 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
-  const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
+  // Clips name lessons by topic; withClipLessonIds resolves them to slot ids.
+  const clips = withClipLessonIds(JSON.parse(read('src/content/academy/lessonVideos.json')));
   const bonusClips = JSON.parse(read('src/content/academy/academyBonusVideos.json'));
   const seenLessons = new Set();
   const seenSlugs = new Set();

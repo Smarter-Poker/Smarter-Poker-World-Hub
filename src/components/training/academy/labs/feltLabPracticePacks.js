@@ -23,6 +23,8 @@
  * ===========================================================================
  */
 
+import { bySlotId } from '../../../../content/academy/lessonRegistry.mjs';
+
 export const PACK_STREET_ORDER = ['preflop', 'flop', 'turn', 'river'];
 
 const SIX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
@@ -2051,28 +2053,32 @@ export function getPracticePackHands(packId, startHandId = null) {
 // LESSON ?spot=<lessonId> -> PACK + HAND
 // ============================================================================
 
-export const LESSON_SPOT_MAP = Object.freeze({
-  'lesson-1-4-1': { packId: 'nine-max', handId: 'nm-1', note: 'See all nine seats and practice folding from the first seat.' },
-  'lesson-1-4-4': { packId: 'nine-max', handId: 'nm-3', note: 'Play the button when everyone folds to you.' },
-  'lesson-2-1-2': { packId: 'multiway', handId: 'mw-1', note: 'See the blinds and a limp, then choose your first bet.' },
-  'lesson-2-2-1': { packId: 'live-rules', handId: 'lr-1', note: 'Practice announcing a raise first so one large chip is never ruled a call.' },
-  'lesson-2-2-2': { packId: 'live-rules', handId: 'lr-2', note: 'State one clear raise total on the flop instead of reaching back for a second stack.' },
-  'lesson-2-2-3': { packId: 'live-rules', handId: 'lr-3', note: 'See how a short all-in below the minimum raise affects your legal options.' },
-  'lesson-2-3-1': { packId: 'live-rules', handId: 'lr-4', note: 'Wait for every player ahead to finish acting, then raise from the button.' },
-  'lesson-2-3-3': { packId: 'live-rules', handId: 'lr-5', note: 'Keep your cards protected under a chip and never fold to table talk.' },
-  'lesson-2-4-3': { packId: 'live-rules', handId: 'lr-6', note: 'Track the pot street by street and table both cards face up at showdown.' },
-  'lesson-2-4-4': { packId: 'multiway', handId: 'mw-3', note: 'Play a pot with a straddle, an optional extra blind.' },
-  'lesson-2-4-1': { packId: 'plo', handId: 'plo-1', note: 'Check the game first: in Omaha you use exactly two of your cards.' },
-  'lesson-3-1-4': { packId: 'nine-max', handId: 'nm-6', note: 'Practice letting go when one pair is second best.' },
-  'lesson-3-2-1': { packId: 'nine-max', handId: 'nm-2', note: 'Be the first player to raise with a strong pair.' },
-  'lesson-3-4-1': { packId: 'nine-max', handId: 'nm-5', note: 'Count the cards that help you and compare them with the price.' },
-  'lesson-3-4-4': { packId: 'nine-max', handId: 'nm-4', note: 'Call cheaply with a small pair and look for three of a kind.' },
-  'lesson-4-2-5': { packId: 'multiway', handId: 'mw-4', note: 'Play a flop against two opponents.' },
-  'lesson-4-4-2': { packId: 'multiway', handId: 'mw-5', note: 'Play a strong draw in a big pot.' },
-  'lesson-5-2-2': { packId: 'bubble', handId: 'bub-1', note: 'Count your stack in big blinds and decide to push or fold.' },
-  'lesson-5-2-3': { packId: 'bubble', handId: 'bub-3', note: 'Play a short stack from the small blind.' },
-  'lesson-5-2-4': { packId: 'bubble', handId: 'bub-2', note: 'Feel the bubble: fold a good hand to stay in for the prizes.' },
+// Keyed by lesson topic (lessonRegistry.mjs); LESSON_SPOT_MAP below is the
+// same table keyed by the slot each topic is taught in.
+const LESSON_SPOT_BY_TOPIC = Object.freeze({
+  'find-your-seat': { packId: 'nine-max', handId: 'nm-1', note: 'See all nine seats and practice folding from the first seat.' },
+  'play-from-the-button': { packId: 'nine-max', handId: 'nm-3', note: 'Play the button when everyone folds to you.' },
+  'name-the-first-bets': { packId: 'multiway', handId: 'mw-1', note: 'See the blinds and a limp, then choose your first bet.' },
+  'call-with-one-chip': { packId: 'live-rules', handId: 'lr-1', note: 'Practice announcing a raise first so one large chip is never ruled a call.' },
+  'bet-in-one-motion': { packId: 'live-rules', handId: 'lr-2', note: 'State one clear raise total on the flop instead of reaching back for a second stack.' },
+  'say-what-you-mean': { packId: 'live-rules', handId: 'lr-3', note: 'See how a short all-in below the minimum raise affects your legal options.' },
+  'let-each-player-decide': { packId: 'live-rules', handId: 'lr-4', note: 'Wait for every player ahead to finish acting, then raise from the button.' },
+  'ask-for-a-ruling': { packId: 'live-rules', handId: 'lr-5', note: 'Keep your cards protected under a chip and never fold to table talk.' },
+  'stack-and-count-chips': { packId: 'live-rules', handId: 'lr-6', note: 'Track the pot street by street and table both cards face up at showdown.' },
+  'optional-rules': { packId: 'multiway', handId: 'mw-3', note: 'Play a pot with a straddle, an optional extra blind.' },
+  'before-your-first-visit': { packId: 'plo', handId: 'plo-1', note: 'Check the game first: in Omaha you use exactly two of your cards.' },
+  'second-best-pair': { packId: 'nine-max', handId: 'nm-6', note: 'Practice letting go when one pair is second best.' },
+  'be-first-to-raise': { packId: 'nine-max', handId: 'nm-2', note: 'Be the first player to raise with a strong pair.' },
+  'count-helpful-cards': { packId: 'nine-max', handId: 'nm-5', note: 'Count the cards that help you and compare them with the price.' },
+  'beyond-one-result': { packId: 'nine-max', handId: 'nm-4', note: 'Call cheaply with a small pair and look for three of a kind.' },
+  'several-opponents': { packId: 'multiway', handId: 'mw-4', note: 'Play a flop against two opponents.' },
+  'bluff-with-a-draw': { packId: 'multiway', handId: 'mw-5', note: 'Play a strong draw in a big pot.' },
+  'tournament-stack': { packId: 'bubble', handId: 'bub-1', note: 'Count your stack in big blinds and decide to push or fold.' },
+  'short-stack': { packId: 'bubble', handId: 'bub-3', note: 'Play a short stack from the small blind.' },
+  'money-bubble': { packId: 'bubble', handId: 'bub-2', note: 'Feel the bubble: fold a good hand to stay in for the prizes.' },
 });
+
+export const LESSON_SPOT_MAP = Object.freeze(bySlotId(LESSON_SPOT_BY_TOPIC));
 
 /**
  * Resolves a lesson id to a pack and a hand that this file ships.
