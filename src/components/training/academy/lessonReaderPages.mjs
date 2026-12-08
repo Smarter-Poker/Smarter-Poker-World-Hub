@@ -56,6 +56,12 @@ function pagesForSection(section) {
     if (!topics[index]) topics.push({ kind: 'teaching', title: section.heading, blocks: [] });
     Object.assign(topics[index], visual);
   }
+  // Narrated card clips (public/academy/foundations) open on the page that
+  // teaches them: the page holding the authored block that starts with `at`.
+  for (const clip of section.clips || []) {
+    const topic = topics.find(page => page.blocks.some(block => block.text.startsWith(clip.at)));
+    if (topic && !topic.videoId) Object.assign(topic, { id: 'clip-' + clip.videoId, videoId: clip.videoId });
+  }
   if (topics.length > 1) {
     for (const [index, topic] of topics.entries()) {
       const opening = topic.blocks[0]?.text.match(/^([^:]{3,65}):\s/)?.[1];

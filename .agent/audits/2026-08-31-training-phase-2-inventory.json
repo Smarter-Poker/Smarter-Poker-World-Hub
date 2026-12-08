@@ -79799,7 +79799,7 @@
         },
         {
           "name": "buildLessonReaderPages",
-          "line": 68,
+          "line": 74,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -79807,7 +79807,7 @@
         },
         {
           "name": "resolveLessonReaderPage",
-          "line": 94,
+          "line": 100,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -79815,7 +79815,7 @@
         },
         {
           "name": "sayCard",
-          "line": 104,
+          "line": 110,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79823,7 +79823,7 @@
         },
         {
           "name": "readerPageNarration",
-          "line": 109,
+          "line": 115,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -201795,7 +201795,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "buildLessonReaderPages",
-        "line": 68,
+        "line": 74,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -201815,7 +201815,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "resolveLessonReaderPage",
-        "line": 94,
+        "line": 100,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -201830,7 +201830,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "readerPageNarration",
-        "line": 109,
+        "line": 115,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -221246,7 +221246,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "buildLessonReaderPages",
-        "line": 68,
+        "line": 74,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -221266,7 +221266,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "resolveLessonReaderPage",
-        "line": 94,
+        "line": 100,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -221281,7 +221281,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "readerPageNarration",
-        "line": 109,
+        "line": 115,
         "references": 1,
         "exported": true,
         "defaultExport": false,
