@@ -45193,7 +45193,7 @@
           "name": "Free Poker Odds Calculator",
           "line": 184,
           "handler": null,
-          "destination": "/tools/odds-calculator",
+          "destination": "/tools/poker-odds-calculator",
           "type": null,
           "disabled": null,
           "wiring": "destination"
@@ -134216,7 +134216,7 @@
       "name": "Free Poker Odds Calculator",
       "line": 184,
       "handler": null,
-      "destination": "/tools/odds-calculator",
+      "destination": "/tools/poker-odds-calculator",
       "type": null,
       "disabled": null,
       "wiring": "destination",

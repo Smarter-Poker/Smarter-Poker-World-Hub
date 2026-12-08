@@ -181,7 +181,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                   <Link className="sd-button" href="/hub/poker-academy/lingo" prefetch={false}>
                     Bilingual Poker Lingo Dictionary
                   </Link>
-                  <Link className="sd-button" href="/tools/odds-calculator" prefetch={false}>
+                  <Link className="sd-button" href="/tools/poker-odds-calculator" prefetch={false}>
                     Free Poker Odds Calculator
                   </Link>
                 </div>
