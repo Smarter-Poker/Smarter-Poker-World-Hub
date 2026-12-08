@@ -6,24 +6,40 @@ A first-time player needs to see who acts, what the action costs, which cards co
 
 The published 100-lesson curriculum uses written explanations, worked examples, interactive diagrams, practice and quizzes. This is a production list. The separate Video Library contains footage of poker hands, including bluffs. A highlight reel gives a beginner little help unless the setup, legal options, price and result are explained.
 
-### Worked-example video clips (12 demonstrations · 100% Phase 1 & Phase 2 coverage)
+### Worked-example video clips (26 clips covering all 100 lessons)
 
-Twelve optional narrated demonstrations are embedded inside the worked examples across 47 lessons — including all 40 lessons in Phase 1 and Phase 2 (100% beginner and live-table foundation coverage) plus 7 Phase 3 and Phase 5 decision lessons. Each clip runs 60 seconds or less (`660×864` streamable H.264/AAC MP4 with WebP poster), synchronized English WebVTT captions, a character-exact text transcript and playback-speed control (`0.75×`–`1.5×`). The shot list below also describes scenes for a future on-location shoot.
+Every lesson plays exactly one optional narrated worked-example clip, and 26 bonus clips (intros, live-table guides and lab quick-starts) live in the video library. Each clip runs 60 seconds or less as a streamable H.264/AAC MP4 (1080x1414, moov before mdat) with a WebP poster, English WebVTT captions whose words equal the transcript exactly, Spanish captions with the same cue times, and speed control. The published clips were rendered with Remotion 4.0.547; the Remotion project and narration voice are not in this repository, so a re-render needs that source. The mapping below is `src/content/academy/lessonVideos.json` on 2026-12-09.
 
-| Shoot in this order | What to show | Where it goes |
+Before re-recording anything, read `docs/academy-video-alignment-2026-12-09.md`: it lists every clip whose narration no longer matches the rewritten lessons, and `scripts/academy-video/reshootScripts.json` holds the checked re-shoot scripts, including the new `meet-the-cards` (lesson 1.1.1) and `first-real-session` (lesson 5.4.5) clips. `__tests__/academy-clips-teach-before-they-use.law.test.mjs` keeps the list honest.
+
+| Clip | Title | Lessons |
 | --- | --- | --- |
-| 1. One hand, from deal to pot (`deal-to-pot`) | Film a complete hand on the Arena layout. Move the button, post the blinds, deal two private cards, then reveal the flop, turn and river. Repeat the ending with everyone folding. | Course home, five-skill path, lessons 1.1.2 and 1.3.1–2, Table Flow |
-| 2. Your turn and your price (`your-turn`) | Freeze on the acting seat. Show a free check in the big blind, a call, a fold and a raise. Keep the amount already posted, additional chips required and resulting pot on screen. Include the change of order heads-up. | Lessons 1.3.3, 1.3.5, 1.4.2 and 3.3.3, Felt Lab |
-| 3. Which five cards win? (`best-five`) | Turn over both hands, lift the best five, remove the unused cards and compare kickers. Replay with the board playing, then split the pot. | Lessons 1.2.3–4, Showdown Judge, guided showdown and split-pot hands |
-| 4. Count chips, go all-in and return unmatched chips (`chips-and-side-pots`) | Start with a real overhead chip count. At the practice table build a main pot and side pot with unequal stacks. Separately show a river fold returning the unmatched bet. | Lessons 1.1.3 and 1.3.4, Chip Stack Speed, uncalled-bet practice |
-| 5. A good fold and a draw you can price (`price-a-draw`) | Hide the opponent and river. Count outs and price a call in chips. Pause for a choice. Show the fold as a complete decision. Label an optional river as a replay. | Lessons 3.1.5 and 3.4.1–4, Pot Odds and Outs, guided fold |
-| 6. Your first live table (`first-live-table`) | Follow a beginner through check-in, the list, buying chips and sitting down. Use overhead close-ups for an oversized chip, a declaration, a string bet, protecting cards, a clear fold and tabling a hand. State the room rule where it can vary. | Lessons 2.2.1–5, 2.3.2, 2.4.1–2 and 2.4.5, Floor Ruling and first-session rehearsal |
-| 7. Omaha’s two-card rule (`omaha-two-cards`) | With the same board, build the best legal Omaha hand using exactly two private and three shared cards. Show why a visually tempting one-card flush fails. | Lesson 2.4.1 and the Omaha practice lab (Live Cardroom guide) |
-| 8. Cash tables, tournaments, and good decisions (`poker-formats-and-goals`) | Introduce the 52-card four-suit deck and 20-chip stacks, contrast fixed-blind cash play-stack units you can leave anytime against rising tournament blinds played down to one winner, demonstrate the table-stakes rule, and focus on calm repeatable decisions over single-hand luck. | Lessons 1.1.4 and 1.1.5 |
-| 9. The ten poker hands and counterfeit boards (`hand-rankings-ladder`) | Walk the 10-category hand ladder, show why a flush beats a straight, show A-2-3-4-5 without wraparound straights, verify suits never break ties, and demonstrate how a double-paired `K-K-7-7-A` board counterfeits pocket `5-5` while `A-2` pairs the ace. | Lessons 1.2.1, 1.2.2 and 1.2.5 |
-| 10. Six seats and the power of acting last (`six-max-positions`) | Map the 6-Max orbit clockwise (`BTN`, `SB`, `BB`, `UTG`, `HJ`, `CO`), contrast early-seat discipline under the gun with late-position information on the cutoff and button acting last across flop, turn and river. | Lessons 1.4.1, 1.4.3, 1.4.4 and 1.4.5 |
-| 11. Plain-English table talk from deal to river (`table-talk-decoded`) | Translate one live hand's table shorthand in real time: suited vs offsuit (`KQs` vs `KQo`), `limp` vs `UTG open` vs `3-bet`, `rainbow` vs `wet` flops, `continuation bet` (`c-bet`), `pot-committed` short stacks, `into the muck`, and `coolers`. | Lessons 2.1.1–2.1.5 |
-| 12. Clean etiquette, straddles, and calling the floor (`etiquette-and-floor-safety`) | Show acting strictly in turn with visible big chips and a card protector, one-player-to-a-hand silence in multiway pots, never slowrolling at showdown, verifying online action amounts before tapping, optional `UTG straddles`, and freezing chips to ask `"Floor, please"` when action is unclear. | Lessons 2.3.1, 2.3.3, 2.3.4, 2.3.5, 2.4.3 and 2.4.4 |
+| `deal-to-pot` | One Hand From Deal To Pot | 1.1.2, 1.1.3, 1.1.4 |
+| `your-turn` | Your Turn And Your Price | 1.1.5, 1.3.3, 1.4.2, 3.3.3 |
+| `best-five` | Which Five Cards Win? | 1.2.3, 1.2.4 |
+| `poker-formats-and-goals` | Cash Tables, Tournaments, And Good Decisions | 1.3.5 |
+| `chips-and-side-pots` | Count Chips And Build A Side Pot | 1.3.1, 1.3.2, 1.3.4 |
+| `hand-rankings-ladder` | The Ten Poker Hands And Counterfeit Boards | 1.1.1, 1.2.1, 1.2.2, 1.2.5 |
+| `six-max-positions` | Six Seats And The Power Of Acting Last | 1.4.1, 1.4.3, 1.4.4, 1.4.5 |
+| `table-talk-decoded` | Plain-English Table Talk From Deal To River | 2.1.1, 2.1.2, 2.1.3, 2.1.4, 2.1.5 |
+| `first-live-table` | Your First Live Table | 2.2.1, 2.2.2, 2.2.3, 2.2.4, 2.2.5, 2.3.2, 2.4.1, 2.4.2, 2.4.5 |
+| `etiquette-and-floor-safety` | Clean Etiquette, Straddles, And Calling The Floor | 2.3.1, 2.3.3, 2.3.4, 2.3.5, 2.4.3, 2.4.4 |
+| `price-a-draw` | Price A Draw On The Turn | 3.4.1, 3.4.2, 3.4.3, 3.4.4 |
+| `starting-hand-chart-and-dominance` | Reading The 13x13 Chart & Avoiding Dominated Traps | 3.1.1, 3.1.2, 3.1.3, 3.1.4, 3.1.5 |
+| `open-raising-by-position` | First In: Expanding Ranges From UTG To Button | 3.2.1, 3.2.2, 3.2.3, 3.2.4, 3.2.5 |
+| `facing-raises-3bets-and-squeezes` | Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze | 3.3.1, 3.3.2, 3.3.4, 3.3.5 |
+| `stack-to-pot-ratio-commitment` | Stack-To-Pot Ratio (SPR): When One Pair Is Committed | 3.4.5 |
+| `flop-textures-and-range-advantage` | Dry Vs Wet Flops, Range Advantage & Hand Buckets | 4.1.1, 4.1.2, 4.1.3, 4.1.4, 4.1.5 |
+| `continuation-betting-and-multiway` | Continuation Betting: Small Range Bets, Big Polar Bets & Multiway | 4.3.1, 4.2.2, 4.2.3, 4.2.4, 4.2.5 |
+| `value-betting-pot-control-and-raises` | Every Bet Needs A Job: Value, Pot Control & Facing Raises | 4.2.1, 4.3.2, 4.3.3, 4.3.4, 4.3.5 |
+| `semi-bluffs-blockers-and-river-reads` | Semi-Bluffs, Blockers, Turn Shifts & River Verdicts | 4.4.2, 4.4.3, 4.4.4, 4.4.1, 4.4.5 |
+| `player-archetypes-and-exploits` | Spotting Player Types & Adjusting Cleanly | 5.1.1, 5.1.2, 5.1.3, 5.1.4, 5.1.5 |
+| `tournament-stacks-and-push-fold` | Tournament Stacks In Big Blinds & Sub-15 BB Push/Fold | 5.2.1, 5.2.2, 5.2.3 |
+| `icm-money-bubble-and-final-tables` | ICM Survival: Crushing The Money Bubble & Final Tables | 5.2.4, 5.2.5 |
+| `play-budget-variance-and-ev-review` | Play-Stack Discipline, Variance Curves & Decision-First Review | 5.3.1, 5.3.2, 5.3.3 |
+| `tilt-reset-and-session-ritual` | Spotting Tilt Early, Pause Controls & Responsible Play | 5.3.4, 5.3.5 |
+| `four-step-hand-checklist-and-logging` | The 4-Step Decision Checklist & 15-Second Hand Logging | 5.4.1, 5.4.2, 5.4.5 |
+| `ten-graduation-spot-rehearsals` | Final Rehearsal: Five Common Spots & Five Tough Variations | 5.4.3, 5.4.4 |
 
 ### Lesson-by-lesson shot list
 

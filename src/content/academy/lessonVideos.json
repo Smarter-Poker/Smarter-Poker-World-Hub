@@ -71,8 +71,7 @@
     "slug": "poker-formats-and-goals",
     "title": "Cash Tables, Tournaments, And Good Decisions",
     "lessons": [
-      "lesson-1-3-5",
-      "lesson-1-3-2"
+      "lesson-1-3-5"
     ],
     "seconds": 30,
     "transcript": [
@@ -89,6 +88,7 @@
     "title": "Count Chips And Build A Side Pot",
     "lessons": [
       "lesson-1-3-1",
+      "lesson-1-3-2",
       "lesson-1-3-4"
     ],
     "seconds": 26,
@@ -209,7 +209,6 @@
     "slug": "price-a-draw",
     "title": "Price A Draw On The Turn",
     "lessons": [
-      "lesson-3-1-5",
       "lesson-3-4-1",
       "lesson-3-4-2",
       "lesson-3-4-3",
@@ -233,7 +232,8 @@
       "lesson-3-1-1",
       "lesson-3-1-2",
       "lesson-3-1-3",
-      "lesson-3-1-4"
+      "lesson-3-1-4",
+      "lesson-3-1-5"
     ],
     "seconds": 26,
     "transcript": [
