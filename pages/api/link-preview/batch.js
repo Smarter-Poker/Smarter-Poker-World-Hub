@@ -10,34 +10,11 @@
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
+import { previewUrlShape } from '../../../src/lib/security/linkPreviewFetch.mjs';
 
-// SSRF protection (mirrors the single endpoint)
-function isBlockedUrl(urlStr) {
-  try {
-    const parsed = new URL(urlStr);
-    if (!['http:', 'https:'].includes(parsed.protocol)) return true;
-    const hostname = parsed.hostname.toLowerCase();
-    const blocked = [
-      '169.254.169.254', 'metadata.google.internal', '100.100.100.200',
-      'localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1',
-    ];
-    if (blocked.includes(hostname)) return true;
-    const parts = hostname.split('.');
-    if (parts.length === 4 && parts.every((p) => /^\d+$/.test(p))) {
-      const [a, b] = parts.map(Number);
-      if (a === 0 || a === 10 || a === 127) return true;
-      if (a === 172 && b >= 16 && b <= 31) return true;
-      if (a === 192 && b === 168) return true;
-      if (a === 169 && b === 254) return true;
-    }
-    if (/^\d+$/.test(hostname) || /^0x[0-9a-f]+$/i.test(hostname)) return true;
-    if (parts.some((p) => p.startsWith('0') && p.length > 1 && /^\d+$/.test(p))) return true;
-    return false;
-  } catch {
-    return true;
-  }
-}
-
+// A cheap shape check only (scheme, credentials, port, length). The single
+// endpoint this route delegates to makes the real decision on resolved
+// addresses and on every redirect hop.
 const MAX_BATCH = 20;
 
 export default async function handler(req, res) {
@@ -69,7 +46,7 @@ export default async function handler(req, res) {
   // so all caching, SSRF, and fallback logic is reused without duplication.
   const results = await Promise.all(
     unique.map(async (url) => {
-      if (isBlockedUrl(url)) return [url, null];
+      if (!previewUrlShape(url)) return [url, null];
       try {
         const singleRes = await fetch(
           `${baseUrl}/api/link-preview?url=${encodeURIComponent(url)}&preview=story-image-v4`,

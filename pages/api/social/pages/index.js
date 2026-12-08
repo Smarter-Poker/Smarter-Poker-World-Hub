@@ -32,6 +32,77 @@ function getSupabase() {
     return _supabase;
 }
 
+// ── What a page owner may edit (security review F6.3, 2026-12-08) ───────────
+// PUT used to spread the whole request body into the row with the service
+// role, so an owner could send is_verified, follower_count, page_type or
+// linked_* and mark their own page verified or attach it to a real venue or
+// to someone else's club. Code that reads the link then treats the page as
+// that venue's or club's page, and the venue sync below writes the page's
+// name, phone and address onto the linked venue. Only the columns named here
+// are ever written from a request. Verification, counts, page type and every
+// link are set by their own server-owned flows.
+const OWNER_EDITABLE_COLUMNS = Object.freeze([
+    'name', 'description', 'category', 'avatar_url', 'cover_url', 'website',
+    'contact_email', 'phone', 'location_city', 'location_state', 'is_public',
+    'allow_member_posts', 'require_post_approval', 'metadata', 'slug',
+]);
+// Keys inside `metadata` that other code reads as a link or as trust.
+// A request can neither set nor clear them; the stored value always wins.
+const SERVER_OWNED_METADATA_KEYS = Object.freeze([
+    'linked_venue_id', 'linked_entity_type', 'linked_entity_id', 'referral_code',
+    'is_verified', 'verified', 'page_type', 'owner_id', 'follower_count',
+]);
+
+function ownerEditableUpdates(body) {
+    const updates = {};
+    for (const column of OWNER_EDITABLE_COLUMNS) {
+        if (Object.prototype.hasOwnProperty.call(body || {}, column)) updates[column] = body[column];
+    }
+    return updates;
+}
+
+function isPlainObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Request metadata with every server-owned key taken from the stored row. */
+function metadataKeepingServerKeys(requested, stored) {
+    const out = { ...(isPlainObject(requested) ? requested : {}) };
+    for (const key of SERVER_OWNED_METADATA_KEYS) {
+        delete out[key];
+        if (isPlainObject(stored) && Object.prototype.hasOwnProperty.call(stored, key)) out[key] = stored[key];
+    }
+    return out;
+}
+
+/**
+ * True only when the caller demonstrably manages the venue: an active
+ * venue_managers grant, or an active Commander owner, manager or admin of it.
+ * A failed read is "could not tell" and answers false.
+ */
+async function callerManagesVenue(db, userId, venueId) {
+    const venue = String(venueId ?? '').trim();
+    if (!userId || !/^[0-9]{1,12}$|^[0-9a-f-]{36}$/i.test(venue)) return false;
+    try {
+        if (/^[0-9]+$/.test(venue)) {
+            const { data: grant, error } = await db.from('venue_managers')
+                .select('id').eq('venue_id', Number(venue)).eq('user_id', userId).eq('is_active', true)
+                .limit(1).maybeSingle();
+            if (!error && grant) return true;
+        }
+        const { data: staff, error: staffError } = await db.from('commander_staff')
+            .select('id, role, user_id, linked_user_id')
+            .eq('venue_id', venue).eq('is_active', true)
+            .in('role', ['owner', 'manager', 'admin'])
+            .or(`user_id.eq.${userId},linked_user_id.eq.${userId}`)
+            .limit(1);
+        if (staffError) return false;
+        return Array.isArray(staff) && staff.length > 0;
+    } catch (_err) {
+        return false;
+    }
+}
+
 function generateSlug(name) {
     return name
         .toLowerCase()
@@ -73,9 +144,21 @@ export default async function handler(req, res) {
           const rawSearch = safeP(req.query.search);
           // Sanitize: strip LIKE wildcards, cap at 200 chars
           const search = rawSearch ? rawSearch.slice(0, 200).replace(/[%_\\]/g, (c) => '\\' + c) : null;
-          const user_id = safeP(req.query.user_id);
+          let user_id = safeP(req.query.user_id);
           const followed_only = safeP(req.query.followed_only);
           const linked_venue_id = safeP(req.query.linked_venue_id);
+          // These ids are written into filter text below. Anything that is not
+          // an id is refused rather than passed through (security review F6.9).
+          const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          if (owner_id && !ID_RE.test(owner_id)) {
+              return res.status(400).json({ success: false, error: 'Invalid id' });
+          }
+          // A viewer id that is not an id (a signed-out page sends none, or
+          // the text "undefined") is the same as no viewer.
+          if (user_id && !ID_RE.test(user_id)) user_id = '';
+          if (linked_venue_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(linked_venue_id))) {
+              return res.status(400).json({ success: false, error: 'Invalid venue id' });
+          }
           const includeLive = safeP(req.query.include_live) !== 'false';
           if (includeLive) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -466,6 +549,17 @@ export default async function handler(req, res) {
           }
           const referralCode = slug.substring(0, 20) + '-' + Math.random().toString(36).substring(2, 6);
 
+          // A page may be created already linked to a venue only by someone
+          // who manages that venue. The link makes the page the venue's page
+          // and lets later edits sync onto the venue's own listing.
+          let authorizedVenueId = null;
+          if (linked_venue_id !== undefined && linked_venue_id !== null && String(linked_venue_id).trim() !== '') {
+              if (!(await callerManagesVenue(getSupabase(), owner_id, linked_venue_id))) {
+                  return res.status(403).json({ success: false, error: 'Not Authorized To Link This Venue', code: 'VENUE_LINK_NOT_AUTHORIZED' });
+              }
+              authorizedVenueId = String(linked_venue_id).trim();
+          }
+
           const { data, error } = await getSupabase()
               .from('social_pages')
               .insert({
@@ -482,11 +576,11 @@ export default async function handler(req, res) {
                   phone,
                   location_city,
                   location_state,
-                  linked_venue_id,
+                  linked_venue_id: authorizedVenueId,
                   is_public: is_public !== false,
                   allow_member_posts: allow_member_posts !== false,
                   require_post_approval: require_post_approval || false,
-                  metadata: { ...(metadata || {}), referral_code: referralCode }
+                  metadata: { ...metadataKeepingServerKeys(metadata, null), referral_code: referralCode }
               })
               .select()
               .maybeSingle();
@@ -543,12 +637,15 @@ export default async function handler(req, res) {
           const authUser = await requireAuth(req, res);
           if (!authUser) return;
 
-          const { id, ...updates } = req.body;
+          const body = isPlainObject(req.body) ? req.body : {};
+          const id = body.id;
           const owner_id = authUser.id;
-          // Security: never allow client to modify owner
-          delete updates.owner_id;
+          // Only the owner-editable columns are read from the request. The
+          // owner, verification, counts, page type and every link are never
+          // taken from it (see OWNER_EDITABLE_COLUMNS).
+          const updates = ownerEditableUpdates(body);
 
-          if (!id) {
+          if (!id || typeof id !== 'string') {
               return res.status(400).json({ success: false, error: 'id is required' });
           }
 
@@ -563,9 +660,16 @@ export default async function handler(req, res) {
               return res.status(403).json({ success: false, error: 'Not authorized' });
           }
 
+          if (updates.metadata !== undefined) {
+              if (updates.metadata !== null && !isPlainObject(updates.metadata)) {
+                  return res.status(400).json({ success: false, error: 'metadata must be an object' });
+              }
+              updates.metadata = metadataKeepingServerKeys(updates.metadata, existing.metadata);
+          }
+
           // Validate custom slug if being updated
           if (updates.slug !== undefined) {
-              if (updates.slug && updates.slug.trim()) {
+              if (typeof updates.slug === 'string' && updates.slug.trim()) {
                   updates.slug = formatSlug(updates.slug);
                   const validation = validateSlug(updates.slug);
                   if (!validation.valid) {
@@ -666,7 +770,10 @@ export default async function handler(req, res) {
           }
 
           // ── Venue Auto-Sync: push Club Page changes back to poker_venues ──
-          if (data.linked_venue_id) {
+          // The venue's own listing is written only when the caller manages
+          // that venue. Owning a page that carries a link is not enough: links
+          // written before 2026-12-08 could be set by the page owner.
+          if (data.linked_venue_id && await callerManagesVenue(getSupabase(), owner_id, data.linked_venue_id)) {
               const venueUpdates = {};
               if (updates.name && updates.name !== existing.name) venueUpdates.name = updates.name;
               if (updates.phone !== undefined) venueUpdates.phone = updates.phone;

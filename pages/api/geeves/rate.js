@@ -125,8 +125,7 @@ export default async function handler(req, res) {
       } catch (error) {
           console.warn('[Geeves Rate] Error:', error);
           return res.status(500).json({
-              success: false, error: 'Failed to save rating',
-              details: error.message
+              success: false, error: 'Failed to save rating'
           });
       }
 

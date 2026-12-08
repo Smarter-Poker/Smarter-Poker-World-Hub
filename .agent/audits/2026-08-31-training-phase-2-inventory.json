@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 85,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 693,
+    "dependencyFiles": 694,
     "componentFiles": 181,
     "hookFiles": 17,
     "ctas": 1297,
     "dialogs": 47,
-    "persistenceFiles": 153,
+    "persistenceFiles": 154,
     "realtimeFiles": 8,
     "tests": 303,
     "markerCandidates": 499,
-    "possibleUnwiredFunctions": 978,
+    "possibleUnwiredFunctions": 980,
     "routeStateCells": 848,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5290,6 +5290,7 @@
         "src/lib/academy/studyNotesSync.js",
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -5921,6 +5922,7 @@
             "src/lib/academy/studyNotesSync.js",
             "src/lib/academy/useClubArenaTableTheme.js",
             "src/lib/academy/videoProgress.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -6028,6 +6030,7 @@
             "src/lib/academy/offlineCache.js",
             "src/lib/academy/offlineReaderPack.mjs",
             "src/lib/academy/studyNotesSync.js",
+            "src/lib/accountState.mjs",
             "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
@@ -6440,6 +6443,7 @@
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/useCourseLanguage.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -6755,6 +6759,7 @@
             "src/lib/academy/studyNotesSync.js",
             "src/lib/academy/useClubArenaTableTheme.js",
             "src/lib/academy/videoProgress.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -6796,6 +6801,7 @@
             "src/lib/academy/offlineCache.js",
             "src/lib/academy/offlineReaderPack.mjs",
             "src/lib/academy/studyNotesSync.js",
+            "src/lib/accountState.mjs",
             "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
@@ -6909,6 +6915,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
         "src/lib/academy/reportedSpot.mjs",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -7346,6 +7353,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -7420,7 +7428,8 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
@@ -7701,6 +7710,7 @@
         "src/lib/academy/studyNotesSync.js",
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -7915,6 +7925,7 @@
             "src/lib/academy/studyNotesSync.js",
             "src/lib/academy/useClubArenaTableTheme.js",
             "src/lib/academy/videoProgress.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -7941,7 +7952,8 @@
             "src/components/ui/HamburgerMenu.jsx",
             "src/content/academy/es/readerUi.mjs",
             "src/contexts/AvatarContext.jsx",
-            "src/lib/academy/studyNotesSync.js"
+            "src/lib/academy/studyNotesSync.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-course2.test.mjs"
@@ -8017,6 +8029,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
         "src/lib/academy/course2Display.mjs",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -8220,6 +8233,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -8248,7 +8262,8 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
@@ -8363,6 +8378,7 @@
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/useClubArenaTableTheme.js",
+        "src/lib/accountState.mjs",
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/apiSupabase.js",
@@ -8602,6 +8618,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/guestReaderReceipts.mjs",
             "src/lib/academy/useClubArenaTableTheme.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -8633,7 +8650,8 @@
           "evidence": [
             "src/components/training/academy/ChallengeFriendDuelCard.jsx",
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
@@ -8770,6 +8788,7 @@
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/useCourseLanguage.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -9014,6 +9033,7 @@
             "src/lib/academy/studyNotesSync.js",
             "src/lib/academy/useClubArenaTableTheme.js",
             "src/lib/academy/videoProgress.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -9047,7 +9067,8 @@
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/offlineCache.js",
             "src/lib/academy/offlineReaderPack.mjs",
-            "src/lib/academy/studyNotesSync.js"
+            "src/lib/academy/studyNotesSync.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
@@ -9214,6 +9235,7 @@
         "src/lib/academy/studyNotesSync.js",
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -9531,6 +9553,7 @@
             "src/lib/academy/studyNotesSync.js",
             "src/lib/academy/useClubArenaTableTheme.js",
             "src/lib/academy/videoProgress.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -9570,6 +9593,7 @@
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/studyNotesSync.js",
+            "src/lib/accountState.mjs",
             "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
@@ -9687,6 +9711,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
         "src/lib/academy/firstSessionCard.mjs",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -9861,6 +9886,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -9884,7 +9910,8 @@
           "evidence": [
             "pages/hub/training/academy/first-session-card.js",
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
@@ -9976,6 +10003,7 @@
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/useClubArenaTableTheme.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -10191,6 +10219,7 @@
             "src/lib/academy/graduationHandoff.mjs",
             "src/lib/academy/guestReaderReceipts.mjs",
             "src/lib/academy/useClubArenaTableTheme.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -10219,7 +10248,8 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
@@ -10316,6 +10346,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -10544,6 +10575,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -10578,7 +10610,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
@@ -12491,6 +12524,7 @@
         "src/hooks/useSpacedRepetition.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -12882,6 +12916,7 @@
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
@@ -12926,6 +12961,7 @@
             "src/contexts/AvatarContext.jsx",
             "src/data/trainingImageHeaders.js",
             "src/hooks/useGTOTrainer.js",
+            "src/lib/accountState.mjs",
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
@@ -13869,6 +13905,7 @@
         "src/hooks/useTrainingFavorites.js",
         "src/hooks/useTrainingProgress.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -14113,6 +14150,7 @@
             "src/hooks/useTrainingFavorites.js",
             "src/hooks/useTrainingProgress.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -14147,7 +14185,8 @@
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
@@ -14253,6 +14292,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -14490,6 +14530,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -14527,7 +14568,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/daily-challenges-casino-realism.test.mjs",
@@ -14625,6 +14667,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -14778,6 +14821,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -14797,7 +14841,8 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": []
         },
@@ -17700,6 +17745,7 @@
         "src/hooks/useSpacedRepetition.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -18115,6 +18161,7 @@
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
@@ -18163,6 +18210,7 @@
             "src/contexts/AvatarContext.jsx",
             "src/data/trainingImageHeaders.js",
             "src/hooks/useGTOTrainer.js",
+            "src/lib/accountState.mjs",
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
@@ -20845,6 +20893,7 @@
         "src/hooks/useTrainingBus.js",
         "src/hooks/useTrainingFeedback.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -21098,6 +21147,7 @@
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useTrainingFeedback.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -21138,6 +21188,7 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/poker/runLocalTrainingEquity.js"
           ],
           "tests": [
@@ -22232,6 +22283,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -22458,6 +22510,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -22493,7 +22546,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
@@ -22595,6 +22649,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -22864,6 +22919,7 @@
             "src/hooks/useDiamondBalance.js",
             "src/hooks/usePersistedFilters.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -22906,7 +22962,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
@@ -23017,6 +23074,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -23192,6 +23250,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -23215,7 +23274,8 @@
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -26111,6 +26171,7 @@
         "src/hooks/useUnreadCount.jsx",
         "src/hooks/useVIP.js",
         "src/hooks/useVIPGate.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -26404,6 +26465,7 @@
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
             "src/hooks/useVIP.js",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -26446,7 +26508,8 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/club-arena-hud-training-games-stay-real.test.mjs",
@@ -28350,6 +28413,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -28643,6 +28707,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -28690,7 +28755,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
@@ -28829,6 +28895,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -29040,6 +29107,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -29071,7 +29139,8 @@
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
@@ -34290,6 +34359,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -34487,6 +34557,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -34515,7 +34586,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
@@ -34603,6 +34675,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -34817,6 +34890,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -34850,7 +34924,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
@@ -35325,6 +35400,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -35479,6 +35555,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -35499,7 +35576,8 @@
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": []
         },
@@ -36174,6 +36252,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -36381,6 +36460,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -36413,7 +36493,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -36501,6 +36582,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -36750,6 +36832,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
             "src/lib/headerStats.js",
@@ -36788,7 +36871,8 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/ui/HamburgerMenu.jsx",
-            "src/contexts/AvatarContext.jsx"
+            "src/contexts/AvatarContext.jsx",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/aeo-ai-agent-api.test.mjs",
@@ -36919,6 +37003,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -37184,6 +37269,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
+            "src/lib/accountState.mjs",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/authUtils.js",
             "src/lib/diamonds/ledgerFilters.js",
@@ -37228,7 +37314,8 @@
             "src/components/training/ConnectionToast.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
-            "src/data/trainingImageHeaders.js"
+            "src/data/trainingImageHeaders.js",
+            "src/lib/accountState.mjs"
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
@@ -88699,6 +88786,7 @@
         "src/contexts/ActiveIdentityContext.jsx",
         "src/contexts/AvatarContext.jsx",
         "src/contexts/PushContext.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/home-games/urls.js",
         "src/lib/mediaStreamSingleton.js",
@@ -88717,7 +88805,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 877,
+          "line": 905,
           "handler": "onActivate",
           "destination": null,
           "type": "button",
@@ -88727,7 +88815,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 884,
+          "line": 912,
           "handler": "onActivate",
           "destination": "item.href",
           "type": null,
@@ -88737,7 +88825,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 890,
+          "line": 918,
           "handler": "onActivate",
           "destination": "item.href",
           "type": null,
@@ -88747,7 +88835,7 @@
         {
           "element": "button",
           "name": "item.label",
-          "line": 907,
+          "line": 935,
           "handler": "() => item.onChange(!item.checked)",
           "destination": null,
           "type": "button",
@@ -88757,7 +88845,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 966,
+          "line": 994,
           "handler": "() => {\n              if (item.openInviteModal) {\n                onClose?.();\n                setShowInviteModal(true);\n                return;\n              }\n              if (typeof item.onClick === 'function') item.onClick();\n              if (item.closeOnClick !== false) onClose?.();\n            }",
           "destination": null,
           "type": "button",
@@ -88767,7 +88855,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1056,
+          "line": 1084,
           "handler": "() => {\n                      gridItem.onClick();\n                      onClose?.();\n                    }",
           "destination": null,
           "type": "button",
@@ -88777,7 +88865,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 1083,
+          "line": 1111,
           "handler": "onTile",
           "destination": "gridItem.href",
           "type": null,
@@ -88787,7 +88875,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1090,
+          "line": 1118,
           "handler": "onTile",
           "destination": "gridItem.href",
           "type": null,
@@ -88797,7 +88885,7 @@
         {
           "element": "button",
           "name": "editFavs ? 'Done pinning menu items' : 'Pin menu items to favourites'",
-          "line": 1350,
+          "line": 1378,
           "handler": "() => setEditFavs((v) => !v)",
           "destination": null,
           "type": "button",
@@ -88807,7 +88895,7 @@
         {
           "element": "button",
           "name": "Close menu",
-          "line": 1365,
+          "line": 1393,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -88817,7 +88905,7 @@
         {
           "element": "button",
           "name": "Clear search",
-          "line": 1427,
+          "line": 1455,
           "handler": "() => {\n                    setQuery('');\n                    if (isPokerNearMeMenu) searchInputRef.current?.focus();\n                  }",
           "destination": null,
           "type": "button",
@@ -88827,7 +88915,7 @@
         {
           "element": "a",
           "name": "`Open ${sc.name}`",
-          "line": 1525,
+          "line": 1553,
           "handler": "(e) => {\n                            e.preventDefault();\n                            if (sc.page) switchToClub(sc.page);\n                            onClose?.();\n                            window.location.href = sc.href;\n                          }",
           "destination": "sc.href",
           "type": null,
@@ -88837,7 +88925,7 @@
         {
           "element": "link",
           "name": "`Open ${sc.name}`",
-          "line": 1543,
+          "line": 1571,
           "handler": "() => {\n                          if (sc.page) switchToClub(sc.page);\n                          onClose?.();\n                        }",
           "destination": "sc.href",
           "type": null,
@@ -88847,7 +88935,7 @@
         {
           "element": "link",
           "name": "See all your pages",
-          "line": 1560,
+          "line": 1588,
           "handler": "() => onClose?.()",
           "destination": "/hub/social-pages",
           "type": null,
@@ -88857,7 +88945,7 @@
         {
           "element": "link",
           "name": "View Profile",
-          "line": 1627,
+          "line": 1655,
           "handler": "() => onClose?.()",
           "destination": "isClubMode && clubPage ? `/hub/social-pages/${clubPage.id}` : '/hub/profile'",
           "type": null,
@@ -88867,7 +88955,7 @@
         {
           "element": "button",
           "name": "(Personal)",
-          "line": 1673,
+          "line": 1701,
           "handler": "() => { switchToPersonal(); onClose?.(); }",
           "destination": null,
           "type": "button",
@@ -88877,7 +88965,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1696,
+          "line": 1724,
           "handler": "() => {\n                            switchToClub(page);\n                            onClose?.();\n                            if (page.page_type === 'home_game') {\n                              router.push(homeGamePageUrl(page)); // audit 2026-08-14: was slug||id into the slug route\n                            } else if (page.page_type === 'club') {\n                              window.location.href = '/hub/commander';\n                            } else {\n                              router.push(`/hub/social-pages/${page.id}`);\n                            }\n                          }",
           "destination": null,
           "type": "button",
@@ -88887,7 +88975,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1779,
+          "line": 1807,
           "handler": "() => toggleSection(group.label)",
           "destination": null,
           "type": "button",
@@ -88897,7 +88985,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1858,
+          "line": 1886,
           "handler": "() => {\n                      if (link.openInviteModal) {\n                        onClose?.();\n                        setShowInviteModal(true);\n                        return;\n                      }\n                      if (typeof link.onClick === 'function') link.onClick();\n                      onClose?.();\n                    }",
           "destination": null,
           "type": "button",
@@ -88907,7 +88995,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 1882,
+          "line": 1910,
           "handler": "() => onClose?.()",
           "destination": "link.href",
           "type": null,
@@ -88917,7 +89005,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1891,
+          "line": 1919,
           "handler": "() => { rememberRecent(link); onClose?.(); }",
           "destination": "link.href",
           "type": null,
@@ -88999,7 +89087,7 @@
         },
         {
           "name": "HamburgerMenu",
-          "line": 2293,
+          "line": 2321,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -89096,14 +89184,14 @@
         {
           "name": "on",
           "line": 347,
-          "references": 30,
+          "references": 34,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "containOutsideKey",
-          "line": 420,
+          "line": 448,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -89111,7 +89199,7 @@
         },
         {
           "name": "handleTouchStart",
-          "line": 496,
+          "line": 524,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -89119,7 +89207,7 @@
         },
         {
           "name": "handleTouchEnd",
-          "line": 506,
+          "line": 534,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -89127,7 +89215,7 @@
         },
         {
           "name": "handleTouchCancel",
-          "line": 517,
+          "line": 545,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -89135,7 +89223,7 @@
         },
         {
           "name": "isolateBranches",
-          "line": 554,
+          "line": 582,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -89143,7 +89231,7 @@
         },
         {
           "name": "toggleSection",
-          "line": 655,
+          "line": 683,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -89151,7 +89239,7 @@
         },
         {
           "name": "toggleFav",
-          "line": 666,
+          "line": 694,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -89159,7 +89247,7 @@
         },
         {
           "name": "renderNavigation",
-          "line": 775,
+          "line": 803,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -89167,7 +89255,7 @@
         },
         {
           "name": "onActivate",
-          "line": 830,
+          "line": 858,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -89175,7 +89263,7 @@
         },
         {
           "name": "renderMenuItem",
-          "line": 896,
+          "line": 924,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -89183,7 +89271,7 @@
         },
         {
           "name": "onTile",
-          "line": 1073,
+          "line": 1101,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -89191,7 +89279,7 @@
         },
         {
           "name": "renderSectionTitle",
-          "line": 1117,
+          "line": 1145,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -89199,7 +89287,7 @@
         },
         {
           "name": "isWiredSignOut",
-          "line": 1203,
+          "line": 1231,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -89242,7 +89330,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 444,
+          "line": 472,
           "excerpt": "|| document.querySelector('[data-world-menu-trigger=\"route-fallback\"]')",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89250,7 +89338,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 460,
+          "line": 488,
           "excerpt": "|| document.querySelector('[data-world-menu-trigger=\"route-fallback\"]');",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89258,7 +89346,7 @@
         },
         {
           "kind": "STUB",
-          "line": 1053,
+          "line": 1081,
           "excerpt": "const stub = typeof gridItem.onClick !== 'function';",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89266,7 +89354,7 @@
         },
         {
           "kind": "STUB",
-          "line": 1054,
+          "line": 1082,
           "excerpt": "if (stub) return null;",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89274,7 +89362,7 @@
         },
         {
           "kind": "STUB",
-          "line": 1200,
+          "line": 1228,
           "excerpt": "// the working row below AND then be dropped by the stub guard at render, so",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89282,7 +89370,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 1417,
+          "line": 1445,
           "excerpt": "placeholder=\"Search menu\"",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89290,7 +89378,7 @@
         },
         {
           "kind": "STUB",
-          "line": 1855,
+          "line": 1883,
           "excerpt": "const stub = typeof link.onClick !== 'function' && !link.openInviteModal;",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -89298,7 +89386,7 @@
         },
         {
           "kind": "STUB",
-          "line": 1856,
+          "line": 1884,
           "excerpt": "if (stub) return null;",
           "disposition": "frozen-global-header-dependency",
           "review": "accepted",
@@ -103776,6 +103864,178 @@
       "markers": []
     },
     {
+      "file": "src/lib/accountState.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": true,
+        "stale": true,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 2,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "storageOf",
+          "line": 94,
+          "references": 8,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "sessionUserId",
+          "line": 108,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "accountOwner",
+          "line": 117,
+          "references": 5,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resetters",
+          "line": 124,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "onAccountStateCleared",
+          "line": 128,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "clearAccountStorage",
+          "line": 140,
+          "references": 7,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "clearAccountCaches",
+          "line": 167,
+          "references": 6,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "clearAccountState",
+          "line": 196,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "restoreParkedFor",
+          "line": 203,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "reconcileAccountOwner",
+          "line": 224,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "installAccountStateGuard",
+          "line": 251,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "read",
+          "line": 101,
+          "references": 9,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "write",
+          "line": 102,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "drop",
+          "line": 103,
+          "references": 9,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "parkedName",
+          "line": 105,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "settle",
+          "line": 254,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "onAccountStateCleared",
+        "installAccountStateGuard"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/lib/acquisition/firstTouch.mjs",
       "imports": [],
       "links": [],
@@ -104072,7 +104332,7 @@
         "localStorage": 0,
         "sessionStorage": 0,
         "inserts": 0,
-        "updates": 0,
+        "updates": 1,
         "deletes": 1,
         "rpc": 1
       },
@@ -104108,8 +104368,24 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "nodeCrypto",
+          "line": 85,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "expectedInternalSsrToken",
+          "line": 94,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "isInternalSsrRequest",
-          "line": 65,
+          "line": 106,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -104117,7 +104393,7 @@
         },
         {
           "name": "rateLimit",
-          "line": 79,
+          "line": 124,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -104125,7 +104401,7 @@
         },
         {
           "name": "applyRateLimit",
-          "line": 136,
+          "line": 181,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -104133,7 +104409,7 @@
         },
         {
           "name": "applyDurableRateLimit",
-          "line": 154,
+          "line": 199,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -104438,7 +104714,7 @@
         },
         {
           "name": "isAuthenticated",
-          "line": 755,
+          "line": 767,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -104446,7 +104722,7 @@
         },
         {
           "name": "getAuthToken",
-          "line": 762,
+          "line": 774,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -104454,7 +104730,7 @@
         },
         {
           "name": "getFreshAccessToken",
-          "line": 812,
+          "line": 824,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -104462,7 +104738,7 @@
         },
         {
           "name": "redirectToMfaChallenge",
-          "line": 886,
+          "line": 898,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -104585,7 +104861,7 @@
         },
         {
           "kind": "STUB",
-          "line": 797,
+          "line": 809,
           "excerpt": "// authUtils.ts, where the .ts stub shadowed the working .js implementation),",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -104593,7 +104869,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 804,
+          "line": 816,
           "excerpt": "// refresher sharing one rotating token is a race, not a fallback.",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -138657,6 +138933,10 @@
     },
     {
       "from": "src/components/ui/HamburgerMenu.jsx",
+      "to": "src/lib/accountState.mjs"
+    },
+    {
+      "from": "src/components/ui/HamburgerMenu.jsx",
       "to": "src/lib/authUtils.js"
     },
     {
@@ -141997,6 +142277,17 @@
       }
     },
     {
+      "file": "src/lib/accountState.mjs",
+      "writes": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 2,
+        "rpc": 0
+      }
+    },
+    {
       "file": "src/lib/acquisition/firstTouch.mjs",
       "writes": {
         "localStorage": 4,
@@ -142013,7 +142304,7 @@
         "localStorage": 0,
         "sessionStorage": 0,
         "inserts": 0,
-        "updates": 0,
+        "updates": 1,
         "deletes": 1,
         "rpc": 1
       }
@@ -158883,11 +159174,11 @@
       "effectRef": "src/components/ui/GeevesMenuWidget.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:877:1",
+      "id": "src/components/ui/HamburgerMenu.jsx:905:1",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 877,
+      "line": 905,
       "handler": "onActivate",
       "destination": null,
       "type": "button",
@@ -158896,11 +159187,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:884:2",
+      "id": "src/components/ui/HamburgerMenu.jsx:912:2",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "a",
       "name": "<dynamic>",
-      "line": 884,
+      "line": 912,
       "handler": "onActivate",
       "destination": "item.href",
       "type": null,
@@ -158909,11 +159200,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:890:3",
+      "id": "src/components/ui/HamburgerMenu.jsx:918:3",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 890,
+      "line": 918,
       "handler": "onActivate",
       "destination": "item.href",
       "type": null,
@@ -158922,11 +159213,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:907:4",
+      "id": "src/components/ui/HamburgerMenu.jsx:935:4",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "item.label",
-      "line": 907,
+      "line": 935,
       "handler": "() => item.onChange(!item.checked)",
       "destination": null,
       "type": "button",
@@ -158935,11 +159226,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:966:5",
+      "id": "src/components/ui/HamburgerMenu.jsx:994:5",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 966,
+      "line": 994,
       "handler": "() => {\n              if (item.openInviteModal) {\n                onClose?.();\n                setShowInviteModal(true);\n                return;\n              }\n              if (typeof item.onClick === 'function') item.onClick();\n              if (item.closeOnClick !== false) onClose?.();\n            }",
       "destination": null,
       "type": "button",
@@ -158948,11 +159239,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1056:6",
+      "id": "src/components/ui/HamburgerMenu.jsx:1084:6",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1056,
+      "line": 1084,
       "handler": "() => {\n                      gridItem.onClick();\n                      onClose?.();\n                    }",
       "destination": null,
       "type": "button",
@@ -158961,11 +159252,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1083:7",
+      "id": "src/components/ui/HamburgerMenu.jsx:1111:7",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "a",
       "name": "<dynamic>",
-      "line": 1083,
+      "line": 1111,
       "handler": "onTile",
       "destination": "gridItem.href",
       "type": null,
@@ -158974,11 +159265,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1090:8",
+      "id": "src/components/ui/HamburgerMenu.jsx:1118:8",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1090,
+      "line": 1118,
       "handler": "onTile",
       "destination": "gridItem.href",
       "type": null,
@@ -158987,11 +159278,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1350:9",
+      "id": "src/components/ui/HamburgerMenu.jsx:1378:9",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "editFavs ? 'Done pinning menu items' : 'Pin menu items to favourites'",
-      "line": 1350,
+      "line": 1378,
       "handler": "() => setEditFavs((v) => !v)",
       "destination": null,
       "type": "button",
@@ -159000,11 +159291,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1365:10",
+      "id": "src/components/ui/HamburgerMenu.jsx:1393:10",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "Close menu",
-      "line": 1365,
+      "line": 1393,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -159013,11 +159304,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1427:11",
+      "id": "src/components/ui/HamburgerMenu.jsx:1455:11",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "Clear search",
-      "line": 1427,
+      "line": 1455,
       "handler": "() => {\n                    setQuery('');\n                    if (isPokerNearMeMenu) searchInputRef.current?.focus();\n                  }",
       "destination": null,
       "type": "button",
@@ -159026,11 +159317,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1525:12",
+      "id": "src/components/ui/HamburgerMenu.jsx:1553:12",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "a",
       "name": "`Open ${sc.name}`",
-      "line": 1525,
+      "line": 1553,
       "handler": "(e) => {\n                            e.preventDefault();\n                            if (sc.page) switchToClub(sc.page);\n                            onClose?.();\n                            window.location.href = sc.href;\n                          }",
       "destination": "sc.href",
       "type": null,
@@ -159039,11 +159330,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1543:13",
+      "id": "src/components/ui/HamburgerMenu.jsx:1571:13",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "link",
       "name": "`Open ${sc.name}`",
-      "line": 1543,
+      "line": 1571,
       "handler": "() => {\n                          if (sc.page) switchToClub(sc.page);\n                          onClose?.();\n                        }",
       "destination": "sc.href",
       "type": null,
@@ -159052,11 +159343,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1560:14",
+      "id": "src/components/ui/HamburgerMenu.jsx:1588:14",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "link",
       "name": "See all your pages",
-      "line": 1560,
+      "line": 1588,
       "handler": "() => onClose?.()",
       "destination": "/hub/social-pages",
       "type": null,
@@ -159065,11 +159356,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1627:15",
+      "id": "src/components/ui/HamburgerMenu.jsx:1655:15",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "link",
       "name": "View Profile",
-      "line": 1627,
+      "line": 1655,
       "handler": "() => onClose?.()",
       "destination": "isClubMode && clubPage ? `/hub/social-pages/${clubPage.id}` : '/hub/profile'",
       "type": null,
@@ -159078,11 +159369,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1673:16",
+      "id": "src/components/ui/HamburgerMenu.jsx:1701:16",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "(Personal)",
-      "line": 1673,
+      "line": 1701,
       "handler": "() => { switchToPersonal(); onClose?.(); }",
       "destination": null,
       "type": "button",
@@ -159091,11 +159382,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1696:17",
+      "id": "src/components/ui/HamburgerMenu.jsx:1724:17",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1696,
+      "line": 1724,
       "handler": "() => {\n                            switchToClub(page);\n                            onClose?.();\n                            if (page.page_type === 'home_game') {\n                              router.push(homeGamePageUrl(page)); // audit 2026-08-14: was slug||id into the slug route\n                            } else if (page.page_type === 'club') {\n                              window.location.href = '/hub/commander';\n                            } else {\n                              router.push(`/hub/social-pages/${page.id}`);\n                            }\n                          }",
       "destination": null,
       "type": "button",
@@ -159104,11 +159395,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1779:18",
+      "id": "src/components/ui/HamburgerMenu.jsx:1807:18",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1779,
+      "line": 1807,
       "handler": "() => toggleSection(group.label)",
       "destination": null,
       "type": "button",
@@ -159117,11 +159408,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1858:19",
+      "id": "src/components/ui/HamburgerMenu.jsx:1886:19",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1858,
+      "line": 1886,
       "handler": "() => {\n                      if (link.openInviteModal) {\n                        onClose?.();\n                        setShowInviteModal(true);\n                        return;\n                      }\n                      if (typeof link.onClick === 'function') link.onClick();\n                      onClose?.();\n                    }",
       "destination": null,
       "type": "button",
@@ -159130,11 +159421,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1882:20",
+      "id": "src/components/ui/HamburgerMenu.jsx:1910:20",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "a",
       "name": "<dynamic>",
-      "line": 1882,
+      "line": 1910,
       "handler": "() => onClose?.()",
       "destination": "link.href",
       "type": null,
@@ -159143,11 +159434,11 @@
       "effectRef": "src/components/ui/HamburgerMenu.jsx"
     },
     {
-      "id": "src/components/ui/HamburgerMenu.jsx:1891:21",
+      "id": "src/components/ui/HamburgerMenu.jsx:1919:21",
       "file": "src/components/ui/HamburgerMenu.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1891,
+      "line": 1919,
       "handler": "() => { rememberRecent(link); onClose?.(); }",
       "destination": "link.href",
       "type": null,
@@ -159794,7 +160085,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -159841,7 +160132,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -159958,7 +160249,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160022,7 +160313,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160082,7 +160373,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160220,7 +160511,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160356,7 +160647,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160469,7 +160760,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160561,7 +160852,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160660,7 +160951,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160728,7 +161019,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160783,7 +161074,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160813,7 +161104,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160880,7 +161171,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -160939,7 +161230,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161036,7 +161327,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161342,7 +161633,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161573,7 +161864,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161629,7 +161920,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161663,7 +161954,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161711,7 +162002,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161765,7 +162056,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161818,7 +162109,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -161960,7 +162251,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162159,7 +162450,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162217,7 +162508,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162259,7 +162550,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162332,7 +162623,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162469,7 +162760,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162513,7 +162804,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162574,7 +162865,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162728,7 +163019,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -162959,7 +163250,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163016,7 +163307,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163060,7 +163351,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163146,7 +163437,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163246,7 +163537,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163294,7 +163585,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163337,7 +163628,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163404,7 +163695,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163457,7 +163748,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163508,7 +163799,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163655,7 +163946,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163891,7 +164182,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -163957,7 +164248,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164000,7 +164291,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164042,7 +164333,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164071,7 +164362,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164106,7 +164397,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164170,7 +164461,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164225,7 +164516,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164281,7 +164572,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164325,7 +164616,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164400,7 +164691,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164508,7 +164799,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164595,7 +164886,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164664,7 +164955,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164738,7 +165029,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164807,7 +165098,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164874,7 +165165,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164939,7 +165230,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -164982,7 +165273,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165051,7 +165342,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165098,7 +165389,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165148,7 +165439,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165187,7 +165478,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165307,7 +165598,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165485,7 +165776,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165539,7 +165830,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165604,7 +165895,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165659,7 +165950,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165712,7 +166003,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165769,7 +166060,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165835,7 +166126,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165890,7 +166181,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -165979,7 +166270,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -166133,6 +166424,7 @@
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/useCourseLanguage.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -166498,6 +166790,17 @@
           }
         },
         {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
           "file": "src/lib/authUtils.js",
           "writes": {
             "localStorage": 2,
@@ -166749,6 +167052,7 @@
         "src/lib/academy/studyNotesSync.js",
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -166976,6 +167280,17 @@
           }
         },
         {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
           "file": "src/lib/authUtils.js",
           "writes": {
             "localStorage": 2,
@@ -167170,6 +167485,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
         "src/lib/academy/course2Display.mjs",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -167325,6 +167641,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -167524,6 +167851,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
         "src/lib/academy/reportedSpot.mjs",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -167681,6 +168009,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -167940,6 +168279,7 @@
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/useClubArenaTableTheme.js",
+        "src/lib/accountState.mjs",
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/apiSupabase.js",
@@ -168137,12 +168477,23 @@
           }
         },
         {
-          "file": "src/lib/apiRateLimit.js",
+          "file": "src/lib/accountState.mjs",
           "writes": {
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -168401,6 +168752,7 @@
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/useCourseLanguage.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -168645,6 +168997,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -168927,6 +169290,7 @@
         "src/lib/academy/studyNotesSync.js",
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -169247,6 +169611,17 @@
           }
         },
         {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
           "file": "src/lib/authUtils.js",
           "writes": {
             "localStorage": 2,
@@ -169452,6 +169827,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
         "src/lib/academy/firstSessionCard.mjs",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -169607,6 +169983,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -169886,6 +170273,7 @@
         "src/lib/academy/studyNotesSync.js",
         "src/lib/academy/useClubArenaTableTheme.js",
         "src/lib/academy/videoProgress.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -170164,6 +170552,17 @@
           }
         },
         {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
           "file": "src/lib/authUtils.js",
           "writes": {
             "localStorage": 2,
@@ -170427,6 +170826,7 @@
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/useClubArenaTableTheme.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/clubArenaCardUrl.js",
@@ -170602,6 +171002,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 1,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -170818,6 +171229,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -170976,6 +171388,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -172363,6 +172786,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -172536,6 +172960,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -172912,6 +173347,7 @@
         "src/hooks/useTrainingFavorites.js",
         "src/hooks/useTrainingProgress.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -173106,6 +173542,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -173359,6 +173806,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -173538,6 +173986,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -173751,6 +174210,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -173905,6 +174365,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -175551,6 +176022,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -175730,6 +176202,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -177114,6 +177597,7 @@
         "src/hooks/useTrainingBus.js",
         "src/hooks/useTrainingFeedback.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -177310,6 +177794,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -177908,6 +178403,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -178095,6 +178591,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -178335,6 +178842,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -178529,6 +179037,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -178751,6 +179270,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -178905,6 +179425,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -180116,6 +180647,7 @@
         "src/hooks/useUnreadCount.jsx",
         "src/hooks/useVIP.js",
         "src/hooks/useVIPGate.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -180293,6 +180825,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -181106,6 +181649,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -181264,6 +181808,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -181471,6 +182026,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -181626,6 +182182,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -184318,6 +184885,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -184475,6 +185043,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -184788,6 +185367,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -184944,6 +185524,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -185219,6 +185810,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -185374,6 +185966,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -185758,6 +186361,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -185937,6 +186541,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -186149,6 +186764,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -186305,6 +186921,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -186522,6 +187149,7 @@
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/acquisition/firstTouch.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
@@ -186703,6 +187331,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -194941,6 +195580,7 @@
         "src/data/AVATAR_LIBRARY.js",
         "src/engine/EventBus.js",
         "src/hooks/useProfileRealtime.js",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/gates/vipCache.js",
@@ -195023,6 +195663,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -195169,6 +195820,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -195319,6 +195971,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -195564,6 +196227,7 @@
         "src/hooks/useDiamondBalance.js",
         "src/hooks/useProfileRealtime.js",
         "src/hooks/useUnreadCount.jsx",
+        "src/lib/accountState.mjs",
         "src/lib/authUtils.js",
         "src/lib/broadcastSync.js",
         "src/lib/diamonds/ledgerFilters.js",
@@ -195714,6 +196378,17 @@
             "inserts": 0,
             "updates": 0,
             "deletes": 3,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
             "rpc": 0
           }
         },
@@ -199562,6 +200237,28 @@
       ]
     },
     {
+      "file": "src/lib/accountState.mjs",
+      "reachableFiles": [
+        "src/lib/accountState.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/accountState.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/lib/acquisition/firstTouch.mjs",
       "reachableFiles": [
         "src/lib/acquisition/firstTouch.mjs"
@@ -199612,7 +200309,7 @@
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
-            "updates": 0,
+            "updates": 1,
             "deletes": 1,
             "rpc": 1
           }
@@ -206071,7 +206768,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "FALLBACK",
-        "line": 444,
+        "line": 472,
         "excerpt": "|| document.querySelector('[data-world-menu-trigger=\"route-fallback\"]')",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206080,7 +206777,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "FALLBACK",
-        "line": 460,
+        "line": 488,
         "excerpt": "|| document.querySelector('[data-world-menu-trigger=\"route-fallback\"]');",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206089,7 +206786,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1053,
+        "line": 1081,
         "excerpt": "const stub = typeof gridItem.onClick !== 'function';",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206098,7 +206795,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1054,
+        "line": 1082,
         "excerpt": "if (stub) return null;",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206107,7 +206804,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1200,
+        "line": 1228,
         "excerpt": "// the working row below AND then be dropped by the stub guard at render, so",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206116,7 +206813,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1417,
+        "line": 1445,
         "excerpt": "placeholder=\"Search menu\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206125,7 +206822,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1855,
+        "line": 1883,
         "excerpt": "const stub = typeof link.onClick !== 'function' && !link.openInviteModal;",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -206134,7 +206831,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1856,
+        "line": 1884,
         "excerpt": "if (stub) return null;",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -207333,7 +208030,7 @@
       {
         "file": "src/lib/authUtils.js",
         "kind": "STUB",
-        "line": 797,
+        "line": 809,
         "excerpt": "// authUtils.ts, where the .ts stub shadowed the working .js implementation),",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -207342,7 +208039,7 @@
       {
         "file": "src/lib/authUtils.js",
         "kind": "FALLBACK",
-        "line": 804,
+        "line": 816,
         "excerpt": "// refresher sharing one rotating token is a race, not a fallback.",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -218349,6 +219046,36 @@
         ]
       },
       {
+        "file": "src/lib/accountState.mjs",
+        "name": "onAccountStateCleared",
+        "line": 128,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/shared-device-account-state.test.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/accountState.mjs",
+        "name": "installAccountStateGuard",
+        "line": 251,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/shared-device-account-state.test.mjs"
+        ]
+      },
+      {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "recordUnlockIntent",
         "line": 261,
@@ -218446,7 +219173,7 @@
       {
         "file": "src/lib/apiRateLimit.js",
         "name": "applyDurableRateLimit",
-        "line": 154,
+        "line": 199,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218458,6 +219185,9 @@
           "pages/api/assistant/leaks/detect.js",
           "pages/api/employee/claim.js",
           "pages/api/employee/link-by-email.js",
+          "pages/api/geeves/analyze-screenshot.js",
+          "pages/api/geeves/ask.js",
+          "pages/api/geeves/chat.js",
           "pages/api/poker/venue-notes.js",
           "pages/api/poker/venue-reports.js",
           "pages/api/training/spot-drill.js"
@@ -220658,6 +221388,7 @@
         "externalReferenceFiles": [
           "__tests__/aeo-wikidata-disambiguation.test.mjs",
           "__tests__/gsc-series3-phase6.test.mjs",
+          "__tests__/internal-ssr-token-is-not-the-service-key.test.mjs",
           "src/lib/poker-near-me/seriesSeo.mjs"
         ]
       },
@@ -220674,6 +221405,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/gsc-series3-phase6.test.mjs",
+          "__tests__/internal-ssr-token-is-not-the-service-key.test.mjs",
           "src/lib/poker-near-me/structuredData.js"
         ]
       },
@@ -220690,6 +221422,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/aeo-tool-schemas.test.mjs",
+          "__tests__/internal-ssr-token-is-not-the-service-key.test.mjs",
           "__tests__/seo-backlink-programme-invariants.law.test.mjs",
           "src/lib/seo/hubPageSchema.js"
         ]
@@ -227448,7 +228181,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "FALLBACK",
-        "line": 444,
+        "line": 472,
         "excerpt": "|| document.querySelector('[data-world-menu-trigger=\"route-fallback\"]')",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227457,7 +228190,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "FALLBACK",
-        "line": 460,
+        "line": 488,
         "excerpt": "|| document.querySelector('[data-world-menu-trigger=\"route-fallback\"]');",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227466,7 +228199,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1053,
+        "line": 1081,
         "excerpt": "const stub = typeof gridItem.onClick !== 'function';",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227475,7 +228208,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1054,
+        "line": 1082,
         "excerpt": "if (stub) return null;",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227484,7 +228217,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1200,
+        "line": 1228,
         "excerpt": "// the working row below AND then be dropped by the stub guard at render, so",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227493,7 +228226,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1417,
+        "line": 1445,
         "excerpt": "placeholder=\"Search menu\"",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227502,7 +228235,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1855,
+        "line": 1883,
         "excerpt": "const stub = typeof link.onClick !== 'function' && !link.openInviteModal;",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -227511,7 +228244,7 @@
       {
         "file": "src/components/ui/HamburgerMenu.jsx",
         "kind": "STUB",
-        "line": 1856,
+        "line": 1884,
         "excerpt": "if (stub) return null;",
         "disposition": "frozen-global-header-dependency",
         "review": "accepted",
@@ -228710,7 +229443,7 @@
       {
         "file": "src/lib/authUtils.js",
         "kind": "STUB",
-        "line": 797,
+        "line": 809,
         "excerpt": "// authUtils.ts, where the .ts stub shadowed the working .js implementation),",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -228719,7 +229452,7 @@
       {
         "file": "src/lib/authUtils.js",
         "kind": "FALLBACK",
-        "line": 804,
+        "line": 816,
         "excerpt": "// refresher sharing one rotating token is a race, not a fallback.",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -239726,6 +240459,36 @@
         ]
       },
       {
+        "file": "src/lib/accountState.mjs",
+        "name": "onAccountStateCleared",
+        "line": 128,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/shared-device-account-state.test.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/accountState.mjs",
+        "name": "installAccountStateGuard",
+        "line": 251,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/shared-device-account-state.test.mjs"
+        ]
+      },
+      {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "recordUnlockIntent",
         "line": 261,
@@ -239823,7 +240586,7 @@
       {
         "file": "src/lib/apiRateLimit.js",
         "name": "applyDurableRateLimit",
-        "line": 154,
+        "line": 199,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239835,6 +240598,9 @@
           "pages/api/assistant/leaks/detect.js",
           "pages/api/employee/claim.js",
           "pages/api/employee/link-by-email.js",
+          "pages/api/geeves/analyze-screenshot.js",
+          "pages/api/geeves/ask.js",
+          "pages/api/geeves/chat.js",
           "pages/api/poker/venue-notes.js",
           "pages/api/poker/venue-reports.js",
           "pages/api/training/spot-drill.js"
@@ -242035,6 +242801,7 @@
         "externalReferenceFiles": [
           "__tests__/aeo-wikidata-disambiguation.test.mjs",
           "__tests__/gsc-series3-phase6.test.mjs",
+          "__tests__/internal-ssr-token-is-not-the-service-key.test.mjs",
           "src/lib/poker-near-me/seriesSeo.mjs"
         ]
       },
@@ -242051,6 +242818,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/gsc-series3-phase6.test.mjs",
+          "__tests__/internal-ssr-token-is-not-the-service-key.test.mjs",
           "src/lib/poker-near-me/structuredData.js"
         ]
       },
@@ -242067,6 +242835,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/aeo-tool-schemas.test.mjs",
+          "__tests__/internal-ssr-token-is-not-the-service-key.test.mjs",
           "__tests__/seo-backlink-programme-invariants.law.test.mjs",
           "src/lib/seo/hubPageSchema.js"
         ]

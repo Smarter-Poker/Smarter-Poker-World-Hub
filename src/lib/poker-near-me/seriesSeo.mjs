@@ -33,15 +33,30 @@ import { isSyntheticTestSeries } from './seriesRouteIdentity.mjs';
 
 const TIMEOUT_MS = 10000;
 
-const ALLOWED_SSR_HOST_RE = /^(?:(?:[a-z0-9-]+\.)?smarter\.poker|[a-z0-9-]+-smarter-poker\.vercel\.app|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)$/i;
+// ── Where a server render may call this app's own API ──────────────────────
+// Security review F6.2 (2026-12-08). The old pattern also accepted
+// <anything>-smarter-poker.vercel.app, a name any Vercel customer can register
+// as a project domain, and localhost in production. A host taken from request
+// headers is now accepted only when it is smarter.poker or one of its
+// subdomains, this deployment's own URL as the platform states it (VERCEL_URL,
+// VERCEL_BRANCH_URL), or, outside production, localhost.
+const SITE_HOST_RE = /^(?:[a-z0-9-]+\.)?smarter\.poker$/i;
+const LOCAL_HOST_RE = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i;
+const DEFAULT_SITE_ORIGIN = 'https://smarter.poker';
+
+function platformHosts() {
+  return [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+    .map((value) => String(value || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim().toLowerCase())
+    .filter(Boolean);
+}
 
 function isAllowedSsrHost(host) {
   if (!host || typeof host !== 'string') return false;
-  const trimmed = host.split(',')[0].trim();
+  const trimmed = host.split(',')[0].trim().toLowerCase();
   if (!trimmed) return false;
-  if (ALLOWED_SSR_HOST_RE.test(trimmed)) return true;
-  const vercelHost = String(process.env.VERCEL_URL || '').replace(/^https?:\/\//i, '').trim();
-  return Boolean(vercelHost && trimmed.toLowerCase() === vercelHost.toLowerCase());
+  if (SITE_HOST_RE.test(trimmed)) return true;
+  if (process.env.NODE_ENV !== 'production' && LOCAL_HOST_RE.test(trimmed)) return true;
+  return platformHosts().includes(trimmed);
 }
 
 export function isAllowedSsrOrigin(origin) {
@@ -56,18 +71,67 @@ export function isAllowedSsrOrigin(origin) {
   }
 }
 
-/** Build request headers for internal SSR loopback calls. */
-export function buildSsrHeaders(req, { includeInternalSecret = true } = {}) {
+/**
+ * The origins the internal SSR token may be sent to. Every one comes from
+ * server configuration, never from a request header: the production site,
+ * SITE_ORIGIN, and this deployment's own platform URL.
+ */
+export function internalSsrOrigins() {
+  const origins = new Set([DEFAULT_SITE_ORIGIN, 'https://www.smarter.poker']);
+  if (process.env.SITE_ORIGIN) {
+    try {
+      origins.add(new URL(process.env.SITE_ORIGIN).origin);
+    } catch { /* an unparseable SITE_ORIGIN names no origin */ }
+  }
+  for (const host of platformHosts()) origins.add(`https://${host}`);
+  return origins;
+}
+
+/** True only when `origin` is exactly one of this app's own fixed origins. */
+export function isInternalSsrOrigin(origin) {
+  if (!origin || typeof origin !== 'string') return false;
+  try {
+    return internalSsrOrigins().has(new URL(origin).origin);
+  } catch {
+    return false;
+  }
+}
+
+/** Must match INTERNAL_SSR_TOKEN_LABEL in src/lib/apiRateLimit.js. */
+export const INTERNAL_SSR_TOKEN_LABEL = 'sp-internal-ssr:v1';
+
+/**
+ * The rate-limit bypass token for a loopback call, or null when it cannot be
+ * built. It is an HMAC of a constant keyed with INTERNAL_SSR_TOKEN (or
+ * CRON_SECRET when that is unset), so the header carries no part of any
+ * secret, and nothing is derived from the service-role key. Web Crypto is used
+ * because this module is also bundled for the browser, where both variables
+ * are absent and the answer is null.
+ */
+export async function internalSsrToken() {
+  const secret = (typeof process !== 'undefined' && (process.env.INTERNAL_SSR_TOKEN || process.env.CRON_SECRET)) || '';
+  if (secret.length < 16 || !globalThis.crypto?.subtle) return null;
+  try {
+    const encoder = new TextEncoder();
+    const key = await globalThis.crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const signature = await globalThis.crypto.subtle.sign('HMAC', key, encoder.encode(INTERNAL_SSR_TOKEN_LABEL));
+    return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Request headers for an internal SSR loopback call. This never carries the
+ * bypass token: fetchSeries adds it, and only for one of internalSsrOrigins().
+ */
+export function buildSsrHeaders(req) {
   const headers = { accept: 'application/json', 'User-Agent': 'sp-ssr' };
   const clientIp = req?.headers?.['x-real-ip'] || req?.headers?.['x-forwarded-for'];
   if (clientIp) {
     const ip = String(clientIp).split(',')[0].trim();
     headers['x-real-ip'] = ip;
     headers['x-forwarded-for'] = ip;
-  }
-  const key = includeInternalSecret ? process.env.SUPABASE_SERVICE_ROLE_KEY : null;
-  if (key) {
-    headers['x-sp-internal-ssr'] = Buffer.from(key.slice(0, 32)).toString('base64');
   }
   return headers;
 }
@@ -76,8 +140,8 @@ export function buildSsrHeaders(req, { includeInternalSecret = true } = {}) {
 export function originFrom(req) {
   if (process.env.SITE_ORIGIN) return process.env.SITE_ORIGIN;
   const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').split(',')[0].trim();
-  if (!isAllowedSsrHost(rawHost)) return 'https://smarter.poker';
-  const isLocal = /^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/i.test(rawHost);
+  if (!isAllowedSsrHost(rawHost)) return DEFAULT_SITE_ORIGIN;
+  const isLocal = LOCAL_HOST_RE.test(rawHost);
   const rawProto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
   const proto = isLocal ? (rawProto === 'https' ? 'https' : 'http') : 'https';
   return `${proto}://${rawHost}`;
@@ -211,9 +275,16 @@ export async function fetchSeries(id, origin) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
+    const headers = buildSsrHeaders(undefined);
+    // The bypass token goes only to this app's own fixed origin. An origin
+    // that merely passed the host allowlist gets the request without it.
+    if (isInternalSsrOrigin(safeOrigin)) {
+      const token = await internalSsrToken();
+      if (token) headers['x-sp-internal-ssr'] = token;
+    }
     const res = await fetch(`${safeOrigin}/api/poker/series?id=${encodeURIComponent(id)}`, {
       signal: ctrl.signal,
-      headers: buildSsrHeaders(undefined, { includeInternalSecret: isAllowedSsrOrigin(safeOrigin) }),
+      headers,
     });
     let data = null;
     try {

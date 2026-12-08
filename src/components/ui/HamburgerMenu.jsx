@@ -384,6 +384,20 @@ function HamburgerMenuContent({
     // a second redirect. Latch it.
     if (signingOutRef.current) return;
     signingOutRef.current = true;
+    // Whose account state is being put away, read before the session goes.
+    // Loaded on demand: this menu is inside the app shell's module budget.
+    let accountState = null;
+    let accountOwnerBefore = null;
+    try {
+      accountState = await import('../../lib/accountState.mjs');
+      accountOwnerBefore = accountState.accountOwner() || accountState.sessionUserId();
+      // Put the account's own state away now, while its owner is known: the
+      // assistant thread, recent Diamond recipients, the request cache and the
+      // rest. This does not depend on the sign-out call below succeeding.
+      if (accountOwnerBefore) accountState.clearAccountStorage({ ownerId: accountOwnerBefore });
+    } catch (_) {
+      /* never block sign-out on a cleanup helper */
+    }
     try {
       const { supabase } = await import('../../lib/supabase');
       // A logged-out browser must not keep this user's camera and mic open.
@@ -407,6 +421,20 @@ function HamburgerMenuContent({
         'sp-cached-settings-profile', 'sp-notif-count'].forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
       });
+      // Cache Storage, IndexedDB and realtime channels are cleared before the
+      // page is replaced, with a short ceiling so a slow browser cannot hold
+      // the sign-out.
+      try {
+        if (accountState) {
+          const { supabase } = await import('../../lib/supabase');
+          await Promise.race([
+            accountState.clearAccountCaches({ supabase }),
+            new Promise((resolve) => setTimeout(resolve, 1500)),
+          ]);
+        }
+      } catch (_) {
+        /* never block sign-out on a cleanup helper */
+      }
       // `/` is the public landing page (pages/index.js — no auth guard), so this
       // is a real destination, not a bounce. window.top throws a SecurityError
       // inside a cross-origin iframe.

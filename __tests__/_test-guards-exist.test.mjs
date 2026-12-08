@@ -1363,6 +1363,13 @@ import './trivia-nightly-start-batch-fill.law.test.mjs';
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
 // 2026-12-08: the OWASP ZAP build gate keeps its three outcomes (clean, High alert, could not tell).
 import './zap-gate.test.mjs';
+import './club-arena-retired-chip-routes.test.mjs';
+import './club-arena-cashout-history-scope.test.mjs';
+import './social-pages-owner-editable-columns.test.mjs';
+import './link-preview-refuses-internal-addresses.test.mjs';
+import './internal-ssr-token-is-not-the-service-key.test.mjs';
+import './geeves-shared-cache-and-conversation-ownership.test.mjs';
+import './shared-device-account-state.test.mjs';
 import './admin-second-factor.test.mjs';
 import './admin-routes-verify-the-second-factor.law.test.mjs';
 import './internal-routes-need-a-real-credential.test.mjs';

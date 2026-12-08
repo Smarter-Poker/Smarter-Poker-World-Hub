@@ -62,14 +62,59 @@ function bumpBucket(key, now, windowMs) {
     return entry;
 }
 
+// ── Internal SSR loopback token (security review F6.2, 2026-12-08) ──────────
+// A server-rendered page that calls this app's own API must not be throttled.
+// The token that proves such a call used to be the first 32 characters of the
+// service-role key, base64 encoded, sent as a request header. Nothing is
+// derived from the service-role key any more. The token is
+//   HMAC-SHA256(key = INTERNAL_SSR_TOKEN, or CRON_SECRET when that is unset,
+//               message = INTERNAL_SSR_TOKEN_LABEL), hex
+// so the header carries no part of either secret. INTERNAL_SSR_TOKEN is an
+// optional dedicated secret; CRON_SECRET is already set in every environment,
+// so no new variable is needed for this to work. With neither set there is no
+// bypass and the call is rate limited like any other (the safe failure).
+// src/lib/poker-near-me/seriesSeo.mjs builds the same value with Web Crypto
+// and sends it only to this app's own fixed origin.
+export const INTERNAL_SSR_TOKEN_LABEL = 'sp-internal-ssr:v1';
+
+// node:crypto is reached at call time, not imported: a page that imports an
+// API route's helper for getServerSideProps (pages/hub/poker-tours.js does)
+// puts this file in the browser build graph, where a node: import fails the
+// build (server-only-modules-stay-out-of-page-components.law.test.mjs).
+// Where the runtime cannot supply it there is no bypass, which is the safe side.
+function nodeCrypto() {
+    try {
+        return globalThis.process?.getBuiltinModule?.('node:crypto') || null;
+    } catch {
+        return null;
+    }
+}
+
+let internalSsrTokenCache = { secret: null, token: null };
+function expectedInternalSsrToken(crypto) {
+    const secret = process.env.INTERNAL_SSR_TOKEN || process.env.CRON_SECRET || '';
+    if (secret.length < 16) return null; // an unset or trivially short secret grants nothing
+    if (internalSsrTokenCache.secret !== secret) {
+        internalSsrTokenCache = {
+            secret,
+            token: crypto.createHmac('sha256', secret).update(INTERNAL_SSR_TOKEN_LABEL).digest('hex'),
+        };
+    }
+    return internalSsrTokenCache.token;
+}
+
 function isInternalSsrRequest(req) {
     const userAgent = req?.headers?.['user-agent'];
     if (userAgent !== 'sp-ssr') return false;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!serviceKey) return false;
-    const expectedToken = Buffer.from(serviceKey.slice(0, 32)).toString('base64');
     const providedToken = req?.headers?.['x-sp-internal-ssr'];
-    return providedToken === expectedToken;
+    if (typeof providedToken !== 'string' || !providedToken) return false;
+    const crypto = nodeCrypto();
+    if (!crypto) return false;
+    const expectedToken = expectedInternalSsrToken(crypto);
+    if (!expectedToken) return false;
+    const provided = Buffer.from(providedToken);
+    const expected = Buffer.from(expectedToken);
+    return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
 }
 
 // Headroom multiplier for the IP bucket when a Bearer token is present, so
