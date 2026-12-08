@@ -39,6 +39,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { withCronHealth } from '../../../src/lib/cronHealth.js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import {
   CLIP_FONT_FILE,
   CLIP_HEIGHT,
@@ -209,8 +210,8 @@ function fetchHandWith(supa) {
  */
 export function createHandler(overrides = {}) {
     return async function handler(req, res) {
-        const auth = (req.headers.authorization || '').replace('Bearer ', '');
-        if (!process.env.CRON_SECRET || auth !== process.env.CRON_SECRET) {
+        // Header only, constant time; an unset CRON_SECRET refuses everyone.
+        if (!authorizedAlert(req, process.env.CRON_SECRET)) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
         if (!SERVICE_KEY && !overrides.supa) {

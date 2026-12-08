@@ -9,7 +9,11 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
  * Generates a cinematic lobby background image via Grok API.
  * Returns base64 JPEG or URL to the generated image.
  *
- * GET /api/poker/gen-lobby-bg?key=<LOBBY_IMAGE_GEN_KEY>&style=default
+ * GET /api/poker/gen-lobby-bg?style=default
+ *   header x-lobby-image-key: <LOBBY_IMAGE_GEN_KEY>
+ *   (header only since 2026-12-08, review F6.9: a key in the query string is
+ *   written to Vercel, CDN and proxy access logs; no caller in the repos
+ *   used the query form)
  *
  * AUTH, corrected 2026-09-02 — same note as gen-lobby-img.js. A hard-coded
  * password was committed in the code AND repeated in this doc comment, with
@@ -37,7 +41,8 @@ export default async function handler(req, res) {
       .status(503)
       .json({ error: 'Image generation is not configured (LOBBY_IMAGE_GEN_KEY unset).' });
   }
-  if (!req.query.key || !safeEqual(req.query.key, expected)) {
+  const provided = req.headers?.['x-lobby-image-key'];
+  if (typeof provided !== 'string' || !provided || !safeEqual(provided, expected)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
