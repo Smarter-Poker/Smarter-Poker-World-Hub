@@ -152,7 +152,7 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
     ['lesson-1-2-1', 'Three Of A Kind', 'Two Pair', 'A'],
     ['lesson-1-2-2', 'Royal Flush', 'Three Of A Kind', 'A'],
     ['lesson-1-2-3', 'Flush', 'Flush', 'A'],
-    ['lesson-1-2-4', 'Two Pair', 'Two Pair', 'split'],
+    ['lesson-1-2-4', 'One Pair', 'One Pair', 'A'],
     ['lesson-1-2-5', 'Straight', 'Straight', 'B'],
   ]) {
     const { hero, villain, board } = table(id);
@@ -161,6 +161,7 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
       [heroHand, opposingHand, winner], id);
   }
 
+  const split = getLessonContent('lesson-1-2-4').sections[1].cards;
   const wheel = getLessonContent('lesson-1-2-5');
   const { hero, villain, board } = table(wheel.id);
   const ranks = cards => cards.map(card => card[0]).join('-');
@@ -171,8 +172,7 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
   assert.equal(resolveShowdown(hero, ['6h', '8c'], board).winner, 'A');
   assert.equal(resolveShowdown(hero, ['6h', '8c'], ['5c', '4h', '3s', '2d', 'Kc']).winner, 'B');
 
-  const tiedPairs = table('lesson-1-2-4');
-  const tie = resolveShowdown(tiedPairs.hero, tiedPairs.villain, tiedPairs.board);
+  const tie = resolveShowdown(split.hero, split.villain, split.board);
   assert.deepEqual([tie.playerA.categoryName, tie.playerB.categoryName, tie.winner], ['Two Pair', 'Two Pair', 'split']);
   const quiz = getQuestionById('c12-q7');
   const graded = resolveShowdown(quiz.visual.heroCards, quiz.visual.villainCards, quiz.visual.board);

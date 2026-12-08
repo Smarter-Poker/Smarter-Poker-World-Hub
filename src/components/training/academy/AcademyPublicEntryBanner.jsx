@@ -1,3 +1,4 @@
+import { academyCounts } from '../../../content/academy/publicCounts.mjs';
 /**
  * AcademyPublicEntryBanner.jsx
  * Pure static #SMARTERDESIGN entry banner for public SEO beginner pages.
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 
 const PROOF_STRIP =
-  '100 Interactive Lessons \u00B7 10 Hands-On Labs \u00B7 120+ Lingo Terms \u00B7 Play Credits Only';
+  `100 Interactive Lessons \u00B7 10 Hands-On Labs \u00B7 ${academyCounts.glossary} Lingo Terms \u00B7 Play Credits Only`;
 
 const TOPIC_MICRO_SPOTS = Object.freeze({
   learn: {
@@ -96,7 +97,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     verdict:
       'A Continuation Bet (C-Bet) is when the player who raised preflop follows up with a bet on the flop to maintain betting initiative.',
     ctaHref: '/hub/training/academy/phase-2/course-2-1?tab=lab',
-    ctaLabel: 'Decode 120+ Lingo Terms Free',
+    ctaLabel: `Decode ${academyCounts.glossary} Lingo Terms Free`,
   },
 });
 

@@ -3,7 +3,6 @@ import AcademyCopy from './AcademyCopy';
 import bonusVideos from '../../../content/academy/academyBonusVideos.json';
 import lessonVideos from '../../../content/academy/lessonVideos.json';
 import {
-  buildSpanishVttBlobUrl,
   getClipAssetUrl,
   getWatchedVideoSlugs,
   loadSpanishCaptionEntry,
@@ -28,7 +27,6 @@ export default function AcademyInlineVideoButton({
   const [speed, setSpeed] = useState(1);
   const [captionLang, setCaptionLang] = useState('en');
   const [esEntry, setEsEntry] = useState(null);
-  const [esVttUrl, setEsVttUrl] = useState(null);
   const [isWatched, setIsWatched] = useState(() => (clip ? getWatchedVideoSlugs().has(clip.slug) : false));
 
   useEffect(() => {
@@ -56,20 +54,6 @@ export default function AcademyInlineVideoButton({
     window.addEventListener('sp-academy-video-watched', handleWatched);
     return () => window.removeEventListener('sp-academy-video-watched', handleWatched);
   }, [clip]);
-
-  useEffect(() => {
-    if (!clip || !isOpen || captionLang !== 'es' || !esEntry?.transcriptEs) {
-      setEsVttUrl(null);
-      return undefined;
-    }
-    const blobUrl = buildSpanishVttBlobUrl(esEntry.transcriptEs, clip.seconds);
-    setEsVttUrl(blobUrl);
-    return () => {
-      if (blobUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-        URL.revokeObjectURL(blobUrl);
-      }
-    };
-  }, [captionLang, clip, esEntry, isOpen]);
 
   useEffect(() => {
     if (!clip || !isOpen || typeof window === 'undefined') return undefined;
@@ -103,7 +87,7 @@ export default function AcademyInlineVideoButton({
       : clip.transcript;
 
   const staticEsVttUrl = getClipAssetUrl(clip.slug, 'es.vtt');
-  const activeTrackSrc = captionLang === 'es' ? (esVttUrl || staticEsVttUrl) : enVttUrl;
+  const activeTrackSrc = captionLang === 'es' ? staticEsVttUrl : enVttUrl;
   const activeTrackLang = captionLang === 'es' ? 'es' : 'en';
   const activeTrackLabel = captionLang === 'es' ? 'Español' : 'English';
 
@@ -217,7 +201,8 @@ export default function AcademyInlineVideoButton({
             <source src={mp4Url} type="video/mp4" onError={() => setFailed(true)} />
             <track
               key={activeTrackLang}
-              kind="captions"
+              onLoad={event => { event.currentTarget.track.mode = 'showing'; }}
+          kind="captions"
               src={activeTrackSrc}
               srcLang={activeTrackLang}
               label={activeTrackLabel}

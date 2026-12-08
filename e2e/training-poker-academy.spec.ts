@@ -81,7 +81,7 @@ async function advanceLessonToCheck(page: Page) {
   const practice = screen(page, 'practice');
   const lessonId = new URL(page.url()).searchParams.get('lesson')!;
   const item = getTransferExample(lessonId);
-  await practice.locator('button[aria-pressed]').nth(item.answerIndex).click();
+  await practice.locator(`button[data-option-id="${item.answerIndex}"]`).click();
   await nextPage(page).click();
   await expect(screen(page, 'check')).toBeVisible();
 }
@@ -2206,7 +2206,7 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   await installMockAuthAndAcademyRoutes(page, MOCK_UID, capstone, { [capstone]: 11 });
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, base + '/phase-1/course-1-4?lesson=lesson-1-4-1&step=8');
-  const brief = lessonReader(page).locator('[data-reader-brief]');
+  const brief = lessonReader(page).locator('[data-reader-screen="teaching"]');
   const takeaway = brief.getByRole('listitem');
   await expect(takeaway).toHaveText(/small blind.*big blind/i);
   expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(44);

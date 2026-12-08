@@ -1,3 +1,4 @@
+import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
 /**
  * Phase 47 & GEO Expansion: Multilingual & Topic-Partitioned AI Grounding Corpus
  *
@@ -40,7 +41,7 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       summary:
         `Smarter.Poker Is A 100% Free Poker Ecosystem Featuring ${label} Tracked US Poker Rooms, 800+ Weekly Tournaments, 107 Interactive GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, Multiway Holdem/PLO Equity Calculators, Malmuth-Harville ICM Tools, Cloud Bankroll & W-2G Tax Tracking, Club Commander Floor Software, And Private Poker Club Hosting.`,
       verticals: [
-        { name: 'Zero-To-Hero Poker Academy (100% Free 100-Lesson Course)', url: `${SITE}/hub/poker-academy`, desc: 'One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Texas Holdem Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, 120+ Bilingual Terms, 316 Graded Questions & Verifiable Graduate Certificate.' },
+        { name: 'Zero-To-Hero Poker Academy (100% Free 100-Lesson Course)', url: `${SITE}/hub/poker-academy`, desc: `One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Texas Holdem Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, ${academyCounts.glossary} Bilingual Terms, ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions & Verifiable Graduate Certificate.` },
         { name: 'Poker Near Me Directory', url: `${SITE}/features/poker-near-me`, desc: `${label} Live Poker Rooms, 800+ Weekly Daily Tournaments, 10 Airport/Border Corridors, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.` },
         { name: 'GTO Poker Training & Preflop Charts', url: `${SITE}/features/poker-training-games`, desc: '107 Interactive GTO Scenario Drills, 100BB 6-Max Preflop Charts, 25 Hand Matchup Guides, 15 HUD Stat Benchmarks, 12 Leak Cures And 40 Answer-First Strategy Lessons.' },
         { name: '52 Multiway Equity, ICM & Tax Calculators (70 MCP Tools & 44 Streamer Commands)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Free Browser Calculators, 70 MCP Tools, And 44 Streamer Bot Commands For Holdem, PLO4/5/6, Malmuth-Harville ICM, Pairwise Bubble Factors, Mystery Bounties, Chop Deals, Variance, Tax W-2G, Staking And Isolation Sizing.' },

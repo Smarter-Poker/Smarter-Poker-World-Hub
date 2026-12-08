@@ -1,3 +1,4 @@
+import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
 /**
  * Phase 42 (Wave 2 Phase 8 of 16): Unified JSON-LD Knowledge Graph Endpoint
  *
@@ -55,7 +56,7 @@ const VERTICAL_APPLICATIONS = [
     category: 'EducationalApplication',
     url: `${SITE}/hub/poker-academy`,
     description:
-      'One-Of-A-Kind 100% Always-Free Interactive Poker Course Combining 5 Phases, 20 Courses, 100 Micro-Lessons, 10 Skill Labs, The Felt Lab Playable 6-Max Coaching Table, 120+ Bilingual English/Spanish Lingo Terms, 316 Server-Graded Questions, And A Verifiable Graduate Certificate.',
+      `One-Of-A-Kind 100% Always-Free Interactive Poker Course Combining 5 Phases, 20 Courses, 100 Micro-Lessons, 10 Skill Labs, The Felt Lab Playable 6-Max Coaching Table, ${academyCounts.glossary} Bilingual English/Spanish Lingo Terms, ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions, And A Verifiable Graduate Certificate.`,
   },
   {
     id: 'poker-near-me',

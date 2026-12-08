@@ -29,7 +29,7 @@ https://smarter.poker/about is the page that states it.
 - How To Play Pocket Pairs Preflop: https://smarter.poker/learn/how-to-play-pocket-pairs-preflop
 - Bankroll Discipline For Poker Players: https://smarter.poker/learn/bankroll-discipline-for-poker-players
 - Pot Odds Made Simple: https://smarter.poker/learn/pot-odds-made-simple
-- Zero-To-Hero Poker Academy (One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, 143 Bilingual English/Spanish Lingo Terms, 52 Dual-Captioned English & Spanish Coaching Videos, 316 Server-Graded Questions, And Verifiable Graduation Certificate): https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md | Bilingual Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Lingo Markdown: https://smarter.poker/hub/poker-academy/lingo.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Felt Lab Markdown: https://smarter.poker/hub/training/academy/felt-lab.md | AI Curriculum & Lingo API: https://smarter.poker/api/ai/poker-academy | Free Vs Paid Courses Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses)
+- Zero-To-Hero Poker Academy (One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, 146 Bilingual English/Spanish Lingo Terms, 52 Dual-Captioned English & Spanish Coaching Videos, 310 Official Questions And 6 Optional Diagnostic Questions, And Verifiable Graduation Certificate): https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md | Bilingual Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Lingo Markdown: https://smarter.poker/hub/poker-academy/lingo.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Felt Lab Markdown: https://smarter.poker/hub/training/academy/felt-lab.md | AI Curriculum & Lingo API: https://smarter.poker/api/ai/poker-academy | Free Vs Paid Courses Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses)
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Sitemap: https://smarter.poker/sitemap.xml
 - Calculators & Preflop Odds Sitemap (210 URLs): https://smarter.poker/sitemap-tools.xml
@@ -119,7 +119,7 @@ The only 100% always-free interactive poker academy online combining structured 
 - 5 progressive mastery phases, 20 structured courses, and 100 plain-English micro-lessons with zero login required to start Lesson 1.
 - 10 hands-on interactive skill labs plus The Felt Lab playable 6-Max Texas Hold'em coaching table: https://smarter.poker/hub/training/academy/felt-lab
 - 120+ bilingual English and Spanish live cardroom lingo terms with inline pronunciation and context.
-- 316 server-graded assessment questions across 20 course quizzes, 5 phase boss exams, and a final capstone graduation exam.
+- 310 Official Questions And 6 Optional Diagnostic Questions across 20 course quizzes, 5 phase boss exams, and a final capstone graduation exam.
 - Publicly verifiable cryptographic graduation diplomas and signed 5-hand friend duels.
 - Canonical Academy Hub: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
 

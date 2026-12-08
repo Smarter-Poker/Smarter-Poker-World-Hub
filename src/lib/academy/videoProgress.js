@@ -5,7 +5,7 @@
  * - Per-user / guest localStorage persistence of watched video slugs
  * - Live cross-component 'sp-academy-video-watched' window event
  * - Best-effort authenticated telemetry POST when access token is present
- * - Zero-file client-side Spanish WebVTT Blob URL generator
+ * - Spanish transcripts for the authored WebVTT tracks
  * ===========================================================================
  */
 
@@ -109,51 +109,6 @@ export function markVideoWatched(slug) {
 
   return watched;
 }
-
-function formatVttTimestamp(totalSeconds) {
-  const clamped = Math.max(0, Number.isFinite(totalSeconds) ? totalSeconds : 0);
-  const hours = Math.floor(clamped / 3600);
-  const minutes = Math.floor((clamped % 3600) / 60);
-  const secs = Math.floor(clamped % 60);
-  const millis = Math.round((clamped - Math.floor(clamped)) * 1000);
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const pad3 = (n) => String(Math.min(999, millis)).padStart(3, '0');
-  return `${pad2(hours)}:${pad2(minutes)}:${pad2(secs)}.${pad3(millis)}`;
-}
-
-export function buildSpanishVttContent(lines, seconds) {
-  const cleanLines = Array.isArray(lines)
-    ? lines.map((line) => (typeof line === 'string' ? line.trim() : '')).filter(Boolean)
-    : [];
-  if (cleanLines.length === 0) return 'WEBVTT\n';
-
-  const totalSec = Number.isFinite(Number(seconds)) && Number(seconds) > 0 ? Number(seconds) : cleanLines.length * 3;
-  const step = totalSec / cleanLines.length;
-  const cues = ['WEBVTT', ''];
-
-  for (let i = 0; i < cleanLines.length; i += 1) {
-    const start = i * step;
-    const end = i === cleanLines.length - 1 ? totalSec : (i + 1) * step;
-    cues.push(`${formatVttTimestamp(start)} --> ${formatVttTimestamp(end)}`);
-    cues.push(cleanLines[i]);
-    cues.push('');
-  }
-
-  return cues.join('\n');
-}
-
-export function buildSpanishVttBlobUrl(lines, seconds) {
-  if (
-    typeof Blob === 'undefined' ||
-    typeof URL === 'undefined' ||
-    typeof URL.createObjectURL !== 'function'
-  ) {
-    return null;
-  }
-  const vtt = buildSpanishVttContent(lines, seconds);
-  return URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-}
-
 
 let spanishCaptionsPromise = null;
 

@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { getTransferExample } from '../../../content/academy/transferExamples';
+import { getTransferExample, orderedPracticeOptions } from '../../../content/academy/transferExamples';
 import styles from './AcademyTransferCheck.module.css';
 
 export default function AcademyTransferCheck({ lessonId }) {
@@ -13,7 +13,7 @@ export default function AcademyTransferCheck({ lessonId }) {
       <div>
         <p id={promptId}>{example.prompt}</p>
         <div className={styles.choices} role="group" aria-labelledby={promptId}>
-          {example.options.map((option, index) => (
+          {orderedPracticeOptions(lessonId, example).map(({ label: option, id: index }) => (
             <button key={option} type="button" aria-pressed={choice === index} onClick={() => setChoice(index)}>
               {option}
             </button>
