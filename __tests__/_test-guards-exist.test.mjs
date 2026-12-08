@@ -1365,6 +1365,7 @@ import './club-arena-retired-chip-routes.test.mjs';
 import './club-arena-cashout-history-scope.test.mjs';
 import './social-pages-owner-editable-columns.test.mjs';
 import './link-preview-refuses-internal-addresses.test.mjs';
+import './internal-ssr-token-is-not-the-service-key.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
