@@ -1356,6 +1356,9 @@ import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
 import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
 // 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
 import './trivia-nightly-start-batch-fill.law.test.mjs';
+// 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
+// rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
+import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

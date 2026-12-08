@@ -489,6 +489,13 @@ const nextConfig = {
   // Next.js 16 removed the top-level `eslint` build option; linting is run as
   // an independent CI/test concern. TypeScript handling remains below.
   compress: true, // Enable gzip compression for all responses
+  // Next writes `X-Powered-By: Next.js` on every HTML response it renders at
+  // request time unless this is false. Prerendered pages are served from the
+  // CDN and never carried it, which is why the 2026-12-08 OWASP ZAP scan saw it
+  // only on getServerSideProps routes (/compare, /features, /freerolls,
+  // /about). It discloses the framework to anyone probing for a version to
+  // attack. Pinned by __tests__/the-shipped-next-is-patched-and-unadvertised.law.test.mjs.
+  poweredByHeader: false,
 
   // ─── Serverless Bundle Slimming ──────────────────────────────────────────────
   // 'standalone' output makes Next trace actual require()s and copies ONLY
