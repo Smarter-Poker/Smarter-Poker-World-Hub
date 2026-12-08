@@ -1,0 +1,153 @@
+import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
+import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
+
+const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+const readyKey = '/__academy_offline_ready__';
+
+export function validPackLessons(phaseId, lessons) {
+  if (!/^phase-[1-5]$/.test(phaseId) || !lessons || Object.keys(lessons).length !== 20) return false;
+  for (let course = 1; course <= 4; course++) for (let number = 1; number <= 5; number++) {
+    const id = 'lesson-' + phaseId.at(-1) + '-' + course + '-' + number;
+    if (lessons[id]?.id !== id || !lessons[id]?.sections?.length || !lessons[id].quickCheck) return false;
+  }
+  return true;
+}
+
+export function chapterCardAssets(lessons) {
+  const codes = new Set();
+  for (const lesson of Object.values(lessons)) for (const page of buildLessonReaderPages(lesson)) {
+    if (page.diagram === 'card-anatomy') codes.add('Ah');
+    const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
+    for (const group of groups) for (const code of group || []) codes.add(code);
+  }
+  return [...codes].flatMap(code => {
+    const suit = suits[code.slice(-1)];
+    const rank = code.slice(0, -1).toLowerCase().replace(/^t$/, '10');
+    return ['4color','2color'].map(deck => resolveArenaCardUrl(suit, rank, deck));
+  });
+}
+
+export async function currentReaderWorker() {
+  if (!navigator.serviceWorker) return false;
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    let finished = false;
+    const finish = value => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      channel.port1.close();
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(false), 5000);
+    channel.port1.onmessage = event => finish(event.data?.version === 2);
+    navigator.serviceWorker.ready.then(registration => {
+      const worker = navigator.serviceWorker.controller || registration.active;
+      if (!finished && worker) worker.postMessage({ type: 'SP_ACADEMY_OFFLINE_READER' }, [channel.port2]);
+    }).catch(() => finish(false));
+  });
+}
+
+function publicAsset(raw, base) {
+  if (!raw || raw.startsWith('data:') || raw.startsWith('#')) return null;
+  const url = new URL(raw, base);
+  if (url.origin !== location.origin || !/^\/(?:_next\/(?:static\/|image$)|images\/|cards\/|fonts\/|hub\/club-arena\/cards\/)/.test(url.pathname)) return null;
+  url.hash = '';
+  url.searchParams.delete('dpl');
+  return url.pathname + url.search;
+}
+
+async function fetchPublic(url, type) {
+  const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error' });
+  const mime = response.headers.get('content-type') || '';
+  if (!response.ok || response.type === 'opaque' || (type && !type.test(mime))) throw new Error('Could Not Save ' + url);
+  if (!(await response.clone().arrayBuffer()).byteLength) throw new Error('Empty Chapter File ' + url);
+  return response;
+}
+
+async function parallel(items, fn) {
+  const queue = [...items];
+  const workers = Array.from({length: Math.min(queue.length, 8)}, async () => {
+    while (queue.length) await fn(queue.shift());
+  });
+  const results = await Promise.allSettled(workers);
+  const failed = results.find(item => item.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
+function mimeFor(path) {
+  if (/\.js(?:\?|$)/i.test(path)) return /javascript/;
+  if (/\.css(?:\?|$)/i.test(path)) return /text\/css/;
+  if (/\.(?:woff2?|ttf)(?:\?|$)/i.test(path)) return /font|octet-stream/;
+  return /image\//;
+}
+
+export async function downloadReaderPack(phaseId, lessons) {
+  if (!validPackLessons(phaseId, lessons)) throw new Error('Chapter Content Is Incomplete');
+  if (!await currentReaderWorker()) throw new Error('Offline Reader Is Not Available On This Device Yet');
+  const buildId = window.__NEXT_DATA__?.buildId;
+  if (!buildId || !/^[\w-]+$/.test(buildId)) throw new Error('Unknown Academy Build');
+  const cacheName = 'sp-academy-reader-v2:' + phaseId + ':' + buildId;
+  const cache = await caches.open(cacheName);
+  const manifestUrl = '/_next/static/' + buildId + '/academy-reader-manifest.json';
+  const manifest = await (await fetchPublic(manifestUrl, /json/)).json();
+  if (manifest.buildId !== buildId || !Array.isArray(manifest.assets) || !manifest.assets.length ||
+      manifest.assets.some(path => !path.startsWith('/_next/static/'))) throw new Error('Academy Build Changed. Reload And Retry.');
+
+  const urls = new Set();
+  const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), '/images/smarterdesign/chrome-readout.webp']);
+  const courses = [1,2,3,4].map(n => '/hub/training/academy/' + phaseId + '/course-' + phaseId.at(-1) + '-' + n);
+  const routes = ['/hub/poker-academy', '/hub/training/academy', ...courses];
+  for (const route of routes) {
+    const response = await cache.match(route) || await fetchPublic(route, /text\/html/);
+    const doc = new DOMParser().parseFromString(await response.clone().text(), 'text/html');
+    const nextData = JSON.parse(doc.getElementById('__NEXT_DATA__')?.textContent || 'null');
+    if (!nextData?.props?.pageProps || nextData.buildId !== buildId) throw new Error('Chapter And Page Build Do Not Match. Reload And Retry.');
+    if (courses.includes(route)) {
+      const courseId = route.split('/').at(-1);
+      if (nextData.props.pageProps.initialCourseId !== courseId ||
+          Object.keys(nextData.props.pageProps.ssrLessons || {}).length !== 5) throw new Error('Course Content Is Incomplete');
+    }
+    for (const el of doc.querySelectorAll('script[src],link[rel="stylesheet"],link[rel="preload"],img[src]')) {
+      const path = publicAsset(el.getAttribute('src') || el.getAttribute('href'), location.origin + route);
+      if (path) assets.add(path);
+    }
+    await cache.put(route, response);
+    urls.add(route);
+    const dataPath = '/_next/data/' + buildId + route + '.json';
+    await cache.put(dataPath, new Response(JSON.stringify(nextData.props), { headers: { 'Content-Type': 'application/json' } }));
+    urls.add(dataPath);
+  }
+
+  const saved = new Set();
+  while (assets.size) {
+    const batch = [...assets].filter(path => !saved.has(path));
+    assets.clear();
+    await parallel(batch, async path => {
+      const response = await cache.match(path) || await fetchPublic(path, mimeFor(path));
+      if (/\.css(?:\?|$)/.test(path)) {
+        const css = await response.clone().text();
+        for (const match of css.matchAll(/url\(\s*["']?([^)'"]+)["']?\s*\)/g)) {
+          const asset = publicAsset(match[1], new URL(path, location.origin));
+          if (asset) assets.add(asset);
+        }
+      }
+      await cache.put(path, response);
+      saved.add(path);
+      urls.add(path);
+    });
+  }
+  const files = [...urls];
+  const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
+  if (files.some(path => !keys.has(path))) throw new Error('One Or More Chapter Files Were Evicted');
+  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files };
+  await cache.put(readyKey, new Response(JSON.stringify({ savedAt: receipt.savedAt })));
+  return receipt;
+}
+
+export async function verifyReaderFiles(receipt) {
+  if (receipt?.version !== 2 || !receipt.files?.length || !await caches.has(receipt.cacheName)) return false;
+  const cache = await caches.open(receipt.cacheName);
+  const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
+  return keys.has(readyKey) && receipt.files.every(path => keys.has(path));
+}

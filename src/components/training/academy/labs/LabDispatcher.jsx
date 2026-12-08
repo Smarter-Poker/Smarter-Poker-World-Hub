@@ -1,6 +1,7 @@
 import React from 'react';
 import referenceStyles from '../AcademyReference.module.css';
 import dynamic from 'next/dynamic';
+import { useAuthUser } from '../../../../lib/authUtils';
 import { FlaskConical, Loader2 } from 'lucide-react';
 
 const AcademyInlineVideoButton = dynamic(
@@ -81,6 +82,8 @@ export default function LabDispatcher({
   soundEnabled = true,
   ...rest
 }) {
+  const { user, loading } = useAuthUser();
+  const scoreOwner = user?.id || null;
   const demoSlug = LAB_DEMO_VIDEO_SLUGS[labId] || null;
 
   if (labId === 'felt-lab') {
@@ -136,12 +139,16 @@ export default function LabDispatcher({
     );
   }
 
+  if (loading) return <LabLoadingFallback />;
+
   return (
     <div className={referenceStyles.reference} data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
       {demoSlug && (
         <AcademyInlineVideoButton slug={demoSlug} label="Watch Club Arena Demo" />
       )}
       <LabComponent
+        key={scoreOwner || 'guest'}
+        scoreOwner={scoreOwner}
         initialMode={labMode}
         phaseNumber={phaseNumber}
         onComplete={onComplete}

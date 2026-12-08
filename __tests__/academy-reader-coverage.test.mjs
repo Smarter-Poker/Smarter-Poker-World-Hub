@@ -41,13 +41,36 @@ test('every practice order preserves original grader IDs and varies beyond alter
   assert.ok(alternation >= 35 && alternation <= 65);
 });
 
+test('all one hundred transfer questions have different worked retries in both practice surfaces', () => {
+  const retries = new Set();
+  for (const lesson of lessons) {
+    const question = getTransferExample(lesson.id);
+    assert.ok(question.retryExample.length > 55, lesson.id);
+    assert.ok(![question.prompt, question.explanation, lesson.workedExample].includes(question.retryExample), lesson.id);
+    assert.ok(!retries.has(question.retryExample), lesson.id);
+    retries.add(question.retryExample);
+    const practice = buildLessonReaderPages(lesson).find(page => page.kind === 'practice');
+    assert.equal(practice.question.retryExample, question.retryExample);
+  }
+  assert.equal(retries.size, 100);
+  assert.match(getTransferExample('lesson-1-3-3').retryExample, /bets 9/);
+  assert.match(getTransferExample('lesson-1-2-3').retryExample, /four nines and ace/);
+  assert.match(getTransferExample('lesson-4-4-5').retryExample, /30%/);
+  for (const name of ['LessonCanvas', 'AcademyTransferCheck']) {
+    assert.match(read('src/components/training/academy/' + name + '.jsx'), /\.retryExample/);
+  }
+  assert.match(read('src/components/training/academy/AcademyBeginnerPractice.jsx'), /orderedPracticeOptions\(lessonId \+ ':' \+ roundIndex, round\)/);
+});
+
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
   assert.equal(catalog.flat().length, 1135);
   for (const [opening, ...rest] of catalog) {
-    assert.ok(opening.diagram || opening.situation || opening.cards || opening.chips);
+    assert.ok(opening.diagram || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {
       const narration = readerPageNarration(page);
+      if (page.tableHighlight?.label) assert.ok(narration.includes(page.tableHighlight.label));
+      if (page.tableHighlight?.note) assert.ok(narration.includes(page.tableHighlight.note));
       const cards = Array.isArray(page.cards) ? page.cards : [
         ...(page.cards?.hero || []), ...(page.cards?.board || []), ...(page.cards?.villain || []),
       ];
@@ -63,6 +86,8 @@ test('all introductions are illustrated, all dealt cards are legal, and narratio
       }
     }
   }
+  const sixSeats = { tableHighlight: { seats: ['CO', 'BTN'], label: 'Six seats', note: 'The cutoff acts before the button.' } };
+  assert.match(readerPageNarration(sixSeats), /Highlighted seats: cutoff and button/);
   const kicker = catalog[8][0].cards;
   const result = resolveShowdown(kicker.hero, kicker.villain, kicker.board);
   assert.deepEqual([result.winner, result.playerA.categoryName, result.playerB.categoryName], ['A','One Pair','One Pair']);
@@ -80,7 +105,12 @@ test('all three players activate authored Spanish cue times and every clip has v
   const tracks = readdirSync(dir).filter(name => name.endsWith('.es.vtt'));
   assert.equal(tracks.length, 52);
   const marks = source => [...source.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})$/gm)].map(m => m.slice(1,3));
+  const transcripts = JSON.parse(read('src/content/academy/videoCaptionsEs.json'));
   for (const name of tracks) {
+    const subtitleFile = readFileSync(new URL(name, dir), 'utf8');
+    const spokenLines = subtitleFile.trim().split(/\r?\n\s*\r?\n/).slice(1).map(block =>
+      block.split(/\r?\n/).slice(1).join(' ').trim());
+    assert.deepEqual(spokenLines, transcripts[name.replace('.es.vtt', '')].transcriptEs, name);
     const spanish = marks(readFileSync(new URL(name, dir),'utf8'));
     const english = marks(readFileSync(new URL(name.replace('.es.vtt','.vtt'), dir),'utf8'));
     assert.ok(spanish.length, name);

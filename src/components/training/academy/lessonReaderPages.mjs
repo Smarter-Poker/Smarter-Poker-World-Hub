@@ -112,6 +112,8 @@ export function resolveLessonReaderPage(raw, count) {
   return Number.isSafeInteger(number) ? Math.max(1, Math.min(count, number)) : 1;
 }
 
+const seatNames = { BTN: 'button', SB: 'small blind', BB: 'big blind', CO: 'cutoff', UTG: 'under the gun',
+  'UTG+1': 'one seat after under the gun', 'UTG+2': 'two seats after under the gun', LJ: 'lojack', HJ: 'hijack', MP: 'middle position' };
 const rankNames = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
 const suitNames = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 function sayCard(code) {
@@ -132,7 +134,11 @@ export function readerPageNarration(page) {
     parts.push([chip.label, chip.count == null ? 'denomination ' + chip.denomination : chip.count + ' chips worth ' + chip.denomination + ' each'].filter(Boolean).join(', '));
   }
   if (page.situation) parts.push(...page.situation.flat());
-  if (page.tableHighlight) parts.push(page.tableHighlight.label, ...(page.tableHighlight.active || page.tableHighlight.seats || []), page.tableHighlight.note);
+  if (page.tableHighlight) {
+    const { label, active, seats, note } = page.tableHighlight;
+    const highlighted = (active || seats || []).map(seat => seatNames[seat] || seat);
+    parts.push(label, highlighted.length ? 'Highlighted seats: ' + highlighted.join(' and ') : '', note);
+  }
   if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result, page.mathBox.ruleOf4And2);
   if (page.question) parts.push(...page.question.options);
   return parts.filter(Boolean).join('. ');

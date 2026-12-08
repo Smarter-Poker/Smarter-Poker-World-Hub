@@ -1,4 +1,5 @@
 .reader {
+  --reader-fit-extra: 0px;
   display: grid;
   width: min(100%, 760px);
   min-width: 0;
@@ -188,7 +189,7 @@
 /* Grow text into spare rendered space after measuring real lines and controls. */
 @media screen {
   .reader[data-academy-reader] .screen[data-reader-screen="teaching"]:not(:has(figure, dl)) :is(.copy, .bullet) {
-    font-size: calc(var(--reader-copy) + var(--reader-fit-extra, 0px));
+    font-size: calc(var(--reader-copy) + var(--reader-fit-extra));
   }
 }
 

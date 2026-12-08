@@ -1,3 +1,5 @@
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
     Compass,
@@ -374,7 +376,7 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
     };
 }
 
-export function PositionRadarLab({ onComplete, soundEnabled = true }) {
+export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner = null }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
@@ -411,7 +413,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         try {
-            const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            const saved = Number(localStorage.getItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner)) || 0);
             if (Number.isFinite(saved) && saved > 0) {
                 setPersonalBestStreak(saved);
             }
@@ -579,7 +581,9 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             if (nextBest > personalBestStreak) {
                 setPersonalBestStreak(nextBest);
                 try {
-                    localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                    if ((getAuthUser()?.id || null) === scoreOwner) {
+                      localStorage.setItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner), String(nextBest));
+                    }
                 } catch (_) {
                     // ignore
                 }
@@ -1050,7 +1054,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     {isBlitz && (
                         <span className="pr-stat-pill">
                             <Award size={14} color="#4ADE80" />
-                            Best {personalBestStreak}
+                            {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                         </span>
                     )}
                     <button
@@ -1148,7 +1152,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     </span>
                     <span>
                         {isBlitz
-                            ? `Personal Best: ${countLabel(personalBestStreak, 'Hand')}`
+                            ? `${scoreOwner ? 'Personal Best' : 'Device Best'}: ${countLabel(personalBestStreak, 'Hand')}`
                             : `Goal: ${COMPLETE_MIN_ACCURACY}%+ On ${countLabel(COMPLETE_MIN_PROMPTS, 'Prompt')}`}
                     </span>
                 </div>

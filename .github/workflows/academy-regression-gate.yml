@@ -93,7 +93,10 @@ jobs:
           __tests__/academy-deck-and-handoff.test.mjs
           __tests__/academy-felt-lab-practice-packs.test.mjs
           __tests__/academy-hand-accuracy.test.mjs
+          __tests__/academy-reader-coverage.test.mjs
+          __tests__/academy-learner-study.test.mjs
           __tests__/academy-mobile-practice-progress.test.mjs
+          __tests__/academy-offline-reader.test.mjs
           __tests__/academy-range-labels.test.mjs
           __tests__/academy-retention-reminders.test.mjs
           __tests__/academy-spot-report.test.mjs
@@ -180,6 +183,7 @@ jobs:
         id: production_build
         run: npm run build:vercel
         env:
+          PWA_ENABLED: '1'
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}

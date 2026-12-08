@@ -8,7 +8,7 @@ const endpoint = '/api/training/academy/lesson-complete';
 
 export default function useLessonReaderProgress({
   lessonId, lessonNumber, count, requestedPage, readerUserId, readerAccountPending,
-  readerMaxPage, readerCompleted, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+  readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
 }) {
   const scope = (readerUserId || 'guest') + '/' + (lessonId || '');
   const currentScope = useRef(scope);
@@ -41,7 +41,13 @@ export default function useLessonReaderProgress({
   const confirmed = serverState?.scope === scope ? serverState.readerPage : 1;
   const ready = !readerAccountPending && (Boolean(readerUserId) || guestState?.scope === scope);
   const completed = ready && (readerUserId ? Boolean(readerCompleted) : Boolean(guest?.completed));
-  const frontier = completed ? count : readerUserId ? Math.max(1, Number(readerMaxPage) || 1, confirmed) : guest?.readerPage || 1;
+  const studyKey = 'sp_academy_offline_read_v1:' + scope;
+  let studyPage = 1;
+  if (offlineStudy) {
+    try { studyPage = Math.min(count, Math.max(1, Number(window.localStorage.getItem(studyKey)) || 1)); } catch {}
+  }
+  const onlineFrontier = completed ? count : readerUserId ? Math.max(1, Number(readerMaxPage) || 1, confirmed) : guest?.readerPage || 1;
+  const frontier = Math.max(studyPage, onlineFrontier);
   const wanted = resolveLessonReaderPage(requestedPage, count);
   const pageNumber = ready ? Math.min(wanted, Math.max(frontier, 1)) : 1;
   useEffect(() => {
@@ -51,6 +57,16 @@ export default function useLessonReaderProgress({
   async function earnPage(page, answerIndex, final = false) {
     if (!ready || inFlight.current || page > frontier || page !== pageNumber) return null;
     if (page < frontier && !final) return { readerPage: frontier };
+    if (offlineStudy) {
+      if (final) return null;
+      try {
+        window.localStorage.setItem(studyKey, String(Math.max(frontier, page + 1)));
+        return { offlineReview: true };
+      } catch {
+        setError('This Device Could Not Save Your Offline Reading Place.');
+        return null;
+      }
+    }
     if (final && completed && guest?.guestProof) return guest;
     const controller = new AbortController();
     inFlight.current = controller;

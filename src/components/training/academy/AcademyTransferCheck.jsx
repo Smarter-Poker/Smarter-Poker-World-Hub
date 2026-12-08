@@ -22,6 +22,7 @@ export default function AcademyTransferCheck({ lessonId }) {
         {choice !== null && <p role="status">
           <strong>{choice === example.answerIndex ? 'That’s right. ' : 'Look again. '}</strong>
           {example.explanation}
+          {choice !== example.answerIndex && <> <strong>Another Example. </strong>{example.retryExample}</>}
         </p>}
       </div>
     </details>

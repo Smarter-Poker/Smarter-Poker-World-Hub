@@ -1,3 +1,4 @@
+const { academyReaderOfflineFallback } = require('./src/lib/academy/offlineWorker');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const {
   getStorageCdnBaseUrl,
@@ -343,6 +344,21 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       },
     ],
     runtimeCaching: [
+      {
+        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/academy/clips/'),
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
+      {
+        urlPattern: ({ url, sameOrigin, request }) => {
+          if (!sameOrigin || !request.referrer) return false;
+          const referring = new URL(request.referrer);
+          return referring.origin === url.origin && /^\/hub\/(?:poker-academy|training\/academy)(?:\/|$)/.test(referring.pathname) &&
+            /^\/(?:_next\/(?:static\/|image$)|images\/|fonts\/|cards\/)/.test(url.pathname);
+        },
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
       // ─── CRITICAL: Override next-pwa defaults that cause stale pages on mobile ───
       // next-pwa defaults use CacheFirst for /_next/static JS, which means mobile
       // browsers (especially Safari) serve old page JS from SW cache indefinitely.
@@ -359,6 +375,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'page-js-chunks',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
         },
       },
       // Next.js data routes — NetworkOnly (same reasoning as page JS above)
@@ -367,6 +384,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'next-data',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
         },
       },
       // Framework/vendor JS — these are content-hashed and safe to cache aggressively
@@ -376,6 +394,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'CacheFirst',
         options: {
           cacheName: 'framework-js',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
           expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
@@ -386,6 +405,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'pages-html',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
         },
       },
       // Trivia art has its OWN cache, named for the exact art set that shipped
@@ -405,10 +425,15 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       },
       // Cache static assets (images, fonts) - cache first (content-hashed, safe)
       {
-        urlPattern: /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i,
+        // Fonts and background art may be requested by a stylesheet with a
+        // deployment query string. Keep their normal cache-first strategy.
+        urlPattern: ({ url, sameOrigin }) =>
+          /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href) ||
+          (sameOrigin && (url.pathname.startsWith('/_next/static/media/') || url.pathname === '/images/smarterdesign/chrome-readout.webp')),
         handler: 'CacheFirst',
         options: {
           cacheName: 'static-assets',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
           expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
@@ -735,7 +760,11 @@ const nextConfig = {
   // applies to both Vercel production builds AND local dev builds.
   // It sets HMR watchOptions and resolve aliases needed for local development.
   turbopack: {},
-  webpack: (config, { dev, isServer, config: nextConfig }) => {
+  webpack: (config, { dev, isServer, buildId, config: nextConfig }) => {
+    if (!dev && !isServer) {
+      const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
+      config.plugins.push(new AcademyReaderManifest(buildId));
+    }
     // CSS and font url()s carry ?dpl=<deployment id>; key those loaders to the
     // deployment so a restored build cache cannot ship CSS that points at an
     // earlier deployment (it made every page download its fonts twice). See

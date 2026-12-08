@@ -1,7 +1,9 @@
+import { FIRST_HAND } from './firstHand.js';
+
 // These examples introduce the specific concept named on the opening page.
 // Cards are supplied in display order. Section diagrams stay on the page that explains them.
 const cardExamples = {
-  '1-1-2': { hero: ['Qh', '8c'], board: ['Qs', '7d', '2c'], caption: 'A Queen In Your Hand And A Queen On The Flop Make A Pair.' },
+  '1-1-2': { hero: FIRST_HAND.hero, board: FIRST_HAND.board.slice(0, 3), caption: 'A Queen In Your Hand And A Queen On The Flop Make A Pair.' },
   '1-2-1': { hero: ['3h','3c'], villain: ['As','Kd'], board: ['Jh','9d','7s','4c','2h'], caption: 'One Pair Beats Ace High.' },
   '1-2-2': { hero: ['Ah','8h'], villain: ['9c','7s'], board: ['Th','6h','5d','2h','8s'], caption: 'Five Hearts Beat The Ten-High Straight.' },
   '1-2-3': { hero: ['3d','4s'], board: ['Th','Jd','Qc','Ks','Ah'], caption: 'The Five Shared Cards Already Make An Ace-High Straight.' },
@@ -11,7 +13,7 @@ const cardExamples = {
   '2-1-1': { hero: ['Kh','Qh'], caption: 'KQs Has Two Matching Suits.' },
   '2-1-4': { board: ['Kh','7c','2s'], caption: 'Three Different Suits Make A Rainbow Flop.' },
   '2-2-5': { hero: ['8h','9c'], board: ['5s','6d','7c','8d','Ks'], caption: 'Your Five Through Nine Make A Straight. Table Both Cards.' },
-  '3-1-1': { hero: ['Ac','Kc'], caption: 'Look For AKs On The Starting-Hand Chart.' },
+  '3-1-1': { hero: ['As','Ks'], caption: 'Look For AKs On The Starting-Hand Chart.' },
   '3-1-2': { hero: ['Ac','Ah'], villain: ['7s','2h'], caption: 'Aces Begin With A Pair. Seven-Two Begins Unpaired.' },
   '3-1-3': { hero: ['8h','7h'], caption: 'These Neighbors Can Make A Straight Or A Flush With Help From The Board.' },
   '3-1-4': { hero: ['Ad','5s'], villain: ['Ah','Kc'], board: ['As','9c','3d','2h','8s'], caption: 'The King Kicker Beats The Weaker Ace.' },
@@ -50,7 +52,6 @@ const situations = {
   '1-3-1': ['Button', 'Find The Dealer Marker', 'Next Two Seats Clockwise', 'Small Blind, Then Big Blind At A Six-Handed Table'],
   '1-3-4': ['Three Players Invest', '8, 20 And 20 Chips', 'Two Pots', '24 Main · 24 Side'],
   '1-3-5': ['Blind 2 · Raise To 6', 'The Raise Adds 4', 'Minimum Full Re-Raise', '6 + 4 = 10'],
-  '1-4-1': ['Find The Button', 'Use The Dealer Marker', 'Find The Cutoff', 'One Seat Before The Button'],
   '1-4-2': ['Before The Flop', 'First Seat After The Big Blind, Six-Handed', 'After The Flop', 'First Active Seat After The Button'],
   '1-4-3': ['Opponent Checks', 'You Are Last To Act', 'You Check Behind', 'The Turn Costs No Additional Chips'],
   '1-4-4': ['Button Versus Big Blind', 'Both Saw The Flop', 'Postflop Order', 'Big Blind First · Button Last'],
@@ -85,6 +86,8 @@ const situations = {
 
 export function introIllustration(id) {
   const key = id.replace(/^lesson-/, '');
+  if (key === '1-4-1') return { tableHighlight: { seats: ['CO', 'BTN'], label: '6-Max Table Positions',
+    note: 'Find The Dealer Button. The Cutoff Is The Seat Immediately Before It In Clockwise Order.' } };
   if (cardExamples[key]) return { cards: cardExamples[key] };
   const situation = situations[key];
   return situation ? { situation: [situation.slice(0, 2), situation.slice(2)] } : null;

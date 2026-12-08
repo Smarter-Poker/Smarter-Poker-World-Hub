@@ -6,6 +6,7 @@ import babelTraverse from '@babel/traverse';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { ALL_ACADEMY_QUESTIONS } from '../src/content/academy/questionBank.server.js';
 import { getLingoByTerm } from '../src/content/academy/lingo.js';
+import { introIllustration } from '../src/content/academy/readerIntroIllustrations.mjs';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { CURATED_HANDS } from '../src/components/training/academy/labs/feltLabHands.js';
 import { evaluateBestHand, evaluateFiveCards, resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
@@ -43,6 +44,15 @@ function checkDeal(id, ...groups) {
   assert.ok(cards.every(c => /^[2-9TJQKA][cdhs]$/.test(c)), id + ' has an invalid card');
   assert.equal(new Set(cards).size, cards.length, id + ' deals the same physical card twice');
 }
+
+test('the opening deal and starting-hand chart use the cards taught on the next pages', () => {
+  const deal = ALL_LESSON_CONTENT['lesson-1-1-2'].sections[0].cards;
+  const opening = introIllustration('lesson-1-1-2').cards;
+  assert.deepEqual(opening.hero, deal.hero);
+  assert.deepEqual(opening.board, deal.board.slice(0, 3));
+  const chart = ALL_LESSON_CONTENT['lesson-3-1-1'].sections[0].cards;
+  assert.deepEqual(introIllustration('lesson-3-1-1').cards.hero, chart.slice(0, 2));
+});
 
 test('suited and offsuit keep their lowercase hand suffix in lessons, transfers and glossary searches', () => {
   const shorthand = ALL_LESSON_CONTENT['lesson-2-1-1'];

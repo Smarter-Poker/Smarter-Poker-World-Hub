@@ -127,23 +127,21 @@
   "price-a-draw": {
     "titleEs": "Calcular El Precio De Un Proyecto En El Turn",
     "transcriptEs": [
-      "Tienes As-Cinco de corazones en Rey-Nueve-Tres-Dos con dos corazones. Nueve",
-      "corazones restantes mas tres cuatros de otro palo te dan doce cartas limpias.",
-      "Ante una apuesta de veinte en un bote de veinte, igualar veinte crea un bote final de sesenta.",
-      "Veinte dividido entre sesenta exige treinta y tres punto tres por ciento",
-      "de equidad.",
-      "Como veintiseis por ciento de equidad es menor al treinta y tres por ciento requerido,",
-      "retirarte ahorra fichas a largo plazo. La disciplina vence a perseguir malos precios."
+      "Tienes A-5 de corazones. La mesa es K-9-3-2 con dos corazones.",
+      "Quedan nueve corazones y tres cuatros de otro palo: doce cartas ganadoras.",
+      "El rival apuesta 20 en un bote de 20. Si pagas 20, el bote final será de 60.",
+      "Veinte dividido entre sesenta: necesitas un 33,3 % de equidad.",
+      "Tu equidad ronda el 26 %, menos del 33,3 % necesario.",
+      "Retirarte aquí ahorra fichas a largo plazo. El precio del proyecto importa."
     ]
   },
   "omaha-two-cards": {
     "titleEs": "La Regla De Dos Cartas En Omaha",
     "transcriptEs": [
-      "En Pot-Limit Omaha recibes cuatro cartas privadas y debes usar exactamente dos",
-      "de tu mano mas tres del tablero. Una sola pica en mano nunca forma",
-      "color.",
-      "Cambia el Rey de diamantes por el Rey de picas. Ahora As-Rey de picas",
-      "se combina con tres picas del tablero para formar el color maximo invencible."
+      "En Omaha con límite de bote recibes cuatro cartas propias.",
+      "Usas dos de tu mano y tres de la mesa. Con una sola pica en la mano no haces color de picas.",
+      "Cambia el rey de diamantes por el rey de picas. Ahora tienes el as y el rey de picas.",
+      "Con tres picas de la mesa, formas el mejor color posible."
     ]
   },
   "starting-hand-chart-and-dominance": {
@@ -183,12 +181,10 @@
   "stack-to-pot-ratio-commitment": {
     "titleEs": "Relacion Pila-Bote (SPR): Cuando Un Par Esta Comprometido",
     "transcriptEs": [
-      "La relacion pila-bote divide la pila efectiva menor entre el bote del flop. Con",
-      "cuarenta fichas detras en un bote de veinte, el SPR es dos: par mayor queda comodamente",
-      "comprometido.",
-      "Con el mismo par mayor y doscientas fichas detras en un bote de veinte, el SPR es",
-      "diez: frena frente a subidas grandes porque las pilas profundas favorecen trios y dobles",
-      "pares."
+      "Para calcular el SPR, divide el menor de los stacks que quedan por el bote del flop.",
+      "Con 40 fichas detrás y un bote de 20, el SPR es 2. La pareja más alta puede jugar por todo el stack.",
+      "Con la misma pareja, 200 fichas detrás y un bote de 20, el SPR es 10.",
+      "Cuidado con las subidas grandes: con stacks profundos, un trío o una doble pareja puede costarte más."
     ]
   },
   "flop-textures-and-range-advantage": {
@@ -342,11 +338,10 @@
   "phase-3-intro-preflop-and-math": {
     "titleEs": "Inicio Fase 3: Rangos Iniciales, Probabilidades Del Bote Y Regla Del 4 Y 2",
     "transcriptEs": [
-      "Bienvenido a la Fase Tres. Deja de adivinar que manos jugar. Observa como tu",
-      "rango inicial se amplia con suavidad desde primera posicion cerrada hasta amplio en el",
-      "boton.",
-      "Luego domina contar cartas limpias, multiplicar por cuatro o por dos y comparar",
-      "tu equidad directo contra el precio del bote en nuestro HUD de Probabilidades."
+      "¡Bienvenido a la fase tres! Aprende a elegir tus manos iniciales.",
+      "Juega menos manos en primera posición y amplía tu rango en el botón.",
+      "Aprende a contar las cartas que te dan la victoria y a multiplicar por cuatro o por dos.",
+      "Compara tu equidad con el precio del bote en nuestro panel de cálculo."
     ]
   },
   "phase-4-intro-postflop-mastery": {
@@ -390,22 +385,19 @@
   "live-cam-oversized-chip-call-vs-raise": {
     "titleEs": "Regla En Vivo: Ficha Grande Para Igualar Vs Subida Verbal",
     "transcriptEs": [
-      "Ante una apuesta de cinco fichas, lanzar una sola ficha verde de veinticinco sin",
-      "hablar se declara igualada de cinco. El repartidor entrega veinte de cambio",
-      "automaticamente.",
-      "Para subir a veinticinco, di subida a veinticinco con claridad antes de que tu mano",
-      "cruce la linea. Las declaraciones verbales son vinculantes y eliminan toda",
-      "confusion."
+      "Ante una apuesta de cinco, pones una ficha verde de veinticinco en silencio.",
+      "Eso cuenta como igualar cinco. El crupier te devuelve veinte de cambio.",
+      "Para subir a veinticinco, di «subo a veinticinco»",
+      "antes de adelantar la ficha. Tu declaración verbal fija la apuesta."
     ]
   },
   "live-cam-one-motion-vs-string-bet": {
     "titleEs": "Regla En Vivo: Un Solo Movimiento Vs Apuesta Encadenada",
     "transcriptEs": [
-      "Soltar cinco fichas para igualar y luego volver a tu pila por diez",
-      "mas sin anunciar subida antes es una apuesta encadenada ilegal, declarada solo",
-      "igualada.",
-      "Apila las quince fichas con limpieza en tu mano y empujalas cruzando la linea",
-      "en un solo movimiento hacia adelante: poker en vivo de manual."
+      "Pones cinco fichas para igualar. Luego vuelves a tu pila por diez más.",
+      "Si antes no anunciaste la subida, es una apuesta en dos tiempos. Solo cuenta la igualada.",
+      "Para apostar quince, reúne las quince fichas en la mano",
+      "y adelántalas juntas en un solo movimiento."
     ]
   },
   "live-cam-twenty-chip-barrels-and-big-chips-front": {
@@ -440,11 +432,10 @@
   "live-cam-calling-floor-calmly": {
     "titleEs": "Proteccion En Vivo: Detectar Trampas Y Llamar Al Supervisor",
     "transcriptEs": [
-      "Si un jugador finge empujar fichas, oculta fichas grandes o intenta hacerte",
-      "mostrar primero fuera de turno, no toques tus cartas y di con calma supervisor,",
-      "por favor.",
-      "Los supervisores aplican reglas estandar TDA cada hora. Mantener la cortesia y",
-      "dejar que el repartidor retenga el bote protege tus fichas limpiamente."
+      "Un jugador amaga con apostar, esconde fichas grandes",
+      "o quiere que muestres fuera de turno. Deja las cartas y di: «Supervisor, por favor».",
+      "El supervisor aplica las reglas de la sala. Mantén la calma",
+      "y deja que el crupier custodie el bote mientras se aclara la situación."
     ]
   },
   "live-cam-cardroom-arrival-to-first-big-blind": {
@@ -504,10 +495,10 @@
   "lab-demo-lingo-decoder-challenge": {
     "titleEs": "Reto Decodificador De Jerga: Traduce Charla Real En 15s",
     "transcriptEs": [
-      "Primera posicion abre a tres equis, boton hace three-bet, c-bet en flop seco arcoiris.",
-      "Confundido? Esto es lo que significa en espanol claro.",
-      "Domina cada termino de poker desde limp hasta cooler dentro del Laboratorio",
-      "Decodificador De Jerga de Smarter.Poker Academy."
+      "Abren a tres ciegas. El botón resube. Apuesta de continuación en flop seco de tres palos.",
+      "¿Te perdiste? Vamos a descifrarlo.",
+      "Aprende términos como «limp» y «cooler» con el laboratorio de jerga",
+      "de Smarter.Poker."
     ]
   },
   "lab-demo-floor-director-ruling-quiz": {

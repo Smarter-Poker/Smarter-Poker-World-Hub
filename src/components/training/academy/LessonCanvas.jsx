@@ -374,6 +374,7 @@ export default function LessonCanvas({
   readerAccountPending = false,
   readerMaxPage = 1,
   readerCompleted = false,
+  offlineStudy = false,
   onReaderPageEarned,
   onReaderPageVisible,
   onGuestReaderProofInvalid,
@@ -395,7 +396,7 @@ export default function LessonCanvas({
   const [localPage, setLocalPage] = useState(1);
   const progress = useLessonReaderProgress({
     lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
-    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
   });
   const { pageNumber } = progress;
   const visibleLessonId = lesson?.id;
@@ -933,7 +934,7 @@ export default function LessonCanvas({
   const alreadyPassed = pageNumber < progress.frontier || progress.completed;
   const needsAnswer = page.question && choice !== answer && !alreadyPassed;
   const nextDisabled = !progress.ready || progress.sending || completionAction?.saving ||
-    Boolean(needsAnswer) || (isLast && !completionAction && !hasNextLesson);
+    Boolean(needsAnswer) || (isLast && offlineStudy) || (isLast && !completionAction && !hasNextLesson);
   async function goNext() {
     if (nextDisabled || completing.current) return;
     if (!isLast) {
@@ -978,9 +979,10 @@ export default function LessonCanvas({
         {page.question && choice !== null && <p role="status" className={reader.feedback}>
           <strong>{choice === answer ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>{renderText(feedback, 'feedback')}
           {choice !== answer && !isCheck && <span className={reader.retryExample}><strong>Another Example. </strong>
-            {renderText(lesson.id === 'lesson-1-1-1' ? 'A king of clubs and a king of hearts tie in rank. Changing the suit never makes a king higher.' : lesson.workedExample, 'retry-example')}
+            {renderText(page.question.retryExample, 'retry-example')}
           </span>}
         </p>}
+        {offlineStudy && <p className={reader.number}>Offline Study · Reconnect To Verify Your Progress And Complete This Lesson.</p>}
         {progress.error && <p role="status" className={reader.feedback}>{progress.error}</p>}
         {isLast && completionAction?.status && <p role="status" className={reader.feedback}>{completionAction.status}</p>}
       </section>

@@ -13,6 +13,7 @@ import { getLessonMetaById } from '../../../content/academy/curriculum';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
 import AcademyLessonCard from './AcademyLessonCard';
+import { placementDraftKey, recoverPlacement } from '../../../lib/academy/learnerPractice.mjs';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -136,7 +137,7 @@ function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck 
   );
 }
 
-export default function PlacementQuizModal({ isOpen, onClose, onCompleted, courseOrder }) {
+export default function PlacementQuizModal({ isOpen, onClose, onCompleted, courseOrder, userId }) {
   const [prefs] = useAcademyPrefs();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -146,6 +147,8 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [savedDraft, setSavedDraft] = useState(null);
+  const draftKey = placementDraftKey(userId, questions);
   const questionRef = useRef(null);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -230,7 +233,8 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
     setAnswers({});
     setQuestions([]);
     setQuestionIndex(0);
-    if (!user?.id || !getAccessToken()) {
+    setSavedDraft(null);
+    if (!user?.id || user.id !== userId || !getAccessToken()) {
       setNeedsSignIn(true);
       setLoading(false);
       return;
@@ -252,6 +256,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
       .then((data) => {
         if (!active || !data) return;
         if (data?.success && Array.isArray(data.questions)) {
+          if (getAuthUser()?.id !== userId) return;
+          try {
+            const raw = window.localStorage.getItem(placementDraftKey(userId, data.questions));
+            setSavedDraft(recoverPlacement(raw, data.questions));
+          } catch { /* The diagnostic also works without storage. */ }
           setQuestions(data.questions);
         } else {
           setError(data?.error || 'Could Not Load Placement Questions.');
@@ -267,7 +276,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
       active = false;
       visitVersion.current += 1;
     };
-  }, [isOpen]);
+  }, [isOpen, userId]);
 
   useEffect(() => {
     if (isOpen && !loading && !result && questionRef.current) {
@@ -284,6 +293,19 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
   const selectedOptionId = currentQuestion ? answers[currentQuestion.id] : null;
   const axisLabel = currentQuestion ? resolvePlacementAxis({ questionId: currentQuestion.id, conceptTag: currentQuestion.conceptTag }, questionIndex) : '';
   const allowed = courseOrder || academyCourseOrder(result?.progress?.completedLessonIds, result?.progress?.bestScoresByTarget);
+
+  function updateDraft(nextAnswers, index) {
+    if (getAuthUser()?.id !== userId) return;
+    setAnswers(nextAnswers);
+    setQuestionIndex(index);
+    try {
+      if (Object.keys(nextAnswers).length) {
+        window.localStorage.setItem(draftKey, JSON.stringify({ answers: nextAnswers, index }));
+      } else {
+        window.localStorage.removeItem(draftKey);
+      }
+    } catch { /* Keep the current visit usable without browser storage. */ }
+  }
 
   async function handleSubmit() {
     if (!allAnswered || submitting) return;
@@ -311,6 +333,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
           questionId: 'placement',
           result: 'complete',
         });
+        try { window.localStorage.removeItem(draftKey); } catch {}
         setResult(data);
         onCompleted?.(data);
       } else {
@@ -440,7 +463,20 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
           </div>
         )}
 
-        {!loading && !needsSignIn && !result && currentQuestion && (
+        {!loading && !needsSignIn && savedDraft && (
+          <section aria-label="Saved Diagnostic">
+            <p>Continue From Question {savedDraft.index + 1} Of {questions.length}?</p>
+            <button type="button" className="sd-button sd-primary" onClick={() => {
+              updateDraft(savedDraft.answers, savedDraft.index);
+              setSavedDraft(null);
+            }}>Resume</button>
+            <button type="button" className="sd-button" onClick={() => {
+              updateDraft({}, 0);
+              setSavedDraft(null);
+            }}>Start Over</button>
+          </section>
+        )}
+        {!loading && !needsSignIn && !result && !savedDraft && currentQuestion && (
           <div style={{ display: 'grid', gap: 16 }}>
             <div
               key={currentQuestion.id}
@@ -479,7 +515,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                       key={opt.id}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => setAnswers((prev) => ({ ...prev, [currentQuestion.id]: opt.id }))}
+                      onClick={() => updateDraft({ ...answers, [currentQuestion.id]: opt.id }, questionIndex)}
                       style={{
                         minHeight: 44,
                         padding: '8px 12px',
@@ -500,10 +536,10 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
             </div>
             <nav aria-label="Diagnostic Questions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button className="sd-button" type="button" disabled={questionIndex === 0 || submitting}
-                onClick={() => setQuestionIndex(index => index - 1)}>Previous</button>
+                onClick={() => updateDraft(answers, questionIndex - 1)}>Previous</button>
               <button className="sd-button sd-primary" type="button" disabled={!answers[currentQuestion.id] || submitting}
                 aria-busy={submitting || undefined} onClick={() => {
-                  if (questionIndex + 1 < questions.length) setQuestionIndex(index => index + 1);
+                  if (questionIndex + 1 < questions.length) updateDraft(answers, questionIndex + 1);
                   else handleSubmit();
                 }}>Next</button>
             </nav>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import AcademyLessonCard from './AcademyLessonCard';
 import Chip from '../Chip';
+import { orderedPracticeOptions } from '../../../content/academy/transferExamples';
 
 const PRACTICE = Object.freeze({
   'lesson-1-1-1': {
@@ -171,7 +172,7 @@ export default function AcademyBeginnerPractice({ lessonId }) {
         </div>
       )}
       <div role="group" aria-label="Choose one answer" style={{ display: 'grid', gap: 8 }}>
-        {round.options.map((option, index) => {
+        {orderedPracticeOptions(lessonId + ':' + roundIndex, round).map(({ label: option, id: index }) => {
           const isSelected = selected === index;
           return (
             <button
