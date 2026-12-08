@@ -5,6 +5,7 @@ import TrainingGameArt from './TrainingGameArt';
 import TrainingLobbyDialog from './lobby/TrainingLobbyDialog';
 import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
 import { filterAndSortTrainingGames, LOBBY_CATEGORY_META } from '../../lib/training/trainingLobbyFilter.mjs';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 import dialogStyles from './lobby/TrainingLobby.module.css';
 import styles from './TrainingFinder.module.css';
 
@@ -46,12 +47,12 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
         </div>
         <label className={styles.search}>
           <Search size={20} aria-hidden="true" />
-          <input type="search" aria-label="Search all training games" placeholder={`Search All ${games.length} Games`}
+          <input type="search" aria-label="Search all training games" placeholder={`Search All ${countLabel(games.length, 'Game')}`}
             value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
         </label>
         {query.trim() && (
           <p role="status" className={styles.count}>
-            {list.length ? `${list.length} Matching ${list.length === 1 ? 'Game' : 'Games'}` : 'No Matching Games'}
+            {list.length ? countLabel(list.length, 'Matching Game') : 'No Matching Games'}
           </p>
         )}
         <div className={styles.grid}>
