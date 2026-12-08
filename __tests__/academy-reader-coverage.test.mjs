@@ -65,7 +65,7 @@ test('all one hundred transfer questions have different worked retries in both p
 
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
-  assert.equal(catalog.slice(1).flat().length, 1127);
+  assert.equal(catalog.slice(1).flat().length, 1132);
   for (const [opening, ...rest] of catalog) {
     assert.ok(opening.examples?.length || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {

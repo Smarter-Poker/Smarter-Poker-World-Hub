@@ -203019,6 +203019,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-lessons-teach-before-they-use.law.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
           "e2e/training-poker-academy.spec.ts",
@@ -222470,6 +222471,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-lessons-teach-before-they-use.law.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
           "e2e/training-poker-academy.spec.ts",

@@ -69,7 +69,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       'Treating any flush as the nuts. With 9♠ 8♠ on K♠ 6♠ 2♠ you have a flush, but a player holding two spades including one higher than your nine, such as the A♠, has a better one.',
     proTip:
       'Write down interesting hands in shorthand, such as “Button raises QJs to 2.5 big blinds, big blind calls.” It makes reviewing hands much faster.',
-    lingoSlugs: ['suited', 'offsuit', 'pocket-pair', 'broadway', 'the-nuts', 'combo'],
+    lingoSlugs: ['suited', 'offsuit', 'pocket-pair', 'broadway', 'suited-connector', 'suited-gapper', 'the-nuts', 'combo'],
     quickCheck: {
       prompt: "What does the last letter in KQs tell you?",
       options: [
@@ -1028,7 +1028,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Besides your buy-in, expect two costs. The room takes rake, which you met in Course 2.1. In many rooms nothing is taken when a hand ends before the flop, and the fee comes out of larger pots, up to the posted cap. Some rooms charge for time instead. In many US rooms, winners also tip the dealer, as described in “Keep the Game Moving.” Both come out of your chips, so include them in your budget.',
         ],
         bullets: [
-          'Valid photo ID: cardrooms usually require it for entry and for buying or cashing chips.',
+          'Age and photo ID: real-money poker is for adults only. Most US cardrooms and casinos require players to be 21, and some allow 18, so check the local law and the room’s own rule before you go. Rooms usually ask for photo ID at entry and when you buy or cash chips.',
           'A light jacket: cardrooms are often kept cool.',
           'A set amount you can comfortably afford to treat as entertainment. Never bring money you need for rent or bills.',
           'Questions: it is fine to tell the desk, “This is my first time here. Where do I get chips?” Staff are used to helping newcomers.',
@@ -1036,7 +1036,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Check the game, blinds, buy-in range and waiting list before you travel, and check in at the desk when you arrive.',
+      'Check the game, blinds, minimum and maximum buy-in and waiting list before you travel, and check in at the desk when you arrive.',
       'Make sure the table is spreading Hold’em. In Pot-Limit Omaha you must use exactly two of your four private cards and exactly three shared cards.',
       'Budget for rake and customary tips as well as your buy-in.',
     ],
@@ -1107,7 +1107,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Buy chips between hands at the cage, from a chip runner or from the dealer, within the posted buy-in range.',
+      'Buy chips between hands at the cage, from a chip runner or from the dealer, within the posted minimum and maximum buy-in.',
       'Only chips on the table play: you cannot add money during a hand.',
       'Waiting for the big blind is usually the cheapest way to start. Ask the dealer about the room’s rule.',
     ],
@@ -1315,7 +1315,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Run through Phase 2 in the order you will meet it at a real cardroom. Rehearse each step at a play-credit table first, so it feels familiar on the day.',
         ],
         bullets: [
-          'Before you go: check the game is No-Limit Hold’em, the blinds, the buy-in range and the waiting list.',
+          'Before you go: make sure you meet the room’s minimum age (21 at most US cardrooms and casinos, 18 at some; check the local law) and pack photo ID, then check the game is No-Limit Hold’em, the blinds, the minimum and maximum buy-in and the waiting list.',
           'Arrive: check in at the desk, buy chips and wait for the big blind.',
           'Each turn: wait for your turn, say your action and amount, then move your chips in one motion.',
           'Each hand: keep a chip on your cards, and at showdown table both cards and let them speak.',

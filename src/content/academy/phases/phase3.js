@@ -192,13 +192,14 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Winning beginners do not guess hand strength from scratch every deal. They mentally stamp their two hole cards into one of five tiers before checking their seat at the table.',
           'Each tier has a distinct job: some hands build massive pots immediately, some thrive in position with multiway playability, and the bottom tier belongs straight in the muck.',
           'The lists for Tiers 1 through 4 below are complete, so you can count them: every starting hand not named there is Tier 5.',
+          'Charts and lists use range shorthand. A dash covers every hand between its two ends. With pairs, TT-88 means TT, 99 and 88. When the first card stays the same, the second card walks down: AQs-ATs means AQs, AJs and ATs. When both cards drop together, the dash walks down a run of connected cards: JTs-76s means JTs, T9s, 98s, 87s and 76s. A plus sign means that hand and every better one in the same line: 66+ means 66 through AA, A7s+ means A7s, A8s, A9s, ATs, AJs, AQs and AKs, and AQ+ with no letter means AQ and AK, suited and offsuit.',
         ],
         bullets: [
           'Tier 1 - Premium Monsters (about 3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat and happily play big pots.',
           'Tier 2 - Strong Broadways & High Pairs (about 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Opens from every seat at a six-player table; strong enough to call or 3-bet (re-raise a raise, from lesson 2.1.2) depending on seat.',
           'Tier 3 - Solid Playables (about 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. Great middle-to-late position opens and button value hands.',
           'Tier 4 - Speculative & Late-Position Hands (about 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Shine on the Cutoff and Button, or when stacks are deep enough that hitting a straight, flush or set can win a big pot.',
-          'Tier 5 - Trash & Usual Folds (about 64%): Everything else. Examples: offsuit rag Aces (A6o-A2o), disconnected junk (K5o, Q4o, J3o, 94o, 72o). Fold these from every seat except two cases: a free check in the big blind, and a few of the best Tier 5 hands (such as A6o-A2o and small suited connectors like 64s) that become raises on the button when everyone folds to you (lesson 3.2.4).',
+          'Tier 5 - Trash & Usual Folds (about 64%): Everything else. Examples: offsuit weak Aces (A6o-A2o), disconnected junk (K5o, Q4o, J3o, 94o, 72o). Fold these from every seat except two cases: a free check in the big blind, and a few of the best Tier 5 hands (such as A6o-A2o and small suited connectors like 64s) that become raises on the button when everyone folds to you (lesson 3.2.4).',
         ],
         cards: ['Ah', 'Ad', 'Ks', 'Qs'],
       },
@@ -564,7 +565,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       truth: 'At a tough 6-max or 9-max table, KJo and ATo from UTG sit right on the dominated edge. Folding them UTG and waiting for Middle Position or Cutoff saves massive chips.',
     },
     beginnerTrap:
-      'Opening small pairs (22-55) and weak suited Aces (A7s-A6s) from 9-max UTG at aggressive tables where frequent 3-bets force you to fold your equity before seeing a flop.',
+      'Opening small pairs (55-22) and weak suited Aces (A7s-A6s) from 9-max UTG at aggressive tables where frequent 3-bets force you to fold your equity before seeing a flop.',
     proTip:
       'Visualize the UTG block on the 13x13 grid as a compact "upper-left fortress" - everything stays clustered near the Aces, Kings, and Queens.',
     lingoSlugs: ['rfi', 'out-of-position', 'range-advantage'],
@@ -623,7 +624,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Hijack / Middle Position expands your RFI range to about 22% (20%-24%) because fewer players act behind you.',
-      'Expand along the pocket-pair diagonal (adding 44-33), suited upper-right cells (K8s-K7s, Q8s, J8s, T8s, 97s-54s), and ATo/KJo/QJo.',
+      'Expand along the pocket-pair diagonal (adding 44-33), suited upper-right cells (K8s-K7s, Q8s, J8s, T8s, 97s, 87s, 76s, 65s, 54s), and ATo/KJo/QJo.',
       'Keep folding dominated offsuit traps like A8o, K9o, and Q9o from Middle Position.',
     ],
     mythBuster: {
@@ -811,7 +812,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         bullets: [
           '1. Zero Preflop Fold Equity: When you open-raise, everyone can fold and hand you the blinds right now. When you call a raise, you can NEVER win the pot preflop - you must beat their cards after the flop.',
           '2. Stronger Opponent Range: When you open, the blinds hold random cards, which are usually weak. An UTG raiser has already told you they hold one of the top 15% or so of hands from lesson 3.2.2 (pairs 55 and up, AK, AQ, AJ, KQ and strong suited hands). Your ATo is frequently crushed by AK, AQ, AJ, and big pairs.',
-          'Pot odds, in one line: divide the chips you must call by the total pot after your call. That fraction is how often you must win just to break even. Lesson 3.4.3 teaches this in full; the box below uses it once.',
+          'Pot odds are the price of a call compared with the pot you could win. In one line: divide the chips you must call by the total pot after your call. That fraction is how often you must win just to break even. Lesson 3.4.3 teaches this in full; the box below uses it once.',
           'Suited versions hold up better: AJs can sometimes continue against an early raise in position where AJo should fold, because the flush chance adds equity when the ace or jack does not pair.',
         ],
         cards: ['Ad', 'Tc'],
@@ -1013,7 +1014,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         heading: 'Why A Squeeze Spot Is Pure Gold',
         paragraphs: [
           'Picture this common scenario: the Hijack opens to 2.5BB, the Cutoff flat-calls 2.5BB (just calls instead of re-raising), and action reaches you on the Button or in the Blinds. Now there is 6.5BB of dead money (2.5 + 2.5 + the 1.5BB of blinds) sitting in the middle!',
-          'Even better, the Cutoff’s flat-call is usually "capped" (lesson 3.2.1) - with AA, KK, QQ, or AK most players would have 3-bet themselves. And the original Hijack opener faces a nightmare: if they call your big re-raise, the Cutoff behind them might still wake up or trap.',
+          'Even better, the Cutoff’s flat-call is usually "capped" (lesson 3.2.1) - with AA, KK, QQ, or AK most players would have 3-bet themselves. And the original Hijack opener faces a nightmare: if they call your big re-raise, the Cutoff behind them might still wake up with a big hand and re-raise.',
         ],
         bullets: [
           'Because the caller is capped and the opener is squeezed in the middle, a squeeze often gets more folds than an ordinary 3-bet against a single opener.',
@@ -1101,7 +1102,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'If your hand is strong enough to continue against the opener (e.g., TT+, AQs+, AKo, KQs, plus select suited wheel-Ace bluffs vs. late opens), 3-bet to about 4x the open size. If not, fold cleanly and protect your stack.',
         ],
         bullets: [
-          'Only rare exception: cold-calling a tiny pocket pair (22-77) in a passive, low-3-bet live game when stacks are very deep (150BB+) and the Big Blind rarely squeezes.',
+          'Only rare exception: cold-calling a tiny pocket pair (77-22) in a passive, low-3-bet live game when stacks are very deep (150BB+) and the Big Blind rarely squeezes.',
           'In middle seats (HJ facing an UTG open), also keep cold-calls super tight - favor 3-betting premiums and folding dominated offsuit hands like AJo and KQo.',
           'Remember: the Button and Big Blind are your primary calling seats; the Small Blind is your 3-bet-or-fold seat.',
         ],
@@ -1193,7 +1194,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     beginnerTrap:
       'Counting all 8 outs of an open-ended straight draw on a two-tone flop or counting weak kicker outs when dominated, leading to bad calls with far less real equity than assumed.',
     proTip:
-      'When in doubt against a strong value bet, shave 1 to 2 outs off your raw count as a safety buffer for dirty outs and reverse implied odds.',
+      'When in doubt against a big bet that looks strong, shave 1 to 2 outs off your raw count as a safety buffer for dirty outs and reverse implied odds.',
     lingoSlugs: ['outs', 'equity', 'wet-board'],
     quickCheck: {
       prompt: 'You hold two hearts and see two hearts on the flop. How many hearts are unseen?',
