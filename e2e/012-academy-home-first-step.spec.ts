@@ -112,6 +112,14 @@ test('an open Academy follows account changes and discards a delayed progress re
   await page.goto('/hub/poker-academy');
   const first = page.getByRole('link', { name: 'Start My First Lesson', exact: true });
   await expect(first).toBeVisible();
+  // Home renders the guest link on the server. Wait for its interactive page preview before sending a storage event.
+  const jump = page.getByRole('region', { name: 'Jump To Page' });
+  const pageNumber = jump.getByLabel('Page Number');
+  await expect(async () => {
+    await pageNumber.fill('');
+    await pageNumber.fill('2');
+    await expect(jump).toContainText('How a Hand Is Won', { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   await page.evaluate(id => {
     const payload = btoa(JSON.stringify({ sub: id, exp: Math.floor(Date.now() / 1000) + 3600 }));
     localStorage.setItem('smarter-poker-auth', JSON.stringify({
@@ -120,8 +128,8 @@ test('an open Academy follows account changes and discards a delayed progress re
     window.dispatchEvent(new StorageEvent('storage', { key: 'smarter-poker-auth' }));
   }, uid);
   try {
-    await expect(page.getByText('Loading Your Progress…')).toBeVisible({ timeout: 5000 });
     await requested;
+    await expect(page.getByText('Loading Your Progress…')).toBeVisible();
     await page.evaluate(() => {
       localStorage.removeItem('smarter-poker-auth');
       localStorage.removeItem('sp-cached-header-user');
