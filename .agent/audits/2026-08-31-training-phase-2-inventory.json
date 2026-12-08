@@ -87134,7 +87134,7 @@
         },
         {
           "name": "uniqueClips",
-          "line": 125,
+          "line": 129,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -87142,7 +87142,7 @@
         },
         {
           "name": "listAllAcademyClips",
-          "line": 140,
+          "line": 144,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87150,7 +87150,7 @@
         },
         {
           "name": "buildAcademyVideoListSchema",
-          "line": 174,
+          "line": 178,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87158,7 +87158,7 @@
         },
         {
           "name": "buildCourseVideoSchema",
-          "line": 197,
+          "line": 201,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -199800,7 +199800,7 @@
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "listAllAcademyClips",
-        "line": 140,
+        "line": 144,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -199816,7 +199816,7 @@
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "buildAcademyVideoListSchema",
-        "line": 174,
+        "line": 178,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -199832,7 +199832,7 @@
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "buildCourseVideoSchema",
-        "line": 197,
+        "line": 201,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218801,7 +218801,7 @@
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "listAllAcademyClips",
-        "line": 140,
+        "line": 144,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218817,7 +218817,7 @@
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "buildAcademyVideoListSchema",
-        "line": 174,
+        "line": 178,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218833,7 +218833,7 @@
       {
         "file": "src/content/academy/videoSchema.js",
         "name": "buildCourseVideoSchema",
-        "line": 197,
+        "line": 201,
         "references": 1,
         "exported": true,
         "defaultExport": false,
