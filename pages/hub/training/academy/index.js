@@ -1260,7 +1260,8 @@ function AcademyForReader({
       });
     const md = buildCoachingDossierMarkdown({
       progress: {
-        overallMasteryPct: overallPct,
+        summary: { overallCompletionPct: overallPct },
+        assessedMastery: progress?.assessedMastery,
         completedLessons: progress?.completedLessonIds || [],
         streakDays,
         currentDay,
@@ -2609,7 +2610,7 @@ function AcademyForReader({
         />
       )}
       {placementOpen && (
-        <PlacementQuizModal courseOrder={courseOrder}
+        <PlacementQuizModal key={authUser?.id || 'guest'} userId={authUser?.id} courseOrder={courseOrder}
           isOpen={placementOpen}
           onClose={() => setPlacementOpen(false)}
           onCompleted={(data) => {

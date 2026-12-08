@@ -1,3 +1,5 @@
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import {
   Grid3X3,
@@ -813,7 +815,7 @@ function dealSnapDrillHand(roundNum = 1) {
   };
 }
 
-export default function HandMatrixTierLab({ initialMode = 'explore', onComplete, soundEnabled = true }) {
+export default function HandMatrixTierLab({ initialMode = 'explore', onComplete, soundEnabled = true, scoreOwner = null }) {
   const haptic = useHaptics();
   const arenaTheme = useClubArenaTableTheme();
   const [prefs] = useAcademyPrefs();
@@ -863,7 +865,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+      const saved = Number(localStorage.getItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner)) || 0);
       if (Number.isFinite(saved) && saved > 0) {
         setPersonalBestStreak(saved);
       }
@@ -995,7 +997,9 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
       if (nextBest > personalBestStreak) {
         setPersonalBestStreak(nextBest);
         try {
-          localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+          if ((getAuthUser()?.id || null) === scoreOwner) {
+            localStorage.setItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner), String(nextBest));
+          }
         } catch (_) {
           // ignore
         }
@@ -1439,7 +1443,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 </span>
                 <span className="sp-hm-stat-pill">
                   <Award size={14} color="#4ADE80" />
-                  Best {personalBestStreak}
+                  {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                 </span>
               </>
             )}

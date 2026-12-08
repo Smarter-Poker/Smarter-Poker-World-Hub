@@ -1,3 +1,5 @@
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
@@ -674,7 +676,7 @@ function normalizePotOddsTab(rawMode) {
   return 'trainer';
 }
 
-export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, soundEnabled = true }) {
+export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, soundEnabled = true, scoreOwner = null }) {
   const arenaTheme = useClubArenaTableTheme();
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
@@ -741,7 +743,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      const saved = Number(localStorage.getItem(POT_ODDS_BEST_KEY) || 0);
+      const saved = Number(localStorage.getItem(labBestKey(POT_ODDS_BEST_KEY, scoreOwner)) || 0);
       if (Number.isFinite(saved) && saved > 0) setProcPersonalBest(saved);
     } catch (_) {}
   }, []);
@@ -830,7 +832,9 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
       if (nextBest > procPersonalBest) {
         setProcPersonalBest(nextBest);
         try {
-          localStorage.setItem(POT_ODDS_BEST_KEY, String(nextBest));
+          if ((getAuthUser()?.id || null) === scoreOwner) {
+            localStorage.setItem(labBestKey(POT_ODDS_BEST_KEY, scoreOwner), String(nextBest));
+          }
         } catch (_) {}
       }
       playSfx('correct');
@@ -1640,7 +1644,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   <Flame size={13} />
                   Streak {procStreak}
                   {Math.max(procBestStreak, procPersonalBest) > 0
-                    ? ` · Best ${Math.max(procBestStreak, procPersonalBest)}`
+                    ? ` · ${scoreOwner ? 'Personal Best' : 'Device Best'} ${Math.max(procBestStreak, procPersonalBest)}`
                     : ''}
                 </span>
                 <button

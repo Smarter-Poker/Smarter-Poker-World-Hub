@@ -1,3 +1,5 @@
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     MessageSquare,
@@ -370,7 +372,7 @@ function dealLingoBlitzQuestion(recentSlugs = []) {
     };
 }
 
-export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
+export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = null }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
@@ -420,7 +422,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         try {
-            const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            const saved = Number(localStorage.getItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner)) || 0);
             if (Number.isFinite(saved) && saved > 0) {
                 setPersonalBestStreak(saved);
             }
@@ -598,7 +600,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
             if (nextBest > personalBestStreak) {
                 setPersonalBestStreak(nextBest);
                 try {
-                    localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                    if ((getAuthUser()?.id || null) === scoreOwner) {
+                      localStorage.setItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner), String(nextBest));
+                    }
                 } catch (_) {
                     // ignore
                 }
@@ -1041,7 +1045,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                             </span>
                             <span className="ld-stat-pill">
                                 <Award size={14} color="#4ADE80" />
-                                Best {personalBestStreak}
+                                {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                             </span>
                         </>
                     ) : (

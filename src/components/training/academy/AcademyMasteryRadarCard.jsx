@@ -12,6 +12,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { assessmentScoreLabel } from '../../../lib/academy/assessmentSummary.mjs';
 import Link from 'next/link';
 import {
   Activity,
@@ -243,6 +244,11 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
         </span>
       </div>
 
+      <section aria-label="Reading And Assessment Results">
+        <p>Reading Completion · {progress?.summary?.overallCompletionPct || 0}%</p>
+        <p>First Official Submissions · {assessmentScoreLabel(progress?.assessedMastery?.first)}</p>
+        <p>Best Official Submissions · {assessmentScoreLabel(progress?.assessedMastery?.best)}</p>
+      </section>
       {/* 5-Axis SVG Pentagon Radar + 5-Pillar Freshness & Decay Grid */}
       <div
         style={{
@@ -383,7 +389,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                   border: '1.5px solid #00D4FF',
                 }}
               />
-              <span>Live Mastery Polygon</span>
+              <span>Combined Readiness</span>
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <span
@@ -492,7 +498,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                     color: '#94A3B8',
                   }}
                 >
-                  <span>Mastery: {pillar.scorePct}%</span>
+                  <span>Combined Readiness: {pillar.scorePct}%</span>
                   {pillar.daysSinceActivity !== null && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                       <Clock size={11} aria-hidden="true" />

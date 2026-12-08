@@ -1,3 +1,4 @@
+import { collectAssessmentResults } from './assessmentSummary.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ACADEMY_PHASES, ALL_LESSONS, CAPSTONE_EXAM } from '../../content/academy/curriculum.js';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
@@ -57,7 +58,7 @@ export function recordBestAttempt(scores, row) {
   };
 }
 
-export async function loadCurriculumScores(db, uid, { passedOnly = true } = {}) {
+export async function loadCurriculumScores(db, uid, { passedOnly = true, assessmentResults } = {}) {
   const scores = {};
   let after;
   for (;;) {
@@ -68,7 +69,10 @@ export async function loadCurriculumScores(db, uid, { passedOnly = true } = {}) 
     if (after) query = query.gt('id', after);
     const { data, error } = await query;
     if (error) throw error;
-    for (const row of data || []) if (isCurriculumAttempt(row)) recordBestAttempt(scores, row);
+    for (const row of data || []) {
+      if (isCurriculumAttempt(row)) recordBestAttempt(scores, row);
+      if (assessmentResults) collectAssessmentResults(assessmentResults, row);
+    }
     if (!data || data.length < 500) return scores;
     after = data.at(-1).id;
   }

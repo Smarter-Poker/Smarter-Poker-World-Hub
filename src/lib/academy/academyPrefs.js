@@ -1,3 +1,4 @@
+import { assessmentScoreLabel } from './assessmentSummary.mjs';
 /**
  * Zero-to-Hero Poker Academy - Preferences, Guest Continuity, Resume State,
  * 30-Day ICS Study Reminder & Personal Coaching Dossier
@@ -960,7 +961,7 @@ export function buildCoachingDossierMarkdown({
 } = {}) {
   const generatedAt = new Date().toISOString().slice(0, 10);
   const overallPct = Number(
-    progress?.overallMasteryPct ?? progress?.summary?.overallCompletionPct ?? 0
+    progress?.summary?.overallCompletionPct ?? progress?.overallMasteryPct ?? 0
   );
   const completedCount = Array.isArray(progress?.completedLessons)
     ? progress.completedLessons.length
@@ -991,7 +992,9 @@ export function buildCoachingDossierMarkdown({
     'URL: https://smarter.poker/hub/training/academy',
     '',
     '## Overall Progress Snapshot',
-    `- Overall Mastery: ${overallPct}%`,
+    `- Reading Completion: ${overallPct}%`,
+    `- First Official Submissions: ${assessmentScoreLabel(progress?.assessedMastery?.first)}`,
+    `- Best Official Submissions: ${assessmentScoreLabel(progress?.assessedMastery?.best)}`,
     `- Lessons Completed: ${completedCount} / 100`,
     `- Current Study Streak: ${streak} Day${streak === 1 ? '' : 's'}`,
     `- Study Day: Day ${currentDay} of 30`,
@@ -1032,7 +1035,7 @@ export function buildCoachingDossierMarkdown({
 
   if (Array.isArray(notes) && notes.length > 0) {
     lines.push('## Personal Lesson Takeaways');
-    for (const n of notes.slice(0, 25)) {
+    for (const n of notes) {
       if (!n || typeof n !== 'object') continue;
       const heading = n.headline || n.lessonTitle || n.courseTitle || n.lessonId || n.id || 'Academy Lesson';
       const body = n.text || n.note || '';
@@ -1048,7 +1051,7 @@ export function buildCoachingDossierMarkdown({
 
   if (Array.isArray(bookmarks) && bookmarks.length > 0) {
     lines.push('## Bookmarked Lessons For Review');
-    for (const b of bookmarks.slice(0, 25)) {
+    for (const b of bookmarks) {
       if (!b || typeof b !== 'object') continue;
       const title = b.headline || b.lessonTitle || b.title || b.lessonId || b.id || 'Academy Lesson';
       const typeTag = b.type ? `[${String(b.type).toUpperCase()}] ` : '';
