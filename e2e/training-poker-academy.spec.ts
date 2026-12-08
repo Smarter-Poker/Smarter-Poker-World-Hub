@@ -714,10 +714,10 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(previousPage(page)).toBeDisabled();
     await expect(screen(page, 'teaching').getByRole('heading', { name: 'Meet The Cards', level: 1 })).toBeVisible();
     const teaching = screen(page, 'teaching');
+    // Lesson 1 is the deck, the deal, the best five of seven and a one-page
+    // preview of the hand ladder. Every hand ranking is taught in course 1.2.
     expect(foundationPages.map(topic => topic.id)).toEqual([
-      'read-card', 'ranks', 'suits', 'deal', 'best-five', 'both-private-cards', 'play-the-board',
-      'high-card', 'pair', 'two-pair', 'three-kind', 'trips', 'straight', 'ace-in-a-straight',
-      'flush', 'full-house', 'quads', 'straight-flush', 'royal-flush',
+      'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
     ]);
     for (const [index, topic] of foundationPages.entries()) {
       await expect(teaching).toHaveAttribute('data-reader-page', String(index + 1));
@@ -744,8 +744,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await transfer.getByRole('button', { name: /^the two queens$/i }).click();
     await expect(transfer.getByRole('status')).toContainText(/both queens carry the letter Q/i);
     await nextPage(page).click();
-    await expect(screen(page, 'check')).toContainText(/which three cards make your set/i);
-    await expect(screen(page, 'check').getByRole('button', { name: /both private eights and the shared eight/i })).toBeVisible();
+    await expect(screen(page, 'check')).toContainText(/which cards make your hand/i);
+    await expect(screen(page, 'check').getByRole('button', { name: /the best five of all seven cards/i })).toBeVisible();
     const menu = await openMenuSection(page, 'Practice Tools');
     const practice = menu.getByRole('region', { name: 'Practice: Read A Card And Find A Pair' });
     await expect(practice).toBeVisible();

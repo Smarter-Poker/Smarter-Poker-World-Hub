@@ -257,15 +257,13 @@ test('the reader preserves the authored curriculum one teaching topic at a time 
     assert.deepEqual(check.question, lesson.quickCheck, id);
     if (id === firstLessonId) {
       assert.deepEqual(teaching.map(page => page.id), [
-        'read-card', 'ranks', 'suits', 'deal', 'best-five', 'both-private-cards', 'play-the-board',
-        'high-card', 'pair', 'two-pair', 'three-kind', 'trips', 'straight', 'ace-in-a-straight', 'flush',
-        'full-house', 'quads', 'straight-flush', 'royal-flush',
+        'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
       ]);
       assert.equal(teaching[0].title, lesson.headline);
       assert.deepEqual(teaching[0].examples[0].cards, ['Qs']);
       assert.ok(teaching.every(page => page.examples?.length && page.videoId));
       assert.deepEqual(practice.cards, ['Qc', 'Qh', '8s', '4d', '2c']);
-      assert.deepEqual(check.cards.hero, ['8d', '8c']);
+      assert.deepEqual(check.cards.hero, ['Ac', '4d']);
     } else {
       assert.equal(teaching[0].title, lesson.headline, id);
       assert.equal(teaching[0].copy, lesson.summary, id);
