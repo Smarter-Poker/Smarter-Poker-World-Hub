@@ -30,7 +30,7 @@ export const foundationPages = [
     title: 'The Four Suits',
     body: 'There are four suits, and each of the 13 ranks appears once in every suit: 13 ranks times 4 suits makes 52 cards. These four cards are all queens. The suit only tells you which queen you have. In Hold’em no suit ranks above another, so these four queens are equal.',
     examples: [
-      { label: 'Spades, hearts, diamonds, clubs', cards: ['Qs', 'Qh', 'Qd', 'Qc'], highlight: [], note: 'Use the shapes to read ♠ as spades, ♥ as hearts, ♦ as diamonds and ♣ as clubs. A heart and a diamond are both red, so read the shape, not the color. Suits matter only when five cards of one suit come together, a hand you will meet in course 1.2.' },
+      { label: 'Spades, hearts, diamonds, clubs', cards: ['Qs', 'Qh', 'Qd', 'Qc'], highlight: [], note: 'Use the shapes to read ♠ as spades, ♥ as hearts, ♦ as diamonds and ♣ as clubs. A heart and a diamond are both red, so read the shape, not the color. Suits matter only when five cards of one suit come together, a hand you will meet in Course 1.2.' },
     ],
   },
   {

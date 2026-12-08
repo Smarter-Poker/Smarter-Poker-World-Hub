@@ -32,7 +32,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     keyTakeaways: [
       'A deck has 52 cards: 13 ranks, from 2 up to ace, in each of four suits. Ten is written as T. No suit ranks above another.',
       'You get two private cards and share five cards on the board. Your hand is the best five of those seven, using both, one or neither of your private cards.',
-      'Hands rank on a ladder from weakest to strongest. A pair is the first step up, and course 1.2 teaches the whole ladder.',
+      'Hands rank on a ladder from weakest to strongest. A pair is the first step up, and Course 1.2 teaches the whole ladder.',
     ],
     mythBuster: {
       myth: 'I have to use both of my private cards.',
@@ -272,7 +272,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         bullets: [
           'Fold: give up your cards. You put in nothing more, and any chips you already put in stay in the pot.',
           'Call: put in just enough to match the current bet. Calling only the big blind before the flop is called limping.',
-          'Raise: match the bet and add more, so everyone else must put in more to stay. A raise has a minimum size, which course 1.3 shows you how to work out. In no-limit Hold’em the most you can raise is every chip you have.',
+          'Raise: match the bet and add more, so everyone else must put in more to stay. A raise has a minimum size, which Course 1.3 shows you how to work out. In no-limit Hold’em the most you can raise is every chip you have.',
         ],
       },
       {
@@ -689,7 +689,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Measure Your Stack in Big Blinds',
         paragraphs: [
-          'You met the big blind in course 1.1: the larger forced bet. Divide your stack by the big blind to see how many big blinds you have. That number compares stacks at any table.',
+          'You met the big blind in Course 1.1: the larger forced bet. Divide your stack by the big blind to see how many big blinds you have. That number compares stacks at any table.',
         ],
         bullets: [
           '40 chips ÷ a 2-chip big blind = 20 big blinds.',
@@ -956,7 +956,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Before You Join',
         paragraphs: [
-          'Choose a format that fits the time you have. Smarter.Poker uses play credits, not real-money gambling. Next, course 1.4 shows why your seat matters too.',
+          'Choose a format that fits the time you have. Smarter.Poker uses play credits, not real-money gambling. Next, Course 1.4 shows why your seat matters too.',
         ],
       },
     ],
@@ -1000,7 +1000,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Six Seat Names at a Six-Player Table',
         paragraphs: [
           'Your seat name comes from where you sit compared with the dealer button, not from the number printed at your seat. Where you sit compared with the button is called your position. The button moves one seat clockwise (to the left) after every hand, so your seat name changes every hand even if you never move.',
-          'You already know three seats from course 1.1: the button and the two blinds. A table for six players, often called 6-max, has six seat names. Here they are in the order they act before the flop:',
+          'You already know three seats from Course 1.1: the button and the two blinds. A table for six players, often called 6-max, has six seat names. Here they are in the order they act before the flop:',
         ],
         bullets: [
           '1. Under the gun (UTG): the first seat clockwise after the big blind. Acts first before the flop.',
