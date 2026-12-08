@@ -1243,6 +1243,12 @@
       "sha256": "b761c64d8f96086d38932289000c53eed902e9add48e24c2eff8fd3c59be7f4c",
       "installedVersion": "20261207222914",
       "installedName": "academy_atomic_milestone_shield"
+    },
+    {
+      "path": "supabase/migrations/20261208044000_trivia_nightly_start_batches_final_horse_fill.sql",
+      "sha256": "1890567dfbe5c65d2316a7fd023d47b2e53a2d162571527fb9ccdca057ce65ae",
+      "installedVersion": "20261208044722",
+      "installedName": "trivia_nightly_start_batches_final_horse_fill"
     }
   ]
 }
