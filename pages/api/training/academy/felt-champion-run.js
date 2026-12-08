@@ -42,7 +42,7 @@ import {
   gradeChampionRun,
   publicChampionRun,
   validChampionSeed,
-} from '../../../../src/components/training/academy/labs/feltLabChampionRun.js';
+} from '../../../../src/components/training/academy/labs/feltLabChampionSpots.js';
 
 let _supabase = null;
 function getSupabase() {

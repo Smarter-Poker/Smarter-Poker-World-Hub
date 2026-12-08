@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-import * as championRunMod from '../src/components/training/academy/labs/feltLabChampionRun.js';
+import * as championRunMod from '../src/components/training/academy/labs/feltLabChampionSpots.js';
 import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as storePracticeRunMod from '../src/lib/academy/storePracticeRun.mjs';
 import * as academyEngineMod from '../src/lib/academy/academyEngine.server.js';
@@ -44,7 +44,7 @@ function loadApiRoute(relPath) {
   const mod = { exports: {} };
   const localRequire = (specifier) => {
     if (specifier === 'crypto' || specifier === 'node:crypto') return require('node:crypto');
-    if (specifier.includes('feltLabChampionRun')) return championRunMod;
+    if (specifier.includes('feltLabChampionSpots')) return championRunMod;
     if (specifier.includes('curriculum')) return curriculumMod;
     if (specifier.includes('storePracticeRun')) return storePracticeRunMod;
     if (specifier.includes('academyEngine.server')) return academyEngineMod;
