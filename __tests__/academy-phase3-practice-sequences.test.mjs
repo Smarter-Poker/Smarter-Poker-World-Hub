@@ -284,7 +284,7 @@ test('the drills rely only on what the Phase 3 lessons teach', () => {
   // Under the gun list (3-2-2)
   assert.match(body('lesson-3-2-2'), /Pairs 55\+/);
   assert.match(body('lesson-3-2-2'), /Suited Aces \(A9s-A2s\)/);
-  assert.match(body('lesson-3-2-2'), /MISSING from UTG: ATo-A2o, KJo, KTo/);
+  assert.match(body('lesson-3-2-2'), /missing from UTG: ATo-A2o, KJo, KTo/);
   assert.match(body('lesson-3-2-2'), /drop 66, 55/);
   // Cutoff and button lists (3-2-4)
   assert.match(body('lesson-3-2-4'), /suited Kings down to K5s/);

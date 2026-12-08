@@ -65,8 +65,9 @@ test('all one hundred transfer questions have different worked retries in both p
 
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
-  // Pinned page count; recomputed whenever lesson content deliberately changes (2026-12-09: lesson 1 slimmed, range shorthand and age rule added).
-  assert.equal(catalog.slice(1).flat().length, 1133);
+  // Pinned page count; recomputed whenever lesson content deliberately changes (2026-12-09: lesson 1 slimmed, range shorthand and age rule added;
+  // wave 3 style sweep of Phase 3 prose re-split five lessons' pages, net one fewer).
+  assert.equal(catalog.slice(1).flat().length, 1132);
   for (const [opening, ...rest] of catalog) {
     assert.ok(opening.examples?.length || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {
