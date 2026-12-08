@@ -5758,6 +5758,7 @@
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/offlineCache.js",
+            "src/lib/academy/studyNotesSync.js",
             "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
@@ -6417,6 +6418,7 @@
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/offlineCache.js",
+            "src/lib/academy/studyNotesSync.js",
             "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
@@ -7571,6 +7573,7 @@
             "src/components/training/academy/CheatSheetDrawer.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/lib/academy/studyNotesSync.js",
             "src/lib/seo/pokerAcademySeo.mjs"
           ],
           "tests": [
@@ -43743,8 +43746,8 @@
       "persistenceWrites": {
         "localStorage": 0,
         "sessionStorage": 0,
-        "inserts": 1,
-        "updates": 0,
+        "inserts": 2,
+        "updates": 1,
         "deletes": 1,
         "rpc": 0
       },
@@ -43758,7 +43761,7 @@
         {
           "name": "getSupabase",
           "line": 8,
-          "references": 8,
+          "references": 9,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -95542,7 +95545,7 @@
         "empty": false,
         "error": false,
         "retry": false,
-        "offline": false,
+        "offline": true,
         "stale": true,
         "success": false,
         "authExpiry": true
@@ -95668,7 +95671,7 @@
         },
         {
           "name": "readJsonArray",
-          "line": 195,
+          "line": 211,
           "references": 14,
           "exported": false,
           "defaultExport": false,
@@ -95676,7 +95679,7 @@
         },
         {
           "name": "writeJsonArray",
-          "line": 206,
+          "line": 222,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -95684,7 +95687,7 @@
         },
         {
           "name": "readJsonObject",
-          "line": 216,
+          "line": 232,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -95692,7 +95695,7 @@
         },
         {
           "name": "writeJsonObject",
-          "line": 228,
+          "line": 244,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -95700,7 +95703,7 @@
         },
         {
           "name": "extractStringList",
-          "line": 239,
+          "line": 255,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -95708,7 +95711,7 @@
         },
         {
           "name": "mergeLingoMastered",
-          "line": 254,
+          "line": 270,
           "references": 6,
           "exported": true,
           "defaultExport": false,
@@ -95716,7 +95719,7 @@
         },
         {
           "name": "mergeGradBridge",
-          "line": 266,
+          "line": 282,
           "references": 6,
           "exported": true,
           "defaultExport": false,
@@ -95724,7 +95727,7 @@
         },
         {
           "name": "mergeCasinoWalkthrough",
-          "line": 278,
+          "line": 294,
           "references": 6,
           "exported": true,
           "defaultExport": false,
@@ -95732,7 +95735,7 @@
         },
         {
           "name": "readLocalLingoMastered",
-          "line": 333,
+          "line": 349,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -95740,7 +95743,7 @@
         },
         {
           "name": "readLocalGradBridge",
-          "line": 337,
+          "line": 353,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -95748,7 +95751,7 @@
         },
         {
           "name": "readLocalCasinoWalkthrough",
-          "line": 348,
+          "line": 364,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -95756,7 +95759,7 @@
         },
         {
           "name": "writeLocalCasinoWalkthrough",
-          "line": 354,
+          "line": 370,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -95764,7 +95767,7 @@
         },
         {
           "name": "hasArrayAdditions",
-          "line": 370,
+          "line": 386,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -95772,7 +95775,7 @@
         },
         {
           "name": "hasWalkthroughAdditions",
-          "line": 375,
+          "line": 391,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -95780,7 +95783,7 @@
         },
         {
           "name": "mergeStudyItems",
-          "line": 383,
+          "line": 399,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -95788,7 +95791,7 @@
         },
         {
           "name": "hasLocalAdditionsOrUpdates",
-          "line": 397,
+          "line": 413,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -95796,7 +95799,7 @@
         },
         {
           "name": "mergeHydratedItems",
-          "line": 414,
+          "line": 430,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -95804,7 +95807,7 @@
         },
         {
           "name": "hydrateAcademyStudyNotes",
-          "line": 419,
+          "line": 435,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -95812,7 +95815,7 @@
         },
         {
           "name": "inStudyWriteOrder",
-          "line": 641,
+          "line": 651,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -95820,7 +95823,7 @@
         },
         {
           "name": "persistAcademyStudyNotes",
-          "line": 653,
+          "line": 663,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -95828,7 +95831,7 @@
         },
         {
           "name": "syncAcademyExtendedState",
-          "line": 761,
+          "line": 771,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -95836,7 +95839,7 @@
         },
         {
           "name": "sameAccount",
-          "line": 457,
+          "line": 473,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -95844,7 +95847,7 @@
         },
         {
           "name": "runCloudPush",
-          "line": 840,
+          "line": 850,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -132249,8 +132252,8 @@
       "writes": {
         "localStorage": 0,
         "sessionStorage": 0,
-        "inserts": 1,
-        "updates": 0,
+        "inserts": 2,
+        "updates": 1,
         "deletes": 1,
         "rpc": 0
       }
@@ -155605,8 +155608,8 @@
           "writes": {
             "localStorage": 0,
             "sessionStorage": 0,
-            "inserts": 1,
-            "updates": 0,
+            "inserts": 2,
+            "updates": 1,
             "deletes": 1,
             "rpc": 0
           }
@@ -202918,7 +202921,7 @@
       {
         "file": "src/lib/academy/studyNotesSync.js",
         "name": "hydrateAcademyStudyNotes",
-        "line": 419,
+        "line": 435,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -202940,7 +202943,7 @@
       {
         "file": "src/lib/academy/studyNotesSync.js",
         "name": "syncAcademyExtendedState",
-        "line": 761,
+        "line": 771,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -221990,7 +221993,7 @@
       {
         "file": "src/lib/academy/studyNotesSync.js",
         "name": "hydrateAcademyStudyNotes",
-        "line": 419,
+        "line": 435,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -222012,7 +222015,7 @@
       {
         "file": "src/lib/academy/studyNotesSync.js",
         "name": "syncAcademyExtendedState",
-        "line": 761,
+        "line": 771,
         "references": 1,
         "exported": true,
         "defaultExport": false,

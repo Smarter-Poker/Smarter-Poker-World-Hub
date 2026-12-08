@@ -356,6 +356,34 @@ export default async function handler(req, res) {
         return res.status(413).json({ success: false, error: 'Tool record is too large' });
       }
 
+      if (toolId === 'academy-study-notes' && recordKey === 'reader-position') {
+        if (req.body?.expectedUserId !== user.id) {
+          return res.status(409).json({ success: false, error: 'The reading account changed before this save.' });
+        }
+        const visit = data.lastVisited;
+        const routeIds = [visit?.phaseId, visit?.courseId, visit?.lessonId];
+        if (visit?.tab !== 'lesson' || !routeIds.every(id => typeof id === 'string' && SAFE_ID.test(id)) ||
+            !Number.isSafeInteger(visit.readerPage) || visit.readerPage < 1 || !Number.isSafeInteger(visit.visitedAt) ||
+            visit.visitedAt <= 0 || !Number.isFinite(new Date(visit.visitedAt).getTime())) {
+          return res.status(400).json({ success: false, error: 'Invalid lesson bookmark.' });
+        }
+        const updatedAt = new Date(visit.visitedAt).toISOString();
+        const bookmark = { data: { lastVisited: visit }, updated_at: updatedAt };
+        const table = getSupabase().from('training_tool_records');
+        const row = { user_id: user.id, tool_id: toolId, record_key: recordKey, record_type: recordKey, ...bookmark };
+        const inserted = await table.upsert(row, {
+          onConflict: 'user_id,tool_id,record_key', ignoreDuplicates: true,
+        }).select('id');
+        if (inserted.error) throw inserted.error;
+        if (!inserted.data?.length) {
+          // Check freshness in the database write itself; tabs can deliver their keepalives out of order.
+          const updated = await table.update(bookmark).eq('user_id', user.id).eq('tool_id', toolId)
+            .eq('record_key', recordKey).lt('updated_at', updatedAt);
+          if (updated.error) throw updated.error;
+        }
+        return res.status(200).json({ success: true });
+      }
+
       if (toolId === 'async-duel' && data?.attemptId !== undefined && data?.attemptId !== null && String(data.attemptId).trim() !== '') {
         const suppliedAttemptId = String(data.attemptId).trim();
         const { data: ownedAttempt, error: attemptErr } = await getSupabase()

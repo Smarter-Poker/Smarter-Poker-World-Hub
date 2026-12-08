@@ -182,6 +182,7 @@ function makeRes() {
 function createStatefulAcademyDb(initial = {}, intercept = null) {
   let nextId = 1;
   const state = {
+    training_tool_records: [...(initial.training_tool_records || [])],
     academy_enrollments: [...(initial.academy_enrollments || [])],
     academy_assessment_attempts: [...(initial.academy_assessment_attempts || [])],
     academy_review_queue: [...(initial.academy_review_queue || [])],
@@ -1701,6 +1702,92 @@ test('an earlier save acknowledgement cannot erase a newer failed study edit', a
     });
     assert.deepEqual(restored.notes, [last]);
   } finally { globalThis.window = previous; }
+});
+
+test('only members send a visible teaching bookmark, and an older acknowledgement cannot change the current page', async t => {
+  const previousWindow = globalThis.window;
+  t.after(() => { globalThis.window = previousWindow; });
+  const store = new Map();
+  globalThis.window = { localStorage: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
+  } };
+  const entry = { phaseId: 'phase-1', courseId: 'course-1-1', lessonId: 'lesson-1-1-1', tab: 'lesson' };
+  const requests = [];
+  const transport = (url, options) => new Promise(resolve => { requests.push({ url, options, resolve }); });
+  saveLastVisitedForReader({ ...entry, readerPage: 3 }, null, transport);
+  assert.equal(requests.length, 0);
+  const first = saveLastVisitedForReader({ ...entry, readerPage: 3 }, 'member', transport);
+  const previous = saveLastVisitedForReader({ ...entry, readerPage: 2 }, 'member', transport);
+  assert.ok(previous.visitedAt > first.visitedAt);
+  assert.equal(requests.length, 2);
+  for (const [index, request] of requests.entries()) {
+    assert.equal(request.url, '/api/training/tool-records');
+    assert.equal(request.options.keepalive, true);
+    const body = JSON.parse(request.options.body);
+    assert.equal(body.expectedUserId, 'member');
+    assert.deepEqual(body.payload, { lastVisited: [first, previous][index] });
+  }
+  requests[1].resolve({ ok: true });
+  requests[0].resolve({ ok: true });
+  await Promise.resolve();
+  assert.equal(loadLastVisitedForReader('member').readerPage, 2);
+  saveLastVisitedForReader({ ...entry, readerPage: 1 }, 'member', async () => { throw Error('offline'); });
+  assert.equal(loadLastVisitedForReader('member').readerPage, 1);
+  assert.equal(loadLastVisitedForReader('another'), null);
+});
+
+test('a fresh device chooses the most recent visible bookmark across compact and legacy study records', async t => {
+  const previousWindow = globalThis.window;
+  t.after(() => { globalThis.window = previousWindow; });
+  const store = new Map();
+  globalThis.window = { localStorage: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
+  } };
+  const visit = { phaseId: 'phase-1', courseId: 'course-1-1', lessonId: 'lesson-1-1-1', tab: 'lesson' };
+  const position = { record_key: 'reader-position', payload: { lastVisited: { ...visit, readerPage: 2, visitedAt: 30 } } };
+  const legacy = { record_key: 'study_notes_snapshot', payload: { notes: [], lastVisited: { ...visit, readerPage: 3, visitedAt: 20 } } };
+  for (const [records, page] of [[[position], 2], [[legacy, position], 2], [[position, legacy], 2], [[legacy], 3]]) {
+    store.clear();
+    const result = await hydrateAcademyStudyNotes({ userId: 'member', getAccessTokenFn: () => 'fixture',
+      authedFetchFn: async () => ({ ok: true, json: async () => ({ records }) }),
+    });
+    assert.equal(result.lastVisited.readerPage, page);
+    assert.equal(loadLastVisitedForReader('member').readerPage, page);
+  }
+  store.clear();
+  legacy.payload.lastVisited.visitedAt = 40;
+  const result = await hydrateAcademyStudyNotes({ userId: 'member', getAccessTokenFn: () => 'fixture',
+    authedFetchFn: async () => ({ ok: true, json: async () => ({ records: [position, legacy] }) }),
+  });
+  assert.equal(result.lastVisited.readerPage, 3);
+});
+
+test('out-of-order visible-page requests only replace older bookmarks for the authenticated learner', async () => {
+  const db = createStatefulAcademyDb();
+  let account = 'member';
+  const handler = loadNextApiModule('pages/api/training/tool-records.js', {
+    '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: account } }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => db },
+    '../../../src/lib/training/gradingReceipt.mjs': {},
+  }).default;
+  async function send(readerPage, visitedAt, expectedUserId = account) {
+    const res = makeRes();
+    const lastVisited = { phaseId: 'phase-1', courseId: 'course-1-1', lessonId: 'lesson-1-1-1', tab: 'lesson', readerPage, visitedAt };
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: {
+      tool_id: 'academy-study-notes', record_key: 'reader-position', record_type: 'reader-position', expectedUserId, payload: { lastVisited },
+    } }, res);
+    return res.statusCode;
+  }
+  assert.equal(await send(3, 100), 200);
+  assert.equal(await send(2, 200), 200);
+  assert.equal(await send(3, 100), 200);
+  assert.equal(await send(2, 200), 200);
+  assert.equal(await send(0, 300), 400);
+  account = 'another';
+  assert.equal(await send(1, 400, 'member'), 409);
+  assert.equal(await send(1, 400), 200);
+  assert.deepEqual(db.state.training_tool_records.map(row => [row.user_id, row.data.lastVisited.readerPage]), [['member', 2], ['another', 1]]);
+  assert.equal(db.state.academy_lesson_progress.length, 0);
 });
 
 test('automatic session refresh cannot save a pending My Study snapshot under the newly signed-in user', async () => {
