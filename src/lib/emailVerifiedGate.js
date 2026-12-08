@@ -12,7 +12,7 @@
  * anything with them, we force email verification first.
  *
  * Usage:
- *   const { requireEmailVerified } = require('../../../src/lib/emailVerifiedGate');
+ *   const { requireEmailVerified } = require of src/lib/emailVerifiedGate (relative to the route);
  *   // `user` is the object returned from the token check (auth getUser(token))
  *   const gate = requireEmailVerified(user);
  *   if (!gate.ok) return res.status(gate.status).json(gate.body);

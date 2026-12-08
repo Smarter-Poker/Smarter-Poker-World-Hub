@@ -12,7 +12,7 @@
  * allowlist the browser blocks the cross-origin response entirely.
  *
  * Usage:
- *   const { applyCors } = require('../../../src/lib/cors');
+ *   const { applyCors } = require of src/lib/cors (relative to the route);
  *   export default async function handler(req, res) {
  *     if (!applyCors(req, res, { methods: 'GET, OPTIONS' })) return;
  *     ... normal handler logic ...
