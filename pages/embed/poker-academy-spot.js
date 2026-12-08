@@ -143,7 +143,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                 }}
               >
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
-                  Spot {pIdx + 1} · {prob.phaseLabel}
+                  {`Spot ${pIdx + 1} · ${prob.phaseLabel}`}
                 </div>
                 <strong style={{ fontSize: 13.5, lineHeight: 1.45, color: '#F8FAFC' }}>
                   {prob.question}
