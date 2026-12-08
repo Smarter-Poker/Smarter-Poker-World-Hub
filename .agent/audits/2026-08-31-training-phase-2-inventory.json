@@ -206337,6 +206337,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-content-accuracy.test.mjs",
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-es-phase2.test.mjs",
           "__tests__/academy-lessons-teach-before-they-use.law.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
@@ -226413,6 +226414,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-content-accuracy.test.mjs",
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-es-phase2.test.mjs",
           "__tests__/academy-lessons-teach-before-they-use.law.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
