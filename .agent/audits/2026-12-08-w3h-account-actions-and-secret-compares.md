@@ -46,14 +46,14 @@ the new `POST /api/auth/password-changed-notice`, which mails the account's own 
 repos): Supabase Auth "Secure password change" and the "Password changed" email notification; a
 session that calls Auth directly never reaches the notice route.
 
-## 3. Phone verification code length (F2.5): NOT CHANGED, needs the SMS route
+## 3. Phone verification code length (F2.5)
 
-`pages/api/sms/send-otp.js:304` generates `crypto.randomInt(1000, 10000)` with no length setting,
-and `src/components/gates/VerificationConsole.jsx:52,106-107` plus `pages/hub/verify-phone.js:635`
-require exactly 4 for text and call. Needed, in this order: send-otp `randomInt(100000, 1000000)`
-(verify-otp already accepts `^\d{4,6}$`), and the Prelude and Twilio Verify code length set to 6;
-then the console accepts `^\d{6}$` (or `{4,6}` during the switch), `maxLength` 6 and copy
-"6-Digit Code", and verify-phone slices to 6.
+`pages/api/sms/send-otp.js` now makes the codes it sends itself with `crypto.randomInt(100000,
+1000000)` (six digits). The verification console and `/hub/verify-phone` accept 4 to 6 digits on
+every channel (`maxLength` 6, placeholder "Verification Code"), because Prelude and Twilio Verify
+own the code on their routes and verify-otp already accepts `^\d{4,6}$`. Left (provider
+configuration, not in the repo): set the Prelude and Twilio Verify code length to 6.
+Test: `__tests__/phone-verification-console.test.mjs` (fails on the four-digit source).
 
 ## 4. CORS (F6.9)
 

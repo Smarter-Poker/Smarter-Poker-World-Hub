@@ -30,7 +30,7 @@ test('phone input and send action occupy real semantic controls', () => {
 test('code stage uses code input, verification and cooldown controls', () => {
   const f = fixture({ stage: 'code', code: '1234', cooldown: 18 });
   assert.equal(f.find(n => n?.type === 'input').props.autoComplete, 'one-time-code');
-  assert.equal(f.find(n => n?.type === 'input').props.maxLength, 4);
+  assert.equal(f.find(n => n?.type === 'input').props.maxLength, 6);
   assert.equal(f.find(n => n?.props?.children === 'Resend In 18s').props.disabled, true);
   f.find(n => n?.type === 'form').props.onSubmit({ preventDefault() {} });
   f.find(n => n?.props?.children === 'Change Number').props.onClick();
@@ -72,4 +72,14 @@ test('confirmation toast reports only actual grants and preserves a partial pack
   const partial = fixture({stage:'done', vipDays:0, welcomeDiamonds:0, bonusDiamonds:0, doneLead:'Your Welcome Diamonds Are Pending.'});
   assert.match(text(partial), /Your Welcome Diamonds Are Pending/);
   assert.doesNotMatch(text(partial), /VIP Activated|Diamonds Added/);
+});
+
+test('a phone code the platform makes itself is six digits, and every input takes six (F2.5)', () => {
+  const sendOtp = readFileSync(new URL('../pages/api/sms/send-otp.js', import.meta.url), 'utf8');
+  assert.match(sendOtp, /crypto\.randomInt\(100000, 1000000\)/);
+  assert.doesNotMatch(sendOtp, /crypto\.randomInt\(1000, 10000\)/);
+  const page = readFileSync(new URL('../pages/hub/verify-phone.js', import.meta.url), 'utf8');
+  assert.match(page, /replace\(\/\\D\/g, ''\)\.slice\(0, 6\)/);
+  const text = fixture({ stage: 'code', code: '123456', channel: 'sms' });
+  assert.equal(text.find(n => n?.type === 'input').props.maxLength, 6);
 });

@@ -632,8 +632,7 @@ export default function VerifyPhonePage() {
                 }
                 onPhoneChange={(event) => { setPhone(event.target.value); setError(''); }}
                 onCodeChange={(event) => {
-                    const maxLen = channel === 'whatsapp' ? 6 : 4;
-                    setCode(event.target.value.replace(/\D/g, '').slice(0, maxLen));
+                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
                     setError('');
                 }}
                 changePhone={() => { if (!busy) { clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
