@@ -163,6 +163,7 @@ function readAttempt(key, questions) {
     let reachable = 0;
     for (const question of questions) {
       const optionId = saved?.answers?.[question.id];
+      if (question.versionId && saved?.versions?.[question.id] !== question.versionId) break;
       if (!question.options.some(option => option.id === optionId)) break;
       answers[question.id] = optionId;
       reachable += 1;
@@ -171,7 +172,9 @@ function readAttempt(key, questions) {
     const flags = Array.isArray(saved?.flags) ? saved.flags : [];
     const flagged = questions.filter((q, position) => position <= reachable && flags.includes(q.id)).map(q => q.id);
     const elapsedSec = Number.isSafeInteger(saved?.elapsedSec) && saved.elapsedSec >= 0 ? saved.elapsedSec : 0;
-    return { answers, index, flagged, elapsedSec };
+    const submissionId = typeof saved?.submissionId === 'string' && /^[a-f0-9-]{36}$/i.test(saved.submissionId)
+      ? saved.submissionId : null;
+    return { answers, index, flagged, elapsedSec, submissionId };
   } catch {
     return { answers: {}, index: 0, flagged: [], elapsedSec: 0 };
   }
@@ -352,7 +355,7 @@ export default function AcademyExamPage() {
             setElapsedSec(saved.elapsedSec);
             setFlaggedIds(new Set(saved.flagged));
             setFocusIdx(enteredFromNext && data.passedBefore ? data.questions.length - 1 : saved.index);
-            setAssessment({ ...data, ownerId: user.id });
+            setAssessment({ ...data, ownerId: user.id, submissionId: saved.submissionId || crypto.randomUUID() });
           }
         } else if (data?.code === 'ACADEMY_SEQUENCE_LOCKED') {
           setLockedNext(sequenceDestination(data));
@@ -389,7 +392,7 @@ export default function AcademyExamPage() {
     let lastWrite = null;
     function saveDraft(background = false) {
       if (getAuthUser()?.id !== accountId) return;
-      const draft = JSON.stringify({ answers, index: focusIdx, flags: [...flaggedIds], elapsedSec: elapsedRef.current, savedAt: Date.now() });
+      const draft = JSON.stringify({ answers, submissionId: assessment.submissionId, versions: Object.fromEntries(assessment.questions.map(q => [q.id, q.versionId])), index: focusIdx, flags: [...flaggedIds], elapsedSec: elapsedRef.current, savedAt: Date.now() });
       for (const storage of ['localStorage', 'sessionStorage']) {
         try {
           const area = window[storage];
@@ -544,7 +547,9 @@ export default function AcademyExamPage() {
           expectedUserId: accountId,
           assessmentType: resolved.type,
           targetId: resolved.targetId,
-          answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
+          bankVersion: assessment.bankVersion,
+          submissionId: assessment.submissionId,
+          answers: questions.map(q => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: answers[q.id] })),
         }),
       });
       const data = await res.json();
@@ -587,7 +592,10 @@ export default function AcademyExamPage() {
       } else if (data?.code === 'ACADEMY_SEQUENCE_LOCKED') {
         setLockedNext(sequenceDestination(data));
       } else {
-        setError(data?.error || 'Could Not Grade Assessment.');
+        if (data?.code === 'ACADEMY_ASSESSMENT_VERSION_CHANGED') {
+          setAssessment(null);
+          setError('This Assessment Was Updated. Reload It To Review The Current Questions.');
+        } else setError(data?.error || 'Could Not Grade Assessment.');
       }
     } catch {
       if (fetchId.current === request) setError('We Could Not Confirm That This Attempt Was Graded.');
@@ -793,6 +801,7 @@ export default function AcademyExamPage() {
                       type="button"
                       onClick={() => {
                         setGradedPayload(null);
+                        setAssessment(current => ({ ...current, submissionId: crypto.randomUUID() }));
                         setAnswers({});
                         setFlaggedIds(new Set());
                         setElapsedSec(0);

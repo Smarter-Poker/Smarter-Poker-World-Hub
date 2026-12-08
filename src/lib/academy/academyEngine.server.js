@@ -56,7 +56,7 @@ export function chicagoDateString(date = new Date()) {
  * Strip all grading secrets from a question before shipping it to the browser.
  * Enforces the Smarter.Poker blind-grading boundary.
  */
-export function sanitizeQuestionForClient(question) {
+export function sanitizeQuestionForClient(question, learnerId) {
   if (!question || typeof question !== 'object') return null;
   const options = Array.isArray(question.options)
     ? question.options.map((opt) => ({
@@ -64,14 +64,20 @@ export function sanitizeQuestionForClient(question) {
         label: String(opt.label || opt.text || ''),
       }))
     : [];
+  // Worked diagram captions and concept tags can contain the solution. The
+  // cards, stacks and wager remain visible; coaching is returned after grading.
+  const { caption: _solutionCaption, ...diagram } = question.visual || {};
+  const hasDiagram = Object.keys(diagram).some(key => key !== 'type');
+  const optionsForLearner = typeof learnerId === 'string' && learnerId.length
+    ? fisherYates(options, makePrng(`${learnerId}:${question.id}`))
+    : options;
   return {
     id: String(question.id),
+    versionId: question.versionId,
     prompt: String(question.prompt || ''),
     category: question.category || null,
-    conceptTag: question.conceptTag || null,
-    reviewLessonId: question.reviewLessonId || null,
-    visual: question.visual || null,
-    options,
+    visual: hasDiagram ? diagram : null,
+    options: optionsForLearner,
   };
 }
 
@@ -189,6 +195,7 @@ export function gradeAssessment({ assessmentType, targetId, questions, submitted
     if (isCorrect) correctCount += 1;
     results.push({
       questionId: q.id,
+      versionId: q.versionId,
       prompt: q.prompt,
       selectedOptionId,
       correctOptionId: q.correctOptionId,
@@ -217,6 +224,58 @@ export function gradeAssessment({ assessmentType, targetId, questions, submitted
     passed,
     conceptBreakdown,
     results,
+  };
+}
+
+// The live table already has a UUID primary key. A per-draft ID is scoped
+// to its account, target and bank and can be safely replayed after a lost response.
+export function officialSubmissionReceiptId(userId, assessmentType, targetId, bankVersion, submissionId) {
+  const bytes = crypto.createHash('sha256').update(JSON.stringify([userId, assessmentType, targetId, bankVersion, submissionId])).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString('hex');
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+}
+
+
+export function matchesRecordedSelections(original, answers) {
+  if (!Array.isArray(original) || original.length !== answers.length) return false;
+  const submitted = new Map(answers.map(answer => [answer.questionId, answer]));
+  return original.every(row => {
+    const selected = submitted.get(row.questionId);
+    return selected && row.versionId === selected.versionId && row.selectedOptionId === selected.selectedOptionId;
+  });
+}
+
+/** Rebuild feedback from the delivered revision and its saved adjudication. */
+export function restoreRecordedAssessment({ assessmentType, targetId, questions, receipt }) {
+  const catalog = new Map(questions.map(question => [question.id, question]));
+  const entries = Array.isArray(receipt.submitted_answers) ? receipt.submitted_answers : [];
+  const results = entries.filter(entry => entry?.questionId && typeof entry.isCorrect === 'boolean').map(entry => {
+    const current = catalog.get(entry.questionId);
+    const exact = entry.versionId && entry.versionId === current?.versionId ? current : null;
+    const selectedOptionId = entry.selectedOptionId ?? null;
+    const options = entry.offeredOptions || exact?.options || (selectedOptionId
+      ? [{ id: selectedOptionId, label: `Recorded Choice ${String(selectedOptionId).toUpperCase()}` }] : []);
+    return {
+      questionId: entry.questionId,
+      versionId: entry.versionId || entry.questionId,
+      prompt: entry.prompt || exact?.prompt || `Recorded Question ${entry.questionId}`,
+      selectedOptionId,
+      correctOptionId: entry.correctOptionId || exact?.correctOptionId || null,
+      isCorrect: entry.isCorrect,
+      explanation: entry.explanation || exact?.explanation || '',
+      conceptTag: entry.conceptTag || exact?.conceptTag || 'recorded-assessment',
+      reviewLessonId: entry.reviewLessonId || exact?.reviewLessonId || null,
+      visual: entry.visual || exact?.visual || null,
+      options: options.map(option => ({ id: option.id, label: option.label || option.text || '' })),
+    };
+  });
+  return {
+    assessmentType, targetId, correctCount: results.filter(row => row.isCorrect).length,
+    totalCount: receipt.total_count, scorePct: receipt.score_pct,
+    passThreshold: passThresholdFor(assessmentType), passed: true,
+    conceptBreakdown: computeConceptBreakdown(results), results,
   };
 }
 

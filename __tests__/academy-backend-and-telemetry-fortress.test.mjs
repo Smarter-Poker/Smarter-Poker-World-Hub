@@ -217,7 +217,7 @@ function createStatefulAcademyDb(initial = {}, intercept = null) {
         const items = Array.isArray(pendingPayload) ? pendingPayload : [pendingPayload];
         const inserted = [];
         for (const item of items) {
-          if (tableName === 'academy_lab_runs' && item.id) {
+          if (['academy_lab_runs', 'academy_assessment_attempts'].includes(tableName) && item.id) {
             const dup = rows.find((r) => r.id === item.id);
             if (dup) return { data: null, error: { code: '23505', message: 'duplicate key' } };
           }
@@ -455,6 +455,7 @@ test('1. grade.js retries stranded unpaid milestone diamonds without extra shiel
     headers: { authorization: 'Bearer test-jwt' },
     body: {
       assessmentType: 'phase_exam',
+      bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION,
       targetId: 'phase-1',
       answers: allCorrectAnswers,
     },
@@ -1348,7 +1349,7 @@ test('official assessments require preceding lessons and quizzes on fetch and su
   async function exam(type, targetId, answers) {
     const res = makeRes();
     const req = { method: answers ? 'POST' : 'GET', headers: { authorization: 'Bearer fixture' },
-      query: { type, targetId }, body: { assessmentType: type, targetId, answers } };
+      query: { type, targetId }, body: { assessmentType: type, targetId, bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION, answers } };
     await (answers ? gradeExam : fetchExam)(req, res);
     return res;
   }
@@ -1497,7 +1498,7 @@ test('two passing final quiz requests cannot replace an already issued certifica
   async function submit() {
     const res = makeRes();
     await handle({ method: 'POST', headers: { authorization: 'Bearer fixture' },
-      body: { assessmentType: 'capstone', targetId: 'capstone', answers } }, res);
+      body: { assessmentType: 'capstone', targetId: 'capstone', bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION, answers } }, res);
     return res.statusCode;
   }
   assert.deepEqual(await Promise.all([submit(), submit()]), [200, 200]);
@@ -1570,7 +1571,7 @@ test('a new learner can finish every authored page and assessment in order and g
       assert.deepEqual(fresh.questions.map(q => q.id), bank.map(q => q.id));
       assert.equal(fresh.passedBefore, false);
       const answers = bank.map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
-      const body = { assessmentType: unit.type, targetId: unit.id, answers };
+      const body = { assessmentType: unit.type, targetId: unit.id, bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION, answers };
       await request(gradeHandler, { method: 'POST', body: { ...body, answers: answers.slice(1) } }, 422);
       await request(gradeHandler, { method: 'POST', body });
       const earned = await request(assessmentHandler, { method: 'GET', query });
@@ -1864,7 +1865,7 @@ test('interrupted graduation resumes the original passing attempt once, and a fa
   const submit = async (body) => {
     const res = makeRes();
     await grade({ method: 'POST', headers: { authorization: 'Bearer fixture' },
-      body: { assessmentType: 'capstone', targetId: 'capstone', expectedUserId: uid, ...body } }, res);
+      body: { assessmentType: 'capstone', targetId: 'capstone', expectedUserId: uid, bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION, ...body } }, res);
     return res;
   };
   assert.equal((await submit({ answers: answerSet })).statusCode, 500);
@@ -1877,6 +1878,13 @@ test('interrupted graduation resumes the original passing attempt once, and a fa
   assert.equal(issued().length, 1);
   assert.equal(db.state.academy_enrollments[0].certificate_code, undefined);
   assert.equal(awards, 1);
+  // Simulate an older receipt, including an item which has since been retired.
+  const savedReceipt = issued()[0];
+  savedReceipt.submitted_answers[0] = { questionId: 'retired-capstone-question', selectedOptionId: 'd',
+    prompt: 'Archived Table Decision', offeredOptions: [{ id: 'd', label: 'Archived Seat Choice' }], isCorrect: true };
+  savedReceipt.question_ids[0] = 'retired-capstone-question';
+  savedReceipt.submitted_answers[1] = { questionId: answerSet[1].questionId,
+    selectedOptionId: 'historical-option', isCorrect: true };
   const original = { ...issued()[0] };
   const before = await loadAcademyProgressSnapshot(db, uid);
   assert.equal(before.bestScoresByTarget.capstone.pendingFinalization, true);
@@ -1889,6 +1897,13 @@ test('interrupted graduation resumes the original passing attempt once, and a fa
   assert.equal(restored.statusCode, 200);
   assert.equal(restored.body.attemptId, original.id);
   assert.equal(restored.body.graded.scorePct, original.score_pct);
+  assert.equal(restored.body.graded.results[0].prompt, 'Archived Table Decision');
+  assert.equal(restored.body.graded.results[0].options[0].label, 'Archived Seat Choice');
+  assert.equal(restored.body.graded.results[1].isCorrect, true);
+  assert.equal(restored.body.graded.results[1].correctOptionId, null);
+  assert.equal(restored.body.graded.results[1].selectedOptionId, 'historical-option');
+  assert.equal(db.state.academy_review_queue.length, 0, 'A restored pass cannot create a new miss from a revised answer key.');
+
   assert.equal(restored.body.progress.userId, uid);
   assert.equal(restored.body.progress.enrollment.graduatedAt, original.graded_at);
   assert.equal(restored.body.progress.bestScoresByTarget.capstone.pendingFinalization, undefined);
@@ -1925,4 +1940,42 @@ test('a newly opened practice tab cannot overwrite a concurrently established co
   assert.equal(enrollment.highest_unlocked_phase, 4);
   assert.equal(enrollment.goal_track, 'mtt');
   assert.equal(enrollment.streak_shields, 3);
+});
+
+test('official grades on the original schema recognize revisions and replay only the same answer set', async () => {
+  const uid = 'official-original-schema', firstCourse = curriculumMod.ACADEMY_PHASES[0].courses[0];
+  const db = createStatefulAcademyDb({academy_lesson_progress:firstCourse.lessons.map(lesson =>
+    ({user_id:uid,lesson_id:lesson.id,status:'completed'}))});
+  const deps = {supabase:db,rateLimitFn:()=>true,getUser:async()=>({user:{id:uid}}),
+    loadProgressSnapshotFn:async()=>({userId:uid})};
+  const assessment = createAcademyAssessmentHandler(deps), grade = createAcademyGradeHandler(deps);
+  const raw = questionBankMod.getAssessmentQuestions('course_quiz',firstCourse.id);
+  const sent = makeRes();await assessment({method:'GET',headers:{authorization:'Bearer fixture'},
+    query:{type:'course_quiz',targetId:firstCourse.id}},sent);
+  assert.equal(sent.body.bankVersion,questionBankMod.ACADEMY_QUESTION_BANK_VERSION);
+  const answers = sent.body.questions.map((q,i) => ({questionId:q.id,versionId:q.versionId,selectedOptionId:
+    i ? raw[i].correctOptionId : q.options.find(o=>o.id!==raw[i].correctOptionId).id}));
+  const body={assessmentType:'course_quiz',targetId:firstCourse.id,expectedUserId:uid,
+    bankVersion:sent.body.bankVersion,submissionId:'original-draft',answers};
+  async function submit(overrides) {
+    const res=makeRes();await grade({method:'POST',headers:{authorization:'Bearer fixture'},body:{...body,...overrides}},res);return res;
+  }
+  assert.equal((await submit({bankVersion:'retired-bank'})).body.code,'ACADEMY_ASSESSMENT_VERSION_CHANGED');
+  assert.equal((await submit({bankVersion:undefined,answers:answers.map(({questionId,selectedOptionId})=>({questionId,selectedOptionId}))})).body.code,'ACADEMY_ASSESSMENT_VERSION_CHANGED');
+  const accepted=await submit({});assert.equal(accepted.statusCode,200,JSON.stringify(accepted.body));
+  const retry=await submit({});assert.equal(retry.body.attemptId,accepted.body.attemptId);
+  const first=db.state.academy_assessment_attempts[0];
+  assert.match(first.id,/^[a-f0-9-]{36}$/);
+  assert.equal(first.bank_version,undefined);
+  assert.deepEqual(first.submitted_answers[0].offeredOptions,sent.body.questions[0].options);
+  assert.equal(first.submitted_answers[0].bankVersion,body.bankVersion);
+  assert.equal(first.submitted_answers[0].isCorrect,false);
+  assert.equal(db.state.academy_review_queue[0].miss_count,1);
+  const changed=answers.map((answer,i)=>i?answer:{...answer,selectedOptionId:raw[0].correctOptionId});
+  assert.equal((await submit({answers:changed})).body.code,'ACADEMY_SUBMISSION_CONFLICT');
+  const retake=await submit({submissionId:'intentional-retake'});
+  assert.equal(retake.statusCode,200);
+  assert.notEqual(retake.body.attemptId,accepted.body.attemptId);
+  assert.equal(db.state.academy_assessment_attempts.length,2);
+  assert.equal(db.state.academy_review_queue[0].miss_count,2);
 });

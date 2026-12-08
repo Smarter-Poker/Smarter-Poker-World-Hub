@@ -27,6 +27,7 @@ import {
   getPhaseById,
 } from '../../../../src/content/academy/curriculum';
 import {
+  ACADEMY_QUESTION_BANK_VERSION,
   getAssessmentQuestions,
   getQuestionsByIds,
 } from '../../../../src/content/academy/questionBank.server';
@@ -139,7 +140,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
         passThreshold: passThresholdFor('warmup'),
         totalQuestions: deliveredWarmup.length,
         shuffled: false,
-        questions: deliveredWarmup.map(sanitizeQuestionForClient).filter(Boolean),
+      bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+        questions: deliveredWarmup.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
       });
     }
 
@@ -194,7 +196,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
       passThreshold: passThresholdFor(type),
       totalQuestions: rawQuestions.length,
       shuffled: false,
-      questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+      bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+      questions: rawQuestions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
     });
   } catch (error) {
     try {
