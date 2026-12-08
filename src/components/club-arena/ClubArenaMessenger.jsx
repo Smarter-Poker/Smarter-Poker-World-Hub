@@ -24,6 +24,12 @@ import {
     mergeServerPrefs,
 } from '../../lib/messengerPrefsSync';
 import { resolveVoiceUploadMeta, selectVoiceRecordingMime } from '../../lib/messenger/messageMedia.mjs';
+import {
+    MESSENGER_MEDIA_BUCKET,
+    messengerMediaObjectPath,
+    messengerMediaPathFrom,
+    resolveMessengerMediaSrc,
+} from '../../lib/messenger/privateMessengerMedia.mjs';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💾 PERSISTENCE HOOK (Local + Supabase Background Sync)
@@ -231,6 +237,34 @@ const useMessengerPrefs = () => {
 // 💬 MESSAGE BUBBLE
 // ═══════════════════════════════════════════════════════════════════════════
 
+// 2026-12-08 (security review F5.10): messenger_media is a private bucket.
+// A message stores the object path; this asks for a short-lived signed URL
+// with the reader's own session, so storage applies the participant policy.
+// Older messages hold a full public URL, from which the path is recovered.
+// An attachment that cannot be signed shows a placeholder, never the stored link.
+export const MessengerMediaImage = ({ value, alt = 'Attachment', className, style, loading = 'lazy' }) => {
+    const key = typeof value === 'string' ? value : String(value?.path || value?.url || '');
+    const [resolved, setResolved] = useState({ key: null, src: null });
+    useEffect(() => {
+        let alive = true;
+        resolveMessengerMediaSrc(supabase, key).then((src) => {
+            if (alive) setResolved({ key, src: src || null });
+        });
+        return () => { alive = false; };
+    }, [key]);
+    if (resolved.key !== key) {
+        return <div className="messenger-media-pending" aria-busy="true" style={{ minWidth: 120, minHeight: 80, ...style }} />;
+    }
+    if (!resolved.src) {
+        return (
+            <div className="messenger-media-unavailable" role="img" aria-label="Attachment Unavailable" style={{ padding: 12, fontSize: 12, opacity: 0.7 }}>
+                Attachment Unavailable
+            </div>
+        );
+    }
+    return <img src={resolved.src} alt={alt} className={className} loading={loading} style={style} />;
+};
+
 const MessageBubble = ({ message, isOwn, showAvatar, user, onAction }) => (
     <div className={`message-row ${isOwn ? 'own' : 'other'} ${message.isDisappearing ? 'ephemeral' : ''}`}>
         {!isOwn && showAvatar && (
@@ -287,8 +321,8 @@ const MessageBubble = ({ message, isOwn, showAvatar, user, onAction }) => (
             {/* P7-6: Image / Media Preview (Lightbox Target) */}
             {message.image && (
                 <div className="message-image-bubble" onClick={() => onAction?.('openLightbox', message.image)}>
-                    <img
-                        src={message.image.url}
+                    <MessengerMediaImage
+                        value={message.image}
                         alt="Attachment"
                         className="chat-inline-image"
                         loading="lazy"
@@ -1446,29 +1480,30 @@ export const ChatWindow = ({
                 } catch { uploadFile = file; }
             }
 
-            const fileExt = uploadFile.name.split('.').pop();
-            const fileName = `${conversationId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-            const bucketName = 'messenger_media';
+            // 2026-12-08 (F5.10): the object is filed under its conversation
+            // (the participant policy reads the first folder) and the message
+            // stores that PATH. messenger_media is private: readers sign it.
+            const objectPath = messengerMediaObjectPath(conversationId, uploadFile.name);
+            if (!objectPath) {
+                console.warn('[Messenger] File upload skipped: the conversation id is not valid');
+                return;
+            }
 
             const { error } = await sb.storage
-                .from(bucketName)
-                .upload(fileName, uploadFile, { cacheControl: '31536000', upsert: false });
+                .from(MESSENGER_MEDIA_BUCKET)
+                .upload(objectPath, uploadFile, { cacheControl: '31536000', upsert: false });
 
             if (error) {
                 console.warn('[Messenger] File upload failed:', error.message);
                 return;
             }
 
-            const { data: { publicUrl } } = sb.storage
-                .from(bucketName)
-                .getPublicUrl(fileName);
-
             if (uploadFile.type.startsWith('image/')) {
-                 onSend?.('', { image: publicUrl, file: { name: file.name, size: (uploadFile.size / 1024).toFixed(1) + ' KB', type: uploadFile.type } });
+                 onSend?.('', { image: objectPath, file: { name: file.name, size: (uploadFile.size / 1024).toFixed(1) + ' KB', type: uploadFile.type } });
             } else if (file.type.startsWith('video/')) {
-                 onSend?.('', { video: publicUrl, file: { name: file.name, size: (file.size / 1024).toFixed(1) + ' KB', type: file.type } });
+                 onSend?.('', { video: objectPath, file: { name: file.name, size: (file.size / 1024).toFixed(1) + ' KB', type: file.type } });
             } else {
-                 onSend?.(`📎 [File: ${file.name}]`, { fileUrl: publicUrl, file: { name: file.name, size: (file.size / 1024).toFixed(1) + ' KB', type: file.type } });
+                 onSend?.(`📎 [File: ${file.name}]`, { fileUrl: objectPath, file: { name: file.name, size: (file.size / 1024).toFixed(1) + ' KB', type: file.type } });
             }
         } catch (err) {
             console.warn('[Messenger] Storage error:', err);
@@ -2257,7 +2292,9 @@ export const ChatWindow = ({
                         {mediaGalleryTab === 'images' && (svc.mediaGallery?.images || []).map(item => (
                             <div key={item.id} style={{ marginBottom: 8, borderRadius: 8, overflow: 'hidden' }}>
                                 <div style={{ position: 'relative', width: '100%', height: 120 }}>
-                                    <SPImage src={item.media_url} alt="" fill style={{ borderRadius: 8, objectFit: 'cover' }} />
+                                    {messengerMediaPathFrom(item.media_url)
+                                        ? <MessengerMediaImage value={item.media_url} alt="" style={{ width: '100%', height: '100%', borderRadius: 8, objectFit: 'cover' }} />
+                                        : <SPImage src={item.media_url} alt="" fill style={{ borderRadius: 8, objectFit: 'cover' }} />}
                                 </div>
                                 <div style={{ color: '#888', fontSize: 10, marginTop: 2 }}>{new Date(item.created_at).toLocaleDateString()}</div>
                             </div>
@@ -2754,7 +2791,7 @@ export const ChatWindow = ({
             {lightboxImage && (
                 <div className="lightbox-overlay" onClick={() => setLightboxImage(null)}>
                     <button className="lightbox-close">✕</button>
-                    <img src={lightboxImage.url} alt="Fullscreen Attachment" className="lightbox-image" />
+                    <MessengerMediaImage value={lightboxImage} alt="Fullscreen Attachment" className="lightbox-image" loading="eager" />
                     {lightboxImage.caption && <div className="lightbox-caption">{lightboxImage.caption}</div>}
                 </div>
             )}

@@ -86,4 +86,47 @@ Browser writes kept: ReportHandButton update, Jarvis upsert/delete.
 
 ## 2. Messenger attachments (F5.10)
 
-See section 2 below once committed.
+### Cause
+
+`ClubArenaMessenger.jsx` uploaded to `messenger_media` and stored
+`getPublicUrl()` in the message: a link anyone holding it could open, with
+no expiry, whatever happened to the conversation. Club Arena commit ac92b73ba
+(migration 20261208203935, held) makes the bucket private, lets only a
+participant of the conversation named by the object's first folder upload or
+read, and was held until the World Hub stops depending on public URLs.
+
+### Fix
+
+- `src/lib/messenger/privateMessengerMedia.mjs`: the object path for an upload
+  (`<conversation uuid>/<time>-<token>.<ext>`, refused without a valid
+  conversation id); recovery of the path from a bare path, a
+  `messenger_media/` path or an older public or signed storage URL; a signer
+  that calls `createSignedUrl(path, 300)` with the reader's own session and
+  reuses a fresh link; external URLs (GIFs, map images, blob previews) pass
+  through as before.
+- `ClubArenaMessenger.jsx`: the upload stores the path in `image`, `video` or
+  `fileUrl`; the message image, the lightbox and the media gallery render
+  through `MessengerMediaImage`, which signs and shows "Attachment
+  Unavailable" when storage refuses (not a participant, expired, missing).
+  Never the stored URL.
+
+### Verified
+
+`__tests__/messenger-media-is-signed-not-public.test.mjs` (7 cases: path
+building, legacy URL recovery, external URLs, signing and reuse, refusal
+fails closed, component wiring). The wiring case fails on origin/main
+(`getPublicUrl` present) and passes after. Existing messenger and storage
+egress tests still pass.
+
+### Left
+
+- Order: ac92b73ba may merge once this ships. Until it installs, the bucket
+  is still public and signing works there too, so this change is safe first.
+- The component's render path was syntax-checked and its logic unit-tested;
+  it was not rendered in a browser here (no browser in this container).
+- `ChatWindow` is exported but `LivePokerTable.jsx` imports
+  `ClubArenaMessenger` without rendering it; no live surface was found that
+  mounts it today.
+- `svc.uploadMedia` (drag and drop, `useMessengerService.js`) and voice notes
+  still store public links in the public `uploads` and `social-media`
+  buckets. Moving those is separate work.
