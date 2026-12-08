@@ -1264,7 +1264,7 @@
     },
     {
       "path": "supabase/migrations/20261209220000_academy_course_testout_reward_receipt.sql",
-      "sha256": "66abfac5f9fbcfb9fd374f96da8c43da160ece25be8d15ef4a72a8be5f1a8a09",
+      "sha256": "7b1193d872f8719b106007e70414cb173a7b968e0088b82cef0c9e0f2788b82a",
       "installedVersion": "20261208221335",
       "installedName": "academy_course_testout_reward_receipt"
     },

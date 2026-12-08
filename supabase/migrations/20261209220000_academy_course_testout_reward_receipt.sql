@@ -24,6 +24,19 @@
 --   (user_id, milestone_key), so a course quiz and a test-out of the same
 --   course share one receipt, and award_diamonds_v2's per-target ledger
 --   reference pays the course once, ever.
+--
+-- INSTALLED BODY PIN:
+--   This file replaces a function, so it must prove which body it replaces
+--   (__tests__/a-replaced-function-pins-its-installed-body.law.test.mjs).
+--   The pre-flight below was added to this file after it was installed on
+--   2026-12-08 at 22:13 UTC (schema_migrations 20261208221335); the installed
+--   transaction did not carry it. The only body it ever replaced is the one
+--   installed by 20261208213000 (schema_migrations 20261208203953), whose
+--   md5(pg_get_functiondef(...)) is 0c921df43cb0186d50a42fd44d623551. That
+--   value was derived read-only: the live definition with its prosrc swapped
+--   for the recorded 20261208203953 source, the same extraction reproducing
+--   the live body exactly. No other migration in either repository has
+--   installed this function. A replay now stops here, as it should.
 -- ═══════════════════════════════════════════════════════════════════════
 
 BEGIN;
@@ -32,6 +45,10 @@ DO $$
 BEGIN
     IF to_regprocedure('public.record_academy_reward_milestone(uuid,uuid,text,text,integer,text)') IS NULL THEN
         RAISE EXCEPTION 'pre-flight failed: install 20261208213000_academy_bonus_reward_milestones first';
+    END IF;
+    IF md5(pg_get_functiondef('public.record_academy_reward_milestone(uuid,uuid,text,text,integer,text)'::regprocedure))
+       IS DISTINCT FROM '0c921df43cb0186d50a42fd44d623551' THEN
+        RAISE EXCEPTION 'pre-flight failed: record_academy_reward_milestone is not the body 20261208213000 installed; read it before replacing it';
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
