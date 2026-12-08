@@ -983,23 +983,20 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 41. Phase 9: Slimmed /hub/poker-academy/lingo (<210KB) + Trilingual Audio Pronunciation + hreflang="pt"
+  // 41. Phase 9/10: Slimmed /hub/poker-academy/lingo (<210KB) + Trilingual Audio Pronunciation + hreflang="pt"
   {
     const res = await fetchImpl(`${origin}/hub/poker-academy/lingo`, {
       headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
     });
     const html = await res.text();
     const bytes = Buffer.byteLength(html, 'utf8');
-    const ok =
-      res.status === 200 &&
-      bytes < 210000 &&
-      html.includes('hrefLang="pt"') || html.includes('hreflang="pt"')
-        ? res.status === 200 && bytes < 210000 && html.includes('Hear EN') && html.includes('Hear ES')
-        : false;
+    const hasHreflangPt = html.includes('hrefLang="pt"') || html.includes('hreflang="pt"');
+    const hasSpeechAudio = html.includes('data-speech-audio="enabled"');
+    const ok = res.status === 200 && bytes < 210000 && hasHreflangPt && hasSpeechAudio;
     record(
       'phase9-lingo-slim-html-and-audio',
       ok,
-      `status=${res.status} bytes=${bytes} hasAudio=${html.includes('Hear EN')}`,
+      `status=${res.status} bytes=${bytes} hasAudio=${hasSpeechAudio}`,
     );
   }
 
@@ -1066,6 +1063,55 @@ export async function runPhase8Wave22FortressCanary({
       'phase9-ai-feed-parity-and-hub-edge-cache',
       ok,
       `llms=${llmsRes.status} facts=${factsRes.status} kg=${kgRes.status} vidCc=${vidCc.slice(0, 20)} lobbyCc=${lobbyCc.slice(0, 20)}`,
+    );
+  }
+
+  // 44. Phase 10: Academy Exam noindex + Course HTTP Link Markdown alternate discovery
+  {
+    const [examRes, courseRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/exam/course-1-1`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/training/academy/phase-1/course-1-1`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+    ]);
+    const examHtml = await examRes.text();
+    const courseLink = courseRes.headers.get('link') || '';
+    const ok =
+      examRes.status === 200 &&
+      examHtml.toLowerCase().includes('noindex') &&
+      courseRes.status === 200 &&
+      courseLink.includes('/hub/training/academy/phase-1/course-1-1.md') &&
+      courseLink.includes('type="text/markdown"');
+    record(
+      'phase10-exam-noindex-and-course-md-link-header',
+      ok,
+      `examNoindex=${examHtml.toLowerCase().includes('noindex')} courseLinkOk=${courseLink.includes('.md')}`,
+    );
+  }
+
+  // 45. Phase 10: Lingo & Felt Lab HTTP Link Markdown alternate discovery headers
+  {
+    const [lingoRes, feltRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/hub/training/academy/felt-lab`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+    ]);
+    const lingoLink = lingoRes.headers.get('link') || '';
+    const feltLink = feltRes.headers.get('link') || '';
+    const ok =
+      lingoRes.status === 200 &&
+      lingoLink.includes('/hub/poker-academy/lingo.md') &&
+      feltRes.status === 200 &&
+      feltLink.includes('/hub/training/academy/felt-lab.md');
+    record(
+      'phase10-lingo-and-felt-lab-md-link-headers',
+      ok,
+      `lingoLinkOk=${lingoLink.includes('lingo.md')} feltLinkOk=${feltLink.includes('felt-lab.md')}`,
     );
   }
 

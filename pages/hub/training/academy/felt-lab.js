@@ -224,6 +224,10 @@ export async function getServerSideProps({ res }) {
   if (res && typeof res.setHeader === 'function') {
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=86400');
     res.setHeader('Vary', 'Accept');
+    res.setHeader(
+      'Link',
+      '<https://smarter.poker/hub/training/academy/felt-lab.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="llms-txt"'
+    );
   }
   const { POKER_ACADEMY_FELT_LAB_OG_IMAGE, buildFeltLabJsonLd } = await import(
     '../../../../src/lib/seo/pokerAcademySeo.mjs'
