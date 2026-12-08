@@ -6,6 +6,7 @@
  *
  * Protected by requireTriviaOperator (`Cache-Control: private, no-store`).
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -28,7 +29,7 @@ function serviceClient() {
     return cachedClient;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET');
 
@@ -140,3 +141,5 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+export default withAdminSecondFactor(handler);

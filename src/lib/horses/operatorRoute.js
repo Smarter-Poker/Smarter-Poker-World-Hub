@@ -20,6 +20,13 @@
  *   2. In-memory dual-bucket rate limit (token + IP), per LIMITS.
  *   3. Operator auth: local JWT verify, service-role client that refuses to
  *      exist without SUPABASE_SERVICE_ROLE_KEY, role -> permission check.
+ *   3b. Second factor on every method other than GET (2026-12-08, review
+ *      F6.1 / F2.4). /api/horses is outside the /api/admin prefix, so the edge
+ *      second-factor gate never ran here and mint, economy, floor and player
+ *      writes needed only a bearer token. The proof must be signed for the
+ *      operator requireOperator just verified (src/lib/adminSecondFactor.js).
+ *      A `deps` object that does not supply `verifySecondFactor` REFUSES: a
+ *      test double cannot switch the check off by forgetting it.
  *   4. Optional durable rate limit keyed on the operator id, for the routes
  *      where "per lambda instance" is not good enough (mint, fleet).
  *   5. Handler runs; a returned object is sent as the success envelope; an
@@ -29,6 +36,7 @@
  * Dependency injection (`deps`) exists for unit tests only.
  */
 import { requireOperator } from './operatorAuth.js';
+import { verifyAdminSecondFactor } from '../adminSecondFactor.js';
 import { requestIdOf, scrubError, sendFail, sendOk } from './apiEnvelope.js';
 
 async function defaultDeps() {
@@ -46,6 +54,7 @@ async function defaultDeps() {
     LIMITS: rl.LIMITS,
     reportApiError,
     requireOperator,
+    verifySecondFactor: (req, userId) => verifyAdminSecondFactor(req, userId),
   };
 }
 
@@ -81,6 +90,32 @@ export function withOperatorRoute(spec, handler, deps) {
     const permission = pickForMethod(spec.permission, method);
     const op = await d.requireOperator(req, res, { permission, deps: spec.authDeps });
     if (!op) return undefined;
+
+    // 3b. A write needs a second-factor proof signed for THIS operator.
+    if (method !== 'GET') {
+      let proof;
+      try {
+        proof = typeof d.verifySecondFactor === 'function'
+          ? await d.verifySecondFactor(req, op.user?.id)
+          : null;
+      } catch (err) {
+        console.warn(`[${name}] ${requestId}: second-factor check failed:`, err?.message || err);
+        proof = null;
+      }
+      if (!proof || proof.ok !== true) {
+        const extra = {};
+        if (proof?.body?.requiresMfa) extra.requiresMfa = true;
+        if (proof?.body?.requiresEnrollment) extra.requiresEnrollment = true;
+        return sendFail(
+          res,
+          proof?.status || 503,
+          proof?.body?.error || 'Second Factor Could Not Be Checked. Try Again',
+          proof?.body?.code || 'mfa_unavailable',
+          requestId,
+          extra
+        );
+      }
+    }
 
     const durable = pickForMethod(spec.durable, method);
     if (durable) {

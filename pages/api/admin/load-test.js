@@ -7,11 +7,12 @@
  * GET /api/admin/load-test
  *   Returns default test suite configuration
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { runLoadTest, getDefaultTestSuite } from '../../../src/lib/loadTest';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-export default async function handler(req, res) {
+async function handler(req, res) {
   // [Phase 6.1.15] Rate limit writes — prevents enumeration + drain attacks.
   if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
     if (!applyRateLimit(req, res, LIMITS.write)) return;
@@ -72,3 +73,5 @@ export default async function handler(req, res) {
 
     return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default withAdminSecondFactor(handler, { adminSession: 'always' });

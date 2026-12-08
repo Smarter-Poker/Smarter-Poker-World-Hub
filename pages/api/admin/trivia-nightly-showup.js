@@ -6,6 +6,7 @@
  * where humans dropped by round. Trivia operators only. SELECTs only; nothing
  * is written and no engine function is called.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -24,7 +25,7 @@ function serviceClient() {
     return cachedClient;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET');
     if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'method_not_allowed' });
@@ -77,3 +78,5 @@ export default async function handler(req, res) {
         return res.status(500).json({ success: false, error: 'showup_report_failed' });
     }
 }
+
+export default withAdminSecondFactor(handler);

@@ -7,6 +7,7 @@
  *         (eligibility only); terminal states are immutable.
  * Auth: the admin/cron secret (requireAdminSecret) - never a browser session.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { requireAdminSecret } from '../../../src/lib/trivia/adminAuth';
@@ -15,7 +16,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATES = new Set(['triaged', 'upheld', 'dismissed', 'duplicate']);
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     try {
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         if (req.method !== 'GET' && req.method !== 'POST') {
@@ -54,3 +55,5 @@ export default async function handler(req, res) {
         if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
     }
 }
+
+export default withAdminSecondFactor(handler);

@@ -1,0 +1,535 @@
+/**
+ * The admin second factor is verified, not looked at (2026-12-08).
+ *
+ * Review findings F6.1 / F1.3 / F2.4: the edge accepted any cookie shaped
+ * `a.<recent number>.b` on admin writes and left the signature "to the
+ * handler"; about forty handlers, the SQL console among them, never checked.
+ * One copied admin token plus a made-up cookie reached every admin write.
+ *
+ * These cases run the real middleware.ts, the real wrapper and the real route
+ * files (see helpers/admin-second-factor-harness.mjs). The restricted cases
+ * fail on the code before the fix:
+ *   H2_SOURCE_ROOT=<origin/main checkout> node --experimental-vm-modules --test __tests__/admin-second-factor.test.mjs
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import crypto from 'node:crypto';
+
+import {
+  ADMIN,
+  ADMIN_ROUTE_SECRET,
+  BASE_ENV,
+  CRON_SECRET,
+  ON_FIXED_SOURCE,
+  OTHER,
+  ROOT,
+  SIGNING_SECRET,
+  bearerFor,
+  fakeReq,
+  fakeRes,
+  guardDeps,
+  loadMiddleware,
+  loadRoute,
+  withEnv,
+} from './helpers/admin-second-factor-harness.mjs';
+import {
+  MFA_SESSION_TTL_MS,
+  MFA_TRUSTED_DEVICE_TTL_MS,
+  constantTimeSecretEquals,
+  mintMfaProofToken,
+  resolveMfaSigningSecret,
+  unverifiedBearerSubject,
+  verifyMfaProofCookies,
+  verifyMfaProofToken,
+} from '../src/lib/adminMfaProof.js';
+import {
+  _setAdminSecondFactorDepsForTests,
+  verifyAdminSecondFactor,
+  withAdminSecondFactor,
+} from '../src/lib/adminSecondFactor.js';
+import { withOperatorRoute } from '../src/lib/horses/operatorRoute.js';
+
+const NOW = Date.now();
+const mint = (userId, issuedAt = NOW, secret = SIGNING_SECRET) => mintMfaProofToken(userId, issuedAt, secret);
+/** What an attacker without the signing secret can produce: right shape, wrong signature. */
+const forgedShape = (userId = 'a') => `${userId}.${NOW}.b`;
+const forgedHex = (userId = ADMIN) => `${userId}.${NOW}.${'ab'.repeat(32)}`;
+
+// ---------------------------------------------------------------- the token
+
+test('the proof format is the one the mint routes sign (node crypto hex hmac)', async () => {
+  const token = await mint(ADMIN, 1765200000000);
+  const expected = crypto.createHmac('sha256', SIGNING_SECRET).update(`${ADMIN}.1765200000000`).digest('hex');
+  assert.equal(token, `${ADMIN}.1765200000000.${expected}`);
+  // And the mint route still signs exactly this payload with this algorithm.
+  const mintSource = readFileSync(join(ROOT, 'pages/api/auth/mfa/challenge.js'), 'utf8');
+  assert.match(mintSource, /const payload = `\$\{userId\}\.\$\{issuedAt\}`/);
+  assert.match(mintSource, /createHmac\('sha256', secret\)\.update\(payload\)\.digest\('hex'\)/);
+});
+
+test('a valid proof for the right user is accepted; every other token is refused with its reason', async () => {
+  const opts = { secret: SIGNING_SECRET, expectedUserId: ADMIN, ttlMs: MFA_SESSION_TTL_MS, now: NOW };
+  assert.deepEqual(await verifyMfaProofToken(await mint(ADMIN), opts), { ok: true, userId: ADMIN, issuedAt: NOW });
+
+  const refused = async (token, overrides = {}) => (await verifyMfaProofToken(token, { ...opts, ...overrides })).code;
+  assert.equal(await refused(undefined), 'missing');
+  assert.equal(await refused(forgedShape()), 'malformed', 'the cookie the old edge check accepted');
+  assert.equal(await refused(forgedHex()), 'bad_signature');
+  assert.equal(await refused(await mint(ADMIN, NOW, 'another-secret-another-secret-0000')), 'bad_signature');
+  assert.equal(await refused(await mint(OTHER)), 'wrong_user', 'a real proof for another account');
+  assert.equal(await refused(await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 1)), 'expired');
+  assert.equal(await refused(await mint(ADMIN, NOW + 60 * 60 * 1000)), 'future', 'a future date used to pass the age check');
+  assert.equal(await refused(await mint(ADMIN), { secret: '' }), 'not_configured');
+  assert.equal(await refused(await mint(ADMIN), { expectedUserId: '' }), 'no_subject', 'no expected user is a refusal, not a wildcard');
+  // One flipped character anywhere in the payload breaks the signature.
+  const real = await mint(ADMIN);
+  assert.equal(await refused(real.replace(String(NOW), String(NOW + 1))), 'bad_signature');
+});
+
+test('either cookie satisfies the gate; the trusted device keeps its 30 days and the session its 12 hours', async () => {
+  const opts = { secret: SIGNING_SECRET, expectedUserId: ADMIN, now: NOW };
+  const oldButTrusted = await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 60_000);
+  assert.equal((await verifyMfaProofCookies({ trustedToken: oldButTrusted }, opts)).trustedDevice, true);
+  assert.equal((await verifyMfaProofCookies({ sessionToken: oldButTrusted }, opts)).code, 'expired');
+  const tooOld = await mint(ADMIN, NOW - MFA_TRUSTED_DEVICE_TTL_MS - 60_000);
+  assert.equal((await verifyMfaProofCookies({ trustedToken: tooOld }, opts)).ok, false);
+  assert.equal((await verifyMfaProofCookies({}, opts)).code, 'missing');
+  const viaSession = await verifyMfaProofCookies({ sessionToken: await mint(ADMIN), trustedToken: forgedShape() }, opts);
+  assert.equal(viaSession.ok, true);
+  assert.equal(viaSession.trustedDevice, false);
+});
+
+test('the signing secret resolves in the mint order, and nothing configured is a refusal', () => {
+  assert.equal(resolveMfaSigningSecret({}), null);
+  assert.equal(resolveMfaSigningSecret({ MFA_SESSION_SECRET: 'short' }), null);
+  const all = { MFA_SESSION_SECRET: 'm'.repeat(32), SUPABASE_JWT_SECRET: 'j'.repeat(32), SUPABASE_SERVICE_ROLE_KEY: 's'.repeat(32) };
+  assert.equal(resolveMfaSigningSecret(all).source, 'MFA_SESSION_SECRET', 'the dedicated secret always wins over the service-role key');
+  assert.equal(resolveMfaSigningSecret({ ...all, MFA_SESSION_SECRET: '' }).source, 'SUPABASE_JWT_SECRET');
+  // The verifier and the mint must agree on the order, or every admin is locked out.
+  for (const file of ['pages/api/auth/mfa/challenge.js', 'pages/api/auth/mfa/check-trusted.js', 'src/lib/mfaGate.js']) {
+    assert.match(
+      readFileSync(join(ROOT, file), 'utf8'),
+      /process\.env\.MFA_SESSION_SECRET \|\|\s*process\.env\.SUPABASE_JWT_SECRET \|\|\s*process\.env\.SUPABASE_SERVICE_ROLE_KEY/,
+      `${file} resolves the signing secret in the same order as adminMfaProof.js`
+    );
+  }
+});
+
+test('secret comparison is exact, and empty never equals empty', async () => {
+  assert.equal(await constantTimeSecretEquals('abc12345', 'abc12345'), true);
+  assert.equal(await constantTimeSecretEquals('abc12345', 'abc12346'), false);
+  assert.equal(await constantTimeSecretEquals('abc1234', 'abc12345'), false);
+  assert.equal(await constantTimeSecretEquals('', ''), false, 'an unset secret matches nothing');
+  assert.equal(await constantTimeSecretEquals(undefined, undefined), false);
+  assert.equal(unverifiedBearerSubject(bearerFor(ADMIN)), ADMIN);
+  assert.equal(unverifiedBearerSubject('Bearer not-a-jwt-at-all-0123456789'), null);
+  assert.equal(unverifiedBearerSubject(undefined), null);
+});
+
+// ---------------------------------------------------------------- the edge
+
+async function edgePost(headers) {
+  const { call } = await loadMiddleware();
+  return call({ path: '/api/admin/execute-sql', method: 'POST', headers });
+}
+
+test('edge: a made-up cookie no longer passes an admin write (FAILS on the code before the fix)', async () => {
+  await withEnv(BASE_ENV, async () => {
+    for (const cookie of [forgedShape(), forgedShape(ADMIN), forgedHex(ADMIN), `a.9999999999999.b`]) {
+      const answer = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${cookie}` });
+      assert.equal(answer.passed, false, `forged cookie ${cookie} must not reach the handler`);
+      assert.equal(answer.status, 403);
+      assert.equal(answer.body.requiresMfa, true);
+    }
+    const trusted = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_trusted_device=${forgedShape()}` });
+    assert.equal(trusted.passed, false);
+    assert.equal(trusted.status, 403);
+  });
+});
+
+test('edge: a real proof for the signed-in admin passes; another user\'s proof and an expired one do not', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const ok = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` });
+    assert.equal(ok.passed, true, 'the legitimate admin write reaches the handler');
+    const trusted = await edgePost({
+      authorization: bearerFor(ADMIN),
+      cookie: `mfa_trusted_device=${await mint(ADMIN, NOW - 20 * 24 * 60 * 60 * 1000)}`,
+    });
+    assert.equal(trusted.passed, true, 'a 20-day-old trusted device still covers the gate');
+    if (!ON_FIXED_SOURCE) return; // the cases below are the ones the old check let through
+    const other = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(OTHER)}` });
+    assert.equal(other.passed, false, 'a proof signed for another account');
+    assert.equal(other.status, 403);
+    const future = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN, NOW + 3_600_000)}` });
+    assert.equal(future.passed, false, 'a proof dated in the future');
+    const notJwt = await edgePost({ authorization: 'Bearer plain-secret-plain-secret-0123', cookie: `mfa_session=${await mint(ADMIN)}` });
+    assert.equal(notJwt.passed, false, 'a bearer that names no user cannot borrow a proof');
+  });
+  await withEnv(BASE_ENV, async () => {
+    const expired = await edgePost({
+      authorization: bearerFor(ADMIN),
+      cookie: `mfa_session=${await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 60_000)}`,
+    });
+    assert.equal(expired.passed, false);
+    assert.equal(expired.status, 403);
+    assert.equal(expired.body.requiresMfa, true);
+  });
+});
+
+test('edge: no signing secret refuses; the admin route secret and reads behave as before', async () => {
+  await withEnv({ ...BASE_ENV, MFA_SESSION_SECRET: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined }, async () => {
+    const answer = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` });
+    assert.equal(answer.passed, false, 'a missing secret fails closed');
+    if (ON_FIXED_SOURCE) assert.equal(answer.status, 503);
+  });
+  await withEnv(BASE_ENV, async () => {
+    const { call } = await loadMiddleware();
+    const machine = await call({ path: '/api/admin/execute-sql', method: 'POST', headers: { 'x-admin-secret': ADMIN_ROUTE_SECRET } });
+    assert.equal(machine.passed, true, 'the headless caller with the admin route secret is unaffected');
+    const wrong = await call({ path: '/api/admin/execute-sql', method: 'POST', headers: { 'x-admin-secret': `${ADMIN_ROUTE_SECRET}x` } });
+    assert.equal(wrong.status, 401);
+    const read = await call({ path: '/api/admin/cron-health', method: 'GET', headers: { authorization: bearerFor(ADMIN) } });
+    assert.equal(read.passed, true, 'a read needs no second factor at the edge');
+    const anonymous = await call({ path: '/api/admin/cron-health', method: 'GET' });
+    assert.equal(anonymous.status, 401);
+    const noCookie = await call({ path: '/api/admin/daily-content', method: 'POST', headers: { authorization: bearerFor(ADMIN) } });
+    assert.equal(noCookie.status, 403);
+    assert.equal(noCookie.body.requiresMfa, true);
+  });
+  await withEnv({ ...BASE_ENV, ADMIN_ROUTE_SECRET: undefined }, async () => {
+    const { call } = await loadMiddleware();
+    const empty = await call({ path: '/api/admin/execute-sql', method: 'POST', headers: { 'x-admin-secret': '' } });
+    assert.equal(empty.passed, false, 'an unset admin route secret matches nothing');
+  });
+});
+
+// ---------------------------------------------------------------- the wrapper
+
+async function runWrapped({ options, deps = guardDeps(), req }) {
+  let reached = 0;
+  const route = withAdminSecondFactor(async (request, res) => {
+    reached += 1;
+    return res.status(200).json({ ok: true, seen: request.adminSecondFactor });
+  }, options, deps);
+  const res = fakeRes();
+  await route(req, res);
+  return { res, reached, deps };
+}
+
+test('wrapper: an admin write needs a proof signed for the verified user', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const legit = await runWrapped({
+      req: fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` } }),
+    });
+    assert.equal(legit.res.statusCode, 200);
+    assert.equal(legit.reached, 1);
+    assert.deepEqual(legit.res.body.seen, { kind: 'mfa', userId: ADMIN, trustedDevice: false, issuedAt: NOW });
+
+    const cases = {
+      'forged shape': `mfa_session=${forgedShape(ADMIN)}`,
+      'forged hex': `mfa_session=${forgedHex(ADMIN)}`,
+      'another user': `mfa_session=${await mint(OTHER)}`,
+      'expired': `mfa_session=${await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 60_000)}`,
+      'future': `mfa_trusted_device=${await mint(ADMIN, NOW + 3_600_000)}`,
+      'none': '',
+    };
+    for (const [name, cookie] of Object.entries(cases)) {
+      const out = await runWrapped({
+        req: fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie } }),
+      });
+      assert.equal(out.reached, 0, `${name}: the handler never runs`);
+      assert.equal(out.res.statusCode, 403, name);
+      assert.equal(out.res.body.requiresMfa, true, name);
+      assert.equal(out.res.body.success, false, name);
+    }
+  });
+});
+
+test('wrapper: fails closed on no secret, no session, an unreadable factor and a factor that was turned off', async () => {
+  const cookie = `mfa_session=${await mint(ADMIN)}`;
+  const post = () => fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie } });
+  await withEnv({ ...BASE_ENV, MFA_SESSION_SECRET: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined }, async () => {
+    const out = await runWrapped({ req: post() });
+    assert.equal(out.reached, 0);
+    assert.equal(out.res.statusCode, 503, 'a missing signing secret is a refusal');
+    assert.equal(out.res.body.code, 'mfa_not_configured');
+  });
+  await withEnv(BASE_ENV, async () => {
+    const anonymous = await runWrapped({ req: fakeReq({ method: 'POST', headers: { cookie } }) });
+    assert.equal(anonymous.res.statusCode, 401);
+    assert.equal(anonymous.reached, 0);
+
+    const unknownBearer = await runWrapped({
+      req: fakeReq({ method: 'POST', headers: { authorization: 'Bearer junk-junk-junk-junk-junk-junk', cookie } }),
+    });
+    assert.equal(unknownBearer.res.statusCode, 401, 'a bearer the session check rejects');
+
+    const unreadable = await runWrapped({ req: post(), deps: guardDeps({ factors: { [ADMIN]: new Error('db down') } }) });
+    assert.equal(unreadable.res.statusCode, 503, 'could not tell is not allowed');
+    assert.equal(unreadable.reached, 0);
+
+    // F2.12: turning the factor off revokes every outstanding cookie here.
+    for (const factors of [{ [ADMIN]: { enabled: false } }, {}]) {
+      const revoked = await runWrapped({ req: post(), deps: guardDeps({ factors }) });
+      assert.equal(revoked.res.statusCode, 403);
+      assert.equal(revoked.res.body.requiresEnrollment, true);
+      assert.equal(revoked.reached, 0);
+    }
+
+    const throwing = guardDeps();
+    throwing.getUser = async () => { throw new Error('auth service down'); };
+    const down = await runWrapped({ req: post(), deps: throwing });
+    assert.equal(down.res.statusCode, 503);
+    assert.equal(down.reached, 0);
+  });
+});
+
+test('wrapper: machine credentials are header-only, constant-time, and only the ones a route lists', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const adminSecret = await runWrapped({ req: fakeReq({ method: 'POST', headers: { 'x-admin-secret': ADMIN_ROUTE_SECRET } }) });
+    assert.equal(adminSecret.res.statusCode, 200);
+    assert.deepEqual(adminSecret.res.body.seen, { kind: 'machine', credential: 'admin-route-secret' });
+    assert.equal(adminSecret.deps.calls.getUser, 0);
+
+    const wrong = await runWrapped({ req: fakeReq({ method: 'POST', headers: { 'x-admin-secret': 'nope-nope-nope' } }) });
+    assert.equal(wrong.res.statusCode, 401);
+
+    const inQuery = await runWrapped({ req: fakeReq({ method: 'POST', query: { secret: ADMIN_ROUTE_SECRET, key: CRON_SECRET } }) });
+    assert.equal(inQuery.res.statusCode, 401, 'a secret in the query string is not a credential');
+
+    const cronNotListed = await runWrapped({ req: fakeReq({ method: 'POST', headers: { authorization: `Bearer ${CRON_SECRET}` } }) });
+    assert.equal(cronNotListed.res.statusCode, 401, 'the cron secret opens only routes that list it');
+
+    const cronListed = await runWrapped({
+      options: { machine: ['admin-route-secret', 'cron-secret'] },
+      req: fakeReq({ method: 'POST', headers: { authorization: `Bearer ${CRON_SECRET}` } }),
+    });
+    assert.equal(cronListed.res.statusCode, 200);
+  });
+  await withEnv({ ...BASE_ENV, ADMIN_ROUTE_SECRET: undefined, CRON_SECRET: undefined }, async () => {
+    const unset = await runWrapped({
+      options: { machine: ['admin-route-secret', 'cron-secret'] },
+      req: fakeReq({ method: 'POST', headers: { 'x-admin-secret': '', authorization: 'Bearer undefined' } }),
+    });
+    assert.equal(unset.res.statusCode, 401, 'an unset secret never authorises "undefined" or empty');
+    assert.equal(unset.reached, 0);
+  });
+});
+
+test('wrapper: reads pass untouched by default; adminSession always requires a verified platform admin on every method', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const read = await runWrapped({ req: fakeReq({ method: 'GET' }) });
+    assert.equal(read.res.statusCode, 200, 'the handler keeps its own read authorisation');
+    assert.equal(read.deps.calls.getUser, 0);
+
+    const options = { adminSession: 'always' };
+    const junk = await runWrapped({ options, req: fakeReq({ method: 'GET', headers: { authorization: 'Bearer xxxxxxxxxxxxxxxxxxxxx' } }) });
+    assert.equal(junk.res.statusCode, 401, 'a 21-character Authorization header is not a session');
+    const player = await runWrapped({ options, req: fakeReq({ method: 'GET', headers: { authorization: bearerFor(OTHER) } }) });
+    assert.equal(player.res.statusCode, 403);
+    assert.equal(player.reached, 0);
+    const admin = await runWrapped({ options, req: fakeReq({ method: 'GET', headers: { authorization: bearerFor(ADMIN) } }) });
+    assert.equal(admin.res.statusCode, 200);
+    const flagged = await runWrapped({
+      options,
+      deps: guardDeps({ profiles: { [OTHER]: { role: 'player', is_admin: true } } }),
+      req: fakeReq({ method: 'GET', headers: { authorization: bearerFor(OTHER) } }),
+    });
+    assert.equal(flagged.res.statusCode, 200, 'is_admin is honoured as the other admin routes honour it');
+    const unreadable = await runWrapped({
+      options,
+      deps: guardDeps({ profiles: { [ADMIN]: new Error('db down') } }),
+      req: fakeReq({ method: 'GET', headers: { authorization: bearerFor(ADMIN) } }),
+    });
+    assert.equal(unreadable.res.statusCode, 503);
+
+    const all = await runWrapped({ options: { secondFactor: 'all' }, req: fakeReq({ method: 'GET', headers: { authorization: bearerFor(ADMIN) } }) });
+    assert.equal(all.res.statusCode, 403, "secondFactor 'all' asks for the proof on a GET as well");
+  });
+});
+
+// ---------------------------------------------------------------- the SQL console
+
+function sqlConsoleDoubles({ userId = ADMIN, holdsPermission = true } = {}) {
+  const calls = { connections: 0, queries: [], audits: [] };
+  const profileDb = {
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: 'god' } }) }) }) }),
+    rpc: async () => ({ data: null, error: null }),
+  };
+  class Pool {
+    constructor(config) { this.config = config; }
+    async connect() {
+      calls.connections += 1;
+      return {
+        async query(text) {
+          calls.queries.push(String(text).trim().split('\n')[0]);
+          if (/^select 1 as one/i.test(String(text).trim())) return { command: 'SELECT', rowCount: 1, rows: [{ one: 1 }] };
+          return { command: 'OK', rowCount: 0, rows: [] };
+        },
+        release() {},
+      };
+    }
+    async end() {}
+  }
+  return {
+    calls,
+    doubles: {
+      '../../../src/lib/serverAuth': {
+        getServerUserWithFallback: async (req) => (
+          req.headers.authorization === bearerFor(userId) ? { user: { id: userId }, error: null } : { user: null, error: 'Invalid Token' }
+        ),
+      },
+      '../../../src/lib/supabaseServerClient': { createClient: () => profileDb },
+      pg: { Pool },
+      '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
+      '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+      '../../../src/lib/horses/operatorAudit.js': { auditOperatorAction: async (...args) => { calls.audits.push(args[2]); return { ok: true }; } },
+      '../../../src/lib/horses/operatorGate.js': { operatorHoldsPermission: async () => ({ ok: holdsPermission }) },
+    },
+    real: ['crypto', '../../../src/lib/horses/apiEnvelope.js', '../../../src/lib/horses/permissions.js'],
+  };
+}
+
+async function runSqlConsole({ headers, body = { sql: 'select 1 as one' }, doubles = sqlConsoleDoubles() }) {
+  _setAdminSecondFactorDepsForTests(guardDeps());
+  try {
+    const route = await loadRoute('pages/api/admin/execute-sql.js', doubles);
+    const res = fakeRes();
+    await route.default(fakeReq({ method: 'POST', headers, body }), res);
+    return { res, calls: doubles.calls };
+  } finally {
+    _setAdminSecondFactorDepsForTests(null);
+  }
+}
+
+const SQL_ENV = { ...BASE_ENV, SUPABASE_DB_PASSWORD: 'unit-test-db-password', POSTGRES_PASSWORD: undefined };
+
+test('SQL console: an enrolled operator with a real proof runs a SELECT and gets rows', async () => {
+  await withEnv(SQL_ENV, async () => {
+    const { res, calls } = await runSqlConsole({
+      headers: { authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` },
+    });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.success, true);
+    assert.deepEqual(res.body.rows, [{ one: 1 }]);
+    assert.equal(calls.connections, 1);
+    assert.ok(calls.queries.includes('select 1 as one'));
+  });
+});
+
+test('SQL console: an admin token with a made-up or borrowed cookie runs no SQL (FAILS on the code before the fix)', async () => {
+  await withEnv(SQL_ENV, async () => {
+    const cookies = [
+      `mfa_session=${forgedShape()}`,
+      `mfa_session=a.9999999999999.b`,
+      `mfa_session=${forgedHex(ADMIN)}`,
+      `mfa_session=${await mint(OTHER)}`,
+      `mfa_session=${await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 60_000)}`,
+      '',
+    ];
+    for (const cookie of cookies) {
+      const { res, calls } = await runSqlConsole({ headers: { authorization: bearerFor(ADMIN), cookie } });
+      assert.equal(res.statusCode, 403, `cookie "${cookie}" -> ${JSON.stringify(res.body)}`);
+      assert.equal(res.body.requiresMfa, true);
+      assert.equal(calls.connections, 0, 'no database connection is opened');
+      assert.deepEqual(calls.queries, [], 'no SQL is executed');
+      assert.deepEqual(calls.audits, [], 'nothing is audited as run');
+    }
+  });
+});
+
+test('SQL console: the service-role key is no longer a bearer password, with or without the admin route secret', async () => {
+  await withEnv(SQL_ENV, async () => {
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    for (const headers of [
+      { authorization: `Bearer ${key}`, cookie: `mfa_session=${forgedShape()}` },
+      { authorization: `Bearer ${key}`, 'x-admin-secret': ADMIN_ROUTE_SECRET },
+      { 'x-admin-secret': ADMIN_ROUTE_SECRET },
+    ]) {
+      const { res, calls } = await runSqlConsole({ headers });
+      assert.ok([401, 403].includes(res.statusCode), `${JSON.stringify(headers)} -> ${res.statusCode}`);
+      assert.equal(calls.connections, 0);
+      assert.deepEqual(calls.queries, []);
+    }
+  });
+});
+
+test('SQL console: the permission check still decides after the proof', async () => {
+  await withEnv(SQL_ENV, async () => {
+    const { res, calls } = await runSqlConsole({
+      headers: { authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` },
+      doubles: sqlConsoleDoubles({ holdsPermission: false }),
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(calls.connections, 0);
+  });
+});
+
+test('verifyAdminSecondFactor refuses a missing user id outright', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const req = fakeReq({ method: 'POST', headers: { cookie: `mfa_session=${await mint(ADMIN)}` } });
+    assert.equal((await verifyAdminSecondFactor(req, '', guardDeps())).status, 401);
+    assert.equal((await verifyAdminSecondFactor(req, undefined, guardDeps())).ok, false);
+    assert.equal((await verifyAdminSecondFactor(req, ADMIN, guardDeps())).ok, true);
+  });
+});
+
+// ---------------------------------------------------------------- the operator console
+
+function operatorRouteDeps(extra = {}) {
+  return {
+    LIMITS: { read: {}, write: {}, default: {} },
+    applyRateLimit: () => true,
+    applyDurableRateLimit: async () => true,
+    reportApiError: () => {},
+    requireOperator: async (req) => ({ user: { id: ADMIN }, role: 'god', db: {}, requestId: 'r1', permissions: [] }),
+    ...extra,
+  };
+}
+
+test('operator console (/api/horses): a write needs the proof for the verified operator; a read does not', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const guard = guardDeps();
+    const deps = operatorRouteDeps({ verifySecondFactor: (req, userId) => verifyAdminSecondFactor(req, userId, guard) });
+    let ran = 0;
+    const route = withOperatorRoute({ name: 'horses.test', methods: ['GET', 'POST'], permission: 'console.read' }, async () => { ran += 1; return { done: true }; }, deps);
+
+    const read = fakeRes();
+    await route(fakeReq({ method: 'GET', headers: { authorization: bearerFor(ADMIN) } }), read);
+    assert.equal(read.statusCode, 200);
+
+    const refusals = [forgedShape(ADMIN), forgedHex(ADMIN), await mint(OTHER), await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 60_000)];
+    for (const cookie of ['', ...refusals.map((c) => `mfa_session=${c}`)]) {
+      ran = 0;
+      const res = fakeRes();
+      await route(fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie }, body: {} }), res);
+      assert.equal(res.statusCode, 403, cookie);
+      assert.equal(res.body.code, 'mfa_required');
+      assert.equal(res.body.requiresMfa, true);
+      assert.equal(res.body.success, false);
+      assert.equal(ran, 0, 'the mint, economy or floor handler never runs');
+    }
+
+    const ok = fakeRes();
+    await route(fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie: `mfa_trusted_device=${await mint(ADMIN)}` }, body: {} }), ok);
+    assert.equal(ok.statusCode, 200);
+    assert.equal(ok.body.done, true);
+  });
+});
+
+test('operator console: a deps object that forgets the check refuses, and production wires the real verifier', async () => {
+  await withEnv(BASE_ENV, async () => {
+    let ran = 0;
+    const route = withOperatorRoute({ name: 'horses.test', methods: ['POST'], permission: 'console.read' }, async () => { ran += 1; return {}; }, operatorRouteDeps());
+    const res = fakeRes();
+    await route(fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` }, body: {} }), res);
+    assert.equal(res.statusCode, 503);
+    assert.equal(ran, 0);
+  });
+  const source = readFileSync(join(ROOT, 'src/lib/horses/operatorRoute.js'), 'utf8');
+  assert.match(source, /import \{ verifyAdminSecondFactor \} from '\.\.\/adminSecondFactor\.js';/);
+  assert.match(source, /verifySecondFactor: \(req, userId\) => verifyAdminSecondFactor\(req, userId\),/);
+  assert.match(source, /if \(method !== 'GET'\) \{[\s\S]{0,400}d\.verifySecondFactor\(req, op\.user\?\.id\)/);
+});

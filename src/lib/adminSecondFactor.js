@@ -1,0 +1,307 @@
+/**
+ * withAdminSecondFactor - the ONE wrapper every admin, debug, emergency,
+ * operator-console and clawbot API route is exported through.
+ *
+ *   export default withAdminSecondFactor(handler);                    // writes need the proof
+ *   export default withAdminSecondFactor(handler, { adminSession: 'always' });
+ *   export default withAdminSecondFactor(handler, { machine: ['admin-route-secret', 'cron-secret'] });
+ *
+ * Why (2026-12-08, review findings F6.1 / F1.3 / F2.4): the edge accepted a
+ * made-up second-factor cookie and about forty handlers never verified it, so
+ * a copied admin token reached every admin write, including the SQL console.
+ * A handler cannot forget this check any more: the law test
+ * __tests__/admin-routes-verify-the-second-factor.law.test.mjs enumerates the
+ * route directories and fails on a file that is not exported through here.
+ *
+ * What the wrapper decides, in order, for every request:
+ *
+ *   1. MACHINE CALLER. A header credential listed in `machine` that matches
+ *      its environment secret in constant time passes with no second factor
+ *      (a cron has no phone). Header only: never a query string. An unset
+ *      secret matches nothing.
+ *   2. SECOND FACTOR (methods other than GET/HEAD/OPTIONS, or every method
+ *      with `secondFactor: 'all'`). The bearer session is verified, and the
+ *      request must carry an `mfa_session` or `mfa_trusted_device` cookie
+ *      whose HMAC is valid, which was signed for THIS user, which is inside
+ *      its lifetime, and whose factor row is still enabled (turning the
+ *      factor off revokes every outstanding cookie for these routes).
+ *   3. ADMIN SESSION (`adminSession: 'always'`). Every method additionally
+ *      needs a verified session whose profile is a platform admin. For the
+ *      routes that had no check of their own.
+ *
+ * Everything fails closed: no signing secret, an unreadable factor row or an
+ * unverifiable session is a refusal, never a pass. The handler keeps its own
+ * permission checks; this wrapper adds to them and replaces none.
+ *
+ * `req.adminSecondFactor` tells the handler what was verified:
+ *   { kind: 'machine', credential }                      machine caller
+ *   { kind: 'mfa', userId, trustedDevice, issuedAt }     verified proof
+ *   { kind: 'none' }                                     read, nothing required
+ */
+import {
+  MFA_SESSION_COOKIE,
+  MFA_TRUSTED_DEVICE_COOKIE,
+  constantTimeSecretEquals,
+  mfaRefusalMessage,
+  readCookie,
+  resolveMfaSigningSecret,
+  verifyMfaProofCookies,
+} from './adminMfaProof.js';
+
+export const PLATFORM_ADMIN_ROLES = Object.freeze(['admin', 'superadmin', 'god']);
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Header credentials a machine caller may present. Header only, by design. */
+const MACHINE_CREDENTIALS = Object.freeze({
+  'admin-route-secret': {
+    env: 'ADMIN_ROUTE_SECRET',
+    read: (req) => headerValue(req, 'x-admin-secret'),
+  },
+  'cron-secret': {
+    env: 'CRON_SECRET',
+    read: (req) => bearerValue(req) || headerValue(req, 'x-cron-secret'),
+  },
+});
+
+function headerValue(req, name) {
+  const raw = req?.headers?.[name];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === 'string' && value ? value : null;
+}
+
+function bearerValue(req) {
+  const header = headerValue(req, 'authorization');
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  return token || null;
+}
+
+let _db = null;
+async function serviceDb() {
+  if (_db) return _db;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for the admin guard');
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+  const { createClient } = await import('./supabaseServerClient.js');
+  _db = createClient(url, key);
+  return _db;
+}
+
+let _testDeps = null;
+
+async function defaultDeps() {
+  if (_testDeps) return _testDeps;
+  return {
+    env: process.env,
+    now: () => Date.now(),
+    /** Verified session user, or null. Never trusts a claim it did not verify. */
+    async getUser(req) {
+      const { getServerUserWithFallback } = await import('./serverAuth.js');
+      const result = await getServerUserWithFallback(req, await serviceDb());
+      if (result?.user?.id) return { user: result.user };
+      return { user: null, unavailable: result?.status === 503 || result?.unavailable === true };
+    },
+    /** The user's factor row: { enabled } or null. Throws when it cannot tell. */
+    async loadFactor(userId) {
+      const { data, error } = await (await serviceDb())
+        .from('user_mfa_factors')
+        .select('enabled')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw new Error(error.message || 'factor lookup failed');
+      return data || null;
+    },
+    /** The user's profile: { role, is_admin } or null. Throws when it cannot tell. */
+    async loadProfile(userId) {
+      const { data, error } = await (await serviceDb())
+        .from('profiles')
+        .select('role, is_admin')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) throw new Error(error.message || 'profile lookup failed');
+      return data || null;
+    },
+  };
+}
+
+function refuse(res, status, body) {
+  if (res.headersSent || res.writableEnded) return undefined;
+  res.setHeader?.('Cache-Control', 'no-store');
+  return res.status(status).json({ success: false, ...body });
+}
+
+/** Which machine credential, if any, this request proves. */
+export async function verifiedMachineCredential(req, allowed, env = process.env) {
+  for (const name of allowed || []) {
+    const spec = MACHINE_CREDENTIALS[name];
+    if (!spec) continue;
+    const expected = env?.[spec.env];
+    if (typeof expected !== 'string' || expected.length < 8) continue;
+    const presented = spec.read(req);
+    if (presented && (await constantTimeSecretEquals(presented, expected))) return name;
+  }
+  return null;
+}
+
+/**
+ * Verify the second-factor proof on `req` for an ALREADY VERIFIED user id.
+ * Handlers that resolve the user themselves (the SQL console) call this
+ * directly; the wrapper calls it for everyone else.
+ *
+ *   { ok: true, userId, trustedDevice, issuedAt }
+ *   { ok: false, status, body }
+ */
+export async function verifyAdminSecondFactor(req, userId, deps) {
+  const d = { ...(await defaultDeps()), ...(deps || {}) };
+  if (typeof userId !== 'string' || !userId) {
+    return { ok: false, status: 401, body: { error: 'Not Authenticated', code: 'unauthorized' } };
+  }
+  const signing = resolveMfaSigningSecret(d.env);
+  if (!signing) {
+    console.warn('[adminSecondFactor] no signing secret is configured - refusing');
+    return {
+      ok: false,
+      status: 503,
+      body: { error: mfaRefusalMessage('not_configured'), code: 'mfa_not_configured' },
+    };
+  }
+  const cookieHeader = headerValue(req, 'cookie');
+  const proof = await verifyMfaProofCookies(
+    {
+      sessionToken: readCookie(cookieHeader, MFA_SESSION_COOKIE),
+      trustedToken: readCookie(cookieHeader, MFA_TRUSTED_DEVICE_COOKIE),
+    },
+    { secret: signing.secret, expectedUserId: userId, now: d.now() }
+  );
+  if (!proof.ok) {
+    return {
+      ok: false,
+      status: 403,
+      body: { error: mfaRefusalMessage(proof.code), code: 'mfa_required', requiresMfa: true },
+    };
+  }
+
+  // Revocation: a factor that was turned off (or never existed) makes every
+  // outstanding cookie worthless here, on every device, at once.
+  let factor;
+  try {
+    factor = await d.loadFactor(userId);
+  } catch (err) {
+    console.warn('[adminSecondFactor] factor lookup failed - refusing:', err?.message || err);
+    return {
+      ok: false,
+      status: 503,
+      body: { error: 'Second Factor Could Not Be Checked. Try Again', code: 'mfa_unavailable' },
+    };
+  }
+  if (!factor || factor.enabled !== true) {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        error: 'Second Factor Is Turned Off For This Account. Turn It On In Settings',
+        code: 'mfa_required',
+        requiresMfa: true,
+        requiresEnrollment: true,
+      },
+    };
+  }
+  return { ok: true, userId, trustedDevice: proof.trustedDevice, issuedAt: proof.issuedAt };
+}
+
+export function isPlatformAdminProfile(profile) {
+  if (!profile) return false;
+  if (profile.is_admin === true) return true;
+  return typeof profile.role === 'string' && PLATFORM_ADMIN_ROLES.includes(profile.role.toLowerCase());
+}
+
+/**
+ * @param {Function} handler  the Next.js API handler
+ * @param {object} [options]
+ * @param {'writes'|'all'} [options.secondFactor='writes'] which methods need the proof
+ * @param {'handler'|'always'} [options.adminSession='handler'] 'always' = the wrapper
+ *        itself requires a verified platform-admin session on every method
+ * @param {string[]} [options.machine=['admin-route-secret']] header credentials that
+ *        stand in for a human session
+ * @param {object} [deps] test seam only
+ */
+export function withAdminSecondFactor(handler, options = {}, deps) {
+  if (typeof handler !== 'function') throw new Error('withAdminSecondFactor(handler)');
+  const secondFactor = options.secondFactor === 'all' ? 'all' : 'writes';
+  const adminSession = options.adminSession === 'always' ? 'always' : 'handler';
+  const machine = Array.isArray(options.machine) ? options.machine : ['admin-route-secret'];
+
+  async function adminSecondFactorRoute(req, res) {
+    const d = { ...(await defaultDeps()), ...(deps || {}) };
+    const method = String(req?.method || 'GET').toUpperCase();
+    const needsProof = secondFactor === 'all' || !READ_METHODS.has(method);
+    const needsAdmin = adminSession === 'always';
+
+    if (!needsProof && !needsAdmin) {
+      req.adminSecondFactor = { kind: 'none' };
+      return handler(req, res);
+    }
+
+    const credential = await verifiedMachineCredential(req, machine, d.env);
+    if (credential) {
+      req.adminSecondFactor = { kind: 'machine', credential };
+      return handler(req, res);
+    }
+
+    let session;
+    try {
+      session = await d.getUser(req);
+    } catch (err) {
+      console.warn('[adminSecondFactor] session check failed - refusing:', err?.message || err);
+      session = { user: null, unavailable: true };
+    }
+    if (!session?.user?.id) {
+      return session?.unavailable
+        ? refuse(res, 503, { error: 'Sign In Could Not Be Checked. Try Again', code: 'auth_unavailable' })
+        : refuse(res, 401, { error: 'Not Authenticated', code: 'unauthorized' });
+    }
+    const userId = session.user.id;
+
+    if (needsAdmin) {
+      let profile;
+      try {
+        profile = await d.loadProfile(userId);
+      } catch (err) {
+        console.warn('[adminSecondFactor] profile lookup failed - refusing:', err?.message || err);
+        return refuse(res, 503, { error: 'Admin Access Could Not Be Checked. Try Again', code: 'auth_unavailable' });
+      }
+      if (!isPlatformAdminProfile(profile)) {
+        return refuse(res, 403, { error: 'Admin Access Required', code: 'forbidden' });
+      }
+    }
+
+    if (!needsProof) {
+      req.adminSecondFactor = { kind: 'none', userId };
+      return handler(req, res);
+    }
+
+    const proof = await verifyAdminSecondFactor(req, userId, d);
+    if (!proof.ok) return refuse(res, proof.status, proof.body);
+    req.adminSecondFactor = {
+      kind: 'mfa',
+      userId,
+      trustedDevice: proof.trustedDevice,
+      issuedAt: proof.issuedAt,
+    };
+    return handler(req, res);
+  }
+  adminSecondFactorRoute.adminSecondFactor = Object.freeze({ secondFactor, adminSession, machine: [...machine] });
+  return adminSecondFactorRoute;
+}
+
+/**
+ * Test seam only: replace the session, factor and profile lookups for route
+ * files that are loaded whole in a test. Pass null to restore. Production code
+ * never calls this, and the law test refuses a call to it outside __tests__.
+ */
+export function _setAdminSecondFactorDepsForTests(deps = null) {
+  _testDeps = deps;
+  _db = null;
+}
+
+export default withAdminSecondFactor;

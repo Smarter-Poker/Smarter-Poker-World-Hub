@@ -1,3 +1,4 @@
+import { withAdminSecondFactor, verifyAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import crypto from 'crypto';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -150,7 +151,7 @@ export const config = {
     },
 };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
       // [HARDENED] No CORS - same-origin only. No cross-origin access allowed.
 
@@ -190,11 +191,22 @@ export default async function handler(req, res) {
       // business inventing when the true value was one line away.
       let sessionRole = null;
 
-      // Check 1: Headless Orb System Access (comparing token to Service Role Key)
-      const isServiceRole = secretEquals(token, process.env.SUPABASE_SERVICE_ROLE_KEY || '');
-      if (isServiceRole) {
-          isAuthorized = true;
-      } else {
+      // [SECURITY 2026-12-08, review F6.1 / F1.3 / F2.4] THE HEADLESS PATH IS
+      // GONE. This route used to accept the service-role key itself as a
+      // bearer password and skip every other check. Nothing first-party could
+      // still use it: since the edge second-factor gate (Phase 6.1.22) a POST
+      // here without the admin route secret needs a second-factor cookie,
+      // which a script does not have, so scripts/run_admin_sql.js and
+      // scripts/push-live.js (which send only the key) are refused at the
+      // edge before they get here. What the path still did was turn one
+      // leaked database key into arbitrary SQL over HTTP for anyone who also
+      // sent a made-up cookie.
+      // A migration reaches production from protected main, not from here.
+      //
+      // The only caller now is a signed-in operator holding sql.execute, and
+      // (below) a second-factor proof that was signed for that same operator.
+      const isServiceRole = false;
+      {
           // Check 2: Browser User Admin Session
           try {
               const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
@@ -223,6 +235,15 @@ export default async function handler(req, res) {
                   PERMISSIONS.SQL_EXECUTE
               );
               if (profile && gate.ok) {
+                  // SECOND FACTOR, bound to THIS verified user. The wrapper
+                  // this route is exported through already refused a missing
+                  // or forged proof; this re-check is here so the statement
+                  // that opens a direct Postgres connection can never be
+                  // reached by a refactor that drops the wrapper.
+                  const proof = await verifyAdminSecondFactor(req, user.id);
+                  if (!proof.ok) {
+                      return res.status(proof.status).json({ success: false, ...proof.body });
+                  }
                   isAuthorized = true;
                   sessionUserId = user.id;
                   sessionRole = profile.role;
@@ -525,3 +546,5 @@ export default async function handler(req, res) {
       if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
 }
+
+export default withAdminSecondFactor(handler);
