@@ -6,8 +6,9 @@
    v19.1 — Baked-in Assets Standard (no duplicate labels)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect } from 'react';
+import { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
+import Link from 'next/link';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
 import * as THREE from 'three';
@@ -20,6 +21,7 @@ import { getOwnerOnlyHiddenCardIds, getRecentWorldHiddenCardIds } from '../confi
 import { useWorldStore } from '../state/worldStore';
 import { COMMANDER_ORB, POKER_IQ_ORBS, TOKE_TRACKER_ORB, PINNED_ORB_IDS, POKER_ARENA_ORB } from '../orbs/manifest/registry';
 import { orderWorldHubCards } from '../orbs/manifest/hubCardOrder';
+import { getHubSection, getPortalSection, getHubViewCards, HUB_SECTION_PORTALS } from '../orbs/manifest/hubCardSections';
 import { NeuronLights } from './components/NeuronLights';
 import { useLaunchAnimation } from './components/LaunchPad';
 import { useCinematicIntro } from './components/CinematicIntro';
@@ -273,6 +275,12 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
     // Next.js router for actual page navigation
     const router = useRouter();
+    const section = getHubSection(router.query?.section);
+    const viewKey = section ?? 'home';
+    const sectionHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        sectionHeading.current?.focus({ preventScroll: true });
+    }, [section]);
 
     // Mobile detection
     const isMobile = useIsMobile();
@@ -406,6 +414,8 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
         // Enforce the approved circular neighbors after preferences and injections.
         return orderWorldHubCards(visible, { arena: POKER_ARENA_ORB });
     }, [effectiveHiddenIds]);
+
+    const viewOrbs = useMemo(() => getHubViewCards(carouselOrbs, section), [carouselOrbs, section]);
 
     const recentWorldOptions = useMemo(() => {
         const hidden = getRecentWorldHiddenCardIds(avatarUser?.id);
@@ -547,13 +557,18 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
     // Handle main carousel card click → Navigate to that world page
     // The spatial carousel reports an unbounded position; wrap it onto the list.
-    const centredCardId = carouselOrbs.length > 0
-        ? carouselOrbs[((centredCardIndex % carouselOrbs.length) + carouselOrbs.length) % carouselOrbs.length]?.id
+    const centredCardId = viewOrbs.length > 0
+        ? viewOrbs[((centredCardIndex % viewOrbs.length) + viewOrbs.length) % viewOrbs.length]?.id
         : null;
 
     const handleOrbSelect = (orbId: string) => {
         console.log(`Main card selected: ${orbId}`);
         triggerHaptic('heavy');
+        const nextSection = getPortalSection(orbId);
+        if (nextSection) {
+            router.push({ pathname: '/hub', query: { ...router.query, section: nextSection } }, undefined, { shallow: true, scroll: false });
+            return;
+        }
         selectOrb(orbId as any);
 
         const targetRoute = `/hub/${orbId}`;
@@ -693,8 +708,20 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 3D SPATIAL LAYER — Camera for massive main card
                 z-index: 5 puts cards ABOVE background but BELOW HUD (z-index: 10)
                 ═══════════════════════════════════════════════════════════════ */}
-                <div className={styles.carouselStage} data-hub-carousel-stage>
-                <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}>
+                {section && (
+                    <nav className={styles.sectionHeader} aria-label="World Hub section">
+                        <Link href="/hub" shallow scroll={false} className={styles.sectionBack}>‹ World Hub</Link>
+                        <h1 ref={sectionHeading} tabIndex={-1}>{HUB_SECTION_PORTALS[section].label}</h1>
+                    </nav>
+                )}
+                <div className={section ? `${styles.carouselStage} ${styles.sectionStage}` : styles.carouselStage} data-hub-carousel-stage data-hub-section={viewKey}>
+                {viewOrbs.length === 0 ? (
+                    <div className={styles.emptySection}>
+                        <p>All Cards In This Section Are Hidden.</p>
+                        {onOpenCardCustomizer && <button type="button" onClick={onOpenCardCustomizer}>Customize My Hub</button>}
+                    </div>
+                ) : (
+                <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation key={viewKey} orbs={viewOrbs} portalLayout={!section} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}>
                     {graphicsAvailable ? <Canvas
                         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5 }}
                         dpr={[1, 2]}
@@ -735,20 +762,29 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
                             {/* Card Carousel with Snap */}
                             <CarouselEngine
+                                key={viewKey}
+                                portalLayout={!section}
                                 onOrbSelect={handleOrbSelect}
-                                // Every hub visit opens centred on card zero,
-                                // which is Poker Arena (Dan, 2026-10-11). The
-                                // remembered position no longer decides which
-                                // card is displayed first.
+                                // Card zero is Arena at home and the first visible leaf in a section.
                                 initialIndex={0}
                                 onIndexChange={handleCarouselIndexChange}
                                 isIntroComplete={isIntroComplete}
-                                orbs={carouselOrbs}
+                                orbs={viewOrbs}
                                 isMobile={isMobile}
                             />
                         </Suspense>
-                    </Canvas> : <HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}
+                    </Canvas> : <HubCardNavigation key={viewKey} orbs={viewOrbs} portalLayout={!section} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}
+                    {graphicsAvailable && (
+                        <nav className={styles.keyboardWorlds} aria-label="World Hub destinations">
+                            {viewOrbs.map(orb => (
+                                <button key={orb.id} type="button" onClick={() => handleOrbSelect(orb.id)}>
+                                    {orb.label}
+                                </button>
+                            ))}
+                        </nav>
+                    )}
                 </HubErrorBoundary>
+                )}
                 <HubErrorBoundary name="Nightly Countdown Plate" fallback={<></>}>
                     <NightlyHubCountdown active={centredCardId === 'trivia'} />
                 </HubErrorBoundary>
