@@ -121,9 +121,12 @@ test('the two swipe decks expose the approved destination order and retain their
   const training = getHubViewCards(originals, 'training');
   assert.deepEqual(ids(media), ['social-media', 'news', 'video-library', 'trivia', 'marketplace']);
   assert.deepEqual(ids(training), [
-    'training', 'poker-academy', 'personal-assistant', 'poker-tools', 'preflop-charts',
-    'bankroll-manager', 'toke-tracker', 'poker-near-me', 'club-commander',
+    'training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy',
+    'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me',
   ]);
+  const extraTool = card('additional-tool');
+  const expandedTraining = getHubViewCards([...originals, extraTool], 'training');
+  assert.deepEqual(expandedTraining, [...training.slice(0, -2), extraTool, ...training.slice(-2)]);
   for (const leaf of [...media, ...training]) {
     assert.equal(leaf, originals.find(orb => orb.id === leaf.id));
   }
