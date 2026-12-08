@@ -95,11 +95,11 @@ export const GOAL_TRACK_PHASE5_NOTES = Object.freeze({
       courseId: 'course-5-4',
       courseNumber: '5.4',
       days: [29, 30],
-      headline: 'Live Cash Focus: 15-Second Between-Hand Note Taking',
+      headline: 'Live Cash Focus: Play Your First Live Cash Session',
       callout:
-        'Step back from the table after any 30+ BB decision to jot positions, effective stack, board, and exact bet sizes in Session Notes before memories blur.',
-      actionHref: '/hub/training/session-notes',
-      actionLabel: 'Log A Live Hand',
+        'Days 29-30 end with your first real session: choose the smallest live cash game near you, bring only money you can afford to lose, write down a stop time, a stop-loss of one or two buy-ins and one focus, run the hand checklist on every hand, then log two or three hands in Session Notes.',
+      actionHref: '/hub/poker-near-me/lobby',
+      actionLabel: 'Find A Live Cash Game Near You',
     }),
   }),
   online_cash: Object.freeze({
@@ -137,11 +137,11 @@ export const GOAL_TRACK_PHASE5_NOTES = Object.freeze({
       courseId: 'course-5-4',
       courseNumber: '5.4',
       days: [29, 30],
-      headline: 'Online Cash Focus: Export & Upload Full Hand Histories',
+      headline: 'Online Cash Focus: Play Your First Online Session',
       callout:
-        'Export your toughest 2-3 hands after every 60-minute block and run them through Hand History Upload to audit preflop discipline, C-bet sizing, and river folds.',
-      actionHref: '/hub/training/hand-history-upload',
-      actionLabel: 'Upload Hand History',
+        'Days 29-30 end with your first real online session: sit at one table at the smallest stakes available to you, set a stop time, a stop-loss and one focus before the first hand, stop if you start clicking on autopilot, then upload your two or three toughest hands for review.',
+      actionHref: '/hub/club-arena',
+      actionLabel: 'Open Club Arena Tables',
     }),
   }),
   mtt: Object.freeze({
@@ -179,11 +179,11 @@ export const GOAL_TRACK_PHASE5_NOTES = Object.freeze({
       courseId: 'course-5-4',
       courseNumber: '5.4',
       days: [29, 30],
-      headline: 'Tournament Focus: Record Exact Blind Level, Antes & Payout Stage',
+      headline: 'Tournament Focus: Play Your First Tournament',
       callout:
-        'When logging a tournament hand, always write ALL stack sizes at the table, the exact blind + ante level, and how close you were to the bubble or next pay jump.',
-      actionHref: '/hub/training/hand-history-upload',
-      actionLabel: 'Analyze Tournament Hand',
+        'Days 29-30 end with your first real tournament: pick one with a buy-in that is a small part of your budget and enough free hours to finish, treat that buy-in as your stop-loss, keep one focus, then log your key hands with every stack, the blind and ante level and how close you were to the money.',
+      actionHref: '/hub/poker-near-me/daily-tournaments',
+      actionLabel: 'Find A Tournament Near You',
     }),
   }),
   home_game: Object.freeze({
@@ -221,11 +221,11 @@ export const GOAL_TRACK_PHASE5_NOTES = Object.freeze({
       courseId: 'course-5-4',
       courseNumber: '5.4',
       days: [29, 30],
-      headline: 'Home Game Focus: Review Fun Showdowns With Your Group',
+      headline: 'Home Game Focus: Play Your First Home Game',
       callout:
-        'Log memorable multiway or river spots right after the game and replay them in Felt Lab or Session Notes to sharpen your reads for next week.',
+        'Days 29-30 end with your first real home game: agree on the buy-in, blinds and finish time with your group before the first hand, play only with money you can afford to lose, keep one focus, run the hand checklist on every hand, then save two or three showdowns in Session Notes to talk through together.',
       actionHref: '/hub/training/session-notes',
-      actionLabel: 'Save Home-Game Hand',
+      actionLabel: 'Save Your Home Game Hands',
     }),
   }),
 });

@@ -52,6 +52,7 @@ import {
   ALL_COURSES,
   ALL_LESSONS,
   getCourseById,
+  getGoalTrackPhase5Note,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
 import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
@@ -68,6 +69,7 @@ import AcademyReaderHeader from '../../../../../src/components/training/academy/
 import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
+import AcademyCourseQuizReward from '../../../../../src/components/training/academy/AcademyCourseQuizReward';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
@@ -602,6 +604,7 @@ export default function AcademyCoursePlayerPage({
 
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
+  const phase5CourseNote = phase?.number === 5 ? getGoalTrackPhase5Note(goalTrack, course.id) : null;
   const courseQuizId = course.quizId || course.id;
   const effectiveLabTitle =
     (labOverrideId && SUPPORTED_LAB_OVERRIDES[labOverrideId]) || course.labTitle;
@@ -932,6 +935,10 @@ export default function AcademyCoursePlayerPage({
                     </button>
                   );
                 })}
+                <div data-course-outline-quiz="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', minHeight: 44 }}>
+                  <Link href={`/hub/training/academy/exam/${courseQuizId}`} data-close-reader-menu="">Course Quiz</Link>
+                  <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
+                </div>
 
                 </aside>
               </details>
@@ -944,7 +951,10 @@ export default function AcademyCoursePlayerPage({
                   <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
                   {verifiedPhase && verifiedPhase === phase?.id && <span data-offline-ready="true">Offline Ready</span>}
                   {shieldActivated && <span role="status">Streak Shield Activated</span>}
-                  <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
+                    <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
+                  </span>
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
                   {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>Continue To Next Course</Link>}
                   {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
@@ -953,6 +963,11 @@ export default function AcademyCoursePlayerPage({
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
                     <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>
+                  </div>}
+                  {phase5CourseNote && <div data-goal-track-course-note={phase5CourseNote.courseId}>
+                    <strong>{phase5CourseNote.headline}</strong><p>{phase5CourseNote.callout}</p>
+                    <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>
+                    {phase5CourseNote.courseId === 'course-5-4' && <Link href="/hub/training/academy/first-session-card">Print Your First Session Card</Link>}
                   </div>}
                 </div>
               </details>}
