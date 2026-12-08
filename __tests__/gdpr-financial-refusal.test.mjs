@@ -87,6 +87,7 @@ async function invoke(route, options = {}) {
   const dependencies = {
     supabaseServerClient: { createClient: () => supabase },
     serverAuth: { getServerUserWithFallback: async () => ({ user, error: authError }) },
+    'adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
     apiRateLimit: { rateLimit: () => options.rateDenied ? { ok: false, retryAfter: 60 } : { ok: true } },
     mfaGate: { requireRecentMfa: async () => options.mfaDenied ? { ok: false, status: 403, requiresStepUp: true } : { ok: true } },
     apiErrorHandler: { reportApiError: error => unexpected(`Unexpected handler error: ${error.message}`) },

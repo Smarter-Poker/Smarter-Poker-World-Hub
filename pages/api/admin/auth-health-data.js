@@ -20,12 +20,13 @@
  * (unless x-admin-secret) — this handler does the full verification.
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecard.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
     res.setHeader('Cache-Control', 'no-store');
 
@@ -103,3 +104,5 @@ export default async function handler(req, res) {
         if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
     }
 }
+
+export default withAdminSecondFactor(handler);

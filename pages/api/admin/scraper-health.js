@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { operatorHoldsPermission } from '../../../src/lib/horses/operatorGate.js';
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
 /**
@@ -227,7 +228,7 @@ function staleness(isoTimestamp) {
   return Math.round(diff);
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
   // The dashboard polls this every 60 seconds — bound it.
@@ -435,3 +436,5 @@ export default async function handler(req, res) {
     daemons,
   });
 }
+
+export default withAdminSecondFactor(handler);

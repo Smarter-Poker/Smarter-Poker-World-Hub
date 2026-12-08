@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
@@ -28,7 +29,7 @@ function decodeCursor(raw) {
 }
 function encodeCursor(record) { return Buffer.from(JSON.stringify({updated_at:record.updated_at,video_id:record.video_id})).toString('base64url'); }
 
-export default async function handler(req,res) {
+async function handler(req,res) {
   if (!applyRateLimit(req,res,req.method==='GET'?LIMITS.read:LIMITS.write)) return;
   res.setHeader('Cache-Control','no-store'); const c=clients();
   if (!c) return res.status(500).json({error:'Editorial workflow is not configured'});
@@ -91,3 +92,5 @@ export default async function handler(req,res) {
     res.setHeader('Allow','GET, POST, PATCH'); return res.status(405).json({error:'Method not allowed'});
   } catch (error) { return res.status(500).json({error:error?.message||'Editorial request failed'}); }
 }
+
+export default withAdminSecondFactor(handler);

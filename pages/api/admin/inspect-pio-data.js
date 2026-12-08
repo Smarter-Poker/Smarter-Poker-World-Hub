@@ -5,6 +5,7 @@
  * GET /api/admin/inspect-pio-data
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { SolverPolicyService } from '../../../src/services/SolverPolicyService.js';
@@ -23,7 +24,7 @@ function getSupabase() {
     return _supabase;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     // BUG #167 FIX: Block in production
     if (process.env.NODE_ENV === "production") {
@@ -61,3 +62,5 @@ export default async function handler(req, res) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: err.message || 'Internal server error' });
   }
 }
+
+export default withAdminSecondFactor(handler, { adminSession: 'always' });

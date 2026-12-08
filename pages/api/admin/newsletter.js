@@ -7,13 +7,14 @@
  * `/api/news/operations` directly so `PATCH` subscriber toggles do not hit
  * `middleware.ts`'s `/api/admin/*` `mfa_session` cookie gate.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import operationsHandler from '../news/operations.js';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     const supabase = createClient();
     const { user } = await getServerUserWithFallback(req, supabase);
     if (!user?.id) {
@@ -29,3 +30,5 @@ export default async function handler(req, res) {
     }
     return operationsHandler(req, res);
 }
+
+export default withAdminSecondFactor(handler);

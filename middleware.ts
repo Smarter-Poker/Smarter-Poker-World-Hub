@@ -3,6 +3,15 @@ import type { NextRequest } from 'next/server';
 import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
+import {
+  MFA_SESSION_COOKIE,
+  MFA_TRUSTED_DEVICE_COOKIE,
+  constantTimeSecretEquals,
+  mfaRefusalMessage,
+  resolveMfaSigningSecret,
+  unverifiedBearerSubject,
+  verifyMfaProofCookies,
+} from './src/lib/adminMfaProof.js';
 
 /**
  * Smarter.Poker Edge Middleware
@@ -163,6 +172,22 @@ function withNativeAppCors(res: NextResponse, origin: string): NextResponse {
   return res;
 }
 
+// [2026-12-08, review F1.12] /api/rewards/* AND /api/vip/* ARE NOT GATED HERE.
+// Sections 2 and 4 below and the matcher still list both prefixes ("also
+// geo-gated"), but the section 0 return added on 2026-09-07 ends this function
+// for every caller of the app prefixes, web and app alike, before either gate.
+// It was written on the belief that none of these paths had ever been matched;
+// these two had. It is left as it is on purpose:
+//   - sign-in: every handler under both prefixes verifies the session itself
+//     and answers 401 without one. That is pinned, file by file and by running a handler,
+//     in __tests__/internal-routes-need-a-real-credential.test.mjs, so a new
+//     route there cannot rely on an edge check that never runs;
+//   - jurisdiction: turning the gate back on would start answering 451 to the
+//     native app in the restricted US states (config/geo-blocks.json says
+//     state gating belongs at purchase and redemption time, inside the app).
+//     That is a product decision, not a repair, and it is recorded as open in
+//     .agent/audits/2026-12-08-admin-second-factor-and-internal-routes.md.
+// Do not read the two lists below as protection for these prefixes.
 export async function middleware(request: NextRequest) {
   const { hostname, pathname, search } = request.nextUrl;
 
@@ -205,8 +230,10 @@ export async function middleware(request: NextRequest) {
     // that already guards /api/admin). Lets us test blocked regions via
     // a VPN without being locked out ourselves.
     const bypass = request.headers.get(ADMIN_BYPASS_HEADER);
-    const bypassOk =
-      bypass && process.env.ADMIN_ROUTE_SECRET && bypass === process.env.ADMIN_ROUTE_SECRET;
+    const bypassOk = await constantTimeSecretEquals(
+      bypass || '',
+      process.env.ADMIN_ROUTE_SECRET || ''
+    );
 
     if (!bypassOk) {
       // @ts-ignore — request.geo is populated by Vercel
@@ -263,7 +290,8 @@ export async function middleware(request: NextRequest) {
   if (isAdminRoute) {
     const adminSecret = request.headers.get('x-admin-secret');
     const envSecret = process.env.ADMIN_ROUTE_SECRET;
-    const hasAdminSecret = envSecret && adminSecret && adminSecret === envSecret;
+    // Constant time, and an unset secret matches nothing.
+    const hasAdminSecret = await constantTimeSecretEquals(adminSecret || '', envSecret || '');
 
     if (!hasAdminSecret) {
       // No admin secret = must be a human session. Require both
@@ -291,8 +319,8 @@ export async function middleware(request: NextRequest) {
         // One text code every 30 days must cover every gate, so a
         // live trusted device is accepted here exactly as a fresh
         // session cookie is.
-        const mfaCookie = request.cookies.get('mfa_session')?.value;
-        const trustedCookie = request.cookies.get('mfa_trusted_device')?.value;
+        const mfaCookie = request.cookies.get(MFA_SESSION_COOKIE)?.value;
+        const trustedCookie = request.cookies.get(MFA_TRUSTED_DEVICE_COOKIE)?.value;
         if (!mfaCookie && !trustedCookie) {
           return NextResponse.json(
             {
@@ -303,34 +331,48 @@ export async function middleware(request: NextRequest) {
           );
         }
 
-        // Lightweight edge-safe shape + expiry check. Full HMAC
-        // verification happens in the handler via
-        // requireMfaEnrolled() from src/lib/mfaGate.js — we can't
-        // use Node crypto in edge runtime without bundling
-        // subtle-crypto wrappers, and doing it twice (edge +
-        // handler) is belt-and-braces.
+        // [2026-12-08, review F6.1 / F1.3 / F2.4] The cookie is VERIFIED
+        // here, not looked at. This block used to accept any value shaped
+        // `a.<recent number>.b` and say the HMAC "is verified in the
+        // handler"; about forty admin handlers never did, so a copied
+        // admin token plus a made-up cookie reached every admin write.
         //
-        // Token shape (both cookies):
-        //   <userId>.<issuedAtMs>.<hmac>
-        const MFA_TTL_MS = 12 * 60 * 60 * 1000; // 12h
-        const TRUSTED_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30d
+        // Token (both cookies): <userId>.<issuedAtMs>.<hex hmac-sha256>
+        // src/lib/adminMfaProof.js checks, with Web Crypto: the signature
+        // (constant time), the lifetime, a not-in-the-future issue time,
+        // and that the cookie was signed for the user the bearer names.
+        // The edge cannot verify the bearer itself, so it binds to the
+        // bearer's claimed subject; the handler verifies the same bearer
+        // and re-checks the proof against the verified user
+        // (src/lib/adminSecondFactor.js). No signing secret = refuse.
+        // Each variable is read by name: the edge runtime guarantees
+        // `process.env.NAME`, not enumeration of `process.env`.
+        const signing = resolveMfaSigningSecret({
+          MFA_SESSION_SECRET: process.env.MFA_SESSION_SECRET,
+          SUPABASE_JWT_SECRET: process.env.SUPABASE_JWT_SECRET,
+          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+        });
+        if (!signing) {
+          return NextResponse.json(
+            { error: mfaRefusalMessage('not_configured'), requiresMfa: true },
+            { status: 503 }
+          );
+        }
+        const proof = await verifyMfaProofCookies(
+          { sessionToken: mfaCookie, trustedToken: trustedCookie },
+          {
+            secret: signing.secret,
+            expectedUserId: unverifiedBearerSubject(authHeader || '') || '',
+          }
+        );
 
-        const isLiveToken = (token: string | undefined, ttlMs: number): boolean => {
-          if (!token) return false;
-          const parts = token.split('.');
-          if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
-          const issuedAt = parseInt(parts[1], 10);
-          if (!Number.isFinite(issuedAt)) return false;
-          return Date.now() - issuedAt <= ttlMs;
-        };
-
-        const trustedOk = isLiveToken(trustedCookie, TRUSTED_TTL_MS);
-        const sessionOk = isLiveToken(mfaCookie, MFA_TTL_MS);
-
-        if (!trustedOk && !sessionOk) {
+        if (!proof.ok) {
           return NextResponse.json(
             {
-              error: 'MFA session expired — please re-verify.',
+              error:
+                proof.code === 'expired'
+                  ? 'MFA session expired. Please re-verify.'
+                  : 'MFA session could not be verified. Please re-verify.',
               requiresMfa: true,
             },
             { status: 403 }
