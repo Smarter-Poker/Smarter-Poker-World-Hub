@@ -18,7 +18,7 @@
     "dialogs": 47,
     "persistenceFiles": 148,
     "realtimeFiles": 8,
-    "tests": 298,
+    "tests": 297,
     "markerCandidates": 499,
     "possibleUnwiredFunctions": 908,
     "routeStateCells": 824,
@@ -135013,7 +135013,6 @@
     "__tests__/academy-course-testout.test.mjs",
     "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
     "__tests__/academy-deck-and-handoff.test.mjs",
-    "__tests__/academy-es-phase3.test.mjs",
     "__tests__/academy-felt-lab-practice-packs.test.mjs",
     "__tests__/academy-first-session-card.test.mjs",
     "__tests__/academy-hand-accuracy.test.mjs",
@@ -182190,7 +182189,6 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-accessibility.law.test.mjs",
-        "__tests__/academy-es-phase3.test.mjs",
         "__tests__/academy-lesson-registry.law.test.mjs",
         "__tests__/academy-phase3-practice-sequences.test.mjs",
         "__tests__/academy-reader-coverage.test.mjs",
@@ -188326,7 +188324,6 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/academy-es-phase3.test.mjs",
         "__tests__/academy-first-session-card.test.mjs",
         "__tests__/academy-lesson-registry.law.test.mjs",
         "__tests__/academy-phase3-practice-sequences.test.mjs",
@@ -188366,7 +188363,6 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
-        "__tests__/academy-es-phase3.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
         "__tests__/academy-offline-reader.test.mjs",
         "__tests__/academy-reader-coverage.test.mjs",
@@ -188542,7 +188538,6 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-course-testout.test.mjs",
-        "__tests__/academy-es-phase3.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
         "__tests__/academy-lesson-registry.law.test.mjs",
         "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
@@ -206194,7 +206189,6 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/academy-es-phase3.test.mjs",
           "src/content/academy/phases/loadPhaseLessons.js"
         ]
       },
@@ -206343,7 +206337,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-content-accuracy.test.mjs",
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
-          "__tests__/academy-es-phase3.test.mjs",
+          "__tests__/academy-es-phase4.test.mjs",
           "__tests__/academy-lessons-teach-before-they-use.law.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
@@ -226272,7 +226266,6 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/academy-es-phase3.test.mjs",
           "src/content/academy/phases/loadPhaseLessons.js"
         ]
       },
@@ -226421,7 +226414,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-content-accuracy.test.mjs",
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
-          "__tests__/academy-es-phase3.test.mjs",
+          "__tests__/academy-es-phase4.test.mjs",
           "__tests__/academy-lessons-teach-before-they-use.law.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
