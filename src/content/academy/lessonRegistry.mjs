@@ -400,7 +400,9 @@ export function buildLessonSlotRemap(oldSlots, newSlots) {
  * The migration body that makes saved progress follow the moved topics.
  * academy_lesson_progress has UNIQUE (user_id, lesson_id), so ids pass through
  * a 'moving:' prefix and the course id is recomputed from the new slot;
- * academy_review_queue has no such key and is remapped in one step.
+ * academy_review_queue has no such key and is remapped in one step. The
+ * post-apply check covers Course 1 slots only: Course 2 rows ('lesson-c2-*',
+ * course2/course2Curriculum.mjs) store their unit quiz id as course_id.
  */
 export function lessonSlotRemapSql(remap) {
   if (!remap.length) return '-- No lesson changed slot. No progress remap is needed.\n';
@@ -424,7 +426,8 @@ export function lessonSlotRemapSql(remap) {
     'DO $$',
     'BEGIN',
     '    IF EXISTS (SELECT 1 FROM public.academy_lesson_progress',
-    "               WHERE lesson_id LIKE 'moving:%' OR course_id <> 'course-' || substr(lesson_id, 8, 3)) THEN",
+    "               WHERE lesson_id LIKE 'moving:%' OR (lesson_id ~ '^lesson-[1-5]-[1-4]-[1-5]$'",
+    "                     AND course_id <> 'course-' || substr(lesson_id, 8, 3))) THEN",
     "        RAISE EXCEPTION 'post-apply failed: a lesson progress row does not match its course';",
     '    END IF;',
     'END $$;',

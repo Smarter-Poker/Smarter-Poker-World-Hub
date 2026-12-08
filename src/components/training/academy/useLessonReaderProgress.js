@@ -4,11 +4,14 @@ import { resolveLessonReaderPage } from './lessonReaderPages.mjs';
 
 import { readGuestReceipt, saveGuestReceipt, latestGuestCompletion } from '../../../lib/academy/guestReaderReceipts.mjs';
 
-const endpoint = '/api/training/academy/lesson-complete';
+const DEFAULT_ENDPOINT = '/api/training/academy/lesson-complete';
 
+// Course 2 (Days 31-60) passes its own checkpoint endpoint, which keeps the
+// same advance contract ({ success, userId, lessonId, readerPage }).
 export default function useLessonReaderProgress({
   lessonId, lessonNumber, count, requestedPage, readerUserId, readerAccountPending,
   readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+  endpoint = DEFAULT_ENDPOINT,
 }) {
   const scope = (readerUserId || 'guest') + '/' + (lessonId || '');
   const currentScope = useRef(scope);

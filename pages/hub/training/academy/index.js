@@ -180,6 +180,10 @@ const PostGraduationRoadmapCard = dynamic(
   () => import('../../../../src/components/training/academy/PostGraduationRoadmapCard'),
   { ssr: false }
 );
+const Course2EntryCard = dynamic(
+  () => import('../../../../src/components/training/academy/Course2EntryCard'),
+  { ssr: false }
+);
 const AcademyLabArcadeCard = dynamic(
   () => import('../../../../src/components/training/academy/AcademyLabArcadeCard'),
   { ssr: false }
@@ -2419,11 +2423,18 @@ function AcademyForReader({
 
           {/* Days 31-60 Post-Graduation Roadmap + Tracked Graduate Bridge Checklist */}
           <div style={{ display: 'grid', gap: 14 }}>
+            <AcademyWidgetErrorBoundary label="Course 2 Entry">
+              <Course2EntryCard
+                graduated={Boolean(progress?.course2?.graduated)}
+                summary={progress?.course2 || null}
+              />
+            </AcademyWidgetErrorBoundary>
             <AcademyWidgetErrorBoundary label="Days 31-60 Post-Graduation Roadmap">
               <PostGraduationRoadmapCard
                 roadmap={progress?.days31To60Roadmap}
                 goalTrack={goalTrackId}
                 isGraduated={Boolean(progress?.enrollment?.graduatedAt)}
+                course2={progress?.course2 || null}
               />
             </AcademyWidgetErrorBoundary>
 
