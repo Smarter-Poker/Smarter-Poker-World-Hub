@@ -1354,6 +1354,8 @@ import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
 // 2026-12-07: Phase 10 Vercel Hub edge Cache-Control overrides, slim Lingo SSR, Exam noindex,
 // literal Embed Spot labels & HTTP Link Markdown alternate headers fortress.
 import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
+// 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
+import './trivia-nightly-start-batch-fill.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
