@@ -774,7 +774,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       {
         heading: 'Start With What You Can Afford to Lose',
         paragraphs: [
-          'Smarter.Poker uses play credits only, with no real-money gambling, so you can practice here without financial risk. The habits in this lesson are for the day you play a real-money game in a cardroom or online.',
+          'Smarter.Poker uses play credits only, with no real-money gambling, so you can practice here without financial risk. The habits in this lesson are for the day you play a real-money game in a cardroom or online. Real-money gambling is for adults only. Most US cardrooms and casinos require players to be 21, some allow 18, and the rules differ by state and country, so check the local law before you play anywhere for money.',
           'Poker for real money is gambling. Your poker budget must be money you can afford to lose, kept separate from rent, bills, food and savings. Decide the amount before you play, not during a session.',
         ],
       },
@@ -998,7 +998,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       {
         heading: 'When Playing Stops Being Fun',
         paragraphs: [
-          'Poker for real money is gambling. Only play with money you can afford to lose, and never with money meant for rent, bills, food or savings. A limit only works if you set it before you sit down and keep it when you are losing.',
+          'Poker for real money is gambling. Only play with money you can afford to lose, and never with money meant for rent, bills, food or savings. A limit only works if you set it before you sit down and keep it when you are losing. Real-money gambling is also for adults only: most US cardrooms and casinos require players to be 21, and some allow 18, so check the local law. Smarter.Poker itself uses play credits only.',
           'Some signs that play has become a problem: chasing losses, hiding how much you play or spend, borrowing to play, or feeling unable to stop. If any of these sound familiar, or you are worried about someone close to you, talk to someone. In the United States, the National Problem Gambling Helpline is free and open 24 hours a day: call 1-800-GAMBLER, text 800GAM, or chat at ncpgambling.org/chat. Outside the United States, search for the problem gambling helpline in your country.',
         ],
         bullets: [
@@ -1408,7 +1408,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
           'Game and stakes: Choose the smallest game that is available to you, where one buy-in is a small part of that budget. A cash game lets you leave between hands. A tournament needs several free hours.',
           'Limits: Write down a stop time and a stop-loss, such as one or two buy-ins.',
           'One focus: Pick one skill for the session, such as folding weak hands from early seats.',
-          'Readiness: If you are tired, upset or rushed, wait for another day.',
+          'Readiness: Real-money poker is for adults only. Most US cardrooms and casinos require players to be 21, and some allow 18, so check the local law and bring photo ID. Everything you practiced on Smarter.Poker used play credits, never real money. If you are tired, upset or rushed, wait for another day.',
         ],
       },
       {

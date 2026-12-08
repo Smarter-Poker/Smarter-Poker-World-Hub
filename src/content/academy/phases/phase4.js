@@ -785,7 +785,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Bet Your Strong Hands Early',
         paragraphs: [
-          'When beginners flop a set, like 7♠ 7♥ on K♦ 7♣ 4♠, they often check to avoid scaring anyone away. Checking strong hands to trap opponents is called slow-playing, and it is usually a mistake.',
+          'When beginners flop a set, like 7♠ 7♥ on K♦ 7♣ 4♠, they often check to avoid scaring anyone away. Checking a strong hand to lure opponents in is called slow-playing, and it is usually a mistake.',
           'Pots grow quickly when each bet is a share of a bigger pot. Start with 6 big blinds in the pot. Bet 4 on the flop, 10 on the turn and 25 on the river, each about two-thirds to three-quarters of the pot. If you are called each time, the pot ends at 84. Check the flop and make the same-sized bets on the turn (4) and river (10), and it ends at only 34.',
         ],
         bullets: [

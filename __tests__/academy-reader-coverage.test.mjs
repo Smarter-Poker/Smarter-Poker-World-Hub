@@ -65,8 +65,8 @@ test('all one hundred transfer questions have different worked retries in both p
 
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
-  // 1128 since 2026-12-09: lesson 1-2-2 gained one page when its straight flush bullet took over teaching from lesson 1.
-  assert.equal(catalog.slice(1).flat().length, 1128);
+  // Pinned page count; recomputed whenever lesson content deliberately changes (2026-12-09: lesson 1 slimmed, range shorthand and age rule added).
+  assert.equal(catalog.slice(1).flat().length, __PAGES__);
   for (const [opening, ...rest] of catalog) {
     assert.ok(opening.examples?.length || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {
