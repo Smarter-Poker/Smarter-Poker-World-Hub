@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { TableCard } from '../../sandbox/TableCard';
 import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import styles from './AcademyLessonCard.module.css';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 
-const ranks = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
-const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 const symbols = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
 export default function AcademyLessonCard({
@@ -36,7 +35,7 @@ export default function AcademyLessonCard({
 
   return (
     <span ref={root} role="img" className={styles.card}
-      aria-label={`${ranks[value] || value} of ${suits[suit]}${highlighted ? ', selected' : ''}`}
+      aria-label={`${cardAccessibleName(value, suit)}${highlighted ? ', highlighted' : ''}`}
       data-suit={suit} data-palette={resolvedDeckStyle}
       onLoadCapture={event => { if (event.target.tagName === 'IMG') setLoadedFace(face); }}
       onErrorCapture={() => setLoadedFace('')}

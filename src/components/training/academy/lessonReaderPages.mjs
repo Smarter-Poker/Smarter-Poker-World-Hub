@@ -1,6 +1,7 @@
 import { foundationPages } from '../../../content/academy/cardFoundations.mjs';
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
 import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 
 // Table situations without an illustrated board use the actual decision or
 // sequence from the authored worked example. Keyed by lesson topic.
@@ -107,12 +108,7 @@ export function resolveLessonReaderPage(raw, count) {
 
 const seatNames = { BTN: 'button', SB: 'small blind', BB: 'big blind', CO: 'cutoff', UTG: 'under the gun',
   'UTG+1': 'one seat after under the gun', 'UTG+2': 'two seats after under the gun', LJ: 'lojack', HJ: 'hijack', MP: 'middle position' };
-const rankNames = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
-const suitNames = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
-function sayCard(code) {
-  const rank = code.slice(0, -1);
-  return (rankNames[rank] || rank) + ' of ' + suitNames[code.slice(-1)];
-}
+const sayCard = code => cardAccessibleName(code);
 
 export function readerPageNarration(page) {
   const parts = [page.topicHeading || page.title, page.copy, ...(page.blocks || []).map(block => block.text)];

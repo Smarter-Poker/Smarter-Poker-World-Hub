@@ -3,10 +3,10 @@ import { ArrowRight, RotateCcw } from 'lucide-react';
 import { FIRST_HAND } from '../../../content/academy/firstHand';
 import { resolveArenaCardUrl } from '../../../lib/clubArenaCardUrl.js';
 import AcademyLessonCard from './AcademyLessonCard';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 import styles from './AcademyCourse.module.css';
 
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
-const faces = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
 const steps = [
   { name: 'Your Hole Cards', count: 0, next: 'Deal The Flop',
     caption: 'You hold the ace of hearts and the queen of diamonds. Only you can use these two cards.' },
@@ -37,7 +37,7 @@ function CardFace({ code, fourColorDeck, colorBlindDeck = false, arriving = fals
   const artworkRank = rank === 'T' ? '10' : rank.toLowerCase();
   return <img src={resolveArenaCardUrl(suits[suit], artworkRank, fourColorDeck ? '4color' : '2color')}
     width="50" height="70" className={arriving ? styles.arrivingCard : undefined}
-    alt={`${faces[rank] || rank} of ${suits[suit]}`} draggable="false" />;
+    alt={cardAccessibleName(rank, suit)} draggable="false" />;
 }
 
 export default function AcademyFirstHand({ fourColorDeck = true, colorBlindDeck = false }) {

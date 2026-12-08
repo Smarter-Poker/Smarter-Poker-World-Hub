@@ -96,6 +96,8 @@ import styles from '../../../../src/components/training/academy/AcademyCourse.mo
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import AcademyDiamondRewardsCard from '../../../../src/components/training/academy/AcademyDiamondRewardsCard';
 import AcademySeoGeoAeoSection from '../../../../src/components/training/academy/AcademySeoGeoAeoSection';
+import { cardAccessibleName } from '../../../../src/components/training/academy/cardAccessibleName.mjs';
+import { academyScrollBehavior } from '../../../../src/components/training/academy/reducedMotion.mjs';
 
 const AcademyHeroInstantHook = dynamic(
   () => import('../../../../src/components/training/academy/AcademyHeroInstantHook'),
@@ -476,7 +478,7 @@ function StudySection({ title, children, anchors = '', reveal = false }) {
         setOpen(true);
         setVisited(true);
         requestAnimationFrame(() => {
-          document.getElementById(target)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+          document.getElementById(target)?.scrollIntoView?.({ behavior: academyScrollBehavior(), block: 'start' });
         });
       }
     }
@@ -805,7 +807,7 @@ function AcademyForReader({
     setWalkthroughOpen(true);
     const timer = window.setTimeout(() => {
       const el = document.getElementById('first-night-walkthrough');
-      el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      el?.scrollIntoView?.({ behavior: academyScrollBehavior(), block: 'start' });
     }, 180);
     return () => window.clearTimeout(timer);
   }, [router.isReady, router.query.walkthrough]);
@@ -1398,9 +1400,9 @@ function AcademyForReader({
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
-                <div className={desk.sampleCards} aria-hidden="true">
-                  <img src="/cards/hearts_a.png" alt="" width="50" height="70" />
-                  <img src="/cards/diamonds_q.png" alt="" width="50" height="70" />
+                <div className={desk.sampleCards}>
+                  <img src="/cards/hearts_a.png" alt={cardAccessibleName('Ah')} width="50" height="70" />
+                  <img src="/cards/diamonds_q.png" alt={cardAccessibleName('Qd')} width="50" height="70" />
                 </div>
                 <div className={desk.sampleAction}>
                   <h2 id="academy-home-sample">Play Through A Hand</h2>
@@ -1773,7 +1775,7 @@ function AcademyForReader({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
                 <a
                   href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`}
                   style={{
@@ -1891,7 +1893,7 @@ function AcademyForReader({
                   Close
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
                 <a
                   href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`}
                   style={{
@@ -2212,7 +2214,7 @@ function AcademyForReader({
           <section
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
               gap: 16,
             }}
           >
@@ -2482,7 +2484,7 @@ function AcademyForReader({
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 10 }}>
                 {activeBridgeDrills.map((drill) => {
                   const checked = gradBridgeCompleted.includes(drill.id);
                   return (

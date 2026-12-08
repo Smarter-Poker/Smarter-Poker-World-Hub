@@ -27,6 +27,7 @@ import {
 } from '../../../lib/academy/recentStudyFocus.mjs';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
+import AcademyChoiceMark, { ACADEMY_VISUALLY_HIDDEN } from './AcademyChoiceMark';
 
 const LEITNER_BOX_LABELS = Object.freeze({
   1: 'Box 1 · 1d',
@@ -270,7 +271,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                   fourColorDeck={Boolean(prefs?.fourColorDeck)}
                   colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
                 />
-                <div style={{ display: 'grid', gap: 6 }}>
+                <div role="group" aria-label={`Answers For Question ${idx + 1}`} style={{ display: 'grid', gap: 6 }}>
                   {q.options.map((opt) => {
                     const selected = answers[q.id] === opt.id;
                     return (
@@ -293,9 +294,13 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                           textAlign: 'left',
                           fontSize: 13,
                           cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
                         }}
                       >
-                        {opt.label}
+                        <AcademyChoiceMark selected={selected} />
+                        <span style={{ minWidth: 0 }}>{opt.label}</span>
                       </button>
                     );
                   })}
@@ -325,7 +330,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
 
       {active && graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-          <div style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
+          <div role="status" aria-live="polite" style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
             Warm-Up Complete: {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)
           </div>
           {graded.results.map((r) => {
@@ -356,7 +361,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ color: '#F8FAFC' }}>{r.prompt}</strong>
+                    <strong style={{ color: '#F8FAFC' }}><span style={ACADEMY_VISUALLY_HIDDEN}>{r.isCorrect ? 'Correct: ' : 'Missed: '}</span>{r.prompt}</strong>
                     <span
                       style={{
                         padding: '2px 8px',

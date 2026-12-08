@@ -111,6 +111,8 @@
   line-height: 1.35;
 }
 .syllabus button[aria-current='step'] { background: var(--sd-cobalt); color: white; }
+/* Ice on cobalt is 4.38:1 at the button's centre and 2.5:1 at its top stop: the current lesson's number reads in white. */
+.syllabus button[aria-current='step'] .lessonIndex { color: white; }
 .lessonIndex { font: 750 1rem/1 var(--sd-type); color: var(--sd-ice); }
 .reader > header > p, .ideaSection > p, .ideaSection > ul { max-width: 78ch; }
 .reader > header h2 { font-family: var(--sd-type); text-wrap: balance; }

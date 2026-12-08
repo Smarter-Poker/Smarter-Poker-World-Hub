@@ -3,6 +3,7 @@ import AcademyLessonCard from './AcademyLessonCard';
 import Chip from '../Chip';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
+import AcademyChoiceMark from './AcademyChoiceMark';
 
 // Practice sequences keyed by lesson topic (lessonRegistry.mjs). The list in
 // beginnerPracticeLessons.mjs names the same topics.
@@ -710,7 +711,7 @@ export default function AcademyBeginnerPractice({ lessonId }) {
       </div>
       <p style={{ margin: 0, color: '#dbe7f0', fontSize: 16, lineHeight: 1.45 }}>{round.prompt}</p>
       {(round.cards || round.chips) && (
-        <div aria-label="Example" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 72 }}>
+        <div role="group" aria-label="Example" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 72 }}>
           {round.cards?.map((card, index) => (
             <AcademyLessonCard key={`${card.rank}${card.suit}-${index}`} rank={card.rank} suit={card.suit} size="medium" />
           ))}
@@ -732,16 +733,20 @@ export default function AcademyBeginnerPractice({ lessonId }) {
               type="button"
               aria-pressed={isSelected}
               onClick={() => setSelected(index)}
-              style={{ minHeight: 48, justifyContent: 'flex-start', padding: '10px 14px', textAlign: 'left', borderColor: isSelected ? '#58b9ee' : undefined, background: isSelected ? 'rgba(24,116,235,.22)' : undefined, color: '#f2f7ff', fontSize: 15 }}
+              style={{ minHeight: 48, justifyContent: 'flex-start', gap: 10, padding: '10px 14px', textAlign: 'left', borderColor: isSelected ? '#58b9ee' : undefined, background: isSelected ? 'rgba(24,116,235,.22)' : undefined, color: '#f2f7ff', fontSize: 15 }}
             >
-              {option}
+              <AcademyChoiceMark selected={isSelected} />
+              <span style={{ minWidth: 0 }}>{option}</span>
+              {isSelected && <span data-outcome-label="" style={{ marginLeft: 'auto', flex: 'none', padding: '2px 8px', border: `1px ${correct ? 'solid' : 'dashed'} currentColor`, borderRadius: 4, fontSize: 13, fontWeight: 800 }}>
+                {correct ? 'Correct' : 'Not This One'}
+              </span>}
             </button>
           );
         })}
       </div>
       {selected !== null && (
         <div role="status" aria-live="polite" style={{ display: 'grid', gap: 10, padding: 12, borderLeft: `3px solid ${correct ? '#86daff' : '#bdd0e2'}`, background: '#071523', color: '#f2f7ff', lineHeight: 1.45 }}>
-          <span>{correct ? round.feedback : round.hint}</span>
+          <span><strong>{correct ? 'Correct. ' : 'Not Quite. '}</strong>{correct ? round.feedback : round.hint}</span>
           {correct && !finished && <button type="button" className="sd-button sd-primary" onClick={advance} style={{ minHeight: 48 }}>Next Example</button>}
           {finished && <strong>Practice Complete. You Can Move On To The Check.</strong>}
         </div>

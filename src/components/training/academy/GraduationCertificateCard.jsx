@@ -149,35 +149,35 @@ export default function GraduationCertificateCard({
         <strong>Zero-To-Hero Poker Academy</strong> (Rules, Lingo, TDA Casino Etiquette, Preflop &amp; Poker Math, Postflop Tactics, Exploits &amp; Mindset).
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10, marginBottom: 18 }}>
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>GRADUATED</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>GRADUATED</div>
           <strong style={{ fontSize: 13.5 }}>{gradDate}</strong>
         </div>
         {stats.capstoneScorePct != null && (
           <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-            <div style={{ fontSize: 12, color: '#94A3B8' }}>CAPSTONE SCORE</div>
+            <div style={{ fontSize: 12, color: '#CBD5E1' }}>CAPSTONE SCORE</div>
             <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{stats.capstoneScorePct}%</strong>
           </div>
         )}
         <div data-certificate-stat="courses" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>COURSES PASSED</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>COURSES PASSED</div>
           <strong style={{ fontSize: 13.5, color: '#00D4FF' }}>{countLabel(stats.coursesPassedCount, 'Course')}</strong>
         </div>
         <div data-certificate-stat="perfect" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>PERFECT EXAMS</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>PERFECT EXAMS</div>
           <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{countLabel(stats.perfectExamCount, 'Perfect Exam')}</strong>
         </div>
         <div data-certificate-stat="diamonds" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>ACADEMY DIAMONDS</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>ACADEMY DIAMONDS</div>
           <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>{countLabel(stats.academyDiamondsEarned, 'Diamond')} Earned</strong>
         </div>
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>GOAL TRACK</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>GOAL TRACK</div>
           <strong style={{ fontSize: 13.5, color: '#00D4FF' }}>{track.name}</strong>
         </div>
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>BADGES EARNED</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>BADGES EARNED</div>
           <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>
             {countLabel((certificate.badgesEarned || []).length, 'Badge')}
           </strong>

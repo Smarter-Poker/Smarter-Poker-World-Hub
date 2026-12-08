@@ -93,6 +93,7 @@ import {
   TOP_FIVE_TDA,
   TRICKY_SHOWDOWNS,
 } from './cheatSheetData';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 
 export { computeExactHoldemEquity, resolveShowdown };
 // Duplicate-card prevention (`isUsedElsewhere`) is enforced inside lazy CheatSheetEquityTab.jsx.
@@ -172,6 +173,8 @@ function SuitAwareHand({ text, fourColor, colorBlind = false }) {
         return (
           <span
             key={`${tok}-${idx}`}
+            role="img"
+            aria-label={cardAccessibleName(tok)}
             style={{
               padding: '1px 5px',
               borderRadius: 4,
@@ -183,12 +186,12 @@ function SuitAwareHand({ text, fourColor, colorBlind = false }) {
               gap: 3,
             }}
           >
-            <span>
+            <span aria-hidden="true">
               {rankPart}
               {palette.symbol}
             </span>
             {colorBlind && palette.badge && (
-              <span style={{ fontSize: 12, fontWeight: 900 }}>[{palette.badge}]</span>
+              <span aria-hidden="true" style={{ fontSize: 12, fontWeight: 900 }}>[{palette.badge}]</span>
             )}
           </span>
         );
@@ -1021,9 +1024,9 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookMarked size={18} color="#00D4FF" aria-hidden="true" />
-            <strong id="cheat-sheet-drawer-title" style={{ fontSize: 16 }}>
+            <h2 id="cheat-sheet-drawer-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, lineHeight: 1.3 }}>
               Pocket Cheat Sheet
-            </strong>
+            </h2>
           </div>
           <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }} data-deck-style={resolveAcademyDeckStyle(prefs)}>
             <button
