@@ -9,18 +9,18 @@
     "canonicalGames": 107,
     "trainingRouteTemplates": 103,
     "dynamicGameRouteExpansions": 214,
-    "trainingApiRouteTemplates": 82,
+    "trainingApiRouteTemplates": 83,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 656,
-    "componentFiles": 170,
+    "dependencyFiles": 659,
+    "componentFiles": 172,
     "hookFiles": 17,
-    "ctas": 1260,
+    "ctas": 1266,
     "dialogs": 47,
-    "persistenceFiles": 148,
+    "persistenceFiles": 149,
     "realtimeFiles": 8,
-    "tests": 295,
+    "tests": 296,
     "markerCandidates": 499,
-    "possibleUnwiredFunctions": 891,
+    "possibleUnwiredFunctions": 895,
     "routeStateCells": 824,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -1098,7 +1098,7 @@
         "success": true,
         "authExpiry": true
       },
-      "ctaCount": 9,
+      "ctaCount": 11,
       "dialogCount": 1,
       "apiReferences": [
         "/api/training/academy/progress"
@@ -5227,6 +5227,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5344,6 +5345,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5456,6 +5458,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5553,6 +5556,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5660,6 +5664,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5777,6 +5782,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5866,6 +5872,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -5960,6 +5967,7 @@
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
@@ -6036,6 +6044,7 @@
         "__tests__/academy-course-quiz-reward-display.test.mjs",
         "__tests__/academy-course-testout.test.mjs",
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-first-session-card.test.mjs",
         "__tests__/academy-offline-reader.test.mjs",
@@ -7415,6 +7424,7 @@
         "src/components/training/academy/labs/AcademyFoundationPractice.jsx",
         "src/components/training/academy/labs/BoardTextureActionLab.jsx",
         "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
+        "src/components/training/academy/labs/FeltLabChampionRun.jsx",
         "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
         "src/components/training/academy/labs/FeltLabReplayScrubber.jsx",
         "src/components/training/academy/labs/FeltLabScoutDrawer.jsx",
@@ -7479,6 +7489,7 @@
         "src/lib/academy/masteryIntelligence.js",
         "src/lib/academy/readerPage.mjs",
         "src/lib/academy/reportedSpot.mjs",
+        "src/lib/academy/rewardReceipts.mjs",
         "src/lib/academy/showdownEvaluator.js",
         "src/lib/academy/storedSession.mjs",
         "src/lib/academy/studyNotesSync.js",
@@ -7541,6 +7552,7 @@
             "src/components/training/Card.tsx",
             "src/components/training/academy/CheatSheetDrawer.jsx",
             "src/components/training/academy/JarvisBeginnerTutor.jsx",
+            "src/components/training/academy/labs/FeltLabChampionRun.jsx",
             "src/components/training/academy/labs/LabDispatcher.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/InviteFriendsModal.jsx",
@@ -7552,6 +7564,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7599,6 +7612,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7620,6 +7634,7 @@
             "src/components/store/StoreToast.jsx",
             "src/components/training/academy/CheatSheetEquityTab.jsx",
             "src/components/training/academy/JarvisBeginnerTutor.jsx",
+            "src/components/training/academy/labs/FeltLabChampionRun.jsx",
             "src/components/training/academy/labs/reportAcademyLabRun.js",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/UniversalHeader.js",
@@ -7650,6 +7665,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7668,6 +7684,7 @@
           "evidence": [
             "src/components/store/DiamondWalletModal.jsx",
             "src/components/training/academy/AcademySpotReport.jsx",
+            "src/components/training/academy/labs/FeltLabChampionRun.jsx",
             "src/components/ui/UniversalHeader.js",
             "src/components/ui/WorldCommandMenuBoundary.jsx",
             "src/content/academy/transferExamples.js",
@@ -7682,6 +7699,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7707,6 +7725,7 @@
             "src/components/training/academy/JarvisBeginnerTutor.jsx",
             "src/components/training/academy/LingoEncyclopediaModal.jsx",
             "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
+            "src/components/training/academy/labs/FeltLabChampionRun.jsx",
             "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
             "src/components/training/academy/labs/FloorRulingLab.jsx",
             "src/components/training/academy/labs/HandMatrixTierLab.jsx",
@@ -7733,6 +7752,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7793,6 +7813,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7817,6 +7838,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7835,6 +7857,7 @@
           "evidence": [
             "pages/hub/training/academy/felt-lab.js",
             "src/components/store/DiamondWalletModal.jsx",
+            "src/components/training/academy/labs/FeltLabChampionRun.jsx",
             "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/InviteFriendsModal.jsx",
@@ -7847,6 +7870,7 @@
           ],
           "tests": [
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -7863,6 +7887,7 @@
       },
       "existingTests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-spot-report.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -26611,6 +26636,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26660,6 +26686,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26712,6 +26739,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26752,6 +26780,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26798,6 +26827,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26847,6 +26877,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26880,6 +26911,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26917,6 +26949,7 @@
           ],
           "tests": [
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-felt-champion-run.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-arena-review-gateway-authority.test.mjs",
             "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -26942,6 +26975,7 @@
       },
       "existingTests": [
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
         "__tests__/training-arena-review-gateway-authority.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
@@ -36425,6 +36459,10 @@
       "file": "pages/api/training/academy/duel.js"
     },
     {
+      "template": "/api/training/academy/felt-champion-run",
+      "file": "pages/api/training/academy/felt-champion-run.js"
+    },
+    {
       "template": "/api/training/academy/grade",
       "file": "pages/api/training/academy/grade.js"
     },
@@ -37130,6 +37168,170 @@
       ]
     },
     {
+      "file": "pages/api/training/academy/felt-champion-run.js",
+      "imports": [
+        "src/components/training/academy/labs/feltLabChampionRun.js",
+        "src/content/academy/curriculum.js",
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/rewards/awardGuard.js",
+        "src/lib/serverAuth.js",
+        "src/lib/supabaseServerClient.js",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": true,
+        "authExpiry": true
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 2,
+        "updates": 4,
+        "deletes": 0,
+        "rpc": 1
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getSupabase",
+          "line": 48,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "championRunSecret",
+          "line": 61,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "sign",
+          "line": 66,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "championSetDigest",
+          "line": 70,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "signChampionRun",
+          "line": 74,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "readChampionRunToken",
+          "line": 80,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "chicagoDate",
+          "line": 97,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "gradedRunsToday",
+          "line": 103,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "missingFunction",
+          "line": 112,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "settleChampionReward",
+          "line": 122,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "receiptBody",
+          "line": 193,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "createFeltChampionRunHandler",
+          "line": 207,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handler",
+          "line": 208,
+          "references": 1,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        },
+        {
+          "name": "readHeld",
+          "line": 123,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "handler"
+      ],
+      "markers": []
+    },
+    {
       "file": "pages/api/training/academy/grade.js",
       "imports": [
         "pages/api/training/academy/progress.js",
@@ -37266,7 +37468,7 @@
       "functions": [
         {
           "name": "getSupabase",
-          "line": 28,
+          "line": 30,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37274,7 +37476,7 @@
         },
         {
           "name": "parseIntBound",
-          "line": 56,
+          "line": 60,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -37282,7 +37484,7 @@
         },
         {
           "name": "createAcademyLabRunHandler",
-          "line": 65,
+          "line": 69,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -37290,7 +37492,7 @@
         },
         {
           "name": "handler",
-          "line": 66,
+          "line": 70,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -37303,7 +37505,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 56,
+          "line": 60,
           "excerpt": "function parseIntBound(val, min, max, fallback = min) {",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37311,7 +37513,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 58,
+          "line": 62,
           "excerpt": "return fallback;",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37319,7 +37521,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 61,
+          "line": 65,
           "excerpt": "if (!Number.isFinite(n)) return fallback;",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -45697,6 +45899,7 @@
         "src/components/training/academy/CheatSheetDrawer.jsx",
         "src/components/training/academy/LingoEncyclopediaModal.jsx",
         "src/components/training/academy/labs/AcademyFoundationPractice.jsx",
+        "src/components/training/academy/labs/FeltLabChampionRun.jsx",
         "src/components/training/academy/labs/LabDispatcher.jsx",
         "src/components/transitions/PageTransition.js",
         "src/components/ui/HubPageShell.jsx",
@@ -45719,8 +45922,28 @@
       "ctas": [
         {
           "element": "link",
+          "name": "Back To The Practice Table",
+          "line": 129,
+          "handler": null,
+          "destination": "/hub/training/academy/felt-lab",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
+          "name": "Champion Run: Earn The Felt Lab Champion Badge",
+          "line": 131,
+          "handler": null,
+          "destination": "{ pathname: '/hub/training/academy/felt-lab', query: { mode: 'champion' } }",
+          "type": null,
+          "disabled": null,
+          "wiring": "destination"
+        },
+        {
+          "element": "link",
           "name": "Start Guided Practice",
-          "line": 128,
+          "line": 138,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }",
           "type": null,
@@ -45730,7 +45953,7 @@
         {
           "element": "link",
           "name": "Back To My Lesson",
-          "line": 134,
+          "line": 144,
           "handler": null,
           "destination": "firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')",
           "type": null,
@@ -45740,7 +45963,7 @@
         {
           "element": "link",
           "name": "My First Table Path",
-          "line": 135,
+          "line": 145,
           "handler": null,
           "destination": "FIRST_TABLE_HOME",
           "type": null,
@@ -45750,7 +45973,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 151,
+          "line": 163,
           "handler": "loadMastery",
           "destination": null,
           "type": "button",
@@ -45760,7 +45983,7 @@
         {
           "element": "button",
           "name": "Poker Dictionary",
-          "line": 161,
+          "line": 173,
           "handler": "() => setLingoOpen(true)",
           "destination": null,
           "type": "button",
@@ -45770,7 +45993,7 @@
         {
           "element": "button",
           "name": "Pocket Cheat Sheet",
-          "line": 162,
+          "line": 174,
           "handler": "() => setCheatSheetOpen(true)",
           "destination": null,
           "type": "button",
@@ -45780,7 +46003,7 @@
         {
           "element": "link",
           "name": "Open Full 20-Course Poker Academy",
-          "line": 178,
+          "line": 190,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -45790,7 +46013,7 @@
         {
           "element": "link",
           "name": "Bilingual Poker Lingo Dictionary",
-          "line": 181,
+          "line": 193,
           "handler": null,
           "destination": "/hub/poker-academy/lingo",
           "type": null,
@@ -45800,7 +46023,7 @@
         {
           "element": "link",
           "name": "Free Poker Odds Calculator",
-          "line": 184,
+          "line": 196,
           "handler": null,
           "destination": "/tools/poker-odds-calculator",
           "type": null,
@@ -45842,7 +46065,7 @@
       "functions": [
         {
           "name": "FeltLabPage",
-          "line": 47,
+          "line": 49,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -45850,7 +46073,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 223,
+          "line": 235,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -76098,6 +76321,149 @@
       "markers": []
     },
     {
+      "file": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "imports": [
+        "src/lib/academy/rewardReceipts.mjs",
+        "src/lib/authUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [
+        "/api/training/academy/felt-champion-run"
+      ],
+      "apiReferencePrefixes": [],
+      "ctas": [
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 126,
+          "handler": "start",
+          "destination": null,
+          "type": "button",
+          "disabled": "phase === 'loading'",
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "Send Answers Again",
+          "line": 138,
+          "handler": "() => submit(answers)",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "Start Another Champion Run",
+          "line": 169,
+          "handler": "start",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 194,
+          "handler": "() => choose(option.action)",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        }
+      ],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": true,
+        "empty": false,
+        "error": true,
+        "retry": true,
+        "offline": false,
+        "stale": false,
+        "success": true,
+        "authExpiry": true
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "Card",
+          "line": 21,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "CardRow",
+          "line": 37,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "FeltLabChampionRun",
+          "line": 51,
+          "references": 2,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "post",
+          "line": 61,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "start",
+          "line": 65,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "submit",
+          "line": 82,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "choose",
+          "line": 98,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "imports": [
         "src/components/sandbox/SandboxPokerTable.jsx",
@@ -79981,6 +80347,158 @@
         }
       ],
       "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+      "imports": [
+        "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": true,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "hashSeed",
+          "line": 39,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "seededRandom",
+          "line": 48,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "shuffled",
+          "line": 59,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "validChampionSeed",
+          "line": 68,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "championSpotActions",
+          "line": 73,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "gradableStreets",
+          "line": 78,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pickHands",
+          "line": 87,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildChampionRunSpots",
+          "line": 101,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "championRunSpotKeys",
+          "line": 111,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cardCode",
+          "line": 115,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "publicChampionSpot",
+          "line": 120,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "publicChampionRun",
+          "line": 146,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "gradeChampionRun",
+          "line": 154,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "championRunSpotKeys",
+        "publicChampionRun",
+        "gradeChampionRun"
+      ],
       "markers": []
     },
     {
@@ -87860,7 +88378,7 @@
         },
         {
           "name": "academyDiamondRewardTotal",
-          "line": 785,
+          "line": 794,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87868,7 +88386,7 @@
         },
         {
           "name": "getPhaseById",
-          "line": 815,
+          "line": 825,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87876,7 +88394,7 @@
         },
         {
           "name": "getCourseById",
-          "line": 819,
+          "line": 829,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87884,7 +88402,7 @@
         },
         {
           "name": "getLessonMetaById",
-          "line": 823,
+          "line": 833,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87892,7 +88410,7 @@
         },
         {
           "name": "getLessonsForDay",
-          "line": 827,
+          "line": 837,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -87900,7 +88418,7 @@
         },
         {
           "name": "getMilestoneMetaByKey",
-          "line": 831,
+          "line": 841,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -125270,6 +125788,38 @@
       "to": "src/utils/trainingApiUtils.js"
     },
     {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/components/training/academy/labs/feltLabChampionRun.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/content/academy/curriculum.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/lib/apiErrorHandler.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/lib/apiRateLimit.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/lib/rewards/awardGuard.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/lib/serverAuth.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/lib/supabaseServerClient.js"
+    },
+    {
+      "from": "pages/api/training/academy/felt-champion-run.js",
+      "to": "src/utils/trainingApiUtils.js"
+    },
+    {
       "from": "pages/api/training/academy/grade.js",
       "to": "pages/api/training/academy/progress.js"
     },
@@ -127560,6 +128110,10 @@
     {
       "from": "pages/hub/training/academy/felt-lab.js",
       "to": "src/components/training/academy/labs/AcademyFoundationPractice.jsx"
+    },
+    {
+      "from": "pages/hub/training/academy/felt-lab.js",
+      "to": "src/components/training/academy/labs/FeltLabChampionRun.jsx"
     },
     {
       "from": "pages/hub/training/academy/felt-lab.js",
@@ -131218,6 +131772,22 @@
       "to": "src/utils/trainingSounds.js"
     },
     {
+      "from": "src/components/training/academy/labs/feltLabChampionRun.js",
+      "to": "src/components/training/academy/labs/feltLabHands.js"
+    },
+    {
+      "from": "src/components/training/academy/labs/feltLabChampionRun.js",
+      "to": "src/components/training/academy/labs/feltLabPracticePacks.js"
+    },
+    {
+      "from": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "to": "src/lib/academy/rewardReceipts.mjs"
+    },
+    {
+      "from": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "to": "src/lib/authUtils.js"
+    },
+    {
       "from": "src/components/training/academy/labs/feltLabHands.js",
       "to": "src/lib/academy/showdownEvaluator.js"
     },
@@ -134096,6 +134666,7 @@
     "src/components/training/academy/labs/AcademyFoundationPractice.jsx",
     "src/components/training/academy/labs/BoardTextureActionLab.jsx",
     "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
+    "src/components/training/academy/labs/FeltLabChampionRun.jsx",
     "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
     "src/components/training/academy/labs/FeltLabReplayScrubber.jsx",
     "src/components/training/academy/labs/FeltLabScoutDrawer.jsx",
@@ -134110,6 +134681,7 @@
     "src/components/training/academy/labs/ShowdownJudgeLab.jsx",
     "src/components/training/academy/labs/TableFlowSimulatorLab.jsx",
     "src/components/training/academy/labs/VillainStoryLab.jsx",
+    "src/components/training/academy/labs/feltLabChampionRun.js",
     "src/components/training/academy/labs/feltLabHands.js",
     "src/components/training/academy/labs/feltLabPracticePacks.js",
     "src/components/training/academy/labs/feltLabSpotLessons.js",
@@ -134183,6 +134755,7 @@
     "__tests__/academy-course-testout.test.mjs",
     "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
     "__tests__/academy-deck-and-handoff.test.mjs",
+    "__tests__/academy-felt-champion-run.test.mjs",
     "__tests__/academy-felt-lab-practice-packs.test.mjs",
     "__tests__/academy-first-session-card.test.mjs",
     "__tests__/academy-hand-accuracy.test.mjs",
@@ -134480,6 +135053,17 @@
         "updates": 5,
         "deletes": 1,
         "rpc": 0
+      }
+    },
+    {
+      "file": "pages/api/training/academy/felt-champion-run.js",
+      "writes": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 2,
+        "updates": 4,
+        "deletes": 0,
+        "rpc": 1
       }
     },
     {
@@ -136813,11 +137397,37 @@
       "effectRef": "pages/hub/training/academy/exam/[examId].js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:128:1",
+      "id": "pages/hub/training/academy/felt-lab.js:129:1",
+      "file": "pages/hub/training/academy/felt-lab.js",
+      "element": "link",
+      "name": "Back To The Practice Table",
+      "line": 129,
+      "handler": null,
+      "destination": "/hub/training/academy/felt-lab",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "pages/hub/training/academy/felt-lab.js"
+    },
+    {
+      "id": "pages/hub/training/academy/felt-lab.js:131:2",
+      "file": "pages/hub/training/academy/felt-lab.js",
+      "element": "link",
+      "name": "Champion Run: Earn The Felt Lab Champion Badge",
+      "line": 131,
+      "handler": null,
+      "destination": "{ pathname: '/hub/training/academy/felt-lab', query: { mode: 'champion' } }",
+      "type": null,
+      "disabled": null,
+      "wiring": "destination",
+      "effectRef": "pages/hub/training/academy/felt-lab.js"
+    },
+    {
+      "id": "pages/hub/training/academy/felt-lab.js:138:3",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Start Guided Practice",
-      "line": 128,
+      "line": 138,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n                    query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }",
       "type": null,
@@ -136826,11 +137436,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:134:2",
+      "id": "pages/hub/training/academy/felt-lab.js:144:4",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Back To My Lesson",
-      "line": 134,
+      "line": 144,
       "handler": null,
       "destination": "firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')",
       "type": null,
@@ -136839,11 +137449,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:135:3",
+      "id": "pages/hub/training/academy/felt-lab.js:145:5",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "My First Table Path",
-      "line": 135,
+      "line": 145,
       "handler": null,
       "destination": "FIRST_TABLE_HOME",
       "type": null,
@@ -136852,11 +137462,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:151:4",
+      "id": "pages/hub/training/academy/felt-lab.js:163:6",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "button",
       "name": "Try Again",
-      "line": 151,
+      "line": 163,
       "handler": "loadMastery",
       "destination": null,
       "type": "button",
@@ -136865,11 +137475,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:161:5",
+      "id": "pages/hub/training/academy/felt-lab.js:173:7",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "button",
       "name": "Poker Dictionary",
-      "line": 161,
+      "line": 173,
       "handler": "() => setLingoOpen(true)",
       "destination": null,
       "type": "button",
@@ -136878,11 +137488,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:162:6",
+      "id": "pages/hub/training/academy/felt-lab.js:174:8",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "button",
       "name": "Pocket Cheat Sheet",
-      "line": 162,
+      "line": 174,
       "handler": "() => setCheatSheetOpen(true)",
       "destination": null,
       "type": "button",
@@ -136891,11 +137501,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:178:7",
+      "id": "pages/hub/training/academy/felt-lab.js:190:9",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Open Full 20-Course Poker Academy",
-      "line": 178,
+      "line": 190,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -136904,11 +137514,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:181:8",
+      "id": "pages/hub/training/academy/felt-lab.js:193:10",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Bilingual Poker Lingo Dictionary",
-      "line": 181,
+      "line": 193,
       "handler": null,
       "destination": "/hub/poker-academy/lingo",
       "type": null,
@@ -136917,11 +137527,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/felt-lab.js:184:9",
+      "id": "pages/hub/training/academy/felt-lab.js:196:11",
       "file": "pages/hub/training/academy/felt-lab.js",
       "element": "link",
       "name": "Free Poker Odds Calculator",
-      "line": 184,
+      "line": 196,
       "handler": null,
       "destination": "/tools/poker-odds-calculator",
       "type": null,
@@ -147538,6 +148148,58 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
+      "id": "src/components/training/academy/labs/FeltLabChampionRun.jsx:126:1",
+      "file": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 126,
+      "handler": "start",
+      "destination": null,
+      "type": "button",
+      "disabled": "phase === 'loading'",
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabChampionRun.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabChampionRun.jsx:138:2",
+      "file": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "element": "button",
+      "name": "Send Answers Again",
+      "line": 138,
+      "handler": "() => submit(answers)",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabChampionRun.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabChampionRun.jsx:169:3",
+      "file": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "element": "button",
+      "name": "Start Another Champion Run",
+      "line": 169,
+      "handler": "start",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabChampionRun.jsx"
+    },
+    {
+      "id": "src/components/training/academy/labs/FeltLabChampionRun.jsx:194:4",
+      "file": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 194,
+      "handler": "() => choose(option.action)",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/labs/FeltLabChampionRun.jsx"
+    },
+    {
       "id": "src/components/training/academy/labs/FeltLabPracticeTable.jsx:2272:1",
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "element": "button",
@@ -153037,6 +153699,75 @@
       ]
     },
     {
+      "file": "pages/api/training/academy/felt-champion-run.js",
+      "reachableFiles": [
+        "pages/api/training/academy/felt-champion-run.js",
+        "src/components/training/academy/labs/feltLabChampionRun.js",
+        "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "src/content/academy/curriculum.js",
+        "src/lib/academy/showdownEvaluator.js",
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/horses/playerSessionAccess.mjs",
+        "src/lib/rewards/awardGuard.js",
+        "src/lib/serverAuth.js",
+        "src/lib/supabaseServerClient.js",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "pages/api/training/academy/felt-champion-run.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 2,
+            "updates": 4,
+            "deletes": 0,
+            "rpc": 1
+          }
+        },
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 1
+          }
+        },
+        {
+          "file": "src/lib/horses/playerSessionAccess.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 1
+          }
+        },
+        {
+          "file": "src/lib/rewards/awardGuard.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 2
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs"
+      ]
+    },
+    {
       "file": "pages/api/training/academy/grade.js",
       "reachableFiles": [
         "pages/api/training/academy/grade.js",
@@ -153284,6 +154015,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -153486,6 +154218,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
         "__tests__/training-completion-api-boundary.test.mjs",
         "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -156928,6 +157661,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
         "__tests__/training-completion-api-boundary.test.mjs",
         "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -160385,6 +161119,7 @@
         "src/components/training/academy/labs/AcademyFoundationPractice.jsx",
         "src/components/training/academy/labs/BoardTextureActionLab.jsx",
         "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
+        "src/components/training/academy/labs/FeltLabChampionRun.jsx",
         "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
         "src/components/training/academy/labs/FeltLabReplayScrubber.jsx",
         "src/components/training/academy/labs/FeltLabScoutDrawer.jsx",
@@ -160449,6 +161184,7 @@
         "src/lib/academy/masteryIntelligence.js",
         "src/lib/academy/readerPage.mjs",
         "src/lib/academy/reportedSpot.mjs",
+        "src/lib/academy/rewardReceipts.mjs",
         "src/lib/academy/showdownEvaluator.js",
         "src/lib/academy/storedSession.mjs",
         "src/lib/academy/studyNotesSync.js",
@@ -160517,6 +161253,7 @@
         "/api/social/pages",
         "/api/store/diamond-transactions",
         "/api/store/diamond-transfer",
+        "/api/training/academy/felt-champion-run",
         "/api/training/academy/lab-run",
         "/api/training/academy/lesson-complete",
         "/api/training/academy/progress",
@@ -160931,6 +161668,7 @@
       ],
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs",
@@ -172921,6 +173659,7 @@
       ],
       "tests": [
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
         "__tests__/training-completion-api-boundary.test.mjs",
         "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -183657,6 +184396,50 @@
       ]
     },
     {
+      "file": "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+      "reachableFiles": [
+        "src/components/training/academy/labs/FeltLabChampionRun.jsx",
+        "src/lib/academy/rewardReceipts.mjs",
+        "src/lib/authUtils.js",
+        "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js"
+      ],
+      "apiReferences": [
+        "/api/training/academy/felt-champion-run",
+        "/api/training/challenges",
+        "/api/training/save-session"
+      ],
+      "persistence": [
+        {
+          "file": "src/lib/authUtils.js",
+          "writes": {
+            "localStorage": 2,
+            "sessionStorage": 2,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/training/boundedTrainingFetch.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs"
+      ]
+    },
+    {
       "file": "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
       "reachableFiles": [
         "src/components/sandbox/SandboxPokerTable.jsx",
@@ -184947,6 +185730,21 @@
       ]
     },
     {
+      "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+      "reachableFiles": [
+        "src/components/training/academy/labs/feltLabChampionRun.js",
+        "src/components/training/academy/labs/feltLabHands.js",
+        "src/components/training/academy/labs/feltLabPracticePacks.js",
+        "src/lib/academy/showdownEvaluator.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs"
+      ]
+    },
+    {
       "file": "src/components/training/academy/labs/feltLabHands.js",
       "reachableFiles": [
         "src/components/training/academy/labs/feltLabHands.js",
@@ -184956,6 +185754,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -184969,6 +185768,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs"
       ]
     },
@@ -187255,6 +188055,7 @@
         "__tests__/academy-course-quiz-reward-display.test.mjs",
         "__tests__/academy-course-testout.test.mjs",
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-phase3-practice-sequences.test.mjs",
@@ -189437,6 +190238,7 @@
       "tests": [
         "__tests__/academy-course-quiz-reward-display.test.mjs",
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -189886,7 +190688,8 @@
       ],
       "realtime": [],
       "tests": [
-        "__tests__/academy-course-testout.test.mjs"
+        "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-felt-champion-run.test.mjs"
       ]
     },
     {
@@ -189983,7 +190786,9 @@
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-felt-champion-run.test.mjs"
+      ]
     },
     {
       "file": "src/lib/academy/storedSession.mjs",
@@ -194946,7 +195751,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "kind": "FALLBACK",
-        "line": 56,
+        "line": 60,
         "excerpt": "function parseIntBound(val, min, max, fallback = min) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -194955,7 +195760,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "kind": "FALLBACK",
-        "line": 58,
+        "line": 62,
         "excerpt": "return fallback;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -194964,7 +195769,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "kind": "FALLBACK",
-        "line": 61,
+        "line": 65,
         "excerpt": "if (!Number.isFinite(n)) return fallback;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -199581,6 +200386,19 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "pages/api/training/academy/felt-champion-run.js",
+        "name": "handler",
+        "line": 208,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": []
+      },
+      {
         "file": "pages/api/training/academy/grade.js",
         "name": "handler",
         "line": 89,
@@ -199596,7 +200414,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "name": "handler",
-        "line": 66,
+        "line": 70,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -200649,7 +201467,7 @@
       {
         "file": "pages/hub/training/academy/felt-lab.js",
         "name": "FeltLabPage",
-        "line": 47,
+        "line": 49,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -200662,7 +201480,7 @@
       {
         "file": "pages/hub/training/academy/felt-lab.js",
         "name": "getServerSideProps",
-        "line": 223,
+        "line": 235,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -203477,6 +204295,54 @@
         ]
       },
       {
+        "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+        "name": "championRunSpotKeys",
+        "line": 111,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "pages/api/training/academy/felt-champion-run.js"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+        "name": "publicChampionRun",
+        "line": 146,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "pages/api/training/academy/felt-champion-run.js"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+        "name": "gradeChampionRun",
+        "line": 154,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "pages/api/training/academy/felt-champion-run.js"
+        ]
+      },
+      {
         "file": "src/components/training/academy/labs/feltLabHands.js",
         "name": "nextRand",
         "line": 775,
@@ -203534,7 +204400,8 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
-          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+          "src/components/training/academy/labs/feltLabChampionRun.js"
         ]
       },
       {
@@ -203644,8 +204511,10 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
-          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+          "src/components/training/academy/labs/feltLabChampionRun.js"
         ]
       },
       {
@@ -204798,6 +205667,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/hub/training/academy/[phaseId]/[courseId].js"
         ]
@@ -204805,7 +205675,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "academyDiamondRewardTotal",
-        "line": 785,
+        "line": 794,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204816,6 +205686,8 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "src/components/training/academy/AcademyDiamondRewardsCard.jsx"
         ]
@@ -204823,7 +205695,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getPhaseById",
-        "line": 815,
+        "line": 825,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204834,6 +205706,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
@@ -204847,7 +205720,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getCourseById",
-        "line": 819,
+        "line": 829,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204858,6 +205731,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
@@ -204872,7 +205746,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonMetaById",
-        "line": 823,
+        "line": 833,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204883,6 +205757,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
@@ -204901,7 +205776,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonsForDay",
-        "line": 827,
+        "line": 837,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204912,6 +205787,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/hub/training/academy/index.js",
@@ -204921,7 +205797,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getMilestoneMetaByKey",
-        "line": 831,
+        "line": 841,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204932,6 +205808,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs"
         ]
@@ -205875,6 +206752,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-question-integrity.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
@@ -205896,6 +206774,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs"
         ]
       },
@@ -205913,6 +206792,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-question-integrity.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
@@ -205933,6 +206813,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -205950,6 +206831,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -205967,6 +206849,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -205984,6 +206867,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -206002,6 +206886,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lab-run.js",
@@ -206022,6 +206907,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -206040,6 +206926,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -206058,6 +206945,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -206077,6 +206965,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -206095,6 +206984,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -206114,6 +207004,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-quiz-reward-display.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -206131,6 +207022,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/tutor.js"
         ]
@@ -206149,6 +207041,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -206168,6 +207061,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -206186,6 +207080,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -207118,6 +208013,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js"
         ]
@@ -207136,6 +208032,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -207153,6 +208050,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lab-run.js",
           "pages/api/training/academy/lesson-complete.js",
@@ -207173,6 +208071,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lesson-complete.js"
@@ -207192,6 +208091,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -207209,6 +208109,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -207226,6 +208127,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -207243,6 +208145,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -207412,7 +208315,8 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "pages/hub/training/academy/exam/[examId].js"
+          "pages/hub/training/academy/exam/[examId].js",
+          "src/components/training/academy/labs/FeltLabChampionRun.jsx"
         ]
       },
       {
@@ -207478,6 +208382,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lab-run.js"
         ]
       },
@@ -207494,6 +208399,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lab-run.js"
         ]
       },
@@ -214578,6 +215484,7 @@
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/certificate.js",
           "pages/api/training/academy/duel.js",
+          "pages/api/training/academy/felt-champion-run.js",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lab-run.js",
           "pages/api/training/academy/lesson-complete.js",
@@ -214739,7 +215646,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "kind": "FALLBACK",
-        "line": 56,
+        "line": 60,
         "excerpt": "function parseIntBound(val, min, max, fallback = min) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -214748,7 +215655,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "kind": "FALLBACK",
-        "line": 58,
+        "line": 62,
         "excerpt": "return fallback;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -214757,7 +215664,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "kind": "FALLBACK",
-        "line": 61,
+        "line": 65,
         "excerpt": "if (!Number.isFinite(n)) return fallback;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -219374,6 +220281,19 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "pages/api/training/academy/felt-champion-run.js",
+        "name": "handler",
+        "line": 208,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": []
+      },
+      {
         "file": "pages/api/training/academy/grade.js",
         "name": "handler",
         "line": 89,
@@ -219389,7 +220309,7 @@
       {
         "file": "pages/api/training/academy/lab-run.js",
         "name": "handler",
-        "line": 66,
+        "line": 70,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -220442,7 +221362,7 @@
       {
         "file": "pages/hub/training/academy/felt-lab.js",
         "name": "FeltLabPage",
-        "line": 47,
+        "line": 49,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -220455,7 +221375,7 @@
       {
         "file": "pages/hub/training/academy/felt-lab.js",
         "name": "getServerSideProps",
-        "line": 223,
+        "line": 235,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -223270,6 +224190,54 @@
         ]
       },
       {
+        "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+        "name": "championRunSpotKeys",
+        "line": 111,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "pages/api/training/academy/felt-champion-run.js"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+        "name": "publicChampionRun",
+        "line": 146,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "pages/api/training/academy/felt-champion-run.js"
+        ]
+      },
+      {
+        "file": "src/components/training/academy/labs/feltLabChampionRun.js",
+        "name": "gradeChampionRun",
+        "line": 154,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "pages/api/training/academy/felt-champion-run.js"
+        ]
+      },
+      {
         "file": "src/components/training/academy/labs/feltLabHands.js",
         "name": "nextRand",
         "line": 775,
@@ -223327,7 +224295,8 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
-          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+          "src/components/training/academy/labs/feltLabChampionRun.js"
         ]
       },
       {
@@ -223437,8 +224406,10 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
-          "src/components/training/academy/labs/FeltLabPracticeTable.jsx"
+          "src/components/training/academy/labs/FeltLabPracticeTable.jsx",
+          "src/components/training/academy/labs/feltLabChampionRun.js"
         ]
       },
       {
@@ -224591,6 +225562,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
           "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/hub/training/academy/[phaseId]/[courseId].js"
         ]
@@ -224598,7 +225570,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "academyDiamondRewardTotal",
-        "line": 785,
+        "line": 794,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224609,6 +225581,8 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "src/components/training/academy/AcademyDiamondRewardsCard.jsx"
         ]
@@ -224616,7 +225590,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getPhaseById",
-        "line": 815,
+        "line": 825,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224627,6 +225601,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
@@ -224640,7 +225615,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getCourseById",
-        "line": 819,
+        "line": 829,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224651,6 +225626,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
@@ -224665,7 +225641,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonMetaById",
-        "line": 823,
+        "line": 833,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224676,6 +225652,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
@@ -224694,7 +225671,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonsForDay",
-        "line": 827,
+        "line": 837,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224705,6 +225682,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/hub/training/academy/index.js",
@@ -224714,7 +225692,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getMilestoneMetaByKey",
-        "line": 831,
+        "line": 841,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224725,6 +225703,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs"
         ]
@@ -225668,6 +226647,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-question-integrity.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
@@ -225689,6 +226669,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs"
         ]
       },
@@ -225706,6 +226687,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/academy-question-integrity.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
@@ -225726,6 +226708,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -225743,6 +226726,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -225760,6 +226744,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -225777,6 +226762,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -225795,6 +226781,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lab-run.js",
@@ -225815,6 +226802,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -225833,6 +226821,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -225851,6 +226840,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -225870,6 +226860,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -225888,6 +226879,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
@@ -225907,6 +226899,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-quiz-reward-display.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -225924,6 +226917,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/tutor.js"
         ]
@@ -225942,6 +226936,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -225961,6 +226956,7 @@
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -225979,6 +226975,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/progress.js"
         ]
@@ -226911,6 +227908,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js"
         ]
@@ -226929,6 +227927,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js"
         ]
       },
@@ -226946,6 +227945,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lab-run.js",
           "pages/api/training/academy/lesson-complete.js",
@@ -226966,6 +227966,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lesson-complete.js"
@@ -226985,6 +227986,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -227002,6 +228004,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -227019,6 +228022,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -227036,6 +228040,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lesson-complete.js"
         ]
       },
@@ -227205,7 +228210,8 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "pages/hub/training/academy/exam/[examId].js"
+          "pages/hub/training/academy/exam/[examId].js",
+          "src/components/training/academy/labs/FeltLabChampionRun.jsx"
         ]
       },
       {
@@ -227271,6 +228277,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lab-run.js"
         ]
       },
@@ -227287,6 +228294,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
           "pages/api/training/academy/lab-run.js"
         ]
       },
@@ -234371,6 +235379,7 @@
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/certificate.js",
           "pages/api/training/academy/duel.js",
+          "pages/api/training/academy/felt-champion-run.js",
           "pages/api/training/academy/grade.js",
           "pages/api/training/academy/lab-run.js",
           "pages/api/training/academy/lesson-complete.js",
