@@ -72,7 +72,15 @@ import {
   resolvePackShowdown,
   evaluateBestPloHand,
   describePloCardsUsed,
+  packStartStreet,
 } from './feltLabPracticePacks';
+import {
+  getPhasePracticePack,
+  getPhasePracticeHands,
+  isPhasePracticePackId,
+  phasePracticePackIdFor,
+} from './phasePracticePacks';
+import PhasePracticeReview from '../PhasePracticeReview';
 
 const FeltLabReplayScrubber = dynamic(() => import('./FeltLabReplayScrubber'), {
   ssr: false,
@@ -494,6 +502,15 @@ const PA_PREFILL_STORAGE_KEY = 'sp_pa_prefill_hand_v1';
 const SIX_MAX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 
 // Chips already in when a hand starts. Practice pack hands state their own blinds, antes and stacks.
+// Felt Lab packs plus the end-of-phase practice sessions share one table.
+function getAnyPracticePack(id) {
+  return getPracticePack(id) || getPhasePracticePack(id);
+}
+
+function getAnyPracticePackHands(id, startHandId = null) {
+  return isPhasePracticePackId(id) ? getPhasePracticeHands(id) : getPracticePackHands(id, startHandId);
+}
+
 function openingChips(hand) {
   if (hand.pack) return packOpening(hand);
   const bets = preflopContributions(hand);
@@ -529,6 +546,7 @@ export default function FeltLabPracticeTable({
   initialTier = 1,
   initialPack = null,
   initialSpot = null,
+  initialSession = null,
   onComplete,
   courseContext,
 }) {
@@ -621,10 +639,12 @@ export default function FeltLabPracticeTable({
   const [championBadgeAwarded, setChampionBadgeAwarded] = useState(null);
 
   const orbitHands = useMemo(() => buildFullOrbitHands(orbitSeedOffset), [orbitSeedOffset]);
-  const activePack = getPracticePack(packId);
+  const activePack = getAnyPracticePack(packId);
   const isPackMode = Boolean(activePack);
+  // End-of-phase practice sessions (Phases 1 to 4): twenty scripted hands and a review.
+  const isPhaseSession = isPhasePracticePackId(packId);
   const packHands = useMemo(
-    () => getPracticePackHands(packId, packStartHandId),
+    () => getAnyPracticePackHands(packId, packStartHandId),
     [packId, packStartHandId]
   );
   const isEndlessTier = !isOrbitMode && !isPackMode && tier === 6;
@@ -652,8 +672,8 @@ export default function FeltLabPracticeTable({
   const activeBigBlind = hand.bigBlind || BIG_BLIND;
   const handStartingStack = hand.startingStack || STARTING_STACK;
   const liveExtras = packOthersLiveAt(hand, street);
-  const isPushOrFold = Boolean(hand.pack && street === 'preflop' && hand.streets.preflop.pushOrFold);
-  const isFacingAllIn = Boolean(isPushOrFold && hand.streets.preflop.facingAllIn);
+  const isPushOrFold = Boolean(hand.pack && street === 'preflop' && hand.streets.preflop?.pushOrFold);
+  const isFacingAllIn = Boolean(isPushOrFold && hand.streets.preflop?.facingAllIn);
 
   const activeButtonPos = hand.buttonPos || 'BTN';
 
@@ -977,8 +997,8 @@ export default function FeltLabPracticeTable({
 
   const startPack = useCallback(
     (nextPackId, options = {}) => {
-      if (!isPracticePackId(nextPackId)) return;
-      const nextHands = getPracticePackHands(nextPackId, options.startHandId || null);
+      if (!isPracticePackId(nextPackId) && !isPhasePracticePackId(nextPackId)) return;
+      const nextHands = getAnyPracticePackHands(nextPackId, options.startHandId || null);
       const firstHand = nextHands[0];
       const opening = packOpening(firstHand);
       endlessReceipt.current = null;
@@ -993,7 +1013,8 @@ export default function FeltLabPracticeTable({
       setTrainingWheelsHelperOn(false);
       setStackUnit(firstHand.tournament ? 'bb' : 'chips');
       setHandIdx(0);
-      setStreet('preflop');
+      setStreet(packStartStreet(firstHand));
+      setLiveOpponentBet(packStartStreet(firstHand) === 'preflop' ? 0 : opening.opponent);
       setFoldedOnStreet(null);
       setPot(opening.pot);
       setHeroStack(opening.heroStack);
@@ -1039,20 +1060,23 @@ export default function FeltLabPracticeTable({
   // Deep links: ?spot=<lessonId> opens the matching pack hand, ?pack=<id> opens a pack.
   // Clearing both back to null resets back to Guided Hands; unknown initial values keep Guided Hands.
   useEffect(() => {
-    const linkKey = `${initialPack || ''}|${initialSpot || ''}`;
+    const sessionPackId = phasePracticePackIdFor(String(initialSession || '').replace(/^phase-/, ''));
+    const linkKey = `${initialPack || ''}|${initialSpot || ''}|${sessionPackId || ''}`;
     if (linkKey === appliedDeepLinkRef.current) return;
     const prevKey = appliedDeepLinkRef.current;
     appliedDeepLinkRef.current = linkKey;
     const spot = initialSpot ? resolveLessonFeltSpot(initialSpot) : null;
-    if (spot) {
+    if (sessionPackId) {
+      startPack(sessionPackId, { silent: true });
+    } else if (spot) {
       startPack(spot.packId, { silent: true, startHandId: spot.handId, note: spot.note });
     } else if (isPracticePackId(initialPack)) {
       startPack(initialPack, { silent: true });
-    } else if (!initialPack && !initialSpot && prevKey && prevKey !== '|') {
+    } else if (!initialPack && !initialSpot && prevKey && prevKey !== '||') {
       setStackUnit('chips');
       resetTableForTier(tier, { silent: true });
     }
-  }, [initialPack, initialSpot, startPack, resetTableForTier, tier]);
+  }, [initialPack, initialSpot, initialSession, startPack, resetTableForTier, tier]);
 
   useEffect(() => {
     const next = Math.min(6, Math.max(1, Number(initialTier) || 1));
@@ -1074,6 +1098,8 @@ export default function FeltLabPracticeTable({
     let startHero;
     let startVillain;
     let preBlindHero;
+    let nextStartStreet = 'preflop';
+    let nextPot = nextHand.streets.preflop?.pot;
 
     if (isPackMode) {
       // Each pack hand is its own scripted spot, so stacks start fresh every hand.
@@ -1083,6 +1109,9 @@ export default function FeltLabPracticeTable({
       preBlindHero = opening.startingStack;
       setHeroStack(startHero);
       setVillainStack(startVillain);
+      nextStartStreet = packStartStreet(nextHand);
+      nextPot = opening.pot;
+      setLiveOpponentBet(nextStartStreet === 'preflop' ? 0 : opening.opponent);
     } else if (isOrbitMode) {
       const carryHero = nextStacksOverride ? nextStacksOverride.hero : heroStack;
       if (carryHero < 10) {
@@ -1128,9 +1157,9 @@ export default function FeltLabPracticeTable({
     setIsPracticeReplay(false);
     setReplayDecisionLog([]);
     setHandIdx(nextIdx);
-    setStreet('preflop');
+    setStreet(nextStartStreet);
     setFoldedOnStreet(null);
-    setPot(nextHand.streets.preflop.pot);
+    setPot(nextPot);
     setBetIntent('value');
     setCustomBetAmount(null);
     setHeroStreetBet(0);
@@ -1146,9 +1175,11 @@ export default function FeltLabPracticeTable({
 
   const handleReplayCurrentHand = () => {
     setIsPracticeReplay(true);
-    setStreet('preflop');
+    const replayStreet = hand.pack ? packStartStreet(hand) : 'preflop';
+    setStreet(replayStreet);
     setFoldedOnStreet(null);
-    setPot(hand.streets.preflop.pot);
+    setPot(hand.pack ? packOpening(hand).pot : hand.streets.preflop.pot);
+    if (replayStreet !== 'preflop') setLiveOpponentBet(packOpening(hand).opponent);
     setHeroStack(handStartStacks.hero);
     setVillainStack(handStartStacks.villain);
     setExtraInvested({});
@@ -1350,6 +1381,8 @@ export default function FeltLabPracticeTable({
 
     const logEntry = {
       handNumber: handIdx + 1,
+      handId: hand.id,
+      lessonId: streetCfg.lessonId || null,
       handTitle: hand.title,
       street,
       action: actionType,
@@ -4122,6 +4155,15 @@ export default function FeltLabPracticeTable({
         )}
 
         {saveNotice && <p role="status">{saveNotice}</p>}
+        {/* END-OF-PHASE PRACTICE REVIEW: every decision graded against the phase, linked to its lesson */}
+        {matchFinished && isPhaseSession && (
+          <PhasePracticeReview
+            key={`${packId}-${decisionLog.length}`}
+            packId={packId}
+            decisions={decisionLog}
+            onPlayAgain={() => startPack(packId)}
+          />
+        )}
         {/* POST-MATCH JARVIS COACHING SCORECARD */}
         {matchFinished && (
           <div

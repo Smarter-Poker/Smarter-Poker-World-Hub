@@ -333,8 +333,34 @@ export function packOthersMatching(hand, street, level, isAllIn = false) {
   return { perId, total };
 }
 
+/** The street a pack hand is dealt at: 'preflop' unless the hand names a later startStreet. */
+export function packStartStreet(hand) {
+  const start = hand?.startStreet;
+  return PACK_STREET_ORDER.includes(start) && hand.streets?.[start] ? start : 'preflop';
+}
+
 /** Chips already posted when a pack hand starts, and the stacks left behind. */
 export function packOpening(hand) {
+  const startStreet = packStartStreet(hand);
+  if (startStreet !== 'preflop') {
+    // A hand dealt on a later street (end-of-phase practice sessions): each player
+    // already put in heroInvested / villainInvested, the pot is the pot at the start
+    // of that street, and the opponent's bet on it is already on the table.
+    const cfg = hand.streets[startStreet];
+    const startingStack = hand.startingStack || 200;
+    const villainStartingStack = hand.villainStack || startingStack;
+    const facing = cfg.facingBet || 0;
+    return {
+      hero: 0,
+      opponent: facing,
+      villainPosted: facing,
+      heroStack: startingStack - (cfg.heroInvested || 0),
+      villainStack: villainStartingStack - (cfg.villainInvested || 0) - facing,
+      startingStack,
+      pot: cfg.pot + facing,
+      startStreet,
+    };
+  }
   const pre = hand.streets.preflop;
   const hero = pre.heroPosted || 0;
   const opponent = hero + (pre.facingBet || 0);
