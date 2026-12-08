@@ -1367,6 +1367,8 @@ import './staff-link-requires-a-mailbox-proven-email.test.mjs';
 import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 // 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
 import './sms-code-limits-survive-code-replacement.test.mjs';
+// 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
+import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

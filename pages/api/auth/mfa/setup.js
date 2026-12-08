@@ -11,8 +11,8 @@
 
    Sending goes through sendMfaCode() in src/lib/mfaSmsCode.js — the same
    function /api/auth/mfa/send-code calls. It reuses the existing Twilio
-   pipeline and the existing `sms_otp_codes` table (crypto-strong; 6 digits since 2026-12-08, 4 before;
-   code, 10-minute expiry, 5 codes per hour), but writes MFA rows under a
+   pipeline and the existing `sms_otp_codes` table (crypto-strong 6-digit
+   code since 2026-12-08, 4 digits before, 10-minute expiry, 5 codes per hour), but writes MFA rows under a
    namespaced key so the unauthenticated signup OTP endpoint cannot burn or
    delete an MFA challenge. See the header of mfaSmsCode.js for the attack
    that motivates it.
