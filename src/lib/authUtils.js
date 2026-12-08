@@ -875,3 +875,17 @@ if (typeof window !== 'undefined') {
         // falls back to the normal async chain — no user-visible impact.
     }
 }
+
+/**
+ * Send the browser to the second-factor challenge and bring it back to the
+ * page it was on. Mirrors redirectToMfaChallenge in authUtils.ts (2026-12-08):
+ * imports of '../lib/authUtils' resolve to this file, so the /horses console's
+ * useOperatorFetch finds the redirect here. One URL, written the same way in
+ * both files. Returns true when a redirect was started.
+ */
+export function redirectToMfaChallenge() {
+    if (typeof window === 'undefined') return false;
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.assign(`/auth/mfa?stepup=1&next=${next}`);
+    return true;
+}
