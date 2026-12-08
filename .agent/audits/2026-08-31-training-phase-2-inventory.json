@@ -92691,7 +92691,7 @@
         },
         {
           "name": "useUnreadCount",
-          "line": 292,
+          "line": 306,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -92731,7 +92731,7 @@
         },
         {
           "name": "isHidden",
-          "line": 217,
+          "line": 231,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92739,7 +92739,7 @@
         },
         {
           "name": "tick",
-          "line": 220,
+          "line": 234,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -92747,7 +92747,7 @@
         },
         {
           "name": "onInput",
-          "line": 228,
+          "line": 242,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92755,7 +92755,7 @@
         },
         {
           "name": "onActivity",
-          "line": 232,
+          "line": 246,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92763,7 +92763,7 @@
         },
         {
           "name": "onVisibility",
-          "line": 236,
+          "line": 250,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92771,7 +92771,7 @@
         },
         {
           "name": "setAndBroadcastUnreadCount",
-          "line": 265,
+          "line": 279,
           "references": 2,
           "exported": false,
           "defaultExport": false,
