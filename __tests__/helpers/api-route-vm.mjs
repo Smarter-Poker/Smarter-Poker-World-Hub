@@ -66,6 +66,7 @@ export function response() {
  */
 export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures = {} } = {}) {
     const calls = { rpc: [], writes: [] };
+    let seq = 0;
     function builder(table) {
         const state = { op: 'select', filters: [], patch: null, rows: null, limit: null, order: null, count: false, head: false };
         const match = row => state.filters.every(([kind, col, val]) => {
@@ -82,7 +83,7 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
             if (failure) return { data: null, error: { message: failure }, count: null };
             const all = tables[table] || (tables[table] = []);
             if (state.op === 'insert') {
-                const added = state.rows.map((r, i) => ({ id: `${table}-${all.length + i + 1}`, created_at: new Date().toISOString(), ...r }));
+                const added = state.rows.map(r => ({ id: `${table}-${++seq}`, created_at: new Date(Date.now() + seq).toISOString(), ...r }));
                 all.push(...added);
                 calls.writes.push({ table, op: 'insert', rows: added });
                 return { data: added, error: null };
@@ -152,4 +153,50 @@ export function strictLimiter() {
     };
     impl.counts = counts;
     return impl;
+}
+
+/**
+ * The real SMS code library and MFA gate, loaded in one context with the
+ * carrier, the mail sender and the clock-free pieces stubbed. `texts` and
+ * `emails` record what would have been sent. Local codes (no Prelude).
+ */
+export async function loadSmsStack({ env = {} } = {}) {
+    const nodeCrypto = (await import('node:crypto')).default;
+    const texts = [];
+    const emails = [];
+    const context = createRouteContext({
+        process: {
+            env: {
+                SUPABASE_SERVICE_ROLE_KEY: 'unit-test', MFA_SESSION_SECRET: 'unit-test-mfa-secret',
+                TWILIO_ACCOUNT_SID: 'ACunit', TWILIO_AUTH_TOKEN: 'unit', TWILIO_PHONE_NUMBER: '+15550000000',
+                ...env,
+            },
+        },
+    });
+    const twilio = { default: () => ({
+        messages: { create: async message => { texts.push(message); return { sid: `SM${texts.length}` }; } },
+        calls: { create: async () => ({ sid: 'CA1' }) },
+    }) };
+    const shared = {
+        crypto: { default: nodeCrypto },
+        twilio,
+        delivery: { smsNumberSuppressed: async () => false, smsStatusCallbackUrl: () => undefined },
+        phoneVerification: { ...(await import('../../src/lib/phoneVerification.mjs')) },
+        transactionalEmail: {
+            sendTransactionalEmail: async message => { emails.push(message); return { ok: true, id: 'mail-1' }; },
+            isDeliverableAddress: value => typeof value === 'string' && value.includes('@'),
+        },
+    };
+    const mfaSmsCode = await loadModule('src/lib/mfaSmsCode.js', shared, context);
+    const mfaGate = await loadModule('src/lib/mfaGate.js', shared, context);
+    const signCookie = (name, userId, issuedAt = Date.now()) => {
+        const sig = nodeCrypto.createHmac('sha256', 'unit-test-mfa-secret').update(`${userId}.${issuedAt}`).digest('hex');
+        return `${name}=${userId}.${issuedAt}.${sig}`;
+    };
+    /** The code in the most recent text to `to`. */
+    const lastCodeTo = to => {
+        const body = [...texts].reverse().find(t => t.to === to && /code is: \d+/.test(t.body || ''))?.body || '';
+        return (body.match(/code is: (\d+)/) || [])[1] || null;
+    };
+    return { context, shared, mfaSmsCode, mfaGate, sms: mfaSmsCode.namespace, texts, emails, signCookie, lastCodeTo };
 }

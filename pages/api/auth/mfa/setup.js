@@ -11,7 +11,7 @@
 
    Sending goes through sendMfaCode() in src/lib/mfaSmsCode.js — the same
    function /api/auth/mfa/send-code calls. It reuses the existing Twilio
-   pipeline and the existing `sms_otp_codes` table (4-digit crypto-strong
+   pipeline and the existing `sms_otp_codes` table (crypto-strong; 6 digits since 2026-12-08, 4 before;
    code, 10-minute expiry, 5 codes per hour), but writes MFA rows under a
    namespaced key so the unauthenticated signup OTP endpoint cannot burn or
    delete an MFA challenge. See the header of mfaSmsCode.js for the attack
@@ -115,7 +115,7 @@ export default async function handler(req, res) {
     }
 
     // ── Send the code. ──────────────────────────────────────────────────
-    const sent = await sendMfaCode(supabase, phone);
+    const sent = await sendMfaCode(supabase, phone, { userId: user.id });
     if (!sent.ok) {
         const { ok, status, ...rest } = sent;
         return res.status(status).json(rest);
@@ -128,7 +128,7 @@ export default async function handler(req, res) {
         phoneHint: sent.phoneHint,
         codeLength: sent.codeLength,
         expiresInSec: sent.expiresInSec,
-        message: `We texted a 4-digit code to ${maskPhone(phone)}. Enter it to finish turning on two-factor.`,
+        message: `We texted a ${sent.codeLength}-digit code to ${maskPhone(phone)}. Enter it to finish turning on two-factor.`,
     });
 
   } catch (err) {

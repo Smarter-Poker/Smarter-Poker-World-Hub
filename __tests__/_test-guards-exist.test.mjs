@@ -1363,6 +1363,10 @@ import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
 import './zap-gate.test.mjs';
 // 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
 import './staff-link-requires-a-mailbox-proven-email.test.mjs';
+// 2026-12-08: the text second factor is bound to its number; moving it needs the current factor.
+import './second-factor-phone-change-needs-the-current-factor.test.mjs';
+// 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
+import './sms-code-limits-survive-code-replacement.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
