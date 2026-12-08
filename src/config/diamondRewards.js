@@ -403,6 +403,37 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified 100% phase exam or capstone; the reference academy_perfect_score:<exam>:<user> pays each exam once.',
   },
 
+  academy_course2_unit_complete: {
+    key: 'academy_course2_unit_complete',
+    label: 'Poker Academy Course 2 Unit Quiz Passed',
+    description: 'Pass a Poker Academy Course 2 unit quiz for the first time. Each of the 4 units pays once. Course 2 opens after Course 1 graduation.',
+    diamonds: 5,
+    maxPerDay: 4,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BookOpenCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/course2 after a verified >=80% unit quiz pass by a Course 1 graduate; the reference academy_course2_unit_complete:<unit>:<user> pays each unit once.',
+  },
+
+  academy_course2_final_complete: {
+    key: 'academy_course2_final_complete',
+    label: 'Poker Academy Course 2 Final Exam Passed',
+    description: 'Pass the Poker Academy Course 2 final exam (Days 31-60, From First Session To Winning Player).',
+    diamonds: 50,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'Trophy',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/course2 after a verified >=85% Course 2 final exam pass; the reference academy_course2_final_complete:c2-final:<user> pays once.',
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────────────────────────────────────

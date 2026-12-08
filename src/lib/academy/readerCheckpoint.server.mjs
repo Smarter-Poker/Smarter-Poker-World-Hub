@@ -5,6 +5,11 @@ import { getLessonContent } from '../../content/academy/lessonsIndex.js';
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
 import { academyCourseOrder } from './courseOrder.mjs';
 
+// Course 2 (Days 31-60) shares the Academy tables under its own ids. Course 1
+// readers use these to keep its rows out of Course 1's counts.
+export { isCourse2Attempt, summarizeCourse2Rows } from './course2.server.mjs';
+export { isCourse2LessonId, isCourse2MilestoneKey } from '../../content/academy/course2/course2Curriculum.mjs';
+
 const pagesByLesson = new Map();
 export function readerTopics(id) {
   if (!pagesByLesson.has(id)) {

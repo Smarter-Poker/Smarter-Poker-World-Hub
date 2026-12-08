@@ -16,6 +16,7 @@ import {
   buildDiamondArenaFirstTwentyHref,
   prepareClubArenaGraduationHandoff,
 } from '../../../lib/academy/graduationHandoff.mjs';
+import Course2EntryCard from './Course2EntryCard';
 
 const DEFAULT_ROADMAPS = {
   live_cash: {
@@ -209,6 +210,7 @@ export default function PostGraduationRoadmapCard({
   goalTrack = 'live_cash',
   isGraduated = false,
   certificate = null,
+  course2 = null,
 }) {
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
@@ -354,6 +356,9 @@ export default function PostGraduationRoadmapCard({
           )}
         </div>
       </div>
+
+      {/* Days 31-60 are taught as real lessons in Course 2; the weekly drills below support it. */}
+      <Course2EntryCard graduated={Boolean(course2?.graduated ?? isGraduated)} summary={course2} compact />
 
       <div
         style={{

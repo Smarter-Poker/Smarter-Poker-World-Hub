@@ -414,6 +414,7 @@ export default function LessonCanvas({
   onRequestPrevLesson,
   hasNextLesson = false,
   hasPrevLesson = false,
+  progressEndpoint,
 }) {
   const completionAction = firstTableAction || courseAction;
   const haptic = useHaptics();
@@ -424,6 +425,7 @@ export default function LessonCanvas({
   const progress = useLessonReaderProgress({
     lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
     readerUserId, readerAccountPending, readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+    ...(progressEndpoint ? { endpoint: progressEndpoint } : {}),
   });
   const { pageNumber } = progress;
   const visibleLessonId = lesson?.id;

@@ -31,7 +31,10 @@ import {
   summarizeAcademyLabRuns,
 } from '../../../../src/lib/academy/academyEngine.server.js';
 
-import { isCurriculumAttempt, markUnfinishedAwards, recordBestAttempt, loadCurriculumScores, loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import {
+  isCourse2Attempt, isCourse2LessonId, isCourse2MilestoneKey, summarizeCourse2Rows,
+  isCurriculumAttempt, markUnfinishedAwards, recordBestAttempt, loadCurriculumScores, loadReaderEnrollment,
+} from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 import { collectAssessmentResults, summarizeAssessments } from '../../../../src/lib/academy/assessmentSummary.mjs';
 import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
@@ -121,7 +124,15 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   if (allVaultRes.error) throw allVaultRes.error;
   if (labRunsRes.error && labRunsRes.error.code !== '42P01') throw labRunsRes.error;
 
-  const lessonRows = lessonsRes.data || [];
+  // Course 2 (Days 31-60) shares these tables under its own ids. Its rows are
+  // summarized separately so Course 1's 100-lesson counts, scores and Diamond
+  // ladder never include them.
+  const allLessonRows = lessonsRes.data || [];
+  const course2 = summarizeCourse2Rows({
+    lessonRows: allLessonRows, attempts: coreAttemptsRes.data || [], milestones: milestonesRes.data || [], enrollment,
+  });
+  const lessonRows = allLessonRows.filter((r) => !isCourse2LessonId(r.lesson_id));
+  const milestoneRows = (milestonesRes.data || []).filter((r) => !isCourse2MilestoneKey(r.milestone_key));
   const completedLessonIds = new Set(
     lessonRows.filter((r) => r.status === 'completed').map((r) => r.lesson_id)
   );
@@ -154,8 +165,8 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   }
 
   // Merge non-warmup core attempts (never evicted by warmup volume) with recent attempts
-  const coreAttempts = coreAttemptsRes.data || [];
-  const recentAttemptsAll = recentAttemptsRes.data || [];
+  const coreAttempts = (coreAttemptsRes.data || []).filter((row) => !isCourse2Attempt(row));
+  const recentAttemptsAll = (recentAttemptsRes.data || []).filter((row) => !isCourse2Attempt(row));
   const bestScoresByTarget = {};
   for (const row of [...coreAttempts, ...recentAttemptsAll]) {
     if (/^(course-|phase-|capstone$)/.test(row.target_id) && !isCurriculumAttempt(row)) continue;
@@ -163,14 +174,14 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   }
 
   const assessmentResults = {};
-  if (coreAttempts.length === 500) {
+  if ((coreAttemptsRes.data || []).length === 500) {
     // Unlimited retakes must never replace an older passing mark with a newer
     // failing score, or lose the original date and number of correct answers.
     Object.assign(bestScoresByTarget, await loadCurriculumScores(supabase, userId, { passedOnly: false, assessmentResults }));
   } else {
     for (const row of coreAttempts) collectAssessmentResults(assessmentResults, row);
   }
-  markUnfinishedAwards(bestScoresByTarget, enrollment, milestonesRes.data || []);
+  markUnfinishedAwards(bestScoresByTarget, enrollment, milestoneRows);
   const pillars = computeFivePillarReadiness({ completedLessonIds, bestScoresByTarget });
   const nextLesson = computeNextRecommendedLesson({
     completedLessonIds,
@@ -178,7 +189,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   });
   const labSummary = summarizeAcademyLabRuns(
     labRunsRes.data || [],
-    milestonesRes.data || [],
+    milestoneRows,
     snapshotNow
   );
   const allVaultRows = allVaultRes.data || [];
@@ -247,12 +258,13 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       gradedAt: row.graded_at,
     })),
     pillars,
-    milestones: milestonesRes.data || [],
+    milestones: milestoneRows,
     dueReviews: dueReviewRes.data || [],
     recentStudy: recentStudyScopes(lessonRows.map((r) => ({ ...r, user_id: userId }))).get(userId) || null,
     labSummary,
     beginnerLeakRadar,
     days31To60Roadmap,
+    course2,
     nextLesson,
   };
 }
