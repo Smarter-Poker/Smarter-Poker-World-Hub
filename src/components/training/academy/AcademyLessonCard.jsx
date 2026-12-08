@@ -41,8 +41,10 @@ export default function AcademyLessonCard({
       onLoadCapture={event => { if (event.target.tagName === 'IMG') setLoadedFace(face); }}
       onErrorCapture={() => setLoadedFace('')}
       style={{ opacity: dimmed ? 0.5 : 1 }}>
-      <TableCard card={value + suit} deckStyle={resolvedDeckStyle}
-        style={{ width, height: width * 1.4, outline: highlighted ? '2px solid var(--sd-ice)' : undefined }} />
+      <span aria-hidden="true" style={{ display: 'contents' }}>
+        <TableCard card={value + suit} deckStyle={resolvedDeckStyle}
+          style={{ width, height: width * 1.4, outline: highlighted ? '2px solid var(--sd-ice)' : undefined }} />
+      </span>
       {resolvedDeckStyle !== 'colorblind' && loadedFace !== face &&
         <span className={styles.face} aria-hidden="true">
           <span>{value === 'T' ? '10' : value}</span><b>{symbols[suit]}</b>

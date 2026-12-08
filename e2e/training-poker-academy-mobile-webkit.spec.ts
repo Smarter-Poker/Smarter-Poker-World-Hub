@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
@@ -80,10 +81,10 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     await expect(next).toBeInViewport();
     await expect(pager.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
-    await pager.getByRole('button', { name: 'Next' }).tap();
+    await advanceGuestCheckpoint(next, 'tap');
     await expect(title).toHaveText(/reading card ranks/i);
     await expect(reader.locator('[data-foundation="ranks"]').getByRole('img')).toHaveCount(13);
-    await next.tap();
+    await advanceGuestCheckpoint(next, 'tap');
     await expect(title).toHaveText(/the four suits/i);
     const suits = reader.getByRole('img', { name: /^queen of/i });
     await expect(suits).toHaveCount(4);

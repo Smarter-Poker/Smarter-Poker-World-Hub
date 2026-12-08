@@ -8,6 +8,7 @@ import { getAssessmentQuestions } from '../src/content/academy/questionBank.serv
 import { gradeAssessment, sanitizeQuestionForClient } from '../src/lib/academy/academyEngine.server.js';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
+import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
@@ -66,24 +67,27 @@ async function chooseOutlineLesson(page: Page, index: number) {
   await expect(menu).not.toBeVisible();
 }
 
-async function advanceLessonToPractice(page: Page) {
+const clickNext = (page: Page) => nextPage(page).click();
+const clickGuestNext = (page: Page) => advanceGuestCheckpoint(nextPage(page));
+
+async function advanceLessonToPractice(page: Page, advance = clickNext) {
   await expect(screen(page, 'teaching')).toBeVisible();
   const topic = lessonReader(page).locator('[data-reader-screen]');
   while (await topic.getAttribute('data-reader-screen') === 'teaching') {
     const pageNumber = Number(await topic.getAttribute('data-reader-page'));
-    await nextPage(page).click();
+    await advance(page);
     await expect(topic).toHaveAttribute('data-reader-page', String(pageNumber + 1));
   }
   await expect(screen(page, 'practice')).toBeVisible();
 }
 
-async function advanceLessonToCheck(page: Page) {
-  await advanceLessonToPractice(page);
+async function advanceLessonToCheck(page: Page, advance = clickNext) {
+  await advanceLessonToPractice(page, advance);
   const practice = screen(page, 'practice');
   const lessonId = new URL(page.url()).searchParams.get('lesson')!;
   const item = getTransferExample(lessonId);
   await practice.locator(`button[data-option-id="${item.answerIndex}"]`).click();
-  await nextPage(page).click();
+  await advance(page);
   await expect(screen(page, 'check')).toBeVisible();
 }
 
@@ -645,7 +649,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(menu.locator('#course-aeo-summary')).toBeVisible();
     await menu.getByRole('button', { name: 'Close Course Menu' }).click();
 
-    await nextPage(page).click();
+    await clickGuestNext(page);
     await expect(title).toHaveText('Reading Card Ranks', { ignoreCase: true });
     await expect(screen(page, 'teaching').getByRole('figure', { name: 'Illustrated card example' }).getByRole('img')).toHaveCount(13);
     await expect(page).toHaveURL(/[?&]step=2(?:&|$)/);
@@ -654,8 +658,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await previousPage(page).click();
     await expect(title).toHaveText('Meet The Cards');
     await expect(previousPage(page)).toBeDisabled();
-    await nextPage(page).click();
-    await nextPage(page).click();
+    await clickGuestNext(page);
+    await clickGuestNext(page);
     await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
     await expect(screen(page, 'teaching').getByRole('img', { name: /^queen of /i })).toHaveCount(4);
     await previousPage(page).click();
@@ -1616,7 +1620,7 @@ test.describe('First table touch path', () => {
     await gotoReady(page, BASE + first + '&step=99');
     await expect(page).toHaveURL(BASE + first);
     await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/meet the cards/i);
-    await nextPage(page).tap();
+    await advanceGuestCheckpoint(nextPage(page), 'tap');
     await expect(page).toHaveURL(/step=2/);
     await gotoReady(page, BASE + first + '&step=last');
     await expect(page).toHaveURL(BASE + first + '&step=2');
@@ -1715,10 +1719,10 @@ test('a guest opening a graded quiz can start a playable preview on a phone', as
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.setViewportSize({ width: 360, height: 780 });
-  await advanceLessonToPractice(page);
+  await advanceLessonToPractice(page, clickGuestNext);
   await expect(screen(page, 'practice')).toContainText(/which two cards make the pair/i);
   await screen(page, 'practice').getByRole('button', { name: /^the two queens$/i }).click();
-  await nextPage(page).click();
+  await clickGuestNext(page);
   await expect(nextPage(page)).toBeDisabled();
 });
 
@@ -1835,7 +1839,7 @@ test('a guest continues through both opening lessons and can resume sign-in from
   const credits = () => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_guest_progress_v1') || '{}').previewedLessons || []);
   expect(await credits()).toEqual([]);
   for (const [i, id] of ['lesson-1-1-1', 'lesson-1-1-2'].entries()) {
-    await advanceLessonToCheck(page);
+    await advanceLessonToCheck(page, clickGuestNext);
     const finish = nextPage(page);
     await expect(finish).toBeDisabled();
     const options = checkChoices(page);
@@ -1843,7 +1847,7 @@ test('a guest continues through both opening lessons and can resume sign-in from
     await options.nth((question.answerIndex + 1) % question.options.length).click();
     await expect(finish).toBeDisabled();
     await options.nth(question.answerIndex).click();
-    await finish.click();
+    await advanceGuestCheckpoint(finish);
     if (i === 0) {
       await expect(page).toHaveURL(/lesson=lesson-1-1-2$/);
       expect(await credits()).toEqual(['lesson-1-1-1']);
@@ -1874,7 +1878,7 @@ test('entering Poker Academy clears the global signup prompt already showing on 
   await expect(page.getByTestId('engaged-conversion-prompt')).toHaveCount(0);
   await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
   await page.getByRole('link', { name: 'Start My First Lesson' }).click();
-  await nextPage(page).click();
+  await clickGuestNext(page);
   await expect(screen(page, 'teaching').getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
 });
 

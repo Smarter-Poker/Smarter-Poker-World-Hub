@@ -43,6 +43,7 @@ on:
       - '__tests__/*academy*.test.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
       - '__tests__/training-components-smarterdesign-palette.law.test.mjs'
+      - 'e2e/fixtures/academyGuestCheckpoint.ts'
       - 'e2e/training-poker-academy.spec.ts'
       - 'e2e/training-poker-academy-mobile-webkit.spec.ts'
       - 'e2e/012-academy-home-first-step.spec.ts'
