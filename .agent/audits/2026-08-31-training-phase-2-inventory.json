@@ -19,13 +19,13 @@
     "persistenceFiles": 148,
     "realtimeFiles": 8,
     "tests": 289,
-    "markerCandidates": 501,
+    "markerCandidates": 499,
     "possibleUnwiredFunctions": 875,
     "routeStateCells": 816,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
     "ctaWiringGaps": 0,
-    "markerPhaseReview": 2,
+    "markerPhaseReview": 0,
     "markerDocumentedFollowUp": 0,
     "functionPhaseReview": 0
   },
@@ -87528,24 +87528,7 @@
       },
       "functions": [],
       "possibleUnwiredFunctions": [],
-      "markers": [
-        {
-          "kind": "MOCK",
-          "line": 874,
-          "excerpt": "'Players have a saying: “Don’t tap the glass.” Tapping on an aquarium scares the fish, and lecturing a casual player scares them away from the game. Never criticize, mock or coach another player at the table, especially right after they get",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
-        },
-        {
-          "kind": "MOCK",
-          "line": 896,
-          "excerpt": "'“Don’t tap the glass”: never lecture, mock or coach other players at the table.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
-        }
-      ]
+      "markers": []
     },
     {
       "file": "src/content/academy/phases/phase3.js",
@@ -195192,24 +195175,6 @@
         "rationale": "Runtime resilience path certified for visibility, determinism, observability, and silent-downgrade testing."
       },
       {
-        "file": "src/content/academy/phases/phase2.js",
-        "kind": "MOCK",
-        "line": 874,
-        "excerpt": "'Players have a saying: “Don’t tap the glass.” Tapping on an aquarium scares the fish, and lecturing a casual player scares them away from the game. Never criticize, mock or coach another player at the table, especially right after they get",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
-      },
-      {
-        "file": "src/content/academy/phases/phase2.js",
-        "kind": "MOCK",
-        "line": 896,
-        "excerpt": "'“Don’t tap the glass”: never lecture, mock or coach other players at the table.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
-      },
-      {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "kind": "FALLBACK",
         "line": 58,
@@ -214659,24 +214624,6 @@
         "review": "accepted",
         "certifiedPhase": 15,
         "rationale": "Runtime resilience path certified for visibility, determinism, observability, and silent-downgrade testing."
-      },
-      {
-        "file": "src/content/academy/phases/phase2.js",
-        "kind": "MOCK",
-        "line": 874,
-        "excerpt": "'Players have a saying: “Don’t tap the glass.” Tapping on an aquarium scares the fish, and lecturing a casual player scares them away from the game. Never criticize, mock or coach another player at the table, especially right after they get",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
-      },
-      {
-        "file": "src/content/academy/phases/phase2.js",
-        "kind": "MOCK",
-        "line": 896,
-        "excerpt": "'“Don’t tap the glass”: never lecture, mock or coach other players at the table.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
       },
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",

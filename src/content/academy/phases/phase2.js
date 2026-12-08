@@ -871,7 +871,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Be kind to every player',
         paragraphs: [
-          'Players have a saying: “Don’t tap the glass.” Tapping on an aquarium scares the fish, and lecturing a casual player scares them away from the game. Never criticize, mock or coach another player at the table, especially right after they get lucky and beat you.',
+          'Players have a saying: “Don’t tap the glass.” Tapping on an aquarium scares the fish, and lecturing a casual player scares them away from the game. Never criticize, tease or coach another player at the table, especially right after they get lucky and beat you.',
           'Poker should be fun for everyone. If a casual player makes a loose call and hits a lucky river card, smile, say “nice hand” and move on. Scolding them makes the whole table unpleasant and may drive them out of the game.',
         ],
         bullets: [
@@ -893,7 +893,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      '“Don’t tap the glass”: never lecture, mock or coach other players at the table.',
+      '“Don’t tap the glass”: never lecture, tease or coach other players at the table.',
       'Follow the action so easy folds are quick, and keep your phone away while you are in a hand.',
       'In many US cardrooms, winners customarily tip the dealer a small chip. Customs vary, and tipping is your choice.',
     ],
