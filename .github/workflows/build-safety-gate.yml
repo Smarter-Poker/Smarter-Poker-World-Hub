@@ -310,6 +310,7 @@ jobs:
           __tests__/messenger-dock-bounded-load.test.mjs
           __tests__/messenger-feed-bounded-load.test.mjs
           __tests__/messenger-request-volume.test.mjs
+          __tests__/useUnreadCount-waitlist-recovery.test.mjs
           __tests__/messenger-large-inbox-fixture.test.mjs
           __tests__/messenger-live-reopen.test.mjs
           __tests__/messenger-read-retry.test.mjs
