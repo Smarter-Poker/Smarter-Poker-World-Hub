@@ -32,7 +32,7 @@ const LAB_REMEDIAL_MAP = Object.freeze({
   'table-flow': {
     title: 'Action Order And Street Flow Hesitation',
     habit: 'You Are Losing Track Of Clockwise Preflop Versus Postflop Action Order.',
-    lessonId: 'lesson-1-3-2',
+    lessonId: 'lesson-1-4-2',
   },
   'position-radar': {
     title: 'Positional Awareness Leak',
@@ -42,7 +42,7 @@ const LAB_REMEDIAL_MAP = Object.freeze({
   'chip-stack-speed': {
     title: 'Stack Depth And Big-Blind Sizing Drift',
     habit: 'You Are Counting Raw Chips Instead Of Anchoring Decisions To Effective Big Blinds.',
-    lessonId: 'lesson-1-1-3',
+    lessonId: 'lesson-1-3-1',
   },
   'lingo-decoder': {
     title: 'Table Vocabulary Gaps',
@@ -72,12 +72,12 @@ const LAB_REMEDIAL_MAP = Object.freeze({
   'felt-lab': {
     title: 'Multi-Street Felt Lab Decision Leak',
     habit: 'Your Turn And River Decisions Are Drifting Away From Your Flop Plan.',
-    lessonId: 'lesson-4-3-1',
+    lessonId: 'lesson-4-4-1',
   },
   'plo-variant-trap': {
     title: 'PLO Exactly-Two Card Rule Trap',
     habit: 'You Are Evaluating Omaha Hands Using Holdem Single-Card Flush Or Board-Trips Shortcuts.',
-    lessonId: 'lesson-5-4-5',
+    lessonId: 'lesson-2-4-1',
   },
   'villain-story': {
     title: 'Opponent Line-Reading Blind Spot',

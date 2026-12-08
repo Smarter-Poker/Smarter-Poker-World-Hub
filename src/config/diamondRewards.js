@@ -371,6 +371,38 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/grade after verified >=85% pass on capstone exam.',
   },
 
+  academy_course_complete: {
+    key: 'academy_course_complete',
+    label: 'Poker Academy Course Quiz Passed',
+    description: 'Pass a Zero-to-Hero Poker Academy course quiz for the first time. Each of the 20 courses pays once.',
+    diamonds: 5,
+    maxPerDay: 20,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BookOpenCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified >=80% course quiz pass; the reference academy_course_complete:<course>:<user> pays each course once.',
+  },
+
+  academy_perfect_score: {
+    key: 'academy_perfect_score',
+    label: 'Poker Academy Perfect Exam',
+    description: 'Answer every question correctly on a Poker Academy phase exam or the graduation capstone. Each exam pays once.',
+    diamonds: 10,
+    maxPerDay: 6,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BadgeCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified 100% phase exam or capstone; the reference academy_perfect_score:<exam>:<user> pays each exam once.',
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────────────────────────────────────

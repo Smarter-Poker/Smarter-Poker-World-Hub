@@ -1,8 +1,8 @@
 /**
  * Google Video SEO (VideoObject JSON-LD & Video Sitemap) builders for Poker Academy clips.
  *
- * Aggregates all 52 Club Arena instructional clips from lessonVideos.json (27)
- * and academyBonusVideos.json (25), honoring NEXT_PUBLIC_ACADEMY_CLIPS_CDN_URL
+ * Aggregates all 52 Club Arena instructional clips from lessonVideos.json (26)
+ * and academyBonusVideos.json (26), honoring NEXT_PUBLIC_ACADEMY_CLIPS_CDN_URL
  * when configured and defaulting to /academy/clips on the given origin.
  */
 
@@ -170,7 +170,7 @@ export function listAllAcademyClips(origin = DEFAULT_ORIGIN) {
 
 /**
  * Build an ItemList JSON-LD schema containing VideoObject entries for all 52
- * Poker Academy clips (27 lesson clips + 25 bonus clips).
+ * Poker Academy clips (26 lesson clips + 26 bonus clips).
  * Defaults to compactTranscript=true on the 52-clip hub list to cut /hub/poker-academy
  * initial SSR HTML size roughly in half while keeping full verbatim transcripts on
  * every individual course page and Markdown mirror.

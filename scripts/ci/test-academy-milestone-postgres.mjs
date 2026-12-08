@@ -35,7 +35,8 @@ try {
     CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULL::uuid$$;
     INSERT INTO auth.users VALUES ('${user}'), ('${other}');`);
-  for (const name of ['20261201120000_training_poker_academy_tables', '20261207222720_academy_atomic_milestone_shield']) {
+  for (const name of ['20261201120000_training_poker_academy_tables', '20261207222720_academy_atomic_milestone_shield',
+    '20261208213000_academy_bonus_reward_milestones']) {
     run('psql', [...psql, '-f', path.join('supabase/migrations', name + '.sql')]);
   }
   const signature = 'public.record_academy_pass_milestone(uuid,uuid,text,text,integer,text)';
@@ -63,7 +64,26 @@ try {
     VALUES ('${last}', '${other}','capstone','capstone',20,20,100,true);`);
   assert.equal(query(award(other, 'academy_zero_to_hero_graduate').replace(attempt, last)), 't');
   assert.equal(query(`SELECT streak_shields FROM public.academy_enrollments WHERE user_id='${other}'`), '5');
-  process.stdout.write('Academy milestone rollback, repeat, concurrent insert, owner, permissions, award receipt and five-shield cap passed.\n');
+  // Bonus reward receipts: a course quiz pass and a perfect exam, once each,
+  // only for the matching attempt, and never through the client roles.
+  const bonusSig = 'public.record_academy_reward_milestone(uuid,uuid,text,text,integer,text)';
+  assert.equal(query(`SELECT has_function_privilege('authenticated','${bonusSig}','execute'),
+    has_function_privilege('service_role','${bonusSig}','execute');`), 'f|t');
+  const quiz = '00000000-0000-4000-8000-000000000005';
+  query(`INSERT INTO public.academy_assessment_attempts
+    (id,user_id,assessment_type,target_id,correct_count,total_count,score_pct,passed)
+    VALUES ('${quiz}','${user}','course_quiz','course-1-1',8,10,80,true);`);
+  const bonus = (attemptId, key, badge, userId = user) =>
+    `SET ROLE service_role; SELECT public.record_academy_reward_milestone('${userId}','${attemptId}','${key}','${badge}',5,'fixture');`;
+  assert.throws(() => query(bonus(quiz, 'academy_course_complete:course-1-2', 'course-complete')), /qualifying attempt/);
+  assert.throws(() => query(bonus(quiz, 'academy_course_complete:course-1-1', 'course-complete', other)), /qualifying attempt/);
+  assert.equal(query(bonus(quiz, 'academy_course_complete:course-1-1', 'course-complete')), 't');
+  assert.equal(query(bonus(quiz, 'academy_course_complete:course-1-1', 'course-complete')), 'f');
+  assert.throws(() => query(bonus(attempt, 'academy_perfect_score:phase-1', 'perfect-score')), /qualifying attempt/,
+    'an 8 of 10 exam pass is not perfect');
+  assert.equal(query(bonus(last, 'academy_perfect_score:capstone', 'perfect-score', other)), 't');
+  assert.equal(query(`SELECT streak_shields FROM public.academy_enrollments WHERE user_id='${other}'`), '5');
+  process.stdout.write('Academy milestone rollback, repeat, concurrent insert, owner, permissions, award receipt, five-shield cap and bonus reward receipts passed.\n');
 } finally {
   if (started) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop']);
   rmSync(dir, { recursive: true, force: true });

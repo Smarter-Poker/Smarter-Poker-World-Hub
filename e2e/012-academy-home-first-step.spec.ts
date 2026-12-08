@@ -43,9 +43,9 @@ test('a fresh phone opens each Academy destination without starting a lesson', a
   expect(await guides.first().locator('img').evaluate(image => image.getBoundingClientRect().width)).toBeGreaterThanOrEqual(70);
   expect(await guides.first().locator('strong').evaluate(title => parseFloat(getComputedStyle(title).fontSize))).toBeGreaterThanOrEqual(18);
   await library.getByRole('button', { name: /Lesson Examples/i }).click();
-  await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(27);
+  await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(26);
   await library.getByRole('button', { name: /On-Demand Guides/i }).click();
-  await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(25);
+  await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(26);
   await library.getByRole('button', { name: /Watch Club Arena Guide/i }).first().click();
   await expect(library.locator('video')).toBeVisible();
   await nav.getByRole('link', { name: 'My Study' }).click();

@@ -94,6 +94,7 @@ import desk from '../../../../src/components/training/academy/AcademyCourseDesk.
 import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
+import AcademyDiamondRewardsCard from '../../../../src/components/training/academy/AcademyDiamondRewardsCard';
 import AcademySeoGeoAeoSection from '../../../../src/components/training/academy/AcademySeoGeoAeoSection';
 
 const AcademyHeroInstantHook = dynamic(
@@ -419,7 +420,7 @@ const PHASE_OUTCOMES = [
   'Understand table talk and know what to do when it is your turn.',
   'Choose starting hands and compare the price of a call with your chance of improving.',
   'Use the shared cards to decide when to check, bet, call, or fold.',
-  'Read common betting patterns and plan a practice session.',
+  'Read your opponents, manage your budget and play your first real session.',
 ];
 
 const PREVIEW_LESSON_COUNT = ALL_LESSONS.filter(lesson => lesson.previewFree).length;
@@ -2350,6 +2351,11 @@ function AcademyForReader({
                 )}
               </div>
             </div>
+
+            {/* Every Academy Diamond reward, in course order, with the learner's earned total */}
+            <AcademyWidgetErrorBoundary label="Academy Diamond Rewards">
+              <AcademyDiamondRewardsCard milestones={progress?.milestones || []} signedIn={Boolean(authUser?.id)} />
+            </AcademyWidgetErrorBoundary>
 
             {/* Day 30 Capstone Card */}
             <div

@@ -135,9 +135,9 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
 const openingPracticeAnswers = {
   'lesson-1-1-1': ['Its rank', 'Hearts', 'The two fours'],
   'lesson-1-1-2': ['You collect it now', 'They compare their best five cards'],
-  'lesson-1-1-3': ['75 chips', '20 big blinds'],
-  'lesson-1-1-4': ['A tournament', 'A cash game'],
-  'lesson-1-1-5': ['100 chips', '110 chips'],
+  'lesson-1-3-1': ['75 chips', '20 big blinds'],
+  'lesson-1-3-5': ['A tournament', 'A cash game'],
+  'lesson-1-3-2': ['100 chips', '110 chips'],
 };
 
 async function exerciseOpeningPractice(widget, answers) {
