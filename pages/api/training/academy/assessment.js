@@ -14,6 +14,11 @@
  *   Every returned question passes through sanitizeQuestionForClient() which
  *   strips `correctOptionId` and `explanation` so the browser can never inspect
  *   or forge grading answers.
+ *
+ * LANGUAGE: lang=es returns the Spanish prompt and option labels (by option
+ *   id) from src/content/academy/es/questions.phaseN.es.mjs, laid over the
+ *   sanitized English question. Nothing is added: no caption, explanation or
+ *   answer key. Grading stays by question id, versionId and option id.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -40,6 +45,12 @@ import {
 } from '../../../../src/lib/academy/academyEngine.server';
 
 import { loadReaderOrder, outOfOrder, testOutEligibility } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+
+// The Spanish question text is loaded only for a lang=es request.
+function loadCourseLanguageKit(deps) {
+  return deps.courseLanguageKit ? Promise.resolve(deps.courseLanguageKit)
+    : import('../../../../src/content/academy/es/assessmentLanguage.mjs');
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -86,6 +97,18 @@ export function createAcademyAssessmentHandler(deps = {}) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
+    const rawLang = Array.isArray(req.query.lang) ? req.query.lang[0] : req.query.lang;
+    const lang = typeof rawLang === 'string' && rawLang.trim().toLowerCase() === 'es' ? 'es' : 'en';
+    const learnerQuestions = async (questions) => {
+      const sanitized = questions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean);
+      if (lang !== 'es') return sanitized;
+      try {
+        const kit = await loadCourseLanguageKit(deps);
+        return kit.localizeSanitizedQuestions(sanitized, lang, await kit.loadSpanishQuestions());
+      } catch {
+        return sanitized; // Spanish text unavailable: the learner reads English.
+      }
+    };
     const type = String(req.query.type || '').trim();
     const rawTargetId = String(req.query.targetId || '').trim();
     const targetId = type === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
@@ -163,7 +186,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
         totalQuestions: deliveredWarmup.length,
         shuffled: false,
       bankVersion: ACADEMY_QUESTION_BANK_VERSION,
-        questions: deliveredWarmup.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
+        lang,
+        questions: await learnerQuestions(deliveredWarmup),
       });
     }
 
@@ -220,7 +244,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
       totalQuestions: rawQuestions.length,
       shuffled: false,
       bankVersion: ACADEMY_QUESTION_BANK_VERSION,
-      questions: rawQuestions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
+      lang,
+      questions: await learnerQuestions(rawQuestions),
     });
   } catch (error) {
     try {

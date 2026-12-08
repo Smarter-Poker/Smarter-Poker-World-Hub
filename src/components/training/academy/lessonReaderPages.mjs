@@ -2,6 +2,8 @@ import { foundationPages } from '../../../content/academy/cardFoundations.mjs';
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
 import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
+import { overlayStrings } from '../../../content/academy/es/overlay.mjs';
+import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 
 // Table situations without an illustrated board use the actual decision or
 // sequence from the authored worked example. Keyed by lesson topic.
@@ -36,22 +38,52 @@ function illustrations(section) {
     .map(key => ({ [key]: section[key] }));
 }
 
-function pagesForSection(section) {
-  const text = [
+const PAGE_TEXT_LIMIT = 280;
+
+function sectionBlocks(section) {
+  return [
     ...(section.paragraphs || []).map(value => ({ type: 'paragraph', text: value })),
     ...(section.bullets || []).map(value => ({ type: 'bullet', text: value })),
   ];
-  const topics = [];
+}
+
+// How many authored blocks each page of a section holds. Measured on the
+// English text, which is the reader authority on the server
+// (readerCheckpoint.server.mjs): a translated lesson reuses this layout so it
+// has the same pages, and the same question pages, in the same order.
+export function sectionPageLayout(section) {
+  const layout = [];
   let size = 0;
-  for (const block of text) {
+  for (const block of sectionBlocks(section)) {
     // Preserve authored paragraphs and individual list items. Combine adjacent
     // small passages while keeping each phone screen readable.
-    if (!topics.length || size + block.text.length > 280 || topics.at(-1).blocks.length >= 3) {
-      topics.push({ kind: 'teaching', title: section.heading, blocks: [] });
+    if (!layout.length || size + block.text.length > PAGE_TEXT_LIMIT || layout.at(-1) >= 3) {
+      layout.push(0);
       size = 0;
     }
-    topics.at(-1).blocks.push(block);
+    layout[layout.length - 1] += 1;
     size += block.text.length;
+  }
+  return layout;
+}
+
+export function lessonReaderLayout(lesson) {
+  return (lesson?.sections || []).map(sectionPageLayout);
+}
+
+function usableLayout(layout, blockCount) {
+  return Array.isArray(layout) && layout.every(n => Number.isInteger(n) && n > 0) &&
+    layout.reduce((sum, n) => sum + n, 0) === blockCount;
+}
+
+function pagesForSection(section, layout, ui) {
+  const text = sectionBlocks(section);
+  const counts = usableLayout(layout, text.length) ? layout : sectionPageLayout(section);
+  const topics = [];
+  let next = 0;
+  for (const count of counts) {
+    topics.push({ kind: 'teaching', title: section.heading, blocks: text.slice(next, next + count) });
+    next += count;
   }
   const visuals = illustrations(section);
   for (const [index, visual] of visuals.entries()) {
@@ -67,26 +99,47 @@ function pagesForSection(section) {
   if (topics.length > 1) {
     for (const [index, topic] of topics.entries()) {
       const opening = topic.blocks[0]?.text.match(/^([^:]{3,65}):\s/)?.[1];
-      topic.topicHeading = opening || `${section.heading} · ${index + 1} Of ${topics.length}`;
+      topic.topicHeading = opening || ui.pageOf(section.heading, index + 1, topics.length);
     }
   }
   return topics;
+}
+
+// The opening page illustration, with the Spanish reader extras applied when
+// the lesson carries them (es/readerExtras.es.mjs). Cards and seats stay.
+function openingIllustration(lesson, topic) {
+  const base = introIllustration(lesson.id) ||
+    { situation: topic && Object.hasOwn(tableSituations, topic) ? tableSituations[topic] : undefined };
+  const extras = lesson.reader;
+  if (!extras) return base;
+  const out = { ...base };
+  if (out.cards && typeof extras.introCaption === 'string' && extras.introCaption.trim()) {
+    out.cards = { ...out.cards, caption: extras.introCaption };
+  }
+  if (out.situation && Array.isArray(extras.situation)) out.situation = overlayStrings(out.situation, extras.situation);
+  if (out.tableHighlight && extras.introTableHighlight) {
+    out.tableHighlight = overlayStrings(out.tableHighlight, extras.introTableHighlight, 'tableHighlight');
+  }
+  return out;
 }
 
 export function buildLessonReaderPages(lesson) {
   if (!lesson) return [];
   const sections = lesson.sections || [];
   const topic = topicForLessonId(lesson.id);
-  const pages = topic === 'meet-the-cards' ? foundationPages.map(topic => ({
+  const ui = academyUi(lesson.lang);
+  const foundations = lesson.reader?.foundationPages
+    ? overlayStrings(foundationPages, lesson.reader.foundationPages) : foundationPages;
+  const pages = topic === 'meet-the-cards' ? foundations.map(topic => ({
     kind: 'teaching', id: topic.id, title: topic.title, copy: topic.body,
     examples: topic.examples, videoId: topic.videoId,
   })) : [
     {
       kind: 'teaching', title: lesson.headline, copy: lesson.summary,
-      ...(introIllustration(lesson.id) || { situation: topic && Object.hasOwn(tableSituations, topic) ? tableSituations[topic] : undefined }),
+      ...openingIllustration(lesson, topic),
     },
-    ...sections.flatMap(pagesForSection),
-    ...(lesson.workedExample ? [{ kind: 'teaching', title: 'At the Table', copy: lesson.workedExample }] : []),
+    ...sections.flatMap((section, index) => pagesForSection(section, lesson.readerLayout?.[index], ui)),
+    ...(lesson.workedExample ? [{ kind: 'teaching', title: ui.atTheTable, copy: lesson.workedExample }] : []),
   ];
   const practice = lesson.transferExample;
   if (practice) pages.push({
@@ -106,29 +159,28 @@ export function resolveLessonReaderPage(raw, count) {
   return Number.isSafeInteger(number) ? Math.max(1, Math.min(count, number)) : 1;
 }
 
-const seatNames = { BTN: 'button', SB: 'small blind', BB: 'big blind', CO: 'cutoff', UTG: 'under the gun',
-  'UTG+1': 'one seat after under the gun', 'UTG+2': 'two seats after under the gun', LJ: 'lojack', HJ: 'hijack', MP: 'middle position' };
 const sayCard = code => cardAccessibleName(code);
 
-export function readerPageNarration(page) {
+export function readerPageNarration(page, lang = 'en') {
+  const ui = academyUi(lang);
   const parts = [page.topicHeading || page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
   for (const example of page.examples || []) {
     parts.push(example.label, example.cards.map(sayCard).join(', '), example.note);
   }
-  const groups = Array.isArray(page.cards) ? [['Cards shown', page.cards]]
-    : [['Your cards', page.cards?.hero], ['Shared cards', page.cards?.board], ['Opponent’s cards', page.cards?.villain]];
+  const groups = Array.isArray(page.cards) ? [[ui.cardsShown, page.cards]]
+    : [[ui.yourCards, page.cards?.hero], [ui.sharedCards, page.cards?.board], [ui.opponentCards, page.cards?.villain]];
   for (const [label, cards] of groups) {
     if (cards?.length) parts.push(label + ': ' + cards.map(sayCard).join(', '));
   }
   if (page.cards?.caption) parts.push(page.cards.caption);
   for (const chip of page.chips || []) {
-    parts.push([chip.label, chip.count == null ? 'denomination ' + chip.denomination : chip.count + ' chips worth ' + chip.denomination + ' each'].filter(Boolean).join(', '));
+    parts.push([chip.label, chip.count == null ? ui.chipDenomination(chip.denomination) : ui.chipCount(chip.count, chip.denomination)].filter(Boolean).join(', '));
   }
   if (page.situation) parts.push(...page.situation.flat());
   if (page.tableHighlight) {
     const { label, active, seats, note } = page.tableHighlight;
-    const highlighted = (active || seats || []).map(seat => seatNames[seat] || seat);
-    parts.push(label, highlighted.length ? 'Highlighted seats: ' + highlighted.join(' and ') : '', note);
+    const highlighted = (active || seats || []).map(seat => ui.seatNames[seat] || seat);
+    parts.push(label, highlighted.length ? ui.highlightedSeats + highlighted.join(lang === 'es' ? ' y ' : ' and ') : '', note);
   }
   if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result, page.mathBox.ruleOf4And2);
   if (page.question) parts.push(...page.question.options);

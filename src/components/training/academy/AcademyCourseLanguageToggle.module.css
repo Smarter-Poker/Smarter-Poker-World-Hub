@@ -1,0 +1,26 @@
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.icon { flex: none; color: #a8d6ef; }
+.choice {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 1px solid #567183;
+  border-radius: 6px;
+  background: transparent;
+  color: #d6e8f3;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.choice[aria-pressed='true'] {
+  border-color: #00d4ff;
+  background: #0b3346;
+  color: #ffffff;
+}
+.choice:focus-visible { outline: 2px solid #86daff; outline-offset: 2px; }

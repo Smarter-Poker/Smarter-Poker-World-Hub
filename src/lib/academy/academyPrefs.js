@@ -20,6 +20,26 @@ export const ACADEMY_LAST_VISITED_KEY = 'sp_academy_last_visited_v1';
 export const ACADEMY_PREFS_EVENT = 'sp-academy-prefs-changed';
 
 const VALID_LINGO_LANGS = ['en', 'es', 'pt'];
+// The course language is separate from the glossary language (lingoLang):
+// courseLang decides the language of lessons, practice and graded questions
+// (English or Spanish, the two the course is written in); lingoLang only
+// decides the glossary and cheat sheet language. Neither sets the other.
+export const VALID_COURSE_LANGS = Object.freeze(['en', 'es']);
+export const COURSE_LANG_QUERY_PARAM = 'lang';
+
+export function normalizeCourseLangPref(value) {
+  const lang = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return VALID_COURSE_LANGS.includes(lang) ? lang : null;
+}
+
+/**
+ * The course language for a view: an explicit ?lang=en|es wins for that view,
+ * then the saved preference, then English.
+ */
+export function resolveCourseLang(queryValue, prefs) {
+  const raw = Array.isArray(queryValue) ? queryValue[0] : queryValue;
+  return normalizeCourseLangPref(raw) || normalizeCourseLangPref(prefs?.courseLang) || 'en';
+}
 
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   fourColorDeck: true,
@@ -27,6 +47,7 @@ export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   fontSize: 'md', // 'sm' | 'md' | 'lg'
   soundMuted: false,
   lingoLang: 'en', // 'en' | 'es' | 'pt'
+  courseLang: 'en', // 'en' | 'es'
 });
 
 function getSafeBrowserStorage() {
@@ -200,12 +221,14 @@ export function loadAcademyPrefs() {
   const fontSize = ['sm', 'md', 'lg'].includes(raw.fontSize) ? raw.fontSize : 'md';
   const rawLang = typeof raw.lingoLang === 'string' ? raw.lingoLang.trim().toLowerCase() : 'en';
   const lingoLang = VALID_LINGO_LANGS.includes(rawLang) ? rawLang : 'en';
+  const courseLang = normalizeCourseLangPref(raw.courseLang) || 'en';
   return {
     fourColorDeck,
     colorBlindDeck,
     fontSize,
     soundMuted: Boolean(raw.soundMuted),
     lingoLang,
+    courseLang,
     ...(resolvedDeckUpdatedAt > 0 ? { deckStyleUpdatedAt: resolvedDeckUpdatedAt } : {}),
   };
 }
@@ -250,6 +273,7 @@ export function saveAcademyPrefs(patch = {}) {
       safePatch.soundMuted !== undefined ? Boolean(safePatch.soundMuted) : prev.soundMuted,
     lingoLang:
       patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : prev.lingoLang,
+    courseLang: normalizeCourseLangPref(safePatch.courseLang) || prev.courseLang,
     ...(nextDeckStyleUpdatedAt > 0 ? { deckStyleUpdatedAt: nextDeckStyleUpdatedAt } : {}),
   };
   safeSetItem(ACADEMY_PREFS_KEY, JSON.stringify(next));

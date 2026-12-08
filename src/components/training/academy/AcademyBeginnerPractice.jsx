@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import AcademyLessonCard from './AcademyLessonCard';
 import Chip from '../Chip';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
 import AcademyChoiceMark from './AcademyChoiceMark';
+import { overlayPractice } from '../../../content/academy/es/overlay.mjs';
+import { academyUi } from '../../../content/academy/es/readerUi.mjs';
+import { loadSpanishPractice } from '../../../content/academy/es/loadSpanish.mjs';
 
 // Practice sequences keyed by lesson topic (lessonRegistry.mjs). The list in
 // beginnerPracticeLessons.mjs names the same topics.
@@ -672,12 +675,26 @@ const PRACTICE = Object.freeze({
   },
 });
 
-export default function AcademyBeginnerPractice({ lessonId }) {
+// Spanish sequences (es/practice.phaseN.es.mjs) load only when the course
+// language is Spanish. Answers, cards, chips and order always come from the
+// English sequence above; a missing Spanish string reads in English.
+export default function AcademyBeginnerPractice({ lessonId, lang = 'en' }) {
   const topic = topicForLessonId(lessonId);
-  const lesson = topic && Object.hasOwn(PRACTICE, topic) ? PRACTICE[topic] : null;
+  const english = topic && Object.hasOwn(PRACTICE, topic) ? PRACTICE[topic] : null;
   const [roundIndex, setRoundIndex] = useState(0);
   const [selected, setSelected] = useState(null);
-  if (!lesson) return null;
+  const [spanish, setSpanish] = useState(null);
+  useEffect(() => {
+    if (lang !== 'es' || !english) return undefined;
+    let active = true;
+    loadSpanishPractice(topic)
+      .then(sequence => { if (active) setSpanish(sequence ? { topic, sequence } : null); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [lang, topic, english]);
+  if (!english) return null;
+  const ui = academyUi(lang);
+  const lesson = lang === 'es' && spanish?.topic === topic ? overlayPractice(english, spanish.sequence) : english;
 
   const round = lesson.rounds[roundIndex];
   const correct = selected === round.answer;
@@ -692,7 +709,8 @@ export default function AcademyBeginnerPractice({ lessonId }) {
   return (
     <section
       data-beginner-practice={lessonId}
-      aria-label={`Practice: ${lesson.title}`}
+      aria-label={ui.practiceLabel(lesson.title)}
+      lang={lesson === english ? 'en' : 'es'}
       style={{
         display: 'grid',
         gap: 14,
@@ -706,12 +724,12 @@ export default function AcademyBeginnerPractice({ lessonId }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <h3 style={{ margin: 0, color: '#f2f7ff', fontSize: 18 }}>{lesson.title}</h3>
         <span style={{ color: '#bdd0e2', fontSize: 13, whiteSpace: 'nowrap' }}>
-          Example {roundIndex + 1} Of {lesson.rounds.length}
+          {ui.exampleCounter(roundIndex + 1, lesson.rounds.length)}
         </span>
       </div>
       <p style={{ margin: 0, color: '#dbe7f0', fontSize: 16, lineHeight: 1.45 }}>{round.prompt}</p>
       {(round.cards || round.chips) && (
-        <div role="group" aria-label="Example" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 72 }}>
+        <div role="group" aria-label={ui.example} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 72 }}>
           {round.cards?.map((card, index) => (
             <AcademyLessonCard key={`${card.rank}${card.suit}-${index}`} rank={card.rank} suit={card.suit} size="medium" />
           ))}
@@ -723,12 +741,12 @@ export default function AcademyBeginnerPractice({ lessonId }) {
           ))}
         </div>
       )}
-      <div role="group" aria-label="Choose one answer" style={{ display: 'grid', gap: 8 }}>
+      <div role="group" aria-label={ui.chooseOne} style={{ display: 'grid', gap: 8 }}>
         {orderedPracticeOptions(lessonId + ':' + roundIndex, round).map(({ label: option, id: index }) => {
           const isSelected = selected === index;
           return (
             <button
-              key={option}
+              key={index}
               className="sd-button"
               type="button"
               aria-pressed={isSelected}
@@ -738,7 +756,7 @@ export default function AcademyBeginnerPractice({ lessonId }) {
               <AcademyChoiceMark selected={isSelected} />
               <span style={{ minWidth: 0 }}>{option}</span>
               {isSelected && <span data-outcome-label="" style={{ marginLeft: 'auto', flex: 'none', padding: '2px 8px', border: `1px ${correct ? 'solid' : 'dashed'} currentColor`, borderRadius: 4, fontSize: 13, fontWeight: 800 }}>
-                {correct ? 'Correct' : 'Not This One'}
+                {correct ? ui.correct : ui.notThisOne}
               </span>}
             </button>
           );
@@ -746,9 +764,9 @@ export default function AcademyBeginnerPractice({ lessonId }) {
       </div>
       {selected !== null && (
         <div role="status" aria-live="polite" style={{ display: 'grid', gap: 10, padding: 12, borderLeft: `3px solid ${correct ? '#86daff' : '#bdd0e2'}`, background: '#071523', color: '#f2f7ff', lineHeight: 1.45 }}>
-          <span><strong>{correct ? 'Correct. ' : 'Not Quite. '}</strong>{correct ? round.feedback : round.hint}</span>
-          {correct && !finished && <button type="button" className="sd-button sd-primary" onClick={advance} style={{ minHeight: 48 }}>Next Example</button>}
-          {finished && <strong>Practice Complete. You Can Move On To The Check.</strong>}
+          <span><strong>{correct ? ui.correctLead : ui.notQuite}</strong>{correct ? round.feedback : round.hint}</span>
+          {correct && !finished && <button type="button" className="sd-button sd-primary" onClick={advance} style={{ minHeight: 48 }}>{ui.nextExample}</button>}
+          {finished && <strong>{ui.practiceComplete}</strong>}
         </div>
       )}
     </section>

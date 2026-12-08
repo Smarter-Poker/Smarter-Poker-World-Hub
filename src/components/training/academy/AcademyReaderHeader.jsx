@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Menu, X } from 'lucide-react';
 import AcademyCourseNav from './AcademyCourseNav';
+import AcademyCourseLanguageToggle from './AcademyCourseLanguageToggle';
 import { ReportedSpotPreview } from './AcademySpotReport';
 import styles from './AcademyReaderHeader.module.css';
 
-export default function AcademyReaderHeader({ children, courseReference }) {
+// `courseLang` and `onCourseLangChange` show the English / Spanish course
+// text switch under the bar, outside the menu, so it is one tap away.
+export default function AcademyReaderHeader({ children, courseReference, courseLang, onCourseLangChange }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
@@ -40,6 +43,9 @@ export default function AcademyReaderHeader({ children, courseReference }) {
         <Menu aria-hidden="true" size={18} /> Course Menu
       </button>
     </header>
+    {typeof onCourseLangChange === 'function' && <div className={styles.language}>
+      <AcademyCourseLanguageToggle lang={courseLang} onChange={onCourseLangChange} />
+    </div>}
     <dialog id="academy-reader-menu" ref={dialog} aria-labelledby="academy-reader-menu-title" className={styles.dialog}
       onClick={event => {
         if (event.target.closest('a[href], [data-close-reader-menu]')) closeMenu();
