@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261209220000_academy_learning_report.sql
+-- 20261209220100_academy_learning_report.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        2 (new read-only service-role RPC; no existing object changes)
 -- AUTHOR:      Claude (Poker Academy owner learning report, 2026-12-09)

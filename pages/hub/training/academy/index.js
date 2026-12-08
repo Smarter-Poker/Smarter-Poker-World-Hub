@@ -1964,6 +1964,7 @@ function AcademyForReader({
                 <MistakeVaultWarmup
                   dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
+                  recentStudy={progress?.recentStudy}
                   onCompleted={(fresh) => {
                     if (authUser?.id && fresh?.userId === authUser.id && getAuthUser()?.id === authUser.id) {
                       setProgress(fresh);

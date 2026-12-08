@@ -205,19 +205,19 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c11-q2',
-      prompt: 'You hold 7♦ J♣. Look at the five shared cards. Which two ranks make your two pair?',
+      prompt: 'You hold 7♦ J♣. Look at the five shared cards. Which cards make up your hand?',
       category: 'hand_rankings',
-      conceptTag: 'identify_two_pair',
+      conceptTag: 'best_five_of_seven',
       reviewLessonId: 'lesson-1-1-1',
       visual: { type: 'board', heroCards: ['7d', 'Jc'], board: ['Jh', '3c', '7s', 'Ad', '4h'], caption: 'Build your best five cards.' },
       options: [
-        { id: 'a', label: 'Aces and jacks' },
-        { id: 'b', label: 'Jacks and sevens' },
-        { id: 'c', label: 'Sevens and fours' },
-        { id: 'd', label: 'Fours and threes' },
+        { id: 'a', label: 'All seven cards' },
+        { id: 'b', label: 'The best five of the seven' },
+        { id: 'c', label: 'Only your two private cards' },
+        { id: 'd', label: 'Only the five shared cards' },
       ],
       correctOptionId: 'b',
-      explanation: 'J♣ J♥ make a pair of jacks, and 7♦ 7♠ make a pair of sevens. The ace fills the fifth spot.',
+      explanation: 'You choose from seven cards: your two private cards and the five shared cards. Your hand is always the best five of them.',
     },
     {
       id: 'c11-q3',
@@ -2189,7 +2189,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c33-q3',
-      prompt: 'Cutoff opens to 2.5BB and you are on the Button with Qh Qs (100BB). Why is 3-betting to about 7.5BB-8BB much better than "flat-calling to trap"?',
+      prompt: 'Cutoff opens to 2.5BB and you are on the Button with Qh Qs (100BB). Why is 3-betting to about 7.5BB-8BB much better than just calling to hide your strength?',
       category: 'preflop',
       conceptTag: 'three_bet_for_value_qq',
       reviewLessonId: 'lesson-3-3-2',
@@ -2785,12 +2785,12 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       options: [
         { id: 'a', label: 'Every checked hand is now weaker than one pair' },
         { id: 'b', label: 'Sets become the most likely holdings after two checks' },
-        { id: 'c', label: 'Medium-strength hands gain weight, with some traps possible' },
+        { id: 'c', label: 'Medium-strength hands gain weight, with a few strong hands possibly hidden' },
         { id: 'd', label: 'The checks leave the preflop calling range exactly as it began' },
       ],
       correctOptionId: 'c',
       explanation:
-        'Checking twice removes most very strong hands from a typical player\'s range. Spotting this "capped range" tells you when you can value bet medium-strong hands or try a river bluff.',
+        'Checking twice removes most very strong hands from a typical player\'s range. Spotting this "capped range" tells you when you can bet medium-strong hands for value or try a river bluff.',
     },
   ],
 
@@ -6432,7 +6432,7 @@ export const ALL_ACADEMY_QUESTIONS = Object.freeze([
 
 // The release identifier is part of every saved attempt. Changes to wording, keys
 // or diagrams must ship under a new catalog ID; the integrity suite pins the manifest.
-export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-09-v1';
+export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-09-v3';
 
 for (const question of ALL_ACADEMY_QUESTIONS) {
   // This public digest deliberately excludes the key and solution. A client cannot

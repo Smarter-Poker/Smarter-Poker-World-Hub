@@ -25,7 +25,7 @@
  *     question's versionId), with the review lesson and open Mistake Vault
  *     cards. Prompt text only: no options, keys or explanations leave here.
  * Counting runs in public.academy_learning_report (migration
- * 20261209220000_academy_learning_report.sql). When that function is not
+ * 20261209220100_academy_learning_report.sql). When that function is not
  * installed the same math runs over bounded, paged reads and the response
  * says the sample was capped.
  * ===========================================================================

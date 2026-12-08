@@ -9,6 +9,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { recentStudyScopes } from '../../../../src/lib/academy/recentStudyFocus.mjs';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
@@ -69,7 +70,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   ] = await Promise.all([
     supabase
       .from('academy_lesson_progress')
-      .select('phase_id, course_id, lesson_id, status, reader_page, lab_completed, completed_at')
+      .select('phase_id, course_id, lesson_id, status, reader_page, lab_completed, completed_at, updated_at')
       .eq('user_id', userId),
     supabase
       .from('academy_assessment_attempts')
@@ -248,6 +249,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     pillars,
     milestones: milestonesRes.data || [],
     dueReviews: dueReviewRes.data || [],
+    recentStudy: recentStudyScopes(lessonRows.map((r) => ({ ...r, user_id: userId }))).get(userId) || null,
     labSummary,
     beginnerLeakRadar,
     days31To60Roadmap,

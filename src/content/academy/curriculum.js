@@ -276,7 +276,7 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'Animated 6-Max Hand Walkthrough',
         gtoBridgeGames: [],
         lessons: [
-          { id: 'lesson-1-1-1', searchTerms: 'rank, suit, deck, hole cards, board, best five, high card, one pair, two pair, set, trips, three of a kind, straight, flush, full house, four of a kind, quads, straight flush, royal flush, suited, offsuit', day: 1, title: 'Meet the Cards', previewFree: true },
+          { id: 'lesson-1-1-1', searchTerms: 'rank, suit, deck, ten, ace, hole cards, board, flop, turn, river, best five, pair, hand ladder', day: 1, title: 'Meet the Cards', previewFree: true },
           { id: 'lesson-1-1-2', searchTerms: 'showdown, split pot, muck', day: 1, title: 'How a Hand Is Won', previewFree: true },
           { id: 'lesson-1-1-3', searchTerms: 'dealer button, small blind, big blind, ante', day: 1, title: 'Find the Button and Blinds' },
           { id: 'lesson-1-1-4', searchTerms: 'flop, turn, river, burn card', day: 1, title: 'Follow the Deal' },
@@ -295,8 +295,8 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'Showdown Judge Arena (25 Hands)',
         gtoBridgeGames: [],
         lessons: [
-          { id: 'lesson-1-2-1', searchTerms: 'set, trips, top pair top kicker, kicker', day: 2, title: 'Spot a Pair' },
-          { id: 'lesson-1-2-2', searchTerms: 'the nuts, monster hand, paired board, monotone board', day: 2, title: 'Recognize the Stronger Hands' },
+          { id: 'lesson-1-2-1', searchTerms: 'high card, one pair, two pair, three of a kind, set, trips, top pair top kicker, kicker', day: 2, title: 'Spot a Pair' },
+          { id: 'lesson-1-2-2', searchTerms: 'straight, flush, full house, four of a kind, quads, straight flush, royal flush, the nuts, paired board, monotone board', day: 2, title: 'Recognize the Stronger Hands' },
           { id: 'lesson-1-2-3', searchTerms: 'split pot, broadway, the nuts, showdown', day: 2, title: 'Pick Your Best Five Cards' },
           { id: 'lesson-1-2-4', searchTerms: 'kicker, counterfeited, split pot, odd chip rule', day: 2, title: 'Break a Tie' },
           { id: 'lesson-1-2-5', searchTerms: 'wheel, broadway, the nuts, split pot', day: 2, title: 'Where an Ace Fits' },

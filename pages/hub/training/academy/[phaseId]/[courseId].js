@@ -63,7 +63,7 @@ import {
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
-import { academyCourseOrder } from '../../../../../src/lib/academy/courseOrder.mjs';
+import { academyCourseOrder, academyTestOutHref } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
 import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
 import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
@@ -908,6 +908,12 @@ export default function AcademyCoursePlayerPage({
               <div ref={setReaderToolsHost} />
               <AcademySpotReport label={activeLessonMeta.title}
                 href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
+              {orderedCourse?.canTestOut?.(course.id) && (
+                <Link className="sd-button" href={academyTestOutHref(course.id)} data-academy-test-out=""
+                  style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
+                  Already Know This Course? Test Out
+                </Link>
+              )}
               <details className={lessonStyles.courseOutline}>
                 <summary>Course Outline · {course.lessons.length} Lessons</summary>
                 <aside aria-label="Course lessons" className={lessonStyles.syllabus}>

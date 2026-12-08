@@ -80,6 +80,7 @@ test('pre-submit diagrams expose the deal, not the worked answer or its coaching
 
 test('released question versions cannot silently change meaning or keys', () => {
   const releaseDigests = {
+    'academy-official-2026-12-09-v3': '7db488ed8f00bd6e047feec9cbe3823f55dd12b92a7df0f15a77fa0229ab1753',
     'academy-official-2026-12-09-v1': '53239c76630e428180dde126355ac8848527723e5f9fa52f194cf97bd076274b',
     'academy-official-2026-12-08-v4': '86f65350de52c5a160213510847d1c2d9706580019f1dede1d35d1b16885a5a5',
     'academy-official-2026-12-08-v3': '34bee9afab08904c5ede66104cca2ce3f1c6f4492641df293ebae7e7d4c86ecd',

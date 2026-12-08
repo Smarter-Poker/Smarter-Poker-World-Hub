@@ -1094,6 +1094,27 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
               <Printer size={14} aria-hidden="true" />
               <span>Print Pocket Cheat Card</span>
             </button>
+            <Link
+              href="/hub/training/academy/first-session-card"
+              style={{
+                minHeight: 44,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: '1px solid rgba(0, 212, 255, 0.35)',
+                background: 'rgba(0, 212, 255, 0.12)',
+                color: '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                textDecoration: 'none',
+              }}
+            >
+              <Printer size={14} aria-hidden="true" />
+              <span>Print Your First Session Card</span>
+            </Link>
             <button
               type="button"
               onClick={handlePrintPersonalStudyPacket}

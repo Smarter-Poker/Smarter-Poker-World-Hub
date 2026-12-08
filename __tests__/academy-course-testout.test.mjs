@@ -24,6 +24,7 @@ import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as questionBankMod from '../src/content/academy/questionBank.server.js';
 import * as academyEngineMod from '../src/lib/academy/academyEngine.server.js';
 import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
+import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
 import { academyCourseOrder, academyTestOutHref, ACADEMY_TESTOUT_PASS_PCT } from '../src/lib/academy/courseOrder.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,6 +46,7 @@ function loadApi(relPath) {
     if (specifier.includes('questionBank.server')) return questionBankMod;
     if (specifier.includes('academyEngine.server')) return academyEngineMod;
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
+    if (specifier.includes('recentStudyFocus')) return recentStudyFocusMod;
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier === './progress' || specifier === './progress.js') return { loadAcademyProgressSnapshot: async () => ({}) };
     if (specifier.includes('supabaseServerClient')) return { createClient: () => null };

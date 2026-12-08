@@ -67,6 +67,7 @@ import * as storePracticeRunMod from '../src/lib/academy/storePracticeRun.mjs';
 import * as courseLabResultMod from '../src/lib/academy/courseLabResult.mjs';
 
 import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
+import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -104,6 +105,7 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.includes('storePracticeRun')) return storePracticeRunMod;
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
+    if (specifier.includes('recentStudyFocus')) return recentStudyFocusMod;
     if (specifier.includes('courseLabResult')) return courseLabResultMod;
     if (specifier === './progress' || specifier === './progress.js') {
       return loadNextApiModule('pages/api/training/academy/progress.js');

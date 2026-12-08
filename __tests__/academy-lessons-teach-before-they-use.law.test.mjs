@@ -74,11 +74,8 @@ const EVERYDAY_ENGLISH = Object.freeze([
 
 // lessonId -> sorted list of glossary slugs that phase1.js uses before
 // teaching them. Owned by the lead: empty it as phase1.js is fixed.
-const PHASE1_PENDING_FIXES = Object.freeze({
-  'lesson-1-1-1': ['pocket-pair'],
-  'lesson-1-2-5': ['all-in'],
-  'lesson-1-3-2': ['all-in'],
-});
+// Emptied 2026-12-09 once phase1.js taught each term; it must stay empty.
+const PHASE1_PENDING_FIXES = Object.freeze({});
 
 function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

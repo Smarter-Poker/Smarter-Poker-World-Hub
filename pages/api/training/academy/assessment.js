@@ -17,6 +17,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { prioritizeByRecentStudy, recentStudyScopes } from '../../../../src/lib/academy/recentStudyFocus.mjs';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -132,15 +133,24 @@ export function createAcademyAssessmentHandler(deps = {}) {
     if (type === 'warmup') {
       const { data: dueRows, error: dueErr } = await supabase
         .from('academy_review_queue')
-        .select('question_id')
+        .select('question_id, review_lesson_id')
         .eq('user_id', user.id)
         .is('mastered_at', null)
         .lte('next_review_at', new Date().toISOString())
         .order('next_review_at', { ascending: true })
-        .limit(5);
+        .limit(25);
 
       if (dueErr) throw dueErr;
-      const ids = (dueRows || []).map((r) => r.question_id);
+      // The five delivered questions favour the course, then the phase, the
+      // learner studied most recently. A failed read keeps the oldest-due order.
+      const { data: latestRows, error: latestErr } = await supabase
+        .from('academy_lesson_progress')
+        .select('user_id, lesson_id, course_id, phase_id, updated_at')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(1);
+      const scope = latestErr ? null : recentStudyScopes(latestRows || []).get(user.id) || null;
+      const ids = prioritizeByRecentStudy(dueRows || [], scope).slice(0, 5).map((r) => r.question_id);
       const rawQuestions = getQuestionsByIds(ids);
       const deliveredWarmup = rawQuestions;
       return res.status(200).json({

@@ -313,7 +313,7 @@ test('admin gate is unchanged: anonymous 401, non-admin 403, admin 200, operator
 });
 
 test('the learning report migration is a service-role-only read function with assertions', () => {
-  const sql = read('supabase/migrations/20261209220000_academy_learning_report.sql');
+  const sql = read('supabase/migrations/20261209220100_academy_learning_report.sql');
   assert.match(sql, /^-- TIER:/m);
   assert.match(sql, /^BEGIN;$/m);
   assert.match(sql, /^COMMIT;$/m);
