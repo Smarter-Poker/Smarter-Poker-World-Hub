@@ -118,7 +118,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
           id="series-2027-summary"
           style={{
             padding: '22px 20px',
-            borderRadius: 8,
+            borderRadius: 0,
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(56, 189, 248, 0.32)',
             display: 'grid',
@@ -204,7 +204,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
         <section
           style={{
             padding: '20px 18px',
-            borderRadius: 8,
+            borderRadius: 0,
             background: 'rgba(15, 23, 42, 0.8)',
             border: '1px solid rgba(148, 163, 184, 0.2)',
             display: 'grid',
@@ -245,7 +245,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
           id="series-2027-faq"
           style={{
             padding: '20px 18px',
-            borderRadius: 8,
+            borderRadius: 0,
             background: 'rgba(15, 23, 42, 0.8)',
             border: '1px solid rgba(148, 163, 184, 0.2)',
             display: 'grid',

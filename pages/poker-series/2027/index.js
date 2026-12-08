@@ -78,7 +78,7 @@ export default function PokerSeries2027IndexPage() {
           id="series-2027-aeo-summary"
           style={{
             padding: '22px 20px',
-            borderRadius: 8,
+            borderRadius: 0,
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(56, 189, 248, 0.3)',
             display: 'grid',
@@ -121,7 +121,7 @@ export default function PokerSeries2027IndexPage() {
               key={item.slug}
               style={{
                 padding: '18px 16px',
-                borderRadius: 8,
+                borderRadius: 0,
                 background: 'rgba(15, 23, 42, 0.78)',
                 border: '1px solid rgba(148, 163, 184, 0.22)',
                 display: 'grid',

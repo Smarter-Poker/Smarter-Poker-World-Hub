@@ -14,7 +14,7 @@ export const SERIES_2027_SCHEDULES = [
     slug: 'rungood-poker-series-2027-schedule',
     tourName: 'RunGood Poker Series',
     shortName: 'RunGood 2027',
-    title: 'RunGood Poker Series 2027 Schedule & Stop Guide',
+    title: 'RunGood Poker Series 2027 Schedule',
     seoTitle: 'RunGood Poker Series 2027 Schedule',
     description:
       'Complete RunGood Poker Series (RGPS) 2027 Schedule Tracker: Expected Regional Stops, Main Event Buy-Ins, Ring Events, And Free ICM Bankroll Tools.',
@@ -50,7 +50,7 @@ export const SERIES_2027_SCHEDULES = [
     slug: 'wsop-2027-schedule',
     tourName: 'World Series Of Poker',
     shortName: 'WSOP 2027',
-    title: 'WSOP 2027 Schedule & Las Vegas Planning Guide',
+    title: 'WSOP 2027 Schedule & Vegas Guide',
     seoTitle: 'WSOP 2027 Schedule & Vegas Guide',
     description:
       'Track The 2027 World Series Of Poker (WSOP) Las Vegas Schedule: Expected May-July Dates, $10,000 Main Event Planning, Value Bracelet Events & Free Tools.',
@@ -86,7 +86,7 @@ export const SERIES_2027_SCHEDULES = [
     slug: 'wpt-2027-schedule',
     tourName: 'World Poker Tour',
     shortName: 'WPT 2027',
-    title: 'WPT 2027 Schedule & Championship Tour Guide',
+    title: 'WPT 2027 Schedule & Tour Guide',
     seoTitle: 'WPT 2027 Schedule & Tour Guide',
     description:
       'World Poker Tour (WPT) 2027 Schedule Hub: Main Tour & WPT Prime Stops, Wynn World Championship Window, Buy-In Structures & Free Strategy Prep.',
@@ -118,7 +118,7 @@ export const SERIES_2027_SCHEDULES = [
     slug: 'mspt-2027-schedule',
     tourName: 'Mid-States Poker Tour',
     shortName: 'MSPT 2027',
-    title: 'MSPT 2027 Schedule & Major Stops Tracker',
+    title: 'MSPT 2027 Schedule & Stop Guide',
     seoTitle: 'MSPT 2027 Schedule & Stop Guide',
     description:
       'Mid-States Poker Tour (MSPT) 2027 Schedule Guide: $1,110 Main Events Across Minnesota, Michigan, Colorado, Las Vegas Venetian & Free ICM Prep.',
@@ -150,7 +150,7 @@ export const SERIES_2027_SCHEDULES = [
     slug: 'wsop-circuit-2027-schedule',
     tourName: 'WSOP Circuit',
     shortName: 'WSOP Circuit 2027',
-    title: 'WSOP Circuit 2027 Schedule & Ring Stops Guide',
+    title: 'WSOP Circuit 2027 Schedule',
     seoTitle: 'WSOP Circuit 2027 Schedule',
     description:
       'WSOP Circuit (WSOPC) 2027 Schedule Tracker: $1,700 Main Events, 18-Ring Regional Festivals, Tournament Of Champions Qualification & Free Prep Tools.',
@@ -182,7 +182,7 @@ export const SERIES_2027_SCHEDULES = [
     slug: 'venetian-deepstack-2027-schedule',
     tourName: 'Venetian DeepStack Championship',
     shortName: 'Venetian DeepStack 2027',
-    title: 'Venetian DeepStack 2027 Schedule & Las Vegas Guide',
+    title: 'Venetian DeepStack 2027 Schedule',
     seoTitle: 'Venetian DeepStack 2027 Schedule',
     description:
       'Venetian Las Vegas DeepStack 2027 Schedule Hub: Extravaganza, Summer Championship, MSPT & Card Player Poker Tour Stops, Buy-Ins & Free ICM Tools.',
