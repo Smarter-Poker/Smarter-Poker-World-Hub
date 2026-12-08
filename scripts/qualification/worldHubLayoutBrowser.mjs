@@ -348,7 +348,7 @@ try {
       activeCase = casePrefix + '-world-directories';
       const inventories = {
         media: ['social-media', 'news', 'video-library', 'trivia', 'marketplace'],
-        training: ['training', 'poker-academy', 'personal-assistant', 'poker-tools', 'preflop-charts', 'bankroll-manager', 'toke-tracker', 'poker-near-me', 'club-commander'],
+        training: ['training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy', 'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me'],
       };
       const stage = page.locator('[data-hub-carousel-stage]');
       const homeStageTop = (await stage.boundingBox()).y;
@@ -383,9 +383,32 @@ try {
         } else {
           const expectedLabels = section === 'media'
             ? ['Social Media', 'News', 'Video Library', 'Trivia', 'Marketplace']
-            : ['Training', 'Poker Academy', 'Personal Assistant', 'Odds Calculator', 'Preflop Charts', 'Bankroll Manager', 'Toke Tracker', 'Poker Near Me', 'Club Commander'];
+            : ['Training', 'Personal Assistant', 'Odds Calculator', 'Bankroll Manager', 'Poker Academy', 'Preflop Charts', 'Toke Tracker', 'Club Commander', 'Poker Near Me'];
           const options = group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button');
           assert.deepEqual(await options.allTextContents(), expectedLabels);
+        }
+        if (section === 'training') {
+          activeCase = casePrefix + '-training-neighbors';
+          const renderedWindow = async center => {
+            const cards = await page.waitForFunction(({ renderer, center }) => {
+              const cards = renderer === 'webgl'
+                ? window.__hubProjectedCards().map(card => ({ ...card, id: card.src.split('/').pop().replace('.webp', '') }))
+                : [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => {
+                  const { left, right, top, bottom } = node.getBoundingClientRect();
+                  return { id: node.dataset.hubCard, left, right, top, bottom, cx: (left + right) / 2 };
+                }).sort((a, b) => a.cx - b.cx);
+              return cards.length === 5 && cards[2].id === center && Math.abs(cards[2].cx - innerWidth / 2) < 3 ? cards : false;
+            }, { renderer, center });
+            return cards.jsonValue();
+          };
+          const opening = await renderedWindow('training');
+          assert.deepEqual(opening.map(card => card.id), ['club-commander', 'poker-near-me', 'training', 'personal-assistant', 'poker-tools']);
+          // Click the visible part of the first right neighbor outside the center card.
+          const assistant = opening[3];
+          const x = (Math.max(opening[2].right, assistant.left) + Math.min(viewport.width, assistant.right)) / 2;
+          await page.mouse.click(x, (assistant.top + assistant.bottom) / 2);
+          const afterMove = await renderedWindow('personal-assistant');
+          assert.deepEqual(afterMove.map(card => card.id), ['poker-near-me', 'training', 'personal-assistant', 'poker-tools', 'bankroll-manager']);
         }
         assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
         activeCase = casePrefix + '-reload-' + section;
