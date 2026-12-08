@@ -1249,6 +1249,18 @@
       "sha256": "b442bc0d39ad04ccaab08ead07bea5df32d3457b7cb36d1a8be548aea13bd56c",
       "installedVersion": "20261208044722",
       "installedName": "trivia_nightly_start_batches_final_horse_fill"
+    },
+    {
+      "path": "supabase/migrations/20261208213000_academy_bonus_reward_milestones.sql",
+      "sha256": "161ffcae16997dd10b4c879005dc9f862795d954e0525267f8a77d275e74e2ea",
+      "installedVersion": "20261208203953",
+      "installedName": "academy_bonus_reward_milestones"
+    },
+    {
+      "path": "supabase/migrations/20261208213100_academy_bonus_reward_catalog_and_lesson_order.sql",
+      "sha256": "78d71375d1d4cd037f2c294f35ba2842967e84bb3a4ecae977b3497c71946d0a",
+      "installedVersion": "20261208204017",
+      "installedName": "academy_bonus_reward_catalog_and_lesson_order"
     }
   ]
 }
