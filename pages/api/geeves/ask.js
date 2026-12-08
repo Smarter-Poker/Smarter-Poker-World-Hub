@@ -224,6 +224,65 @@ async function saveToCache(question, answer, questionType, userId) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// INPUT LIMITS, HISTORY AND CONVERSATION OWNERSHIP
+// Security review F6.4 (2026-12-08). Three things were wrong here:
+//   1. an answer the model gave after reading caller-supplied chat history
+//      (with caller-chosen "assistant" turns) was stored in the SHARED cache
+//      under the question alone and served to every later user;
+//   2. any conversation id could be written to: messages were inserted and the
+//      conversation retitled by id with the service role and no owner check;
+//   3. the question and the history had no size limit.
+// Now only an answer that depends on nothing but the question is ever cached
+// or logged for the knowledge base, a conversation is written only after it is
+// proved to be the caller's, and inputs are capped.
+// ═══════════════════════════════════════════════════════════════════════════
+const MAX_QUESTION_CHARS = 2000;
+const MAX_CACHEABLE_QUESTION_CHARS = 400;
+const MAX_HISTORY_TURNS = 6;
+const MAX_HISTORY_TURN_CHARS = 1200;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Caller-supplied history, bounded. Used only when no owned conversation holds the real one. */
+function boundedClientHistory(history) {
+    if (!Array.isArray(history)) return [];
+    return history.slice(-MAX_HISTORY_TURNS)
+        .filter((msg) => msg && typeof msg.content === 'string' && msg.content.trim())
+        .map((msg) => ({
+            role: msg.isUser ? 'user' : 'assistant',
+            content: msg.content.slice(0, MAX_HISTORY_TURN_CHARS),
+        }));
+}
+
+/**
+ * 'owned' when the conversation exists and belongs to userId, 'denied' when it
+ * does not, 'unknown' when the read failed. Only 'owned' permits a write.
+ */
+async function conversationOwnership(conversationId, userId) {
+    if (typeof conversationId !== 'string' || !UUID_RE.test(conversationId) || !userId) return 'denied';
+    const { data, error } = await getSupabase()
+        .from('geeves_conversations')
+        .select('id, user_id')
+        .eq('id', conversationId)
+        .maybeSingle();
+    if (error) return 'unknown';
+    return data && data.user_id === userId ? 'owned' : 'denied';
+}
+
+/** The stored turns of a conversation already proved to be the caller's. */
+async function storedHistory(conversationId) {
+    const { data, error } = await getSupabase()
+        .from('geeves_messages')
+        .select('content, is_user, created_at')
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: false })
+        .limit(MAX_HISTORY_TURNS);
+    if (error || !Array.isArray(data)) return [];
+    return [...data].reverse()
+        .filter((row) => typeof row.content === 'string' && row.content.trim())
+        .map((row) => ({ role: row.is_user ? 'user' : 'assistant', content: row.content.slice(0, MAX_HISTORY_TURN_CHARS) }));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // MAIN HANDLER
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -238,10 +297,35 @@ export default async function handler(req, res) {
       }
 
       try {
-          const { question, conversationId, conversationHistory, currentPage } = req.body;
+          const { question, conversationId, conversationHistory, currentPage } = req.body || {};
 
-          if (!question) {
+          if (!question || typeof question !== 'string' || !question.trim()) {
               return res.status(400).json({ error: 'Question is required' });
+          }
+          if (question.length > MAX_QUESTION_CHARS) {
+              return res.status(400).json({ error: `Question Is Too Long (Maximum ${MAX_QUESTION_CHARS} Characters)` });
+          }
+
+          // Who is asking. Guests get knowledge-base answers only.
+          const authHeader = req.headers.authorization;
+          let user = null;
+          if (authHeader?.startsWith('Bearer ')) {
+              const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+              user = authErr ? null : (authUser || null);
+          }
+
+          // A conversation is written to only by its owner. This is decided
+          // once, before anything is saved, for every path below.
+          let ownedConversationId = null;
+          if (conversationId !== undefined && conversationId !== null && conversationId !== '' && user) {
+              const ownership = await conversationOwnership(conversationId, user.id);
+              if (ownership === 'unknown') {
+                  return res.status(503).json({ error: 'Conversation Could Not Be Verified. Please Try Again.' });
+              }
+              if (ownership !== 'owned') {
+                  return res.status(403).json({ error: 'Access denied' });
+              }
+              ownedConversationId = conversationId;
           }
 
           // ═══════════════════════════════════════════════════════════════════
@@ -250,19 +334,9 @@ export default async function handler(req, res) {
           const kbResult = lookupKnowledgeBase(question, currentPage);
 
           if (kbResult && kbResult.confidence >= 45) {
-              // Try to save to conversation if user is authenticated
-              if (conversationId) {
+              if (ownedConversationId) {
                   try {
-                      const authHeader = req.headers.authorization;
-                      if (authHeader?.startsWith('Bearer ')) {
-                          const token = authHeader.replace('Bearer ', '');
-                          const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-    const authData = { user: authUser };
-                          const user = authData?.user;
-                          if (user) {
-                              await saveConversationMessages(conversationId, question, kbResult.answer, null, false);
-                          }
-                      }
+                      await saveConversationMessages(ownedConversationId, question, kbResult.answer, null, false);
                   } catch { /* non-critical — don't block the response */ }
               }
 
@@ -277,7 +351,6 @@ export default async function handler(req, res) {
           }
 
           // ── Auth required for cache + Grok tiers ──
-          const authHeader = req.headers.authorization;
           if (!authHeader?.startsWith('Bearer ')) {
               // Guest users only get KB answers
               if (kbResult && kbResult.confidence >= 30) {
@@ -293,12 +366,7 @@ export default async function handler(req, res) {
               return res.status(401).json({ error: 'Sign in for AI-powered answers to this question' });
           }
 
-          const token = authHeader.replace('Bearer ', '');
-          const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-    const authData = { user: authUser };
-          const user = authData?.user;
-
-          if (authErr || !user) {
+          if (!user) {
               return res.status(401).json({ error: 'Invalid token' });
           }
 
@@ -316,8 +384,8 @@ export default async function handler(req, res) {
               await incrementCacheServed(cachedAnswer.id);
 
               // Save to conversation if ID provided
-              if (conversationId) {
-                  await saveConversationMessages(conversationId, question, cachedAnswer.answer, cachedAnswer.id, true);
+              if (ownedConversationId) {
+                  await saveConversationMessages(ownedConversationId, question, cachedAnswer.answer, cachedAnswer.id, true);
               }
 
               // Track analytics
@@ -342,8 +410,8 @@ export default async function handler(req, res) {
 
               await incrementCacheServed(similarAnswer.id);
 
-              if (conversationId) {
-                  await saveConversationMessages(conversationId, question, similarAnswer.answer, similarAnswer.id, true);
+              if (ownedConversationId) {
+                  await saveConversationMessages(ownedConversationId, question, similarAnswer.answer, similarAnswer.id, true);
               }
 
               await trackAnalytics(user.id, questionType, question, similarAnswer.answer.length, true);
@@ -354,8 +422,9 @@ export default async function handler(req, res) {
                   fromCache: true,
                   cacheId: similarAnswer.id,
                   timesServed: similarAnswer.times_served + 1,
-                  avgRating: similarAnswer.avg_rating,
-                  similarTo: similarAnswer.question_original
+                  avgRating: similarAnswer.avg_rating
+                  // The matched question's text is another player's words and
+                  // is no longer returned.
               });
           }
 
@@ -370,17 +439,14 @@ export default async function handler(req, res) {
               { role: 'system', content: GEEVES_SYSTEM_PROMPT }
           ];
 
-          // Add conversation history if provided (for context)
-          if (conversationHistory && conversationHistory.length > 0) {
-              // Only include last 6 messages for context
-              const recentHistory = conversationHistory.slice(-6);
-              recentHistory.forEach(msg => {
-                  messages.push({
-                      role: msg.isUser ? 'user' : 'assistant',
-                      content: msg.content
-                  });
-              });
-          }
+          // History, for context. For a conversation the caller owns it is the
+          // stored one; otherwise the caller's own copy, bounded. Either way an
+          // answer shaped by history is the caller's alone (see STEP 4).
+          const history = ownedConversationId
+              ? await storedHistory(ownedConversationId)
+              : boundedClientHistory(conversationHistory);
+          for (const turn of history) messages.push(turn);
+          const dependsOnlyOnQuestion = history.length === 0;
 
           messages.push({ role: 'user', content: question });
 
@@ -397,24 +463,30 @@ export default async function handler(req, res) {
           // ═══════════════════════════════════════════════════════════════════
           // STEP 4: Save to cache for future use
           // ═══════════════════════════════════════════════════════════════════
-          const cacheEntry = await saveToCache(question, answer, questionType, user.id);
+          // Only an answer that depends on nothing but the question may be
+          // shared. One produced after reading history is never cached and its
+          // text is never logged for the knowledge base.
+          const shareable = dependsOnlyOnQuestion && question.length <= MAX_CACHEABLE_QUESTION_CHARS;
+          const cacheEntry = shareable ? await saveToCache(question, answer, questionType, user.id) : null;
 
           // Auto-Learning Loop — log missed question to Supabase
-          try {
-              const { error: upsertMissedErr } = await getSupabase().rpc('geeves_upsert_missed_question', {
-                  p_question: question,
-                  p_hash: questionHash,
-                  p_page: currentPage || null,
-                  p_grok_answer: answer,
-              });
-              if (upsertMissedErr) throw upsertMissedErr;
-          } catch (err) {
-              console.warn('[Geeves Ask] Failed to log missed question:', err.message);
+          if (shareable) {
+              try {
+                  const { error: upsertMissedErr } = await getSupabase().rpc('geeves_upsert_missed_question', {
+                      p_question: question,
+                      p_hash: questionHash,
+                      p_page: currentPage || null,
+                      p_grok_answer: answer,
+                  });
+                  if (upsertMissedErr) throw upsertMissedErr;
+              } catch (err) {
+                  console.warn('[Geeves Ask] Failed to log missed question:', err.message);
+              }
           }
 
           // Save to conversation
-          if (conversationId) {
-              await saveConversationMessages(conversationId, question, answer, cacheEntry?.id, false);
+          if (ownedConversationId) {
+              await saveConversationMessages(ownedConversationId, question, answer, cacheEntry?.id, false);
           }
 
           // Track analytics
@@ -432,8 +504,7 @@ export default async function handler(req, res) {
       } catch (error) {
           console.warn('[Geeves] Error:', error);
           return res.status(500).json({
-              error: 'Failed to process question',
-              details: error.message
+              error: 'Failed to process question'
           });
       }
 

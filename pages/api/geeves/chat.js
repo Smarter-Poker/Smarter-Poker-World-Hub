@@ -54,6 +54,9 @@ function hashQuestion(q) {
     return crypto.createHash('md5').update(normalizeQuestion(q)).digest('hex');
 }
 
+const MAX_MESSAGE_CHARS = 2000;
+const MAX_CACHEABLE_MESSAGE_CHARS = 400;
+
 export default async function handler(req, res) {
   try {
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
@@ -67,8 +70,11 @@ export default async function handler(req, res) {
       // ── Parse body first (before auth, so KB can serve guests) ──
       const { message, context, conversationHistory, currentPage, userRole, isVIP } = req.body;
 
-      if (!message) {
+      if (!message || typeof message !== 'string' || !message.trim()) {
           return res.status(400).json({ success: false, error: 'Message is required' });
+      }
+      if (message.length > MAX_MESSAGE_CHARS) {
+          return res.status(400).json({ success: false, error: `Message Is Too Long (Maximum ${MAX_MESSAGE_CHARS} Characters)` });
       }
 
       // ── STEP 0: Check Local KB (FREE, instant, no auth needed) ──
@@ -134,15 +140,19 @@ export default async function handler(req, res) {
 
           // Feature 2: Conversation Memory — prepend last 6 turns so follow-up questions
           // have context ("how do I close it?" knows "it" = settlement period, etc.)
-          if (Array.isArray(conversationHistory) && conversationHistory.length > 0) {
-              const recentHistory = conversationHistory.slice(-6); // Max 6 turns (3 exchanges)
-              recentHistory.forEach(msg => {
-                  grokMessages.push({
-                      role: msg.isUser ? 'user' : 'assistant',
-                      content: String(msg.content || '').slice(0, 600), // Trim long answers
-                  });
+          const recentHistory = (Array.isArray(conversationHistory) ? conversationHistory.slice(-6) : []) // Max 6 turns (3 exchanges)
+              .filter((msg) => msg && typeof msg.content === 'string' && msg.content.trim());
+          recentHistory.forEach(msg => {
+              grokMessages.push({
+                  role: msg.isUser ? 'user' : 'assistant',
+                  content: msg.content.slice(0, 600), // Trim long answers
               });
-          }
+          });
+          // Security review F6.4 (2026-12-08): an answer the model gave after
+          // reading caller-supplied history used to be stored in the SHARED
+          // cache under the question alone and served to every later user.
+          // Only an answer that depends on nothing but the question is shared.
+          const shareable = recentHistory.length === 0 && message.length <= MAX_CACHEABLE_MESSAGE_CHARS;
 
           grokMessages.push({ role: 'user', content: message });
 
@@ -158,7 +168,7 @@ export default async function handler(req, res) {
 
           // ── STEP 3: Save to cache for future use ──
           let cacheId = null;
-          try {
+          if (shareable) try {
               const { data: newCache } = await getSupabase()
                   .from('geeves_knowledge_cache')
                   .insert({
@@ -183,7 +193,7 @@ export default async function handler(req, res) {
           // ── STEP 4: Auto-Learning Loop — log missed question to Supabase ──
           // This feeds the Geeves Analytics dashboard in Horses so admins can
           // identify knowledge gaps and add them to the KB.
-          try {
+          if (shareable) try {
               // Use raw SQL so we can do a proper ON CONFLICT DO UPDATE with arithmetic
               // The RPC is preferred but falls back to direct PostgREST if not yet created.
               const { error: upsertErr } = await getSupabase().rpc('geeves_upsert_missed_question', {
