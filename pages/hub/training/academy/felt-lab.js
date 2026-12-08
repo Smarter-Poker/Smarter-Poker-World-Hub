@@ -34,6 +34,8 @@ import {
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
 import { phaseTableHandoff } from '../../../../src/lib/academy/graduationHandoff.mjs';
 
+const FeltLabChampionRun = dynamic(() => import('../../../../src/components/training/academy/labs/FeltLabChampionRun'), { ssr: false });
+
 const FoundationPractice = dynamic(() => import('../../../../src/components/training/academy/labs/AcademyFoundationPractice'));
 
 const CheatSheetDrawer = dynamic(
@@ -50,6 +52,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
   const arenaTheme = useClubArenaTableTheme('NLH');
   const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
   const freePractice = router.query.mode === 'free';
+  const championRun = router.query.mode === 'champion';
   const initialTier = freePractice ? 6 : Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
   // Deep links: ?pack=<nine-max|multiway|plo|bubble|live-rules> opens a practice pack and
   // ?spot=<lessonId> opens the pack hand that matches a lesson. The table
@@ -133,6 +136,13 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                     {' · '}Play 20 Practice Hands With Play Credits Against Practice Opponents. No Real Money. A Review Of Every Decision Follows The Last Hand.
                   </p>
                 )}
+                {championRun ? (
+                  <Link className="sd-button" href="/hub/training/academy/felt-lab">Back To The Practice Table</Link>
+                ) : (
+                  <Link className="sd-button" data-felt-champion-entry href={{ pathname: '/hub/training/academy/felt-lab', query: { mode: 'champion' } }}>
+                    Champion Run: Earn The Felt Lab Champion Badge
+                  </Link>
+                )}
                 <details className={`guided-practice-option sd-panel ${styles.guided}`}>
                   <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
                   <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
@@ -146,7 +156,9 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                   <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
                 </>}
               </div>
-              {router.isReady ? (
+              {router.isReady && championRun ? (
+                <FeltLabChampionRun onComplete={loadMastery} />
+              ) : router.isReady ? (
                 <LabDispatcher labId="felt-lab" phaseNumber={initialTier} packId={packId} spotId={spotId} initialSession={sessionId} onComplete={loadMastery} />
               ) : (
                 <div role="status" className={`sd-panel ${styles.status}`}>
@@ -156,7 +168,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
             </>}
             <details className={`sd-panel ${styles.reference}`}>
               <summary style={{ cursor: 'pointer', minHeight: 44, alignContent: 'center', fontWeight: 750 }}>Practice Progress And Reference</summary>
-              <p>Score At Least 80% In The Ten-Hand Graduation Match To Earn The Felt Lab Champion Badge.</p>
+              <p>Score At Least 80% In The Ten-Hand Graduation Match To Earn The Felt Lab Champion Badge. Pass A Server-Graded Champion Run (12 Of 15 Spots) To Also Earn A One-Time Diamond Reward.</p>
               {masteryStatus === 'guest' && <p>Sign In To Save Practice Levels To Your Account.</p>}
               {masteryStatus === 'loading' && <p role="status">Loading Saved Progress…</p>}
               {masteryStatus === 'error' && <p role="status">Saved Progress Is Unavailable. <button type="button" className="sd-button" onClick={loadMastery}>Try Again</button></p>}

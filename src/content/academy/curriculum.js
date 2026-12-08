@@ -781,13 +781,23 @@ export const ACADEMY_BONUS_REWARDS = Object.freeze({
     label: 'Perfect Exam Score',
     description: 'Answer every question correctly on a phase exam or the graduation capstone.',
   }),
+  // Lifetime, once: a server-graded Felt Lab Champion Run pass
+  // (/api/training/academy/felt-champion-run). Client-scored lab runs pay 0.
+  feltLabChampion: Object.freeze({
+    actionKey: 'academy_felt_lab_champion',
+    diamonds: 25,
+    badgeSlug: 'felt-lab-champion',
+    label: 'Felt Lab Champion',
+    description: 'Pass a server-graded Felt Lab Champion Run.',
+  }),
 });
 
 export function academyDiamondRewardTotal() {
   const milestones = ACADEMY_PHASES.reduce((sum, phase) => sum + phase.rewardDiamonds, 0) + CAPSTONE_EXAM.rewardDiamonds;
   const courses = ACADEMY_PHASES.reduce((sum, phase) => sum + phase.courses.length, 0) * ACADEMY_BONUS_REWARDS.courseComplete.diamonds;
   const perfect = (ACADEMY_PHASES.length + 1) * ACADEMY_BONUS_REWARDS.perfectExam.diamonds;
-  return { milestones, courses, perfect, total: milestones + courses + perfect };
+  const labs = ACADEMY_BONUS_REWARDS.feltLabChampion.diamonds;
+  return { milestones, courses, perfect, labs, total: milestones + courses + perfect + labs };
 }
 
 // ─── Lookup Helpers ─────────────────────────────────────────────────────────

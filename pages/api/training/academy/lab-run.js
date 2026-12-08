@@ -4,8 +4,10 @@
  * Persists a completed Interactive Lab or Felt Lab (Tiers 1-5) run to
  * public.academy_lab_runs. When the learner clears Felt Lab Tier 5
  * (>= 10 hands, >= 80% accuracy), awards the server-verified
- * 'felt-lab-champion' mastery badge in academy_milestones (0 extra Diamonds,
- * strictly preserving the 300-Diamond lifetime Academy reward cap).
+ * 'felt-lab-champion' mastery badge in academy_milestones with 0 Diamonds.
+ * These runs are scored in the browser, so they never pay. The Diamonds for
+ * the badge come only from a server-graded Champion Run
+ * (/api/training/academy/felt-champion-run).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -35,6 +37,8 @@ function getSupabase() {
   return _supabase;
 }
 
+// 'felt-lab-champion' is deliberately absent: that lab id marks a
+// server-graded Champion Run receipt, written only by felt-champion-run.js.
 const VALID_LAB_IDS = new Set([
   'showdown-judge',
   'table-flow',

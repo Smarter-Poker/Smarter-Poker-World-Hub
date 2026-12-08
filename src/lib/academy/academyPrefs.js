@@ -368,8 +368,8 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
   if (colorBlind) {
     if (isHeart) {
       return {
-        fg: onLightCard ? '#DC2626' : '#FECACA',
-        bg: onLightCard ? '#FECACA' : 'rgba(220,38,38,0.22)',
+        fg: onLightCard ? '#B91C1C' : '#FECACA',
+        bg: onLightCard ? '#FEE2E2' : 'rgba(220,38,38,0.22)',
         border: 'rgba(220,38,38,0.52)',
         symbol: '♥',
         badge: 'H',
@@ -386,7 +386,7 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
     }
     if (isClub) {
       return {
-        fg: onLightCard ? '#0D9488' : '#99F6E4',
+        fg: onLightCard ? '#0F766E' : '#99F6E4',
         bg: onLightCard ? '#CCFBF1' : 'rgba(13,148,136,0.22)',
         border: 'rgba(13,148,136,0.52)',
         symbol: '♣',
@@ -412,7 +412,7 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
   if (isDiamond) {
     if (fourColor) {
       return {
-        fg: onLightCard ? '#0284C7' : '#38BDF8',
+        fg: onLightCard ? '#0369A1' : '#38BDF8',
         bg: onLightCard ? 'rgba(2,132,199,0.12)' : 'rgba(56,189,248,0.2)',
         border: 'rgba(56,189,248,0.5)',
         symbol: '♦',

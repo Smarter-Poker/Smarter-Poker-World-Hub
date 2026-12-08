@@ -403,6 +403,21 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified 100% phase exam or capstone; the reference academy_perfect_score:<exam>:<user> pays each exam once.',
   },
 
+  academy_felt_lab_champion: {
+    key: 'academy_felt_lab_champion',
+    label: 'Poker Academy Felt Lab Champion',
+    description: 'Pass a server-graded Felt Lab Champion Run: 12 of 15 spots right with no coaching between them. Paid once, ever.',
+    diamonds: 25,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'Trophy',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/felt-champion-run after it rebuilds and grades a signed Champion Run (>=12 of 15); the receipt record_academy_felt_lab_champion re-checks the stored graded run and the reference academy_felt_lab_champion:<user> pays once.',
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────────────────────────────────────

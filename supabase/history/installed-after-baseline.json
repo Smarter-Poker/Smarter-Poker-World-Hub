@@ -1261,6 +1261,24 @@
       "sha256": "78d71375d1d4cd037f2c294f35ba2842967e84bb3a4ecae977b3497c71946d0a",
       "installedVersion": "20261208204017",
       "installedName": "academy_bonus_reward_catalog_and_lesson_order"
+    },
+    {
+      "path": "supabase/migrations/20261209220000_academy_course_testout_reward_receipt.sql",
+      "sha256": "66abfac5f9fbcfb9fd374f96da8c43da160ece25be8d15ef4a72a8be5f1a8a09",
+      "installedVersion": "20261208221335",
+      "installedName": "academy_course_testout_reward_receipt"
+    },
+    {
+      "path": "supabase/migrations/20261209231000_academy_felt_lab_champion_reward.sql",
+      "sha256": "669c291d78ddfb257f3b0f02d3d06444a657736970f9bf6c1b5805d3e912722d",
+      "installedVersion": "20261208221359",
+      "installedName": "academy_felt_lab_champion_reward"
+    },
+    {
+      "path": "supabase/migrations/20261209220100_academy_learning_report.sql",
+      "sha256": "e6ff6980057e66fb550abe01cc651fdc5ff78155b8e0c3a59c835575cde5264b",
+      "installedVersion": "20261208221418",
+      "installedName": "academy_learning_report"
     }
   ]
 }

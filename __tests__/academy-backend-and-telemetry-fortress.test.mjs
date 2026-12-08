@@ -623,7 +623,10 @@ test('1b. course quizzes and perfect exams pay their Diamond bonus once per targ
 test('1c. the Academy reward ladder matches the Diamond catalog and its SQL rows', () => {
   const { REWARDS } = diamondRewardsMod;
   const { ACADEMY_BONUS_REWARDS, academyDiamondRewardTotal } = curriculumMod;
-  const sql = fs.readFileSync(new URL('../supabase/migrations/20261208213100_academy_bonus_reward_catalog_and_lesson_order.sql', import.meta.url), 'utf8');
+  const sql = [
+    '20261208213100_academy_bonus_reward_catalog_and_lesson_order.sql',
+    '20261209231000_academy_felt_lab_champion_reward.sql',
+  ].map(file => fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')).join('\n');
   for (const reward of Object.values(ACADEMY_BONUS_REWARDS)) {
     const entry = REWARDS[reward.actionKey];
     assert.equal(entry?.diamonds, reward.diamonds);
@@ -631,7 +634,7 @@ test('1c. the Academy reward ladder matches the Diamond catalog and its SQL rows
     assert.equal(entry.countsTowardDailyCap, false);
     assert.match(sql, new RegExp(`\\('${reward.actionKey}',\\s*${reward.diamonds},`));
   }
-  assert.deepEqual(academyDiamondRewardTotal(), { milestones: 300, courses: 100, perfect: 60, total: 460 });
+  assert.deepEqual(academyDiamondRewardTotal(), { milestones: 300, courses: 100, perfect: 60, labs: 25, total: 485 });
 });
 
 test('2. lab-run.js advances America/Chicago streak, summarizeAcademyLabRuns reports labActiveToday, and generateCertificateCode uses Chicago year', async () => {
