@@ -4,6 +4,7 @@
  * Route: /api/admin/trivia-bootstrap-strategy
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { validateBatch, normalizeQuestionText } from '../../../src/lib/triviaValidator';
@@ -196,7 +197,7 @@ Return ONLY a valid JSON array:
     }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
       res.setHeader('Cache-Control', 'private, no-store, max-age=0');
       res.setHeader('Allow', 'POST');
@@ -320,3 +321,5 @@ export default async function handler(req, res) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'trivia_bootstrap_strategy_failed' });
   }
 }
+
+export default withAdminSecondFactor(handler);

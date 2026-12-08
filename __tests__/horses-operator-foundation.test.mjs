@@ -447,6 +447,13 @@ function routeDeps({ limitOk = true, durableOk = true, profile = { id: 'u1', rol
     },
     requireOperator: (req, res, opts) =>
       requireOperator(req, res, { ...opts, deps: { getServerUserWithFallback: okVerifier, getDb: async () => db } }),
+    // Writes need a second-factor proof for the verified operator (2026-12-08).
+    // These cases test the limiter and the envelope, so the proof is present;
+    // the refusals are pinned in admin-second-factor.test.mjs.
+    verifySecondFactor: async (req, userId) => {
+      calls.secondFactor = (calls.secondFactor || []).concat(userId);
+      return { ok: true, userId, trustedDevice: false, issuedAt: 1 };
+    },
   };
   return { deps, db, calls };
 }

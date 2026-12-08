@@ -7,8 +7,8 @@
  * The hub's card lists are assembled from the registry, then reshaped by the
  * Toke Tracker and Club Commander injections, the reader's hidden cards
  * (localStorage + profiles.hub_preferences), and a remembered carousel
- * position. Enforce the requested five opening positions at the end of the
- * primary carousel pipeline. The separate recent-pages row excludes Arena.
+ * position. The home carousel opens on Arena with two category portals.
+ * The categories contain original registry cards. The recent row excludes Arena.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ import { getOwnerOnlyHiddenCardIds, HUB_CARD_OWNER_USER_IDS } from '../src/confi
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const { pinPokerArenaFirst, orderWorldHubCards, POKER_ARENA_ORB_ID } = await import('../src/orbs/manifest/hubCardOrder.js');
+const { getHubSection, getHubSectionBackFallback, getHubViewCards } = await import('../src/orbs/manifest/hubCardSections.js');
 
 const registryModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(read('src/orbs/manifest/registry.ts'), {
@@ -82,12 +83,13 @@ test('the World Hub enforces its opening arrangement after injection and filteri
   const carousel = hub.slice(hub.indexOf('const carouselOrbs = useMemo'), hub.indexOf('}, [effectiveHiddenIds]);'));
   assert.match(carousel, /return orderWorldHubCards\(visible, \{ arena: POKER_ARENA_ORB \}\);\s*$/);
   // Every entry opens on Arena, regardless of the old remembered index.
-  assert.match(hub, /orbs=\{carouselOrbs\}/);
+  assert.match(hub, /getHubViewCards\(carouselOrbs,\s*section\)/);
+  assert.match(hub, /orbs=\{viewOrbs\}/);
   assert.match(hub, /initialIndex=\{0\}/);
   assert.doesNotMatch(hub, /initialIndex=\{getLastCarouselIndex\(\)\}/);
 });
 
-test('guests, members and Commander owners get the exact five opening positions despite old hidden preferences', () => {
+test('every account gets the three home cards and can reach every visible destination despite legacy preferences', () => {
   const anchors = ['club-arena', 'social-media', 'bankroll-manager', 'poker-tools', 'training'];
   for (const id of anchors) assert.ok(PINNED_ORB_IDS.includes(id), `${id} must survive an old hidden preference`);
   for (const { userId, commander } of [
@@ -102,11 +104,50 @@ test('guests, members and Commander owners get the exact five opening positions 
     const hidden = [...anchors, 'marketplace', ...getOwnerOnlyHiddenCardIds(userId)];
     const visible = injected.filter(orb => !hidden.includes(orb.id) || PINNED_ORB_IDS.includes(orb.id));
     const ordered = orderWorldHubCards(visible, { arena: POKER_ARENA_ORB });
-    assert.deepEqual(ids([...ordered.slice(-2), ...ordered.slice(0, 3)]),
-      ['poker-tools', 'training', 'club-arena', 'social-media', 'bankroll-manager']);
+    const home = getHubViewCards(ordered, null);
+    assert.deepEqual(ids(home), ['club-arena', 'hub-training-portal', 'hub-media-portal']);
+    assert.equal(home[0], POKER_ARENA_ORB);
+    const leaves = [...getHubViewCards(ordered, 'media'), ...getHubViewCards(ordered, 'training')];
+    assert.deepEqual(new Set([home[0], ...leaves]), new Set(visible), 'grouping preserves original card objects and preferences');
+    assert.equal(leaves.length, visible.length - 1, 'a leaf appears in exactly one section');
     assert.deepEqual(new Set(ids(ordered)), new Set(ids(visible)), 'no other available card is lost or injected');
     assert.equal(ordered.length, visible.length, 'special-card injection creates no duplicates');
   }
+});
+
+test('the two swipe decks expose the approved destination order and retain their original art', () => {
+  const originals = [...POKER_IQ_ORBS, TOKE_TRACKER_ORB, COMMANDER_ORB];
+  const media = getHubViewCards(originals, 'media');
+  const training = getHubViewCards(originals, 'training');
+  assert.deepEqual(ids(media), ['social-media', 'news', 'video-library', 'trivia', 'marketplace']);
+  assert.deepEqual(ids(training), [
+    'training', 'poker-academy', 'personal-assistant', 'poker-tools', 'preflop-charts',
+    'bankroll-manager', 'toke-tracker', 'poker-near-me', 'club-commander',
+  ]);
+  for (const leaf of [...media, ...training]) {
+    assert.equal(leaf, originals.find(orb => orb.id === leaf.id));
+  }
+  assert.deepEqual(getHubViewCards([POKER_ARENA_ORB], 'training'), []);
+  assert.deepEqual(getHubViewCards([POKER_ARENA_ORB], 'media'), []);
+  for (const section of ['training', 'media']) assert.equal(getHubSection(section), section);
+  for (const other of [undefined, '', 'news', 'constructor', ['media', 'training']]) {
+    assert.equal(getHubSection(other), null);
+  }
+});
+
+test('the global Back control gives fresh section links a route home and preserves ordinary history', () => {
+  for (const section of ['media', 'training']) {
+    const calls = [];
+    const router = { query: { section }, replace: (...args) => calls.push(args) };
+    assert.equal(getHubSectionBackFallback(router, null), undefined);
+    assert.equal(getHubSectionBackFallback(router, { navigation: { canGoBack: true } }), undefined);
+    assert.equal(getHubSectionBackFallback(router, { history: { state: { options: { shallow: true } } } }), undefined);
+    for (const browser of [{ navigation: { canGoBack: false } }, { history: { state: null } }]) {
+      getHubSectionBackFallback(router, browser)();
+      assert.deepEqual(calls.pop(), ['/hub', undefined, { shallow: true, scroll: false }]);
+    }
+  }
+  assert.equal(getHubSectionBackFallback({ query: {} }, { navigation: { canGoBack: false } }), undefined);
 });
 
 test('entry ordering preserves card objects and other cards while ignoring duplicate or invalid inputs', () => {

@@ -134,7 +134,9 @@ test('FORENSIC LAW 3: All 8 Trivia/Admin routes wrap auth/operator checks in try
     ];
     for (const { file, call } of routes) {
         const src = read(file);
-        const handlerIdx = src.indexOf('export default async function handler');
+        // Admin routes are exported through withAdminSecondFactor (2026-12-08), so the
+        // handler is a named function there; the body checks below are unchanged.
+        const handlerIdx = src.search(/(?:export default )?async function handler\b/);
         assert.ok(handlerIdx > 0, `${file} must export handler`);
         const body = src.slice(handlerIdx);
         const tryIdx = body.indexOf('try {');

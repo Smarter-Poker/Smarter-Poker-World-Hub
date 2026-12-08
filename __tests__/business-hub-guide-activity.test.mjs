@@ -137,7 +137,8 @@ test('growth data remains behind the existing admin gate and API only exposes ag
     const module = { exports: {} };
     vm.runInNewContext(code, {
       process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://local.example', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'synthetic-anon', SUPABASE_SERVICE_ROLE_KEY: 'synthetic-service' } }, console,
-      require: name => name.endsWith('supabaseServerClient') ? { createClient: () => client }
+      require: name => name.endsWith('adminSecondFactor.js') ? { withAdminSecondFactor: (handler) => handler }
+        : name.endsWith('supabaseServerClient') ? { createClient: () => client }
         : name.endsWith('growthScorecard.mjs') ? { loadGrowthScorecard: async () => { loads++; return { metrics: [{ value: 0 }] }; } }
           : name.endsWith('apiRateLimit') ? { applyRateLimit: () => true, LIMITS: { read: {} } } : { reportApiError() {} },
       module, exports: module.exports,

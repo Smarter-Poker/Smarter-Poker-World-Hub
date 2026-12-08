@@ -600,13 +600,23 @@ async function performAuthedFetch(url: string, options: RequestInit = {}): Promi
     if (resp.status === 403 && typeof window !== 'undefined') {
         try {
             const peek = await resp.clone().json();
-            if (peek && peek.requiresMfa === true) {
-                const next = encodeURIComponent(window.location.pathname + window.location.search);
-                window.location.assign(`/auth/mfa?stepup=1&next=${next}`);
-            }
+            if (peek && peek.requiresMfa === true) redirectToMfaChallenge();
         } catch { /* non-JSON 403 — fall through to caller */ }
     }
     return resp;
+}
+
+/**
+ * Send the browser to the second-factor challenge and bring it back to the
+ * page it was on. The one place this redirect is written: the authed fetch
+ * above uses it for admin pages and the /horses console's useOperatorFetch
+ * uses it for operator writes. Returns true when a redirect was started.
+ */
+export function redirectToMfaChallenge(): boolean {
+    if (typeof window === 'undefined') return false;
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.assign(`/auth/mfa?stepup=1&next=${next}`);
+    return true;
 }
 
 export async function authedFetch(url: string, options: RequestInit = {}): Promise<Response> {

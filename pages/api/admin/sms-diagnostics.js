@@ -24,13 +24,14 @@
  *   21608 — trial account: recipient not on the verified-caller-ID list
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const SID = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const TOKEN = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const FROM = (process.env.TWILIO_PHONE_NUMBER || '').trim();
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     try {
         if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -95,3 +96,5 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: err?.message || 'unknown' });
     }
 }
+
+export default withAdminSecondFactor(handler);

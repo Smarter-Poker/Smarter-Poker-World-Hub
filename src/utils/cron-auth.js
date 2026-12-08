@@ -1,5 +1,5 @@
 /**
- * 🔒 Cron Authentication Helper
+ * Cron Authentication Helper
  * Validates requests from external cron services (cron-job.org) and Vercel's built-in cron.
  *
  * Usage:
@@ -18,6 +18,8 @@
  * as a 500, because a misconfiguration must never become an authorization
  * decision. Do NOT "simplify" the throw back into `return true`.
  */
+
+import crypto from 'crypto';
 
 export function validateCronAuth(req) {
     const cronSecret = process.env.CRON_SECRET;
@@ -38,14 +40,39 @@ export function validateCronAuth(req) {
         throw new Error('Cron authentication is not configured');
     }
 
-    // Check x-cron-secret header (external cron services like cron-job.org)
-    if (req.headers['x-cron-secret'] === cronSecret) return true;
+    // Header only, and constant time (2026-12-08, review F1.10).
+    //
+    // This used to accept the secret as `?secret=` as well and compared with
+    // `===`. A query string is written to the host's access log, to any proxy
+    // log on the way and to the browser history of whoever pastes the URL, so
+    // the one secret that opens every cron route was being copied into places
+    // nobody rotates. No first-party caller used that form: the Open Claw
+    // dispatcher and Vercel's own cron both send `Authorization: Bearer`.
+    //   x-cron-secret         external cron services
+    //   Authorization: Bearer the dispatcher, Vercel cron
+    const presented = [];
+    const header = firstHeader(req?.headers?.['x-cron-secret']);
+    if (header) presented.push(header);
+    const authorization = firstHeader(req?.headers?.authorization);
+    if (authorization && authorization.startsWith('Bearer ')) presented.push(authorization.slice(7));
 
-    // Check Authorization Bearer header (Vercel's built-in cron)
-    if (req.headers['authorization'] === `Bearer ${cronSecret}`) return true;
+    let ok = false;
+    for (const candidate of presented) {
+        // No early exit: every presented value costs the same comparison.
+        if (safeEqual(candidate, cronSecret)) ok = true;
+    }
+    return ok;
+}
 
-    // Check query parameter fallback (some services only support URL params)
-    if (req.query?.secret === cronSecret) return true;
+function firstHeader(value) {
+    const v = Array.isArray(value) ? value[0] : value;
+    return typeof v === 'string' && v ? v : null;
+}
 
-    return false;
+/** Constant-time comparison that does not leak the secret's length. */
+function safeEqual(candidate, secret) {
+    const key = crypto.randomBytes(32);
+    const a = crypto.createHmac('sha256', key).update(String(candidate)).digest();
+    const b = crypto.createHmac('sha256', key).update(String(secret)).digest();
+    return crypto.timingSafeEqual(a, b);
 }

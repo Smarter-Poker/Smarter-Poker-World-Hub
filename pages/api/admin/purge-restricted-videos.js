@@ -10,29 +10,32 @@
  * Without confirm=true, runs in dry-run mode (report only)
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { validateCronAuth } from '../../../src/utils/cron-auth';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     // SECURITY: a missing CRON_SECRET is a server misconfiguration, not a grant.
     // This previously FAILED OPEN: the whole check was wrapped in
     // `if (process.env.CRON_SECRET && ...)` with no else, so an unset
     // CRON_SECRET skipped authentication entirely and left this destructive
     // post-purge endpoint world-callable.
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret) {
+    // Header only (2026-12-08, review F1.10): this route also took the cron
+    // secret as `?key=`, which writes it to every access log on the way.
+    // validateCronAuth throws when CRON_SECRET is unset, compares in constant
+    // time and reads headers only.
+    let authorised = false;
+    try {
+        authorised = validateCronAuth(req);
+    } catch {
         console.warn('[purge-restricted-videos] CRON_SECRET is not configured - rejecting request');
         return res.status(500).json({ error: 'Server misconfigured' });
     }
-
-    // Auth check
-    if (req.headers.authorization !== `Bearer ${cronSecret}`) {
-        // Also allow admin access via query param for one-time use
-        if (req.query.key !== cronSecret) {
-            return res.status(401).json({ error: 'Unauthorized' });
-        }
+    if (!authorised) {
+        return res.status(401).json({ error: 'Unauthorized' });
     }
 
     const dryRun = req.query.confirm !== 'true';
@@ -172,3 +175,5 @@ function extractVideoId(url) {
     }
     return null;
 }
+
+export default withAdminSecondFactor(handler, { secondFactor: 'all', machine: ['admin-route-secret', 'cron-secret'] });

@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { buildAlerts } = require('../../../lib/videoOperationsAlerts');
@@ -40,7 +41,7 @@ async function authorize(req, res, connection) {
   return data.user;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
   if (!['GET', 'PATCH'].includes(req.method)) {
@@ -108,3 +109,5 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Video operations snapshot is unavailable' });
   }
 }
+
+export default withAdminSecondFactor(handler);

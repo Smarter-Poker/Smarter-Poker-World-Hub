@@ -107,6 +107,9 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier === './progress' || specifier === './progress.js') {
       return loadNextApiModule('pages/api/training/academy/progress.js');
     }
+    if (specifier.includes('adminSecondFactor')) {
+      return { withAdminSecondFactor: (handler) => handler };
+    }
     if (specifier.includes('supabaseServerClient')) {
       return { createClient: () => null };
     }

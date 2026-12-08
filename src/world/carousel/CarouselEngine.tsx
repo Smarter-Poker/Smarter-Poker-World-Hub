@@ -22,9 +22,10 @@ interface CarouselEngineProps {
     isIntroComplete?: boolean;
     orbs?: OrbConfig[];
     isMobile?: boolean;
+    portalLayout?: boolean;
 }
 
-export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, isIntroComplete = true, orbs, isMobile = false }: CarouselEngineProps) {
+export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false }: CarouselEngineProps) {
     const allOrbs = orbs || POKER_IQ_ORBS;
     const TOTAL_ORBS = allOrbs.length;
     const groupRef = useRef<Group>(null);
@@ -200,7 +201,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
     const handleOrbClick = useCallback((id: string, offset: number) => {
         // Only trigger click if we weren't dragging significantly
         const dragDistance = Math.abs(startX.current - lastX.current);
-        if (dragDistance < 10 && Math.abs(offset) < 0.3) {
+        if (dragDistance < 10 && (portalLayout || Math.abs(offset) < 0.3)) {
             console.log('🃏 Card Selected:', id);
             onOrbSelect?.(id);
         } else if (dragDistance < 10) {
@@ -208,7 +209,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
             const newTarget = Math.round(scrollPosition + offset);
             setTargetPosition(newTarget);
         }
-    }, [onOrbSelect, scrollPosition]);
+    }, [onOrbSelect, portalLayout, scrollPosition]);
 
     // Calculate visible cards (5 total)
     const visibleOrbs = useMemo(() => {
@@ -232,16 +233,26 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
     // Fit the complete 2:3 art inside the area between the unchanged header
     // and recent row. Use the same pixel limits as the DOM carousel fallback.
     const compactStage = size.height <= 240;
-    const cardWidth = Math.max(1, Math.min(
+    const availableCardHeight = size.height - (compactStage ? 16 : 80);
+    const cardWidth = portalLayout ? Math.max(1, Math.min(
+        isMobile ? 320 : 440,
+        size.width * (isMobile ? 0.70 : 0.30),
+        availableCardHeight / 1.5,
+        // In a short stage, reserve the full OrbCore bob on both edges
+        // (0.04 card widths per side), a little tilt and four pixels of inset.
+        (size.height - 8) / 1.6,
+    )) : Math.max(1, Math.min(
         isMobile ? 240 : 320,
         size.width * (isMobile ? 0.6 : 0.34),
         size.height * (compactStage ? 0.6 : 0.5),
-        (size.height - (compactStage ? 16 : 80)) / 1.5,
+        availableCardHeight / 1.5,
     ));
     const maxScale = cardWidth * viewport.width / Math.max(size.width, 1);
     const minScale = maxScale * 0.4375;
-    const spacing = maxScale * (isMobile ? 0.5625 : 0.6875);
-    const verticalOffset = compactStage ? 0 : 32 * viewport.height / Math.max(size.height, 1);
+    const spacing = maxScale * (portalLayout ? 1.05 : isMobile ? 0.5625 : 0.6875);
+    // The spatial home has no lower arrow bar. Center the entrances vertically
+    // so a high point in their floating cycle cannot cross the header/banner.
+    const verticalOffset = compactStage || portalLayout ? 0 : 32 * viewport.height / Math.max(size.height, 1);
 
     return (
         <group ref={groupRef} position={[0, verticalOffset, 0]}>
@@ -260,10 +271,10 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
                 const xPos = offset * spacing;
 
                 // Z Depth: smoothly moves back with distance
-                const zPos = -absOffset * 1.5;
+                const zPos = portalLayout ? 0 : -absOffset * 1.5;
 
                 // Y Position: slight drop for depth effect
-                const yPos = -absOffset * 0.08;
+                const yPos = portalLayout ? 0 : -absOffset * 0.08;
 
                 const isActive = absOffset < 0.3;
 
@@ -275,7 +286,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
                             yPos * introProgress,
                             zPos * introProgress + (1 - introProgress) * 15
                         ]}
-                        scale={scale * (0.1 + introProgress * 0.9)}
+                        scale={(portalLayout ? maxScale : scale) * (0.1 + introProgress * 0.9)}
                         rotation={[0, (1 - introProgress) * Math.PI * 2, 0]}
                         onClick={(e) => {
                             e.stopPropagation();

@@ -22,6 +22,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -202,7 +203,7 @@ async function setPause(adm, actor, body, res) {
     return res.status(200).json({ ok: true, pause: row });
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     const isWrite = req.method === 'POST';
     if (!applyRateLimit(req, res, isWrite ? LIMITS.write : LIMITS.read)) return;
     res.setHeader('Cache-Control', 'no-store');
@@ -242,3 +243,5 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: err?.message || 'Internal error' });
     }
 }
+
+export default withAdminSecondFactor(handler);

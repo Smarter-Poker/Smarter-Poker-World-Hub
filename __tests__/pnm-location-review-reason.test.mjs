@@ -45,6 +45,7 @@ function apiFixture({ category = 'location', action = 'apply', length = 501, mfa
     '../../../src/lib/poker-near-me/venueContributionsServer': helper,
     '../../../src/lib/poker-near-me/venueIntegrityServer': integrityServer,
     '../../../src/lib/poker-near-me/venueIntegrityState': { syncVenueIntegrityState: async () => ({ synced_rows: 1 }) },
+    '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
   }).default;
   return { calls, receipt, async run() {

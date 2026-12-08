@@ -97960,6 +97960,14 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "redirectToMfaChallenge",
+          "line": 898,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "handleStorage",
           "line": 312,
           "references": 6,
