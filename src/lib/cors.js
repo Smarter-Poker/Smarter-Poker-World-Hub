@@ -23,8 +23,21 @@
  * simply return). It returns TRUE for real requests.
  *
  * Allow list comes from env (`CORS_ALLOWED_ORIGINS`, comma-separated) with
- * safe defaults baked in. Localhost dev origins are always allowed so
- * `npm run dev` doesn't need env tweaks.
+ * safe defaults baked in.
+ *
+ * [2026-12-08, security review F6.9] Every allowed origin is one an outsider
+ * cannot own. The list used to admit `https://<anything>-smarter-poker.vercel.app`
+ * (a name any Vercel customer can register as a project domain) and any
+ * localhost or 127.0.0.1 port in production, all with
+ * Access-Control-Allow-Credentials. Now (the approach of the SSR host fix in
+ * src/lib/poker-near-me/seriesSeo.mjs):
+ *   - the fixed smarter.poker origins and CORS_ALLOWED_ORIGINS;
+ *   - this deployment's own URLs exactly as the platform states them
+ *     (VERCEL_URL, VERCEL_BRANCH_URL), never a pattern;
+ *   - the two Club Arena native app webview origins (capacitor://localhost on
+ *     iOS, https://localhost on Android), the same pair middleware.ts
+ *     NATIVE_APP_ORIGINS admits: the Android app calls /api/poker/notifications;
+ *   - any localhost or 127.0.0.1 port only outside production (`npm run dev`).
  */
 
 const DEFAULT_ORIGINS = [
@@ -34,15 +47,12 @@ const DEFAULT_ORIGINS = [
     'https://app.smarter.poker',
 ];
 
+const NATIVE_APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
+
 const DEV_ORIGIN_PATTERNS = [
     /^https?:\/\/localhost(:\d+)?$/,
     /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
 ];
-
-// Allow Vercel preview URLs (matches *.vercel.app for our team). Cheap
-// fallback for WIP branches; tighten if we ever stop using Vercel previews.
-const VERCEL_PREVIEW_PATTERN =
-    /^https:\/\/[a-z0-9-]+-smarter-poker\.vercel\.app$/;
 
 function parseEnvList(value) {
     if (!value) return [];
@@ -52,16 +62,24 @@ function parseEnvList(value) {
         .filter(Boolean);
 }
 
+/** This deployment's own URLs, as Vercel states them (hosts, no scheme). */
+function platformOrigins() {
+    return [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+        .map(host => String(host || '').trim().toLowerCase())
+        .filter(host => /^[a-z0-9.-]+$/.test(host))
+        .map(host => `https://${host}`);
+}
+
 function getAllowedOrigins() {
     const fromEnv = parseEnvList(process.env.CORS_ALLOWED_ORIGINS);
-    return new Set([...DEFAULT_ORIGINS, ...fromEnv]);
+    return new Set([...DEFAULT_ORIGINS, ...fromEnv, ...platformOrigins()]);
 }
 
 function isOriginAllowed(origin) {
-    if (!origin) return false;
+    if (!origin || typeof origin !== 'string') return false;
     if (getAllowedOrigins().has(origin)) return true;
-    if (DEV_ORIGIN_PATTERNS.some(re => re.test(origin))) return true;
-    if (VERCEL_PREVIEW_PATTERN.test(origin)) return true;
+    if (NATIVE_APP_ORIGINS.has(origin)) return true;
+    if (process.env.NODE_ENV !== 'production' && DEV_ORIGIN_PATTERNS.some(re => re.test(origin))) return true;
     return false;
 }
 
