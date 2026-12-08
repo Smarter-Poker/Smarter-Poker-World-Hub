@@ -24,6 +24,154 @@ export const UNREAD_DRIFT_CHECK_MS = 120000;
 export const UNREAD_IDLE_AFTER_MS = 10 * 60 * 1000;
 const UNREAD_INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 
+// Waitlist offer recovery: closes the mobile lock-screen / tab-resume gap when
+// a `waitlist_seat_open` notification arrived while the Realtime socket was
+// suspended. Checked on authenticated mount, visibility resume, and focus.
+export const WAITLIST_OFFER_WINDOW_MS = 35_000;
+export const WAITLIST_OFFER_CHECK_THROTTLE_MS = 5_000;
+export const WAITLIST_OFFER_DEDUP_STORAGE_KEY = 'sp:waitlist-offer-navigated';
+const WAITLIST_OFFER_ID_TTL_MS = 5 * 60 * 1000;
+
+export function extractWaitlistOfferTableId(row) {
+    if (!row || row.type !== 'waitlist_seat_open') return null;
+    const data = row.data && typeof row.data === 'object' ? row.data : {};
+    const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+    const raw = data.table_id || data.tableId || metadata.table_id || metadata.tableId || null;
+    if (raw === null || raw === undefined) return null;
+    const trimmed = String(raw).trim();
+    return trimmed ? trimmed : null;
+}
+
+function readHandledOffers(storage, now) {
+    const map = {};
+    if (!storage) return map;
+    try {
+        const raw = storage.getItem(WAITLIST_OFFER_DEDUP_STORAGE_KEY);
+        if (!raw) return map;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return map;
+        for (const [k, ts] of Object.entries(parsed)) {
+            if (typeof ts !== 'number') continue;
+            const ttl = k.startsWith('id:') ? WAITLIST_OFFER_ID_TTL_MS : WAITLIST_OFFER_WINDOW_MS;
+            if (now - ts < ttl) map[k] = ts;
+        }
+    } catch (_) {
+        // Ignore storage errors (private browsing / restricted iframes).
+    }
+    return map;
+}
+
+function writeHandledOffers(storage, map) {
+    if (!storage) return;
+    try {
+        storage.setItem(WAITLIST_OFFER_DEDUP_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {
+        // Ignore quota or private-mode errors.
+    }
+}
+
+export function tryNavigateToWaitlistOffer(row, opts = {}) {
+    const win = opts.windowObj ?? (typeof window !== 'undefined' ? window : null);
+    if (!win || !win.location) return false;
+    const pathname = String(win.location.pathname || '');
+    if (pathname.startsWith('/hub/club-arena')) return false;
+    if (!row || row.read === true || row.is_read === true) return false;
+
+    const tid = extractWaitlistOfferTableId(row);
+    if (!tid) return false;
+
+    const now = typeof opts.now === 'number' ? opts.now : Date.now();
+    const storage = opts.storage !== undefined ? opts.storage : (() => {
+        try { return win.sessionStorage || null; } catch (_) { return null; }
+    })();
+    const seenMap = opts.seenRef?.current instanceof Map ? opts.seenRef.current : null;
+
+    const idKey = row.id !== undefined && row.id !== null && String(row.id).trim()
+        ? `id:${String(row.id).trim()}`
+        : null;
+    const tableKey = `table:${tid}`;
+
+    // Check in-memory dedup map first.
+    if (seenMap) {
+        if (idKey && seenMap.has(idKey) && now - seenMap.get(idKey) < WAITLIST_OFFER_ID_TTL_MS) return false;
+        if (seenMap.has(tableKey) && now - seenMap.get(tableKey) < WAITLIST_OFFER_WINDOW_MS) return false;
+    }
+
+    // Check sessionStorage dedup map so a Back navigation cannot re-trigger a redirect loop.
+    const persisted = readHandledOffers(storage, now);
+    if (idKey && persisted[idKey] !== undefined) return false;
+    if (persisted[tableKey] !== undefined) return false;
+
+    if (seenMap) {
+        if (idKey) seenMap.set(idKey, now);
+        seenMap.set(tableKey, now);
+    }
+    if (idKey) persisted[idKey] = now;
+    persisted[tableKey] = now;
+    writeHandledOffers(storage, persisted);
+
+    const targetUrl = `/hub/club-arena/table/${encodeURIComponent(tid)}?buyin=1`;
+    if (typeof opts.navigate === 'function') {
+        opts.navigate(targetUrl);
+    } else if (typeof win.location.assign === 'function') {
+        win.location.assign(targetUrl);
+    }
+    return true;
+}
+
+export async function recoverPendingWaitlistOffer({
+    supabaseClient = supabase,
+    userId,
+    identityRef,
+    seenRef,
+    lastCheckRef,
+    windowObj,
+    documentObj,
+    storage,
+    navigate,
+    now = Date.now(),
+    throttleMs = WAITLIST_OFFER_CHECK_THROTTLE_MS,
+    windowMs = WAITLIST_OFFER_WINDOW_MS,
+} = {}) {
+    if (!userId) return false;
+    const doc = documentObj ?? (typeof document !== 'undefined' ? document : null);
+    if (doc && doc.visibilityState === 'hidden') return false;
+    const win = windowObj ?? (typeof window !== 'undefined' ? window : null);
+    if (!win || !win.location) return false;
+    if (String(win.location.pathname || '').startsWith('/hub/club-arena')) return false;
+
+    if (lastCheckRef && now - (lastCheckRef.current || 0) < throttleMs) return false;
+    if (lastCheckRef) lastCheckRef.current = now;
+
+    try {
+        const cutoffIso = new Date(now - windowMs).toISOString();
+        const { data: rows, error } = await supabaseClient
+            .from('notifications')
+            .select('id, type, data, metadata, created_at, read, is_read')
+            .eq('user_id', userId)
+            .eq('type', 'waitlist_seat_open')
+            .or('read.eq.false,read.is.null')
+            .gte('created_at', cutoffIso)
+            .order('created_at', { ascending: false })
+            .limit(1);
+
+        if (error || !Array.isArray(rows) || rows.length === 0) return false;
+        if (identityRef && identityRef.current !== userId) return false;
+
+        const row = rows[0];
+        return tryNavigateToWaitlistOffer(row, {
+            windowObj: win,
+            storage,
+            seenRef,
+            navigate,
+            now,
+        });
+    } catch (err) {
+        console.warn('[UnreadProvider] waitlist offer recovery failed:', err?.message || err);
+        return false;
+    }
+}
+
 
 const UnreadContext = createContext({
     unreadCount: 0,
@@ -43,6 +191,8 @@ export function UnreadProvider({ children }) {
     const identityRef = useRef(userId);
     identityRef.current = userId;
     const refreshSequence = useRef(0);
+    const handledWaitlistOffersRef = useRef(new Map());
+    const lastWaitlistOfferCheckRef = useRef(0);
 
     // Resolve the current user — and KEEP resolving it.
     // BUGFIX (header-audit #4): this was a single localStorage read on mount.
@@ -103,7 +253,19 @@ export function UnreadProvider({ children }) {
         ++refreshSequence.current;
         invalidateHeaderStats();
         if (userId) {
+            lastWaitlistOfferCheckRef.current = 0;
             refreshNotifications();
+
+            const checkPendingWaitlistOffer = () => {
+                void recoverPendingWaitlistOffer({
+                    supabaseClient: supabase,
+                    userId,
+                    identityRef,
+                    seenRef: handledWaitlistOffersRef,
+                    lastCheckRef: lastWaitlistOfferCheckRef,
+                });
+            };
+            checkPendingWaitlistOffer();
 
             // ── Realtime subscription: notifications ───────────────────────
             // BUG-FIX-LIVE-6: subscribe to notifications inserts for THIS user
@@ -137,19 +299,10 @@ export function UnreadProvider({ children }) {
                         if (payload.new && payload.new.type === 'new_message') {
                             requestPushNudge('message_received');
                         }
-                        if (
-                            payload.new &&
-                            payload.new.type === 'waitlist_seat_open' &&
-                            typeof window !== 'undefined' &&
-                            !window.location.pathname.startsWith('/hub/club-arena')
-                        ) {
-                            const data = payload.new.data || {};
-                            const tid = data.table_id || data.tableId;
-                            if (tid) {
-                                window.location.assign(
-                                    `/hub/club-arena/table/${encodeURIComponent(String(tid))}?buyin=1`
-                                );
-                            }
+                        if (payload.new && payload.new.type === 'waitlist_seat_open') {
+                            tryNavigateToWaitlistOffer(payload.new, {
+                                seenRef: handledWaitlistOffersRef,
+                            });
                         }
                         if (payload.new && payload.new.type === 'live_invite') {
                             const data = payload.new.data || {};
@@ -246,14 +399,24 @@ export function UnreadProvider({ children }) {
             const onActivity = () => { if (!isHidden()) scheduleNotifRefresh(); };
 
             // Catch-up on return. Without this the badge could be stale at
-            // precisely the moment the user looks at it.
+            // precisely the moment the user looks at it. Also recover any
+            // `waitlist_seat_open` offer that arrived while the socket slept.
             const onVisibility = () => {
-                if (document.visibilityState === 'visible') { lastInputAt = Date.now(); missedWhileIdle = false; tick(); }
+                if (document.visibilityState === 'visible') {
+                    lastInputAt = Date.now();
+                    missedWhileIdle = false;
+                    tick();
+                    checkPendingWaitlistOffer();
+                }
+            };
+            const onWindowFocus = () => {
+                checkPendingWaitlistOffer();
             };
             if (typeof document !== 'undefined') {
                 document.addEventListener('visibilitychange', onVisibility);
             }
             if (typeof window !== 'undefined') {
+                window.addEventListener('focus', onWindowFocus);
                 window.addEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
                 for (const type of UNREAD_INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
             }
@@ -266,6 +429,7 @@ export function UnreadProvider({ children }) {
                     document.removeEventListener('visibilitychange', onVisibility);
                 }
                 if (typeof window !== 'undefined') {
+                    window.removeEventListener('focus', onWindowFocus);
                     window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
                     for (const type of UNREAD_INPUT_EVENTS) window.removeEventListener(type, onInput);
                 }

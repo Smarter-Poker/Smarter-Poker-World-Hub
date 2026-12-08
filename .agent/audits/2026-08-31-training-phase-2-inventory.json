@@ -18,7 +18,7 @@
     "dialogs": 47,
     "persistenceFiles": 143,
     "realtimeFiles": 8,
-    "tests": 286,
+    "tests": 287,
     "markerCandidates": 499,
     "possibleUnwiredFunctions": 857,
     "routeStateCells": 816,
@@ -5271,6 +5271,7 @@
             "src/content/academy/videoSchema.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/offlineCache.js",
             "src/lib/academy/videoProgress.js",
@@ -6229,6 +6230,7 @@
             "src/content/academy/videoSchema.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/offlineCache.js",
             "src/lib/academy/videoProgress.js",
@@ -6647,6 +6649,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
@@ -7006,6 +7009,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/offlineCache.js",
             "src/lib/academy/videoProgress.js",
@@ -7404,6 +7408,7 @@
             "src/content/academy/phases/phase2.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/academy/videoProgress.js",
             "src/lib/clubArenaTheme.js",
@@ -7827,6 +7832,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
@@ -8153,6 +8159,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -10422,6 +10429,7 @@
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
@@ -11716,6 +11724,7 @@
             "src/contexts/AvatarContext.jsx",
             "src/data/TRAINING_ART.js",
             "src/hooks/useTrainingProgress.js",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -12094,6 +12103,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -12436,6 +12446,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -15637,6 +15648,7 @@
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
@@ -18687,6 +18699,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -20070,6 +20083,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -20440,6 +20454,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -20829,6 +20844,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -23953,6 +23969,7 @@
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
             "src/data/TRAINING_ART.js",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -26184,6 +26201,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -26607,6 +26625,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -32070,6 +32089,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -32382,6 +32402,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -33090,6 +33111,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -33957,6 +33979,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -34285,6 +34308,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
             "src/lib/push-client.js",
@@ -34714,6 +34738,7 @@
             "src/config/hamburgerMenus.js",
             "src/contexts/ActiveIdentityContext.jsx",
             "src/contexts/AvatarContext.jsx",
+            "src/hooks/useUnreadCount.jsx",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -92744,7 +92769,7 @@
       },
       "states": {
         "loading": false,
-        "empty": false,
+        "empty": true,
         "error": true,
         "retry": false,
         "offline": false,
@@ -92768,16 +92793,56 @@
       },
       "functions": [
         {
+          "name": "extractWaitlistOfferTableId",
+          "line": 35,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "readHandledOffers",
+          "line": 45,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "writeHandledOffers",
+          "line": 64,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "tryNavigateToWaitlistOffer",
+          "line": 73,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recoverPendingWaitlistOffer",
+          "line": 122,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "UnreadProvider",
-          "line": 37,
-          "references": 6,
+          "line": 185,
+          "references": 7,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "useUnreadCount",
-          "line": 306,
+          "line": 470,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -92785,7 +92850,7 @@
         },
         {
           "name": "refreshCounts",
-          "line": 77,
+          "line": 227,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -92793,7 +92858,7 @@
         },
         {
           "name": "refreshUnread",
-          "line": 95,
+          "line": 245,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -92801,15 +92866,23 @@
         },
         {
           "name": "refreshNotifications",
-          "line": 96,
+          "line": 246,
           "references": 5,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "checkPendingWaitlistOffer",
+          "line": 259,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "scheduleNotifRefresh",
-          "line": 113,
+          "line": 275,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -92817,7 +92890,7 @@
         },
         {
           "name": "isHidden",
-          "line": 231,
+          "line": 384,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92825,7 +92898,7 @@
         },
         {
           "name": "tick",
-          "line": 234,
+          "line": 387,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -92833,7 +92906,7 @@
         },
         {
           "name": "onInput",
-          "line": 242,
+          "line": 395,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92841,7 +92914,7 @@
         },
         {
           "name": "onActivity",
-          "line": 246,
+          "line": 399,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92849,7 +92922,15 @@
         },
         {
           "name": "onVisibility",
-          "line": 250,
+          "line": 404,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "onWindowFocus",
+          "line": 412,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -92857,7 +92938,7 @@
         },
         {
           "name": "setAndBroadcastUnreadCount",
-          "line": 279,
+          "line": 443,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -132142,6 +132223,7 @@
     "__tests__/trivia-realtime-social-growth.test.mjs",
     "__tests__/trivia-study-pool-curation.test.mjs",
     "__tests__/unlock-gate-shows-no-fabricated-data.law.test.mjs",
+    "__tests__/useUnreadCount-waitlist-recovery.test.mjs",
     "__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs",
     "__tests__/world-command-navigation-state.test.mjs",
     "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
@@ -185763,6 +185845,7 @@
         }
       ],
       "tests": [
+        "__tests__/useUnreadCount-waitlist-recovery.test.mjs",
         "__tests__/world-hub-connection-hardening.test.mjs"
       ]
     },
@@ -186984,7 +187067,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/useUnreadCount-waitlist-recovery.test.mjs"
+      ]
     },
     {
       "file": "src/lib/newsletter/weeklyWireCatalog.mjs",
@@ -188195,7 +188280,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/useUnreadCount-waitlist-recovery.test.mjs"
+      ]
     },
     {
       "file": "src/lib/pushMenuState.mjs",
