@@ -12,7 +12,7 @@
    before anything was even checked. Backup codes still worked, which meant
    the only way to disable 2FA was to burn a recovery code.
 
-   NOW: a 4-digit text code (request one from /api/auth/mfa/send-code) or an
+   NOW: a text code (request one from /api/auth/mfa/send-code) or an
    8-character backup code. Both verified through the same shared helpers as
    challenge.js, so the attempt counter and expiry rules cannot drift.
 
@@ -27,7 +27,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { checkSmsCode, resolveFactorPhone } from '../../../../src/lib/mfaSmsCode';
+import { checkSmsCode, resolveFactorPhone, sendAccountSecurityNotice } from '../../../../src/lib/mfaSmsCode';
 
 let _supabase = null;
 function getSupabase() {
@@ -90,8 +90,9 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: 'Two-factor authentication is not enabled on this account' });
     }
 
-    // ── Verify: backup code, or the texted 4-digit code. ────────────────
+    // ── Verify: backup code, or the texted code. ────────────────────────
     const useBackup = looksLikeBackupCode(code);
+    let factorPhone = '';
 
     if (useBackup) {
         // Consume atomically — the RPC holds SELECT ... FOR UPDATE, closing
@@ -118,7 +119,8 @@ export default async function handler(req, res) {
             const { ok, status, ...rest } = resolved;
             return res.status(status).json(rest);
         }
-        const check = await checkSmsCode(supabase, resolved.phone, code, challengeId);
+        factorPhone = resolved.phone;
+        const check = await checkSmsCode(supabase, resolved.phone, code, challengeId, { userId: user.id });
         if (!check.ok) {
             const { ok, status, ...rest } = check;
             return res.status(status).json(rest);
@@ -142,6 +144,19 @@ export default async function handler(req, res) {
         console.warn('[mfa/disable] Error disabling 2FA:', updateError.message);
         return res.status(500).json({ error: 'Failed to turn off two-factor authentication' });
     }
+
+    // Tell the account holder (F2.13). The factor is already off, so a
+    // notice that cannot be sent changes nothing above.
+    if (!factorPhone) {
+        const lookup = await resolveFactorPhone(supabase, user.id);
+        if (lookup.ok) factorPhone = lookup.phone;
+    }
+    await sendAccountSecurityNotice({
+        userId: user.id,
+        email: typeof user.email === 'string' ? user.email : '',
+        phone: factorPhone,
+        what: 'Two-factor sign-in was turned off on your Smarter.Poker account.',
+    });
 
     // Clear BOTH cookies. A surviving 30-day trusted device would keep
     // satisfying every step-up gate on an account with no second factor.

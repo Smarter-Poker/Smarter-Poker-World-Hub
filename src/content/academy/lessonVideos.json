@@ -71,7 +71,6 @@
     "slug": "poker-formats-and-goals",
     "title": "Cash Tables, Tournaments, And Good Decisions",
     "lessons": [
-      "lesson-1-1-1",
       "lesson-1-1-4",
       "lesson-1-1-5"
     ],
@@ -107,6 +106,7 @@
     "slug": "hand-rankings-ladder",
     "title": "The Ten Poker Hands And Counterfeit Boards",
     "lessons": [
+      "lesson-1-1-1",
       "lesson-1-2-1",
       "lesson-1-2-2",
       "lesson-1-2-5"

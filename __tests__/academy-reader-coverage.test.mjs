@@ -65,11 +65,17 @@ test('all one hundred transfer questions have different worked retries in both p
 
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
-  assert.equal(catalog.flat().length, 1135);
+  assert.equal(catalog.slice(1).flat().length, 1130);
   for (const [opening, ...rest] of catalog) {
-    assert.ok(opening.diagram || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
+    assert.ok(opening.examples?.length || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {
       const narration = readerPageNarration(page);
+      for (const example of page.examples || []) {
+        assert.equal(new Set(example.cards).size, example.cards.length, example.label);
+        assert.ok(example.cards.every(code => /^[2-9TJQKA][cdhs]$/.test(code)), example.label);
+        assert.ok(example.highlight.every(index => Number.isInteger(index) && index >= 0 && index < example.cards.length), example.label);
+        assert.ok(narration.includes(example.label), example.label);
+      }
       if (page.tableHighlight?.label) assert.ok(narration.includes(page.tableHighlight.label));
       if (page.tableHighlight?.note) assert.ok(narration.includes(page.tableHighlight.note));
       const cards = Array.isArray(page.cards) ? page.cards : [
@@ -92,6 +98,26 @@ test('all introductions are illustrated, all dealt cards are legal, and narratio
   const kicker = catalog[8][0].cards;
   const result = resolveShowdown(kicker.hero, kicker.villain, kicker.board);
   assert.deepEqual([result.winner, result.playerA.categoryName, result.playerB.categoryName], ['A','One Pair','One Pair']);
+});
+
+test('the opening demonstrations have real MP4 media and synchronized bilingual captions', () => {
+  const pages = buildLessonReaderPages(ALL_LESSON_CONTENT['lesson-1-1-1']);
+  const clips = [...new Set(pages.map(page => page.videoId).filter(Boolean))];
+  assert.equal(clips.length, 14);
+  for (const id of clips) {
+    const base = '../public/academy/foundations/' + id;
+    const mp4 = readFileSync(new URL(base + '.mp4', import.meta.url));
+    assert.equal(mp4.toString('ascii', 4, 8), 'ftyp', id);
+    const timings = suffix => {
+      const track = readFileSync(new URL(base + suffix, import.meta.url), 'utf8');
+      assert.match(track, /^WEBVTT/);
+      const cues = [...track.matchAll(/^(\d{2}:\d{2}:\d{2}\.\d{3}) --> (\d{2}:\d{2}:\d{2}\.\d{3})\r?\n([^\r\n]+)/gm)];
+      assert.ok(cues.length && cues.every(([, start, end, line], i) =>
+        line.trim() && start < end && (i === 0 || cues[i - 1][2] <= start)), id);
+      return cues.map(cue => cue.slice(1, 3));
+    };
+    assert.deepEqual(timings('.vtt'), timings('.es.vtt'), id);
+  }
 });
 
 test('all three players activate authored Spanish cue times and every clip has valid matching tracks', () => {

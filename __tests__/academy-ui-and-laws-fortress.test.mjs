@@ -186,7 +186,9 @@ test('the lesson presents one teaching screen and one pair of page controls', ()
   assert.match(pager, /> Previous\s*<\/button>/);
   assert.match(pager, />\s*Next </);
   assert.match(pager, /onRequestPrevLesson\?\.\('last'\)/);
-  assert.match(canvas, /<AcademyLessonCard\s+rank="A"\s+suit="h"/);
+  assert.match(canvas, /<AcademyLessonCard\s+rank=\{firstCard\.cards\[0\]\[0\]\}\s+suit=\{firstCard\.cards\[0\]\[1\]\}/);
+  assert.match(canvas, /<dt>Rank<\/dt><dd>\{firstCard\.annotations\.rank\}/);
+  assert.match(canvas, /<dt>Suit<\/dt><dd>\{firstCard\.annotations\.suit\}/);
   assert.doesNotMatch(canvas, /Previous Idea|Next Idea|Try The Practice|aria-label="Lesson Steps"/);
   assert.match(canvas, /getSuitPalette\(suit,\s*fourColorDeck,\s*false,\s*isColorBlind\)/);
   assert.match(canvas, /palette\.badge/);

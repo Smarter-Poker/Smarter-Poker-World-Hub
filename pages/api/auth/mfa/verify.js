@@ -3,7 +3,7 @@
 
    SMS FACTOR (Phase 6.1.27) — Aug 2026
    ─────────────────────────────────────────────────────────────────────────
-   Confirms the 4-digit TEXT code that /api/auth/mfa/setup sent, then flips
+   Confirms the texted code (6 digits since 2026-12-08) that /api/auth/mfa/setup sent, then flips
    `user_mfa_factors.enabled` to true. The old `speakeasy.totp.verify` path
    is gone entirely — there is no authenticator-app enrolment left to be
    half-finished.
@@ -29,7 +29,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { checkSmsCode, normalizePhone, isSendablePhone } from '../../../../src/lib/mfaSmsCode';
+import { checkSmsCode, normalizePhone, isSendablePhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
 
 let _supabase = null;
 function getSupabase() {
@@ -100,7 +100,7 @@ export default async function handler(req, res) {
         });
     }
 
-    const check = await checkSmsCode(supabase, phone, code, challengeId);
+    const check = await checkSmsCode(supabase, phone, code, challengeId, { userId: user.id });
     if (!check.ok) {
         const { ok, status, ...rest } = check;
         return res.status(status).json(rest);
@@ -118,6 +118,9 @@ export default async function handler(req, res) {
         .from('user_mfa_factors')
         .update({
             enabled: true,
+            // Bind the factor to the number that just proved itself. Codes go
+            // here from now on, whatever profiles.phone says later (F2.3).
+            secret: factorSecretFor(phone),
             // 2026-08-15 CHECK 13: verified_at is not a column (real: updated_at)
             updated_at: new Date().toISOString(),
             backup_codes: hashedBackupCodes,

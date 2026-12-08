@@ -1,3 +1,4 @@
+import { foundationPages } from '../../src/content/academy/cardFoundations.mjs';
 import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -115,7 +116,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
     await expect(topic).toHaveAttribute('data-reader-page', String(pageNumber + 1));
   }
   if (lessonId === 'lesson-1-1-1') {
-    assert.deepEqual(headings, ['meet the cards', 'the four suits', 'compare two cards']);
+    assert.deepEqual(headings, foundationPages.map(topic => topic.title.toLowerCase()));
   } else {
     let position = 0;
     for (const section of lesson.sections) {
@@ -132,7 +133,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
 
 // Check the visible controls and poker answers independently of the UI data.
 const openingPracticeAnswers = {
-  'lesson-1-1-1': ['Its rank', 'Hearts', 'They have the same rank'],
+  'lesson-1-1-1': ['Its rank', 'Hearts', 'The two fours'],
   'lesson-1-1-2': ['You collect it now', 'They compare their best five cards'],
   'lesson-1-1-3': ['75 chips', '20 big blinds'],
   'lesson-1-1-4': ['A tournament', 'A cash game'],
@@ -196,10 +197,10 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   const practiced = complete || (progress.readerPages?.[meta.id] || 1) >= buildLessonReaderPages(lesson).length;
   const practiceNext = pages.getByRole('button', { name: 'Next', exact: true });
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
-  await transferChoices.nth((example.answerIndex + 1) % example.options.length).tap();
+  await transfer.locator('button[data-option-id="' + ((example.answerIndex + 1) % example.options.length) + '"]').tap();
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
   await expect(transfer.getByRole('status')).toBeVisible();
-  await transferChoices.nth(example.answerIndex).tap();
+  await transfer.locator('button[data-option-id="' + example.answerIndex + '"]').tap();
   await expect(transfer.getByRole('status')).toContainText(normalizeAcademyCopy(example.explanation));
   record.stage = 'check';
   const finish = pages.getByRole('button', { name: 'Next', exact: true });

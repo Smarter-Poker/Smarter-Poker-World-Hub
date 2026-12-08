@@ -490,6 +490,58 @@ function ClaimCodeInput({ token, onLinked }) {
     );
 }
 
+// ── VERIFY EMAIL PROMPT ──
+// Staff positions are offered by email only to an address proven by the mailed
+// link (2026-12-08). The server says so with one generic flag that never
+// depends on whether any room invited this address. The button reuses the
+// existing sender, POST /api/email/send-verification.
+function VerifyEmailPrompt({ token }) {
+    const [state, setState] = useState('idle'); // idle | sending | sent | verified | error
+
+    const handleSend = async () => {
+        setState('sending');
+        try {
+            const res = await fetch('/api/email/send-verification', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) setState('error');
+            else setState(data.alreadyVerified ? 'verified' : 'sent');
+        } catch (e) {
+            console.warn("[my-venues.js]", e);
+            setState('error');
+        }
+    };
+
+    return (
+        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <AlertCircle size={16} color={C.blue} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: C.text }}>Verify Your Email To Link Staff Positions By Email</span>
+            </div>
+            <div style={{ fontSize: 12, color: C.textSec, marginBottom: 12 }}>
+                {state === 'sent'
+                    ? 'Check Your Inbox And Open The Link We Sent. Then Come Back To This Page.'
+                    : state === 'verified'
+                        ? 'Your Email Is Already Verified. Refresh This Page To Continue.'
+                        : state === 'error'
+                            ? 'We Could Not Send The Email. Please Try Again.'
+                            : 'We Will Email You A Link. Once You Open It, Any Staff Position A Room Saved Under Your Email Appears Here. A Claim Code From Your Manager Also Works.'}
+            </div>
+            {state !== 'sent' && state !== 'verified' && (
+                <button onClick={handleSend} disabled={state === 'sending'} style={{
+                    padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer',
+                    background: C.blue, color: '#fff', fontSize: 13, fontWeight: 700,
+                    opacity: state === 'sending' ? 0.6 : 1,
+                }}>
+                    {state === 'sending' ? 'Sending...' : 'Send Verification Email'}
+                </button>
+            )}
+        </div>
+    );
+}
+
 // ── EMAIL MATCH BANNER ──
 function EmailMatchBanner({ matches, token, onLinked }) {
     const [linking, setLinking] = useState(null);
@@ -558,6 +610,7 @@ export default function MyVenuesPage() {
     const [selectedVenue, setSelectedVenue] = useState(null);
     const [activeTab, setActiveTab] = useState('schedule');
     const [emailMatches, setEmailMatches] = useState([]);
+    const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
 
     // Get session once, redirect if unauthenticated
     useEffect(() => {
@@ -579,7 +632,10 @@ export default function MyVenuesPage() {
                 fetch(url, { headers: { Authorization: `Bearer ${tok}` } }).catch(() => ({ ok: false })).then(r => r.json()),
                 fetch('/api/employee/link-by-email', { headers: { Authorization: `Bearer ${tok}` } }).catch(() => ({ ok: false })).then(r => r.json()),
             ]);
-            if (emailRes.success) setEmailMatches(emailRes.data.matches || []);
+            if (emailRes.success) {
+                setEmailMatches(emailRes.data.matches || []);
+                setEmailVerificationRequired(emailRes.data.email_verification_required === true);
+            }
             return venueRes.success ? (venueRes.data.venues || []) : [];
         }
     );
@@ -658,6 +714,7 @@ export default function MyVenuesPage() {
                     ) : (
                         <>
                             {/* Email match banner */}
+                            {emailVerificationRequired && <VerifyEmailPrompt token={token} />}
                             <EmailMatchBanner matches={emailMatches} token={token} onLinked={handleLinked} />
 
                             {/* Claim code input */}

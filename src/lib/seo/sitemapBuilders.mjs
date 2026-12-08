@@ -37,6 +37,7 @@ import { POKER_VARIANTS, GAMES_AS_OF, gameVariantPath } from '../../content/game
 import { POKER_MARKET_GUIDES, MARKET_GUIDES_AS_OF, marketGuidePath } from '../../content/guides/markets.js';
 import { HAND_MATCHUPS, MATCHUPS_AS_OF, matchupPath } from '../../content/learn/matchups.js';
 import { SERIES_GUIDES, SERIES_GUIDES_AS_OF, seriesGuidePath } from '../../content/guides/seriesGuides.js';
+import { SERIES_2027_BASE_PATH, SERIES_2027_SCHEDULES } from '../../content/guides/series2027Schedules.js';
 import { POKER_POSITIONS, POSITIONS_AS_OF, positionPath } from '../../content/learn/positions.js';
 import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../../content/learn/stakes.js';
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../../content/learn/famousHands.js';
@@ -170,6 +171,8 @@ export const INTERNATIONAL_POKER_PAGES = [
 export const SERIES_GUIDE_PAGES = [
   { path: '/poker-series/guides', priority: '0.85', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF },
   ...SERIES_GUIDES.map((g) => ({ path: seriesGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF })),
+  { path: SERIES_2027_BASE_PATH, priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-08' },
+  ...SERIES_2027_SCHEDULES.map((s) => ({ path: `${SERIES_2027_BASE_PATH}/${s.slug}`, priority: '0.88', changefreq: 'weekly', lastmod: '2026-12-08' })),
 ];
 
 export const AUTHORS_PAGES = [
