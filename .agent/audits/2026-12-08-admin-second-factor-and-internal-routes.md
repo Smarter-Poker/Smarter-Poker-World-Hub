@@ -38,8 +38,8 @@ F6.1, F6.8, F1.3, F1.4, F1.5, F1.7, F1.10, F1.12, F2.4, F2.12.
   enabled. Machine callers pass with a header credential the route lists (`x-admin-secret`, and
   the cron secret where listed). `adminSession: 'always'` additionally requires a verified platform
   admin on every method.
-- `src/lib/horses/operatorRoute.js`: after `requireOperator`, every method other than GET verifies
-  the proof for that operator. All 29 `/api/horses` routes go through it.
+- `src/lib/horses/operatorRoute.js`: after `requireOperator`, every method other than GET applies
+  the operator rule below (`verifyOperatorSecondFactor`). All 29 `/api/horses` routes go through it.
 - `pages/api/admin/execute-sql.js`: the service-role bearer path is removed; the proof is
   re-checked against the user the route itself verified, before `isAuthorized` is set.
 - `adminSession: 'always'`: `health` and `clawbot/status` (admin session, or `x-admin-secret`, or
@@ -49,6 +49,35 @@ F6.1, F6.8, F1.3, F1.4, F1.5, F1.7, F1.10, F1.12, F2.4, F2.12.
   `purge-restricted-videos` uses it and asks a human caller for the second factor on GET.
 - F2.12: a factor that is turned off (or missing) now refuses every outstanding cookie on these
   routes, on every device, through the existing `user_mfa_factors.enabled` column.
+
+## Decision: the operator console is enrolment-aware until the switch is set
+
+A count read of production on 2026-12-08 (coordinator) found 3 admin-role profiles and none with an
+enabled second factor. The `/horses` console is used during live operations, so refusing every
+operator write at merge was not acceptable. For `/api/horses` ONLY:
+
+- operator has an enabled factor: a valid, user-bound, unexpired proof is required on every write;
+  otherwise `403 { requiresMfa: true }`;
+- operator has no enabled factor: the write is allowed as before, the response carries
+  `X-Second-Factor: not-enrolled`, and one server log line names the route, request id and
+  operator id;
+- the factor row cannot be read: 503, never "not enrolled";
+- `HORSES_OPERATOR_REQUIRE_SECOND_FACTOR` exactly `true`: an unenrolled operator is refused with
+  the same `requiresMfa` signal (plus `requiresEnrollment`). Any other value is off.
+
+`/api/admin/**`, debug, emergency and clawbot are NOT relaxed: the edge already demanded the cookie
+there, so no legitimate browser flow passed without a real proof.
+
+**To make the console strict:** each operator turns the text-code factor on and confirms it once at
+`/auth/mfa` on the browser they use (the device is then remembered for 30 days); check that no
+`/api/horses` response still carries `X-Second-Factor: not-enrolled` and that the log line has
+stopped; then set `HORSES_OPERATOR_REQUIRE_SECOND_FACTOR=true` in the Vercel project (Production)
+and redeploy. Until that step the remaining exposure is stated plainly: an operator who has not
+enrolled is protected on console writes by the bearer token alone, exactly as before this change.
+
+The console now follows the signal: `src/components/horses/useOperatorFetch.js` calls
+`redirectToMfaChallenge()` (extracted in `src/lib/authUtils.ts` from the admin fetch that already
+did this, so the redirect is written once) and the operator returns to the page they were on.
 
 ## Owner of record
 
@@ -62,7 +91,7 @@ F6.1, F6.8, F1.3, F1.4, F1.5, F1.7, F1.10, F1.12, F2.4, F2.12.
 
 Run in the worktree, Node 22.23.5:
 
-- `node --experimental-vm-modules --test __tests__/admin-second-factor.test.mjs`: 19 pass.
+- `node --experimental-vm-modules --test __tests__/admin-second-factor.test.mjs`: 24 pass.
 - `node --experimental-vm-modules --test __tests__/internal-routes-need-a-real-credential.test.mjs`: 12 pass.
 - `node --experimental-vm-modules --test __tests__/admin-routes-verify-the-second-factor.law.test.mjs`: 8 pass.
 - The same two behaviour files with `H2_SOURCE_ROOT` pointed at an untouched `origin/main`
@@ -80,9 +109,8 @@ the real `next/server`).
 
 - Admin UI pages use `fetchWithMfa` / `authUtils` fetch, which already route a
   `403 { requiresMfa: true }` to `/auth/mfa`.
-- The operator console (`src/components/horses/useOperatorFetch.js`) shows the envelope `error`
-  text; the refusal reads "A Verified Second Factor Is Required. Confirm Your Text Code At
-  /auth/mfa" and carries `requiresMfa: true`. It does not redirect on its own (see Left).
+- The operator console (`src/components/horses/useOperatorFetch.js`) redirects to `/auth/mfa` with
+  a return path on `403 { requiresMfa: true }` and still throws the envelope error to the panel.
 - `scripts/openclaw-cron-dispatcher.py` sends `Authorization: Bearer <CRON_SECRET>` on GET and has
   no job under `/api/admin`, `/api/horses`, `/api/debug`, `/api/emergency` or `/api/clawbot`, and
   no job that uses `?secret=`. `vercel.json` crons use Vercel's own Authorization header.
@@ -92,12 +120,9 @@ the real `next/server`).
 
 ## What a live user will notice
 
-- **Operators must have the text-code second factor turned on, and have confirmed it on the
-  browser they use, before any write in the `/horses` console works.** Sign-in already sends an
-  enrolled account through the challenge and remembers the device for 30 days, so an enrolled
-  operator sees no change. An operator who never enrolled gets a 403 on every console write until
-  they turn it on in Settings. Confirm the three production operators are enrolled before this
-  merges.
+- An operator with an enabled second factor needs a confirmed text code (or a remembered device)
+  for `/horses` console writes and is sent to `/auth/mfa` and back when it is missing. An operator
+  without one sees no change until the strict switch is set.
 - `/api/admin/health`, `/api/clawbot/status`, `load-test` and `security-audit` no longer answer a
   junk header. `load-test` and `security-audit` in production now need the admin route secret
   header as well as their `ADMIN_API_TOKEN` bearer.
@@ -120,8 +145,7 @@ the real `next/server`).
 - The mint routes (`pages/api/auth/mfa/challenge.js`, `check-trusted.js`) and `src/lib/mfaGate.js`
   keep their own copies of the signing code. They can call `mintMfaProofToken` and
   `resolveMfaSigningSecret`; no mint change is required for this fix to work.
-- The `/horses` console does not redirect to `/auth/mfa` on `requiresMfa`
-  (`src/components/horses/useOperatorFetch.js`, not in this change).
+- The operator console is not strict yet: see the decision above for the one step that makes it so.
 - F1.7 outside these directories: `app/api/test/route.ts`, the demo pages, `public/logo-audit.html`,
   and the 62 tombstones elsewhere were not touched.
 - F1.10: the review lists ten files under `pages/api/cron` that compare the cron secret inline with `===` (not re-counted here);

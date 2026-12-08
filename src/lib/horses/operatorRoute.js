@@ -23,8 +23,13 @@
  *   3b. Second factor on every method other than GET (2026-12-08, review
  *      F6.1 / F2.4). /api/horses is outside the /api/admin prefix, so the edge
  *      second-factor gate never ran here and mint, economy, floor and player
- *      writes needed only a bearer token. The proof must be signed for the
- *      operator requireOperator just verified (src/lib/adminSecondFactor.js).
+ *      writes needed only a bearer token. An operator with an enabled factor
+ *      must present a proof signed for them (src/lib/adminSecondFactor.js,
+ *      verifyOperatorSecondFactor). An operator with NO enabled factor is
+ *      still allowed, because no production operator was enrolled when this
+ *      landed: the response carries `X-Second-Factor: not-enrolled` and one
+ *      log line names the operator. HORSES_OPERATOR_REQUIRE_SECOND_FACTOR=true
+ *      refuses them instead. A factor that cannot be read is a 503.
  *      A `deps` object that does not supply `verifySecondFactor` REFUSES: a
  *      test double cannot switch the check off by forgetting it.
  *   4. Optional durable rate limit keyed on the operator id, for the routes
@@ -36,7 +41,7 @@
  * Dependency injection (`deps`) exists for unit tests only.
  */
 import { requireOperator } from './operatorAuth.js';
-import { verifyAdminSecondFactor } from '../adminSecondFactor.js';
+import { verifyOperatorSecondFactor } from '../adminSecondFactor.js';
 import { requestIdOf, scrubError, sendFail, sendOk } from './apiEnvelope.js';
 
 async function defaultDeps() {
@@ -54,7 +59,7 @@ async function defaultDeps() {
     LIMITS: rl.LIMITS,
     reportApiError,
     requireOperator,
-    verifySecondFactor: (req, userId) => verifyAdminSecondFactor(req, userId),
+    verifySecondFactor: (req, userId) => verifyOperatorSecondFactor(req, userId),
   };
 }
 
@@ -91,7 +96,7 @@ export function withOperatorRoute(spec, handler, deps) {
     const op = await d.requireOperator(req, res, { permission, deps: spec.authDeps });
     if (!op) return undefined;
 
-    // 3b. A write needs a second-factor proof signed for THIS operator.
+    // 3b. A write by an enrolled operator needs a proof signed for THIS operator.
     if (method !== 'GET') {
       let proof;
       try {
@@ -113,6 +118,12 @@ export function withOperatorRoute(spec, handler, deps) {
           proof?.body?.code || 'mfa_unavailable',
           requestId,
           extra
+        );
+      }
+      if (proof.notEnrolled === true) {
+        res.setHeader('X-Second-Factor', 'not-enrolled');
+        console.warn(
+          `[${name}] ${requestId}: ${method} by operator ${op.user?.id} with no enabled second factor (allowed; set HORSES_OPERATOR_REQUIRE_SECOND_FACTOR=true to refuse)`
         );
       }
     }

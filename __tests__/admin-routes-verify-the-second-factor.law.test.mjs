@@ -9,7 +9,9 @@
  *
  *   - withAdminSecondFactor (src/lib/adminSecondFactor.js), or
  *   - withOperatorRoute / withHgOperatorRoute (src/lib/horses), which verify
- *     the same proof for the operator they have just authenticated,
+ *     the same proof for an enrolled operator they have just authenticated
+ *     (an operator with no enabled factor is allowed and marked until
+ *     HORSES_OPERATOR_REQUIRE_SECOND_FACTOR is 'true'; see the audit file),
  *
  * unless the file is on the short allowlist below, where each entry says why
  * and is checked for what it claims to be. A new route in these directories
@@ -97,7 +99,7 @@ test('every admin and clawbot route is exported through withAdminSecondFactor an
   }
 });
 
-test('every operator-console route is exported through the operator wrapper, which verifies the proof on writes', () => {
+test('every operator-console route is exported through the operator wrapper, which applies the operator second-factor rule on writes', () => {
   const files = ALL.filter((file) => file.startsWith('pages/api/horses/'));
   assert.ok(files.length >= 29);
   for (const file of files) {
@@ -113,7 +115,7 @@ test('every operator-console route is exported through the operator wrapper, whi
   }
 
   const operatorRoute = read('src/lib/horses/operatorRoute.js');
-  assert.match(operatorRoute, /import \{ verifyAdminSecondFactor \} from '\.\.\/adminSecondFactor\.js';/);
+  assert.match(operatorRoute, /import \{ verifyOperatorSecondFactor \} from '\.\.\/adminSecondFactor\.js';/);
   // The check sits after the operator is authenticated and before the handler runs.
   const auth = operatorRoute.indexOf('const op = await d.requireOperator(');
   const proof = operatorRoute.indexOf('d.verifySecondFactor(req, op.user?.id)');

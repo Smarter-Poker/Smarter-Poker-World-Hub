@@ -13,7 +13,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import crypto from 'node:crypto';
 
@@ -47,6 +47,7 @@ import {
 import {
   _setAdminSecondFactorDepsForTests,
   verifyAdminSecondFactor,
+  verifyOperatorSecondFactor,
   withAdminSecondFactor,
 } from '../src/lib/adminSecondFactor.js';
 import { withOperatorRoute } from '../src/lib/horses/operatorRoute.js';
@@ -489,38 +490,112 @@ function operatorRouteDeps(extra = {}) {
   };
 }
 
-test('operator console (/api/horses): a write needs the proof for the verified operator; a read does not', async () => {
-  await withEnv(BASE_ENV, async () => {
-    const guard = guardDeps();
-    const deps = operatorRouteDeps({ verifySecondFactor: (req, userId) => verifyAdminSecondFactor(req, userId, guard) });
-    let ran = 0;
-    const route = withOperatorRoute({ name: 'horses.test', methods: ['GET', 'POST'], permission: 'console.read' }, async () => { ran += 1; return { done: true }; }, deps);
+async function operatorWrite({ guard = guardDeps(), cookie = '', method = 'POST' } = {}) {
+  const deps = operatorRouteDeps({ verifySecondFactor: (req, userId) => verifyOperatorSecondFactor(req, userId, guard) });
+  let ran = 0;
+  const route = withOperatorRoute(
+    { name: 'horses.test', methods: ['GET', 'POST'], permission: 'console.read' },
+    async () => { ran += 1; return { done: true }; },
+    deps
+  );
+  const res = fakeRes();
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (...args) => { warnings.push(args.map(String).join(' ')); };
+  try {
+    await route(fakeReq({ method, headers: { authorization: bearerFor(ADMIN), cookie }, body: {} }), res);
+  } finally {
+    console.warn = realWarn;
+  }
+  return { res, ran, warnings };
+}
 
-    const read = fakeRes();
-    await route(fakeReq({ method: 'GET', headers: { authorization: bearerFor(ADMIN) } }), read);
-    assert.equal(read.statusCode, 200);
+const OPERATOR_ENV = { ...BASE_ENV, HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: undefined };
+
+test('operator console (/api/horses): an ENROLLED operator needs the proof on a write; a read does not', async () => {
+  await withEnv(OPERATOR_ENV, async () => {
+    const read = await operatorWrite({ method: 'GET' });
+    assert.equal(read.res.statusCode, 200);
+    assert.equal(read.res.headers['x-second-factor'], undefined);
 
     const refusals = [forgedShape(ADMIN), forgedHex(ADMIN), await mint(OTHER), await mint(ADMIN, NOW - MFA_SESSION_TTL_MS - 60_000)];
     for (const cookie of ['', ...refusals.map((c) => `mfa_session=${c}`)]) {
-      ran = 0;
-      const res = fakeRes();
-      await route(fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie }, body: {} }), res);
+      const { res, ran } = await operatorWrite({ cookie });
       assert.equal(res.statusCode, 403, cookie);
       assert.equal(res.body.code, 'mfa_required');
-      assert.equal(res.body.requiresMfa, true);
+      assert.equal(res.body.requiresMfa, true, 'the signal the console and the admin pages act on');
       assert.equal(res.body.success, false);
       assert.equal(ran, 0, 'the mint, economy or floor handler never runs');
     }
 
-    const ok = fakeRes();
-    await route(fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie: `mfa_trusted_device=${await mint(ADMIN)}` }, body: {} }), ok);
-    assert.equal(ok.statusCode, 200);
-    assert.equal(ok.body.done, true);
+    const ok = await operatorWrite({ cookie: `mfa_trusted_device=${await mint(ADMIN)}` });
+    assert.equal(ok.res.statusCode, 200);
+    assert.equal(ok.res.body.done, true);
+    assert.equal(ok.res.headers['x-second-factor'], undefined, 'a proven write is not marked');
+    assert.deepEqual(ok.warnings, []);
   });
 });
 
-test('operator console: a deps object that forgets the check refuses, and production wires the real verifier', async () => {
-  await withEnv(BASE_ENV, async () => {
+test('operator console: an UNENROLLED operator is allowed and made visible while the switch is off', async () => {
+  await withEnv(OPERATOR_ENV, async () => {
+    for (const factors of [{}, { [ADMIN]: { enabled: false } }]) {
+      // A forged cookie buys nothing either way; the header and the log still say what happened.
+      for (const cookie of ['', `mfa_session=${forgedShape(ADMIN)}`]) {
+        const { res, ran, warnings } = await operatorWrite({ guard: guardDeps({ factors }), cookie });
+        assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+        assert.equal(ran, 1, 'the live-operations write still works');
+        assert.equal(res.headers['x-second-factor'], 'not-enrolled');
+        assert.equal(warnings.length, 1, 'one log line per request');
+        assert.match(warnings[0], new RegExp(`operator ${ADMIN} with no enabled second factor`));
+      }
+    }
+  });
+  // Only the exact string 'true' is strict.
+  for (const value of ['1', 'TRUE', 'yes', 'on', ' true', '']) {
+    await withEnv({ ...OPERATOR_ENV, HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: value }, async () => {
+      const { res } = await operatorWrite({ guard: guardDeps({ factors: {} }) });
+      assert.equal(res.statusCode, 200, `"${value}" is not the switch`);
+      assert.equal(res.headers['x-second-factor'], 'not-enrolled');
+    });
+  }
+});
+
+test("operator console: HORSES_OPERATOR_REQUIRE_SECOND_FACTOR='true' refuses an unenrolled operator with requiresMfa", async () => {
+  await withEnv({ ...OPERATOR_ENV, HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: 'true' }, async () => {
+    for (const factors of [{}, { [ADMIN]: { enabled: false } }]) {
+      const { res, ran } = await operatorWrite({ guard: guardDeps({ factors }) });
+      assert.equal(res.statusCode, 403);
+      assert.equal(res.body.requiresMfa, true);
+      assert.equal(res.body.requiresEnrollment, true);
+      assert.equal(res.body.code, 'mfa_required');
+      assert.equal(ran, 0);
+      assert.equal(res.headers['x-second-factor'], undefined);
+    }
+    // Strict mode changes nothing for an enrolled operator: proof in, 200; no proof, 403.
+    assert.equal((await operatorWrite({ cookie: `mfa_session=${await mint(ADMIN)}` })).res.statusCode, 200);
+    assert.equal((await operatorWrite({})).res.statusCode, 403);
+    // And reads stay open.
+    assert.equal((await operatorWrite({ guard: guardDeps({ factors: {} }), method: 'GET' })).res.statusCode, 200);
+  });
+});
+
+test('operator console: a factor that cannot be read is 503, never "not enrolled"', async () => {
+  for (const strict of [undefined, 'true']) {
+    await withEnv({ ...OPERATOR_ENV, HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: strict }, async () => {
+      const guard = guardDeps({ factors: { [ADMIN]: new Error('db down') } });
+      for (const cookie of ['', `mfa_session=${await mint(ADMIN)}`]) {
+        const { res, ran } = await operatorWrite({ guard, cookie });
+        assert.equal(res.statusCode, 503);
+        assert.equal(res.body.code, 'mfa_unavailable');
+        assert.equal(ran, 0);
+        assert.equal(res.headers['x-second-factor'], undefined);
+      }
+    });
+  }
+});
+
+test('operator console: a deps object that forgets the check refuses, and production wires the operator rule', async () => {
+  await withEnv(OPERATOR_ENV, async () => {
     let ran = 0;
     const route = withOperatorRoute({ name: 'horses.test', methods: ['POST'], permission: 'console.read' }, async () => { ran += 1; return {}; }, operatorRouteDeps());
     const res = fakeRes();
@@ -529,7 +604,55 @@ test('operator console: a deps object that forgets the check refuses, and produc
     assert.equal(ran, 0);
   });
   const source = readFileSync(join(ROOT, 'src/lib/horses/operatorRoute.js'), 'utf8');
-  assert.match(source, /import \{ verifyAdminSecondFactor \} from '\.\.\/adminSecondFactor\.js';/);
-  assert.match(source, /verifySecondFactor: \(req, userId\) => verifyAdminSecondFactor\(req, userId\),/);
+  assert.match(source, /import \{ verifyOperatorSecondFactor \} from '\.\.\/adminSecondFactor\.js';/);
+  assert.match(source, /verifySecondFactor: \(req, userId\) => verifyOperatorSecondFactor\(req, userId\),/);
   assert.match(source, /if \(method !== 'GET'\) \{[\s\S]{0,400}d\.verifySecondFactor\(req, op\.user\?\.id\)/);
+});
+
+test('admin routes do not get the operator allowance: an unenrolled admin is still refused there', async () => {
+  await withEnv({ ...OPERATOR_ENV }, async () => {
+    const out = await runWrapped({
+      deps: guardDeps({ factors: {} }),
+      req: fakeReq({ method: 'POST', headers: { authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` } }),
+    });
+    assert.equal(out.res.statusCode, 403);
+    assert.equal(out.reached, 0);
+  });
+  const wrapper = readFileSync(join(ROOT, 'src/lib/adminSecondFactor.js'), 'utf8');
+  const wrapperBody = wrapper.slice(wrapper.indexOf('export function withAdminSecondFactor('));
+  assert.doesNotMatch(wrapperBody, /verifyOperatorSecondFactor|HORSES_STRICT_SWITCH|notEnrolled/, 'the admin wrapper never takes the operator path');
+  for (const dir of ['pages/api/admin', 'pages/api/clawbot']) {
+    for (const file of readdirSync(join(ROOT, dir), { recursive: true })) {
+      if (!String(file).endsWith('.js')) continue;
+      assert.doesNotMatch(readFileSync(join(ROOT, dir, String(file)), 'utf8'), /verifyOperatorSecondFactor/, `${dir}/${file}`);
+    }
+  }
+});
+
+test('the /horses console sends a requiresMfa refusal to the challenge through the shared redirect', async () => {
+  const hook = readFileSync(join(ROOT, 'src/components/horses/useOperatorFetch.js'), 'utf8');
+  assert.match(hook, /import \{ getFreshAccessToken, redirectToMfaChallenge \} from '\.\.\/\.\.\/lib\/authUtils';/);
+  assert.match(hook, /if \(res\.status === 403 && body && body\.requiresMfa === true\) \{\s*redirectToMfaChallenge\(\);\s*throw operatorError\(body, res\.status\);/);
+  assert.doesNotMatch(hook, /\/auth\/mfa/, 'the console does not carry its own copy of the redirect');
+  const auth = readFileSync(join(ROOT, 'src/lib/authUtils.ts'), 'utf8');
+  assert.equal((auth.match(/\/auth\/mfa\?stepup=1&next=/g) || []).length, 1, 'the redirect is written once');
+  assert.match(auth, /if \(peek && peek\.requiresMfa === true\) redirectToMfaChallenge\(\);/, 'the admin fetch uses the same function');
+  assert.match(auth, /const next = encodeURIComponent\(window\.location\.pathname \+ window\.location\.search\);/, 'with a return path');
+
+  // Run the real redirect and the real error builder.
+  const { createRequire } = await import('node:module');
+  const ts = createRequire(import.meta.url)('typescript');
+  const fnSource = auth.slice(auth.indexOf('export function redirectToMfaChallenge'), auth.indexOf('export async function authedFetch'));
+  const js = ts.transpileModule(fnSource.replace('export function', 'function'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const assigned = [];
+  const windowDouble = { location: { pathname: '/horses', search: '?tab=mint&x=1', assign: (url) => assigned.push(url) } };
+  const redirect = new Function('window', `${js}; return redirectToMfaChallenge;`)(windowDouble);
+  assert.equal(redirect(), true);
+  assert.deepEqual(assigned, ['/auth/mfa?stepup=1&next=%2Fhorses%3Ftab%3Dmint%26x%3D1']);
+  const errSource = hook.slice(hook.indexOf('export function operatorError'), hook.indexOf('/**\n * The default deadline'));
+  const operatorError = new Function(`${errSource.replace('export function', 'function')}; return operatorError;`)();
+  const err = operatorError({ error: 'Second Factor Expired', code: 'mfa_required', requiresMfa: true, requestId: 'r1' }, 403);
+  assert.equal(err.requiresMfa, true);
+  assert.equal(err.status, 403);
+  assert.equal(operatorError({ error: 'Forbidden' }, 403).requiresMfa, undefined);
 });

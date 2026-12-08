@@ -209,6 +209,62 @@ export async function verifyAdminSecondFactor(req, userId, deps) {
   return { ok: true, userId, trustedDevice: proof.trustedDevice, issuedAt: proof.issuedAt };
 }
 
+/** The one switch that makes the /horses console strict. Exactly 'true'. */
+export const HORSES_STRICT_SWITCH = 'HORSES_OPERATOR_REQUIRE_SECOND_FACTOR';
+
+/**
+ * The second-factor rule for the OPERATOR CONSOLE (/api/horses) only.
+ *
+ * Owner-side fact, 2026-12-08: no production operator has an enabled second
+ * factor yet, and the console is used during live operations. Requiring the
+ * proof outright would have refused every operator write the moment it
+ * merged. So, for an ALREADY VERIFIED operator id:
+ *
+ *   - factor enabled      -> the proof is required exactly as on admin routes;
+ *   - no enabled factor   -> the write is allowed and reported as
+ *                            { ok: true, notEnrolled: true } so the caller can
+ *                            mark the response and log it, UNLESS
+ *                            HORSES_OPERATOR_REQUIRE_SECOND_FACTOR is exactly
+ *                            'true', when it is refused with requiresMfa;
+ *   - factor unreadable   -> 503. "Could not tell" is never "not enrolled".
+ *
+ * /api/admin, debug, emergency and clawbot do NOT use this: they stay strict.
+ */
+export async function verifyOperatorSecondFactor(req, userId, deps) {
+  const d = { ...(await defaultDeps()), ...(deps || {}) };
+  if (typeof userId !== 'string' || !userId) {
+    return { ok: false, status: 401, body: { error: 'Not Authenticated', code: 'unauthorized' } };
+  }
+  let factor;
+  try {
+    factor = await d.loadFactor(userId);
+  } catch (err) {
+    console.warn('[adminSecondFactor] operator factor lookup failed - refusing:', err?.message || err);
+    return {
+      ok: false,
+      status: 503,
+      body: { error: 'Second Factor Could Not Be Checked. Try Again', code: 'mfa_unavailable' },
+    };
+  }
+  if (factor && factor.enabled === true) {
+    // Reuse the row just read: one lookup, and the same row decides both steps.
+    return verifyAdminSecondFactor(req, userId, { ...d, loadFactor: async () => factor });
+  }
+  if (d.env?.[HORSES_STRICT_SWITCH] === 'true') {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        error: 'A Second Factor Is Required For Operator Actions. Turn It On At /auth/mfa',
+        code: 'mfa_required',
+        requiresMfa: true,
+        requiresEnrollment: true,
+      },
+    };
+  }
+  return { ok: true, userId, notEnrolled: true };
+}
+
 export function isPlatformAdminProfile(profile) {
   if (!profile) return false;
   if (profile.is_admin === true) return true;
