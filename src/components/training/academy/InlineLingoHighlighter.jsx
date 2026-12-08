@@ -4,6 +4,7 @@
  * on mount (never statically bundled) and highlights recognized poker terms
  * inside instructional paragraphs as accessible inline definition popovers.
  */
+import AcademyCopy from './AcademyCopy';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 
@@ -144,7 +145,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
     }}>
       {tokens.map((tok, idx) => {
         if (tok.type !== 'lingo') {
-          return <React.Fragment key={`t-${idx}`}>{renderText ? renderText(tok.value) : tok.value}</React.Fragment>;
+          return <React.Fragment key={`t-${idx}`}>{renderText ? renderText(tok.value) : <AcademyCopy text={tok.value} />}</React.Fragment>;
         }
         const isOpen = activeItem?.slug === tok.item.slug;
         return (
@@ -257,7 +258,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
               color: '#CBD5E1',
             }}
           >
-            {activeItem.shortDef}
+            <AcademyCopy text={activeItem.shortDef} />
           </span>
 
           {bilingualEntry && (
@@ -305,7 +306,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4, r
                   color: '#CBD5E1',
                 }}
               >
-                {bilingualEntry.shortDef}
+                <AcademyCopy text={bilingualEntry.shortDef} />
               </span>
             </span>
           )}

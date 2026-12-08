@@ -60,7 +60,7 @@ export default function AcademyFirstHand({ fourColorDeck = true, colorBlindDeck 
       {showdown && <div className={styles.cardsGroup}><span>Opponent’s Cards</span>
         <div className={styles.cards}>{FIRST_HAND.villain.map(code => <CardFace key={code} code={code} fourColorDeck={fourColorDeck} colorBlindDeck={colorBlindDeck} arriving />)}</div>
       </div>}
-      <p data-preserve-case="true" aria-live="polite" aria-atomic="true">{step.caption}</p>
+      <p aria-live="polite" aria-atomic="true">{step.caption}</p>
       <button type="button" className="sd-button" style={{ minHeight: 44 }} onClick={() => setIndex((index + 1) % steps.length)}>
         {step.next} {showdown ? <RotateCcw size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
       </button>

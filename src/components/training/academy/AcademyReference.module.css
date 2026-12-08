@@ -1,0 +1,31 @@
+.reference {
+  --academy-detail: clamp(1rem, .82rem + .85vw, 1.125rem);
+  --academy-copy: clamp(1.125rem, .94rem + .9vw, 1.3125rem);
+  --academy-subheading: clamp(1.375rem, 1.08rem + 1.3vw, 1.75rem);
+  --academy-heading: clamp(1.875rem, 1.4rem + 2.4vw, 2.75rem);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.reference > section, .reference > header, .reference section > div { min-width: 0; }
+
+/* Keep each hand and its translations together without panning a five-column table. */
+@media (max-width: 42rem) {
+  .matrix, .matrix tbody { display: block; }
+  .matrix thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .matrix tbody > tr { display: grid; gap: .375rem; padding-block: .75rem; }
+  .matrix td[data-label] { display: block; padding: 0 !important; line-height: 1.45; }
+  .matrix td[data-label]::before {
+    content: attr(data-label) " · ";
+    color: #b4c7d8;
+    font-size: var(--academy-detail);
+    font-weight: 600;
+  }
+}

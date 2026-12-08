@@ -760,24 +760,24 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#F8FAFC' }}>
               Chip-Stack &amp; Pot Counting Speed Lab
             </h2>
-            <span style={{ fontSize: 12.5, color: '#94A3B8' }}>
+            <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
               Read Barrels Of 20, Convert Stacks To Big Blinds, And Count Mixed Pots Fast
             </span>
           </div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.05)', color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.05)', color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Clock size={13} color="#00D4FF" aria-hidden="true" /> {elapsedSec}s
           </span>
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', color: '#86EFAC' }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', color: '#86EFAC' }}>
             {activeCorrect}/{activeAnswered} ({accuracyPct}%)
           </span>
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.12)', color: '#BAE6FD', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.12)', color: '#BAE6FD', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Flame size={13} aria-hidden="true" /> Streak: {activeStreak}
           </span>
           {isEndless && personalBestStreak > 0 && (
-            <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(0, 212, 255, 0.12)', color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(0, 212, 255, 0.12)', color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <Award size={13} aria-hidden="true" /> Best: {personalBestStreak}
             </span>
           )}
@@ -850,7 +850,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             border: !isEndless ? '1px solid #00D4FF' : '1px solid transparent',
             background: !isEndless ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
             color: !isEndless ? '#00D4FF' : '#94A3B8',
-            fontSize: 13,
+            fontSize: 'var(--academy-copy, 1.125rem)',
             fontWeight: 700,
             cursor: 'pointer',
             display: 'inline-flex',
@@ -876,7 +876,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             border: isEndless ? '1px solid #00D4FF' : '1px solid transparent',
             background: isEndless ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
             color: isEndless ? '#00D4FF' : '#94A3B8',
-            fontSize: 13,
+            fontSize: 'var(--academy-copy, 1.125rem)',
             fontWeight: 700,
             cursor: 'pointer',
             display: 'inline-flex',
@@ -913,7 +913,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
                   border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
                   background: active ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
                   color: active ? '#E0F2FE' : '#CBD5E1',
-                  fontSize: 12.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -927,7 +927,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
 
       {/* Progress Bar */}
       <div style={{ display: 'grid', gap: 6 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
           <span>
             {isEndless
               ? `Endless Round #${rushRound} · Procedural Casino Stacks`
@@ -967,7 +967,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             background: 'rgba(74, 222, 128, 0.12)',
             border: '1px solid rgba(74, 222, 128, 0.35)',
             color: '#86EFAC',
-            fontSize: 13,
+            fontSize: 'var(--academy-copy, 1.125rem)',
             fontWeight: 700,
             display: 'flex',
             alignItems: 'center',
@@ -995,15 +995,15 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Layers size={14} aria-hidden="true" /> {drill.badge}
           </span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD', padding: '4px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.14)' }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#BAE6FD', padding: '4px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.14)' }}>
             {drill.stakes}
           </span>
         </div>
 
-        <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#F8FAFC', lineHeight: 1.5 }}>
+        <p style={{ margin: 0, fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 700, color: '#F8FAFC', lineHeight: 1.5 }}>
           {drill.prompt}
         </p>
 
@@ -1037,8 +1037,8 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             >
               <Chip denomination={st.denomination} size="large" animate={false} />
               <div>
-                <strong style={{ display: 'block', fontSize: 13.5, color: '#F8FAFC' }}>{st.label}</strong>
-                <span style={{ fontSize: 12, color: '#CBD5E1' }}>
+                <strong style={{ display: 'block', fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>{st.label}</strong>
+                <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#CBD5E1' }}>
                   Denom: {st.denomination} · Qty: {st.count}
                 </span>
               </div>
@@ -1073,7 +1073,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
                   border,
                   background: bg,
                   color: '#F8FAFC',
-                  fontSize: 14,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 700,
                   textAlign: 'left',
                   cursor: isRevealed ? 'default' : 'pointer',
@@ -1109,7 +1109,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
               gap: 12,
             }}
           >
-            <div style={{ flex: '1 1 320px', fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.55 }}>
+            <div style={{ flex: '1 1 320px', fontSize: 'var(--academy-copy, 1.125rem)', color: '#E2E8F0', lineHeight: 1.55 }}>
               <strong style={{ color: isCorrect ? '#86EFAC' : '#FCA5A5', display: 'block', marginBottom: 4 }}>
                 {isCorrect ? 'Exact Count!' : 'Review The Math:'}
               </strong>
@@ -1126,7 +1126,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
                 background: '#00D4FF',
                 color: '#06101F',
                 fontWeight: 800,
-                fontSize: 13.5,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -1141,7 +1141,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
       </div>
 
       {/* Quick Barrel Reference Bar */}
-      <div style={{ fontSize: 12, color: '#94A3B8', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+      <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
         <span>Quick Table Reference (Barrel Of 20 · 1 / 5 / 25 / 100 / 500 Chips):</span>
         <strong style={{ color: '#E2E8F0' }}>20 X 1 White = 20 Chips</strong>
         <strong style={{ color: '#FCA5A5' }}>20 X 5 Red = 100 Chips</strong>

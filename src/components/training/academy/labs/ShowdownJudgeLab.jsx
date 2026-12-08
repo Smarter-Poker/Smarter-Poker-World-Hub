@@ -1075,7 +1075,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 }
                 .sj-subtitle {
                     margin: 2px 0 0;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .sj-stats-bar {
@@ -1092,7 +1092,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                     color: var(--sp-text-secondary, #CBD5E1);
                 }
@@ -1127,7 +1127,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.82rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                     cursor: pointer;
                     transition: all 0.15s ease;
@@ -1144,7 +1144,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                     margin-bottom: 6px;
                 }
@@ -1172,7 +1172,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
-                    font-size: 0.86rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
                 .sj-felt {
@@ -1199,7 +1199,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     background: rgba(0, 212, 255, 0.14);
                     border: 1px solid rgba(0, 212, 255, 0.35);
                     color: var(--sp-accent-cyan, #00D4FF);
-                    font-size: 0.76rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                 }
                 .sj-pot-badge {
@@ -1211,7 +1211,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     background: rgba(56, 189, 248, 0.14);
                     border: 1px solid rgba(56, 189, 248, 0.4);
                     color: #38BDF8;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                 }
                 .sj-board-section {
@@ -1219,7 +1219,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     margin-bottom: 18px;
                 }
                 .sj-section-label {
-                    font-size: 0.72rem;
+                    font-size: var(--academy-detail, 1rem);
                     text-transform: uppercase;
                     letter-spacing: 0.08em;
                     color: var(--sp-text-tertiary, #94A3B8);
@@ -1266,7 +1266,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     margin-bottom: 10px;
                 }
                 .sj-player-name {
-                    font-size: 0.9rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: var(--sp-text-primary, #F1F5F9);
                 }
@@ -1276,7 +1276,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     gap: 6px;
                 }
                 .sj-seat-chip {
-                    font-size: 0.72rem;
+                    font-size: .9375rem;
                     font-weight: 700;
                     padding: 2px 8px;
                     border-radius: 6px;
@@ -1290,7 +1290,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     border-radius: 50%;
                     background: #38BDF8;
                     color: #0B1220;
-                    font-size: 0.72rem;
+                    font-size: .9375rem;
                     font-weight: 800;
                     display: inline-flex;
                     align-items: center;
@@ -1299,7 +1299,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 }
                 .sj-hand-name {
                     margin-top: 10px;
-                    font-size: 0.78rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 600;
                     color: var(--sp-accent-cyan, #00D4FF);
                     min-height: 20px;
@@ -1322,7 +1322,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-primary, #F1F5F9);
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -1365,13 +1365,13 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     display: flex;
                     align-items: center;
                     gap: 8px;
-                    font-size: 0.95rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 700;
                     margin-bottom: 8px;
                 }
                 .sj-feedback-body {
                     margin: 0;
-                    font-size: 0.86rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     line-height: 1.55;
                     color: var(--sp-text-secondary, #CBD5E1);
                 }
@@ -1386,7 +1386,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     display: flex;
                     align-items: center;
                     gap: 6px;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #38BDF8;
                     margin: 0 0 8px;
@@ -1409,7 +1409,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
                     color: #07101D;
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
@@ -1759,7 +1759,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                             {isRevealed && opt.id === activeChoice && opt.id !== puzzle.winner && (
                                 <XCircle size={17} />
                             )}
-                            <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800 }}>
+                            <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800 }}>
                                 [{opt.keyHint}]
                             </span>
                             {opt.label}
@@ -1778,7 +1778,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         background: '#06101F',
                         border: '1px solid rgba(148, 163, 184, 0.28)',
                         color: '#94A3B8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                     }}
                 >

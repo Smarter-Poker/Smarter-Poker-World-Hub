@@ -11,6 +11,7 @@
  * ============================================================================
  */
 
+import referenceStyles from '../../src/components/training/academy/AcademyReference.module.css';
 import React, { useState } from 'react';
 import Head from 'next/head';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -74,6 +75,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
       </Head>
 
       <div
+        className={referenceStyles.reference}
         style={{
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
           background: '#06101F',
@@ -97,10 +99,10 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
           }}
         >
           <div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
               100% Free Interactive Poker Course · Play-Credit Only
             </div>
-            <h1 style={{ margin: '2px 0 0', fontSize: 18, fontWeight: 900, color: '#F8FAFC' }}>
+            <h1 style={{ margin: '2px 0 0', fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#F8FAFC' }}>
               Zero-To-Hero Poker Academy Spot Check
             </h1>
           </div>
@@ -109,12 +111,12 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
             target="_blank"
             rel="noopener"
             style={{
-              minHeight: 40,
+              minHeight: 44,
               padding: '0 14px',
               borderRadius: 6,
               background: '#00D4FF',
               color: '#06101F',
-              fontSize: 12.5,
+              fontSize: 'var(--academy-copy)',
               fontWeight: 900,
               textDecoration: 'none',
               display: 'inline-flex',
@@ -142,10 +144,10 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                   gap: 8,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
+                <div style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#4ADE80' }}>
                   Spot {pIdx + 1} · {prob.phaseLabel}
                 </div>
-                <strong style={{ fontSize: 13.5, lineHeight: 1.45, color: '#F8FAFC' }}>
+                <strong style={{ fontSize: 'var(--academy-copy)', lineHeight: 1.45, color: '#F8FAFC' }}>
                   {prob.question}
                 </strong>
                 <div style={{ display: 'grid', gap: 6 }}>
@@ -173,7 +175,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                           border,
                           background: bg,
                           color: '#E2E8F0',
-                          fontSize: 12.5,
+                          fontSize: 'var(--academy-copy)',
                           fontWeight: 600,
                           textAlign: 'left',
                           cursor: 'pointer',
@@ -199,7 +201,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
             gap: 10,
             paddingTop: 10,
             borderTop: '1px solid rgba(148, 163, 184, 0.18)',
-            fontSize: 12,
+            fontSize: 'var(--academy-detail)',
             color: '#CBD5E1',
           }}
         >
@@ -212,13 +214,13 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                 type="button"
                 onClick={() => setSelected({})}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.3)',
                   background: '#06101F',
                   color: '#E2E8F0',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail)',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -230,13 +232,13 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
               type="button"
               onClick={handleCopyEmbed}
               style={{
-                minHeight: 36,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: '1px solid rgba(56, 189, 248, 0.4)',
                 background: 'rgba(56, 189, 248, 0.12)',
                 color: '#BAE6FD',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail)',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}

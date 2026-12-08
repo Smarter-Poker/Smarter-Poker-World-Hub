@@ -11,6 +11,8 @@
  * ===========================================================================
  */
 
+import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
+import mobileType from './AcademyMobileType.module.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -271,6 +273,7 @@ export default function AcademyStudyDataDrawer({
 
   const drawerNode = (
     <div
+      className={WORLD_COPY_SCOPE_CLASS}
       role="presentation"
       onClick={onClose}
       onKeyDown={(e) => {
@@ -288,7 +291,7 @@ export default function AcademyStudyDataDrawer({
       }}
     >
       <div
-        className="smarterdesign sd-panel"
+        className={`smarterdesign sd-panel ${mobileType.readable} ${mobileType.legacyText}`}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"

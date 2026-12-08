@@ -183,7 +183,7 @@ function AcademyClipPlayer({ clip }) {
           {captionLang === 'es' ? 'Read The Transcript (Español)' : 'Read The Transcript'}
         </summary>
         {activeTranscript.map((line, idx) => (
-          <p key={`${clip.slug}-${captionLang}-${idx}`} style={{ fontSize: 13, lineHeight: 1.5 }} data-preserve-case="true">
+          <p key={`${clip.slug}-${captionLang}-${idx}`} style={{ fontSize: 13, lineHeight: 1.5 }}>
             {line}
           </p>
         ))}

@@ -6,6 +6,8 @@
  * ===========================================================================
  */
 
+import AcademyCopy from './AcademyCopy';
+import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
 import styles from './AcademyCourse.module.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -429,6 +431,7 @@ export default function LingoEncyclopediaModal({
 
   const modalNode = (
     <div
+      className={WORLD_COPY_SCOPE_CLASS}
       role="presentation"
       style={{
         position: 'fixed',
@@ -942,7 +945,7 @@ export default function LingoEncyclopediaModal({
                             Plain-English Definition
                           </div>
                           <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: '#F1F5F9' }}>
-                            {activeCard.shortDef}
+                            <AcademyCopy text={activeCard.shortDef} />
                           </p>
                         </div>
 
@@ -957,7 +960,7 @@ export default function LingoEncyclopediaModal({
                                 {langLabel} Translation · {localizedCard.label}
                               </div>
                               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#F1F5F9' }}>
-                                {localizedCard.shortDef}
+                                <AcademyCopy text={localizedCard.shortDef} />
                               </p>
                             </div>
                           );
@@ -1169,7 +1172,7 @@ export default function LingoEncyclopediaModal({
                         <Volume2 size={16} aria-hidden="true" />
                       </button>
                     </div>
-                    <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{entry.shortDef}</p>
+                    <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}><AcademyCopy text={entry.shortDef} /></p>
                     {hasLocalized && (
                       <div
                         style={{
@@ -1182,7 +1185,7 @@ export default function LingoEncyclopediaModal({
                           lineHeight: 1.45,
                         }}
                       >
-                        <strong style={{ color: '#86EFAC' }}>{langShort}:</strong> {localized.shortDef}
+                        <strong style={{ color: '#86EFAC' }}>{langShort}:</strong> <AcademyCopy text={localized.shortDef} />
                       </div>
                     )}
                     {entry.example && (

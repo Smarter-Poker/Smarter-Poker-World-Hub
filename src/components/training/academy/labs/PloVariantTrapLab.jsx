@@ -657,7 +657,7 @@ export default function PloVariantTrapLab({
               <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}>
                 PLO 2-Card Traps, Bomb Pots &amp; Straddles
               </h3>
-              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#94A3B8' }}>
+              <p style={{ margin: '2px 0 0', fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
                 Master The Exact 2-Card PLO Law And Club Arena Live Variants Before Stepping Into Action.
               </p>
             </div>
@@ -673,7 +673,7 @@ export default function PloVariantTrapLab({
                 borderRadius: 6,
                 background: '#111A2E',
                 border: '1px solid #283654',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 color: '#CBD5E1',
               }}
@@ -690,7 +690,7 @@ export default function PloVariantTrapLab({
                 borderRadius: 6,
                 background: '#111A2E',
                 border: '1px solid #283654',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 color: '#CBD5E1',
               }}
@@ -749,7 +749,7 @@ export default function PloVariantTrapLab({
               border: isPlo ? '1px solid #00D4FF' : '1px solid transparent',
               background: isPlo ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
               color: isPlo ? '#00D4FF' : '#94A3B8',
-              fontSize: 13,
+              fontSize: 'var(--academy-copy, 1.125rem)',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -777,7 +777,7 @@ export default function PloVariantTrapLab({
               border: !isPlo ? '1px solid #00D4FF' : '1px solid transparent',
               background: !isPlo ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
               color: !isPlo ? '#00D4FF' : '#94A3B8',
-              fontSize: 13,
+              fontSize: 'var(--academy-copy, 1.125rem)',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -801,7 +801,7 @@ export default function PloVariantTrapLab({
                 borderRadius: 8,
                 background: 'rgba(0, 212, 255, 0.1)',
                 border: '1px solid rgba(0, 212, 255, 0.35)',
-                fontSize: 13,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 color: '#E0F2FE',
                 lineHeight: 1.45,
                 display: 'flex',
@@ -815,7 +815,7 @@ export default function PloVariantTrapLab({
                 <strong style={{ color: '#00D4FF' }}>Golden PLO Rule: </strong>
                 You MUST Use EXACTLY TWO Of Your Four Hole Cards And EXACTLY THREE Board Cards.
               </span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
+              <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#38BDF8' }}>
                 Hand {ploIdx + 1} Of {PLO_TRAP_SPOTS.length}
               </span>
             </div>
@@ -824,7 +824,7 @@ export default function PloVariantTrapLab({
             <AcademyHandDiagram hero={ploSpot.hero} board={ploSpot.board} variant="plo"
               fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} deckStyle={resolveAcademyDeckStyle(prefs)} theme={arenaTheme} />
 
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
+            <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC' }}>
               {ploSpot.title}: What Is Your Exact Best Legal 5-Card PLO Hand?
             </div>
 
@@ -857,7 +857,7 @@ export default function PloVariantTrapLab({
                       border,
                       background: bg,
                       color: '#F8FAFC',
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       fontWeight: 700,
                       textAlign: 'left',
                       cursor: ploChoice !== null ? 'default' : 'pointer',
@@ -868,7 +868,7 @@ export default function PloVariantTrapLab({
                     }}
                   >
                     <span>
-                      <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 8 }}>[{idx + 1}]</span>
+                      <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                       {opt.label}
                     </span>
                     {ploChoice !== null && right && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
@@ -890,7 +890,7 @@ export default function PloVariantTrapLab({
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -921,11 +921,11 @@ export default function PloVariantTrapLab({
                   ) : (
                     <XCircle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {ploChoice === ploSpot.correctId ? 'Sharp PLO Read!' : 'Watch The 2-Card PLO Rule!'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {ploSpot.explanation}
                 </p>
                 <button
@@ -938,7 +938,7 @@ export default function PloVariantTrapLab({
                     border: 'none',
                     background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
                     color: '#04131C',
-                    fontSize: 14,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -977,7 +977,7 @@ export default function PloVariantTrapLab({
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
               PLO 2-Card Rule Mastery Complete
             </div>
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
               You Now Recognize The Classic 1-Card Flush, 3-Card Straight, Double-Paired Board, And Phantom Full House Traps. Next, Drill Bomb Pots &amp; Straddles Or Jump Into Live Play Inside Club Arena.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
@@ -991,7 +991,7 @@ export default function PloVariantTrapLab({
                   border: '1px solid #283654',
                   background: '#18233C',
                   color: '#F8FAFC',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -1012,7 +1012,7 @@ export default function PloVariantTrapLab({
                   border: 'none',
                   background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
                   color: '#04131C',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -1060,7 +1060,7 @@ export default function PloVariantTrapLab({
                 >
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 800,
                       padding: '4px 10px',
                       borderRadius: 6,
@@ -1071,14 +1071,14 @@ export default function PloVariantTrapLab({
                   >
                     Spot {varIdx + 1} / {VARIANT_SCENARIOS.length} · {varSpot.badge}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD' }}>
+                  <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#BAE6FD' }}>
                     {varSpot.venue}
                   </span>
                 </div>
                 <h4 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
                   {varSpot.title}
                 </h4>
-                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: 0, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {varSpot.prompt}
                 </p>
               </div>
@@ -1112,7 +1112,7 @@ export default function PloVariantTrapLab({
                       border,
                       background: bg,
                       color: '#F8FAFC',
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       fontWeight: 700,
                       textAlign: 'left',
                       cursor: varChoice !== null ? 'default' : 'pointer',
@@ -1123,7 +1123,7 @@ export default function PloVariantTrapLab({
                     }}
                   >
                     <span>
-                      <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 8 }}>[{idx + 1}]</span>
+                      <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                       {opt.label}
                     </span>
                     {varChoice !== null && right && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
@@ -1145,7 +1145,7 @@ export default function PloVariantTrapLab({
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -1176,11 +1176,11 @@ export default function PloVariantTrapLab({
                   ) : (
                     <XCircle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {varChoice === varSpot.correctId ? 'Optimal Variant Adjustment!' : 'Review The Variant Edge:'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {varSpot.explanation}
                 </p>
                 <button
@@ -1193,7 +1193,7 @@ export default function PloVariantTrapLab({
                     border: 'none',
                     background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
                     color: '#04131C',
-                    fontSize: 14,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -1232,7 +1232,7 @@ export default function PloVariantTrapLab({
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
               Bomb Pots, Straddles &amp; Run-It-Twice Ready
             </div>
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
               You Now Know How To Protect Your Stack In Double-Board Bomb Pots, Recalculate Effective BB Depth Under Live Straddles, And Use Run-It-Twice To Smooth Variance.
             </p>
             <button
@@ -1245,7 +1245,7 @@ export default function PloVariantTrapLab({
                 border: '1px solid #283654',
                 background: '#18233C',
                 color: '#F8FAFC',
-                fontSize: 13.5,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 fontWeight: 700,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -1274,10 +1274,10 @@ export default function PloVariantTrapLab({
           }}
         >
           <div style={{ flex: '1 1 260px' }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: '#F8FAFC' }}>
+            <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC' }}>
               Ready To Test PLO, Bomb Pots &amp; Straddles Live?
             </div>
-            <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>
+            <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', marginTop: 2 }}>
               Your Exact Club Arena Table Skin, Card Back, And 4-Color Deck Follow You Straight Into Play.
             </div>
           </div>
@@ -1289,7 +1289,7 @@ export default function PloVariantTrapLab({
               borderRadius: 8,
               background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
               color: '#04131C',
-              fontSize: 13.5,
+              fontSize: 'var(--academy-copy, 1.125rem)',
               fontWeight: 800,
               textDecoration: 'none',
               display: 'inline-flex',

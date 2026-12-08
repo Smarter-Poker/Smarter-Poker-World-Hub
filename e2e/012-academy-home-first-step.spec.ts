@@ -18,16 +18,28 @@ test('a fresh phone opens each Academy destination without starting a lesson', a
   await expect(page.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
   await expect(nav.getByRole('link')).toHaveText(['Home', 'Chapters', 'Videos', 'Practice', 'My Study']);
+  expect(await nav.getByRole('link').evaluateAll(links => links.every(link => {
+    const box = link.getBoundingClientRect();
+    return parseFloat(getComputedStyle(link).fontSize) >= 16 && box.left >= 0 && box.right <= innerWidth + 1;
+  }))).toBe(true);
+  expect(await start.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeGreaterThanOrEqual(18);
+  expect(await page.locator('main#main').evaluate(main => parseFloat(getComputedStyle(main).paddingBottom))).toBeLessThanOrEqual(20);
   await expect(page.getByRole('region', { name: 'Course Overview' }).getByRole('button')).toHaveCount(6);
   await expect(page.locator('#video-library')).toHaveCount(0);
   await expect(page.getByText('Glossary & Study Tools', { exact: true })).toHaveCount(0);
   const sample = page.getByRole('link', { name: 'Try A Sample Hand', exact: true });
   await sample.click();
-  await expect(page.getByRole('region', { name: 'An Illustrated Hold’em Hand' })).toBeVisible();
+  const sampleHand = page.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
+  await expect(sampleHand).toBeVisible();
+  const holeCard = sampleHand.getByRole('img', { name: /ace of hearts/i });
+  expect(await holeCard.evaluate(card => card.getBoundingClientRect().width)).toBeGreaterThanOrEqual(70);
   await nav.getByRole('link', { name: 'Videos' }).click();
   const library = page.locator('#video-library');
   await expect(library).toBeVisible();
-  await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(52);
+  const guides = library.getByRole('button', { name: /Watch Club Arena Guide/i });
+  await expect(guides).toHaveCount(52);
+  expect(await guides.first().locator('img').evaluate(image => image.getBoundingClientRect().width)).toBeGreaterThanOrEqual(70);
+  expect(await guides.first().locator('strong').evaluate(title => parseFloat(getComputedStyle(title).fontSize))).toBeGreaterThanOrEqual(18);
   await library.getByRole('button', { name: /Lesson Examples/i }).click();
   await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(27);
   await library.getByRole('button', { name: /On-Demand Guides/i }).click();
@@ -36,6 +48,9 @@ test('a fresh phone opens each Academy destination without starting a lesson', a
   await expect(library.locator('video')).toBeVisible();
   await nav.getByRole('link', { name: 'My Study' }).click();
   await expect(page.getByText('Glossary & Study Tools', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const glossary = page.getByText('Glossary & Study Tools', { exact: true });
+  expect(await glossary.evaluate(summary => parseFloat(getComputedStyle(summary).fontSize))).toBeGreaterThanOrEqual(18);
   await nav.getByRole('link', { name: 'Home' }).click();
   await expect(start).toBeVisible();
   await expect(page.getByRole('link', { name: 'Continue Learning', exact: true })).toHaveCount(0);
@@ -58,7 +73,7 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(jump).toContainText('Page 100');
   await expect(jump).toContainText('Chapter 5');
   await input.fill('2');
-  await expect(jump).toContainText('How a Hand Is Won');
+  await expect(jump).toContainText('How A Hand Is Won');
   await expect(jump.getByRole('button', { name: 'Go', exact: true })).toBeDisabled();
   await input.press('Enter');
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
@@ -118,7 +133,7 @@ test('an open Academy follows account changes and discards a delayed progress re
   await expect(async () => {
     await pageNumber.fill('');
     await pageNumber.fill('2');
-    await expect(jump).toContainText('How a Hand Is Won', { timeout: 1000 });
+    await expect(jump).toContainText('How A Hand Is Won', { timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await page.evaluate(id => {
     const payload = btoa(JSON.stringify({ sub: id, exp: Math.floor(Date.now() / 1000) + 3600 }));

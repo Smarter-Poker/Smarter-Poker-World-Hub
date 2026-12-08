@@ -74,7 +74,7 @@
 .description strong { font-size: 1rem; line-height: 1.32; }
 .play { color: #a7deff; }
 .openGuide { display: grid; gap: 12px; padding: 12px; border-top: 1px solid #375165; }
-.player { display: grid; gap: 10px; }
+.player { composes: legacyText from './AcademyMobileType.module.css'; display: grid; gap: 10px; }
 .screen { display: block; width: 100%; max-height: 56svh; aspect-ratio: 660 / 864; background: #08111c; }
 .controls button { min-height: 44px; }
 .disclosure { min-width: 0; }
@@ -93,4 +93,19 @@
   .filters button { flex: 1 1 auto; padding-inline: 7px; }
   .category { display: grid; }
   .category select { width: 100%; }
+}
+
+@media screen and (max-width: 768px) {
+  .library { padding-inline: clamp(8px, 2.5vw, 18px); }
+  .library .heading h2 { font-size: var(--academy-phone-title); }
+  .guideButton {
+    grid-template-columns: clamp(4.5rem, 23vw, 7.25rem) minmax(0, 1fr) auto;
+    gap: clamp(6px, 2vw, 12px);
+    padding: clamp(6px, 2vw, 12px);
+  }
+  .thumbnail { width: 100%; }
+  .description strong { font-size: var(--academy-phone-body); }
+  .counter, .meta, .watched, .category select { font-size: var(--academy-phone-label); }
+  .screen { height: auto; max-height: 76svh; object-fit: contain; }
+  .controls { flex-wrap: wrap; }
 }

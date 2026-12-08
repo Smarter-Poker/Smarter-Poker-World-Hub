@@ -969,7 +969,7 @@ export default function AcademyCoursePlayerPage({
                 {progressFailed && <button className="sd-button" type="button" onClick={() => setProgressRequest(n => n + 1)}>Try Again</button>}
               </> : <>
                 <h1>Complete The Previous Lesson First</h1>
-                <p data-preserve-case="true">Your Next Page Is {orderedCourse.next.title}.</p>
+                <p>Your Next Page Is {orderedCourse.next.title}.</p>
                 <Link className="sd-button sd-primary" href={orderedCourse.next.href}>Go To My Next Page</Link>
               </>}
             </section>

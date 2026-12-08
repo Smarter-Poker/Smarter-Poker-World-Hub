@@ -112,11 +112,11 @@ export default function GraduationCertificateCard({
         </div>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>
           <ShieldCheck size={15} aria-hidden="true" />
-          <span>Verified ID: {certificate.code}</span>
+          <span>Verified ID: <span data-preserve-case="true">{certificate.code}</span></span>
         </div>
       </div>
 
-      <h2 style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 900 }}>
+      <h2 data-user-content="true" style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 900 }}>
         {certificate.recipientName}
       </h2>
       <p style={{ margin: '0 0 16px', fontSize: 14, color: '#CBD5E1', lineHeight: 1.55 }}>

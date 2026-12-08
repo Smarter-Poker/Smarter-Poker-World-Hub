@@ -737,7 +737,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 }
                 .pr-subtitle {
                     margin: 2px 0 0;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .pr-mode-tabs {
@@ -758,7 +758,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -791,7 +791,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.82rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -811,7 +811,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #CBD5E1;
                 }
@@ -837,7 +837,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
                 .pr-prompt-card {
@@ -852,7 +852,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     flex-wrap: wrap;
                     justify-content: space-between;
                     gap: 6px;
-                    font-size: 0.75rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #00D4FF;
                     margin-bottom: 4px;
@@ -861,7 +861,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 }
                 .pr-prompt-text {
                     margin: 0;
-                    font-size: 0.96rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 700;
                     color: #F8FAFC;
                     line-height: 1.4;
@@ -916,12 +916,12 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     opacity: 1;
                 }
                 .pr-seat-name {
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 800;
                     line-height: 1.1;
                 }
                 .pr-seat-sub {
-                    font-size: 0.75rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #94A3B8;
                     line-height: 1.1;
@@ -932,7 +932,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     margin-top: 2px;
                 }
                 .pr-chip-tag {
-                    font-size: 0.75rem;
+                    font-size: .9375rem;
                     font-weight: 800;
                     padding: 1px 5px;
                     border-radius: 4px;
@@ -968,7 +968,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #F8FAFC;
-                    font-size: 0.88rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     text-align: left;
                     cursor: pointer;
@@ -1010,7 +1010,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #3B82F6 100%);
                     color: #040D18;
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
@@ -1247,7 +1247,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                                     opt !== blitzPrompt.answer && (
                                         <XCircle size={17} style={{ flexShrink: 0 }} />
                                     )}
-                                <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                                <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, flexShrink: 0 }}>
                                     [{idx + 1}]
                                 </span>
                                 <span>{opt}</span>
@@ -1267,7 +1267,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                         background: '#06101F',
                         border: '1px solid rgba(148, 163, 184, 0.28)',
                         color: '#94A3B8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                     }}
                 >

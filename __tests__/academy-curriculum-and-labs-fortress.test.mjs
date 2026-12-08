@@ -520,7 +520,9 @@ test('7. #SMARTERDESIGN & runtime interaction guards hold across all Builder 3 o
     path.join(ROOT, 'src/components/training/academy/labs/HandMatrixTierLab.jsx'),
     'utf8'
   );
-  assert.match(matrixSrc, /min-width:\s*494px/);
+  // A panning grid needs room for thirteen 44px targets, its gutters, padding and border.
+  assert.match(matrixSrc, /min-width:\s*610px/);
+  assert.match(matrixSrc, /data-zoom="pan"\] \.sp-hm-cell\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/);
   assert.match(matrixSrc, /Top Left \(Pairs & Broadways\)/);
 
   const workedSrc = fs.readFileSync(

@@ -60,7 +60,7 @@ export default function AcademyHeroInstantHook() {
             opponentCards={['As', 'Js']} dealerPosition={null} theme={theme} fourColorDeck={prefs.fourColorDeck} />
         )}
       </div>
-      <p data-preserve-case="true">{spot.prompt}</p>
+      <p>{spot.prompt}</p>
       <div className={styles.toolRow} role="group" aria-label="Choose Your Answer">
         {spot.choices.map(([id, label]) => (
           <button key={id} type="button" className="sd-button" disabled={selectedId !== null}
@@ -70,7 +70,7 @@ export default function AcademyHeroInstantHook() {
       {selectedId !== null && (
         <div role="status" className={styles.feedback}>
           <strong>{selectedId === spot.correct ? 'Correct' : 'Here’s The Rule'}</strong>
-          <p data-preserve-case="true">{spot.explain}</p>
+          <p>{spot.explain}</p>
           <div className={styles.toolRow}>
             <button type="button" className="sd-button" onClick={() => setPosition(1 - position)}>Try The Other Question</button>
             <button type="button" className="sd-button" onClick={() => setAnswers(previous => ({ ...previous, [spot.id]: null }))}>Try Again</button>

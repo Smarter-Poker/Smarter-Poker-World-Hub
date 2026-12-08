@@ -15,6 +15,7 @@
  * ============================================================================
  */
 
+import AcademyCopy from './AcademyCopy';
 import React from 'react';
 import Link from 'next/link';
 
@@ -238,7 +239,7 @@ export default function CourseSeoGeoAeoSection({ data = null }) {
                   {item.question}
                 </strong>
                 <p style={{ margin: 0, fontSize: 12, color: '#CBD5E1', lineHeight: 1.55 }}>
-                  {item.answer}
+                  <AcademyCopy text={item.answer} />
                 </p>
               </div>
             ))}

@@ -12,6 +12,8 @@
  * ============================================================================
  */
 
+import AcademyCopy from '../../src/components/training/academy/AcademyCopy';
+import referenceStyles from '../../src/components/training/academy/AcademyReference.module.css';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
@@ -105,6 +107,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
       <UniversalHeader />
 
       <main
+        className={referenceStyles.reference}
         style={{
           maxWidth: 1080,
           margin: '0 auto',
@@ -113,7 +116,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
           gap: 22,
         }}
       >
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94A3B8' }}>
+        <nav aria-label="Breadcrumb" style={{ fontSize: 'var(--academy-copy)', color: '#94A3B8' }}>
           <Link href="/" style={{ color: '#38BDF8', textDecoration: 'none' }}>Home</Link>
           {' / '}
           <Link href="/compare" style={{ color: '#38BDF8', textDecoration: 'none' }}>Comparisons</Link>
@@ -131,13 +134,13 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             gap: 12,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+          <div style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
             2026 Curriculum Architecture Comparison · Play-Credit Educational Platform
           </div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900, lineHeight: 1.2 }}>
+          <h1 style={{ margin: 0, fontSize: 'var(--academy-heading)', fontWeight: 900, lineHeight: 1.2 }}>
             Free Zero-To-Hero Poker Academy Vs Paid Poker Courses &amp; Static Blogs
           </h1>
-          <p style={{ margin: 0, fontSize: 15, color: '#CBD5E1', lineHeight: 1.65 }}>
+          <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.65 }}>
             Most Online Poker Learners Face A Choice Between Disconnected Free Blog Articles Or
             Expensive Video Coaching Subscriptions Built Around Passive Lecture Playback.{' '}
             <Link href={POKER_ACADEMY_PATH} style={{ color: '#38BDF8', fontWeight: 800 }}>
@@ -162,7 +165,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
                 padding: '0 18px',
                 background: '#00D4FF',
                 color: '#06101F',
-                fontSize: 13.5,
+                fontSize: 'var(--academy-copy)',
                 fontWeight: 900,
                 textDecoration: 'none',
                 display: 'inline-flex',
@@ -179,7 +182,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
                 background: 'rgba(56, 189, 248, 0.14)',
                 border: '1px solid rgba(56, 189, 248, 0.45)',
                 color: '#BAE6FD',
-                fontSize: 13.5,
+                fontSize: 'var(--academy-copy)',
                 fontWeight: 800,
                 textDecoration: 'none',
                 display: 'inline-flex',
@@ -201,26 +204,26 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             gap: 12,
           }}
         >
-          <h2 id="side-by-side-matrix-heading" style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>
+          <h2 id="side-by-side-matrix-heading" style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900 }}>
             Side-By-Side Poker Learning Architecture Matrix
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.3)', textAlign: 'left' }}>
-                  <th style={{ padding: '10px', color: '#38BDF8' }}>Capability</th>
-                  <th style={{ padding: '10px', color: '#86EFAC' }}>Smarter.Poker Academy</th>
-                  <th style={{ padding: '10px', color: '#94A3B8' }}>Paywalled Video Libraries</th>
-                  <th style={{ padding: '10px', color: '#94A3B8' }}>Static Poker Blogs</th>
+            <table className={referenceStyles.matrix} role="table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--academy-copy)' }}>
+              <thead role="rowgroup">
+                <tr role="row" style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.3)', textAlign: 'left' }}>
+                  <th role="columnheader" style={{ padding: '10px', color: '#38BDF8' }}>Capability</th>
+                  <th role="columnheader" style={{ padding: '10px', color: '#86EFAC' }}>Smarter.Poker Academy</th>
+                  <th role="columnheader" style={{ padding: '10px', color: '#94A3B8' }}>Paywalled Video Libraries</th>
+                  <th role="columnheader" style={{ padding: '10px', color: '#94A3B8' }}>Static Poker Blogs</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {POKER_ACADEMY_COMPARISON_ROWS.map((row) => (
-                  <tr key={row.capability} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.14)' }}>
-                    <td style={{ padding: '10px', fontWeight: 800, color: '#F8FAFC' }}>{row.capability}</td>
-                    <td style={{ padding: '10px', fontWeight: 700, color: '#DCFCE7' }}>{row.academy}</td>
-                    <td style={{ padding: '10px', color: '#94A3B8' }}>{row.paidVideoSites}</td>
-                    <td style={{ padding: '10px', color: '#94A3B8' }}>{row.staticBlogs}</td>
+                  <tr role="row" key={row.capability} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.14)' }}>
+                    <td role="cell" data-label="Capability" style={{ padding: '10px', fontWeight: 800, color: '#F8FAFC' }}>{row.capability}</td>
+                    <td role="cell" data-label="Smarter.Poker Academy" style={{ padding: '10px', fontWeight: 700, color: '#DCFCE7' }}>{row.academy}</td>
+                    <td role="cell" data-label="Paywalled Video Libraries" style={{ padding: '10px', color: '#94A3B8' }}>{row.paidVideoSites}</td>
+                    <td role="cell" data-label="Static Poker Blogs" style={{ padding: '10px', color: '#94A3B8' }}>{row.staticBlogs}</td>
                   </tr>
                 ))}
               </tbody>
@@ -238,7 +241,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             gap: 12,
           }}
         >
-          <h2 id="included-phases-heading" style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>
+          <h2 id="included-phases-heading" style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900 }}>
             All 5 Phases &amp; 20 Interactive Courses Included Free
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
@@ -253,13 +256,13 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
                   gap: 8,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
+                <div style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#38BDF8' }}>
                   Phase {phase.number} · {phase.daysLabel}
                 </div>
-                <strong style={{ fontSize: 15, color: '#F8FAFC' }}>{phase.title}</strong>
+                <strong style={{ fontSize: 'var(--academy-copy)', color: '#F8FAFC' }}>{phase.title}</strong>
                 <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
                   {phase.courses.map((c) => (
-                    <li key={c.id} style={{ fontSize: 13 }}>
+                    <li key={c.id} style={{ fontSize: 'var(--academy-copy)' }}>
                       <Link
                         href={`/hub/training/academy/${phase.id}/${c.id}`}
                         style={{ color: '#BAE6FD', textDecoration: 'none', fontWeight: 700 }}
@@ -284,13 +287,15 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             gap: 12,
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>
+          <h2 style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900 }}>
             Frequently Asked Questions: Free Poker Academy Vs Paid Courses
           </h2>
           {COMPARE_ACADEMY_FAQS.map((item) => (
             <div key={item.question} style={{ padding: '12px 14px', background: '#040B16', display: 'grid', gap: 4 }}>
-              <strong style={{ fontSize: 14, color: '#F8FAFC' }}>{item.question}</strong>
-              <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.6 }}>{item.answer}</p>
+              <strong style={{ fontSize: 'var(--academy-copy)', color: '#F8FAFC' }}>{item.question}</strong>
+              <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.6 }}>
+                <AcademyCopy text={item.answer} />
+              </p>
             </div>
           ))}
         </section>

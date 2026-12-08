@@ -168,7 +168,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                 About The Free 6-Max Felt Lab &amp; Practice Guide
               </summary>
               <div id="felt-lab-aeo-summary" style={{ display: 'grid', gap: 10 }}>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+                <p style={{ margin: 0, fontSize: '1.125rem', lineHeight: 1.55 }}>
                   The Felt Lab Is Smarter.Poker 100% Free Interactive 6-Max Texas Holdem Practice Table
                   Built Into The Zero-To-Hero Poker Academy. Practice Against 4 Named AI Archetypes
                   Across 6 Progressive Skill Tiers And 5 Specialized Packs (9-Max, Multiway, PLO,
@@ -187,19 +187,19 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                 </div>
               </div>
               <div id="felt-lab-faq-section" style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>
+                <h2 style={{ margin: 0, fontSize: '1.375rem', fontWeight: 800 }}>
                   Frequently Asked Questions About The Felt Lab
                 </h2>
                 <div>
-                  <strong style={{ fontSize: 13 }}>Is The Felt Lab Free And Play-Credit Only?</strong>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.5 }}>
+                  <strong style={{ fontSize: '1.125rem' }}>Is The Felt Lab Free And Play-Credit Only?</strong>
+                  <p style={{ margin: '4px 0 0', fontSize: '1.125rem', lineHeight: 1.5 }}>
                     Yes. Every Hand, Coaching Overlay, Practice Pack, And Tier Progression Inside The
                     Felt Lab Is 100% Always Free With Play Credits Only And Zero Paywalls.
                   </p>
                 </div>
                 <div>
-                  <strong style={{ fontSize: 13 }}>How Do I Earn The Felt Lab Champion Badge?</strong>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.5 }}>
+                  <strong style={{ fontSize: '1.125rem' }}>How Do I Earn The Felt Lab Champion Badge?</strong>
+                  <p style={{ margin: '4px 0 0', fontSize: '1.125rem', lineHeight: 1.5 }}>
                     Complete Tiers 1 Through 5 And Score At Least 80% In The Ten-Hand Graduation Match
                     To Unlock Your Server-Verified Felt Lab Champion Badge.
                   </p>

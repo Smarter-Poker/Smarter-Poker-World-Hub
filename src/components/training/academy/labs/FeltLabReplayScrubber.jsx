@@ -58,7 +58,7 @@ export default function FeltLabReplayScrubber({
           border: 'none',
           background: 'rgba(0, 212, 255, 0.08)',
           color: '#E0F2FE',
-          fontSize: 13,
+          fontSize: 'var(--academy-copy, 1.125rem)',
           fontWeight: 800,
           cursor: 'pointer',
           display: 'flex',
@@ -71,7 +71,7 @@ export default function FeltLabReplayScrubber({
           <History size={15} color="#00D4FF" aria-hidden="true" />
           <span>Street-By-Street Hand Replay</span>
         </span>
-        <span style={{ fontSize: 12, color: '#38BDF8' }}>
+        <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#38BDF8' }}>
           {isOpen ? 'Hide Replay' : `Inspect ${streetSnapshots.length} Streets`}
         </span>
       </button>
@@ -113,7 +113,7 @@ export default function FeltLabReplayScrubber({
                       }`,
                       background: isCurrent ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
                       color: isCurrent ? '#00D4FF' : '#CBD5E1',
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 800,
                       cursor: 'pointer',
                     }}
@@ -136,7 +136,7 @@ export default function FeltLabReplayScrubber({
                   border: '1px solid rgba(148, 163, 184, 0.35)',
                   background: '#0B1220',
                   color: clampedIdx <= 0 ? '#64748B' : '#E2E8F0',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                   cursor: clampedIdx <= 0 ? 'default' : 'pointer',
                   display: 'inline-flex',
@@ -160,7 +160,7 @@ export default function FeltLabReplayScrubber({
                   border: '1px solid rgba(148, 163, 184, 0.35)',
                   background: '#0B1220',
                   color: clampedIdx >= streetSnapshots.length - 1 ? '#64748B' : '#E2E8F0',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                   cursor: clampedIdx >= streetSnapshots.length - 1 ? 'default' : 'pointer',
                   display: 'inline-flex',
@@ -197,7 +197,7 @@ export default function FeltLabReplayScrubber({
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                 <span
                   style={{
-                    fontSize: 12,
+                    fontSize: 'var(--academy-detail, 1rem)',
                     fontWeight: 800,
                     padding: '3px 8px',
                     borderRadius: 4,
@@ -217,11 +217,11 @@ export default function FeltLabReplayScrubber({
                     ? ` ${fmt(activeSnapshot.actionAmount)}`
                     : ''}
                 </span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>
+                <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF' }}>
                   Pot: {fmt(activeSnapshot.pot)}
                 </span>
               </div>
-              <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+              <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', fontWeight: 700 }}>
                 Hero: {fmt(activeSnapshot.heroStack)} · {villainName}:{' '}
                 {fmt(activeSnapshot.villainStack)}
               </span>
@@ -229,7 +229,7 @@ export default function FeltLabReplayScrubber({
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               {!activeSnapshot.board || activeSnapshot.board.length === 0 ? (
-                <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', fontWeight: 700 }}>
                   Preflop - No Community Cards Dealt Yet
                 </span>
               ) : (
@@ -244,7 +244,7 @@ export default function FeltLabReplayScrubber({
               )}
             </div>
 
-            <div style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#E2E8F0', lineHeight: 1.5 }}>
               <strong style={{ color: '#38BDF8' }}>Coach Note: </strong>
               <InlineLingoHighlighter text={activeSnapshot.coachNote} />
             </div>

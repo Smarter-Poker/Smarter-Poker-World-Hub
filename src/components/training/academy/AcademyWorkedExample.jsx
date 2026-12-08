@@ -209,7 +209,7 @@ function LessonVideo({ clip }) {
           {captionLang === 'es' ? 'Read The Transcript (Español)' : 'Read The Transcript'}
         </summary>
         {activeTranscript.map((line, idx) => (
-          <p key={`${clip.slug}-${captionLang}-${idx}`} data-preserve-case="true">{line}</p>
+          <p key={`${clip.slug}-${captionLang}-${idx}`}>{line}</p>
         ))}
       </details>
     </div>

@@ -1005,7 +1005,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               <Layers size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -1024,7 +1024,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             style={{
               padding: '6px 12px',
               borderRadius: 6,
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 700,
               background: completionFired
                 ? 'rgba(74, 222, 128, 0.14)'
@@ -1101,7 +1101,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               background: '#06101F',
               border: '1px solid rgba(148, 163, 184, 0.28)',
               color: '#94A3B8',
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 700,
             }}
           >
@@ -1120,13 +1120,13 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 marginBottom: 10,
-                fontSize: 13,
+                fontSize: 'var(--academy-copy, 1.125rem)',
               }}
             >
               <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
                 Flop {texIdx + 1} Of {TEXTURE_SPOTS.length}
               </span>
-              <span style={{ color: '#94a3b8', fontSize: 12 }}>{texSpot.scenario}</span>
+              <span style={{ color: '#94a3b8', fontSize: 'var(--academy-detail, 1rem)' }}>{texSpot.scenario}</span>
             </div>
 
             {/* Flop Display */}
@@ -1143,7 +1143,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 marginBottom: 16,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                 Inspect This Flop Texture
               </div>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -1164,7 +1164,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
             {/* Part 1: Classify Texture */}
             <div style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
+              <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
                 A. Classify The Board Texture:
               </div>
               <div className="sp-bt-grid-4">
@@ -1208,7 +1208,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
             {/* Part 2: Range Advantage */}
             <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
+              <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
                 B. Who Holds The Range Advantage?
               </div>
               <div className="sp-bt-grid-2">
@@ -1276,13 +1276,13 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   ) : (
                     <AlertTriangle size={18} color="#60A5FA" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#f8fafc' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                     {texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage
                       ? 'Exact Board Read!'
                       : 'Check the Texture & Range Split'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
                   {texSpot.explanation}
                 </p>
                 <button type="button" className="sp-bt-primary-btn" onClick={handleNextTexture}>
@@ -1309,7 +1309,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             >
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   padding: '4px 10px',
                   borderRadius: 6,
@@ -1320,7 +1320,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               >
                 Spot {cbetIdx + 1}/{CBET_SPOTS.length} · {cbetSpot.tag}
               </span>
-              <span style={{ fontSize: 12, color: '#cbd5e1' }}>{cbetSpot.context}</span>
+              <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#cbd5e1' }}>{cbetSpot.context}</span>
             </div>
 
             <AcademyHandDiagram hero={cbetSpot.hero} board={cbetSpot.board}
@@ -1354,11 +1354,11 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     style={{ minHeight: 58, borderColor, background: bg }}
                   >
                     <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>{opt.label}</span>
+                      <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: opt.color }}>{opt.label}</span>
                       {cbetChoice !== null && isCorrect && <CheckCircle2 size={16} color="#4ADE80" />}
                       {cbetChoice !== null && isPicked && !isCorrect && <XCircle size={16} color="#F87171" />}
                     </div>
-                    <span style={{ fontSize: 12, color: '#94a3b8' }}>{opt.sub}</span>
+                    <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8' }}>{opt.sub}</span>
                   </button>
                 );
               })}
@@ -1387,11 +1387,11 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#f8fafc' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                     {cbetChoice === cbetSpot.correct ? 'Optimal Street Action!' : 'Higher-EV Line Available'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
                   {cbetSpot.explanation}
                 </p>
                 <button type="button" className="sp-bt-primary-btn" onClick={handleNextCbet}>
@@ -1434,18 +1434,18 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   ) : (
                     <Brain size={18} color={expSpot.accent} />
                   )}
-                  <span style={{ fontSize: 15, fontWeight: 900, color: expSpot.accent }}>
+                  <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 900, color: expSpot.accent }}>
                     Opponent Profile: {expSpot.archetype}
                   </span>
                 </div>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>
+                <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#94a3b8' }}>
                   Spot {expIdx + 1} / {EXPLOIT_SPOTS.length}
                 </span>
               </div>
 
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                   color: '#cbd5e1',
                   padding: '6px 10px',
@@ -1457,7 +1457,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 Table Reads: {expSpot.tell}
               </div>
 
-              <div style={{ fontSize: 14, lineHeight: 1.55, color: '#f8fafc', fontWeight: 600 }}>
+              <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#f8fafc', fontWeight: 600 }}>
                 {expSpot.situation}
               </div>
             </div>
@@ -1496,7 +1496,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                       background: bg,
                     }}
                   >
-                    <span style={{ fontSize: 13, lineHeight: 1.45, color: '#f1f5f9' }}>{opt.label}</span>
+                    <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.45, color: '#f1f5f9' }}>{opt.label}</span>
                     {expChoice !== null && isCorrect && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
                     {expChoice !== null && isPicked && !isCorrect && (
                       <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} />
@@ -1529,13 +1529,13 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#f8fafc' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                     {expChoice === expSpot.correct
                       ? 'Max-EV Exploitative Counter!'
                       : `Adjust Against This ${expSpot.archetype}`}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
                   {expSpot.explanation}
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -1556,7 +1556,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                       background: 'transparent',
                       color: '#cbd5e1',
                       fontWeight: 700,
-                      fontSize: 13,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       padding: '8px 14px',
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -1588,7 +1588,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             >
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   padding: '4px 10px',
                   borderRadius: 6,
@@ -1601,7 +1601,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               </span>
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                   color: '#BAE6FD',
                   padding: '4px 10px',
@@ -1623,10 +1623,10 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 marginBottom: 14,
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC', marginBottom: 6 }}>
+              <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC', marginBottom: 6 }}>
                 {mwSpot.tag}
               </div>
-              <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.5, color: '#CBD5E1' }}>
+              <p style={{ margin: '0 0 14px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#CBD5E1' }}>
                 {mwSpot.context}
               </p>
 
@@ -1670,7 +1670,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                       background: bg,
                     }}
                   >
-                    <span style={{ fontSize: 13.5, lineHeight: 1.45, color: '#F1F5F9' }}>{opt.label}</span>
+                    <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.45, color: '#F1F5F9' }}>{opt.label}</span>
                     {mwChoice !== null && isCorrect && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
                     {mwChoice !== null && isPicked && !isCorrect && (
                       <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} />
@@ -1703,13 +1703,13 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {mwChoice === mwSpot.correct
                       ? 'Optimal Live Multi-Way Adjustment!'
                       : 'Tighten Up Your Multi-Way Survival Line'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {mwSpot.explanation}
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -1732,7 +1732,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                       background: 'transparent',
                       color: '#CBD5E1',
                       fontWeight: 700,
-                      fontSize: 13,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       padding: '8px 14px',
                       cursor: 'pointer',
                       display: 'inline-flex',

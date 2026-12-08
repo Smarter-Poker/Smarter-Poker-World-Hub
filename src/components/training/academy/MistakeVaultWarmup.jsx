@@ -6,6 +6,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import AcademyCopy from './AcademyCopy';
 import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useMemo, useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
@@ -345,7 +346,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
                       {statusText}
                     </span>
                   </div>
-                  <div style={{ color: '#CBD5E1', marginTop: 4 }}>{r.explanation}</div>
+                  <div style={{ color: '#CBD5E1', marginTop: 4 }}><AcademyCopy text={r.explanation} /></div>
                 </div>
               </div>
             );

@@ -1128,7 +1128,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 }
                 .tf-subtitle {
                     margin: 2px 0 0;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .tf-tabs {
@@ -1149,7 +1149,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.85rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -1176,7 +1176,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.82rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                     cursor: pointer;
                     display: inline-flex;
@@ -1198,7 +1198,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
                 .tf-streets {
@@ -1216,7 +1216,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     padding: 6px 8px;
                     border-radius: 6px;
                     text-align: center;
-                    font-size: 0.75rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
@@ -1257,7 +1257,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 .tf-mini-seat {
                     padding: 5px 10px;
                     border-radius: 6px;
-                    font-size: 0.75rem;
+                    font-size: .9375rem;
                     font-weight: 700;
                     background: rgba(17, 26, 46, 0.85);
                     border: 1px solid var(--sp-border, #283654);
@@ -1285,7 +1285,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border-radius: 8px;
                     padding: 12px 14px;
                     margin-bottom: 12px;
-                    font-size: 0.86rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     line-height: 1.5;
                     color: var(--sp-text-secondary, #CBD5E1);
                 }
@@ -1298,7 +1298,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border-radius: 8px;
                     padding: 10px 12px;
                     margin-bottom: 12px;
-                    font-size: 0.82rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: #BAE6FD;
                     line-height: 1.45;
                 }
@@ -1316,7 +1316,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-primary, #F8FAFC);
-                    font-size: 0.88rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -1355,7 +1355,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     border-radius: 8px;
                     padding: 10px 12px;
-                    font-size: 0.76rem;
+                    font-size: var(--academy-detail, 1rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .tf-sidepot-grid {
@@ -1432,7 +1432,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-primary, #F8FAFC);
-                    font-size: 0.92rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
@@ -1463,7 +1463,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #CBD5E1;
                 }
@@ -1578,7 +1578,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                         background: '#06101F',
                         border: '1px solid rgba(148, 163, 184, 0.28)',
                         color: '#94A3B8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                     }}
                 >
