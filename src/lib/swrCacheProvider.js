@@ -17,9 +17,6 @@
  */
 
 import LZString from 'lz-string';
-import {
-  accountOwner, installAccountStateGuard, onAccountStateCleared, sessionUserId, SWR_STORAGE_KEY,
-} from './accountState.mjs';
 
 // SHARED DEVICES (security review F6.5, 2026-12-08). This cache holds answers
 // fetched for the signed-in account (the profile, Commander notifications and
@@ -32,7 +29,25 @@ import {
 //     in flight for the previous account cannot be saved for the next one.
 const OWNER_KEY = 'sp_swr_cache_owner';
 
-const STORAGE_KEY = SWR_STORAGE_KEY;
+// src/lib/accountState.mjs is loaded lazily below, not imported: pages/_app.js
+// has a budget of static modules. The two values this file needs before that
+// load are read straight from storage here, under the same key names.
+const AUTH_STORAGE_KEY = 'smarter-poker-auth';
+const ACCOUNT_OWNER_KEY = 'sp-account-owner';
+
+function sessionUserId() {
+  try {
+    const id = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null')?.user?.id;
+    return typeof id === 'string' && id ? id : null;
+  } catch {
+    return null;
+  }
+}
+function accountOwner() {
+  try { return localStorage.getItem(ACCOUNT_OWNER_KEY) || null; } catch { return null; }
+}
+
+const STORAGE_KEY = 'sp_swr_cache_v1';
 const MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes — stale entries auto-expire on load
 const PERIODIC_SAVE_MS = 30 * 1000; // Save to storage every 30 seconds
 const COMPRESS_THRESHOLD = 10 * 1024; // Compress payloads > 10KB
@@ -87,8 +102,8 @@ export function swrLocalStorageProvider() {
   // account switch. This provider is mounted once on every page (_app.js), so
   // every page gets it. The client is loaded lazily: this module also runs
   // during server render.
-  import('./supabase')
-    .then((m) => installAccountStateGuard(m.supabase || m.default))
+  Promise.all([import('./accountState.mjs'), import('./supabase')])
+    .then(([account, client]) => account.installAccountStateGuard(client.supabase || client.default))
     .catch(() => { /* without the client there is no session to guard */ });
 
   const currentOwner = () => sessionUserId() || '';
@@ -135,7 +150,8 @@ export function swrLocalStorageProvider() {
   // signed in then.
   const owner = currentOwner();
   let persistBlocked = false;
-  onAccountStateCleared(() => {
+  if (!globalThis.__spAccountResetters) globalThis.__spAccountResetters = new Set();
+  globalThis.__spAccountResetters.add(() => {
     persistBlocked = true;
     map.clear();
     if (storage) {

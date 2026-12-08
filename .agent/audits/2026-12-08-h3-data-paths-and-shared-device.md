@@ -146,6 +146,10 @@ this lane; "verified" below means a test executed in this worktree, not a live c
     database and realtime channels are cleared.
   - The persisted request cache is stamped with its owner, discarded on mismatch and stops
     writing once the account changes.
+  - `accountState.mjs` is loaded lazily by the request-cache provider on every page and
+    publishes itself on `globalThis.__spAccountState`; nothing imports it statically, because
+    `pages/_app.js` has a 100-module static budget and several tests list `authUtils.js`'s
+    imports. The Training inventory manifest was regenerated for the new dependency file.
 - Verified: `__tests__/shared-device-account-state.test.mjs` (16 cases). Not verified: a real
   browser or installed app. No build was run in this lane.
 - Trade-offs: parked data stays in the browser's storage under the owner's id, so it is hidden

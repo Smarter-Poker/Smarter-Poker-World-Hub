@@ -23,7 +23,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { resolveAnonKey, anonKeyWarning, SUPABASE_URL_FALLBACK } from './supabaseKeys';
-import { accountOwner, clearAccountCaches, clearAccountStorage, sessionUserId } from './accountState.mjs';
 import {
     boundedTrainingFetch,
     isBoundedTrainingApiUrl,
@@ -703,8 +702,11 @@ export function hasSessionBackup() {
 export function clearAuth(force = false) {
     if (typeof window === 'undefined') return;
     // Whose state this is, read before the session below is removed.
+    // src/lib/accountState.mjs publishes itself on globalThis (it is loaded on
+    // every page by the request-cache provider and is not imported here).
+    const accountState = globalThis.__spAccountState || null;
     let accountOwnerBefore = null;
-    try { accountOwnerBefore = accountOwner() || sessionUserId(); } catch (_) { accountOwnerBefore = null; }
+    try { accountOwnerBefore = accountState ? (accountState.accountOwner() || accountState.sessionUserId()) : null; } catch (_) { accountOwnerBefore = null; }
 
     try {
         if (!force) {
@@ -725,9 +727,9 @@ export function clearAuth(force = false) {
     }
     // A user-initiated sign-out also puts the account's own state away, so
     // the next person on this device is not shown it (src/lib/accountState.mjs).
-    if (force && accountOwnerBefore) {
-        try { clearAccountStorage({ ownerId: accountOwnerBefore }); } catch (_) { /* never block sign-out */ }
-        try { void clearAccountCaches({}); } catch (_) { /* never block sign-out */ }
+    if (force && accountState && accountOwnerBefore) {
+        try { accountState.clearAccountStorage({ ownerId: accountOwnerBefore }); } catch (_) { /* never block sign-out */ }
+        try { void accountState.clearAccountCaches({}); } catch (_) { /* never block sign-out */ }
     }
 }
 

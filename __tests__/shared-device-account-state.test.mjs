@@ -83,7 +83,6 @@ async function loadAuthUtils(local, session) {
       react: { useState: () => [null, () => {}], useEffect: () => {} },
       router: { useRouter: () => ({}) },
       supabaseKeys: { resolveAnonKey: () => 'anon', anonKeyWarning: () => null, SUPABASE_URL_FALLBACK: 'https://db.invalid' },
-      accountState,
       boundedTrainingFetch: {
         boundedTrainingFetch: async () => ({}), isBoundedTrainingApiUrl: () => false,
         trainingDeadlineIsActive: () => false, TRAINING_REQUEST_TIMEOUT_MS: 1000,
@@ -91,6 +90,8 @@ async function loadAuthUtils(local, session) {
     },
     globals: {
       window: globalThis.window, localStorage: local, sessionStorage: session,
+      // The app loads accountState.mjs on every page; it publishes itself here.
+      __spAccountState: globalThis.__spAccountState,
       Object: { ...Object, keys: (o) => (o === local || o === session ? o.keys() : Object.keys(o)) },
       process: { env: {} }, fetch: async () => ({ ok: false }), navigator: {}, document: {},
     },
@@ -217,9 +218,10 @@ async function mountRequestCache(local) {
   useBrowser(local, session);
   globalThis.window.addEventListener = (name, fn) => { handlers[name] = fn; };
   const mod = await loadRoute('src/lib/swrCacheProvider.js', {
-    imports: { 'lz-string': { default: LZString }, accountState },
+    imports: { 'lz-string': { default: LZString } },
     globals: {
       window: globalThis.window, localStorage: local, sessionStorage: session,
+      __spAccountResetters: (globalThis.__spAccountResetters ||= new Set()),
       document: { addEventListener() {}, visibilityState: 'visible' },
       setInterval: () => 0, clearInterval() {}, process: { env: {} },
     },
@@ -354,6 +356,8 @@ test('the worker deletes the caches that held signed-in answers, and sign-out na
   assert.match(worker, /await retireLegacyApiCaches\(\)/);
   const menu = readFileSync(path.join(ROOT, 'src/components/ui/HamburgerMenu.jsx'), 'utf8');
   const logout = menu.slice(menu.indexOf('const handleLogout'), menu.indexOf('// ── Modal keyboard boundary'));
-  assert.ok(logout.indexOf('clearAuth(true)') < logout.indexOf('clearAccountCaches(') && logout.indexOf('clearAccountCaches(') < logout.indexOf("location.href = '/'"),
-    'the menu sign-out clears storage, then caches, then leaves the page');
+  const at = (text) => logout.indexOf(text);
+  assert.ok(at('clearAccountStorage(') > 0 && at('clearAccountStorage(') < at('auth.signOut()') && at('auth.signOut()') < at('clearAccountCaches(')
+    && at('clearAccountCaches(') < at("location.href = '/'"),
+    'the menu sign-out puts storage away first, signs out, clears caches, then leaves the page');
 });

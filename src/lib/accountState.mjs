@@ -24,8 +24,16 @@
  * owner's id and handed back when that same account signs in again. Copies of
  * server data are simply removed.
  *
- * This module has no imports and touches nothing at load, so the browser
- * bundle, the server render and a Node test can all load it.
+ * HOW IT IS LOADED. pages/_app.js has a budget of static modules
+ * (otc-tier8 law) and src/lib/authUtils.js is loaded by tests that list its
+ * imports, so nothing imports this file statically. The request-cache
+ * provider, mounted on every page, loads it right after first paint and it
+ * publishes itself on `globalThis.__spAccountState`; clearAuth(true) and the
+ * request cache reach it there. Things that must forget the account register
+ * on `globalThis.__spAccountResetters`, which exists before this file loads.
+ *
+ * This module has no imports, so the browser bundle, the server render and a
+ * Node test can all load it.
  */
 
 export const AUTH_STORAGE_KEY = 'smarter-poker-auth';
@@ -112,12 +120,15 @@ export function accountOwner(local = storageOf('localStorage')) {
 }
 
 // Things that live in memory and must forget the account too (the request
-// cache registers itself here).
-const resetters = new Set();
+// cache registers itself here, possibly before this module has loaded).
+function resetters() {
+  if (!globalThis.__spAccountResetters) globalThis.__spAccountResetters = new Set();
+  return globalThis.__spAccountResetters;
+}
 export function onAccountStateCleared(fn) {
   if (typeof fn !== 'function') return () => {};
-  resetters.add(fn);
-  return () => resetters.delete(fn);
+  resetters().add(fn);
+  return () => resetters().delete(fn);
 }
 
 /**
@@ -146,7 +157,7 @@ export function clearAccountStorage({
   for (const key of REMOVED_SESSION_KEYS) drop(session, key);
   drop(local, ACCOUNT_OWNER_KEY);
   write(local, ACCOUNT_CLEARED_MARK, String(Date.now()));
-  for (const reset of resetters) {
+  for (const reset of resetters()) {
     try { reset(); } catch { /* one consumer must not stop the rest */ }
   }
   return owner;
@@ -263,3 +274,8 @@ export function installAccountStateGuard(supabase) {
   });
   return () => { guardInstalled = false; data?.subscription?.unsubscribe?.(); };
 }
+
+// Published for the callers that cannot import this file statically.
+globalThis.__spAccountState = {
+  accountOwner, sessionUserId, clearAccountStorage, clearAccountCaches, clearAccountState, reconcileAccountOwner,
+};

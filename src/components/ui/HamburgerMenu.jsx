@@ -22,7 +22,6 @@ import { X, Search, ChevronRight, ChevronDown, Star, Clock, WifiOff, Pencil, Men
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser, clearAuth } from '../../lib/authUtils';
-import { clearAccountCaches } from '../../lib/accountState.mjs';
 import { T } from '../sandbox/paTokens';
 import { homeGamePageUrl } from '../../lib/home-games/urls';
 import { getWorldMenuStyleVariables, resolveWorldMenu } from '../../config/worldMenuNavigation';
@@ -385,6 +384,20 @@ function HamburgerMenuContent({
     // a second redirect. Latch it.
     if (signingOutRef.current) return;
     signingOutRef.current = true;
+    // Whose account state is being put away, read before the session goes.
+    // Loaded on demand: this menu is inside the app shell's module budget.
+    let accountState = null;
+    let accountOwnerBefore = null;
+    try {
+      accountState = await import('../../lib/accountState.mjs');
+      accountOwnerBefore = accountState.accountOwner() || accountState.sessionUserId();
+      // Put the account's own state away now, while its owner is known: the
+      // assistant thread, recent Diamond recipients, the request cache and the
+      // rest. This does not depend on the sign-out call below succeeding.
+      if (accountOwnerBefore) accountState.clearAccountStorage({ ownerId: accountOwnerBefore });
+    } catch (_) {
+      /* never block sign-out on a cleanup helper */
+    }
     try {
       const { supabase } = await import('../../lib/supabase');
       // A logged-out browser must not keep this user's camera and mic open.
@@ -403,10 +416,6 @@ function HamburgerMenuContent({
     } finally {
       // Runs whether or not the server round-trip worked. Order matters:
       // clearAuth(true) first so the backup is gone before anything can read it.
-      // It also puts this account's own state away (the assistant thread,
-      // recent Diamond recipients, the request cache and the rest of
-      // src/lib/accountState.mjs), so the next person on a shared device is
-      // not shown it.
       try { clearAuth(true); } catch (_) {}
       ['sp-social-user', 'sp-vip-status', 'smarter-poker-auth', 'sp-cached-header-user',
         'sp-cached-settings-profile', 'sp-notif-count'].forEach((k) => {
@@ -416,11 +425,13 @@ function HamburgerMenuContent({
       // page is replaced, with a short ceiling so a slow browser cannot hold
       // the sign-out.
       try {
-        const { supabase } = await import('../../lib/supabase');
-        await Promise.race([
-          clearAccountCaches({ supabase }),
-          new Promise((resolve) => setTimeout(resolve, 1500)),
-        ]);
+        if (accountState) {
+          const { supabase } = await import('../../lib/supabase');
+          await Promise.race([
+            accountState.clearAccountCaches({ supabase }),
+            new Promise((resolve) => setTimeout(resolve, 1500)),
+          ]);
+        }
       } catch (_) {
         /* never block sign-out on a cleanup helper */
       }
