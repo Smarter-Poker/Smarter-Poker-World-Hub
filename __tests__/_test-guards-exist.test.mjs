@@ -1374,6 +1374,10 @@ import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 import './sms-code-limits-survive-code-replacement.test.mjs';
 // 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
+// 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased
+// (browser reads hand_history_for_viewer; service-role routes pass rows through the viewer rule).
+import './anonymous-hands-reach-players-aliased.test.mjs';
+import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -191,9 +191,9 @@ test('recent Club Arena import uses participant RLS plus own-row facts and retur
   assert.deepEqual(calls.find((call) => call[0] === 'ca_hand_facts' && call[1] === 'order').slice(2), [
     'played_at', { ascending: false },
   ]);
-  const handSelect = calls.find((call) => call[0] === 'hand_history' && call[1] === 'select')[2];
+  const handSelect = calls.find((call) => call[0] === 'hand_history_for_viewer' && call[1] === 'select')[2];
   assert.doesNotMatch(handSelect, /players|hole_cards/);
-  assert.deepEqual(calls.find((call) => call[0] === 'hand_history' && call[1] === 'in').slice(2), ['id', ['hand-1']]);
+  assert.deepEqual(calls.find((call) => call[0] === 'hand_history_for_viewer' && call[1] === 'in').slice(2), ['id', ['hand-1']]);
   assert.equal(calls.some((call) => call[1] === 'filter'), false);
   assert.doesNotMatch(JSON.stringify(result), /attacker/);
 });
@@ -210,7 +210,9 @@ test('the picker wires a one-tap, mobile-safe Club Arena importer with explicit 
   assert.match(picker, /role="alert"/);
   assert.match(picker, /minHeight: 52/);
   assert.match(composer, /accountId=\{user\?\.id \|\| null\}/);
-  assert.match(importer, /\.from\('hand_history'\)/);
+  // 2026-12-08: the browser reads stored hands through the participant view.
+  assert.match(importer, /\.from\('hand_history_for_viewer'\)/);
+  assert.doesNotMatch(importer, /\.from\('hand_history'\)/);
   assert.match(importer, /\.from\('ca_hand_facts'\)/);
   assert.doesNotMatch(importer, /\.eq\(['"]user_id/);
   assert.doesNotMatch(importer, /service[_-]?role|\/api\/club-arena\/my-hands/i);

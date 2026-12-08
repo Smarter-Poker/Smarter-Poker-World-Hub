@@ -26,6 +26,7 @@ import {
 import { summarizeLiveSpotAudit } from '../src/lib/personal-assistant/liveSpotHandHistory.mjs';
 import { normalizeUserLeakRow } from '../src/lib/personal-assistant/leakRecord.js';
 import { sealDrillBatch, openDrillBatch } from '../src/lib/personal-assistant/drillTelemetry.js';
+import * as handHistoryForViewer from '../src/lib/club-arena/handHistoryForViewer.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -47,6 +48,9 @@ function compileRoute(relPath, deps = {}) {
     for (const [key, val] of Object.entries(deps)) {
       if (name === key || name.endsWith(key) || key.endsWith(name)) return val;
     }
+    // The anonymous-hand viewer rule is pure and always runs for real: a
+    // route under test must not be able to skip it through a mock.
+    if (name.endsWith('club-arena/handHistoryForViewer.mjs')) return handHistoryForViewer;
     throw new Error(`Unmocked dependency in compileRoute(${relPath}): ${name}`);
   }, module, module.exports);
   return module.exports;
