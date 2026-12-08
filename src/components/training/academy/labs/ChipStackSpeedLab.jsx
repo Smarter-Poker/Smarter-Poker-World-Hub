@@ -12,6 +12,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
@@ -508,7 +510,7 @@ function generateEndlessChipDrill(roundNum) {
   };
 }
 
-export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, soundEnabled = true }) {
+export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, soundEnabled = true, scoreOwner = null }) {
   const haptic = useHaptics();
   const arenaTheme = useClubArenaTableTheme();
   const [prefs] = useAcademyPrefs();
@@ -543,7 +545,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      const saved = Number(localStorage.getItem(CHIPS_PERSONAL_BEST_KEY) || 0);
+      const saved = Number(localStorage.getItem(labBestKey(CHIPS_PERSONAL_BEST_KEY, scoreOwner)) || 0);
       if (Number.isFinite(saved) && saved > 0) setPersonalBestStreak(saved);
     } catch (_) {}
   }, []);
@@ -615,7 +617,9 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           if (nextBest > personalBestStreak) {
             setPersonalBestStreak(nextBest);
             try {
-              localStorage.setItem(CHIPS_PERSONAL_BEST_KEY, String(nextBest));
+              if ((getAuthUser()?.id || null) === scoreOwner) {
+                localStorage.setItem(labBestKey(CHIPS_PERSONAL_BEST_KEY, scoreOwner), String(nextBest));
+              }
             } catch (_) {}
           }
           if (!muted) trainingSounds.play('correct');
@@ -778,7 +782,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           </span>
           {isEndless && personalBestStreak > 0 && (
             <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(0, 212, 255, 0.12)', color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Award size={13} aria-hidden="true" /> Best: {personalBestStreak}
+              <Award size={13} aria-hidden="true" /> {scoreOwner ? 'Personal Best' : 'Device Best'}: {personalBestStreak}
             </span>
           )}
           <button

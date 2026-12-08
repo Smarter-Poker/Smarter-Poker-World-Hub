@@ -31,6 +31,7 @@ import {
 } from '../../../../src/lib/academy/academyEngine.server.js';
 
 import { isCurriculumAttempt, markUnfinishedAwards, recordBestAttempt, loadCurriculumScores, loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import { collectAssessmentResults, summarizeAssessments } from '../../../../src/lib/academy/assessmentSummary.mjs';
 import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
 let _supabase = null;
@@ -72,7 +73,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       .eq('user_id', userId),
     supabase
       .from('academy_assessment_attempts')
-      .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+      .select('id, assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
       .eq('user_id', userId)
       .neq('assessment_type', 'warmup')
       .order('graded_at', { ascending: false })
@@ -160,10 +161,13 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     recordBestAttempt(bestScoresByTarget, row);
   }
 
+  const assessmentResults = {};
   if (coreAttempts.length === 500) {
     // Unlimited retakes must never replace an older passing mark with a newer
     // failing score, or lose the original date and number of correct answers.
-    Object.assign(bestScoresByTarget, await loadCurriculumScores(supabase, userId, { passedOnly: false }));
+    Object.assign(bestScoresByTarget, await loadCurriculumScores(supabase, userId, { passedOnly: false, assessmentResults }));
+  } else {
+    for (const row of coreAttempts) collectAssessmentResults(assessmentResults, row);
   }
   markUnfinishedAwards(bestScoresByTarget, enrollment, milestonesRes.data || []);
   const pillars = computeFivePillarReadiness({ completedLessonIds, bestScoresByTarget });
@@ -231,6 +235,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     completedLabCourseIds: [...completedLabCourseIds],
     completedCourseLabs,
     bestScoresByTarget,
+    assessedMastery: summarizeAssessments(assessmentResults),
     recentAttempts: recentAttemptsAll.slice(0, 12).map((row) => ({
       assessmentType: row.assessment_type,
       targetId: row.target_id,

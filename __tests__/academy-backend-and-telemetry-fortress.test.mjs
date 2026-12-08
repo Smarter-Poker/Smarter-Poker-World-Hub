@@ -101,6 +101,7 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.includes('academyEngine.server')) return academyEngineMod;
     if (specifier.includes('duelContract')) return duelContractMod;
     if (specifier.includes('storePracticeRun')) return storePracticeRunMod;
+    if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
     if (specifier.includes('courseLabResult')) return courseLabResultMod;
     if (specifier === './progress' || specifier === './progress.js') {

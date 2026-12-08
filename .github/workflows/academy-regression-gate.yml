@@ -93,6 +93,7 @@ jobs:
           __tests__/academy-deck-and-handoff.test.mjs
           __tests__/academy-felt-lab-practice-packs.test.mjs
           __tests__/academy-hand-accuracy.test.mjs
+          __tests__/academy-learner-study.test.mjs
           __tests__/academy-mobile-practice-progress.test.mjs
           __tests__/academy-range-labels.test.mjs
           __tests__/academy-retention-reminders.test.mjs

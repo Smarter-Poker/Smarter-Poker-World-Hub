@@ -1146,7 +1146,8 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
     recommendedDrills: [{ id: 'cash-001', name: 'Preflop Open' }],
   });
   assert.match(dossier, /Personal Coaching Dossier/);
-  assert.match(dossier, /Overall Mastery: 45%/);
+  assert.match(dossier, /Reading Completion: 45%/);
+  assert.match(dossier, /First Official Submissions: Not Yet Assessed/);
   assert.equal(getSuitPalette('d', true, false).fg, '#38BDF8', '4-color diamonds must be cyan-blue');
   assert.equal(getSuitPalette('c', true, false).fg, '#4ADE80', '4-color clubs must be green');
 
