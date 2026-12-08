@@ -71,8 +71,7 @@
     "slug": "poker-formats-and-goals",
     "title": "Cash Tables, Tournaments, And Good Decisions",
     "topics": [
-      "choose-a-game-format",
-      "read-a-stack"
+      "choose-a-game-format"
     ],
     "seconds": 30,
     "transcript": [
@@ -89,6 +88,7 @@
     "title": "Count Chips And Build A Side Pot",
     "topics": [
       "count-your-chips",
+      "read-a-stack",
       "what-all-in-means"
     ],
     "seconds": 26,
@@ -209,7 +209,6 @@
     "slug": "price-a-draw",
     "title": "Price A Draw On The Turn",
     "topics": [
-      "fold-and-wait",
       "count-helpful-cards",
       "estimate-a-draw",
       "price-of-a-call",
@@ -233,7 +232,8 @@
       "read-a-starting-hand-chart",
       "compare-starting-hands",
       "connected-cards",
-      "second-best-pair"
+      "second-best-pair",
+      "fold-and-wait"
     ],
     "seconds": 26,
     "transcript": [
@@ -327,11 +327,11 @@
     "slug": "continuation-betting-and-multiway",
     "title": "Continuation Betting: Small Range Bets, Big Polar Bets & Multiway",
     "topics": [
-      "bet-again",
       "small-flop-bet",
       "larger-bet",
       "check-behind",
-      "several-opponents"
+      "several-opponents",
+      "bet-again"
     ],
     "seconds": 27,
     "transcript": [
@@ -367,10 +367,10 @@
     "slug": "semi-bluffs-blockers-and-river-reads",
     "title": "Semi-Bluffs, Blockers, Turn Shifts & River Verdicts",
     "topics": [
+      "read-the-turn-card",
       "bluff-with-a-draw",
       "bluff-candidate",
       "who-to-bluff",
-      "read-the-turn-card",
       "decide-on-the-river"
     ],
     "seconds": 26,

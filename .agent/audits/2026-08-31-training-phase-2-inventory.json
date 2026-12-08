@@ -204388,6 +204388,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-reader-coverage.test.mjs",
           "e2e/training-poker-academy.spec.ts",
+          "scripts/academy-video/clipGlossary.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
           "src/lib/academy/offlineReaderPack.mjs",
@@ -205820,6 +205821,7 @@
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
           "e2e/training-poker-academy.spec.ts",
+          "scripts/academy-video/clipGlossary.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/lib/academy/academyEngine.server.js",
           "src/lib/academy/readerCheckpoint.server.mjs",
@@ -224411,6 +224413,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-reader-coverage.test.mjs",
           "e2e/training-poker-academy.spec.ts",
+          "scripts/academy-video/clipGlossary.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
           "src/lib/academy/offlineReaderPack.mjs",
@@ -225843,6 +225846,7 @@
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/012-academy-home-first-step.spec.ts",
           "e2e/training-poker-academy.spec.ts",
+          "scripts/academy-video/clipGlossary.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/lib/academy/academyEngine.server.js",
           "src/lib/academy/readerCheckpoint.server.mjs",
