@@ -27,6 +27,7 @@ import AcademyWorkedExample from './AcademyWorkedExample';
 import AcademyFirstHand from './AcademyFirstHand';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 import reader from './LessonReader.module.css';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
@@ -131,13 +132,8 @@ const InlineFacingRaiseMatrix = dynamic(
   { ssr: false }
 );
 
+const INLINE_CARD_BASE = '#071520';
 const INLINE_CARD_REGEX = /(?<![A-Za-z0-9])(10|[AKQJT2-9])([♠♥♦♣])/g;
-const SUIT_ARIA_NAMES = Object.freeze({
-  '♠': 'Spades',
-  '♥': 'Hearts',
-  '♦': 'Diamonds',
-  '♣': 'Clubs',
-});
 const DECK_PREVIEW_SUITS = ['♠', '♥', '♦', '♣'];
 const FONT_SIZE_OPTIONS = [
   { id: 'sm', label: 'A-', ariaLabel: 'Small Lesson Text Size' },
@@ -168,11 +164,11 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
     const suit = match[2];
     const isColorBlind = Boolean(colorBlindDeck);
     const palette = getSuitPalette(suit, fourColorDeck, false, isColorBlind);
-    const rankWord = rank === 'T' ? '10' : rank;
     nodes.push(
       <span
         key={`${keyPrefix}-c-${partIdx}`}
-        aria-label={`${rankWord} of ${SUIT_ARIA_NAMES[suit] || 'Suit'}`}
+        role="img"
+        aria-label={cardAccessibleName(rank, suit)}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -180,7 +176,9 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
           padding: '0 5px',
           margin: '0 1px',
           borderRadius: 4,
-          background: palette.bg,
+          // The suit tint sits on a fixed dark base so the pill keeps AA
+          // contrast on every reader surface, answer buttons included.
+          background: `linear-gradient(${palette.bg}, ${palette.bg}), ${INLINE_CARD_BASE}`,
           border: `1px solid ${palette.border}`,
           color: palette.fg,
           fontWeight: 800,
@@ -191,7 +189,7 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
           whiteSpace: 'nowrap',
         }}
       >
-        <span>{rank}</span>
+        <span aria-hidden="true">{rank}</span>
         <span aria-hidden="true">{palette.symbol}</span>
         {isColorBlind && palette.badge && (
           <span aria-hidden="true" style={{ fontSize: '0.82em', opacity: 0.92 }}>
@@ -1002,26 +1000,31 @@ export default function LessonCanvas({
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
             data-option-id={index} aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
             onClick={() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)}>
-            {renderText(option, 'option-' + index)}
+            <span className={reader.optionText}>{renderText(option, 'option-' + index)}</span>
+            {choice === index && <span className={reader.outcome} data-outcome-label="">
+              {index === answer ? 'Correct' : 'Not This One'}
+            </span>}
           </button>)}
         </div>}
-        {page.question && choice !== null && <p role="status" className={reader.feedback}>
+        {page.question && choice !== null && <p role="status" aria-live="polite" className={reader.feedback}>
           <strong>{choice === answer ? 'That’s right. ' : 'Let’s look at the answer. '}</strong>{renderText(feedback, 'feedback')}
           {choice !== answer && !isCheck && <span className={reader.retryExample}><strong>Another Example. </strong>
             {renderText(page.question.retryExample, 'retry-example')}
           </span>}
         </p>}
         {offlineStudy && <p className={reader.number}>Offline Study · Reconnect To Verify Your Progress And Complete This Lesson.</p>}
-        {progress.error && <p role="status" className={reader.feedback}>{progress.error}</p>}
-        {isLast && completionAction?.status && <p role="status" className={reader.feedback}>{completionAction.status}</p>}
+        {progress.error && <p role="status" aria-live="polite" className={reader.feedback}>{progress.error}</p>}
+        {isLast && completionAction?.status && <p role="status" aria-live="polite" className={reader.feedback}>{completionAction.status}</p>}
       </section>
       <nav aria-label="Lesson pages" className={reader.turns}>
         <button type="button" data-training-raw-control="true" disabled={progress.sending || (pageNumber === 1 && !hasPrevLesson)}
+          aria-label={pageNumber > 1 ? 'Previous Page' : 'Previous Lesson'}
           onClick={() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')}>
           <ArrowLeft size={18} aria-hidden="true" /> Previous
         </button>
         <button type="button" data-training-raw-control="true"
           disabled={nextDisabled}
+          aria-label={isLast ? 'Next, Finish This Lesson' : 'Next Page'}
           aria-busy={progress.sending || (isLast && completionAction?.saving) || undefined} onClick={goNext}>
           Next <ArrowRight size={18} aria-hidden="true" />
         </button>
@@ -1409,7 +1412,7 @@ export default function LessonCanvas({
         <div className={styles.content}>
       {progress.completed && <>
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
         {lesson.mythBuster && (
           <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(96, 165, 250, 0.1)', border: '1px solid rgba(96, 165, 250, 0.35)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>

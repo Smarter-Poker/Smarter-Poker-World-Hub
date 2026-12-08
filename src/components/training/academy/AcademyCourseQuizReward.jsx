@@ -6,7 +6,7 @@ import { courseQuizRewardState } from './courseQuizReward.mjs';
 export default function AcademyCourseQuizReward({ courseId, signedIn, milestones }) {
   const reward = courseQuizRewardState({ courseId, signedIn, milestones });
   return (
-    <span data-course-quiz-reward={reward.state}
+    <span data-course-quiz-reward={reward.state} role="group"
       aria-label={reward.state === 'earned' ? 'Course Quiz Diamonds Earned'
         : `Course Quiz Reward ${reward.label}${reward.note ? `, ${reward.note}` : ''}`}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 13, fontWeight: 700,

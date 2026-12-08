@@ -44,6 +44,7 @@ import SEOHead from '../../../../../src/components/seo/SEOHead';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { TableCard } from '../../../../../src/components/sandbox/TableCard';
+import { cardAccessibleName } from '../../../../../src/components/training/academy/cardAccessibleName.mjs';
 import {
   resolveAcademyDeckStyle,
   useAcademyPrefs,
@@ -62,6 +63,7 @@ import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academy
 import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../src/lib/academy/rewardReceipts.mjs';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+import { academyScrollBehavior } from '../../../../../src/components/training/academy/reducedMotion.mjs';
 
 const GraduationCertificateCard = dynamic(
   () => import('../../../../../src/components/training/academy/GraduationCertificateCard'),
@@ -202,9 +204,13 @@ function QuestionVisual({ visual, deckStyle, fourColorDeck }) {
     Array.isArray(codes) && codes.length > 0 ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {codes.map((card, i) => (
-            <TableCard key={`${card}-${i}`} card={card} deckStyle={activeDeckStyle} />
+            <span key={`${card}-${i}`} role="img" aria-label={cardAccessibleName(card)} data-academy-card-name="">
+              <span aria-hidden="true" style={{ display: 'contents' }}>
+                <TableCard card={card} deckStyle={activeDeckStyle} />
+              </span>
+            </span>
           ))}
         </div>
       </div>
@@ -539,7 +545,7 @@ export default function AcademyExamPage() {
 
     if (typeof window !== 'undefined') {
       window.setTimeout(() => {
-        jarvisPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        jarvisPanelRef.current?.scrollIntoView({ behavior: academyScrollBehavior(), block: 'center' });
       }, 60);
     }
   }
@@ -594,7 +600,7 @@ export default function AcademyExamPage() {
           trainingSounds.play('incorrect');
           haptic('medium');
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: academyScrollBehavior() });
         if (data.graded?.passed && typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           import('canvas-confetti')
             .then((mod) => mod.default?.({ particleCount: 70, spread: 70, origin: { y: 0.65 } }))
@@ -750,7 +756,7 @@ export default function AcademyExamPage() {
           {/* Graded Result Screen */}
           {gradedPayload && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <div className="sd-panel">
+              <div className="sd-panel" aria-live="polite" data-graded-summary="">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   {gradedPayload.graded.passed ? (
                     <Award size={26} color="#4ADE80" aria-hidden="true" />
@@ -837,7 +843,7 @@ export default function AcademyExamPage() {
                         setElapsedSec(0);
                         setFocusIdx(0);
                         setJarvisCoachState(null);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        window.scrollTo({ top: 0, behavior: academyScrollBehavior() });
                       }}
                       style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5 }}
                     >
@@ -1031,7 +1037,10 @@ export default function AcademyExamPage() {
                           <XCircle size={18} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                         )}
                         <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>
-                          {idx + 1}. {r.prompt}
+                          {idx + 1}. {r.prompt}{' '}
+                          <span data-review-verdict="" style={{ fontSize: 12, fontWeight: 800, color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                            {r.isCorrect ? '(Correct)' : '(Missed)'}
+                          </span>
                         </strong>
                       </div>
                       <details><summary style={{ minHeight: 44, alignContent: 'center' }}>Question Help</summary><AcademySpotReport label={r.questionId} href={`/hub/training/academy/exam/${examId}?question=${r.questionId}`} excerpt={r.prompt} /></details>
@@ -1109,7 +1118,7 @@ export default function AcademyExamPage() {
                         haptic('light');
                         setAnswers(previous => ({ ...previous, [activeQuestion.id]: opt.id }));
                       }}>
-                      {opt.label}
+                      <span className={reader.optionText}>{opt.label}</span>
                     </button>
                   ))}
                 </div>
@@ -1117,10 +1126,12 @@ export default function AcademyExamPage() {
               </section>
               <nav className={reader.turns} aria-label="Assessment pages">
                 <button type="button" data-training-raw-control="true" disabled={submitting || (focusIdx === 0 && !assessment.previousHref)}
+                  aria-label={focusIdx === 0 ? 'Previous Page' : 'Previous Question'}
                   onClick={previousQuestion}>
                   <ArrowLeft size={16} aria-hidden="true" /> Previous
                 </button>
                 <button type="button" data-training-raw-control="true" disabled={submitting || (!answers[activeQuestion.id] && !reviewingPassed)}
+                  aria-label={focusIdx + 1 < questions.length ? 'Next Question' : reviewingPassed ? 'Next, Continue' : 'Next, Submit Answers'}
                   aria-busy={submitting || undefined}
                   onClick={nextQuestion}>
                   Next <ArrowRight size={16} aria-hidden="true" />

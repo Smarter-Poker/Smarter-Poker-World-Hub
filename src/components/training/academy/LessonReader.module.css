@@ -213,3 +213,24 @@
   }
   .screen .board[data-foundation="suits"] .card { width: 100%; }
 }
+
+/* Answer state is never colour alone: every option carries a radio-style
+   marker that fills when chosen, and the chosen option names its outcome in
+   words ("Correct" or "Not This One"). The polite status line below the
+   options reads the same verdict to a screen reader. */
+.answers button { gap: 10px; }
+.answers button::before {
+  content: ''; flex: none; width: 1.05em; height: 1.05em; box-sizing: border-box;
+  border: 2px solid currentColor; border-radius: 50%;
+}
+.answers button[aria-pressed="true"]::before { background: radial-gradient(circle, currentColor 0 38%, transparent 42%); }
+.optionText { flex: 1 1 auto; min-width: 0; }
+.outcome {
+  flex: none; padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px;
+  color: #f4f8ff; font-size: .82em; font-weight: 800; line-height: 1.3;
+}
+.answers button[data-outcome="retry"] .outcome { border-style: dashed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reader *, .reader *::before, .reader *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

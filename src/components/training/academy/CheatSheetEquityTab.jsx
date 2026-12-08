@@ -32,6 +32,7 @@ import {
   EQUITY_PRESETS,
   SHOWDOWN_PRESETS,
 } from './cheatSheetData';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 
 const RANK_OPTIONS = [...RANKS].reverse();
 const FULL_DECK_CODES = RANKS.flatMap((r) => SUITS.map((s) => `${r}${s}`));
@@ -79,6 +80,8 @@ function SuitAwareHand({ text, fourColor, colorBlind = false }) {
         return (
           <span
             key={`${tok}-${idx}`}
+            role="img"
+            aria-label={cardAccessibleName(tok)}
             style={{
               padding: '1px 5px',
               borderRadius: 4,
@@ -90,12 +93,12 @@ function SuitAwareHand({ text, fourColor, colorBlind = false }) {
               gap: 3,
             }}
           >
-            <span>
+            <span aria-hidden="true">
               {rankPart}
               {palette.symbol}
             </span>
             {colorBlind && palette.badge && (
-              <span style={{ fontSize: 12, fontWeight: 900 }}>[{palette.badge}]</span>
+              <span aria-hidden="true" style={{ fontSize: 12, fontWeight: 900 }}>[{palette.badge}]</span>
             )}
           </span>
         );
@@ -291,7 +294,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
                   aria-pressed={active}
                   onClick={() => applyShowdownPreset(preset)}
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: '5px 10px',
                     borderRadius: 6,
                     border: active
@@ -318,7 +321,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
         </div>
 
         {/* Player A & Player B Hole Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
           <div
             style={{
               padding: 10,
@@ -456,8 +459,8 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
                   onClick={() => handleSelectRank(r)}
                   title={allSuitsUsed ? `All 4 ${r === 'T' ? '10' : r} Cards Are Already Dealt` : undefined}
                   style={{
-                    minWidth: 34,
-                    minHeight: 34,
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 5,
                     border: isCurRank
                       ? '1px solid #00D4FF'
@@ -494,7 +497,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
                       : undefined
                   }
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: isCurSuit
                       ? `2px solid ${palette.fg}`
@@ -781,7 +784,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
                   aria-pressed={active}
                   onClick={() => applyEquityPreset(preset)}
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: '5px 10px',
                     borderRadius: 6,
                     border: active
@@ -821,7 +824,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
                   aria-pressed={active}
                   onClick={() => handleSelectEquityBoardCount(opt.count)}
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: '0 10px',
                     borderRadius: 6,
                     border: active ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -939,7 +942,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
         )}
 
         {/* Hero & Villain Hole Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
           <div
             style={{
               padding: 10,
@@ -1063,8 +1066,8 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
                   aria-pressed={isCurRank}
                   onClick={() => handleSelectEquityRank(r)}
                   style={{
-                    minWidth: 34,
-                    minHeight: 34,
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 5,
                     border: isCurRank
                       ? '1px solid #00D4FF'
@@ -1096,7 +1099,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
                   aria-pressed={isCurSuit}
                   onClick={() => handleSelectEquitySuit(s)}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: isCurSuit
                       ? `2px solid ${palette.fg}`
@@ -1218,7 +1221,7 @@ export function SidePotSplitterPanel() {
             setPlayerCStack(180);
           }}
           style={{
-            minHeight: 34,
+            minHeight: 44,
             padding: '0 10px',
             borderRadius: 6,
             border: '1px solid rgba(148, 163, 184, 0.28)',
@@ -1274,8 +1277,8 @@ export function SidePotSplitterPanel() {
                 aria-label={`Decrease ${row.label} by 10`}
                 onClick={() => row.setter((prev) => clampPlayCredits(prev - 10))}
                 style={{
-                  minWidth: 38,
-                  minHeight: 36,
+                  minWidth: 44,
+                  minHeight: 44,
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.3)',
                   background: '#040D18',
@@ -1297,7 +1300,7 @@ export function SidePotSplitterPanel() {
                 onChange={(e) => row.setter(clampPlayCredits(e.target.value))}
                 style={{
                   width: 86,
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '0 8px',
                   borderRadius: 6,
                   border: '1px solid rgba(0, 212, 255, 0.38)',
@@ -1314,8 +1317,8 @@ export function SidePotSplitterPanel() {
                 aria-label={`Increase ${row.label} by 10`}
                 onClick={() => row.setter((prev) => clampPlayCredits(prev + 10))}
                 style={{
-                  minWidth: 38,
-                  minHeight: 36,
+                  minWidth: 44,
+                  minHeight: 44,
                   borderRadius: 6,
                   border: '1px solid rgba(0, 212, 255, 0.38)',
                   background: 'rgba(0, 212, 255, 0.12)',

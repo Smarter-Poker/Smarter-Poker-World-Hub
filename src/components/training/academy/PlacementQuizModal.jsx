@@ -14,6 +14,7 @@ import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
 import AcademyLessonCard from './AcademyLessonCard';
 import { placementDraftKey, recoverPlacement } from '../../../lib/academy/learnerPractice.mjs';
+import AcademyChoiceMark from './AcademyChoiceMark';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -421,7 +422,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
         </div>
 
         {loading && (
-          <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
+          <div role="status" style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
             <Loader2 size={24} aria-hidden="true" />
             <p style={{ marginTop: 8 }}>Loading Your Questions...</p>
           </div>
@@ -458,7 +459,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
         )}
 
         {error && !needsSignIn && (
-          <div style={{ padding: 14, borderRadius: 8, background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#FCA5A5', fontSize: 13.5 }}>
+          <div role="alert" style={{ padding: 14, borderRadius: 8, background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#FCA5A5', fontSize: 13.5 }}>
             {error}
           </div>
         )}
@@ -507,7 +508,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 fourColorDeck={Boolean(prefs?.fourColorDeck)}
                 colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
               />
-              <div style={{ display: 'grid', gap: 8 }}>
+              <div role="group" aria-label="Choose One Answer" style={{ display: 'grid', gap: 8 }}>
                 {currentQuestion.options.map((opt) => {
                   const selected = selectedOptionId === opt.id;
                   return (
@@ -526,9 +527,13 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                         fontSize: 13,
                         textAlign: 'left',
                         cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
                       }}
                     >
-                      {opt.label}
+                      <AcademyChoiceMark selected={selected} />
+                      <span style={{ minWidth: 0 }}>{opt.label}</span>
                     </button>
                   );
                 })}
@@ -536,8 +541,9 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
             </div>
             <nav aria-label="Diagnostic Questions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button className="sd-button" type="button" disabled={questionIndex === 0 || submitting}
-                onClick={() => updateDraft(answers, questionIndex - 1)}>Previous</button>
+                aria-label="Previous Question" onClick={() => updateDraft(answers, questionIndex - 1)}>Previous</button>
               <button className="sd-button sd-primary" type="button" disabled={!answers[currentQuestion.id] || submitting}
+                aria-label={questionIndex + 1 < questions.length ? 'Next Question' : 'Next, Submit Diagnostic'}
                 aria-busy={submitting || undefined} onClick={() => {
                   if (questionIndex + 1 < questions.length) updateDraft(answers, questionIndex + 1);
                   else handleSubmit();
@@ -573,7 +579,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   6-Axis Diagnostic Breakdown
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
                   {result.graded.results.map((item, idx) => {
                     const axisLabel = resolvePlacementAxis(item, idx);
                     const lessonMeta = item.reviewLessonId ? getLessonMetaById(item.reviewLessonId) : null;
